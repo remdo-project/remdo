@@ -114,10 +114,10 @@ deploys to production:
   imports, which moves beside it while its [stored cases](../tests/fixtures/editor-export/cases.json) keep passing.
 - `main` takes dependency updates and fixes, merged into the branch regularly;
   editor work there pauses.
-- [test.remdo.com](guides/production-deployment.md#deploy-to-the-test-sandbox) previews the branch. Migration dry runs use a local copy of
-  production data, which only people cleared to see users' notes may handle,
-  kept where Git can't track it and deleted afterwards; nothing from it lands
-  in the repository or its tracking.
+- [test.remdo.com](guides/production-deployment.md#deploy-to-the-test-sandbox) previews the branch. A local copy of production data may be
+  handled only by people cleared to see users' notes, kept where Git can't
+  track it and deleted afterwards; nothing from it lands in the repository or
+  its tracking.
 - A behavior-preserving step changes only tests or only production code.
   Mechanical changes, scripted with the command in the pull request, stay apart
   from logic changes.
@@ -145,12 +145,13 @@ Steps, in order, one pull request in review at a time:
 7. **Sharing.** [Workspace members](specs/access/access-control.md#future), shared on Home as editor documents are.
 8. **Live safety.**
    [Note operations on open rooms and stale clients](architecture.md#workspace-document-state).
-9. **Migration.** A data migration runs the exporter on
-   every editor document and makes a workspace with the same ID, the exported
-   text as `README.md`, one import revision, and the document's owner and
-   grants as members. It fails if any document doesn't export whole. Folds,
-   note-level zoom URLs and undo history don't carry over; titles keep their
-   length, and blank ones get a name. A dry run on a production copy checks it.
+9. **Migration.** A data migration runs the exporter on every editor document
+   and makes a workspace with the same ID, the exported text as `README.md`,
+   one import revision, and the document's owner and grants as members. It
+   fails, changing nothing, if a document holds anything the exporter doesn't
+   accept or its text doesn't read back. Folds, note-level zoom URLs and undo
+   history don't carry over; titles keep their length, and blank ones get a
+   name.
 10. **Cleanup.** Remove editor documents from everything but the migration:
     their models' use, per-call headless editors, old routes, the experimental
     flag, sources and sharing rules. Give the remaining kinds note operations or
@@ -164,8 +165,6 @@ Steps, in order, one pull request in review at a time:
     - If the [Claude directory review](#claude-mcp-save-a-conversation-to-remdo)
       is still pending, the submitted MCP tools keep their names and schemas,
       acting on workspaces, until it ends.
-    - `main` holds Lexical and Yjs updates until cutover, or the dry run runs
-      again after one.
 12. **Migration removal.** The next release deletes the migration, the
     exporter, what it imports and editor documents' tables.
 13. **Tracking cleanup.** Fold into their owners or remove what this migration

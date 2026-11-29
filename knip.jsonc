@@ -25,8 +25,8 @@
     "tests/e2e/_support/local-persistence-browser.ts",
     // The server error-reporting spec runs this fixture as a child process.
     "tests/unit/_support/server-failure.ts",
-    // Django's check_editor_documents runs it as a child process.
-    "tools/export-editor-documents.ts!",
+    // The migration to workspaces (docs/todo.md) will run it.
+    "src/headless/editor-export.ts!",
     "tools/{check-pnpm-policy,generate-api-client,hosted-demo-reset}.ts",
     "tools/demo/record.ts",
     // Django's launcher consumes the server configuration projection.
