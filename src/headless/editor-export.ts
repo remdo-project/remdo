@@ -6,12 +6,12 @@ import { $isLinkNode } from '@lexical/link';
 import type { ListItemNode, ListNode } from '@lexical/list';
 import { $isListItemNode, $isListNode } from '@lexical/list';
 import type { LexicalNode } from 'lexical';
-import { $getRoot, $isLineBreakNode, $isParagraphNode, $isTextNode, TEXT_TYPE_TO_FORMAT } from 'lexical';
+import { $getRoot, $getState, $isLineBreakNode, $isParagraphNode, $isTextNode, TEXT_TYPE_TO_FORMAT } from 'lexical';
 import { applyUpdate, Doc } from 'yjs';
 import { $isDateNode } from '#client/editor/features/date/date-node';
 import { $isNoteLinkNode } from '#client/editor/features/links/note-link-node';
 import { $getNoteChecked } from '#client/editor/features/list-types/checked-state';
-import { $hasNoteCheckbox } from '#client/editor/features/list-types/note-marker';
+import { $hasNoteCheckbox, markerState, verbatimState } from '#client/editor/features/list-types/note-marker';
 import { $isNoteBodyNode, isBodyWrapper } from '#client/editor/outline/note-body-node';
 import { getContentSiblings } from '#client/editor/outline/list-structure';
 import { getNoteBody } from '#client/editor/outline/selection/body-region';
@@ -28,6 +28,7 @@ export function exportEditorDocument(state: Uint8Array): Document {
   const doc = new Doc();
   try {
     applyUpdate(doc, state);
+    if (doc.store.pendingStructs || doc.store.pendingDs) throw new Error('An editor document\'s state lacks updates it builds on.');
     return readDoc(doc, () => new Reader().document());
   } finally {
     doc.destroy();
@@ -99,6 +100,7 @@ class Reader {
         this.check(first);
       } else {
         this.notes += 1;
+        if ($getState(item, markerState) === 'block' || $getState(item, verbatimState) === true) unsupported(item);
         for (const child of item.getChildren()) this.checkText(child);
       }
     }
