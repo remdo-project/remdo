@@ -43,6 +43,8 @@ import './Editor.css';
 
 interface EditorProps {
   docId: string;
+  /** The collaboration room holding the document; `docId` by default. */
+  room?: string;
   metadataNote?: DocumentNote;
   accountId?: string;
   onSelectHome: () => void;
@@ -53,6 +55,7 @@ interface EditorProps {
 
 export default function Editor({
   docId,
+  room,
   metadataNote,
   accountId,
   statusPortalRoot,
@@ -64,7 +67,7 @@ export default function Editor({
     <div className="editor-container">
       {/* RemDo renders its own ContentEditable under the offline gate. */}
       <LexicalExtensionComposer extension={editorExtension} contentEditable={null}>
-        <CollaborationPlugin docId={docId} accountId={accountId}>
+        <CollaborationPlugin docId={docId} room={room} accountId={accountId}>
           <EditorRuntime
             docId={docId}
             metadataNote={metadataNote}

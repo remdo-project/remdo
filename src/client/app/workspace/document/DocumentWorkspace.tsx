@@ -20,6 +20,7 @@ import { DocumentMenu } from './DocumentMenu';
 import { DocumentSearchInput, DocumentSearchResults } from './DocumentSearch';
 import DocumentToolbar from './DocumentToolbar';
 import { useDocumentDialogs } from './useDocumentDialogs';
+import { noteMenuTargetHandlers } from './note-menu-target';
 import '../DocumentRoute.css';
 
 function isVisibleInCurrentView(element: HTMLElement): boolean {
@@ -186,12 +187,7 @@ export default function DocumentWorkspace({
         className={search.searchModeActive
           ? 'document-editor-pane document-editor-pane--hidden'
           : 'document-editor-pane'}
-        onFocus={() => { setMenuTarget('note'); }}
-        onKeyDown={() => { setMenuTarget('note'); }}
-        onPointerMove={(event) => {
-          const outline = event.currentTarget.querySelector('.editor-input > :is(ul, ol)')?.getBoundingClientRect();
-          if (outline && event.clientY >= outline.top && event.clientY <= outline.bottom) setMenuTarget('note');
-        }}
+        {...noteMenuTargetHandlers(() => { setMenuTarget('note'); })}
       >
         <Editor
           key={docId}

@@ -20,6 +20,7 @@ import type {
 
 interface CollabSnapshot {
   docId: string;
+  room: string;
   hydrated: boolean;
   synced: boolean;
   /**
@@ -40,6 +41,7 @@ interface SessionOptions {
   accountId?: string;
   enabled: boolean;
   docId: string;
+  room?: string;
   providerFactory?: ProviderFactory;
 }
 
@@ -77,11 +79,12 @@ export class CollabSession {
   private state: CollabSnapshot;
 
   constructor(options: SessionOptions) {
-    const { accountId, enabled, docId, providerFactory } = options;
+    const { accountId, enabled, docId, room = docId, providerFactory } = options;
     this.enabled = enabled;
     this.providerFactory = providerFactory ?? createProviderFactory({ accountId });
     this.state = {
       docId,
+      room,
       hydrated: !enabled,
       hasLocalChanges: false,
       synced: !enabled,
@@ -114,8 +117,8 @@ export class CollabSession {
     }
 
     this.teardown();
-    const docId = this.state.docId;
-    this.restoredUnsyncedEdits = isDocumentUnsynced(docId);
+    const { docId, room } = this.state;
+    this.restoredUnsyncedEdits = isDocumentUnsynced(room);
     trace('collab', 'session attach', { docId });
 
     const handleAttachFailure = (error: unknown) => {
@@ -135,7 +138,7 @@ export class CollabSession {
     };
 
     try {
-      const { provider, doc } = this.providerFactory(docId, docMap);
+      const { provider, doc } = this.providerFactory(room, docMap);
       const events = asCollaborationProviderEvents(provider);
       this.provider = events;
       this.awaitController = new AbortController();
@@ -184,7 +187,7 @@ export class CollabSession {
         const fromCache = origin === LOCAL_CACHE_ORIGIN;
         // Another open tab's edits arrive through the cache after attach, and
         // that tab marks them before its cache write can reach this one.
-        if (fromCache && !this.restoredUnsyncedEdits && isDocumentUnsynced(this.state.docId)) {
+        if (fromCache && !this.restoredUnsyncedEdits && isDocumentUnsynced(this.state.room)) {
           this.restoredUnsyncedEdits = true;
           recomputeState();
         }
@@ -294,9 +297,9 @@ export class CollabSession {
       return;
     }
     if (hasLocalChanges) {
-      markDocumentUnsynced(this.state.docId);
+      markDocumentUnsynced(this.state.room);
     } else {
-      markDocumentSynced(this.state.docId);
+      markDocumentSynced(this.state.room);
     }
     this.providerHadLocalChanges = hasLocalChanges;
   }

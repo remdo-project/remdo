@@ -5,9 +5,11 @@ import type { EditorViewBindings } from '#client/editor/view/EditorViewProvider'
 
 export function TestEditorView({
   docId,
+  room,
   viewProps = {},
 }: {
   docId: string;
+  room?: string;
   viewProps?: EditorViewBindings;
 }) {
   const controlledZoomNoteId = viewProps.zoomNoteId;
@@ -25,7 +27,7 @@ export function TestEditorView({
       onZoomNoteIdChange={handleZoomNoteIdChange}
       zoomNoteId={zoomNoteId}
     >
-      <Editor docId={docId} onSelectHome={() => {}} statusPortalRoot={null} />
+      <Editor docId={docId} room={room} onSelectHome={() => {}} statusPortalRoot={null} />
     </EditorViewProvider>
   );
 }

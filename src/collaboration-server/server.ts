@@ -20,12 +20,9 @@ import {
   DOCUMENT_LIST_KEEPALIVE_INTERVAL_MS,
   DOCUMENT_LIST_PATH,
 } from '#platform/net/document-list-socket';
+import { workspaceOfRoom as workspaceOf } from '#platform/net/workspace-room';
 
 export const INTERNAL_SECRET_HEADER = 'X-Remdo-Collaboration-Secret';
-// Workspace rooms are named apart from editor documents, whose IDs share their alphabet.
-const WORKSPACE_ROOM_PREFIX = 'workspace:';
-
-const workspaceOf = (room: string) => (room.startsWith(WORKSPACE_ROOM_PREFIX) ? room.slice(WORKSPACE_ROOM_PREFIX.length) : null);
 
 interface ServerOptions {
   port: number;

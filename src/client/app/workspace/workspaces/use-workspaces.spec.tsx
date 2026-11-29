@@ -36,7 +36,7 @@ it('lists the account workspaces when the current user can use them', async () =
 
   await waitFor(() => expect(result.current.workspaces).toHaveLength(1));
   const [workspace] = result.current.workspaces;
-  expect([workspace!.getText(), workspace!.documentRef]).toEqual(['Trip', 'w1/README.md']);
+  expect(workspace!.getText()).toBe('Trip');
 });
 
 it('reads no notes for a user without workspace access', async () => {

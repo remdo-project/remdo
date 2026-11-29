@@ -66,7 +66,7 @@ aroundEach<TestContext>(async (run, ctx) => {
     }
   }
 
-  const { api: remdoTest } = await renderRemdoEditor(docId, meta.viewProps);
+  const { api: remdoTest } = await renderRemdoEditor(docId, { viewProps: meta.viewProps });
 
   if (hasStart && !seedFixtureBeforeMount) {
     await applyStart(remdoTest, start);

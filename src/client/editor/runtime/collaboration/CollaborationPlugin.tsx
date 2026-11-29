@@ -11,14 +11,16 @@ import { CollaborationProvider, useCollaborationStatus } from './CollaborationPr
 export function CollaborationPlugin({
   children,
   docId,
+  room,
   accountId,
 }: {
   children?: ReactNode;
   docId: string;
+  room?: string;
   accountId?: string;
 }) {
   return (
-    <CollaborationProvider docId={docId} accountId={accountId}>
+    <CollaborationProvider docId={docId} room={room} accountId={accountId}>
       {children}
       <CollaborationRuntimePlugin />
     </CollaborationProvider>
@@ -40,7 +42,7 @@ function CollaborationRuntimePlugin() {
 }
 
 function CollaborationRuntimeBridge() {
-  const { session, docId, enabled } = useCollaborationStatus();
+  const { session, room, enabled } = useCollaborationStatus();
   const { yjsDocMap } = useLexicalCollaborationContext();
 
   useEffect(() => {
@@ -56,7 +58,7 @@ function CollaborationRuntimeBridge() {
   }, [session, yjsDocMap, enabled]);
 
   const provider = session.getProvider();
-  const doc = yjsDocMap.get(docId);
+  const doc = yjsDocMap.get(room);
 
   if (!provider || !doc) {
     return null;
@@ -64,7 +66,7 @@ function CollaborationRuntimeBridge() {
 
   return (
     <CollaborationPluginV2__EXPERIMENTAL
-      id={docId}
+      id={room}
       provider={provider}
       doc={doc}
       __shouldBootstrapUnsafe

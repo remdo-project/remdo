@@ -69,17 +69,37 @@ export function withTestAuthentication(
   return new Request(request, { headers });
 }
 
-export async function installAuthenticatedApiFetch(account?: AuthAccount): Promise<() => void> {
-  const authentication = await getCollabTestAuthentication(account);
+// Sign-ins nest, as a test's own inside the setup's, and the latest one is the account requests use.
+const signedIn: CollabTestAuthentication[] = [];
+let restoreGlobals: (() => void) | null = null;
+
+function installGlobals(): () => void {
+  const current = () => signedIn.at(-1)!;
   const originalWebSocket = globalThis.WebSocket;
   // Built on `ws`: collab tests never sync over the test environment's native WebSocket.
   class AuthenticatedWebSocket extends WebSocket {
     constructor(url: string | URL) {
-      super(url, { headers: { Cookie: authentication.cookie, Origin: config.env.APP_ORIGIN } });
+      super(url, { headers: { Cookie: current().cookie, Origin: config.env.APP_ORIGIN } });
     }
   }
   globalThis.WebSocket = AuthenticatedWebSocket as unknown as typeof globalThis.WebSocket;
   const originalFetch = globalThis.fetch.bind(globalThis);
-  globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => originalFetch(withTestAuthentication(input, init, authentication));
+  globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => originalFetch(withTestAuthentication(input, init, current()));
   return () => { globalThis.fetch = originalFetch; globalThis.WebSocket = originalWebSocket; };
+}
+
+export async function installAuthenticatedApiFetch(account?: AuthAccount): Promise<() => void> {
+  const authentication = await getCollabTestAuthentication(account);
+  signedIn.push(authentication);
+  restoreGlobals ??= installGlobals();
+  let restored = false;
+  return () => {
+    if (restored) return;
+    restored = true;
+    signedIn.splice(signedIn.lastIndexOf(authentication), 1);
+    if (signedIn.length === 0) {
+      restoreGlobals?.();
+      restoreGlobals = null;
+    }
+  };
 }
