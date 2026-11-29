@@ -113,19 +113,21 @@ deploys to production:
   it replaces; only the migration reads editor documents.
 - `main` takes dependency updates and fixes, merged into the branch regularly;
   editor work there pauses.
-- [test.remdo.com](guides/production-deployment.md#deploy-to-the-test-sandbox) previews the branch. Migration rehearsals run there on a
-  copy of production data, which only people cleared to see users' notes may
-  access, and the sandbox is reset afterwards.
+- [test.remdo.com](guides/production-deployment.md#deploy-to-the-test-sandbox) previews the branch. Migration dry runs use a local copy of
+  production data, which only people cleared to see users' notes may handle,
+  kept where Git can't track it and deleted afterwards; nothing from it lands
+  in the repository or its tracking.
 - A behavior-preserving step changes only tests or only production code.
   Mechanical changes, scripted with the command in the pull request, stay apart
   from logic changes.
 
 Steps, in order, one pull request in review at a time:
 
-1. **Decoder freeze.** Copy the code that reads list-level types, the body
-   wrapper and the legacy marker fallback into the migration's exporter
-   unchanged, run it on a production copy on test.remdo.com, and report what
-   each document would lose.
+1. **Exporter tag.** Run `export_editor_documents` on a fresh production copy
+   until it exports every document whole, then tag the commit it ran from. The
+   cutover exports from that tag, so later steps delete the exporter with the
+   editor code it reads through. A Lexical or Yjs update, or a change to how
+   editor documents are stored, needs a new run and tag.
 2. **Tests on test documents.** Script editor tests off IDs taken from note
    text, one area at a time, then start every editor test from a
    [test document](specs/testing/test-documents.md) and compare with `toMatchDocument`. Browser and
@@ -162,17 +164,13 @@ Steps, in order, one pull request in review at a time:
    [Note operations on open rooms and stale clients](architecture.md#workspace-document-state).
    Two editors and an agent then work together with no silent loss beyond the
    V2 binding's move limit, which cutover accepts.
-10. **Migration.** Reassess rich body paragraphs and count sharing combinations
-    first. Convert user by user, moving a document only when export, read-back
-    and tree comparison pass, and reporting the rest; a rerun moves only what is
-    left. Rehearse on test.remdo.com until every document a run doesn't move
-    has a recorded outcome: fixed, accepted as lossy, or moved by hand.
-    - Each editor document becomes its own workspace's `README.md`, with its
-      owner, and its grants as members.
-    - Links between editor documents become `note:` references across workspaces.
-    - Old note IDs stay as cache IDs, referenced ones are promoted to `id::`,
-      fold state is reapplied, and old `/n/` URLs redirect.
-    - History starts with one import revision per workspace, and undo resets.
+10. **Migration.** An import command turns each document in the exporter's
+    manifest into a workspace whose `README.md` holds the exported text, with
+    the document's owner and its grants as members. Its cache row keeps the
+    exported tree, so notes keep their cache IDs, folded notes stay folded, and
+    old `/n/` URLs redirect. History starts with one import revision per
+    workspace, and undo resets. A dry run on a production copy checks it before
+    cutover.
 11. **Cleanup.** Remove `DocumentContent`, `DocumentGrant`, per-call headless
     editors, old routes and the experimental flag from everything but the
     migration. Give the remaining kinds, such as account roots and user-data
@@ -181,9 +179,9 @@ Steps, in order, one pull request in review at a time:
     editor session. Update the published OpenAI plugin and any pending directory
     review as the MCP change needs, and remove the [format](format.md)'s note on existing
     documents.
-12. **Cutover.** Rehearse once more on a fresh production copy. Then stop
-    writes and back up production, merge the branch into `main`, which deploys
-    it and runs the migration, and check its report before writes reopen.
+12. **Cutover.** Stop writes and back up production, export from the
+    exporter's tag, merge the branch into `main` and deploy it, then import and
+    check the result before writes reopen.
     - Until writes reopen, a problem rolls back: restore the backup and revert
       `main`. Afterwards it's fixed forward.
     - Edits made offline and not synced before cutover are lost; while the app
