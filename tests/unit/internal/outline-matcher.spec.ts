@@ -1,19 +1,26 @@
+import { config } from '#config';
 import { describe, expect, it } from 'vitest';
 import { selectStructuralNotes, meta, setRawNoteCheckedState } from '#tests';
-import { fixtureComparableState } from '#tests-common/editor-state';
-import { buildFixtureState } from '#tests-common/markdown-fixture';
+import { $getNoteId } from '#client/editor/runtime/note-ids/note-id-state';
+import { $outlineItems } from '#tests-common/test-document';
 import { listFixtureNames, readFixtureMarkdown } from '#tools/fixtures';
+
+// Editor documents don't yet hold `note:` links, and a collaborating editor stores formatted text
+// unlike a fresh one applying the same tree.
+const UNHELD = new Set(['editor-showcase', 'large', 'links', ...(config.env.COLLAB_ENABLED ? ['formatted'] : [])]);
 
 describe('toMatchOutline smoke coverage', async () => {
   for (const fixture of await listFixtureNames()) {
     const markdown = await readFixtureMarkdown(fixture);
-    it(`loads ${fixture} as its test document describes`, meta({ fixture }), async ({ remdo }) => {
-      expect(remdo).toMatchOutline(markdown);
-      const documentId = remdo.getCollabDocId();
-      expect(fixtureComparableState(remdo.getEditorState(), documentId))
-        .toEqual(fixtureComparableState(buildFixtureState(markdown), documentId));
+    const test = UNHELD.has(fixture) ? it.fails : it;
+    test(`loads ${fixture} as its test document describes`, meta({ fixture }), async ({ remdo }) => {
+      expect(remdo).toMatchDocument(markdown);
     });
   }
+
+  it('names the notes a test starts from, even an empty first note', meta({ document: '-\n- a\n- a' }), ({ remdo }) => {
+    expect(remdo.validate(() => $outlineItems().map(({ item }) => $getNoteId(item)))).toEqual(['n1', 'a', 'n2']);
+  });
 
   it('surfaces expected vs received outline when the matcher fails', meta({ fixture: 'flat' }), async ({ remdo }) => {
     expect(() => {

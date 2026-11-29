@@ -19,7 +19,7 @@ const setListType = (remdo: RemdoTestApi, type: 'bullet' | 'number' | 'check') =
     $requireRootContentList().setListType(type);
   });
 
-it('shows an editor document list type on each of its notes', meta({ fixture: 'flat' }), async ({ remdo }) => {
+it('shows an editor document list type on each of its notes', meta({ legacyFixture: 'flat' }), async ({ remdo }) => {
   const bullet = { marker: 'bullet', number: undefined, headingLevel: undefined, checkbox: undefined };
   expect(shown(remdo)).toEqual([bullet, bullet, bullet]);
 
@@ -90,7 +90,7 @@ it('keeps a checked note its checkbox semantics while its text is edited', meta(
   ]);
 });
 
-it('copies checkbox semantics into HTML only from a check list', meta({ fixture: 'tree-list-types' }), async ({ remdo }) => {
+it('copies checkbox semantics into HTML only from a check list', meta({ legacyFixture: 'tree-list-types' }), async ({ remdo }) => {
   await setRawNoteCheckedState(remdo, 'note6', true);
 
   const exported = (text: string) =>

@@ -12,7 +12,7 @@ describe('outline normalization on load', () => {
   it(
     'repairs a root-level orphan wrapper by hoisting its children',
     meta({
-      fixture: brokenEditorStates.wrapperWithoutPreviousNote(),
+      legacyFixture: brokenEditorStates.wrapperWithoutPreviousNote(),
       fixtureSchemaBypass: true,
     }),
     async ({ remdo }) => {
@@ -28,7 +28,7 @@ describe('outline normalization on load', () => {
   it(
     'repairs an orphan wrapper after another wrapper by merging into the previous note',
     meta({
-      fixture: brokenEditorStates.wrapperAfterWrapper(),
+      legacyFixture: brokenEditorStates.wrapperAfterWrapper(),
       fixtureSchemaBypass: true,
       expectedConsoleIssues: ['runtime.invariant orphan-wrapper-merged-into-previous'],
     }),
@@ -46,7 +46,7 @@ describe('outline normalization on load', () => {
   it(
     'enables move-up after repairing an orphan wrapper',
     meta({
-      fixture: brokenEditorStates.wrapperWithoutPreviousNote(),
+      legacyFixture: brokenEditorStates.wrapperWithoutPreviousNote(),
       fixtureSchemaBypass: true,
     }),
     async ({ remdo }) => {

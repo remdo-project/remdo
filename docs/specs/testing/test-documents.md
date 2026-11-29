@@ -8,6 +8,11 @@ owns when tests use them.
 - Fold:: `folded` is a [property](../../format.md#properties) holding a note's
   fold state: `true` folds the note. Production readers give it no meaning,
   since fold state belongs to [folding](../outliner/folding.md).
+- Note names:: in a document a test starts from, a note without an `id::`
+  line takes its text as its cache ID, so tests can name the notes they start
+  from, when that's a valid note ID no `id::` line or earlier note claims;
+  others get IDs generated the same way on every read. Production readers give
+  such notes new cache IDs.
 - Edge whitespace:: character references such as `&#32;` state whitespace at a
   note's edges, which production readers drop.
 - Expectations:: an expected outline states the whole document: each note's

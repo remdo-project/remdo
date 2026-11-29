@@ -5,8 +5,11 @@ import type { EditorViewBindings } from '#client/editor/view/EditorViewProvider'
 
 interface RemdoTaskMeta {
   collabDocId?: string;
-  fixture?: Fixture;
-  /** A new-format test document the editor starts from, instead of a fixture. */
+  /** A fixture's test document by name. */
+  fixture?: string;
+  /** A fixture loaded as an editor document, or an editor state, for the shapes test documents don't hold. */
+  legacyFixture?: Fixture;
+  /** A test document the editor starts from, written in the test rather than as a fixture. */
   document?: string;
   fixtureSchemaBypass?: boolean;
   expectedConsoleIssues?: string[];

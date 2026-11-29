@@ -190,7 +190,7 @@ it('marks the subtree of a checked note as open work', meta({ fixture: 'tree-com
   expect(wrapperOf('note2')?.dataset.noteUnderChecked).toBeUndefined();
 });
 
-it('keeps the open-work marking when a checked note also has a body', meta({ fixture: 'body-and-children' }), async ({ remdo }) => {
+it('keeps the open-work marking when a checked note also has a body', meta({ legacyFixture: 'body-and-children' }), async ({ remdo }) => {
   // A body-wrapper is a ListItemNode whose next sibling is the note's own
   // children-wrapper, so syncing one as if it were a note would clear the flag.
   await setRawNoteCheckedState(remdo, 'note1', true);

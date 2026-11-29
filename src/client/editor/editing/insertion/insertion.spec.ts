@@ -536,7 +536,7 @@ describe('insertion semantics (docs/insertion.md)', () => {
       });
     });
 
-    it('preserves a note-link target on both sides of an exact split', meta({ fixture: 'links' }), async ({ remdo }) => {
+    it('preserves a note-link target on both sides of an exact split', meta({ legacyFixture: 'links' }), async ({ remdo }) => {
       await placeCaretAtNote(remdo, { id: 'note1' }, 0);
       await remdo.mutate(() => {
         const selection = $getSelection() as ReturnType<typeof $createRangeSelection>;
@@ -593,7 +593,7 @@ describe('insertion semantics (docs/insertion.md)', () => {
       });
     });
 
-    it('deletes a selection ending at a link boundary and splits in one undo step', meta({ fixture: 'links' }), async ({ remdo }) => {
+    it('deletes a selection ending at a link boundary and splits in one undo step', meta({ legacyFixture: 'links' }), async ({ remdo }) => {
       await placeCaretAtNote(remdo, { id: 'note1' }, 0);
       await remdo.mutate(() => {
         const selection = $getSelection() as ReturnType<typeof $createRangeSelection>;

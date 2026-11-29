@@ -2,6 +2,7 @@ import type { SerializedEditorState, SerializedLexicalNode } from 'lexical';
 import type { MarkdownNote } from './markdown-outline';
 
 import { formatDateNodeLabel } from '#client/editor/features/date/date-label';
+import { createNoteIdAvoiding, normalizeNoteId } from '#domain/notes/ids';
 import type { SerializedOutlineNote } from '#client/editor/dev/schema/traverseSerializedOutline';
 import { traverseSerializedOutline } from '#client/editor/dev/schema/traverseSerializedOutline';
 
@@ -108,4 +109,28 @@ export function projectOutline(actual: Outline, expected: MarkdownNote[] | undef
     if (node.children) projected.children = projectOutline(node.children, declared?.children);
     return projected;
   });
+}
+
+/** Each note's ID, as [test documents](../../docs/specs/testing/test-documents.md) name the notes a test starts from. */
+export function assignIds(notes: MarkdownNote[]): Map<MarkdownNote, string> {
+  const all = flattenOutline(notes);
+  const used = new Set<string>();
+  for (const { id } of all) {
+    if (id === undefined) continue;
+    if (normalizeNoteId(id) !== id) throw new Error(`A fixture's id:: ${id} isn't a valid note ID.`);
+    if (used.has(id)) throw new Error(`Two fixture notes declare id:: ${id}.`);
+    used.add(id);
+  }
+  const ids = new Map<MarkdownNote, string>();
+  let generated = 0;
+  const nextId = () => `n${generated += 1}`;
+  for (const note of all) {
+    let id = note.id;
+    if (id === undefined) {
+      id = normalizeNoteId(note.text) === note.text && !used.has(note.text) ? note.text : createNoteIdAvoiding(used, nextId);
+      used.add(id);
+    }
+    ids.set(note, id);
+  }
+  return ids;
 }

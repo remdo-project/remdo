@@ -1,5 +1,5 @@
 import type { ListItemNode, ListNode } from '@lexical/list';
-import { $getState, $isTextNode } from 'lexical';
+import { $getState, $isTextNode, $setState } from 'lexical';
 import type { Token } from 'markdown-it';
 import { formatDateNodeLabel } from '#client/editor/features/date/date-label';
 import { isValidIsoDate } from '#client/editor/features/date/date-node';
@@ -7,6 +7,7 @@ import { markerState } from '#client/editor/features/list-types/note-marker';
 import { $isNoteFolded, $setNoteFolded } from '#client/editor/outline/fold-state';
 import { getContentSiblings } from '#client/editor/outline/list-structure';
 import { $resolveRootContentList } from '#client/editor/outline/schema';
+import { $getNoteId, noteIdState } from '#client/editor/runtime/note-ids/note-id-state';
 import { getNestedList } from '#client/editor/outline/selection/tree';
 import { $applyTree } from '../../src/headless/outline-tree/apply';
 import { $readTree } from '../../src/headless/outline-tree/read';
@@ -14,6 +15,7 @@ import { isPlainText, nameOf, normalizeRuns, splitName, trimRuns } from '../../s
 import type { Document, Mark, Marker, OutlineNote, Run, TreeNote } from '../../src/headless/outline-tree/tree';
 import type { MarkdownItem, MarkdownNote, MarkdownPoint, MarkdownSelection, NotePath } from './markdown-outline';
 import { readMarkdownOutline, withContent } from './markdown-outline';
+import { assignIds } from './outline';
 
 export interface TestDocument {
   document: Document;
@@ -27,9 +29,10 @@ export interface TestDocument {
  * whitespace character references state, which Python's reader drops. Text it can't read exactly as
  * Python does, such as headings, is refused.
  */
-export function readTestDocument(source: string): TestDocument {
+export function readTestDocument(source: string, { startIds = false } = {}): TestDocument {
   const { notes, items, selection } = readMarkdownOutline(source);
   const folded: NotePath[] = [];
+  const ids = startIds ? assignIds(notes) : null;
   const textAt = new Map<string, WrittenText>();
   const outline = (siblings: MarkdownNote[], path: NotePath): TreeNote[] => {
     const children: TreeNote[] = [];
@@ -46,7 +49,7 @@ export function readTestDocument(source: string): TestDocument {
         checkbox: item.checkbox ? (note.checked ? 'checked' : 'open') : null,
         ...text,
         id: note.id ?? null,
-        cacheId: null,
+        cacheId: note.id === undefined ? ids?.get(note) ?? null : null,
         children: [
           ...(item.bodySource ? [{ kind: 'body' as const, source: item.bodySource, cacheId: null }] : []),
           ...outline(note.children ?? [], notePath),
@@ -227,7 +230,15 @@ export function $outlineItems(): Array<{ path: NotePath; item: ListItemNode }> {
 /** Makes the editor hold a test document. Call inside an editor update. */
 export function $applyTestDocument({ document, folded }: Pick<TestDocument, 'document' | 'folded'>): void {
   $applyTree(document);
-  const items = new Map($outlineItems().map(({ path, item }) => [path.join('.'), item]));
+  const outlined = $outlineItems();
+  const notes = outlineNotesByPath(document.children);
+  // $applyTree matches an empty note to the editor's empty placeholder by content, keeping the
+  // placeholder's cache ID over the one the document names.
+  for (const { path, item } of outlined) {
+    const cacheId = notes.get(path.join('.'))?.cacheId ?? null;
+    if (cacheId !== null && $getNoteId(item) !== cacheId) $setState(item, noteIdState, cacheId);
+  }
+  const items = new Map(outlined.map(({ path, item }) => [path.join('.'), item]));
   for (const path of folded) $setNoteFolded(items.get(path.join('.'))!, true);
 }
 

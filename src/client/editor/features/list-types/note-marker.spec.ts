@@ -27,7 +27,7 @@ const readStates = (remdo: RemdoTestApi) =>
     })
   );
 
-it('saves markers, checkboxes and verbatim flags with each note', meta({ fixture: 'flat' }), async ({ remdo }) => {
+it('saves markers, checkboxes and verbatim flags with each note', meta({ legacyFixture: 'flat' }), async ({ remdo }) => {
   await remdo.mutate(() => {
     const note1 = $getNoteByText('note1');
     $setState(note1, markerState, 'heading:2');
