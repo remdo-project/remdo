@@ -10,6 +10,7 @@ import type { Doc } from 'yjs';
 import { $isDateNode } from '#client/editor/features/date/date-node';
 import { $isNoteLinkNode } from '#client/editor/features/links/note-link-node';
 import { $getNoteChecked } from '#client/editor/features/list-types/checked-state';
+import { $hasNoteCheckbox } from '#client/editor/features/list-types/note-marker';
 import { $isNoteFolded } from '#client/editor/outline/fold-state';
 import { $isNoteBodyNode, isBodyWrapper } from '#client/editor/outline/note-body-node';
 import { $shouldNormalizeOutlineRoot } from '#client/editor/outline/normalization';
@@ -66,10 +67,14 @@ class Reader {
     else if (this.cacheIds.has(cacheId)) this.count(this.dropped, 'notes sharing a note ID');
     else this.cacheIds.add(cacheId);
     if (note.kind === 'body') return note;
+    // The editor shows a checkbox wherever a note is checked or sits in a check list, which the
+    // tree reader, applied to workspace rooms where neither arises without the other, doesn't.
+    note.checkbox = $hasNoteCheckbox(item) ? ($getNoteChecked(item) === true ? 'checked' : 'open') : null;
     if ($isNoteFolded(item) && cacheId !== null) this.folded.push(cacheId);
     const body = getNoteBody(item);
     const text = body?.getTextContent();
-    if (body && !body.getChildren().every((child) => $isTextNode(child) && child.getFormat() === 0)) {
+    const plain = (child: LexicalNode) => $isLineBreakNode(child) || ($isTextNode(child) && child.getFormat() === 0);
+    if (body && !body.getChildren().every(plain)) {
       this.count(this.unhandled, 'bodies with formatting or links');
     }
     if (text) note.children.push({ kind: 'body', source: text.split('\n'), cacheId: null });
@@ -94,7 +99,7 @@ class Reader {
       if (node.getFormat() & ~SUPPORTED_FORMATS) this.count(this.unhandled, 'unsupported formatting');
       if (node.getStyle()) this.count(this.unhandled, 'inline styles');
     } else if ($isLineBreakNode(node)) {
-      if (inNote) this.count(this.unhandled, 'line breaks in notes');
+      if (inNote && !$isNoteBodyNode(node.getParent())) this.count(this.unhandled, 'line breaks in notes');
     } else if ($isNoteLinkNode(node)) {
       this.count(this.unhandled, 'note links');
     } else if ($isLinkNode(node)) {

@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdtemp, readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -42,15 +42,19 @@ describe('exporting editor documents', { timeout: COLLAB_LONG_TIMEOUT_MS }, () =
   it('writes each stored editor document as text, with the notes the editor shows', async () => {
     const accounts = await createAccountFixture();
     const [id] = await createFixtureDocuments([{ email: accounts.owner.email, title: 'Legacy', content: legacyContent() }]);
-    const output = join(await mkdtemp(join(tmpdir(), 'remdo-export-')), 'export');
+    const directory = await mkdtemp(join(tmpdir(), 'remdo-export-'));
+    const output = join(directory, 'export');
+    try {
+      // Other suites' documents share the database, and any of them may not export whole.
+      await execute('./tools/django.sh', ['export_editor_documents', output]).catch(() => null);
 
-    // Other suites' documents share the database, and any of them may not export whole.
-    await execute('./tools/django.sh', ['export_editor_documents', output]).catch(() => null);
-
-    const { documents } = JSON.parse(await readFile(join(output, 'manifest.json'), 'utf8')) as { documents: ManifestEntry[] };
-    const entry = documents.find((document) => document.id === id)!;
-    expect(entry.readsBack).toBe(true);
-    expect(entry.unhandled).toEqual({});
-    expect(await readFile(join(output, entry.text!), 'utf8')).toBe('- open\n- [x] checked\n- with a body\n    > the body\n- tasks\n    - [ ] todo\n    - [x] done\n');
+      const { documents } = JSON.parse(await readFile(join(output, 'manifest.json'), 'utf8')) as { documents: ManifestEntry[] };
+      const entry = documents.find((document) => document.id === id)!;
+      expect(entry.readsBack).toBe(true);
+      expect(entry.unhandled).toEqual({});
+      expect(await readFile(join(output, entry.text!), 'utf8')).toBe('- open\n- [x] checked\n- with a body\n    > the body\n- tasks\n    - [ ] todo\n    - [x] done\n');
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 });

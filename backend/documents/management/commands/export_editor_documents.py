@@ -2,6 +2,7 @@ import base64
 import json
 import subprocess
 from collections import Counter, defaultdict
+from contextlib import suppress
 from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandError
@@ -29,28 +30,38 @@ class NodeExporter:
 
     def export(self, document_id, state):
         line = {"doc": document_id, "state": base64.b64encode(state).decode()}
-        self.process.stdin.write(json.dumps(line) + "\n")
-        self.process.stdin.flush()
-        exported = self.process.stdout.readline()
+        try:
+            self.process.stdin.write(json.dumps(line) + "\n")
+            self.process.stdin.flush()
+        except BrokenPipeError:
+            exported = ""
+        else:
+            exported = self.process.stdout.readline()
         if not exported:
-            raise CommandError("The exporter stopped; see its errors above.")
-        return json.loads(exported)
+            raise CommandError(f"The exporter stopped at {document_id}; see its errors above.")
+        exported = json.loads(exported)
+        if exported["doc"] != document_id:
+            raise CommandError(f"The exporter answered {exported['doc']} for {document_id}.")
+        return exported
 
     def __exit__(self, *exc_info):
-        self.process.stdin.close()
+        with suppress(BrokenPipeError):
+            self.process.stdin.close()
         self.process.wait()
 
 
 def _trackable(path):
     """Whether a Git repository could track `path`, which then isn't somewhere users' notes go."""
     existing = next(parent for parent in (path, *path.parents) if parent.exists())
+    if not any((parent / ".git").exists() for parent in (existing, *existing.parents)):
+        return False
     checked = subprocess.run(
         ["git", "-C", str(existing), "check-ignore", "-q", str(path)],
         capture_output=True,
         check=False,
     )
-    # 1 means a repository holds the path without ignoring it; 128, that none holds it.
-    return checked.returncode == 1
+    # Only 0 says the repository ignores the path; git refusing the repository also exits non-zero.
+    return checked.returncode != 0
 
 
 class Command(BaseCommand):

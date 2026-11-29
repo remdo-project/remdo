@@ -1,4 +1,5 @@
 import json
+import shutil
 import tempfile
 from io import StringIO
 from pathlib import Path
@@ -44,7 +45,9 @@ class ExportEditorDocumentsTests(TestCase):
         cls.reader = User.objects.create_user("reader@example.test")
 
     def setUp(self):
-        self.output = Path(tempfile.mkdtemp()) / "export"
+        directory = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, directory)
+        self.output = Path(directory) / "export"
         # Accounts start with a document of their own.
         Document.objects.all().delete()
 

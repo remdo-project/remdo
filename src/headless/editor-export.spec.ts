@@ -92,6 +92,19 @@ describe('exporting an editor document', () => {
     expect(unhandled).toEqual({});
   });
 
+  it('reads a body\'s line breaks as its lines', () => {
+    const doc = editorDocument((list) => {
+      const note = $note('note');
+      list('bullet', note);
+      $addNoteBody(note).append($createTextNode('one'), $createLineBreakNode(), $createTextNode('two'));
+    });
+
+    const { tree, unhandled } = exportEditorDocument(doc);
+
+    expect(tree.children).toMatchObject([outline('note', { children: [{ kind: 'body', source: ['one', 'two'] }] })]);
+    expect(unhandled).toEqual({});
+  });
+
   it('records the notes the editor folds', () => {
     const doc = editorDocument((list) => {
       const folded = $note('folded');
