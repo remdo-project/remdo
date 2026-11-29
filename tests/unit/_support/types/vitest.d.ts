@@ -5,6 +5,7 @@ import type { EditorViewBindings } from '#client/editor/view/EditorViewProvider'
 
 interface RemdoTaskMeta {
   collabDocId?: string;
+  /** A fixture's test document by name, with notes named by their text, or an editor state test documents can't hold. */
   fixture?: Fixture;
   /** A fixture loaded as an editor document, for tests of the shapes only editor documents hold. */
   legacyFixture?: string;

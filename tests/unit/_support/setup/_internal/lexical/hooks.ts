@@ -2,7 +2,7 @@ import { config } from '#config';
 import { normalizeNoteIdOrThrow } from '#domain/notes/ids';
 import { afterEach, aroundEach } from 'vitest';
 import type { TestContext } from 'vitest';
-import { readFixture } from '#tools/fixtures';
+import { readFixture, readFixtureMarkdown } from '#tools/fixtures';
 import type { Fixture } from '#tools/fixtures';
 import { installAuthenticatedApiFetch } from '../../../../collab/_support/auth';
 import { createCollabTestDocument } from '../../../../collab/_support/documents';
@@ -18,8 +18,9 @@ interface Start {
 }
 
 async function applyStart(remdo: TestContext['remdo'], { fixture, legacyFixture, document, fixtureOptions }: Start): Promise<void> {
-  if (document !== undefined) {
-    const read = readTestDocument(document);
+  const source = typeof fixture === 'string' ? await readFixtureMarkdown(fixture) : document;
+  if (source !== undefined) {
+    const read = readTestDocument(source, { textIds: typeof fixture === 'string' });
     if (read.selection) throw new Error('A starting document holds no selection.');
     await remdo.mutate(() => $applyTestDocument(read));
   } else {

@@ -124,10 +124,11 @@ deploys to production:
 
 Steps, in order, one pull request in review at a time:
 
-1. **Tests on test documents.** Start every editor test from a
-   [test document](specs/testing/test-documents.md), compared with `toMatchDocument`, scripting tests off IDs
-   taken from note text one area at a time. Delete `toMatchOutline`, the
-   fixture builder and the fixture rules editor documents need.
+1. **Tests on test documents.** Compare editor tests with `toMatchDocument`
+   one area at a time, checking cache IDs other than through `id::` lines, and
+   load browser and collaboration fixtures through Python's reader and Node's
+   tree. The gestures and blocks steps move `legacyFixture` tests onto
+   [test documents](specs/testing/test-documents.md), then delete it, `toMatchOutline` and the fixture builder.
 2. **Gestures.** Gestures place, convert and check notes by [list types](specs/outliner/list-types.md);
    list-level types and the legacy marker fallback go.
 3. **Blocks and bodies.** Headings, `block` lines and bodies become Markdown
@@ -183,13 +184,14 @@ Gaps:
   must not produce a note under a body line, a heading under a list item, or a
   note right after a heading at that heading's level.
 - **Tests on editor documents.** Until editor documents go:
-  - fixtures load into them, reading an all-checkbox bulleted list as a check
-    list and a `note:<workspaceId>_<id>` link as another editor document, and
-    giving a note without an `id::` line its text as its ID when that is a
-    valid ID no `id::` line or earlier note claims, otherwise an ID generated
-    the same way on every read;
+  - `legacyFixture` loads a fixture as an editor document, reading an
+    all-checkbox bulleted list as a check list and a `note:<workspaceId>_<id>`
+    link as another editor document;
   - `toMatchOutline` compares text, checked state, stated IDs, bodies and fold
-    state, but not markers or open boxes.
+    state, but not markers or open boxes;
+  - editor documents don't hold `note:` links a test document states, and a
+    live editor stores formatted text unlike a fresh one applying the same
+    tree.
 
   The test-document reader doesn't yet read headings, which no editor test
   states before the gestures step, or autolinks, which Python's reader keeps
