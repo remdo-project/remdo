@@ -22,14 +22,6 @@ Rules:
   treats the collaboration `error` status like `disconnected`, although the
   runtime already reports an access denial separately.
 
-## Frosted-glass material follow-ups
-
-- The mobile toolbar, now the only `--remdo-glass-blur` consumer, uses a
-  translucent `color-mix` fill that relies on `backdrop-filter` for legibility,
-  with no `@supports (backdrop-filter)` opaque fallback and no
-  `prefers-reduced-transparency` handling. Where the blur is inert (some Android
-  WebViews, reduce-transparency settings) content shows through.
-
 ## Color standardization
 
 - Standardize the app's colors on a single accent token. `--remdo-accent`
