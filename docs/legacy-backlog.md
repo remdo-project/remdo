@@ -15,132 +15,26 @@ Rules:
 - Delete sections once fully done.
 - Move durable decisions and requirements into their owner under `docs/`.
 
-## Document access and sharing
-
-- Cross-server document-id collision guard follow-up: source-link bootstrap,
-  projection merge, and import flows should detect a source document whose
-  `docId` collides with an already-known local or linked-source document and
-  reject or quarantine it before opening.
-
 ## Offline and local persistence follow-ups
 
-- Access-denied vs connection copy: distinguish collaboration authorization
-  denial from an unreachable server when a user opens an inaccessible document
-  directly.
-- Offline collaboration retry follow-up: keep live-session reconnect retries
-  from flooding diagnostics while preserving a clear disconnected state.
-
-## Document import / upload follow-ups
-
-The Home "Upload document" action (`PendingDocumentImportPlugin` + `pending-document-import.ts`).
-
-- `await normalizeUpdate` / `await awaitSynced()` can hang forever: no
-  timeout/noop guard, so a no-op normalize (clean backup) or a never-syncing
-  provider leaves the import pending with no error.
-- No `cancelled` recheck after `await loadUpdate` / before `awaitSynced` → a
-  doc switch mid-import writes into the stale editor for the old `docId`.
-- Stacked/mislabeled error alerts: a create failure during upload uses the
-  "create" alert, and the two error states don't clear each other.
-- File-dialog cancel leaves focus detached (no return to the trigger).
-- Map leak: entries evict only on successful claim, so abandoned uploads retain
-  the `File` for the session.
-
-## Home and location-header follow-ups
-
-Tracks remaining gaps between [Home](specs/outliner/home.md) and the [location header](specs/outliner/location-header.md) as specified and what
-ships.
-
-- No zoomed-note location header is rendered: the zoom root remains the
-  editable top outline `ListItemNode`.
-- The subtree-zoom root is an editable outline `ListItemNode`, and the
-  location-header restrictions are enforced
-  through per-command zoom-root special-casing in `InsertionPlugin`,
-  `DeletionPlugin`, `FoldingPlugin`, `IndentationPlugin`, `ReorderingPlugin`, and
-  the note menu until the separate header is implemented.
-- Zoomed-note heading semantics: the header carries the view's heading semantics;
-  the editable content and the heading role must stay on separate elements (a
-  `textbox` role masks an inner heading from assistive tech). Close with the
-  location-header work.
+- Access-denied vs connection copy: opening an inaccessible document directly
+  shows "Connection unavailable" because `resolveOfflineDocumentUnavailable`
+  treats the collaboration `error` status like `disconnected`, although the
+  runtime already reports an access denial separately.
 
 ## Frosted-glass material follow-ups
 
-- The frosted-glass mobile toolbar uses a translucent `color-mix` fill that
-  relies on `backdrop-filter` for legibility,
+- The mobile toolbar, now the only `--remdo-glass-blur` consumer, uses a
+  translucent `color-mix` fill that relies on `backdrop-filter` for legibility,
   with no `@supports (backdrop-filter)` opaque fallback and no
   `prefers-reduced-transparency` handling. Where the blur is inert (some Android
-  WebViews, reduce-transparency settings) content shows through. This is a
-  consistent app-wide choice, not a per-surface bug — decide the fallback policy
-  once for the shared `--remdo-glass-*` material rather than patching one surface
-  (patching only the toolbar would fragment the material the token unified).
+  WebViews, reduce-transparency settings) content shows through.
 
 ## Color standardization
 
 - Standardize the app's colors on a single accent token. `--remdo-accent`
-  (violet-3) now drives links (`.text-link`) and the brand mark, but other
-  interactive/highlight colors are still ad-hoc Mantine blues — e.g. the editor
-  bullet/checkbox/note-control hover (`--indicator-highlight-color` = `blue-3`)
-  and the interaction focus/hover ring (`--interaction-accent-rgb` in
-  `interaction.css`). Route these through the accent so hover/focus/link/brand
-  read as one system. (Bullet-hover was tried and reverted — too subtle at the
-  current bullet size to be worth a standalone change; fold it into the wider
-  pass, and reconsider the highlight strength there.) The Home document rows
-  (`.home-doc`) carry `remdo-interaction-surface` for its focus ring but hover
-  via a separate `.home-doc:hover` background because nothing wires the surface's
-  JS `data-active='hover'` state for them; unify that mixed hover model in this
-  pass rather than wiring JS hover for one list.
-
-## Client request follow-ups
-
-- Audit timeoutless browser requests and define operation-specific deadlines,
-  cancellation, and retry/idempotency semantics before extracting shared fetch plumbing.
-
-## Test harness follow-ups
-
-- Collab full-suite flakiness on high-core machines (CI unaffected): vitest
-  forks scale to cores but the 5s timeout and single collab server don't. Cap
-  `poolOptions.forks.maxForks` (~4 / `'50%'`) and raise the timeout on the
-  subprocess-spawning specs; verify with `test:collab:repeat`.
-
-## Warning and drift detection follow-ups
-
-- Warning policy / classify-or-suppress:
-  1. Decide how to handle the Vite large-chunk warning: real size budget,
-     accepted warning, or follow-up chunking work.
-  2. Decide whether to suppress or just classify the `NO_COLOR` / `FORCE_COLOR`
-     warnings seen during Docker Playwright runs.
-  3. Review current install-time warnings and classify each as `fix`, `track`,
-     or `ignore`, especially:
-     `glob@11.1.0`, `source-map@0.8.0-beta.0`, and `sourcemap-codec@1.4.8`.
-
-## Note body follow-ups
-
-Follow-ups to the spec in [docs/specs/outliner/body.md](specs/outliner/body.md):
-
-- Undo does not restore selection under collaboration (Lexical's `@lexical/yjs`
-  V2 history only persists structure, not the caret). This is global, not
-  body-specific — RemDo's undo tests assert structure only. Decide if restoring
-  selection on undo is worth wiring the Yjs `UndoManager` StackItem `meta`.
-
-## Docs spec accuracy (branch docs/spec-accuracy)
-
-- Parked escalations awaiting Piotr (five): [note-kind capabilities](specs/outliner/note-model.md#note-kinds)
-  sentence (carries the selection link; reject / apply-with-link-relocation);
-  [result-row context](specs/outliner/search.md#result-row-context) split; [selection mode-switch](specs/outliner/selection.md#selection-states) split;
-  [dependency patches](../CONTRIBUTING.md#dependency-patches) stage split (#5 of conv3); [search disambiguation](specs/outliner/search.md#behavior)
-  parenthetical split.
-
-## Skill architecture follow-ups
-
-- Decide ESLint coverage for hidden skill roots (`.agents/skills/**/*.ts` and
-  the remaining Claude-only `.claude/skills/**/*.ts`): the skill TS is now
-  typechecked (tsconfig dot-include) and unit-run (embedded bridge), but ESLint
-  still ignores dot-directories, so `lint:code` reports "File ignored" on those
-  files and `pnpm run lint` silently skips them — the skill tools/specs miss the
-  code-lint gate. Extend the ESLint config to the dot tree (deciding which rules
-  apply to skill specs, e.g. the `node/no-process-env` disables), or accept
-  typecheck+tests as their gate. A config decision, not a mechanical fix.
-
-## Later follow-ups
-
-- Consider adding email verification, then review trusted-provider,
-  implicit-linking, and related authentication policies together.
+  drives links and the brand mark, but the editor indicator highlight
+  (`--indicator-highlight-color` = `blue-3`) and the interaction focus/hover ring
+  (`--interaction-accent-rgb` in `interaction.css`) are still ad-hoc blues. Route
+  them through the accent, reconsidering the bullet-hover highlight strength in
+  the same pass.
