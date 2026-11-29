@@ -381,5 +381,10 @@
     "name": "content outside the editor's root fails",
     "state": "AQHi29GLDQAEAQRyb290BW5vdGVzAA==",
     "error": "An editor document holds content outside the editor's root."
+  },
+  {
+    "name": "a note whose text reads as a name fails",
+    "state": "AQfgp5LHBwAHAQdyb290LXYyAwRsaXN0BwDgp5LHBwADCGxpc3RpdGVtBwDgp5LHBwEGBADgp5LHBwIKRm9vXDo6IGJhcigA4KeSxwcBCHNfbm90ZUlkAXcCbjEoAOCnkscHAAVfX3RhZwF3AnVsKADgp5LHBwAKX19saXN0VHlwZQF3BmJ1bGxldAA=",
+    "error": "An editor document holds a note whose text reads as a name."
   }
 ]

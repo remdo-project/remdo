@@ -105,6 +105,8 @@ class Reader {
         if ($getState(item, markerState) === 'block' || $getState(item, verbatimState) === true) {
           throw new Error('An editor document holds a block or verbatim note.');
         }
+        // The tree reader takes `::` as a name or its escape, where the editor shows it as typed.
+        if (item.getTextContent().includes('::')) throw new Error('An editor document holds a note whose text reads as a name.');
         for (const child of item.getChildren()) this.checkText(child);
       }
     }
