@@ -2,7 +2,7 @@
 // under Text format migration). It reads documents as the editor shows them today, so what it
 // imports stays until the migration goes. It accepts only the shapes it reads and throws on
 // anything else, failing the migration rather than losing a note.
-import { $isLinkNode } from '@lexical/link';
+import { $isAutoLinkNode, $isLinkNode } from '@lexical/link';
 import type { ListItemNode, ListNode } from '@lexical/list';
 import { $isListItemNode, $isListNode } from '@lexical/list';
 import type { LexicalNode } from 'lexical';
@@ -21,6 +21,8 @@ import { $readNote, FORMAT_MARKS, isNumbered } from './outline-tree/read';
 import type { Document, TreeNote } from './outline-tree/tree';
 import { readDoc } from './outline-tree/yjs';
 
+const V2_ROOT = 'root-v2';
+
 const SUPPORTED_FORMATS = FORMAT_MARKS.reduce((bits, [format]) => bits | TEXT_TYPE_TO_FORMAT[format]!, 0);
 
 /** The tree of an editor document's stored Yjs state. */
@@ -29,6 +31,12 @@ export function exportEditorDocument(state: Uint8Array): Document {
   try {
     applyUpdate(doc, state);
     if (doc.store.pendingStructs || doc.store.pendingDs) throw new Error('An editor document\'s state lacks updates it builds on.');
+    for (const [name, type] of doc.share) {
+      // Only Lexical's V2 binding root is read; notes stored anywhere else would be lost.
+      if (name !== V2_ROOT && (type._length > 0 || [...type._map.values()].some((item) => !item.deleted))) {
+        throw new Error('An editor document holds content outside the editor\'s root.');
+      }
+    }
     return readDoc(doc, () => new Reader().document());
   } finally {
     doc.destroy();
@@ -62,13 +70,7 @@ class Reader {
 
   read(list: ListNode): TreeNote[] {
     const notes: TreeNote[] = [];
-    for (const item of getContentSiblings(list)) {
-      const note = this.note(item, list, isNumbered(notes.at(-1)));
-      notes.push(note);
-      // A body has no children, so notes nested under one read as the notes after it.
-      const nested = note.kind === 'body' ? getNestedList(item) : null;
-      if (nested) notes.push(...this.read(nested));
-    }
+    for (const item of getContentSiblings(list)) notes.push(this.note(item, list, isNumbered(notes.at(-1))));
     return notes;
   }
 
@@ -100,7 +102,9 @@ class Reader {
         this.check(first);
       } else {
         this.notes += 1;
-        if ($getState(item, markerState) === 'block' || $getState(item, verbatimState) === true) unsupported(item);
+        if ($getState(item, markerState) === 'block' || $getState(item, verbatimState) === true) {
+          throw new Error('An editor document holds a block or verbatim note.');
+        }
         for (const child of item.getChildren()) this.checkText(child);
       }
     }
@@ -115,7 +119,7 @@ class Reader {
   }
 
   checkText(node: LexicalNode) {
-    if ($isNoteLinkNode(node)) unsupported(node);
+    if ($isNoteLinkNode(node) || $isAutoLinkNode(node)) unsupported(node);
     if ($isLinkNode(node)) {
       for (const child of node.getChildren()) this.checkText(child);
     } else if (!$isDateNode(node) && !($isTextNode(node) && !(node.getFormat() & ~SUPPORTED_FORMATS) && !node.getStyle())) {

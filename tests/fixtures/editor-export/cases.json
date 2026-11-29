@@ -355,16 +355,31 @@
   {
     "name": "a block note fails",
     "state": "AgHlvcqcAgAoANPJxjcBCHNfbWFya2VyAXcFYmxvY2se08nGNwAHAQdyb290LXYyAwRsaXN0BwDTycY3AAMIbGlzdGl0ZW0HANPJxjcBBgQA08nGNwIEYm9sZITTycY3BgUgYW5kIITTycY3CwRib3RohNPJxjcPBCBvbiBG08nGNwMBcA57Il9fZm9ybWF0IjoxfcbTycY3BtPJxjcHAXAEbnVsbMbTycY3FdPJxjcHAWkBMcbTycY3C9PJxjcMAWkEbnVsbMbTycY3F9PJxjcMAXAPeyJfX2Zvcm1hdCI6MTB9xtPJxjcY08nGNwwBaQEyxtPJxjcP08nGNxABcARudWxsxtPJxjca08nGNxABaQRudWxsxtPJxjcb08nGNxABaQEzhtPJxjcTAWkEbnVsbIfTycY3AgMEZGF0ZSgA08nGNx4JX19pc29EYXRlAXcKMjAyNi0wMS0wMofTycY3HgYEANPJxjcgBCBhdCCH08nGNyADBGxpbmsHANPJxjclBgQA08nGNyYGYSBzaXRlKADTycY3JQVfX3VybAF3E2h0dHBzOi8vZXhhbXBsZS5jb20oANPJxjclCF9fdGFyZ2V0AXcGX2JsYW5rKADTycY3JQVfX3JlbAF3CG5vb3BlbmVyKADTycY3AQhzX25vdGVJZAF3Am4xKADTycY3AAVfX3RhZwF3AnVsKADTycY3AApfX2xpc3RUeXBlAXcGYnVsbGV0AA==",
-    "error": "An editor document holds an unsupported listitem node."
+    "error": "An editor document holds a block or verbatim note."
   },
   {
     "name": "a verbatim note fails",
     "state": "AgHQ6cpSACgA08nGNwEKc192ZXJiYXRpbQF4HtPJxjcABwEHcm9vdC12MgMEbGlzdAcA08nGNwADCGxpc3RpdGVtBwDTycY3AQYEANPJxjcCBGJvbGSE08nGNwYFIGFuZCCE08nGNwsEYm90aITTycY3DwQgb24gRtPJxjcDAXAOeyJfX2Zvcm1hdCI6MX3G08nGNwbTycY3BwFwBG51bGzG08nGNxXTycY3BwFpATHG08nGNwvTycY3DAFpBG51bGzG08nGNxfTycY3DAFwD3siX19mb3JtYXQiOjEwfcbTycY3GNPJxjcMAWkBMsbTycY3D9PJxjcQAXAEbnVsbMbTycY3GtPJxjcQAWkEbnVsbMbTycY3G9PJxjcQAWkBM4bTycY3EwFpBG51bGyH08nGNwIDBGRhdGUoANPJxjceCV9faXNvRGF0ZQF3CjIwMjYtMDEtMDKH08nGNx4GBADTycY3IAQgYXQgh9PJxjcgAwRsaW5rBwDTycY3JQYEANPJxjcmBmEgc2l0ZSgA08nGNyUFX191cmwBdxNodHRwczovL2V4YW1wbGUuY29tKADTycY3JQhfX3RhcmdldAF3Bl9ibGFuaygA08nGNyUFX19yZWwBdwhub29wZW5lcigA08nGNwEIc19ub3RlSWQBdwJuMSgA08nGNwAFX190YWcBdwJ1bCgA08nGNwAKX19saXN0VHlwZQF3BmJ1bGxldAA=",
-    "error": "An editor document holds an unsupported listitem node."
+    "error": "An editor document holds a block or verbatim note."
   },
   {
     "name": "a state missing the updates it builds on fails",
     "state": "AQLsybRBAIfTycY3JQYEAOzJtEEABSBtb3JlAA==",
     "error": "An editor document's state lacks updates it builds on."
+  },
+  {
+    "name": "an auto-link fails",
+    "state": "AQmev7GICgAHAQdyb290LXYyAwRsaXN0BwCev7GICgADCGxpc3RpdGVtBwCev7GICgEDCGF1dG9saW5rBwCev7GICgIGBACev7GICgMTaHR0cHM6Ly9leGFtcGxlLm9yZygAnr+xiAoCBV9fdXJsAXcTaHR0cHM6Ly9leGFtcGxlLm9yZygAnr+xiAoBCHNfbm90ZUlkAXcCbjEoAJ6/sYgKAAVfX3RhZwF3AnVsKACev7GICgAKX19saXN0VHlwZQF3BmJ1bGxldAA=",
+    "error": "An editor document holds an unsupported autolink node."
+  },
+  {
+    "name": "a body out of place fails",
+    "state": "AQzCqO6iDwAHAQdyb290LXYyAwRsaXN0BwDCqO6iDwADEW5vdGUtYm9keS13cmFwcGVyBwDCqO6iDwEDCW5vdGUtYm9keQcAwqjuog8CBgQAwqjuog8DD2JlZm9yZSBhbnkgbm90ZYfCqO6iDwEDCGxpc3RpdGVtBwDCqO6iDxMGBADCqO6iDxQEbm90ZSgAwqjuog8TB19fdmFsdWUBfQIoAMKo7qIPEwhzX25vdGVJZAF3Am4xKADCqO6iDwAFX190YWcBdwJ1bCgAwqjuog8ACl9fbGlzdFR5cGUBdwZidWxsZXQA",
+    "error": "An editor document holds a note or body out of place."
+  },
+  {
+    "name": "content outside the editor's root fails",
+    "state": "AQHi29GLDQAEAQRyb290BW5vdGVzAA==",
+    "error": "An editor document holds content outside the editor's root."
   }
 ]
