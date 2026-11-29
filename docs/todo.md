@@ -102,7 +102,7 @@ checked against the viewer's own access, as in Notion and Confluence, cannot.
 Goal: every user's notes are documents in the [RemDo text format](format.md), kept in
 [workspaces](specs/workspaces/store.md) with their history. People edit them live in the editor, and agents
 and integrations change them as text through [note operations](specs/outliner/note-operations.md). Moving existing
-editor documents loses nothing, and afterwards nothing reads editor documents.
+editor documents loses no note, and afterwards nothing reads editor documents.
 
 The work lands on the integration branch `feat/text-format`, since `main`
 deploys to production:
