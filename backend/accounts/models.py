@@ -1,4 +1,5 @@
 from django.contrib.auth.models import AbstractUser, BaseUserManager
+from django.contrib.auth.signals import user_logged_in
 from django.db import models, transaction
 from django.db.models.signals import post_save
 from django.dispatch import receiver
@@ -56,6 +57,13 @@ def create_starter_document(sender, instance, created, raw, **kwargs):
         from documents.models import Document
 
         Document.objects.create(owner=instance, title="New Document")
+
+
+# Sign-ins create the session rows, so pruning here keeps the table bounded
+# without a scheduled job.
+@receiver(user_logged_in)
+def clear_expired_sessions(sender, request, user, **kwargs):
+    request.session.clear_expired()
 
 
 class SigningKey(models.Model):

@@ -216,11 +216,6 @@ Decisions requiring a contract owner's judgement:
 
 ### Operations
 
-- **Expired Django sessions after integration.** Define how supported
-  deployments invoke Django's existing expired-session cleanup. Reuse framework
-  maintenance without introducing a general worker or scheduler architecture for
-  this task.
-
 - **Durable collaboration acknowledgements.** [Synced](architecture.md#hydration-vs-sync) currently acknowledges
   receipt in the collaboration server before SQL persistence. The accepted crash
   window can lose acknowledged edits and grows during database outages. Design

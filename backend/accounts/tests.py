@@ -2,6 +2,7 @@ import json
 import os
 import re
 import tempfile
+from datetime import timedelta
 from pathlib import Path
 from unittest.mock import Mock, patch
 from urllib.parse import parse_qs, urlsplit
@@ -10,6 +11,7 @@ from allauth.account.models import EmailAddress
 from allauth.socialaccount.models import SocialAccount, SocialToken
 from allauth.socialaccount.providers.google.views import GoogleOAuth2Adapter
 from django.conf import settings
+from django.contrib.sessions.models import Session
 from django.core import mail
 from django.core.cache import cache
 from django.core.management import call_command
@@ -17,6 +19,7 @@ from django.db import IntegrityError, connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.urls import path as route
+from django.utils import timezone
 from documents.models import Document
 from remdo.base import EMAIL_SIGNUP_SETTINGS
 
@@ -125,6 +128,18 @@ class LoginPageTests(TestCase):
 
     def setUp(self):
         self.client = Client(enforce_csrf_checks=True)
+
+    def test_sign_in_clears_expired_sessions(self):
+        Session.objects.create(
+            session_key="expired", session_data="", expire_date=timezone.now() - timedelta(days=1)
+        )
+
+        self.client.force_login(self.user)
+
+        self.assertEqual(
+            list(Session.objects.values_list("session_key", flat=True)),
+            [self.client.session.session_key],
+        )
 
     def login(self, **fields):
         page = self.client.get("/accounts/login/")
