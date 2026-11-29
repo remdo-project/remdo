@@ -1,8 +1,11 @@
 import type { AddressableNote, NoteId } from './notes';
 import type { DocumentNote } from './documents';
 
-/** Marker style owned by the list containing an editor note. */
+/** How a list's notes read: all checkboxed, otherwise all numbered, otherwise bulleted. */
 export type NoteListType = 'bullet' | 'number' | 'check';
+
+/** A conversion of a note's children, per docs/specs/outliner/list-types.md#type-conversion. */
+export type ChildConversion = 'bullet' | 'number' | 'check' | 'removeCheckboxes';
 
 /** Immutable parent-owned child order and presentation. */
 export interface ChildListSnapshot {
@@ -80,8 +83,10 @@ export interface OpenDocumentNote extends AddressableNote<'editor-note'> {
   readonly getParent: () => OpenDocumentNote | DocumentNote['content'];
   /** References to the current direct children in order. */
   readonly getChildren: () => readonly OpenDocumentNote[];
-  /** The list holding the children, or null when there are none. */
+  /** How the children read, or null when there are none. */
   readonly getChildListType: () => NoteListType | null;
+  /** The conversions that would change the children, none for a leaf. */
+  readonly getChildConversions: () => readonly ChildConversion[];
   /** Appends notes as the last children; resolves with their IDs in order. */
   readonly appendChildren: (notes: readonly NewNote[]) => Promise<NoteId[]>;
   /** Returns the current content text. */
@@ -98,8 +103,10 @@ export interface OpenDocumentNote extends AddressableNote<'editor-note'> {
   readonly toggleFold: () => Promise<void>;
   /** Toggles only this note's subtree, independently of selection. */
   readonly toggleChecked: () => Promise<void>;
-  /** Converts only this note's child list; rejects for a leaf. */
+  /** Converts only this note's children; rejects for a leaf. */
   readonly setChildListType: (listType: NoteListType) => Promise<void>;
+  /** Converts only this note's children; rejects for a leaf. */
+  readonly convertChildren: (conversion: ChildConversion) => Promise<void>;
   readonly zoom: () => void;
   /** Notifies when this note's exposed values, parent identity, children, eligibility, or readability may have changed. */
   readonly subscribe: (listener: () => void) => () => void;

@@ -107,7 +107,7 @@ function $applyChildren(list: ListNode, notes: readonly TreeNote[], matching: Ma
   const current = getContentSiblings(list);
   const position = new Map(current.map((item, index) => [item.getKey(), index]));
   const matched = notes.map((note) => targets.get(note) ?? null);
-  $matchByContent(current, position, list.getListType(), notes, matched, kept);
+  $matchByContent(current, position, notes, matched, kept);
   const stay = inPlace(position, matched);
   let previous: ListItemNode | null = null;
   notes.forEach((note, index) => {
@@ -124,7 +124,7 @@ function $applyChildren(list: ListNode, notes: readonly TreeNote[], matching: Ma
       $place(list, previous, getNodesForNote(item));
       if ($isListNode(from)) maybeRemoveEmptyWrapper(from);
     }
-    $updateNote(item, note, list.getListType(), isNumbered(notes[index - 1]));
+    $updateNote(item, note, isNumbered(notes[index - 1]));
     if (note.kind === 'outline') {
       $claimWrittenId(item, note, matching);
       if (note.children.length > 0) $applyChildren($getOrCreateChildList(item), note.children, matching);
@@ -155,7 +155,6 @@ function runKey(run: Run): unknown[] {
 function $matchByContent(
   current: readonly ListItemNode[],
   position: ReadonlyMap<NodeKey, number>,
-  listType: string,
   notes: readonly TreeNote[],
   matched: (ListItemNode | null)[],
   kept: Set<NodeKey>,
@@ -164,7 +163,7 @@ function $matchByContent(
   const unclaimed = new Map<string, ListItemNode[]>();
   for (const item of current) {
     if (kept.has(item.getKey())) continue;
-    const key = contentKey($readNote(item, listType, { children: false }));
+    const key = contentKey($readNote(item, { children: false }));
     const same = unclaimed.get(key);
     if (same) same.push(item);
     else unclaimed.set(key, [item]);
@@ -221,8 +220,8 @@ function $place(list: ListNode, previous: ListItemNode | null, nodes: LexicalNod
 // A note's IDs are claimed apart from its content.
 const own = (note: TreeNote) => (note.kind === 'outline' ? { ...note, cacheId: null, id: null, children: [] } : { ...note, cacheId: null });
 
-function $updateNote(item: ListItemNode, note: TreeNote, listType: string, afterNumber: boolean) {
-  const current = $readNote(item, listType, { children: false, afterNumber });
+function $updateNote(item: ListItemNode, note: TreeNote, afterNumber: boolean) {
+  const current = $readNote(item, { children: false, afterNumber });
   if (isDeepStrictEqual(own(current), own(note))) return;
   const marker = markerOf(note);
   if ($getState(item, markerState) !== marker) $setState(item, markerState, marker);

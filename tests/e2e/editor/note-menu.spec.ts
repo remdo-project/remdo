@@ -358,7 +358,8 @@ test.describe('Note menu', () => {
     await expect(checkMenu.item('toggle-checked')).toHaveCount(1);
     await expect(checkMenu.item('list-number')).toHaveCount(1);
     await expect(checkMenu.item('list-check')).toHaveCount(0);
-    await expect(checkMenu.item('list-bullet')).toHaveCount(1);
+    await expect(checkMenu.item('list-remove-checkboxes')).toHaveCount(1);
+    await expect(checkMenu.item('list-bullet')).toHaveCount(0);
 
     const bulletMenu = await openNoteMenu(page, 'note5');
     await bulletMenu.expectOpen();
@@ -368,33 +369,30 @@ test.describe('Note menu', () => {
     await expect(bulletMenu.item('list-bullet')).toHaveCount(0);
   });
 
-  test('switches child list types and updates visuals', async ({ page, editor }) => {
+  test('converts children\'s markers and checkboxes and updates visuals', async ({ page, editor }) => {
     await editor.load('tree-list-types');
-
-    const menu = await openNoteMenu(page, 'note3');
-    await menu.item('list-number').click();
-    await menu.expectClosed();
-    await expect(menu.item('list-number')).toHaveCount(0);
-
     const childItem = editorLocator(page)
       .locator('li.list-item:not(.list-nested-item)')
-      .filter({ hasText: 'note4' })
+      .filter({ hasText: 'note6' })
       .first();
     await expect(childItem).toHaveCount(1);
-    await expect(childItem.locator('xpath=ancestor::ol[1]')).toHaveClass(/list-ol/);
 
-    const menuAfter = await openNoteMenu(page, 'note3');
-    await menuAfter.item('list-check').click();
-    await menuAfter.expectClosed();
+    const menu = await openNoteMenu(page, 'note5');
+    await menu.item('list-number').click();
+    await menu.expectClosed();
+    await expect(childItem).toHaveAttribute('data-marker', 'number');
 
-    await expect(childItem).toHaveClass(/list-item-unchecked/);
+    const checkMenu = await openNoteMenu(page, 'note5');
+    await checkMenu.item('list-check').click();
+    await checkMenu.expectClosed();
     await expect(childItem).toHaveAttribute('role', 'checkbox');
+    await expect(childItem).toHaveAttribute('aria-checked', 'false');
+    await expect(childItem).toHaveAttribute('data-marker', 'number');
 
-    await childItem.focus();
-    await expect(childItem).toBeFocused();
-    await page.keyboard.press('Space');
-    await expect(childItem).toHaveAttribute('aria-checked', 'true');
-    await expect(childItem).toHaveClass(/list-item-checked/);
+    const removeMenu = await openNoteMenu(page, 'note5');
+    await removeMenu.item('list-remove-checkboxes').click();
+    await removeMenu.expectClosed();
+    await expect(childItem).not.toHaveAttribute('role', 'checkbox');
   });
 
   test('hides fold action for leaf notes', async ({ page, editor }) => {

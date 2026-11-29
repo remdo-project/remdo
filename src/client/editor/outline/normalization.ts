@@ -45,17 +45,15 @@ function $ensureSingleListRoot(root: RootNode, options?: { skipOrphanWrappers?: 
     return;
   }
 
-  // Ensure exactly one root list, preferring the existing list type when present.
+  // Ensure exactly one root list; notes hold their own markers, so lists have no type of their own.
   const rootChildren = root.getChildren();
   const firstChild = rootChildren[0];
-  const existingList = rootChildren.find($isListNode);
-  const canonicalListType = existingList?.getListType() ?? 'bullet';
 
   let canonicalList: ListNode;
   if ($isListNode(firstChild)) {
     canonicalList = firstChild;
   } else {
-    canonicalList = $createListNode(canonicalListType);
+    canonicalList = $createListNode('bullet');
     if (firstChild) {
       firstChild.insertBefore(canonicalList);
     } else {
@@ -64,12 +62,11 @@ function $ensureSingleListRoot(root: RootNode, options?: { skipOrphanWrappers?: 
   }
 
   // Move/merge all other root children into the canonical list.
-  const mergeType = canonicalList.getListType();
   for (const child of rootChildren) {
     if (child === canonicalList) continue;
 
-    // Merge lists of the same type by lifting their items.
-    if ($isListNode(child) && child.getListType() === mergeType) {
+    // Merge lists by lifting their items.
+    if ($isListNode(child)) {
       canonicalList.append(...child.getChildren()); // moves nodes, keeps keys
       child.remove();
       continue;

@@ -1,14 +1,14 @@
 import type { ListItemNode } from '@lexical/list';
+import { $getState, $setState } from 'lexical';
 import { getSubtreeItems } from '#client/editor/outline/selection/tree';
 import { $setNoteCheckedRaw } from './checked-state';
-import { $isInCheckList } from './note-marker';
+import { checkboxState, markerState } from './note-marker';
 import { $isNoteSubtreeChecked } from './checked-subtree';
 
+// Checking gives a note a checkbox, and unchecking leaves it open.
 const $setNoteCheckedForSingleNode = (node: ListItemNode, checked: boolean) => {
   $setNoteCheckedRaw(node, checked);
-  if ($isInCheckList(node)) {
-    node.setChecked(checked);
-  }
+  if ($getState(node, markerState) !== 'block' && $getState(node, checkboxState) !== true) $setState(node, checkboxState, true);
 };
 
 // User-facing checklist actions always apply to a subtree so descendants match

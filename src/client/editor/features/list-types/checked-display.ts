@@ -61,8 +61,7 @@ const $syncNoteCheckedDataset = (
       delete wrapperElement.dataset.noteUnderChecked;
     }
   }
-  // Lexical writes a binary aria-checked from the item's own checked flag while
-  // reconciling a check-type list; a mixed subtree needs the third ARIA value.
+  // The marker patch writes a binary aria-checked from the note's own state; a mixed subtree needs the third ARIA value.
   if (element.getAttribute('role') === 'checkbox') {
     element.setAttribute('aria-checked', ARIA_CHECKED_BY_DISPLAY[display]);
   }

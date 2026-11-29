@@ -4,7 +4,7 @@ import type { LexicalNode, TextFormatType } from 'lexical';
 import { $getRoot, $getState, $isLineBreakNode, $isTextNode } from 'lexical';
 import { $isDateNode } from '#client/editor/features/date/date-node';
 import { $getNoteChecked } from '#client/editor/features/list-types/checked-state';
-import { checkboxState, markerState, verbatimState } from '#client/editor/features/list-types/note-marker';
+import { $hasNoteCheckbox, markerState, verbatimState } from '#client/editor/features/list-types/note-marker';
 import { getContentSiblings } from '#client/editor/outline/list-structure';
 import { $resolveRootContentList } from '#client/editor/outline/schema';
 import { getNestedList } from '#client/editor/outline/selection/tree';
@@ -20,8 +20,8 @@ export const FORMAT_MARKS: ReadonlyArray<[TextFormatType, Mark]> = [
 export const isNumbered = (note: TreeNote | undefined) => note?.kind === 'outline' && note.marker.kind === 'number';
 
 /** A start of 1 counts only right after a numbered note, where it starts the numbering again. */
-export function markerFromEditor(marker: string | undefined, listType: string, afterNumber: boolean): Marker {
-  if (marker === undefined) return listType === 'number' ? { kind: 'number', start: null } : { kind: 'bullet' };
+export function markerFromEditor(marker: string | undefined, afterNumber: boolean): Marker {
+  if (marker === undefined) return { kind: 'bullet' };
   const [kind, value] = marker.split(':');
   if (kind === 'heading') return { kind: 'heading', level: Number(value) };
   if (kind === 'number') {
@@ -39,7 +39,7 @@ export function $readTree(): Document {
 function $readNotes(list: ListNode): TreeNote[] {
   const notes: TreeNote[] = [];
   for (const item of getContentSiblings(list)) {
-    const note = $readNote(item, list.getListType(), { afterNumber: isNumbered(notes.at(-1)) });
+    const note = $readNote(item, { afterNumber: isNumbered(notes.at(-1)) });
     notes.push(note);
     // A body has no children, so notes nested under one read as the notes after it.
     const nested = note.kind === 'body' ? getNestedList(item) : null;
@@ -49,14 +49,14 @@ function $readNotes(list: ListNode): TreeNote[] {
 }
 
 
-export function $readNote(item: ListItemNode, listType: string, { children = true, afterNumber = false } = {}): TreeNote {
+export function $readNote(item: ListItemNode, { children = true, afterNumber = false } = {}): TreeNote {
   const cacheId = $getNoteId(item);
   const marker = $getState(item, markerState);
   if (marker === 'block') return { kind: 'body', source: item.getTextContent().split('\n'), cacheId };
-  const boxed = $getState(item, checkboxState) === true || (marker === undefined && listType === 'check');
+  const boxed = $hasNoteCheckbox(item);
   const note: OutlineNote = {
     kind: 'outline',
-    marker: markerFromEditor(marker, listType, afterNumber),
+    marker: markerFromEditor(marker, afterNumber),
     checkbox: boxed ? ($getNoteChecked(item) === true ? 'checked' : 'open') : null,
     name: null,
     runs: [],

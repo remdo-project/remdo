@@ -1,5 +1,6 @@
 //TODO review, refactor, simplify, extract common helpers
 import type { ListItemNode, ListNode } from '@lexical/list';
+import { $placeNote } from '#client/editor/outline/placement';
 import { $isListItemNode, $isListNode } from '@lexical/list';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import {
@@ -211,12 +212,11 @@ function $moveChildrenToTarget(
   const nodesToMove = flattenNoteNodes(children);
   if (mode === 'replace') {
     insertBefore(current, nodesToMove);
-    return true;
+  } else {
+    $autoExpandIfFolded(target);
+    $getOrCreateChildList(target).append(...nodesToMove);
   }
-
-  $autoExpandIfFolded(target);
-  const targetList = $getOrCreateChildList(target);
-  targetList.append(...nodesToMove);
+  for (const child of children) $placeNote(child);
   return true;
 }
 

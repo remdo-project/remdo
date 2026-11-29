@@ -27,7 +27,7 @@ const readStates = (remdo: RemdoTestApi) =>
     })
   );
 
-it('saves markers, checkboxes and verbatim flags with each note', meta({ legacyFixture: 'flat' }), async ({ remdo }) => {
+it('saves markers, checkboxes and verbatim flags with each note', meta({ fixture: 'flat' }), async ({ remdo }) => {
   await remdo.mutate(() => {
     const note1 = $getNoteByText('note1');
     $setState(note1, markerState, 'heading:2');
@@ -38,7 +38,7 @@ it('saves markers, checkboxes and verbatim flags with each note', meta({ legacyF
 
   expect(savedItems(remdo.getEditorState())).toEqual([
     ['heading:2', true, undefined],
-    [undefined, undefined, true],
+    ['bullet', undefined, true],
     ['block', undefined, undefined],
   ]);
 });
@@ -61,26 +61,22 @@ it('loads only the stored values it holds', meta({ fixture: 'flat' }), async ({ 
   }
 });
 
-it('keeps each note its own marker and checkbox through indent, outdent and reorder', meta({ fixture: 'flat' }), async ({ remdo }) => {
+it('places a note by its new siblings when it indents or outdents, and keeps its own when it reorders', meta({ fixture: 'flat' }), async ({ remdo }) => {
   await remdo.mutate(() => {
     $setState($getNoteByText('note1'), markerState, 'heading:1');
     const note2 = $getNoteByText('note2');
     $setState(note2, markerState, 'number:3');
     $setState(note2, checkboxState, true);
-    $setState($getNoteByText('note3'), markerState, 'bullet');
+    $setState($getNoteByText('note3'), markerState, 'number');
   });
-  const expected = [
-    ['note1', 'heading:1', undefined],
-    ['note2', 'number:3', true],
-    ['note3', 'bullet', undefined],
-  ];
 
   await placeCaretAtNote(remdo, 'note2');
   await pressKey(remdo, { key: 'Tab' });
-  expect(readStates(remdo)).toEqual(expected);
+  expect(readStates(remdo)).toEqual([['note1', 'heading:1', undefined], ['note2', 'bullet', undefined], ['note3', 'number', undefined]]);
 
   await pressKey(remdo, { key: 'Tab', shift: true });
-  expect(readStates(remdo)).toEqual(expected);
+  const placed = [['note1', 'heading:1', undefined], ['note2', 'number', undefined], ['note3', 'number', undefined]];
+  expect(readStates(remdo)).toEqual(placed);
 
   await remdo.dispatchCommand(REORDER_NOTES_DOWN_COMMAND);
   expect(remdo).toMatchOutline(`
@@ -88,5 +84,5 @@ it('keeps each note its own marker and checkbox through indent, outdent and reor
     - note3
     - note2
   `);
-  expect(readStates(remdo)).toEqual(expected);
+  expect(readStates(remdo)).toEqual(placed);
 });

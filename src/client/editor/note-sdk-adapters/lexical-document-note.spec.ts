@@ -3,6 +3,9 @@ import { createUserDataRootNote, NoteUnavailableError } from '#note-sdk';
 import type { UserDocument } from '#note-sdk';
 import { meta } from '#tests';
 import { $requireRootContentList } from '#client/editor/outline/schema';
+import { getContentSiblings } from '#client/editor/outline/list-structure';
+import { markerState } from '#client/editor/outline/note-state';
+import { $setState } from 'lexical';
 import { createLexicalOpenDocumentRuntime } from './lexical-open-document';
 
 function metadataFor(documentId: string) {
@@ -89,7 +92,9 @@ describe('document note in an opened editor', () => {
     await vi.waitFor(() => expect(changed).toHaveBeenCalledOnce());
     expect(root.content.getChildren().at(-1)!.getText()).toBe('Added');
     changed.mockClear();
-    await remdo.mutate(() => $requireRootContentList().setListType('number'));
+    await remdo.mutate(() => {
+      for (const item of getContentSiblings($requireRootContentList())) $setState(item, markerState, 'number');
+    });
     await vi.waitFor(() => expect(changed).toHaveBeenCalledOnce());
     expect(root.content.getChildListType()).toBe('number');
     changed.mockClear();

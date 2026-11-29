@@ -24,7 +24,8 @@ import { createDocumentNote } from '../../../note-sdk/create-document-note';
 import { createNoteAs } from '../../../note-sdk/handle-utils';
 import { $toggleNoteCheckedForTargets } from '#client/editor/features/list-types/checked-operations';
 import { $getNoteChecked } from '#client/editor/features/list-types/checked-state';
-import { $getNestedListType } from '#client/editor/features/list-types/nested-list-type';
+import { $getListTypeOfList, $getNestedListType } from '#client/editor/features/list-types/nested-list-type';
+import { $childConversions, $convertChildren } from '#client/editor/outline/placement';
 import {
   DELETE_SELECTED_NOTES_COMMAND,
   FOLD_VIEW_TO_LEVEL_COMMAND,
@@ -247,7 +248,7 @@ export function createLexicalOpenDocumentRuntime({
     try {
       return editor.getEditorState().read(() => {
         const list = $requireRootContentList();
-        return { childListType: list.getListType(), childIds: $getChildNoteIds(list) };
+        return { childListType: $getListTypeOfList(list), childIds: $getChildNoteIds(list) };
       }, { editor });
     } catch {
       // Consumers reread the root to receive the original failure.
@@ -510,7 +511,7 @@ export function createLexicalOpenDocumentRuntime({
         if (!started || disposed || !sourceReady) {
           throw new NoteUnavailableError(docId);
         }
-        return editor.getEditorState().read(() => $requireRootContentList().getListType(), { editor });
+        return editor.getEditorState().read(() => $getListTypeOfList($requireRootContentList()), { editor });
       },
       appendChildren: (notes: readonly NewNote[]) => appendChildren(null, notes),
       subscribe: (listener) => {
@@ -557,13 +558,14 @@ export function createLexicalOpenDocumentRuntime({
         $setNoteFolded(note, !$isNoteFolded(note));
       }),
       toggleChecked: () => updateAddressedNote(noteId, (note) => $toggleNoteCheckedForTargets([note])),
-      setChildListType: (listType) => updateAddressedNote(noteId, (note) => {
-        const childList = getNestedList(note);
-        if (!childList) {
+      setChildListType: (listType) => handle.convertChildren(listType),
+      convertChildren: (conversion) => updateAddressedNote(noteId, (note) => {
+        if ($getNestedListType(note) === null) {
           throw new IneligibleOperationError('Only a note with children has a child list.');
         }
-        childList.setListType(listType);
+        $convertChildren(note, conversion);
       }),
+      getChildConversions: () => requireAddressedNote(noteId, $childConversions),
       zoom: () => {
         if (readAddressedNote(noteId, (note) => note !== null)) {
           editor.dispatchCommand(ZOOM_TO_NOTE_COMMAND, { noteId });

@@ -3,7 +3,6 @@ import { $setState } from 'lexical';
 import { expect, it } from 'vitest';
 
 import type { RemdoTestApi } from '#client/editor/dev';
-import { $requireRootContentList } from '#client/editor/outline/schema';
 import { checkboxState, markerState } from './note-marker';
 
 const NOTES = ['note1', 'note2', 'note3'];
@@ -13,30 +12,6 @@ const shown = (remdo: RemdoTestApi) =>
     const { marker, number, headingLevel, checkbox } = getNoteElement(remdo, text).dataset;
     return { marker, number, headingLevel, checkbox };
   });
-
-const setListType = (remdo: RemdoTestApi, type: 'bullet' | 'number' | 'check') =>
-  remdo.mutate(() => {
-    $requireRootContentList().setListType(type);
-  });
-
-it('shows an editor document list type on each of its notes', meta({ legacyFixture: 'flat' }), async ({ remdo }) => {
-  const bullet = { marker: 'bullet', number: undefined, headingLevel: undefined, checkbox: undefined };
-  expect(shown(remdo)).toEqual([bullet, bullet, bullet]);
-
-  await setListType(remdo, 'number');
-  expect(shown(remdo).map(({ marker, number }) => [marker, number])).toEqual([
-    ['number', '1'],
-    ['number', '2'],
-    ['number', '3'],
-  ]);
-
-  await setListType(remdo, 'check');
-  expect(shown(remdo).map(({ marker, checkbox }) => [marker, checkbox])).toEqual([
-    ['bullet', 'true'],
-    ['bullet', 'true'],
-    ['bullet', 'true'],
-  ]);
-});
 
 it('shows each note its own marker, number and checkbox', meta({ fixture: 'flat' }), async ({ remdo }) => {
   await remdo.mutate(() => {
@@ -90,7 +65,7 @@ it('keeps a checked note its checkbox semantics while its text is edited', meta(
   ]);
 });
 
-it('copies checkbox semantics into HTML only from a check list', meta({ legacyFixture: 'tree-list-types' }), async ({ remdo }) => {
+it('copies each note\'s own checkbox semantics into HTML', meta({ fixture: 'tree-list-types' }), async ({ remdo }) => {
   await setRawNoteCheckedState(remdo, 'note6', true);
 
   const exported = (text: string) =>
@@ -99,6 +74,7 @@ it('copies checkbox semantics into HTML only from a check list', meta({ legacyFi
       return element instanceof HTMLElement ? [element.getAttribute('role'), element.getAttribute('aria-checked')] : null;
     });
 
-  expect(exported('note6')).toEqual([null, null]);
+  expect(exported('note6')).toEqual(['checkbox', 'true']);
   expect(exported('note4')).toEqual(['checkbox', 'false']);
+  expect(exported('note5')).toEqual([null, null]);
 });

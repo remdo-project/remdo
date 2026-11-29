@@ -75,7 +75,7 @@ class Reader {
   }
 
   note(item: ListItemNode, list: ListNode, afterNumber: boolean): TreeNote {
-    const note = $readNote(item, list.getListType(), { children: false, afterNumber });
+    const note = $readNote(item, { children: false, afterNumber });
     this.notesRead += 1;
     if (note.kind === 'body') return note;
     // Editor documents kept a list's type on the list: a note without a marker of its own followed

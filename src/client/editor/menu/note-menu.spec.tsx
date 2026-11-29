@@ -25,7 +25,7 @@ describe('quick action menu (docs/specs/outliner/menu.md)', () => {
     });
   });
 
-  it('shows note, children, and view sections', meta({ legacyFixture: 'tree-list-types' }), async ({ remdo }) => {
+  it('shows note, children, and view sections', meta({ fixture: 'tree-list-types' }), async ({ remdo }) => {
     const noteKey = getNoteKey(remdo, 'note1');
     await remdo.dispatchCommand(OPEN_NOTE_MENU_COMMAND, { noteItemKey: noteKey });
 
@@ -52,7 +52,7 @@ describe('quick action menu (docs/specs/outliner/menu.md)', () => {
 
     await waitFor(() => {
       expect(document.querySelector('[data-note-menu-item="list-check"]')).toBeNull();
-      expect(document.querySelector('[data-note-menu-item="list-number"]')).not.toBeNull();
+      expect(document.querySelector('[data-note-menu-item="list-remove-checkboxes"]')).not.toBeNull();
       expect(document.querySelector('[data-note-menu-item="fold"]')?.textContent).toBe('Unfold');
     });
   });
@@ -100,7 +100,7 @@ describe('quick action menu (docs/specs/outliner/menu.md)', () => {
     const noteKey = getNoteKey(remdo, 'note1');
     await remdo.dispatchCommand(OPEN_NOTE_MENU_COMMAND, { noteItemKey: noteKey });
     await waitFor(() => {
-      expect(document.querySelector('[data-note-menu]')).not.toBeNull();
+      expect(document.querySelector('[data-note-menu]')?.contains(document.activeElement)).toBe(true);
     });
 
     const editorRoot = remdo.editor.getRootElement();

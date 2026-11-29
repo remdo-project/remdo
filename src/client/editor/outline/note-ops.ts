@@ -1,4 +1,5 @@
 import type { ListItemNode, ListNode } from '@lexical/list';
+import { $placeNote } from './placement';
 import { $isListNode } from '@lexical/list';
 import { $indentNote, $outdentNote } from './indentation';
 import type { OutlineSelectionRange } from './selection/model';
@@ -63,6 +64,7 @@ function $indentNotes(notes: ListItemNode[], boundaryRoot: ListItemNode | null):
   for (const item of notes) {
     $indentNote(item);
   }
+  for (const item of notes) $placeNote(item);
 
   return true;
 }
@@ -85,6 +87,7 @@ function $outdentNotes(notes: ListItemNode[], boundaryRoot: ListItemNode | null)
   for (const item of notes.toReversed()) {
     $outdentNote(item);
   }
+  for (const item of notes) $placeNote(item);
 
   return true;
 }
@@ -213,6 +216,7 @@ function $moveToParentSiblingChildList(
   } else {
     targetList.append(...nodesToMove);
   }
+  for (const item of notes) $placeNote(item);
 
   maybeRemoveEmptyWrapper(sourceList);
   return true;

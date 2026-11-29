@@ -1,12 +1,11 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { NoteUnavailableError } from '#note-sdk';
-import type { NoteListType, OpenDocumentNote } from '#note-sdk';
+import type { ChildConversion, OpenDocumentNote } from '#note-sdk';
 
 interface NoteMenuState {
   folded: boolean;
-  childListType: NoteListType | null;
   canToggleFold: boolean;
-  canSetChildListType: boolean;
+  childConversions: readonly ChildConversion[];
 }
 
 /** Keep React's cached snapshot protocol local to the menu's observation binding. */
@@ -17,12 +16,11 @@ export function useNoteMenuState(note: OpenDocumentNote): NoteMenuState | null {
       try {
         const next = {
           folded: note.getFolded(),
-          childListType: note.getChildListType(),
           canToggleFold: note.canToggleFold(),
-          canSetChildListType: note.canSetChildListType(),
+          childConversions: note.getChildConversions(),
         };
-        if (!current || current.folded !== next.folded || current.childListType !== next.childListType
-          || current.canToggleFold !== next.canToggleFold || current.canSetChildListType !== next.canSetChildListType) {
+        if (!current || current.folded !== next.folded || current.canToggleFold !== next.canToggleFold
+          || current.childConversions.join() !== next.childConversions.join()) {
           current = next;
         }
         return current;

@@ -1,4 +1,5 @@
 import type { ListItemNode } from '@lexical/list';
+import { $placeNote } from '../placement';
 import { $createListItemNode } from '@lexical/list';
 import type { LexicalEditor } from 'lexical';
 import {
@@ -136,6 +137,7 @@ function $applyResolvedDeletion(resolved: ResolvedDeletion | null): boolean {
       const listItem = $createListItemNode();
       listItem.append($createParagraphNode());
       rootList.append(listItem);
+      $placeNote(listItem);
       targetItem = listItem;
     }
 
