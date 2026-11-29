@@ -210,6 +210,9 @@ Gaps:
   clients, and a refused load leaves the client reconnecting, reported again
   each time. The read-only outline shows neither; the editable outline shows
   both.
+- **Partial room saves.** Outside development and tests, the editor's
+  configuration only reports a load error, so a workspace room whose state
+  doesn't load whole reads, and saves to its file, as what loaded.
 - **Body text that reads as structure.** A body is written as stored, so body
   text that would read as structure where it sits becomes structure on the next
   read: a line `- x`, a `---` under a paragraph, or an indented first line
