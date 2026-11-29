@@ -64,6 +64,8 @@ export function withTestAuthentication(
     return request;
   }
   const headers = new Headers(request.headers);
+  // A later sign-in wraps an earlier one's fetch, and its account is the one the test means.
+  if (headers.has('cookie')) return request;
   headers.set('cookie', authentication.cookie);
   headers.set('X-CSRFToken', authentication.csrfToken);
   return new Request(request, { headers });

@@ -2,7 +2,10 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '#e2e/fixtures';
 import type { components } from '#platform/http/api-schema';
 
-const showMarkdown = (page: Page) => page.getByText('Markdown', { exact: true }).click();
+async function readme(page: Page, workspace: string): Promise<string> {
+  const read = await (await page.request.get(`/api/notes/${encodeURIComponent(`${workspace}/README.md`)}?content=true`)).json() as { content?: string };
+  return read.content ?? '';
+}
 
 async function call(
   page: Page,
@@ -22,19 +25,18 @@ test('a workspace opens from Home as its document, saves, renames and deletes', 
   await create.getByRole('button', { name: 'Create workspace' }).click();
 
   await expect(page.getByRole('heading', { name: 'Lisbon trip', level: 1 })).toBeVisible();
-  await showMarkdown(page);
-  const text = page.getByRole('textbox', { name: 'Lisbon trip Markdown' });
-  await expect(text).toHaveValue('');
-  await text.fill('- Flights\n');
-  await expect(page.getByRole('status').filter({ hasText: 'Unsaved changes' })).toBeVisible();
-  await text.press('ControlOrMeta+s');
-  await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
+  const outline = page.getByRole('textbox', { name: 'Outline' });
+  await expect(outline).toHaveAttribute('contenteditable', 'true');
+  await outline.click();
+  await page.keyboard.type('Flights');
+  const account = await (await page.request.get('/api/notes/me')).json() as { children: Array<{ ref: string }> };
+  const workspace = account.children[0]!.ref;
+  await expect.poll(() => readme(page, workspace)).toBe('- Flights\n');
 
   await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('button', { name: 'Home' }).click();
   const currentServer = page.getByRole('group', { name: 'Current Server', exact: true });
   await currentServer.getByRole('button', { name: 'Lisbon trip', exact: true }).click();
-  await showMarkdown(page);
-  await expect(text).toHaveValue('- Flights\n');
+  await expect(outline.locator('li.list-item').filter({ hasText: 'Flights' })).toHaveCount(1);
 
   await page.getByRole('button', { name: 'Actions for Lisbon trip' }).click();
   await page.getByRole('menuitem', { name: 'Rename…' }).click();
@@ -51,28 +53,21 @@ test('a workspace opens from Home as its document, saves, renames and deletes', 
   await page.getByRole('dialog', { name: 'Delete “Lisbon 2027”?' }).getByRole('button', { name: 'Delete' }).click();
 
   await expect(currentServer.getByRole('button', { name: 'Lisbon 2027' })).toHaveCount(0);
-  const account = await (await page.request.get('/api/notes/me')).json() as { children: unknown[] };
-  expect(account.children).toEqual([]);
+  const after = await (await page.request.get('/api/notes/me')).json() as { children: unknown[] };
+  expect(after.children).toEqual([]);
 });
 
-test('Home and an open workspace follow changes made elsewhere', async ({ page }) => {
+test('Home follows a workspace made elsewhere', async ({ page }) => {
   await page.goto('/');
   const currentServer = page.getByRole('group', { name: 'Current Server', exact: true });
   await expect(page.getByRole('button', { name: 'New workspace', exact: true })).toBeVisible();
 
-  const created = await call(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'From an agent', content: '- a\n' }]);
+  await call(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'From an agent', content: '- a\n' }]);
   await currentServer.getByRole('button', { name: 'From an agent', exact: true }).click();
-  await showMarkdown(page);
-  const text = page.getByRole('textbox', { name: 'From an agent Markdown' });
-  await expect(text).toHaveValue('- a\n');
-
-  const readme = `${String(created.results[0]!.ref)}/README.md`;
-  const version = created.changes.find((change) => change.ref === readme)!.version ?? null;
-  await call(page, [{ op: 'setContent', target: readme, content: '- a\n- b\n' }], { [readme]: version });
-  await expect(text).toHaveValue('- a\n- b\n');
+  await expect(page.getByRole('textbox', { name: 'Outline' }).locator('li.list-item').filter({ hasText: 'a' })).toHaveCount(1);
 });
 
-test('a workspace document opens as a read-only outline of its Markdown', async ({ page }) => {
+test('a workspace document opens as an editable outline of its Markdown', async ({ page }) => {
   await call(page, [{
     op: 'insert', parent: 'me', kind: 'workspace', text: 'Outline',
     content: '# Trip\n\nFour days.\n\n1. Alfama\n2. Belém\n- [x] Book flights\n',
@@ -81,7 +76,7 @@ test('a workspace document opens as a read-only outline of its Markdown', async 
   await page.getByRole('group', { name: 'Current Server', exact: true }).getByRole('button', { name: 'Outline', exact: true }).click();
 
   const outline = page.getByRole('textbox', { name: 'Outline' });
-  await expect(outline).toHaveAttribute('contenteditable', 'false');
+  await expect(outline).toHaveAttribute('contenteditable', 'true');
   const note = (text: string) => outline.locator('li.list-item:not(.list-nested-item)').filter({ hasText: text }).first();
   await expect(note('Trip')).toHaveAttribute('data-heading-level', '1');
   await expect(note('Four days.')).toHaveAttribute('data-marker', 'block');

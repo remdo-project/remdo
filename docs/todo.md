@@ -124,34 +124,30 @@ deploys to production:
 
 Steps, in order, one pull request in review at a time:
 
-1. **Editable workspace outline.** A workspace's document opens in the editor,
-   replacing the read-only outline and its text box; its breadcrumb reads
-   Home, then the workspace's name. Until the next two steps, list-type
-   gestures act on whole lists and a body typed with Shift+Enter isn't saved.
-2. **Gestures.** Gestures place, convert and check notes by [list types](specs/outliner/list-types.md);
+1. **Gestures.** Gestures place, convert and check notes by [list types](specs/outliner/list-types.md);
    list-level types, the legacy marker fallback and their `legacyFixture`
    tests go.
-3. **Blocks and bodies.** Headings, `block` lines and bodies become Markdown
+2. **Blocks and bodies.** Headings, `block` lines and bodies become Markdown
    source lines without the body wrapper, and links keep every target as
    written. A note's name stays in its text, escaped when it shouldn't read as
    one. The body wrapper's `legacyFixture` tests go. Decide whether bodies
    render when not being edited.
-4. **Editor actions as note operations.** The open document's semantic
+3. **Editor actions as note operations.** The open document's semantic
    operations move into [note operations](specs/outliner/note-operations.md), with cases written once as
    text before, operations, and text after or the refusal.
-5. **Note layer.** `resolve(uri)` for `note:`, [`/n/` URLs](specs/outliner/note-ids.md#ids-in-workspaces) for workspaces
+4. **Note layer.** `resolve(uri)` for `note:`, [`/n/` URLs](specs/outliner/note-ids.md#ids-in-workspaces) for workspaces
    and notes, and [search](specs/outliner/search.md#future) across the account's workspaces.
-6. **Sharing.** [Workspace members](specs/access/access-control.md#future), shared on Home as editor documents are.
-7. **Live safety.**
+5. **Sharing.** [Workspace members](specs/access/access-control.md#future), shared on Home as editor documents are.
+6. **Live safety.**
    [Note operations on open rooms and stale clients](architecture.md#workspace-document-state).
-8. **Migration.** A data migration runs the exporter on every editor document
+7. **Migration.** A data migration runs the exporter on every editor document
    and makes a workspace with the same ID, the exported text as `README.md`,
    one import revision, and the document's owner and grants as members. It
    fails, changing nothing, if a document holds anything the exporter doesn't
    accept or its text doesn't read back. Folds, note-level zoom URLs and undo
    history don't carry over; titles keep their length, and blank ones get a
    name.
-9. **Cleanup.** Remove editor documents from everything but the migration:
+8. **Cleanup.** Remove editor documents from everything but the migration:
    their models' use, per-call headless editors, old routes, the experimental
    flag, sources and sharing rules, the fixture builder and `legacyFixture`,
    with browser fixtures loading as [test documents](specs/testing/test-documents.md). Give the
@@ -159,16 +155,16 @@ Steps, in order, one pull request in review at a time:
    open document to the editor session, update the published OpenAI plugin as
    the MCP change needs, and remove the [format](format.md)'s note on existing
    documents.
-10. **Cutover.** Back up production, stop it, deploy, and check before writes
+9. **Cutover.** Back up production, stop it, deploy, and check before writes
     reopen; until then a problem rolls back by restoring the backup and
     reverting `main`.
     - Edits not synced before cutover are lost.
     - If the [Claude directory review](#claude-mcp-save-a-conversation-to-remdo)
       is still pending, the submitted MCP tools keep their names and schemas,
       acting on workspaces, until it ends.
-11. **Migration removal.** The next release deletes the migration, the
+10. **Migration removal.** The next release deletes the migration, the
     exporter, what it imports and editor documents' tables.
-12. **Tracking cleanup.** Fold into their owners or remove what this migration
+11. **Tracking cleanup.** Fold into their owners or remove what this migration
     made obsolete in this record, the [legacy backlog](legacy-backlog.md) and the format's
     Follow-up, then delete this section.
 
@@ -196,22 +192,20 @@ Gaps:
   The test-document reader doesn't yet read headings, which no editor test
   states before the gestures step, or autolinks, which Python's reader keeps
   as verbatim source.
-- **Read-only workspace outline.** A workspace's Document opens as a read-only
-  outline, with its Markdown text box as a second view. The outline shows a file
-  change made while it's open only once a client saves or the room reloads,
-  since a reader never saves; editing the outline and agent edits through the
-  room's tree close this. A reader still writes once: when a peer empties the
-  document, Lexical's Yjs binding adds an empty root paragraph to the room.
-  Reading the tree skips it, so the file is unaffected, but the room then holds
-  a node no file line gives.
+- **Workspace changes made elsewhere.** An open workspace document shows a
+  file change made elsewhere only once a client saves or the room reloads;
+  live safety closes this. When a peer empties the document, Lexical's Yjs
+  binding adds an empty root paragraph to the room, which reading the tree
+  skips, so the room holds a node no file line gives.
+- **Bodies in workspace documents.** A body typed with Shift+Enter in a
+  workspace's document isn't saved to its file until the blocks step.
 - **Links in workspace documents.** The editor's external-link handling unwraps
-  every link whose target isn't http(s), so an editable workspace outline that
-  mounts it would strip `file:`, relative and `note:` links from the file.
+  every link whose target isn't http(s), so opening a workspace's document
+  strips its `file:` and `note:` links from the file until the blocks step.
 - **Refused workspace saves out of sight.** A workspace room whose save is
   [refused](architecture.md#workspace-document-state) tells none of its
   clients, and a refused load leaves the client reconnecting, reported again
-  each time. The read-only outline shows neither; the editable outline shows
-  both.
+  each time. The editor shows neither; live safety shows both.
 - **Partial room saves.** Outside development and tests, the editor's
   configuration only reports a load error, so a workspace room whose state
   doesn't load whole reads, and saves to its file, as what loaded.
@@ -219,8 +213,8 @@ Gaps:
   text that would read as structure where it sits becomes structure on the next
   read: a line `- x`, a `---` under a paragraph, or an indented first line
   after a list item. Python's reader never produces such a body; the editor
-  and tools can. Decide before the editor opens a workspace's Document whether
-  the editor escapes such text or accepts it as Markdown it typed.
+  and tools can. Decide in the blocks step whether the editor escapes such text
+  or accepts it as Markdown it typed.
 - **Unchecked block editing.** Rendered blocks were spiked only in Chromium on
   a small page: clicking a table puts the caret at the end of its source,
   dragging across a block fails, and switching shifts layout. Paste, `Enter`
