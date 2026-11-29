@@ -16,7 +16,6 @@ vi.mock('#client/editor/shell/Editor', () => ({
 
 const workspace: WorkspaceEntry = {
   kind: 'workspace',
-  documentRef: 'w1/README.md',
   getId: () => 'w1',
   getText: () => 'Trip',
   canRename: () => true,

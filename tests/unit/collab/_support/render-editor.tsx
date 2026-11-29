@@ -12,8 +12,7 @@ import { TestMantineProvider } from '#tests';
  */
 export async function renderRemdoEditor(
   docId: string,
-  viewProps: EditorViewBindings = {},
-  room?: string,
+  { viewProps = {}, room }: { viewProps?: EditorViewBindings; room?: string } = {},
 ): Promise<{
   api: RemdoTestApi;
   unmount: () => void;

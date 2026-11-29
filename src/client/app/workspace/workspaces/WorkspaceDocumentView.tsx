@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import Editor from '#client/editor/shell/Editor';
 import { EditorViewProvider, useEditorViewActions, useZoomPath } from '#client/editor/view/EditorViewProvider';
 import { APP_TITLE, formatNavigationLabel } from '#client/ui/navigation-label';
+import { workspaceRoom } from '#platform/net/workspace-room';
 import { DocumentMenu } from '../document/DocumentMenu';
 import DocumentToolbar from '../document/DocumentToolbar';
 import { useDocumentDialogs } from '../document/useDocumentDialogs';
@@ -64,7 +65,7 @@ function WorkspaceDocument({ workspace, zoomed, onClose }: { workspace: Workspac
         </div>
       )}
       <div className="document-editor-pane">
-        <Editor key={id} docId={id} room={`workspace:${id}`} onSelectHome={onClose} statusPortalRoot={statusHost} />
+        <Editor key={id} docId={id} room={workspaceRoom(id)} onSelectHome={onClose} statusPortalRoot={statusHost} />
       </div>
       {documentDialog}
     </div>

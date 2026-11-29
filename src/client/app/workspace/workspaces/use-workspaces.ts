@@ -13,7 +13,6 @@ export const WORKSPACE_NAME_MAX_LENGTH = 200;
 /** A workspace as Home lists it: rows, menus and dialogs treat it like a document. */
 export interface WorkspaceEntry {
   readonly kind: 'workspace';
-  readonly documentRef: string;
   getId: () => string;
   getText: () => string;
   canRename: () => boolean;
@@ -51,7 +50,6 @@ function workspaceEntry(client: QueryClient, workspace: NoteRead): WorkspaceEntr
   const { ref, text, operations } = workspace;
   return {
     kind: 'workspace',
-    documentRef: workspace.children![0]!.ref,
     getId: () => ref,
     getText: () => text,
     canRename: () => operations.includes('setText'),

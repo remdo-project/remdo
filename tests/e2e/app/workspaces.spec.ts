@@ -2,6 +2,10 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '#e2e/fixtures';
 import type { components } from '#platform/http/api-schema';
 
+async function accountWorkspaces(page: Page): Promise<Array<{ ref: string }>> {
+  return ((await (await page.request.get('/api/notes/me')).json()) as { children: Array<{ ref: string }> }).children;
+}
+
 async function readme(page: Page, workspace: string): Promise<string> {
   const read = await (await page.request.get(`/api/notes/${encodeURIComponent(`${workspace}/README.md`)}?content=true`)).json() as { content?: string };
   return read.content ?? '';
@@ -29,8 +33,7 @@ test('a workspace opens from Home as its document, saves, renames and deletes', 
   await expect(outline).toHaveAttribute('contenteditable', 'true');
   await outline.click();
   await page.keyboard.type('Flights');
-  const account = await (await page.request.get('/api/notes/me')).json() as { children: Array<{ ref: string }> };
-  const workspace = account.children[0]!.ref;
+  const workspace = (await accountWorkspaces(page))[0]!.ref;
   await expect.poll(() => readme(page, workspace)).toBe('- Flights\n');
 
   await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('button', { name: 'Home' }).click();
@@ -53,8 +56,7 @@ test('a workspace opens from Home as its document, saves, renames and deletes', 
   await page.getByRole('dialog', { name: 'Delete “Lisbon 2027”?' }).getByRole('button', { name: 'Delete' }).click();
 
   await expect(currentServer.getByRole('button', { name: 'Lisbon 2027' })).toHaveCount(0);
-  const after = await (await page.request.get('/api/notes/me')).json() as { children: unknown[] };
-  expect(after.children).toEqual([]);
+  expect(await accountWorkspaces(page)).toEqual([]);
 });
 
 test('Home follows a workspace made elsewhere', async ({ page }) => {

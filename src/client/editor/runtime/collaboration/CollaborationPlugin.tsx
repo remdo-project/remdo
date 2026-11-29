@@ -16,7 +16,6 @@ export function CollaborationPlugin({
 }: {
   children?: ReactNode;
   docId: string;
-  /** The collaboration room, when it isn't the document's ID, as for a workspace's document. */
   room?: string;
   accountId?: string;
 }) {

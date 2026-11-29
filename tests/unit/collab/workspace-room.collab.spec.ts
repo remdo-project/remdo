@@ -6,39 +6,19 @@ import { requestPersistence } from '#collaboration/persistence-barrier';
 import { asCollaborationProviderEvents, createProviderFactory, waitForSync } from '#collaboration/runtime';
 import type { components } from '#platform/http/api-schema';
 import { resolveApiServerOrigin, resolveCollabServerOrigin } from '#platform/net/origins';
+import { workspaceRoom } from '#platform/net/workspace-room';
 import type { Document, OutlineNote, TreeNote } from '../../../src/headless/outline-tree/tree';
 import { applyTree, readTree } from '../../../src/headless/outline-tree/yjs';
 import { createTestAuthAccount } from '#tests-common/auth-account';
 import { installAuthenticatedApiFetch } from './_support/auth';
+import { call, createWorkspace, readme } from './_support/workspaces';
 import { COLLAB_LONG_TIMEOUT_MS } from './_support/timeouts';
-
-type CallResult = components['schemas']['CallResult'];
-
-async function call(operations: Array<components['schemas']['OperationRequest']>, expected: Record<string, string | null> = {}) {
-  const response = await fetch(`${resolveApiServerOrigin()}/api/notes`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ operations, expected, dryRun: false }),
-  });
-  expect(response.ok).toBe(true);
-  return await response.json() as CallResult;
-}
-
-async function readme(workspace: string) {
-  const response = await fetch(`${resolveApiServerOrigin()}/api/notes/${workspace}/README.md?content=true`);
-  return await response.json() as components['schemas']['Note'];
-}
 
 async function readNotes(workspace: string) {
   const response = await fetch(`${resolveApiServerOrigin()}/api/notes/${workspace}/README.md?depth=1`);
   const note = await response.json() as components['schemas']['Note'];
   const refs = new Map((note.children ?? []).map((child) => [child.text, child.ref]));
   return { version: note.version ?? null, refs };
-}
-
-async function createWorkspace(content: string) {
-  const created = await call([{ op: 'insert', parent: 'me', kind: 'workspace', text: 'Room test', content }]);
-  return String(created.results[0]!.ref);
 }
 
 const textOf = (note: TreeNote) => ((note as OutlineNote).runs[0] as { text: string }).text;
@@ -53,7 +33,7 @@ function retext(tree: Document, from: string, to: string): Document {
 }
 
 async function open(workspace: string) {
-  const { provider, doc } = createProviderFactory({ visibleOrigin: resolveCollabServerOrigin() })(`workspace:${workspace}`, new Map());
+  const { provider, doc } = createProviderFactory({ visibleOrigin: resolveCollabServerOrigin() })(workspaceRoom(workspace), new Map());
   assert(provider instanceof HocuspocusProvider);
   await provider.connect();
   await waitForSync(asCollaborationProviderEvents(provider));

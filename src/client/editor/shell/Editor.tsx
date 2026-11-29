@@ -43,7 +43,7 @@ import './Editor.css';
 
 interface EditorProps {
   docId: string;
-  /** The collaboration room, when it isn't `docId`, as for a workspace's document. */
+  /** The collaboration room holding the document; `docId` by default. */
   room?: string;
   metadataNote?: DocumentNote;
   accountId?: string;

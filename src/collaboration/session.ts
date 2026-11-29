@@ -20,7 +20,6 @@ import type {
 
 interface CollabSnapshot {
   docId: string;
-  /** The collaboration room holding the document: its ID, or a workspace's room. */
   room: string;
   hydrated: boolean;
   synced: boolean;
