@@ -108,9 +108,9 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
     # Account emails are assigned by operators or verified by the provider or an
     # emailed code, so a verified match identifies the owner. allauth's own email
     # authentication would instead disable the password of accounts without a
-    # verified EmailAddress row, which operator tooling can still leave behind. Staff accounts
-    # never use Google, even when linked before a promotion: control of a Google
-    # account must not grant administration.
+    # verified EmailAddress row, such as one made by `create_user` alone. Staff
+    # accounts never use Google, even when linked before a promotion: control of a
+    # Google account must not grant administration.
     def pre_social_login(self, request, sociallogin):
         if sociallogin.is_existing:
             user = sociallogin.user
