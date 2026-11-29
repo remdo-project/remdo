@@ -201,7 +201,11 @@ Gaps:
   workspace's document isn't saved to its file until the blocks step.
 - **Links in workspace documents.** The editor's external-link handling unwraps
   every link whose target isn't http(s), so opening a workspace's document
-  strips its `file:` and `note:` links from the file until the blocks step.
+  strips its `file:` and `note:` links from the file, and `@` note links save
+  as editor-document routes, until the blocks step.
+- **Workspace document view.** A workspace's document keeps no local cache, so
+  edits made offline are lost on reload until live safety handles a cache from
+  an older room, and it has no search box or keyboard reference yet.
 - **Refused workspace saves out of sight.** A workspace room whose save is
   [refused](architecture.md#workspace-document-state) tells none of its
   clients, and a refused load leaves the client reconnecting, reported again

@@ -92,7 +92,10 @@ export async function installAuthenticatedApiFetch(account?: AuthAccount): Promi
   const authentication = await getCollabTestAuthentication(account);
   signedIn.push(authentication);
   restoreGlobals ??= installGlobals();
+  let restored = false;
   return () => {
+    if (restored) return;
+    restored = true;
     signedIn.splice(signedIn.lastIndexOf(authentication), 1);
     if (signedIn.length === 0) {
       restoreGlobals?.();
