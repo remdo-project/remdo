@@ -222,7 +222,7 @@ function $moveToParentSiblingChildList(
   return true;
 }
 
-function outdentMoveFallback(notes: ListItemNode[], direction: MoveDirection, boundaryRoot: ListItemNode | null): boolean {
+function $outdentMoveFallback(notes: ListItemNode[], direction: MoveDirection, boundaryRoot: ListItemNode | null): boolean {
   const context = resolveParentMoveContext(notes, boundaryRoot);
   if (!context) {
     return false;
@@ -244,6 +244,7 @@ function outdentMoveFallback(notes: ListItemNode[], direction: MoveDirection, bo
   } else {
     insertBefore(parentContent, nodesToMove);
   }
+  for (const item of notes) $placeNote(item);
 
   maybeRemoveEmptyWrapper(sourceList);
   return true;
@@ -276,7 +277,7 @@ function $moveNotes(notes: ListItemNode[], direction: MoveDirection, boundaryRoo
   return (
     moveWithinList(movableHeads, siblings, direction, boundaryRoot)
     || $moveToParentSiblingChildList(movableHeads, direction, boundaryRoot)
-    || outdentMoveFallback(movableHeads, direction, boundaryRoot)
+    || $outdentMoveFallback(movableHeads, direction, boundaryRoot)
   );
 }
 

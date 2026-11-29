@@ -203,10 +203,10 @@ function $moveChildrenToTarget(
   current: ListItemNode,
   target: ListItemNode,
   mode: 'append' | 'replace'
-): boolean {
+): ListItemNode[] {
   const children = getChildContentItems(current);
   if (children.length === 0) {
-    return false;
+    return [];
   }
 
   const nodesToMove = flattenNoteNodes(children);
@@ -216,8 +216,7 @@ function $moveChildrenToTarget(
     $autoExpandIfFolded(target);
     $getOrCreateChildList(target).append(...nodesToMove);
   }
-  for (const child of children) $placeNote(child);
-  return true;
+  return children;
 }
 
 function getNextNoteInDocumentOrder(item: ListItemNode): ListItemNode | null {
@@ -379,15 +378,16 @@ export function DeletionPlugin() {
       const textNode = $setItemText(target, merged);
       textNode.select(joinOffset, joinOffset);
 
-      if (currentHasChildren) {
-        $moveChildrenToTarget(current, target, targetIsParent ? 'replace' : 'append');
-        if (shouldInheritFoldedState) {
-          $setNoteFolded(target, inheritedFoldedState);
-        }
+      const movedChildren = currentHasChildren
+        ? $moveChildrenToTarget(current, target, targetIsParent ? 'replace' : 'append')
+        : [];
+      if (currentHasChildren && shouldInheritFoldedState) {
+        $setNoteFolded(target, inheritedFoldedState);
       }
 
       $carryBodyToSurvivor(current, target, 'after');
       removeNoteSubtree(current);
+      for (const child of movedChildren) $placeNote(child);
       if ($isRangeSelection(selection)) {
         selection.dirty = true;
       }

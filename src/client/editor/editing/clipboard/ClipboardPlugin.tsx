@@ -774,9 +774,6 @@ function $insertNodesAtSelection(
   } else {
     parentList.append(...nodes);
   }
-  for (const node of nodes) {
-    if (isContentItem(node)) $placeNote(node);
-  }
 
   let lastInserted: ListItemNode | null = null;
   for (let i = nodes.length - 1; i >= 0; i -= 1) {
@@ -789,6 +786,9 @@ function $insertNodesAtSelection(
 
   if (orderedHeads.length > 0) {
     removeNoteHeads(orderedHeads);
+  }
+  for (const node of nodes) {
+    if (isContentItem(node)) $placeNote(node);
   }
 
   if (lastInserted) {

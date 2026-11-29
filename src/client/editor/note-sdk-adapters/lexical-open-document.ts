@@ -19,6 +19,7 @@ import type {
   OpenDocumentNote,
   DocumentNote,
   NoteListType,
+  ChildConversion,
 } from '#note-sdk';
 import { IneligibleOperationError, NoteUnavailableError } from '#note-sdk';
 import { createDocumentNote } from '../../../note-sdk/create-document-note';
@@ -45,7 +46,7 @@ import { $canDeleteFocusedOrSelectedNotes } from '#client/editor/outline/selecti
 import { getNoteOwnText } from '#client/editor/outline/selection/note-body';
 import { getNoteBodyText } from '#client/editor/outline/selection/body-region';
 import { $findNoteById } from '#client/editor/outline/note-traversal';
-import { getNestedList, getParentContentItem, isWithinBoundary, noteHasChildren, removeNoteSubtree } from '#client/editor/outline/selection/tree';
+import { getNestedList, getParentContentItem, isWithinBoundary, noteHasChildren } from '#client/editor/outline/selection/tree';
 import { forEachContentItemInOutline } from '#client/editor/outline/list-traversal';
 import { $getChildNoteIds, $getDocumentPlaceholder, $requireContentItemNoteId, $requireRootContentList } from '#client/editor/outline/schema';
 import { $resolveViewRoot, subscribeViewRoot } from '#client/editor/outline/view-root';
@@ -69,6 +70,7 @@ interface AddressedNoteValues {
   body: string | null;
   checked: boolean;
   childListType: NoteListType | null;
+  childConversions: readonly ChildConversion[];
   childIds: readonly NoteId[];
 }
 
@@ -119,6 +121,7 @@ function addressedNoteValuesEqual(
       && left.folded === right.folded
       && left.checked === right.checked
       && left.childListType === right.childListType
+      && left.childConversions.join() === right.childConversions.join()
       && sameIds(left.childIds, right.childIds)
       && left.text === right.text
       && left.body === right.body);
@@ -227,6 +230,7 @@ export function createLexicalOpenDocumentRuntime({
         body: getNoteBodyText(note),
         checked: $getNoteChecked(note) === true,
         childListType: $getNestedListType(note),
+        childConversions: $childConversions(note),
         childIds: $getNestedChildNoteIds(note),
       });
     } catch {
@@ -359,10 +363,7 @@ export function createLexicalOpenDocumentRuntime({
       if (parent) {
         return $appendNewNotes($getOrCreateChildList(parent), notes);
       }
-      const placeholder = $getDocumentPlaceholder();
-      const noteIds = $appendNewNotes($requireRootContentList(), notes);
-      if (placeholder) removeNoteSubtree(placeholder);
-      return noteIds;
+      return $appendNewNotes($requireRootContentList(), notes, $getDocumentPlaceholder());
     });
 
   const refresh = (forceRoot = false) => {

@@ -25,7 +25,6 @@ import { getViewRoot } from '#client/editor/outline/view-root';
 import { getNestedList, noteHasChildren } from '#client/editor/outline/selection/tree';
 import { $placeNote } from '#client/editor/outline/placement';
 
-/** Places a note Enter made and puts the caret at its start. */
 function $enterNote(note: ListItemNode) {
   $placeNote(note);
   note.getChildren().find($isTextNode)?.select(0, 0);
