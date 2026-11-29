@@ -4,12 +4,12 @@ import type { Token } from 'markdown-it';
 
 import { transformSerializedEditorState } from '#client/editor/runtime/serialized-editor-state';
 import type { SerializedNoteListItemNode } from '#client/editor/runtime/serialized-note-types';
-import { createNoteIdAvoiding, normalizeNoteId } from '#domain/notes/ids';
+import { normalizeNoteId } from '#domain/notes/ids';
 import { parseDocumentRef } from '#document-routes';
 import { restoreEditorStateDefaults } from '#tools/editor-state-defaults';
 import type { MarkdownItem, MarkdownNote } from './markdown-outline';
 import { readMarkdownOutline } from './markdown-outline';
-import { flattenOutline } from './outline';
+import { assignIds } from './outline';
 
 /** A node as the builder writes it, before restoreEditorStateDefaults fills in Lexical's defaults. */
 interface UnfilledNode {
@@ -132,29 +132,6 @@ function listKind(notes: MarkdownNote[], items: Map<MarkdownNote, MarkdownItem>)
   const open = notes.find((note) => items.get(note)!.checkbox && !note.checked);
   if (open) throw new Error(`An open checkbox only fits a check list, where every note has one; "${open.text}" sits elsewhere.`);
   return ordered ? 'number' : 'bullet';
-}
-
-function assignIds(notes: MarkdownNote[]): Map<MarkdownNote, string> {
-  const all = flattenOutline(notes);
-  const used = new Set<string>();
-  for (const { id } of all) {
-    if (id === undefined) continue;
-    if (normalizeNoteId(id) !== id) throw new Error(`A fixture's id:: ${id} isn't a valid note ID.`);
-    if (used.has(id)) throw new Error(`Two fixture notes declare id:: ${id}.`);
-    used.add(id);
-  }
-  const ids = new Map<MarkdownNote, string>();
-  let generated = 0;
-  const nextId = () => `n${generated += 1}`;
-  for (const note of all) {
-    let id = note.id;
-    if (id === undefined) {
-      id = normalizeNoteId(note.text) === note.text && !used.has(note.text) ? note.text : createNoteIdAvoiding(used, nextId);
-      used.add(id);
-    }
-    ids.set(note, id);
-  }
-  return ids;
 }
 
 type NoteEdit = (note: SerializedNoteListItemNode) => SerializedLexicalNode | SerializedLexicalNode[];

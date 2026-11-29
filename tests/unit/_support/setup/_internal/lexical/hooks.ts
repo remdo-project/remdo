@@ -11,20 +11,20 @@ import { $applyTestDocument, readTestDocument } from '#tests-common/test-documen
 import { setExpectedConsoleIssues } from '../assertions/console-allowlist';
 
 interface Start {
-  fixture?: Fixture;
-  legacyFixture?: string;
+  fixture?: string;
+  legacyFixture?: Fixture;
   document?: string;
   fixtureOptions?: { skipSchemaValidationOnce?: boolean };
 }
 
 async function applyStart(remdo: TestContext['remdo'], { fixture, legacyFixture, document, fixtureOptions }: Start): Promise<void> {
-  const source = typeof fixture === 'string' ? await readFixtureMarkdown(fixture) : document;
+  const source = fixture === undefined ? document : await readFixtureMarkdown(fixture);
   if (source !== undefined) {
-    const read = readTestDocument(source, { textIds: typeof fixture === 'string' });
+    const read = readTestDocument(source, { startIds: true });
     if (read.selection) throw new Error('A starting document holds no selection.');
     await remdo.mutate(() => $applyTestDocument(read));
   } else {
-    await remdo._bridge.applySerializedState(await readFixture(legacyFixture ?? fixture!), fixtureOptions);
+    await remdo._bridge.applySerializedState(await readFixture(legacyFixture!), fixtureOptions);
   }
   await remdo.waitForSynced();
 }
@@ -32,16 +32,15 @@ async function applyStart(remdo: TestContext['remdo'], { fixture, legacyFixture,
 aroundEach<TestContext>(async (run, ctx) => {
   const cleanupFetch = config.env.COLLAB_ENABLED ? await installAuthenticatedApiFetch() : () => {};
   const meta = ctx.task.meta;
-  if ([meta.fixture, meta.legacyFixture, meta.document].filter((start) => start !== undefined).length > 1) {
-    throw new Error('A test starts from one fixture or document.');
-  }
+  const starts = [meta.fixture, meta.legacyFixture, meta.document].filter((start) => start !== undefined);
+  if (starts.length > 1) throw new Error('A test starts from one fixture or document.');
   const start: Start = {
     fixture: meta.fixture,
     legacyFixture: meta.legacyFixture,
     document: meta.document,
     fixtureOptions: meta.fixtureSchemaBypass ? { skipSchemaValidationOnce: true } : undefined,
   };
-  const hasStart = Boolean(meta.fixture ?? meta.legacyFixture) || meta.document !== undefined;
+  const hasStart = starts.length === 1;
   setExpectedConsoleIssues(meta.expectedConsoleIssues ?? null);
 
   const rawDocId = meta.collabDocId ?? (config.env.COLLAB_ENABLED ? undefined : config.env.DEV_DOCUMENT_ID);

@@ -73,7 +73,7 @@ describe('note id normalization on load', () => {
   it(
     'backfills missing noteIds while preserving content order',
     meta({
-      fixture: brokenEditorStates.missingNoteId(),
+      legacyFixture: brokenEditorStates.missingNoteId(),
       fixtureSchemaBypass: true,
       expectedConsoleIssues: ['runtime.invariant note-id-normalized missing-note-id path=0'],
     }),
@@ -88,7 +88,7 @@ describe('note id normalization on load', () => {
   it(
     'resolves duplicate noteIds while preserving the first occurrence',
     meta({
-      fixture: brokenEditorStates.duplicateNoteId(),
+      legacyFixture: brokenEditorStates.duplicateNoteId(),
       fixtureSchemaBypass: true,
       expectedConsoleIssues: ['runtime.invariant note-id-normalized duplicate-note-id path=1'],
     }),

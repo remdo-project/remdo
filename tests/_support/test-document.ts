@@ -4,7 +4,6 @@ import type { Token } from 'markdown-it';
 import { formatDateNodeLabel } from '#client/editor/features/date/date-label';
 import { isValidIsoDate } from '#client/editor/features/date/date-node';
 import { markerState } from '#client/editor/features/list-types/note-marker';
-import { createNoteIdAvoiding, normalizeNoteId } from '#domain/notes/ids';
 import { $isNoteFolded, $setNoteFolded } from '#client/editor/outline/fold-state';
 import { getContentSiblings } from '#client/editor/outline/list-structure';
 import { $resolveRootContentList } from '#client/editor/outline/schema';
@@ -15,7 +14,7 @@ import { isPlainText, nameOf, normalizeRuns, splitName, trimRuns } from '../../s
 import type { Document, Mark, Marker, OutlineNote, Run, TreeNote } from '../../src/headless/outline-tree/tree';
 import type { MarkdownItem, MarkdownNote, MarkdownPoint, MarkdownSelection, NotePath } from './markdown-outline';
 import { readMarkdownOutline, withContent } from './markdown-outline';
-import { flattenOutline } from './outline';
+import { assignIds } from './outline';
 
 export interface TestDocument {
   document: Document;
@@ -29,10 +28,10 @@ export interface TestDocument {
  * whitespace character references state, which Python's reader drops. Text it can't read exactly as
  * Python does, such as headings, is refused.
  */
-export function readTestDocument(source: string, { textIds = false } = {}): TestDocument {
+export function readTestDocument(source: string, { startIds = false } = {}): TestDocument {
   const { notes, items, selection } = readMarkdownOutline(source);
   const folded: NotePath[] = [];
-  const cacheIdOf = textIds ? textCacheIds(notes) : () => null;
+  const ids = startIds ? assignIds(notes) : null;
   const textAt = new Map<string, WrittenText>();
   const outline = (siblings: MarkdownNote[], path: NotePath): TreeNote[] => {
     const children: TreeNote[] = [];
@@ -49,7 +48,7 @@ export function readTestDocument(source: string, { textIds = false } = {}): Test
         checkbox: item.checkbox ? (note.checked ? 'checked' : 'open') : null,
         ...text,
         id: note.id ?? null,
-        cacheId: note.id === undefined ? cacheIdOf(note) : null,
+        cacheId: note.id === undefined ? ids?.get(note) ?? null : null,
         children: [
           ...(item.bodySource ? [{ kind: 'body' as const, source: item.bodySource, cacheId: null }] : []),
           ...outline(note.children ?? [], notePath),
@@ -206,23 +205,6 @@ function runsOf(tokens: Token[]): Run[] {
     }
   }
   return top;
-}
-
-/**
- * Cache IDs from the notes' text, as editor tests name the notes they start from: a note's text when
- * it's a valid note ID no `id::` line or earlier note claims, otherwise an ID generated the same way
- * on every read.
- */
-function textCacheIds(notes: MarkdownNote[]): (note: MarkdownNote) => string {
-  const used = new Set(flattenOutline(notes).flatMap((note) => note.id ?? []));
-  let generated = 0;
-  return (note) => {
-    const id = normalizeNoteId(note.text) === note.text && !used.has(note.text)
-      ? note.text
-      : createNoteIdAvoiding(used, () => `n${generated += 1}`);
-    used.add(id);
-    return id;
-  };
 }
 
 /** Each outline note's list item by its path over outline notes, as a test document gives paths. */
