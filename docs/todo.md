@@ -543,7 +543,7 @@ concrete unmet need.
   differently from an unreachable server. Still to decide: whether an
   authentication failure gets its own surface with a route to sign-in rather than
   a Retry that cannot succeed, and whether that surface replaces the stale
-  listing. Server-side [expired-session cleanup](#operations) is separate.
+  listing.
 
 - **Link sharing.** Bearer-link issuance, resolution, regeneration, revocation,
   and invalid-link behavior are unbuilt. Define their behavior in

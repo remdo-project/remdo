@@ -59,8 +59,7 @@ def create_starter_document(sender, instance, created, raw, **kwargs):
         Document.objects.create(owner=instance, title="New Document")
 
 
-# Sign-ins create the session rows, so pruning here keeps the table bounded
-# without a scheduled job.
+# Pruning on each sign-in keeps the session table bounded without a scheduled job.
 @receiver(user_logged_in)
 def clear_expired_sessions(sender, request, user, **kwargs):
     request.session.clear_expired()
