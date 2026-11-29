@@ -6,7 +6,7 @@ import type { ListItemNode, ListNode } from '@lexical/list';
 import { $isListItemNode, $isListNode } from '@lexical/list';
 import type { LexicalNode } from 'lexical';
 import { $getRoot, $isDecoratorNode, $isElementNode, $isLineBreakNode, $isTabNode, $isTextNode, TEXT_TYPE_TO_FORMAT } from 'lexical';
-import type { Doc } from 'yjs';
+import { applyUpdate, Doc } from 'yjs';
 import { $isDateNode } from '#client/editor/features/date/date-node';
 import { $isNoteLinkNode } from '#client/editor/features/links/note-link-node';
 import { $getNoteChecked } from '#client/editor/features/list-types/checked-state';
@@ -15,9 +15,10 @@ import { $isNoteBodyNode, isBodyWrapper } from '#client/editor/outline/note-body
 import { $shouldNormalizeOutlineRoot } from '#client/editor/outline/normalization';
 import { $resolveRootContentList } from '#client/editor/outline/schema';
 import { getNoteBody } from '#client/editor/outline/selection/body-region';
+import { getContentSiblings } from '#client/editor/outline/list-structure';
 import { getNestedList } from '#client/editor/outline/selection/tree';
 import { $getDocumentTextId } from '#client/editor/runtime/note-ids/text-id-state';
-import { $readNote, $readNotes, FORMAT_MARKS } from './outline-tree/read';
+import { $readNote, FORMAT_MARKS, isNumbered } from './outline-tree/read';
 import type { Document, TreeNote } from './outline-tree/tree';
 import { readDoc } from './outline-tree/yjs';
 
@@ -31,8 +32,15 @@ export interface ExportedDocument {
 
 const SUPPORTED_FORMATS = FORMAT_MARKS.reduce((bits, [format]) => bits | TEXT_TYPE_TO_FORMAT[format]!, 0);
 
-export function exportEditorDocument(doc: Doc): ExportedDocument {
-  return readDoc(doc, () => new Reader().document());
+/** The export of an editor document's stored Yjs state. */
+export function exportEditorDocument(state: Uint8Array): ExportedDocument {
+  const doc = new Doc();
+  try {
+    applyUpdate(doc, state);
+    return readDoc(doc, () => new Reader().document());
+  } finally {
+    doc.destroy();
+  }
 }
 
 class Reader {
@@ -50,11 +58,22 @@ class Reader {
     // The editor repairs such a document when it opens it, so what it shows isn't what's stored.
     if (!empty && $shouldNormalizeOutlineRoot(root)) this.count(this.unhandled, 'outlines the editor would repair');
     const list = $resolveRootContentList();
-    const readNote = (item: ListItemNode, parent: ListNode, afterNumber: boolean) => this.note(item, parent, afterNumber);
-    const tree: Document = { id: $getDocumentTextId(root), children: list ? $readNotes(list, readNote) : [] };
+    const tree: Document = { id: $getDocumentTextId(root), children: list ? this.notes(list) : [] };
     if (this.read < this.items) this.count(this.unhandled, 'notes the reader drops', this.items - this.read);
     if (this.bodiesRead < this.bodies) this.count(this.unhandled, 'bodies the reader drops', this.bodies - this.bodiesRead);
     return { tree, unhandled: this.unhandled, dropped: this.dropped };
+  }
+
+  notes(list: ListNode): TreeNote[] {
+    const notes: TreeNote[] = [];
+    for (const item of getContentSiblings(list)) {
+      const note = this.note(item, list, isNumbered(notes.at(-1)));
+      notes.push(note);
+      // A body has no children, so notes nested under one read as the notes after it.
+      const nested = note.kind === 'body' ? getNestedList(item) : null;
+      if (nested) notes.push(...this.notes(nested));
+    }
+    return notes;
   }
 
   note(item: ListItemNode, list: ListNode, afterNumber: boolean): TreeNote {
@@ -75,7 +94,7 @@ class Reader {
       note.children.push({ kind: 'body', source: text.split('\n'), cacheId: null });
     }
     const nested = getNestedList(item);
-    if (nested) note.children.push(...$readNotes(nested, (child, parent, after) => this.note(child, parent, after)));
+    if (nested) note.children.push(...this.notes(nested));
     return note;
   }
 

@@ -36,18 +36,14 @@ export function $readTree(): Document {
   return { id: $getDocumentTextId($getRoot()), children: list ? $readNotes(list) : [] };
 }
 
-type NoteReader = (item: ListItemNode, list: ListNode, afterNumber: boolean) => TreeNote;
-
-const $readWithChildren: NoteReader = (item, list, afterNumber) => $readNote(item, list.getListType(), { afterNumber });
-
-export function $readNotes(list: ListNode, readNote: NoteReader = $readWithChildren): TreeNote[] {
+function $readNotes(list: ListNode): TreeNote[] {
   const notes: TreeNote[] = [];
   for (const item of getContentSiblings(list)) {
-    const note = readNote(item, list, isNumbered(notes.at(-1)));
+    const note = $readNote(item, list.getListType(), { afterNumber: isNumbered(notes.at(-1)) });
     notes.push(note);
     // A body has no children, so notes nested under one read as the notes after it.
     const nested = note.kind === 'body' ? getNestedList(item) : null;
-    if (nested) notes.push(...$readNotes(nested, readNote));
+    if (nested) notes.push(...$readNotes(nested));
   }
   return notes;
 }

@@ -6,6 +6,7 @@ from unittest.mock import patch
 from accounts.models import User
 from django.core.management import CommandError, call_command
 from django.test import SimpleTestCase, TestCase
+from workspaces import text_format
 
 from .management.commands import check_editor_documents
 from .models import Document, DocumentContent
@@ -13,26 +14,12 @@ from .models import Document, DocumentContent
 CASES = Path(__file__).resolve().parents[2] / "tests/fixtures/editor-export/cases.json"
 
 
-def outline(text, **fields):
-    return {
-        "kind": "outline",
-        "marker": {"kind": "bullet"},
-        "checkbox": None,
-        "name": None,
-        "runs": [{"kind": "text", "text": text, "marks": []}],
-        "id": None,
-        "cacheId": None,
-        "children": [],
-        **fields,
-    }
+def tree_of(text):
+    return text_format.to_json(text_format.read(text))
 
 
-def exported(*notes, unhandled=None):
-    return {
-        "tree": {"id": None, "children": list(notes)},
-        "unhandled": unhandled or {},
-        "dropped": {},
-    }
+def exported(tree, unhandled=None):
+    return {"tree": tree, "unhandled": unhandled or {}, "dropped": {}}
 
 
 class ExportedCaseTests(SimpleTestCase):
@@ -84,7 +71,7 @@ class CheckEditorDocumentsTests(TestCase):
         whole = self.document()
         Document.objects.create(owner=self.owner, title="Empty")
 
-        self.run_check({whole.id: exported(outline("a", checkbox="checked"))})
+        self.run_check({whole.id: exported(tree_of("- [x] a\n"))})
 
         self.assertEqual(self.counts["documents"], 2)
         self.assertEqual(self.counts["without content"], 1)
@@ -95,7 +82,10 @@ class CheckEditorDocumentsTests(TestCase):
 
         with self.assertRaises(CommandError):
             self.run_check(
-                {whole.id: exported(outline("a")), linked.id: exported(unhandled={"note links": 1})}
+                {
+                    whole.id: exported(tree_of("- a\n")),
+                    linked.id: exported(tree_of("- b\n"), unhandled={"note links": 1}),
+                }
             )
 
         self.assertEqual(self.counts["failed"], [linked.id])
@@ -103,7 +93,8 @@ class CheckEditorDocumentsTests(TestCase):
 
     def test_a_tree_that_doesnt_read_back_fails(self):
         document = self.document()
-        unreadable = outline("a", runs=[{"kind": "text", "text": " a ", "marks": []}])
+        unreadable = tree_of("- a\n")
+        unreadable["children"][0]["runs"][0]["text"] = " a "
 
         with self.assertRaises(CommandError):
             self.run_check({document.id: exported(unreadable)})

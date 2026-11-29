@@ -54,11 +54,6 @@ export function saveTree(doc: Doc): { tree: Document; state: Uint8Array } {
 
 /** Change a document's Yjs state to hold `tree`. */
 export function applyTree(doc: Doc, tree: Document): void {
-  updateDoc(doc, () => $applyTree(tree));
-}
-
-/** Change a document's Yjs state through an editor update. */
-export function updateDoc(doc: Doc, update: () => void): void {
   withEditor(doc, (editor, binding) => {
     const unregister = editor.registerUpdateListener(({ prevEditorState, editorState, dirtyElements, dirtyLeaves, normalizedNodes, tags }) => {
       syncLexicalUpdateToYjsV2__EXPERIMENTAL(
@@ -66,7 +61,7 @@ export function updateDoc(doc: Doc, update: () => void): void {
       );
     });
     try {
-      editor.update(update, { discrete: true });
+      editor.update(() => $applyTree(tree), { discrete: true });
     } finally {
       unregister();
     }

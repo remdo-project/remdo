@@ -29,12 +29,10 @@ class NodeExporter:
 
     def export(self, document_id, state):
         line = {"doc": document_id, "state": base64.b64encode(state).decode()}
-        try:
+        exported = ""
+        with suppress(BrokenPipeError):
             self.process.stdin.write(json.dumps(line) + "\n")
             self.process.stdin.flush()
-        except BrokenPipeError:
-            exported = ""
-        else:
             exported = self.process.stdout.readline()
         if not exported:
             raise CommandError(f"The exporter stopped at {document_id}; see its errors above.")

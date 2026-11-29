@@ -3,13 +3,9 @@
 import { Buffer } from 'node:buffer';
 import process from 'node:process';
 import { createInterface } from 'node:readline';
-import * as Y from 'yjs';
 import { exportEditorDocument } from '../src/headless/editor-export';
 
 for await (const line of createInterface({ input: process.stdin, crlfDelay: Infinity })) {
   const { doc: id, state } = JSON.parse(line) as { doc: string; state: string };
-  const doc = new Y.Doc();
-  Y.applyUpdate(doc, Buffer.from(state, 'base64'));
-  process.stdout.write(`${JSON.stringify({ doc: id, ...exportEditorDocument(doc) })}\n`);
-  doc.destroy();
+  process.stdout.write(`${JSON.stringify({ doc: id, ...exportEditorDocument(Buffer.from(state, 'base64')) })}\n`);
 }
