@@ -130,15 +130,19 @@ class LoginPageTests(TestCase):
         self.client = Client(enforce_csrf_checks=True)
 
     def test_sign_in_clears_expired_sessions(self):
+        now = timezone.now()
         Session.objects.create(
-            session_key="expired", session_data="", expire_date=timezone.now() - timedelta(days=1)
+            session_key="expired", session_data="", expire_date=now - timedelta(days=1)
+        )
+        Session.objects.create(
+            session_key="live", session_data="", expire_date=now + timedelta(days=1)
         )
 
         self.client.force_login(self.user)
 
-        self.assertEqual(
-            list(Session.objects.values_list("session_key", flat=True)),
-            [self.client.session.session_key],
+        self.assertCountEqual(
+            Session.objects.values_list("session_key", flat=True),
+            ["live", self.client.session.session_key],
         )
 
     def login(self, **fields):
