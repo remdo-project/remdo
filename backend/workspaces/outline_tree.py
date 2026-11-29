@@ -6,7 +6,7 @@ import json
 
 from django.db import transaction
 
-from . import models
+from . import models, store
 
 
 def stripped(tree):
@@ -38,14 +38,14 @@ def current(tree, reading):
     return tree if tree is not None and same(tree, reading) else match(reading, tree)
 
 
-def kept(workspace, reading):
-    """The current tree of `workspace`'s document, whose file reads as `reading`, which its cache
-    row then holds."""
+def kept(workspace, reading, version):
+    """The current tree of `workspace`'s document, whose file at `version` reads as `reading`,
+    which its cache row then holds while that version is still the file's."""
     with transaction.atomic():
         rows = _locked(workspace)
         tree = rows.values_list("tree", flat=True).first()
         result = current(tree, reading)
-        if result is not tree:
+        if result is not tree and store.version(workspace, store.README) == version:
             _store(workspace, rows, result)
     return result
 

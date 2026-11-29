@@ -16,7 +16,7 @@ from . import models, outline_tree, store, text_format
 from .models import WORKSPACE_NAME_MAX_LENGTH
 
 DOCUMENT_SUFFIX = ".md"
-README = "README.md"
+README = store.README
 MISSING_WORKSPACE = "The workspace is not available. Read the account root for them."
 TEMPORARY_REF = re.compile(rf"(.+{re.escape(DOCUMENT_SUFFIX)})/({text_format.NOTE_ID.pattern})")
 
@@ -698,6 +698,9 @@ class TextNote(Note):
         before = dict(node)
         if self.kind == "body":
             node["source"] = text_format.lines_of(text) if text else []
+            # A body keeps its text as given, which its lines must spell exactly.
+            if "\n".join(node["source"]) != text:
+                self.call.refuse("INVALID_ARGUMENT", "text: it wouldn't read back as given.")
         else:
             read = text_format.to_json(text_format.read(text))
             [new] = read["children"] if len(read["children"]) == 1 else [None]
@@ -863,7 +866,7 @@ class WorkspaceCall(Call):
                 tree = outline_tree.current(outline.tree, reading)
             elif self.is_readme(path):
                 try:
-                    tree = self.kept = outline_tree.kept(self.workspace, reading)
+                    tree = self.kept = outline_tree.kept(self.workspace, reading, version)
                 except models.Workspace.DoesNotExist as error:
                     raise Refusal("NOT_FOUND", MISSING_WORKSPACE) from error
             else:

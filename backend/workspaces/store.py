@@ -19,6 +19,8 @@ from .models import (
     delete_unreferenced_blobs,
 )
 
+# A workspace's one document, until multi-file workspaces return.
+README = "README.md"
 CONTINUE_WITHIN = timedelta(minutes=2)
 OPEN_AT_MOST = timedelta(minutes=10)
 

@@ -235,6 +235,24 @@
     - {op: setText, target: "- a", text: "- a2\n    - id:: zz"}
   refused: INVALID_ARGUMENT
 
+- name: body text ending in a line break is refused
+  before: |
+    # A
+
+    one
+  operations:
+    - {op: setText, target: one, text: "two\n"}
+  refused: INVALID_ARGUMENT
+
+- name: body text with carriage returns is refused
+  before: |
+    # A
+
+    one
+  operations:
+    - {op: setText, target: one, text: "two\r\nthree"}
+  refused: INVALID_ARGUMENT
+
 - name: emptying a body is refused
   before: |
     # A

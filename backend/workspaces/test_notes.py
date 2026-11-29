@@ -607,6 +607,23 @@ class SingleFileWorkspaceTests(TestCase):
             {self.readme: store.read(self.workspace, "README.md").blob_hash},
         )
 
+    def test_a_read_of_a_version_changed_meanwhile_keeps_no_tree(self):
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n")})
+        document = notes.read(self.owner, self.readme, depth=1)
+        [child] = document["children"]
+        stale = source.open_call(self.owner, self.workspace.pk)
+        stale.tree.reading("README.md")
+        notes.call(
+            self.owner,
+            [{"op": "setText", "target": child["ref"], "text": "- a2"}],
+            {self.readme: document["version"]},
+        )
+
+        stale.note_at("README.md").read(1)
+
+        [edited] = notes.read(self.owner, self.readme, depth=1)["children"]
+        self.assertEqual(edited["ref"], child["ref"])
+
     def test_a_workspace_holds_its_readme_which_reads_empty_until_saved(self):
         node = notes.read(self.owner, self.workspace.pk, depth=1)
 

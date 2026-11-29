@@ -80,6 +80,6 @@ class KeptTreeTests(TestCase):
         models.Workspace.objects.filter(pk=workspace.pk).delete()
 
         with self.assertRaises(models.Workspace.DoesNotExist):
-            outline_tree.kept(workspace, tree_of("- a\n"))
+            outline_tree.kept(workspace, tree_of("- a\n"), None)
 
         self.assertFalse(models.DocumentState.objects.exists())
