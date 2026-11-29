@@ -29,12 +29,26 @@ const noPeers: Provider = {
   on: () => {},
 };
 
-function withEditor<T>(doc: Doc, run: (editor: LexicalEditor, binding: ReturnType<typeof createBindingV2__EXPERIMENTAL>) => T): T {
-  const editor = createEditor(editorConfig);
+function withEditor<T>(
+  doc: Doc,
+  run: (editor: LexicalEditor, binding: ReturnType<typeof createBindingV2__EXPERIMENTAL>) => T,
+  onError = editorConfig.onError,
+): T {
+  const editor = createEditor({ ...editorConfig, onError });
   const binding = createBindingV2__EXPERIMENTAL(editor, 'outline-tree', doc, new Map([['outline-tree', doc]]));
   syncYjsStateToLexicalV2__EXPERIMENTAL(binding, noPeers);
   editor.update(() => {}, { discrete: true });
   return run(editor, binding);
+}
+
+/**
+ * What `read` returns from a document's current Yjs state, read as the editor holds it. An error
+ * loading the state throws, where production's editor would report it and read what loaded.
+ */
+export function readDoc<T>(doc: Doc, read: () => T): T {
+  return withEditor(doc, (editor) => editor.getEditorState().read(read), (error) => {
+    throw error;
+  });
 }
 
 /** The tree of a document's current Yjs state. */
