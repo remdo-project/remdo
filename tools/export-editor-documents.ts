@@ -1,5 +1,5 @@
 // Reads JSON lines of editor documents' Yjs states, {doc, state} with the state in base64, and
-// writes JSON lines of their exports, {doc, ...ExportedDocument}, for export_editor_documents.
+// writes JSON lines of their exports, {doc, ...ExportedDocument}, for check_editor_documents.
 import { Buffer } from 'node:buffer';
 import process from 'node:process';
 import { createInterface } from 'node:readline';
