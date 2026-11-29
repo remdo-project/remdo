@@ -36,7 +36,7 @@ async function change(client: QueryClient, operation: NoteOperation) {
     const landed = () => client.getQueryState(ACCOUNT_QUERY)?.dataUpdatedAt;
     const before = landed();
     try {
-      const list = await readNote('me', { depth: 2 });
+      const list = await readNote('me', { depth: 1 });
       // A query read landing meanwhile started after the change, so it is at least as new.
       if (landed() === before) client.setQueryData(ACCOUNT_QUERY, list);
     } catch {
@@ -71,7 +71,7 @@ export function useWorkspaces() {
   const query = useQuery({
     queryKey: ACCOUNT_QUERY,
     enabled,
-    queryFn: ({ signal }) => readNote('me', { depth: 2 }, signal),
+    queryFn: ({ signal }) => readNote('me', { depth: 1 }, signal),
   });
   const workspaces = useMemo(
     () => query.data?.children?.map((workspace) => workspaceEntry(client, workspace)) ?? [],

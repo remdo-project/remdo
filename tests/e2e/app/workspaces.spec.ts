@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '#e2e/fixtures';
 import type { components } from '#platform/http/api-schema';
+import { ensureReady } from '../editor/_support/bridge';
 
 async function accountWorkspaces(page: Page): Promise<Array<{ ref: string }>> {
   return ((await (await page.request.get('/api/notes/me')).json()) as { children: Array<{ ref: string }> }).children;
@@ -31,10 +32,12 @@ test('a workspace opens from Home as its document, saves, renames and deletes', 
   await expect(page.getByRole('heading', { name: 'Lisbon trip', level: 1 })).toBeVisible();
   const outline = page.getByRole('textbox', { name: 'Outline' });
   await expect(outline).toHaveAttribute('contenteditable', 'true');
-  await outline.click();
+  await ensureReady(page);
+  // The caret lands in the outline, as in an editor document.
   await page.keyboard.type('Flights');
   const workspace = (await accountWorkspaces(page))[0]!.ref;
-  await expect.poll(() => readme(page, workspace)).toBe('- Flights\n');
+  // The hub saves up to five seconds after an edit, then Django commits the file.
+  await expect.poll(() => readme(page, workspace), { timeout: 15_000 }).toBe('- Flights\n');
 
   await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('button', { name: 'Home' }).click();
   const currentServer = page.getByRole('group', { name: 'Current Server', exact: true });

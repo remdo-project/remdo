@@ -53,10 +53,6 @@ function WorkspaceDocument({ workspace, zoomed, onClose }: { workspace: Workspac
     return () => { document.title = APP_TITLE; };
   }, [pageTitle]);
 
-  useEffect(() => {
-    headingRef.current?.focus();
-  }, []);
-
   return (
     <div className="document-editor-shell" data-menu-target={zoomed ? 'note' : menuTarget} ref={shellRef}>
       <DocumentToolbar
@@ -71,7 +67,7 @@ function WorkspaceDocument({ workspace, zoomed, onClose }: { workspace: Workspac
         <div className="location-header" onFocus={targetHeader} onPointerMove={targetHeader}>
           <div className="location-header-heading">
             <DocumentMenu
-              label={name}
+              label={label}
               note={workspace}
               onDelete={openDelete}
               onRename={openRename}
