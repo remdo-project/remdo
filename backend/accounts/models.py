@@ -45,10 +45,9 @@ def record_verified_address(user):
     """An operator vouches for the address, so mandatory verification cannot lock it out."""
     from allauth.account.models import EmailAddress
 
-    if not EmailAddress.objects.filter(email=user.email).exclude(user=user).exists():
-        EmailAddress.objects.get_or_create(
-            user=user, email=user.email, defaults={"primary": True, "verified": True}
-        )
+    EmailAddress.objects.get_or_create(
+        user=user, email=user.email, defaults={"primary": True, "verified": True}
+    )
 
 
 @receiver(post_save, sender=User)
