@@ -1,46 +1,63 @@
 import base64
 import json
 import subprocess
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandError
 from workspaces import outline_tree, text_format
 
-from documents.models import Document, DocumentContent, DocumentGrant
+from documents.models import Document, DocumentGrant
 
 REPO = Path(__file__).resolve().parents[4]
-EXPORTER = ["node", "--import", "tsx", "tools/export-editor-documents.ts"]
 
 
-def export(states):
-    """Each editor document's export, by document ID, from its Yjs state, by Node's exporter."""
-    lines = "".join(
-        json.dumps({"doc": doc, "state": base64.b64encode(state).decode()}) + "\n"
-        for doc, state in states.items()
-    )
-    try:
-        finished = subprocess.run(
-            EXPORTER, cwd=REPO, input=lines, capture_output=True, text=True, check=True
+class NodeExporter:
+    """Node's exporter (tools/export-editor-documents.ts), one document at a time, which runs only
+    from a checkout of the repository."""
+
+    def __enter__(self):
+        self.process = subprocess.Popen(
+            ["node", "--import", "tsx", "tools/export-editor-documents.ts"],
+            cwd=REPO,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
         )
-    except subprocess.CalledProcessError as error:
-        raise CommandError(f"The exporter failed: {error.stderr}") from error
-    exports = (json.loads(line) for line in finished.stdout.splitlines() if line)
-    return {exported.pop("doc"): exported for exported in exports}
+        return self
+
+    def export(self, document_id, state):
+        line = {"doc": document_id, "state": base64.b64encode(state).decode()}
+        self.process.stdin.write(json.dumps(line) + "\n")
+        self.process.stdin.flush()
+        exported = self.process.stdout.readline()
+        if not exported:
+            raise CommandError("The exporter stopped; see its errors above.")
+        return json.loads(exported)
+
+    def __exit__(self, *exc_info):
+        self.process.stdin.close()
+        self.process.wait()
 
 
 def _trackable(path):
-    """Whether Git could track `path`, which then isn't somewhere users' notes may go."""
-    if not path.is_relative_to(REPO):
-        return False
-    ignored = subprocess.run(["git", "check-ignore", "-q", str(path)], cwd=REPO, check=False)
-    return ignored.returncode != 0
+    """Whether a Git repository could track `path`, which then isn't somewhere users' notes go."""
+    existing = next(parent for parent in (path, *path.parents) if parent.exists())
+    checked = subprocess.run(
+        ["git", "-C", str(existing), "check-ignore", "-q", str(path)],
+        capture_output=True,
+        check=False,
+    )
+    # 1 means a repository holds the path without ignoring it; 128, that none holds it.
+    return checked.returncode == 1
 
 
 class Command(BaseCommand):
     help = (
-        "Export every editor document as text-format Markdown, with a manifest for importing it "
-        "as a workspace, and print counts only. Fails when a document doesn't export whole."
+        "Export every editor document as text-format Markdown, with its tree and a manifest for "
+        "importing it as a workspace, and print counts only. Fails when a document doesn't "
+        "export whole."
     )
 
     def add_arguments(self, parser):
@@ -48,54 +65,61 @@ class Command(BaseCommand):
 
     def handle(self, output, **options):
         output = output.resolve()
+        if output.exists():
+            raise CommandError(f"{output} already exists.")
         if _trackable(output):
             raise CommandError(
                 f"{output} is somewhere Git could track; export users' notes elsewhere."
             )
-        if output.exists():
-            raise CommandError(f"{output} already exists.")
+        grants = defaultdict(list)
+        for document_id, user_id in DocumentGrant.objects.order_by("user_id").values_list(
+            "document_id", "user_id"
+        ):
+            grants[document_id].append(user_id)
         documents = Document.objects.order_by("created_at", "id").values(
-            "id", "owner_id", "title", "created_at"
+            "id", "owner_id", "title", "created_at", "documentcontent__state"
         )
-        grants = {}
-        for document_id, user_id in DocumentGrant.objects.values_list("document_id", "user_id"):
-            grants.setdefault(document_id, []).append(user_id)
-        states = {
-            document_id: bytes(state)
-            for document_id, state in DocumentContent.objects.values_list("document_id", "state")
-        }
-        exports = export(states)
 
         output.mkdir(parents=True)
         manifest = []
-        unhandled, dropped, totals = Counter(), Counter(), Counter(documents=0)
-        for document in documents:
-            totals["documents"] += 1
-            entry = {
-                "id": document["id"],
-                "owner": document["owner_id"],
-                "title": document["title"],
-                "created": document["created_at"].isoformat(),
-                "grants": sorted(grants.get(document["id"], [])),
-                "file": None,
-            }
-            exported = exports.get(document["id"])
-            if exported is None:
-                totals["without content"] += 1
-            else:
+        unhandled, dropped, totals = Counter(), Counter(), Counter()
+        with NodeExporter() as exporter:
+            for document in documents.iterator():
+                entry = {
+                    "id": document["id"],
+                    "owner": document["owner_id"],
+                    "title": document["title"],
+                    "created": document["created_at"].isoformat(),
+                    "grants": grants[document["id"]],
+                    "text": None,
+                }
+                manifest.append(entry)
+                state = document["documentcontent__state"]
+                if state is None:
+                    totals["without content"] += 1
+                    continue
+                exported = exporter.export(document["id"], bytes(state))
                 tree = exported["tree"]
                 text = text_format.write(text_format.from_json(tree))
                 reads_back = outline_tree.same(tree, text_format.to_json(text_format.read(text)))
                 if not reads_back:
                     totals["not reading back as their tree"] += 1
-                entry["file"] = f"{document['id']}.md"
-                (output / entry["file"]).write_text(text, encoding="utf-8")
-                entry.update(exported, readsBack=reads_back)
+                entry.update(
+                    text=f"{document['id']}.md",
+                    tree=f"{document['id']}.json",
+                    readsBack=reads_back,
+                    unhandled=exported["unhandled"],
+                    dropped=exported["dropped"],
+                )
+                (output / entry["text"]).write_text(text, encoding="utf-8")
+                (output / entry["tree"]).write_text(
+                    json.dumps({"tree": tree, "folded": exported["folded"]}), encoding="utf-8"
+                )
                 unhandled.update(exported["unhandled"])
                 dropped.update(exported["dropped"])
-            manifest.append(entry)
         (output / "manifest.json").write_text(json.dumps({"documents": manifest}), encoding="utf-8")
 
+        totals["documents"] = len(manifest)
         self.stdout.write(
             json.dumps({**totals, "unhandled": unhandled, "dropped": dropped}, indent=1)
         )

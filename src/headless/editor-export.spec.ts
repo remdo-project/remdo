@@ -2,25 +2,26 @@ import { $createAutoLinkNode, $createLinkNode } from '@lexical/link';
 import { $createListItemNode, $createListNode } from '@lexical/list';
 import type { ListItemNode, ListType } from '@lexical/list';
 import { $createLineBreakNode, $createTextNode, $getRoot, $setState } from 'lexical';
+import type { TextNode } from 'lexical';
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import { $createNoteLinkNode } from '#client/editor/features/links/note-link-node';
 import { $setNoteCheckedRaw } from '#client/editor/features/list-types/checked-state';
 import { markerState } from '#client/editor/features/list-types/note-marker';
+import { $addNoteBody } from '#client/editor/features/note-body/note-body-ops';
 import { $setNoteFolded } from '#client/editor/outline/fold-state';
 import { $getOrCreateChildList } from '#client/editor/outline/list-structure';
-import { $isNoteBodyNode, $createBodyWrapper } from '#client/editor/outline/note-body-node';
 import { noteIdState } from '#client/editor/runtime/note-ids/note-id-state';
 import { updateDoc } from './outline-tree/yjs';
 import { exportEditorDocument } from './editor-export';
 
 let ids = 0;
 
-function $note(text: string | ReturnType<typeof $createTextNode>[], fields: { checked?: boolean; marker?: string } = {}): ListItemNode {
+function $note(text: string, fields: { checked?: boolean; marker?: string } = {}): ListItemNode {
   const item = $createListItemNode();
   ids += 1;
   $setState(item, noteIdState, `n${ids}`);
-  item.append(...(typeof text === 'string' ? [$createTextNode(text)] : text));
+  item.append($createTextNode(text));
   if (fields.checked) $setNoteCheckedRaw(item, true);
   if (fields.marker) $setState(item, markerState, fields.marker);
   return item;
@@ -43,10 +44,7 @@ const outline = (text: string, fields: Record<string, unknown> = {}) => ({
 
 describe('exporting an editor document', () => {
   it('reads notes without a marker of their own by their list\'s type', () => {
-    const doc = editorDocument((list) => {
-      const done = $note('done', { checked: true });
-      list('check', $note('open'), done);
-    });
+    const doc = editorDocument((list) => list('check', $note('open'), $note('done', { checked: true })));
 
     const { tree, unhandled } = exportEditorDocument(doc);
 
@@ -81,12 +79,9 @@ describe('exporting an editor document', () => {
   it('reads a note\'s body as plain text before its children', () => {
     const doc = editorDocument((list) => {
       const note = $note('note');
-      const wrapper = $createBodyWrapper();
-      const body = wrapper.getFirstChild();
-      if ($isNoteBodyNode(body)) body.append($createTextNode('a body'));
       list('bullet', note);
       $getOrCreateChildList(note).append($note('child'));
-      note.insertAfter(wrapper);
+      $addNoteBody(note).append($createTextNode('a body'));
     });
 
     const { tree, unhandled } = exportEditorDocument(doc);
@@ -110,13 +105,13 @@ describe('exporting an editor document', () => {
 
   it('counts what the tree can\'t carry', () => {
     const doc = editorDocument((list) => {
-      const highlighted = $createTextNode('marked');
-      highlighted.toggleFormat('highlight');
-      const broken = $note([$createTextNode('one')]);
+      const highlighted = $note('marked');
+      (highlighted.getFirstChildOrThrow() as TextNode).toggleFormat('highlight');
+      const broken = $note('one');
       broken.append($createLineBreakNode(), $createTextNode('two'));
       const linked = $note('');
       linked.append($createNoteLinkNode({ docId: 'doc', noteId: 'note' }).append($createTextNode('there')));
-      list('bullet', $note([highlighted]), broken, linked);
+      list('bullet', highlighted, broken, linked);
     });
 
     expect(exportEditorDocument(doc).unhandled).toEqual({

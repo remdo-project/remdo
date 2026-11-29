@@ -7,8 +7,8 @@ import { $createListItemNode, $createListNode } from '@lexical/list';
 import { $createTextNode, $getRoot, createEditor } from 'lexical';
 import { describe, expect, it } from 'vitest';
 import { $setNoteCheckedRaw } from '#client/editor/features/list-types/checked-state';
+import { $addNoteBody } from '#client/editor/features/note-body/note-body-ops';
 import { $getOrCreateChildList } from '#client/editor/outline/list-structure';
-import { $createBodyWrapper, $isNoteBodyNode } from '#client/editor/outline/note-body-node';
 import { editorConfig } from '#client/editor/runtime/config';
 import { createAccountFixture } from '#tests-common/account-fixture';
 import { createFixtureDocuments } from '#tools/fixture-document';
@@ -26,10 +26,7 @@ function legacyContent() {
     const bodied = note('with a body');
     const tasks = note('tasks');
     $getRoot().clear().append($createListNode('bullet').append(note('open'), checked, bodied, tasks));
-    const wrapper = $createBodyWrapper();
-    const body = wrapper.getFirstChild();
-    if ($isNoteBodyNode(body)) body.append($createTextNode('the body'));
-    bodied.insertAfter(wrapper);
+    $addNoteBody(bodied).append($createTextNode('the body'));
     const done = note('done');
     $setNoteCheckedRaw(done, true);
     const checklist = $getOrCreateChildList(tasks);
@@ -39,7 +36,7 @@ function legacyContent() {
   return editor.getEditorState().toJSON();
 }
 
-interface ManifestEntry { id: string; file: string | null; tree: unknown; readsBack: boolean }
+interface ManifestEntry { id: string; text: string | null; readsBack: boolean; unhandled: Record<string, number> }
 
 describe('exporting editor documents', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
   it('writes each stored editor document as text, with the notes the editor shows', async () => {
@@ -53,6 +50,7 @@ describe('exporting editor documents', { timeout: COLLAB_LONG_TIMEOUT_MS }, () =
     const { documents } = JSON.parse(await readFile(join(output, 'manifest.json'), 'utf8')) as { documents: ManifestEntry[] };
     const entry = documents.find((document) => document.id === id)!;
     expect(entry.readsBack).toBe(true);
-    expect(await readFile(join(output, entry.file!), 'utf8')).toBe('- open\n- [x] checked\n- with a body\n    > the body\n- tasks\n    - [ ] todo\n    - [x] done\n');
+    expect(entry.unhandled).toEqual({});
+    expect(await readFile(join(output, entry.text!), 'utf8')).toBe('- open\n- [x] checked\n- with a body\n    > the body\n- tasks\n    - [ ] todo\n    - [x] done\n');
   });
 });

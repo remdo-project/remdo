@@ -123,11 +123,11 @@ deploys to production:
 
 Steps, in order, one pull request in review at a time:
 
-1. **Exporter tag.** Run `export_editor_documents` on a fresh production copy
-   until it exports every document whole, then tag the commit it ran from. The
-   cutover exports from that tag, so later steps delete the exporter with the
-   editor code it reads through. A Lexical or Yjs update, or a change to how
-   editor documents are stored, needs a new run and tag.
+1. **Exporter tag.** Run `export_editor_documents`, from a checkout, on a fresh
+   production copy until it exports every document whole, then tag the commit
+   it ran from. The cutover exports from that tag, so later steps delete the
+   exporter with the editor code it reads through. A Lexical or Yjs update, or
+   a change to how editor documents are stored, needs a new run and tag.
 2. **Tests on test documents.** Script editor tests off IDs taken from note
    text, one area at a time, then start every editor test from a
    [test document](specs/testing/test-documents.md) and compare with `toMatchDocument`. Browser and

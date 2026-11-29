@@ -4,7 +4,7 @@ import type { LexicalNode, TextFormatType } from 'lexical';
 import { $getRoot, $getState, $isLineBreakNode, $isTextNode } from 'lexical';
 import { $isDateNode } from '#client/editor/features/date/date-node';
 import { $getNoteChecked } from '#client/editor/features/list-types/checked-state';
-import { checkboxState, markerState, verbatimState } from '#client/editor/features/list-types/note-marker';
+import { $hasNoteCheckbox, markerState, verbatimState } from '#client/editor/features/list-types/note-marker';
 import { getContentSiblings } from '#client/editor/outline/list-structure';
 import { $resolveRootContentList } from '#client/editor/outline/schema';
 import { getNestedList } from '#client/editor/outline/selection/tree';
@@ -36,14 +36,19 @@ export function $readTree(): Document {
   return { id: $getDocumentTextId($getRoot()), children: list ? $readNotes(list) : [] };
 }
 
-function $readNotes(list: ListNode): TreeNote[] {
+type NoteReader = (item: ListItemNode, list: ListNode, afterNumber: boolean) => TreeNote;
+
+const $readWithChildren: NoteReader = (item, list, afterNumber) => $readNote(item, list.getListType(), { afterNumber });
+
+/** A list's notes, each read by `readNote`. */
+export function $readNotes(list: ListNode, readNote: NoteReader = $readWithChildren): TreeNote[] {
   const notes: TreeNote[] = [];
   for (const item of getContentSiblings(list)) {
-    const note = $readNote(item, list.getListType(), { afterNumber: isNumbered(notes.at(-1)) });
+    const note = readNote(item, list, isNumbered(notes.at(-1)));
     notes.push(note);
     // A body has no children, so notes nested under one read as the notes after it.
     const nested = note.kind === 'body' ? getNestedList(item) : null;
-    if (nested) notes.push(...$readNotes(nested));
+    if (nested) notes.push(...$readNotes(nested, readNote));
   }
   return notes;
 }
@@ -53,11 +58,10 @@ export function $readNote(item: ListItemNode, listType: string, { children = tru
   const cacheId = $getNoteId(item);
   const marker = $getState(item, markerState);
   if (marker === 'block') return { kind: 'body', source: item.getTextContent().split('\n'), cacheId };
-  const boxed = $getState(item, checkboxState) === true || (marker === undefined && listType === 'check');
   const note: OutlineNote = {
     kind: 'outline',
     marker: markerFromEditor(marker, listType, afterNumber),
-    checkbox: boxed ? ($getNoteChecked(item) === true ? 'checked' : 'open') : null,
+    checkbox: $hasNoteCheckbox(item) ? ($getNoteChecked(item) === true ? 'checked' : 'open') : null,
     name: null,
     runs: [],
     id: $hasTextId(item) ? cacheId : null,

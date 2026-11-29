@@ -49,8 +49,18 @@ class ExportEditorDocumentsTests(TestCase):
         Document.objects.all().delete()
 
     def run_export(self, exports):
+        class Exporter:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc_info):
+                pass
+
+            def export(self, document_id, state):
+                return exports[document_id]
+
         stdout = StringIO()
-        with patch.object(export_editor_documents, "export", return_value=exports):
+        with patch.object(export_editor_documents, "NodeExporter", Exporter):
             call_command("export_editor_documents", str(self.output), stdout=stdout)
         return json.loads(stdout.getvalue())
 
@@ -70,10 +80,11 @@ class ExportEditorDocumentsTests(TestCase):
                 (empty.id, self.owner.pk, "Empty", []),
             ],
         )
-        self.assertEqual(manifest[0]["tree"]["children"][0]["cacheId"], "c-a")
+        tree = json.loads((self.output / manifest[0]["tree"]).read_text())["tree"]
+        self.assertEqual(tree["children"][0]["cacheId"], "c-a")
         self.assertTrue(manifest[0]["readsBack"])
-        self.assertIsNone(manifest[1]["file"])
-        self.assertEqual((self.output / manifest[0]["file"]).read_text(), "- [x] a\n")
+        self.assertIsNone(manifest[1]["text"])
+        self.assertEqual((self.output / manifest[0]["text"]).read_text(), "- [x] a\n")
         self.assertEqual(counts["documents"], 2)
         self.assertEqual(counts["without content"], 1)
 
@@ -87,14 +98,19 @@ class ExportEditorDocumentsTests(TestCase):
     def test_a_tree_that_doesnt_read_back_fails_the_export(self):
         document = Document.objects.create(owner=self.owner, title="Odd")
         DocumentContent.objects.create(document=document, state=b"state")
-        unreadable = outline("a")
-        unreadable["runs"] = [{"kind": "text", "text": " a ", "marks": []}]
+        unreadable = outline("a", runs=[{"kind": "text", "text": " a ", "marks": []}])
 
         with self.assertRaises(CommandError):
             self.run_export({document.id: exported(unreadable)})
 
     def test_the_export_goes_only_where_git_cant_track_it(self):
-        for output in (export_editor_documents.REPO / "docs" / "export", self.output.parent):
-            with self.subTest(output=output), self.assertRaises(CommandError):
-                call_command("export_editor_documents", str(output), stdout=StringIO())
-        self.assertFalse((export_editor_documents.REPO / "docs" / "export").exists())
+        tracked = export_editor_documents.REPO / "docs" / "export"
+
+        with self.assertRaises(CommandError):
+            call_command("export_editor_documents", str(tracked), stdout=StringIO())
+
+        self.assertFalse(tracked.exists())
+
+    def test_the_export_goes_only_into_a_new_directory(self):
+        with self.assertRaises(CommandError):
+            call_command("export_editor_documents", str(self.output.parent), stdout=StringIO())

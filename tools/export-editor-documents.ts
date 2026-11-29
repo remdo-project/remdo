@@ -7,7 +7,6 @@ import * as Y from 'yjs';
 import { exportEditorDocument } from '../src/headless/editor-export';
 
 for await (const line of createInterface({ input: process.stdin, crlfDelay: Infinity })) {
-  if (!line) continue;
   const { doc: id, state } = JSON.parse(line) as { doc: string; state: string };
   const doc = new Y.Doc();
   Y.applyUpdate(doc, Buffer.from(state, 'base64'));
