@@ -110,7 +110,8 @@ deploys to production:
 - Topic branches merge into it through pull requests, and CI runs on those and
   on pushes to it.
 - Each step deletes the editor-document code, tests and specification wording
-  it replaces; only the migration reads editor documents.
+  it replaces, except what the exporter (`src/headless/editor-export.ts`)
+  imports, which moves beside it while its [stored cases](../tests/fixtures/editor-export/cases.json) keep passing.
 - `main` takes dependency updates and fixes, merged into the branch regularly;
   editor work there pauses.
 - [test.remdo.com](guides/production-deployment.md#deploy-to-the-test-sandbox) previews the branch. Migration dry runs use a local copy of
@@ -123,74 +124,50 @@ deploys to production:
 
 Steps, in order, one pull request in review at a time:
 
-1. **Exporter tag.** Run `export_editor_documents`, from a checkout, on a fresh
-   production copy until it exports every document whole, then tag the commit
-   it ran from. The cutover exports from that tag, so later steps delete the
-   exporter with the editor code it reads through. A Lexical or Yjs update, or
-   a change to how editor documents are stored, needs a new run and tag.
-2. **Tests on test documents.** Script editor tests off IDs taken from note
-   text, one area at a time, then start every editor test from a
-   [test document](specs/testing/test-documents.md) and compare with `toMatchDocument`. Browser and
-   collaboration fixtures load through Python's reader and Node's tree. Delete
-   `toMatchOutline`, the fixture builder and the fixture rules editor
-   documents need. A trial run failed 474 of 853 editor tests, about 250 on
-   text-derived IDs; body and marker differences move with the production
-   steps that fix them.
-3. **Gestures.** Gestures place, convert and check notes by [list types](specs/outliner/list-types.md),
-   and list-level types and the legacy marker fallback go.
-4. **Blocks and bodies.** Headings, `block` lines and bodies become Markdown
+1. **Tests on test documents.** Start every editor test from a
+   [test document](specs/testing/test-documents.md), compared with `toMatchDocument`, scripting tests off IDs
+   taken from note text one area at a time. Delete `toMatchOutline`, the
+   fixture builder and the fixture rules editor documents need.
+2. **Gestures.** Gestures place, convert and check notes by [list types](specs/outliner/list-types.md);
+   list-level types and the legacy marker fallback go.
+3. **Blocks and bodies.** Headings, `block` lines and bodies become Markdown
    source lines without the body wrapper, and links keep every target as
-   written. Decide whether bodies render when not being edited; the
-   [note body](specs/outliner/body.md) shows them as written. The editor keeps a note's name in its
-   text, with any escape that stops text from reading as a name, so
-   `foo:: x` names and `foo\:: x` stays literal.
-5. **Editable workspace outline.** A workspace's document opens in the
-   editor, replacing the read-only outline, its text box and editor documents
-   in the UI. Its breadcrumb reads Home, then the workspace's name.
-6. **Editor actions as note operations.** The open document's semantic
-   operations move into note operations, leaving the open document as the
-   editor session; consider the [note range](specs/outliner/selection.md#note-ranges) as the operand of Move and
-   Delete. Operation cases are written once, as text before, operations, and
-   text after or the refusal, run on Python and a few on each other surface;
-   add that rule to the [testing policy](dev/testing.md) once it has worked. Each editor
-   action changes the document as some sequence of note operations would, and
-   a document edits and saves stably through the randomized test and a real
-   process kill.
-7. **Note layer.** `resolve(uri)` for `note:` across workspaces,
-   [`/n/` URLs](specs/outliner/note-ids.md#ids-in-workspaces) for workspaces and notes, then [search](specs/outliner/search.md#future) across the account's
-   workspaces.
-8. **Sharing.** [Workspace members](specs/access/access-control.md#future), shared on Home as editor documents are.
-9. **Live safety.**
+   written. A note's name stays in its text, escaped when it shouldn't read as
+   one. Decide whether bodies render when not being edited.
+4. **Editable workspace outline.** A workspace's document opens in the editor,
+   replacing the read-only outline, its text box and editor documents in the
+   UI.
+5. **Editor actions as note operations.** The open document's semantic
+   operations move into [note operations](specs/outliner/note-operations.md), with cases written once as
+   text before, operations, and text after or the refusal.
+6. **Note layer.** `resolve(uri)` for `note:`, [`/n/` URLs](specs/outliner/note-ids.md#ids-in-workspaces) for workspaces
+   and notes, and [search](specs/outliner/search.md#future) across the account's workspaces.
+7. **Sharing.** [Workspace members](specs/access/access-control.md#future), shared on Home as editor documents are.
+8. **Live safety.**
    [Note operations on open rooms and stale clients](architecture.md#workspace-document-state).
-   Two editors and an agent then work together with no silent loss beyond the
-   V2 binding's move limit, which cutover accepts.
-10. **Migration.** An import command turns each document in the exporter's
-    manifest into a workspace whose `README.md` holds the exported text, with
-    the document's owner and its grants as members. Its cache row keeps the
-    exported tree, so notes keep their cache IDs, folded notes stay folded, and
-    old `/n/` URLs redirect. History starts with one import revision per
-    workspace, and undo resets. A dry run on a production copy checks it before
-    cutover.
-11. **Cleanup.** Remove `DocumentContent`, `DocumentGrant`, per-call headless
-    editors, old routes and the experimental flag from everything but the
-    migration. Give the remaining kinds, such as account roots and user-data
-    notes, note operations or retire them; drop editor documents from the sources
-    and their sharing rules; rename what remains of the open document to the
-    editor session. Update the published OpenAI plugin and any pending directory
-    review as the MCP change needs, and remove the [format](format.md)'s note on existing
-    documents.
-12. **Cutover.** Stop writes and back up production, export from the
-    exporter's tag, merge the branch into `main` and deploy it, then import and
-    check the result before writes reopen.
-    - Until writes reopen, a problem rolls back: restore the backup and revert
-      `main`. Afterwards it's fixed forward.
-    - Edits made offline and not synced before cutover are lost; while the app
-      is experimental, there's no grace period or announcement.
+9. **Migration.** A data migration runs the exporter on
+   every editor document and makes a workspace with the same ID, the exported
+   text as `README.md`, one import revision, and the document's owner and
+   grants as members. It fails if any document doesn't export whole. Folds,
+   note-level zoom URLs and undo history don't carry over; titles keep their
+   length, and blank ones get a name. A dry run on a production copy checks it.
+10. **Cleanup.** Remove editor documents from everything but the migration:
+    their models' use, per-call headless editors, old routes, the experimental
+    flag, sources and sharing rules. Give the remaining kinds note operations or
+    retire them, rename what remains of the open document to the editor
+    session, update the published OpenAI plugin as the MCP change needs, and
+    remove the [format](format.md)'s note on existing documents.
+11. **Cutover.** Back up production, stop it, deploy, and check before writes
+    reopen; until then a problem rolls back by restoring the backup and
+    reverting `main`.
+    - Edits not synced before cutover are lost.
     - If the [Claude directory review](#claude-mcp-save-a-conversation-to-remdo)
       is still pending, the submitted MCP tools keep their names and schemas,
-      acting on workspaces, until it ends. Otherwise the note tools replace them.
-    - Editor documents' tables stay, read-only, for recovering a document by
-      hand, until a later change removes them with the migration.
+      acting on workspaces, until it ends.
+    - `main` holds Lexical and Yjs updates until cutover, or the dry run runs
+      again after one.
+12. **Migration removal.** The next release deletes the migration, the
+    exporter, what it imports and editor documents' tables.
 13. **Tracking cleanup.** Fold into their owners or remove what this migration
     made obsolete in this record, the [legacy backlog](legacy-backlog.md) and the format's
     Follow-up, then delete this section.
