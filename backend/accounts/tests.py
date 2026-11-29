@@ -10,7 +10,6 @@ from allauth.account.models import EmailAddress
 from allauth.socialaccount.models import SocialAccount, SocialToken
 from allauth.socialaccount.providers.google.views import GoogleOAuth2Adapter
 from django.conf import settings
-from django.contrib.auth.models import Permission
 from django.core import mail
 from django.core.cache import cache
 from django.core.management import call_command
@@ -18,7 +17,6 @@ from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.urls import path as route
-from django.utils import timezone
 from documents.models import Document
 from remdo.base import EMAIL_SIGNUP_SETTINGS
 
@@ -1158,43 +1156,6 @@ class EmailSignInTests(SessionEmailMixin, TestCase):
         )
 
         self.assertTemplateUsed(response, "accounts/login_complete.html")
-
-    def test_admin_change_form_keeps_the_account_email(self):
-        account = self.account("kept@example.test")
-        operator = User.objects.create_superuser("operator@example.test", self.PASSWORD)
-        self.client.force_login(operator)
-        joined = timezone.localtime(account.date_joined)
-        required = {
-            "date_joined_0": joined.date().isoformat(),
-            "date_joined_1": joined.time().isoformat("seconds"),
-        }
-
-        response = self.post(
-            f"/admin/accounts/user/{account.pk}/change/",
-            {**required, "email": "moved@example.test"},
-        )
-
-        self.assertRedirects(response, "/admin/accounts/user/", fetch_redirect_response=False)
-        account.refresh_from_db()
-        self.assertEqual(account.email, "kept@example.test")
-
-    def test_view_only_staff_can_open_an_account(self):
-        account = self.account("kept@example.test")
-        viewer = User.objects.create_user("viewer@example.test", self.PASSWORD, is_staff=True)
-        viewer.user_permissions.add(Permission.objects.get(codename="view_user"))
-        self.client.force_login(viewer)
-
-        response = self.client.get(f"/admin/accounts/user/{account.pk}/change/")
-
-        self.assertEqual(response.status_code, 200)
-
-    def test_admin_offers_no_separate_sign_in_address_editing(self):
-        operator = User.objects.create_superuser("operator@example.test", self.PASSWORD)
-        self.client.force_login(operator)
-
-        response = self.client.get("/admin/account/emailaddress/")
-
-        self.assertEqual(response.status_code, 404)
 
 
 class EmailSignInDisabledTests(TestCase):

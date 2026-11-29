@@ -167,6 +167,16 @@ Decisions requiring a contract owner's judgement:
    introduce vocabulary when it lands. This is the doc prose only, not the
    redesign that entry tracks.
 
+### Account administration
+
+- **Split account email identities.** Django administration keeps each
+  account's email fixed and offers no separate address editing, but two cases
+  still leave sign-in matching an allauth address that sharing does not: the
+  add form creates an account whose email another account already holds as a
+  verified address, and accounts renamed before the lock keep their old primary
+  address. Decide between rejecting held addresses on the add form, as
+  `provision_user` does, and reconciling existing data once.
+
 ### Documentation
 
 - **Large-scope documentation alignment.** Evaluate the structured finding

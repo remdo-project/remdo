@@ -205,10 +205,7 @@ permissions.
 
 The [deployment account bootstrap](../runtime/configuration.md#deployment-accounts)
 creates the initial administrator. Administrators manage subsequent accounts
-through Django administration. An account keeps the email it was created with:
-administration shows it read-only and offers no separate sign-in address
-editing, so address matching at sign-in, the session, and
-[sharing](#document-sharing) use that one address.
+through Django administration.
 
 `/admin/` is the Django administration entry route. Django staff status permits
 entry; model permissions control the available administrative actions. An
