@@ -7,7 +7,7 @@ import { createCollabPeer } from './_support/remdo-peers';
 describe('open document collaboration', () => {
   it('observes a remote parent change without retargeting a retained parent reference', meta({
     collabDocId: 'sdkRemoteParent',
-    fixture: 'tree-list-types',
+    legacyFixture: 'tree-list-types',
   }), async ({ remdo }) => {
     await remdo.waitForSynced();
     const peer = await createCollabPeer(remdo);

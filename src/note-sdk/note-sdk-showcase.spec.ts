@@ -70,7 +70,7 @@ describe('note SDK showcase', () => {
       });
     });
 
-    it('reads fresh child-list state through a retained parent reference', meta({ fixture: 'tree-list-types' }), async ({ remdo }) => {
+    it('reads fresh child-list state through a retained parent reference', meta({ legacyFixture: 'tree-list-types' }), async ({ remdo }) => {
       const parent = remdo.openDocument.noteRef('note2').getParent();
       expect(parent.getChildListType()).toBe('number');
 
@@ -109,7 +109,7 @@ describe('note SDK showcase', () => {
       expect(children[1]!.getChildren().map(note => note.getText())).toEqual(['note3']);
     });
 
-    it('walks document content through children reads, including bodies', meta({ fixture: 'editor-showcase' }), ({ remdo }) => {
+    it('walks document content through children reads, including bodies', meta({ legacyFixture: 'editor-showcase' }), ({ remdo }) => {
       interface OutlineEntry { text: string; body: string | null; childListType: NoteListType | null; children: OutlineEntry[] }
       const walk = (parent: DocumentNote['content'] | OpenDocumentNote): OutlineEntry[] => parent.getChildren().map((note) => ({
         text: note.getText(),

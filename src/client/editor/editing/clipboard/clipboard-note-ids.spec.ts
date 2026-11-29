@@ -306,7 +306,7 @@ describe('note ids on paste', () => {
 
   it(
     'regenerates noteIds for a cross-document cut while preserving source link targets',
-    meta({ fixture: 'links' }),
+    meta({ legacyFixture: 'links' }),
     async ({ remdo }) => {
       const sourceDocId = remdo.getCollabDocId();
       await selectStructuralNotes(remdo, { id: 'note1' });

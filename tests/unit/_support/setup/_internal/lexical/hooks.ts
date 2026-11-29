@@ -12,17 +12,18 @@ import { setExpectedConsoleIssues } from '../assertions/console-allowlist';
 
 interface Start {
   fixture?: Fixture;
+  legacyFixture?: string;
   document?: string;
   fixtureOptions?: { skipSchemaValidationOnce?: boolean };
 }
 
-async function applyStart(remdo: TestContext['remdo'], { fixture, document, fixtureOptions }: Start): Promise<void> {
+async function applyStart(remdo: TestContext['remdo'], { fixture, legacyFixture, document, fixtureOptions }: Start): Promise<void> {
   if (document !== undefined) {
     const read = readTestDocument(document);
     if (read.selection) throw new Error('A starting document holds no selection.');
     await remdo.mutate(() => $applyTestDocument(read));
   } else {
-    await remdo._bridge.applySerializedState(await readFixture(fixture!), fixtureOptions);
+    await remdo._bridge.applySerializedState(await readFixture(legacyFixture ?? fixture!), fixtureOptions);
   }
   await remdo.waitForSynced();
 }
@@ -30,13 +31,16 @@ async function applyStart(remdo: TestContext['remdo'], { fixture, document, fixt
 aroundEach<TestContext>(async (run, ctx) => {
   const cleanupFetch = config.env.COLLAB_ENABLED ? await installAuthenticatedApiFetch() : () => {};
   const meta = ctx.task.meta;
-  if (meta.fixture && meta.document !== undefined) throw new Error('A test starts from a fixture or a document, not both.');
+  if ([meta.fixture, meta.legacyFixture, meta.document].filter((start) => start !== undefined).length > 1) {
+    throw new Error('A test starts from one fixture or document.');
+  }
   const start: Start = {
     fixture: meta.fixture,
+    legacyFixture: meta.legacyFixture,
     document: meta.document,
     fixtureOptions: meta.fixtureSchemaBypass ? { skipSchemaValidationOnce: true } : undefined,
   };
-  const hasStart = Boolean(meta.fixture) || meta.document !== undefined;
+  const hasStart = Boolean(meta.fixture ?? meta.legacyFixture) || meta.document !== undefined;
   setExpectedConsoleIssues(meta.expectedConsoleIssues ?? null);
 
   const rawDocId = meta.collabDocId ?? (config.env.COLLAB_ENABLED ? undefined : config.env.DEV_DOCUMENT_ID);

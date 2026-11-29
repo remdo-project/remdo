@@ -242,11 +242,11 @@ describe('lexical open document', () => {
     await waitFor(() => expect(runtime.openDocument.noteRef('note2').getFolded()).toBe(true));
   });
 
-  it('reads the document root list type', meta({ fixture: 'tree-ordered-root' }), ({ remdo }) => {
+  it('reads the document root list type', meta({ legacyFixture: 'tree-ordered-root' }), ({ remdo }) => {
     expect(remdo.openDocument.root.content.getChildListType()).toBe('number');
   });
 
-  it('reads parent references through body wrappers and returns the root for top-level notes', meta({ fixture: 'tree-list-types' }), async ({ remdo }) => {
+  it('reads parent references through body wrappers and returns the root for top-level notes', meta({ legacyFixture: 'tree-list-types' }), async ({ remdo }) => {
     await remdo.mutate(() => {
       $addNoteBody($getNoteByText('note1')).append($createTextNode('Parent details'));
     });
@@ -259,7 +259,7 @@ describe('lexical open document', () => {
     expect(openDocument.noteRef('missing').getParent).toThrow(NoteUnavailableError);
   });
 
-  it('observes a change of parent while a retained parent reference keeps its identity', meta({ fixture: 'tree-list-types' }), async ({ remdo }) => {
+  it('observes a change of parent while a retained parent reference keeps its identity', meta({ legacyFixture: 'tree-list-types' }), async ({ remdo }) => {
     const { openDocument } = remdo;
     const note = openDocument.noteRef('note2');
     const previousParent = note.getParent();

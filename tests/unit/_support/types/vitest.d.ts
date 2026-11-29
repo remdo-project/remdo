@@ -6,6 +6,8 @@ import type { EditorViewBindings } from '#client/editor/view/EditorViewProvider'
 interface RemdoTaskMeta {
   collabDocId?: string;
   fixture?: Fixture;
+  /** A fixture loaded as an editor document, for tests of the shapes only editor documents hold. */
+  legacyFixture?: string;
   /** A new-format test document the editor starts from, instead of a fixture. */
   document?: string;
   fixtureSchemaBypass?: boolean;
