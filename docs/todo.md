@@ -124,17 +124,18 @@ deploys to production:
 
 Steps, in order, one pull request in review at a time:
 
-1. **Gestures.** Gestures place, convert and check notes by [list types](specs/outliner/list-types.md);
+1. **Editable workspace outline.** A workspace's document opens in the editor,
+   replacing the read-only outline and its text box; its breadcrumb reads
+   Home, then the workspace's name. Until the next two steps, list-type
+   gestures act on whole lists and a body typed with Shift+Enter isn't saved.
+2. **Gestures.** Gestures place, convert and check notes by [list types](specs/outliner/list-types.md);
    list-level types, the legacy marker fallback and their `legacyFixture`
    tests go.
-2. **Blocks and bodies.** Headings, `block` lines and bodies become Markdown
+3. **Blocks and bodies.** Headings, `block` lines and bodies become Markdown
    source lines without the body wrapper, and links keep every target as
    written. A note's name stays in its text, escaped when it shouldn't read as
    one. The body wrapper's `legacyFixture` tests go. Decide whether bodies
    render when not being edited.
-3. **Editable workspace outline.** A workspace's document opens in the editor,
-   replacing the read-only outline, its text box and editor documents in the
-   UI.
 4. **Editor actions as note operations.** The open document's semantic
    operations move into [note operations](specs/outliner/note-operations.md), with cases written once as
    text before, operations, and text after or the refusal.
