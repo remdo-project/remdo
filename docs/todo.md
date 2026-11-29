@@ -216,22 +216,6 @@ Decisions requiring a contract owner's judgement:
   guarantees are required; headless hosts already report writes complete only
   after a committed persistence barrier.
 
-- **Backup and recovery.** Define and verify coherent recovery
-  for [supported deployments](guides/production-deployment.md), covering application metadata, document content,
-  and secrets. The Django image has no scheduled exporter or backup scheduler.
-  Reassess readable exports, scheduling, maintenance-failure behavior, and
-  legacy backup tooling together rather than carrying forward the old design as
-  requirements.
-
-- **Production secret initialization.** Revisit [secret bootstrap](specs/runtime/configuration.md#secret-bootstrap) ownership
-  alongside runtime changes. Evaluate explicit initialization before Django
-  startup rather than generation during settings loading; keep the mechanism
-  open and preserve convenient first setup and refusal to replace missing
-  secrets for an existing dataset.
-
-- **Public-release readiness.** Reassess the remaining requirements for
-  admitting public users after collaboration and recovery work.
-
 ### Claude MCP: save a conversation to RemDo
 
 Goal: a Claude web custom connector that saves a conversation outline into a
@@ -339,25 +323,6 @@ removal; an accepted interface change must still respect every pending review.
 - **Cleanup.** Remove retired assertions' imports, fixture-only setup and local
   markers, and remove this section when no temporary guards remain. Keep
   semantic regression coverage; preserve provenance in Git history.
-
-### Landing redesign
-
-The public pages, the app shell, the shared header and footer, the document
-page, Home, the menus, and the dialogs follow the
-[final Figma design](https://www.figma.com/design/doTT65AwFC2WqcvUBh1Tjn/).
-Remaining:
-
-- **Editor surface.** Restyle the search results and the sync, touch, and
-  collaboration states. Decide what the frames leave open: the
-  [location header](specs/outliner/location-header.md) requires a visible
-  document heading that the outline frame omits, bold top-level notes and a
-  "Press Shift twice for note actions" hint appear only in the mock, and
-  Favorites and Recents groups have no product behind them.
-- **Team section.** The Figma Team section moves to the About page, where its
-  bios are reconciled with the current team list.
-- **App header links appear on hydration.** Rendering About on the server
-  would end the pop-in but changes the [connection-unavailable
-  state](architecture.md#shared-presentation), which hides the header links.
 
 
 ### Delegated access
@@ -573,22 +538,7 @@ concrete unmet need.
   which needs recency state, and a handoff from empty note search to document
   search.
 
-### Agents
-
-- **Post-skill retrospectives.** Make an on-demand retrospective available
-  after skill runs, using saved session logs to explain elapsed time, repeated
-  or costly work, and concrete lessons. Add dedicated orchestration or
-  instrumentation only if real retrospectives show that the existing evidence
-  is insufficient.
-
 ### Tooling
-
-- **Media uploads.** Add upload tooling for [recordings](specs/demo/demo-video.md), likely reusing `remdo-share`.
-
-- **Development setup and workflow.** Allow per-checkout backend settings
-  overrides and reduce setup and launcher complexity in [local development](guides/local-development.md).
-  Preserve independent instances and Node-independent backend commands; reassess
-  mechanisms when resuming.
 
 - **Upstream ast-grep project-config validation.** Contribute upstream support
   for rejecting unknown project-config keys or shipping version-matched schemas
