@@ -675,7 +675,6 @@ function $insertNodesAtSelection(
   let orderedHeads: ListItemNode[] = [];
   let parentList: ListNode | null = null;
   let nextSibling: LexicalNode | null = null;
-  let splitOff: ListItemNode | null = null;
 
   const resolvedSourceGap = $resolveClipboardSourceGap(selection, sourceGap);
   if (resolvedSourceGap) {
@@ -742,14 +741,12 @@ function $insertNodesAtSelection(
           }
           parentList = splitParent;
           nextSibling = split;
-          splitOff = split;
         } else {
           const split = $splitContentItemAtSelection(contentItem, selection);
           if (!split) {
             return false;
           }
           nextSibling = split;
-          splitOff = split;
         }
       } else {
         if (isViewRoot) {
@@ -777,11 +774,9 @@ function $insertNodesAtSelection(
   } else {
     parentList.append(...nodes);
   }
-  // Pasted notes land where they're pasted, as does the note a middle paste splits off.
   for (const node of nodes) {
     if (isContentItem(node)) $placeNote(node);
   }
-  if (splitOff) $placeNote(splitOff);
 
   let lastInserted: ListItemNode | null = null;
   for (let i = nodes.length - 1; i >= 0; i -= 1) {

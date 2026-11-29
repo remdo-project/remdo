@@ -59,7 +59,7 @@ export function NoteMenu({ note, view, selection, editorRoot, closeMenu, focusRo
   const triggerZoom = () => runAction(note.zoom);
   const triggerZoomOut = () => runAction(view.zoomOut);
   const triggerFoldViewToLevel = (level: number) => runAction(() => view.foldToLevel(level));
-  const convertChildList = (conversion: ChildConversion) => runAction(() => note.convertChildren(conversion));
+  const convertChildList = (conversion: ChildConversion) => runAction(() => note.setChildListType(conversion));
   const actions = {
     foldViewToLevel: triggerFoldViewToLevel,
     toggleFold: canToggleFold ? triggerFoldToggle : undefined,

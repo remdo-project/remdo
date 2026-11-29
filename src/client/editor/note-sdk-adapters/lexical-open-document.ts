@@ -1,4 +1,5 @@
 import type { ListItemNode } from '@lexical/list';
+import { $getNoteChecked } from '#client/editor/outline/note-state';
 import { $isListItemNode } from '@lexical/list';
 import type { EditorState, LexicalEditor, NodeKey } from 'lexical';
 import {
@@ -23,9 +24,7 @@ import { IneligibleOperationError, NoteUnavailableError } from '#note-sdk';
 import { createDocumentNote } from '../../../note-sdk/create-document-note';
 import { createNoteAs } from '../../../note-sdk/handle-utils';
 import { $toggleNoteCheckedForTargets } from '#client/editor/features/list-types/checked-operations';
-import { $getNoteChecked } from '#client/editor/features/list-types/checked-state';
-import { $getListTypeOfList, $getNestedListType } from '#client/editor/features/list-types/nested-list-type';
-import { $childConversions, $convertChildren } from '#client/editor/outline/placement';
+import { $childConversions, $convertChildren, $getListTypeOfList, $getNestedListType } from '#client/editor/outline/placement';
 import {
   DELETE_SELECTED_NOTES_COMMAND,
   FOLD_VIEW_TO_LEVEL_COMMAND,
@@ -558,8 +557,7 @@ export function createLexicalOpenDocumentRuntime({
         $setNoteFolded(note, !$isNoteFolded(note));
       }),
       toggleChecked: () => updateAddressedNote(noteId, (note) => $toggleNoteCheckedForTargets([note])),
-      setChildListType: (listType) => handle.convertChildren(listType),
-      convertChildren: (conversion) => updateAddressedNote(noteId, (note) => {
+      setChildListType: (conversion) => updateAddressedNote(noteId, (note) => {
         if ($getNestedListType(note) === null) {
           throw new IneligibleOperationError('Only a note with children has a child list.');
         }

@@ -1,9 +1,9 @@
 import { $isListNode, ListItemNode } from '@lexical/list';
+import { $getNoteChecked } from '#client/editor/outline/note-state';
 import type { LexicalEditor } from 'lexical';
 import { $getNodeByKey } from 'lexical';
 import type { NoteCheckedDisplay } from './checked-subtree';
 import { NoteCheckedDisplayCache } from './checked-subtree';
-import { $getNoteChecked } from './checked-state';
 import { getPreviousContentSibling, isChildrenWrapper, isContentItem } from '#client/editor/outline/list-structure';
 import { getWrapperForContent } from '#client/editor/outline/selection/tree';
 

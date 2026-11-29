@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
+import { checkboxState, $getNoteChecked, markerState, $setNoteCheckedRaw, verbatimState } from '#client/editor/outline/note-state';
 import { $createLinkNode, $isLinkNode } from '@lexical/link';
 import type { LinkNode } from '@lexical/link';
 import type { ListItemNode, ListNode } from '@lexical/list';
@@ -6,8 +7,6 @@ import { $createListItemNode, $isListNode } from '@lexical/list';
 import type { LexicalNode, NodeKey, TextNode } from 'lexical';
 import { $createLineBreakNode, $createTextNode, $getRoot, $getState, $isLineBreakNode, $isTextNode, $setState, TEXT_TYPE_TO_FORMAT } from 'lexical';
 import { $createDateNode, $isDateNode } from '#client/editor/features/date/date-node';
-import { $getNoteChecked, $setNoteCheckedRaw } from '#client/editor/features/list-types/checked-state';
-import { checkboxState, markerState, verbatimState } from '#client/editor/features/list-types/note-marker';
 import {
   $getOrCreateChildList, getContentSiblings, getNodesForNote, insertAfter, insertBefore, maybeRemoveEmptyWrapper,
 } from '#client/editor/outline/list-structure';

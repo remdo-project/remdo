@@ -1,11 +1,11 @@
 import { $getNoteByText, meta } from '#tests';
+import { checkboxState, markerState } from '#client/editor/outline/note-state';
 import { act, waitFor } from '@testing-library/react';
 import { $getState, $isTextNode, $setState } from 'lexical';
 import { describe, expect, it, vi } from 'vitest';
 import { CollabSession } from '#collaboration/session';
 
 import type { RemdoTestApi } from '#client/editor/dev';
-import { checkboxState, markerState } from '#client/editor/features/list-types/note-marker';
 import { createCollabPeer } from './_support/remdo-peers';
 import { COLLAB_LONG_TIMEOUT_MS } from './_support/timeouts';
 

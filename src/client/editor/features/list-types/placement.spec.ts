@@ -36,14 +36,14 @@ describe('list types per note', () => {
   });
 
   it('converts children to numbers, keeping their checkboxes', meta({ document: '- p\n    - [ ] a\n    - [x] b' }), async ({ remdo }) => {
-    await remdo.openDocument.noteRef('p').convertChildren('number');
+    await remdo.openDocument.noteRef('p').setChildListType('number');
 
     expect(remdo).toMatchDocument('- p\n    1. [ ] a\n    2. [x] b');
   });
 
   it('removes open checkboxes, keeping checked ones', meta({ document: '- p\n    - [ ] a\n    - [x] b' }), async ({ remdo }) => {
     expect(remdo.openDocument.noteRef('p').getChildConversions()).toEqual(['number', 'removeCheckboxes']);
-    await remdo.openDocument.noteRef('p').convertChildren('removeCheckboxes');
+    await remdo.openDocument.noteRef('p').setChildListType('removeCheckboxes');
 
     expect(remdo).toMatchDocument('- p\n    - a\n    - [x] b');
   });

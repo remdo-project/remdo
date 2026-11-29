@@ -1,10 +1,10 @@
 import { $getNoteById, $getNoteByText, getNoteElement, meta, placeCaretAtNote, selectNoteRange, setRawNoteCheckedState } from '#tests';
+import { $getNoteChecked } from '#client/editor/outline/note-state';
 import { $isListItemNode } from '@lexical/list';
 import { $createTextNode } from 'lexical';
 import { expect, it } from 'vitest';
 
 import type { RemdoTestApi } from '#client/editor/dev';
-import { $getNoteChecked } from '#client/editor/features/list-types/checked-state';
 import { $addNoteBody } from '#client/editor/features/note-body/note-body-ops';
 import { SET_NOTE_CHECKED_COMMAND } from '#client/editor/foundation/commands';
 import { isContentItem } from '#client/editor/outline/list-structure';

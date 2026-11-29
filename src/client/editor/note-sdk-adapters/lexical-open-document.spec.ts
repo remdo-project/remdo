@@ -1,4 +1,5 @@
 import { $getNoteById, $getNoteByText, createMountedLexicalEditor, getNoteKey, meta, placeCaretAtNote, selectNoteRange, typeText } from '#tests';
+import { $getNoteChecked } from '#client/editor/outline/note-state';
 import { waitFor } from '@testing-library/react';
 import { $createListItemNode, $createListNode } from '@lexical/list';
 import {
@@ -15,7 +16,6 @@ import type { LexicalEditor } from 'lexical';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { IneligibleOperationError, NoteUnavailableError } from '#note-sdk';
 import { editorConfig } from '#client/editor/runtime/config';
-import { $getNoteChecked } from '#client/editor/features/list-types/checked-state';
 import { $addNoteBody } from '#client/editor/features/note-body/note-body-ops';
 import {
   DELETE_SELECTED_NOTES_COMMAND,

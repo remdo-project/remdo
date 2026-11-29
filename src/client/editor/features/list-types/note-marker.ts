@@ -3,11 +3,8 @@ import { $getState } from 'lexical';
 import type { NoteMarkerView } from '#note-sdk';
 import { isWrapperItem } from '#client/editor/outline/list-structure';
 import { noteMarkerAttributes } from '#client/editor/outline/note-marker-attributes';
-import { $hasNoteCheckbox, checkboxState, markerState, verbatimState } from '#client/editor/outline/note-state';
+import { $getNoteChecked, $hasNoteCheckbox, checkboxState, markerState, verbatimState } from '#client/editor/outline/note-state';
 import { patchListItemStateConfig } from '#client/editor/runtime/list-item-state-config';
-import { $getNoteChecked } from './checked-state';
-
-export { checkboxState, markerState, verbatimState } from '#client/editor/outline/note-state';
 
 let didPatch = false;
 
@@ -69,7 +66,6 @@ export function $getNoteMarker(note: ListItemNode): string {
   return $getState(note, markerState) ?? 'bullet';
 }
 
-export { $hasNoteCheckbox } from '#client/editor/outline/note-state';
 
 /** How consecutive sibling notes' markers show, numbering each from its start or the note before it. */
 export function $noteMarkerViews(siblings: readonly ListItemNode[]): NoteMarkerView[] {

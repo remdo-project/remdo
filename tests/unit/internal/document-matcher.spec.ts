@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { $setNoteCheckedRaw } from '#client/editor/outline/note-state';
 import { $getNoteByText, meta, placeCaretAtNote, placeCaretAtNoteTextNode, selectNoteRange, selectStructuralNotes } from '#tests';
-import { $setNoteCheckedRaw } from '#client/editor/features/list-types/checked-state';
 import { formatDateNodeLabel } from '#client/editor/features/date/date-label';
 
 const document = `

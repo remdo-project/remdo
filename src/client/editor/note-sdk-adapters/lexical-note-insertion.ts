@@ -1,9 +1,9 @@
 import type { ListNode } from '@lexical/list';
+import { $setNoteCheckedRaw } from '#client/editor/outline/note-state';
 import { $createListItemNode, $createListNode } from '@lexical/list';
 import { $createTextNode, $setState } from 'lexical';
 import type { NewNote, NoteId } from '#note-sdk';
 import { createUniqueNoteId } from '#domain/notes/ids';
-import { $setNoteCheckedRaw } from '#client/editor/features/list-types/checked-state';
 import { $convertChildren, $placeNote } from '#client/editor/outline/placement';
 import { noteIdState } from '#client/editor/runtime/note-ids/note-id-state';
 

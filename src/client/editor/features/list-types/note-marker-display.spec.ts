@@ -1,9 +1,9 @@
 import { $getNoteByText, getNoteElement, meta, placeCaretAtNote, setRawNoteCheckedState, typeText } from '#tests';
+import { checkboxState, markerState } from '#client/editor/outline/note-state';
 import { $setState } from 'lexical';
 import { expect, it } from 'vitest';
 
 import type { RemdoTestApi } from '#client/editor/dev';
-import { checkboxState, markerState } from './note-marker';
 
 const NOTES = ['note1', 'note2', 'note3'];
 

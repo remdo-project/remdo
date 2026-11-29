@@ -1,10 +1,9 @@
 import { $isLinkNode } from '@lexical/link';
+import { $getNoteChecked, $hasNoteCheckbox, markerState, verbatimState } from '#client/editor/outline/note-state';
 import type { ListItemNode, ListNode } from '@lexical/list';
 import type { LexicalNode, TextFormatType } from 'lexical';
 import { $getRoot, $getState, $isLineBreakNode, $isTextNode } from 'lexical';
 import { $isDateNode } from '#client/editor/features/date/date-node';
-import { $getNoteChecked } from '#client/editor/features/list-types/checked-state';
-import { $hasNoteCheckbox, markerState, verbatimState } from '#client/editor/features/list-types/note-marker';
 import { getContentSiblings } from '#client/editor/outline/list-structure';
 import { $resolveRootContentList } from '#client/editor/outline/schema';
 import { getNestedList } from '#client/editor/outline/selection/tree';

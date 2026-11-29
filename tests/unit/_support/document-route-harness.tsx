@@ -119,7 +119,6 @@ function MockEditor({
           canSetChildListType: () => false,
           toggleChecked: () => Promise.resolve(),
           setChildListType: () => Promise.resolve(),
-          convertChildren: () => Promise.resolve(),
           zoom: noOp,
           toggleFold: () => Promise.resolve(),
           subscribe: () => noOp,

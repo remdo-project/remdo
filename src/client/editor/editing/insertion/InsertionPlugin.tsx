@@ -25,6 +25,12 @@ import { getViewRoot } from '#client/editor/outline/view-root';
 import { getNestedList, noteHasChildren } from '#client/editor/outline/selection/tree';
 import { $placeNote } from '#client/editor/outline/placement';
 
+/** Places a note Enter made and puts the caret at its start. */
+function $enterNote(note: ListItemNode) {
+  $placeNote(note);
+  note.getChildren().find($isTextNode)?.select(0, 0);
+}
+
 function $createNote(text: string): ListItemNode {
   const item = $createListItemNode();
   item.append($createTextNode(text));
@@ -34,9 +40,7 @@ function $createNote(text: string): ListItemNode {
 function $handleEnterAtStart(contentItem: ListItemNode) {
   const newItem = $createNote('');
   contentItem.insertBefore(newItem);
-  $placeNote(newItem);
-  const textNode = newItem.getChildren().find($isTextNode);
-  textNode?.select(0, 0);
+  $enterNote(newItem);
 }
 
 function $handleEnterAtEnd(contentItem: ListItemNode) {
@@ -48,9 +52,7 @@ function $handleEnterAtEnd(contentItem: ListItemNode) {
       const newSibling = $createNote('');
       const wrapper = nestedList.getParentOrThrow();
       wrapper.insertAfter(newSibling);
-      $placeNote(newSibling);
-      const textNode = newSibling.getChildren().find($isTextNode);
-      textNode?.select(0, 0);
+      $enterNote(newSibling);
       return;
     }
 
@@ -61,9 +63,7 @@ function $handleEnterAtEnd(contentItem: ListItemNode) {
     } else {
       nestedList.append(newChild);
     }
-    $placeNote(newChild);
-    const textNode = newChild.getChildren().find($isTextNode);
-    textNode?.select(0, 0);
+    $enterNote(newChild);
     return;
   }
 
@@ -71,17 +71,13 @@ function $handleEnterAtEnd(contentItem: ListItemNode) {
   // A next sibling goes after the note's body-wrapper (if any), not between the
   // note and its body.
   (getBodyWrapper(contentItem) ?? contentItem).insertAfter(newSibling);
-  $placeNote(newSibling);
-  const textNode = newSibling.getChildren().find($isTextNode);
-  textNode?.select(0, 0);
+  $enterNote(newSibling);
 }
 
 function $insertEmptyFirstChild(contentItem: ListItemNode) {
   const newChild = $createNote('');
   $insertFirstChildNodes(contentItem, [newChild]);
-  $placeNote(newChild);
-  const textNode = newChild.getChildren().find($isTextNode);
-  textNode?.select(0, 0);
+  $enterNote(newChild);
 }
 
 // Whole-note snapping lands a microtask after the keystroke, so a synchronous
@@ -175,11 +171,8 @@ export function InsertionPlugin() {
             return stopKeyboardEvent(event);
           }
 
-          const trailing = placement === 'middle'
-            ? $splitContentItemAtSelection(contentItem, selection, isViewRoot ? 'first-child' : 'sibling')
-            : null;
-          if (trailing) {
-            $placeNote(trailing);
+          if (placement === 'middle'
+            && $splitContentItemAtSelection(contentItem, selection, isViewRoot ? 'first-child' : 'sibling')) {
             return stopKeyboardEvent(event);
           }
 

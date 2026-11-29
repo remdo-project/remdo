@@ -3,6 +3,7 @@
 // imports stays until the migration goes. It accepts only the shapes it reads and throws on
 // anything else, failing the migration rather than losing a note.
 import { $isAutoLinkNode, $isLinkNode } from '@lexical/link';
+import { markerState, verbatimState } from '#client/editor/outline/note-state';
 import type { ListItemNode, ListNode } from '@lexical/list';
 import { $isListItemNode, $isListNode } from '@lexical/list';
 import type { LexicalNode } from 'lexical';
@@ -10,8 +11,6 @@ import { $getRoot, $getState, $isLineBreakNode, $isParagraphNode, $isTextNode, T
 import { applyUpdate, Doc } from 'yjs';
 import { $isDateNode } from '#client/editor/features/date/date-node';
 import { $isNoteLinkNode } from '#client/editor/features/links/note-link-node';
-import { $getNoteChecked } from '#client/editor/features/list-types/checked-state';
-import { checkboxState, markerState, verbatimState } from '#client/editor/features/list-types/note-marker';
 import { $isNoteBodyNode, isBodyWrapper } from '#client/editor/outline/note-body-node';
 import { getContentSiblings } from '#client/editor/outline/list-structure';
 import { getNoteBody } from '#client/editor/outline/selection/body-region';
@@ -84,9 +83,7 @@ class Reader {
     if ($getState(item, markerState) === undefined) {
       note.marker = listType === 'number' ? { kind: 'number', start: null } : { kind: 'bullet' };
     }
-    const checked = $getNoteChecked(item) === true;
-    const boxed = $getState(item, checkboxState) === true || checked || listType === 'check';
-    note.checkbox = boxed ? (checked ? 'checked' : 'open') : null;
+    if (note.checkbox === null && listType === 'check') note.checkbox = 'open';
     const body = getNoteBody(item)?.getTextContent();
     if (body) {
       this.bodiesRead += 1;

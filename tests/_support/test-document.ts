@@ -1,9 +1,9 @@
 import type { ListItemNode, ListNode } from '@lexical/list';
+import { markerState } from '#client/editor/outline/note-state';
 import { $getState, $isTextNode, $setState } from 'lexical';
 import type { Token } from 'markdown-it';
 import { formatDateNodeLabel } from '#client/editor/features/date/date-label';
 import { isValidIsoDate } from '#client/editor/features/date/date-node';
-import { markerState } from '#client/editor/features/list-types/note-marker';
 import { $isNoteFolded, $setNoteFolded } from '#client/editor/outline/fold-state';
 import { getContentSiblings } from '#client/editor/outline/list-structure';
 import { $resolveRootContentList } from '#client/editor/outline/schema';

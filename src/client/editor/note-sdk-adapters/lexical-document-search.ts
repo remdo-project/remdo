@@ -1,8 +1,8 @@
 import type { ListItemNode } from '@lexical/list';
-import { $getListTypeOfList } from '#client/editor/features/list-types/nested-list-type';
+import { $getNoteChecked } from '#client/editor/outline/note-state';
+import { $getListTypeOfList } from '#client/editor/outline/placement';
 import type { LexicalEditor } from 'lexical';
 import type { DocumentSearchOptions, DocumentSearchResults, EditorNoteSnapshot } from '#note-sdk';
-import { $getNoteChecked } from '#client/editor/features/list-types/checked-state';
 import { $noteMarkerViews } from '#client/editor/features/list-types/note-marker';
 import { $isNoteFolded } from '#client/editor/outline/fold-state';
 import { getContentSiblings } from '#client/editor/outline/list-structure';

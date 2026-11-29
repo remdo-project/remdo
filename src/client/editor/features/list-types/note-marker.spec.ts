@@ -1,4 +1,5 @@
 import { $getNoteByText, collectSerializedNodes, getSerializedRootNodes, meta, placeCaretAtNote, pressKey } from '#tests';
+import { checkboxState, markerState, verbatimState } from '#client/editor/outline/note-state';
 import type { SerializedEditorState, SerializedLexicalNode } from 'lexical';
 import { $getState, $setState } from 'lexical';
 import { expect, it } from 'vitest';
@@ -6,7 +7,6 @@ import { expect, it } from 'vitest';
 import type { RemdoTestApi } from '#client/editor/dev';
 import { REORDER_NOTES_DOWN_COMMAND } from '#client/editor/foundation/commands';
 import type { SerializedNoteListItemNode } from '#client/editor/runtime/serialized-note-types';
-import { checkboxState, markerState, verbatimState } from './note-marker';
 
 const NOTES = ['note1', 'note2', 'note3'];
 

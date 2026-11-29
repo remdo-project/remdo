@@ -1,4 +1,5 @@
 import type { ListItemNode } from '@lexical/list';
+import { $setNoteCheckedRaw } from '#client/editor/outline/note-state';
 import { $isListItemNode, $isListNode } from '@lexical/list';
 import type { RemdoTestApi } from '#client/editor/dev';
 import { waitFor } from '@testing-library/react';
@@ -18,7 +19,6 @@ import { findNearestListItem, getRootElementOrThrow } from './selection';
 import { $getNoteId } from '#client/editor/runtime/note-ids/note-id-state';
 import { forEachContentItemInOutline } from '#client/editor/outline/list-traversal';
 import { getNoteOwnText } from '#client/editor/outline/selection/note-body';
-import { $setNoteCheckedRaw } from '#client/editor/features/list-types/checked-state';
 import { expect } from 'vitest';
 import { COLLAPSE_STRUCTURAL_SELECTION_COMMAND } from '#client/editor/foundation/commands';
 export type { Outline, OutlineNode } from '#tests-common/outline';

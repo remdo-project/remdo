@@ -104,9 +104,7 @@ export interface OpenDocumentNote extends AddressableNote<'editor-note'> {
   /** Toggles only this note's subtree, independently of selection. */
   readonly toggleChecked: () => Promise<void>;
   /** Converts only this note's children; rejects for a leaf. */
-  readonly setChildListType: (listType: NoteListType) => Promise<void>;
-  /** Converts only this note's children; rejects for a leaf. */
-  readonly convertChildren: (conversion: ChildConversion) => Promise<void>;
+  readonly setChildListType: (conversion: ChildConversion) => Promise<void>;
   readonly zoom: () => void;
   /** Notifies when this note's exposed values, parent identity, children, eligibility, or readability may have changed. */
   readonly subscribe: (listener: () => void) => () => void;

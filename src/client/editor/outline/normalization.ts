@@ -65,7 +65,6 @@ function $ensureSingleListRoot(root: RootNode, options?: { skipOrphanWrappers?: 
   for (const child of rootChildren) {
     if (child === canonicalList) continue;
 
-    // Merge lists by lifting their items.
     if ($isListNode(child)) {
       canonicalList.append(...child.getChildren()); // moves nodes, keeps keys
       child.remove();
