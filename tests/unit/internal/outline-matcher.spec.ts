@@ -1,10 +1,13 @@
+import { config } from '#config';
 import { describe, expect, it } from 'vitest';
 import { selectStructuralNotes, meta, setRawNoteCheckedState } from '#tests';
+import { $getNoteId } from '#client/editor/runtime/note-ids/note-id-state';
+import { $outlineItems } from '#tests-common/test-document';
 import { listFixtureNames, readFixtureMarkdown } from '#tools/fixtures';
 
-// Editor documents don't yet hold `note:` links, and a live editor stores formatted text unlike a
-// fresh one applying the same tree.
-const UNHELD = new Set(['editor-showcase', 'formatted', 'large', 'links']);
+// Editor documents don't yet hold `note:` links, and a collaborating editor stores formatted text
+// unlike a fresh one applying the same tree.
+const UNHELD = new Set(['editor-showcase', 'large', 'links', ...(config.env.COLLAB_ENABLED ? ['formatted'] : [])]);
 
 describe('toMatchOutline smoke coverage', async () => {
   for (const fixture of await listFixtureNames()) {
@@ -14,6 +17,10 @@ describe('toMatchOutline smoke coverage', async () => {
       expect(remdo).toMatchDocument(markdown);
     });
   }
+
+  it('names the notes a test starts from, even an empty first note', meta({ document: '-\n- a\n- a' }), ({ remdo }) => {
+    expect(remdo.validate(() => $outlineItems().map(({ item }) => $getNoteId(item)))).toEqual(['n1', 'a', 'n2']);
+  });
 
   it('surfaces expected vs received outline when the matcher fails', meta({ fixture: 'flat' }), async ({ remdo }) => {
     expect(() => {

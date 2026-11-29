@@ -1,5 +1,5 @@
 import type { ListItemNode, ListNode } from '@lexical/list';
-import { $getState, $isTextNode } from 'lexical';
+import { $getState, $isTextNode, $setState } from 'lexical';
 import type { Token } from 'markdown-it';
 import { formatDateNodeLabel } from '#client/editor/features/date/date-label';
 import { isValidIsoDate } from '#client/editor/features/date/date-node';
@@ -7,6 +7,7 @@ import { markerState } from '#client/editor/features/list-types/note-marker';
 import { $isNoteFolded, $setNoteFolded } from '#client/editor/outline/fold-state';
 import { getContentSiblings } from '#client/editor/outline/list-structure';
 import { $resolveRootContentList } from '#client/editor/outline/schema';
+import { $getNoteId, noteIdState } from '#client/editor/runtime/note-ids/note-id-state';
 import { getNestedList } from '#client/editor/outline/selection/tree';
 import { $applyTree } from '../../src/headless/outline-tree/apply';
 import { $readTree } from '../../src/headless/outline-tree/read';
@@ -229,7 +230,15 @@ export function $outlineItems(): Array<{ path: NotePath; item: ListItemNode }> {
 /** Makes the editor hold a test document. Call inside an editor update. */
 export function $applyTestDocument({ document, folded }: Pick<TestDocument, 'document' | 'folded'>): void {
   $applyTree(document);
-  const items = new Map($outlineItems().map(({ path, item }) => [path.join('.'), item]));
+  const outlined = $outlineItems();
+  const notes = outlineNotesByPath(document.children);
+  // $applyTree matches an empty note to the editor's empty placeholder by content, keeping the
+  // placeholder's cache ID over the one the document names.
+  for (const { path, item } of outlined) {
+    const cacheId = notes.get(path.join('.'))?.cacheId ?? null;
+    if (cacheId !== null && $getNoteId(item) !== cacheId) $setState(item, noteIdState, cacheId);
+  }
+  const items = new Map(outlined.map(({ path, item }) => [path.join('.'), item]));
   for (const path of folded) $setNoteFolded(items.get(path.join('.'))!, true);
 }
 

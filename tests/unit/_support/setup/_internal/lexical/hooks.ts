@@ -1,5 +1,6 @@
 import { config } from '#config';
 import { normalizeNoteIdOrThrow } from '#domain/notes/ids';
+import { $getRoot } from 'lexical';
 import { afterEach, aroundEach } from 'vitest';
 import type { TestContext } from 'vitest';
 import { readFixture, readFixtureMarkdown } from '#tools/fixtures';
@@ -22,7 +23,11 @@ async function applyStart(remdo: TestContext['remdo'], { fixture, legacyFixture,
   if (source !== undefined) {
     const read = readTestDocument(source, { startIds: true });
     if (read.selection) throw new Error('A starting document holds no selection.');
-    await remdo.mutate(() => $applyTestDocument(read));
+    // A start is a new document, so nothing of the editor's empty one, such as its placeholder note, carries over.
+    await remdo.mutate(() => {
+      $getRoot().clear();
+      $applyTestDocument(read);
+    });
   } else {
     await remdo._bridge.applySerializedState(await readFixture(legacyFixture!), fixtureOptions);
   }
