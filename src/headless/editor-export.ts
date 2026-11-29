@@ -11,7 +11,7 @@ import { applyUpdate, Doc } from 'yjs';
 import { $isDateNode } from '#client/editor/features/date/date-node';
 import { $isNoteLinkNode } from '#client/editor/features/links/note-link-node';
 import { $getNoteChecked } from '#client/editor/features/list-types/checked-state';
-import { $hasNoteCheckbox, markerState, verbatimState } from '#client/editor/features/list-types/note-marker';
+import { checkboxState, markerState, verbatimState } from '#client/editor/features/list-types/note-marker';
 import { $isNoteBodyNode, isBodyWrapper } from '#client/editor/outline/note-body-node';
 import { getContentSiblings } from '#client/editor/outline/list-structure';
 import { getNoteBody } from '#client/editor/outline/selection/body-region';
@@ -78,9 +78,15 @@ class Reader {
     const note = $readNote(item, list.getListType(), { children: false, afterNumber });
     this.notesRead += 1;
     if (note.kind === 'body') return note;
-    // The editor shows a checkbox wherever a note is checked or sits in a check list, which the
-    // tree reader, applied to workspace rooms where neither arises without the other, doesn't.
-    note.checkbox = $hasNoteCheckbox(item) ? ($getNoteChecked(item) === true ? 'checked' : 'open') : null;
+    // Editor documents kept a list's type on the list: a note without a marker of its own followed
+    // it, and every note in a check list, or checked, showed a checkbox.
+    const listType = list.getListType();
+    if ($getState(item, markerState) === undefined) {
+      note.marker = listType === 'number' ? { kind: 'number', start: null } : { kind: 'bullet' };
+    }
+    const checked = $getNoteChecked(item) === true;
+    const boxed = $getState(item, checkboxState) === true || checked || listType === 'check';
+    note.checkbox = boxed ? (checked ? 'checked' : 'open') : null;
     const body = getNoteBody(item)?.getTextContent();
     if (body) {
       this.bodiesRead += 1;
