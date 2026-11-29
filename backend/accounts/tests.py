@@ -13,7 +13,7 @@ from django.conf import settings
 from django.core import mail
 from django.core.cache import cache
 from django.core.management import call_command
-from django.db import connection
+from django.db import IntegrityError, connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.urls import path as route
@@ -854,13 +854,14 @@ class EmailSignInTests(SessionEmailMixin, TestCase):
         self.assertTemplateUsed(response, "accounts/login_complete.html")
         self.assertEqual(self.session_email(), "alice@example.test")
 
-    def test_superuser_creation_skips_an_address_another_account_holds_verified(self):
+    def test_superuser_creation_refuses_an_address_another_account_holds_verified(self):
         other = self.account("other@example.test")
         EmailAddress.objects.create(user=other, email="held@example.test", verified=True)
 
-        User.objects.create_superuser("held@example.test", self.PASSWORD)
+        with self.assertRaises(IntegrityError):
+            User.objects.create_superuser("held@example.test", self.PASSWORD)
 
-        self.assertEqual(EmailAddress.objects.filter(email="held@example.test").count(), 1)
+        self.assertFalse(User.objects.filter(email="held@example.test").exists())
 
     def test_stale_password_record_of_another_account_does_not_admit_a_promoted_signup(self):
         other = self.account("other@example.test")
