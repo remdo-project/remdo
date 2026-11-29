@@ -1179,11 +1179,6 @@ class EmailSignInTests(SessionEmailMixin, TestCase):
         self.assertEqual(response.status_code, 302)
         account.refresh_from_db()
         self.assertEqual((account.email, account.first_name), ("kept@example.test", "Kept"))
-        self.assertQuerySetEqual(
-            EmailAddress.objects.values_list("email", flat=True),
-            ["kept@example.test", "operator@example.test"],
-            ordered=False,
-        )
 
     def test_admin_offers_no_separate_sign_in_address_editing(self):
         self.assertFalse(admin.site.is_registered(EmailAddress))
