@@ -169,18 +169,11 @@ Decisions requiring a contract owner's judgement:
 
 ### Documentation
 
-- **Large-scope documentation alignment.** Evaluate the structured finding
-  schema and parallel specialist-reviewer layout from the Upkeep skill
-  (wei18/Upkeep) as a way to speed alignment over large scopes.
-
 - **Format levels and repository Markdown.** Separate in the
   [text format](format.md) what RemDo reads (every CommonMark and GFM file),
   the [canonical spelling](format.md#canonical-spelling) tools write, and
   authoring guidelines for structure. Then align the repository's Markdown and
   its lint with the canonical spelling, including the format's lint follow-up.
-
-- **Skill-prose pressure testing.** Evaluate superpowers `writing-skills`
-  adversarial subagent trials as an additional check for skill-file prose.
 
 ### Performance
 
