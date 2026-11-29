@@ -1,8 +1,18 @@
+from allauth.account.models import EmailAddress
 from allauth.idp.oidc.models import Client
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
+from django.contrib.auth.forms import UserChangeForm
 
 from .models import ProductUpdateSubscription, User, record_verified_address
+
+
+# Sign-in matches allauth's address records while sharing matches User.email, so
+# an account keeps the address it was created with rather than letting them drift.
+class AccountChangeForm(UserChangeForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["email"].disabled = True
 
 
 @admin.register(User)
@@ -10,6 +20,7 @@ class AccountAdmin(UserAdmin):
     ordering = ("email",)
     list_display = ("email", "is_staff", "is_active")
     search_fields = ("email",)
+    form = AccountChangeForm
     fieldsets = None
     add_fieldsets = ((None, {"fields": ("email", "password1", "password2")}),)
 
@@ -37,3 +48,4 @@ class ProductUpdateSubscriptionAdmin(admin.ModelAdmin):
 # Delegated access admits only applications identified by client metadata
 # documents, so operators do not register clients.
 admin.site.unregister(Client)
+admin.site.unregister(EmailAddress)

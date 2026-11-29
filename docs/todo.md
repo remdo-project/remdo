@@ -167,14 +167,6 @@ Decisions requiring a contract owner's judgement:
    introduce vocabulary when it lands. This is the doc prose only, not the
    redesign that entry tracks.
 
-### Account administration
-
-- **Coherent email editing after Django integration.** Constrain operator email
-  changes to one identity model across `User.email`, allauth primary/login
-  addresses, session display, and local sharing lookup. Editing the user alone
-  can leave the old primary address usable for login while sharing uses the new
-  address. Prefer restricting duplicate writers over adding public email management.
-
 ### Documentation
 
 - **Large-scope documentation alignment.** Evaluate the structured finding

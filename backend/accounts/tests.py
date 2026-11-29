@@ -10,6 +10,7 @@ from allauth.account.models import EmailAddress
 from allauth.socialaccount.models import SocialAccount, SocialToken
 from allauth.socialaccount.providers.google.views import GoogleOAuth2Adapter
 from django.conf import settings
+from django.contrib import admin
 from django.core import mail
 from django.core.cache import cache
 from django.core.management import call_command
@@ -17,6 +18,7 @@ from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.urls import path as route
+from django.utils import timezone
 from documents.models import Document
 from remdo.base import EMAIL_SIGNUP_SETTINGS
 
@@ -1156,6 +1158,35 @@ class EmailSignInTests(SessionEmailMixin, TestCase):
         )
 
         self.assertTemplateUsed(response, "accounts/login_complete.html")
+
+    def test_admin_change_form_keeps_the_account_email(self):
+        account = self.account("kept@example.test")
+        operator = User.objects.create_superuser("operator@example.test", self.PASSWORD)
+        self.client.force_login(operator)
+        joined = timezone.localtime(account.date_joined)
+
+        response = self.post(
+            f"/admin/accounts/user/{account.pk}/change/",
+            {
+                "email": "moved@example.test",
+                "first_name": "Kept",
+                "is_active": "on",
+                "date_joined_0": joined.date().isoformat(),
+                "date_joined_1": joined.time().isoformat("seconds"),
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        account.refresh_from_db()
+        self.assertEqual((account.email, account.first_name), ("kept@example.test", "Kept"))
+        self.assertQuerySetEqual(
+            EmailAddress.objects.values_list("email", flat=True),
+            ["kept@example.test", "operator@example.test"],
+            ordered=False,
+        )
+
+    def test_admin_offers_no_separate_sign_in_address_editing(self):
+        self.assertFalse(admin.site.is_registered(EmailAddress))
 
 
 class EmailSignInDisabledTests(TestCase):
