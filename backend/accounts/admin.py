@@ -14,7 +14,8 @@ admin.site.unregister(EmailAddress)
 class AccountChangeForm(UserChangeForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["email"].disabled = True
+        if email := self.fields.get("email"):
+            email.disabled = True
 
 
 @admin.register(User)

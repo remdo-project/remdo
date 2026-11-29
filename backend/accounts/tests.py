@@ -10,7 +10,7 @@ from allauth.account.models import EmailAddress
 from allauth.socialaccount.models import SocialAccount, SocialToken
 from allauth.socialaccount.providers.google.views import GoogleOAuth2Adapter
 from django.conf import settings
-from django.contrib import admin
+from django.contrib.auth.models import Permission
 from django.core import mail
 from django.core.cache import cache
 from django.core.management import call_command
@@ -1180,8 +1180,23 @@ class EmailSignInTests(SessionEmailMixin, TestCase):
         account.refresh_from_db()
         self.assertEqual((account.email, account.first_name), ("kept@example.test", "Kept"))
 
+    def test_view_only_staff_sees_the_account_email(self):
+        account = self.account("kept@example.test")
+        viewer = User.objects.create_user("viewer@example.test", self.PASSWORD, is_staff=True)
+        viewer.user_permissions.add(Permission.objects.get(codename="view_user"))
+        self.client.force_login(viewer)
+
+        response = self.client.get(f"/admin/accounts/user/{account.pk}/change/")
+
+        self.assertContains(response, "kept@example.test")
+
     def test_admin_offers_no_separate_sign_in_address_editing(self):
-        self.assertFalse(admin.site.is_registered(EmailAddress))
+        operator = User.objects.create_superuser("operator@example.test", self.PASSWORD)
+        self.client.force_login(operator)
+
+        response = self.client.get("/admin/account/emailaddress/")
+
+        self.assertEqual(response.status_code, 404)
 
 
 class EmailSignInDisabledTests(TestCase):
