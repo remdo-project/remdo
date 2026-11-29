@@ -124,51 +124,50 @@ deploys to production:
 
 Steps, in order, one pull request in review at a time:
 
-1. **Tests on test documents.** Compare editor tests with `toMatchDocument`
-   one area at a time, checking cache IDs other than through `id::` lines, and
-   load browser and collaboration fixtures through Python's reader and Node's
-   tree. The gestures and blocks steps move `legacyFixture` tests onto
-   [test documents](specs/testing/test-documents.md), then delete it, `toMatchOutline` and the fixture builder.
-2. **Gestures.** Gestures place, convert and check notes by [list types](specs/outliner/list-types.md);
-   list-level types and the legacy marker fallback go.
-3. **Blocks and bodies.** Headings, `block` lines and bodies become Markdown
+1. **Gestures.** Gestures place, convert and check notes by [list types](specs/outliner/list-types.md);
+   list-level types, the legacy marker fallback and their `legacyFixture`
+   tests go.
+2. **Blocks and bodies.** Headings, `block` lines and bodies become Markdown
    source lines without the body wrapper, and links keep every target as
    written. A note's name stays in its text, escaped when it shouldn't read as
-   one. Decide whether bodies render when not being edited.
-4. **Editable workspace outline.** A workspace's document opens in the editor,
+   one. The body wrapper's `legacyFixture` tests go. Decide whether bodies
+   render when not being edited.
+3. **Editable workspace outline.** A workspace's document opens in the editor,
    replacing the read-only outline, its text box and editor documents in the
    UI.
-5. **Editor actions as note operations.** The open document's semantic
+4. **Editor actions as note operations.** The open document's semantic
    operations move into [note operations](specs/outliner/note-operations.md), with cases written once as
    text before, operations, and text after or the refusal.
-6. **Note layer.** `resolve(uri)` for `note:`, [`/n/` URLs](specs/outliner/note-ids.md#ids-in-workspaces) for workspaces
+5. **Note layer.** `resolve(uri)` for `note:`, [`/n/` URLs](specs/outliner/note-ids.md#ids-in-workspaces) for workspaces
    and notes, and [search](specs/outliner/search.md#future) across the account's workspaces.
-7. **Sharing.** [Workspace members](specs/access/access-control.md#future), shared on Home as editor documents are.
-8. **Live safety.**
+6. **Sharing.** [Workspace members](specs/access/access-control.md#future), shared on Home as editor documents are.
+7. **Live safety.**
    [Note operations on open rooms and stale clients](architecture.md#workspace-document-state).
-9. **Migration.** A data migration runs the exporter on every editor document
+8. **Migration.** A data migration runs the exporter on every editor document
    and makes a workspace with the same ID, the exported text as `README.md`,
    one import revision, and the document's owner and grants as members. It
    fails, changing nothing, if a document holds anything the exporter doesn't
    accept or its text doesn't read back. Folds, note-level zoom URLs and undo
    history don't carry over; titles keep their length, and blank ones get a
    name.
-10. **Cleanup.** Remove editor documents from everything but the migration:
-    their models' use, per-call headless editors, old routes, the experimental
-    flag, sources and sharing rules. Give the remaining kinds note operations or
-    retire them, rename what remains of the open document to the editor
-    session, update the published OpenAI plugin as the MCP change needs, and
-    remove the [format](format.md)'s note on existing documents.
-11. **Cutover.** Back up production, stop it, deploy, and check before writes
+9. **Cleanup.** Remove editor documents from everything but the migration:
+   their models' use, per-call headless editors, old routes, the experimental
+   flag, sources and sharing rules, the fixture builder and `legacyFixture`,
+   with browser fixtures loading as [test documents](specs/testing/test-documents.md). Give the
+   remaining kinds note operations or retire them, rename what remains of the
+   open document to the editor session, update the published OpenAI plugin as
+   the MCP change needs, and remove the [format](format.md)'s note on existing
+   documents.
+10. **Cutover.** Back up production, stop it, deploy, and check before writes
     reopen; until then a problem rolls back by restoring the backup and
     reverting `main`.
     - Edits not synced before cutover are lost.
     - If the [Claude directory review](#claude-mcp-save-a-conversation-to-remdo)
       is still pending, the submitted MCP tools keep their names and schemas,
       acting on workspaces, until it ends.
-12. **Migration removal.** The next release deletes the migration, the
+11. **Migration removal.** The next release deletes the migration, the
     exporter, what it imports and editor documents' tables.
-13. **Tracking cleanup.** Fold into their owners or remove what this migration
+12. **Tracking cleanup.** Fold into their owners or remove what this migration
     made obsolete in this record, the [legacy backlog](legacy-backlog.md) and the format's
     Follow-up, then delete this section.
 
@@ -190,8 +189,8 @@ Gaps:
   - `toMatchOutline` compares text, checked state, stated IDs, bodies and fold
     state, but not markers or open boxes;
   - editor documents don't hold `note:` links a test document states, and a
-    live editor stores formatted text unlike a fresh one applying the same
-    tree.
+    collaborating editor stores formatted text unlike a fresh one applying the
+    same tree.
 
   The test-document reader doesn't yet read headings, which no editor test
   states before the gestures step, or autolinks, which Python's reader keeps
