@@ -92,7 +92,7 @@ export function NoteMenu({ note, view, selection, editorRoot, closeMenu, focusRo
 
   if (!state) return null;
   const foldLabel = state.folded ? 'Unfold' : 'Fold';
-  const listActions = state.hasChildList ? listTypeOptions : [];
+  const listActions = listTypeOptions.filter((option) => state.childListTypeChanges.includes(option.type));
 
   return (
     <div onKeyDown={handleMenuKeyDown}>
@@ -127,7 +127,6 @@ export function NoteMenu({ note, view, selection, editorRoot, closeMenu, focusRo
                   <MenuItem
                     data-note-menu-item={option.id}
                     id={option.id}
-                    isDisabled={!state.childListTypeChanges.includes(option.type)}
                     key={option.type}
                     onAction={() => {
                       convertChildList(option.type);

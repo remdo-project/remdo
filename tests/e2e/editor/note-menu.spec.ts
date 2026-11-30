@@ -343,15 +343,14 @@ test.describe('Note menu', () => {
     await expect(input).toHaveClass(/editor-input--structural/);
   });
 
-  test('shows list type actions for notes with children, disabling those that change nothing', async ({ page, editor }) => {
+  test('shows the list types that would change a note\'s children', async ({ page, editor }) => {
     await editor.load('tree-list-types');
-    const expectActions = async (note: string, disabled: 'list-number' | 'list-check' | 'list-bullet') => {
+    const expectActions = async (note: string, current: 'list-number' | 'list-check' | 'list-bullet') => {
       const menu = await openNoteMenu(page, note);
       await menu.expectOpen();
       await expect(menu.item('toggle-checked')).toHaveCount(1);
       for (const id of ['list-number', 'list-check', 'list-bullet'] as const) {
-        if (id === disabled) await expect(menu.item(id)).toHaveAttribute('aria-disabled', 'true');
-        else await expect(menu.item(id)).not.toHaveAttribute('aria-disabled', 'true');
+        await expect(menu.item(id)).toHaveCount(id === current ? 0 : 1);
       }
       await page.keyboard.press('Escape');
     };
@@ -432,7 +431,6 @@ test.describe('Note menu', () => {
       'Zoom',
       'Numbered list',
       'Checklist',
-      'Bulleted list',
       'Zoom out',
       /Fold to level/,
     ]);

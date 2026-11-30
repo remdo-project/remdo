@@ -45,16 +45,14 @@ describe('quick action menu (docs/specs/outliner/menu.md)', () => {
     expect(document.querySelector('[data-note-menu-item="view-fold-to-level"]')).not.toBeNull();
   });
 
-  it('shows every list type disabled for children that are all headings', meta({ document: '- p\n    - h' }), async ({ remdo }) => {
+  it('shows no list types for children that are all headings', meta({ document: '- p\n    - h' }), async ({ remdo }) => {
     await remdo.mutate(() => {
       $setState($getNoteByText('h'), markerState, 'heading:2');
     });
     await remdo.dispatchCommand(OPEN_NOTE_MENU_COMMAND, { noteItemKey: getNoteKey(remdo, 'p') });
 
-    await waitFor(() => expect(document.querySelector('[data-note-menu-section="children"]')).not.toBeNull());
-    for (const type of ['bullet', 'number', 'check']) {
-      expect(document.querySelector(`[data-note-menu-item="list-${type}"]`)?.getAttribute('aria-disabled')).toBe('true');
-    }
+    await waitFor(() => expect(document.querySelector('[data-note-menu]')).not.toBeNull());
+    expect(document.querySelector('[data-note-menu-section="children"]')).toBeNull();
   });
 
   it('refreshes the open menu when the addressed note changes', meta({ fixture: 'tree-list-types' }), async ({ remdo }) => {
@@ -65,8 +63,8 @@ describe('quick action menu (docs/specs/outliner/menu.md)', () => {
     await remdo.openDocument.noteRef('note1').toggleFold();
 
     await waitFor(() => {
-      expect(document.querySelector('[data-note-menu-item="list-check"]')?.getAttribute('aria-disabled')).toBe('true');
-      expect(document.querySelector('[data-note-menu-item="list-bullet"]')?.getAttribute('aria-disabled')).toBeNull();
+      expect(document.querySelector('[data-note-menu-item="list-check"]')).toBeNull();
+      expect(document.querySelector('[data-note-menu-item="list-bullet"]')).not.toBeNull();
       expect(document.querySelector('[data-note-menu-item="fold"]')?.textContent).toBe('Unfold');
     });
   });
