@@ -87,7 +87,6 @@ test('a workspace document opens as an editable outline of its Markdown', async 
   await expect(note('Four days.')).toHaveAttribute('data-marker', 'block');
   await expect(note('Alfama')).toHaveAttribute('data-number', '1');
   await expect(note('Belém')).toHaveAttribute('data-number', '2');
-  // Book flights follows numbered notes, so it reads as checked text in a numbered list.
   await expect(note('Book flights')).toHaveAttribute('data-note-checked', 'true');
-  await expect(note('Book flights')).not.toHaveAttribute('role', 'checkbox');
+  await expect(note('Book flights')).toHaveAttribute('aria-checked', 'true');
 });
