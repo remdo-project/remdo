@@ -41,7 +41,8 @@ link as the [text format](../../format.md) spells it, resolved as
    link text copies the target note title; otherwise it uses the pasted URL string.
 9. Typing a URL — including a same-origin RemDo note URL — uses Lexical generic
    link behavior; the note-link upgrade applies only to paste.
-10. Generic URL links open in a new tab.
+10. A link keeps its target as written. A web address opens in a new tab, and
+    a target a browser would run, such as `javascript:`, renders inert.
 11. URLs that merely resemble RemDo note routes but are not classified by
     RemDo as owned note refs remain generic external links.
 12. Clipboard payloads (copy/cut) must include explicit `docId` for every

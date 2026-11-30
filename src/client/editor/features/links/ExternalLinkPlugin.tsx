@@ -77,33 +77,26 @@ const externalUrlMatcher: LinkMatcher = (text): MatchResult | null => {
 
 const MATCHERS = [externalUrlMatcher];
 
-function unwrapLinkNode(node: LinkNode | AutoLinkNode) {
-  const parent = node.getParentOrThrow();
-  parent.splice(node.getIndexWithinParent(), 1, node.getChildren());
-}
-
 function $normalizeExternalLinkNode(node: LinkNode | AutoLinkNode) {
   if ($isNoteLinkNode(node)) {
     return;
   }
+  // A target other than a web address stays as written, opening nothing; Lexical renders an unsafe one inert.
   const normalizedUrl = normalizeExternalUrl(node.getURL());
-  if (!normalizedUrl) {
-    unwrapLinkNode(node);
-    return;
-  }
   // An imported autolink whose text is not itself a URL (e.g. <a href=…>Example</a>) can never be
   // maintained by AutoLinkPlugin, which keys off the text; convert it to a plain link so its URL
   // survives. When the text *does* match a URL the node stays an AutoLinkNode even if the two
   // disagree: that is a link the user is editing, and upstream re-syncs the URL from the new text
   // (or unlinks it). Converting there would freeze the old destination under the new text.
   if (node instanceof AutoLinkNode && !externalUrlMatcher(node.getTextContent())) {
-    const replacement = $createLinkNode(normalizedUrl, {
-      rel: EXTERNAL_LINK_ATTRIBUTES.rel,
-      target: EXTERNAL_LINK_ATTRIBUTES.target,
-      title: node.getTitle(),
-    });
+    const replacement = $createLinkNode(normalizedUrl ?? node.getURL(), normalizedUrl
+      ? { rel: EXTERNAL_LINK_ATTRIBUTES.rel, target: EXTERNAL_LINK_ATTRIBUTES.target, title: node.getTitle() }
+      : { title: node.getTitle() });
     replacement.append(...node.getChildren());
     node.replace(replacement);
+    return;
+  }
+  if (!normalizedUrl) {
     return;
   }
   if (

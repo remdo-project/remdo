@@ -125,11 +125,11 @@ deploys to production:
 Steps, in order, one pull request in review at a time:
 
 1. **Blocks and bodies.** Headings, `block` lines and bodies lose the body
-   wrapper, and links keep every target as written. A body's paragraphs hold
-   rich text as a note's text does, escaped on write, and its other blocks,
-   such as tables, code fences, quotes and HTML, keep their source as written
-   and show it. A note's name stays in its text, escaped when it shouldn't read
-   as one. The body wrapper's `legacyFixture` tests go.
+   wrapper. A body's paragraphs hold rich text as a note's text does, escaped
+   on write, and its other blocks, such as tables, code fences, quotes and
+   HTML, keep their source as written and show it. A note's name stays in its
+   text, escaped when it shouldn't read as one. The body wrapper's
+   `legacyFixture` tests go.
 2. **Editor actions as note operations.** The open document's semantic
    operations move into [note operations](specs/outliner/note-operations.md), with cases written once as
    text before, operations, and text after or the refusal.
@@ -180,9 +180,8 @@ Gaps:
     `note:<workspaceId>_<id>` link as another editor document;
   - `toMatchOutline` compares text, checked state, stated IDs, bodies and fold
     state, but not markers or open boxes;
-  - editor documents don't hold `note:` links a test document states, and a
-    collaborating editor stores formatted text unlike a fresh one applying the
-    same tree.
+  - a collaborating editor stores formatted text unlike a fresh one applying
+    the same tree.
 
   The test-document reader doesn't yet read headings, which no editor test
   states, or autolinks, which Python's reader keeps as verbatim source.
@@ -193,10 +192,9 @@ Gaps:
   skips, so the room holds a node no file line gives.
 - **Bodies in workspace documents.** A body typed with Shift+Enter in a
   workspace's document isn't saved to its file until the blocks step.
-- **Links in workspace documents.** The editor's external-link handling unwraps
-  every link whose target isn't http(s), so opening a workspace's document
-  strips its `file:` and `note:` links from the file, and `@` note links save
-  as editor-document routes, until the blocks step.
+- **`@` links in workspace documents.** An `@` note link in a workspace's
+  document saves as an editor-document route rather than a `note:` link, until
+  the note layer.
 - **Workspace document view.** A workspace's document keeps no local cache, so
   edits made offline are lost on reload until live safety handles a cache from
   an older room, and it has no search box or keyboard reference yet.

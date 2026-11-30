@@ -347,7 +347,7 @@ describe('note links (docs/specs/outliner/links.md)', () => {
     });
   });
 
-  it('unwraps imported-style LinkNodes with unsupported protocols', meta({ fixture: 'flat' }), async ({ remdo }) => {
+  it('keeps imported-style LinkNodes with other protocols as written, rendering them inert', meta({ fixture: 'flat' }), async ({ remdo }) => {
     await selectEntireNote(remdo, 'note1');
     await act(async () => {
       remdo.editor.update(() => {
@@ -361,13 +361,12 @@ describe('note links (docs/specs/outliner/links.md)', () => {
     await remdo.waitForSynced();
 
     remdo.validate(() => {
-      const note = $getNoteById('note1');
-      expect(note.getTextContent()).toBe('Example');
-      expect(note.getChildren().find($isLinkNode)).toBeUndefined();
+      expect($getNoteById('note1').getChildren().find($isLinkNode)?.getURL()).toBe('javascript:alert(1)');
     });
+    expect(remdo.editor.getElementByKey(remdo.validate(() => $getNoteById('note1').getKey()))?.querySelector('a')?.getAttribute('href')).toBe('about:blank');
   });
 
-  it('unwraps imported-style AutoLinkNodes with unsupported protocols', meta({ fixture: 'flat' }), async ({ remdo }) => {
+  it('keeps imported-style AutoLinkNodes with other protocols as written, rendering them inert', meta({ fixture: 'flat' }), async ({ remdo }) => {
     await selectEntireNote(remdo, 'note1');
     await act(async () => {
       remdo.editor.update(() => {
@@ -381,10 +380,9 @@ describe('note links (docs/specs/outliner/links.md)', () => {
     await remdo.waitForSynced();
 
     remdo.validate(() => {
-      const note = $getNoteById('note1');
-      expect(note.getTextContent()).toBe('Example');
-      expect(note.getChildren().find($isLinkNode)).toBeUndefined();
+      expect($getNoteById('note1').getChildren().find($isLinkNode)?.getURL()).toBe('javascript:alert(1)');
     });
+    expect(remdo.editor.getElementByKey(remdo.validate(() => $getNoteById('note1').getKey()))?.querySelector('a')?.getAttribute('href')).toBe('about:blank');
   });
 
   it('pasting a foreign note-shaped URL keeps it as a regular external link', meta({ fixture: 'flat' }), async ({ remdo }) => {
@@ -868,5 +866,11 @@ describe('note links (docs/specs/outliner/links.md)', () => {
       - note3
     `);
     expect(document.querySelector('[data-note-link-picker]')).toBeNull();
+  });
+
+  it('keeps links to notes and files as written', meta({ document: '- [a](note:k3x9) and [b](file:notes.md)' }), async ({ remdo }) => {
+    await remdo.waitForSynced();
+
+    expect(remdo).toMatchDocument('- [a](note:k3x9) and [b](file:notes.md)');
   });
 });
