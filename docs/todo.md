@@ -124,11 +124,12 @@ deploys to production:
 
 Steps, in order, one pull request in review at a time:
 
-1. **Blocks and bodies.** Headings, `block` lines and bodies become Markdown
-   source lines without the body wrapper, and links keep every target as
-   written. A note's name stays in its text, escaped when it shouldn't read as
-   one. The body wrapper's `legacyFixture` tests go. Decide whether bodies
-   render when not being edited.
+1. **Blocks and bodies.** Headings, `block` lines and bodies lose the body
+   wrapper, and links keep every target as written. A body's paragraphs hold
+   rich text as a note's text does, escaped on write, and its other blocks,
+   such as tables, code fences, quotes and HTML, keep their source as written
+   and show it. A note's name stays in its text, escaped when it shouldn't read
+   as one. The body wrapper's `legacyFixture` tests go.
 2. **Editor actions as note operations.** The open document's semantic
    operations move into [note operations](specs/outliner/note-operations.md), with cases written once as
    text before, operations, and text after or the refusal.
@@ -210,10 +211,11 @@ Gaps:
   text that would read as structure where it sits becomes structure on the next
   read: a line `- x`, a `---` under a paragraph, or an indented first line
   after a list item. Python's reader never produces such a body; the editor
-  and tools can. Decide in the blocks step whether the editor escapes such text
-  or accepts it as Markdown it typed.
-- **Unchecked block editing.** Rendered blocks were spiked only in Chromium on
-  a small page: clicking a table puts the caret at the end of its source,
+  and tools can. The blocks step escapes it in paragraphs.
+- **Rendering source blocks.** A body's tables, code fences and quotes could
+  later render through Lexical's own nodes, one kind at a time, each reading
+  back as written. Rendered blocks were spiked only in Chromium on a small
+  page: clicking a table puts the caret at the end of its source,
   dragging across a block fails, and switching shifts layout. Paste, `Enter`
   inside a fence or table, IME, find in page, screen readers, Firefox, Safari
   and mobile are unchecked.
