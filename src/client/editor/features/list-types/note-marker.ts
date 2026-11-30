@@ -1,8 +1,8 @@
 import { ListItemNode, ListNode } from '@lexical/list';
-import { $getState } from 'lexical';
+import { $getSelection, $getState } from 'lexical';
 import type { NoteMarkerView } from '#note-sdk';
-import { isWrapperItem } from '#client/editor/outline/list-structure';
-import { $getListTypeOfList } from '#client/editor/outline/placement';
+import { getContentSiblings, isWrapperItem } from '#client/editor/outline/list-structure';
+import { $getListTypeOfNotes } from '#client/editor/outline/placement';
 import { noteMarkerAttributes } from '#client/editor/outline/note-marker-attributes';
 import { $getNoteChecked, $hasNoteCheckbox, checkboxState, checklistState, markerState, verbatimState } from '#client/editor/outline/note-state';
 import { patchListItemStateConfig } from '#client/editor/runtime/list-item-state-config';
@@ -25,11 +25,14 @@ export function ensureNoteMarkerStateConfig(): void {
 // and checkbox are written as Lexical renders it. Its number depends on its siblings, so
 // NoteMarkerPlugin writes it.
 function patchListItemMarkerDOM(): void {
-  // Lists hold no type of their own, so one that reads as numbered copies as one.
+  // Lists hold no type of their own, so one whose copied notes read as numbered copies as one.
   const originalListExportDOM = ListNode.prototype.exportDOM;
   ListNode.prototype.exportDOM = function $exportDOM(this: ListNode, ...args: Parameters<ListNode['exportDOM']>) {
     const output = originalListExportDOM.apply(this, args);
-    if (!(output.element instanceof HTMLElement) || $getListTypeOfList(this) !== 'number') return output;
+    const notes = getContentSiblings(this);
+    const selection = $getSelection();
+    const copied = selection ? notes.filter((note) => note.isSelected(selection)) : [];
+    if (!(output.element instanceof HTMLElement) || $getListTypeOfNotes(copied.length > 0 ? copied : notes) !== 'number') return output;
     const numbered = document.createElement('ol');
     for (const { name, value } of output.element.attributes) numbered.setAttribute(name, value);
     return { ...output, element: numbered };

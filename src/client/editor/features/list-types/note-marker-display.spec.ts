@@ -75,3 +75,19 @@ it('copies a list that reads as numbered into HTML as a numbered list', meta({ d
 
   expect(remdo.openDocument.root.content.getChildren().map((note) => note.getChildListType())).toEqual(['number', null, 'number']);
 });
+
+it('keeps the checkboxes of a numbered list copied into HTML', meta({ document: '- p\n    1. [x] a\n    2. [ ] b\n- q' }), async ({ remdo }) => {
+  await selectStructuralNotes(remdo, 'p', 'b');
+  const copied = await copySelectionClipboardData(remdo);
+  await placeCaretAtNote(remdo, 'q', Number.POSITIVE_INFINITY);
+  await pasteText(remdo, copied.getData('text/plain'), copied.getData('text/html'));
+
+  expect(remdo).toMatchDocument('- p\n    1. [x] a\n    2. [ ] b\n- q\n- p\n    1. [x] a\n    2. [ ] b');
+});
+
+it('copies the notes a selection takes into HTML by their own list type', meta({ document: '1. intro\n- a\n- b' }), async ({ remdo }) => {
+  await selectStructuralNotes(remdo, 'a', 'b');
+  const html = (await copySelectionClipboardData(remdo)).getData('text/html');
+
+  expect([html.includes('<ul'), html.includes('<ol')]).toEqual([true, false]);
+});

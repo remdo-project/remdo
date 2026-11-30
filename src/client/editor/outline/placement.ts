@@ -70,9 +70,9 @@ export function $adoptListTypes(nodes: readonly LexicalNode[]): void {
       const type = node.getListType();
       for (const item of getContentSiblings(node)) {
         if ($getState(item, markerState) === undefined) $setNoteMarker(item, type === 'number' ? 'number' : 'bullet');
-        // Lexical reads a list with any checkbox item as a check list, flagging only the items that had one.
+        // Lexical flags the items that had a checkbox, in a list of any type.
         const imported = item.getLatest().__checked;
-        if (type === 'check' && imported !== undefined) {
+        if (imported !== undefined) {
           $setNoteCheckbox(item, true);
           if (imported) $setNoteCheckedRaw(item, true);
         }
@@ -86,7 +86,11 @@ export function $adoptListTypes(nodes: readonly LexicalNode[]): void {
 const $countedNotes = (list: ListNode | null) => (list ? getContentSiblings(list).filter($counts) : []);
 
 export function $getListTypeOfList(list: ListNode): NoteListType {
-  const notes = $countedNotes(list);
+  return $getListTypeOfNotes(getContentSiblings(list));
+}
+
+export function $getListTypeOfNotes(siblings: readonly ListItemNode[]): NoteListType {
+  const notes = siblings.filter($counts);
   if (notes.length > 0 && notes.every((note) => $ownListType(note) === 'check')) return 'check';
   return notes[0] && $isNumbered(notes[0]) ? 'number' : 'bullet';
 }
