@@ -1,4 +1,4 @@
-import { $getNoteById, $getNoteByText,
+import { $getNoteById, $getNoteByText, getNoteElement,
   collapseDomSelectionAtNode,
   createDataTransfer,
   extendDomSelectionToNode,
@@ -232,10 +232,10 @@ describe('note links (docs/specs/outliner/links.md)', () => {
   for (const { kind, url, expectedUrl } of [
     { kind: 'external', url: 'https://example.com/', expectedUrl: 'https://example.com/' },
     { kind: 'protocol-relative', url: '//example.com/path', expectedUrl: '//example.com/path' },
-    { kind: 'www', url: 'www.example.com/path', expectedUrl: 'https://www.example.com/path' },
+    { kind: 'www', url: 'www.example.com/path', expectedUrl: 'www.example.com/path' },
     { kind: 'relative', url: '/n/main_note2', expectedUrl: '/n/main_note2' },
   ]) {
-    it(`normalizes imported-style ${kind} LinkNodes to open in a new tab`, meta({ fixture: 'flat' }), async ({ remdo }) => {
+    it(`opens imported-style ${kind} LinkNodes in a new tab, keeping their targets`, meta({ fixture: 'flat' }), async ({ remdo }) => {
       await selectEntireNote(remdo, 'note1');
       await act(async () => {
         remdo.editor.update(() => {
@@ -347,43 +347,22 @@ describe('note links (docs/specs/outliner/links.md)', () => {
     });
   });
 
-  it('keeps imported-style LinkNodes with other protocols as written, rendering them inert', meta({ fixture: 'flat' }), async ({ remdo }) => {
-    await selectEntireNote(remdo, 'note1');
-    await act(async () => {
-      remdo.editor.update(() => {
-        const note = $getNoteByText('note1');
-        note.clear();
-        const linkNode = $createLinkNode('javascript:alert(1)');
-        linkNode.append($createTextNode('Example'));
-        note.append(linkNode);
+  for (const $createLink of [$createLinkNode, $createAutoLinkNode]) {
+    it(`keeps imported-style ${$createLink.name} links with other protocols as written, rendering them inert`, meta({ fixture: 'flat' }), async ({ remdo }) => {
+      await selectEntireNote(remdo, 'note1');
+      await act(async () => {
+        remdo.editor.update(() => {
+          const note = $getNoteByText('note1');
+          note.clear();
+          note.append($createLink('javascript:alert(1)').append($createTextNode('Example')));
+        });
       });
-    });
-    await remdo.waitForSynced();
+      await remdo.waitForSynced();
 
-    remdo.validate(() => {
-      expect($getNoteById('note1').getChildren().find($isLinkNode)?.getURL()).toBe('javascript:alert(1)');
+      expect(remdo.validate(() => $getNoteById('note1').getChildren().find($isLinkNode)?.getURL())).toBe('javascript:alert(1)');
+      expect(getNoteElement(remdo, { id: 'note1' }).querySelector('a')?.getAttribute('href')).toBe('about:blank');
     });
-    expect(remdo.editor.getElementByKey(remdo.validate(() => $getNoteById('note1').getKey()))?.querySelector('a')?.getAttribute('href')).toBe('about:blank');
-  });
-
-  it('keeps imported-style AutoLinkNodes with other protocols as written, rendering them inert', meta({ fixture: 'flat' }), async ({ remdo }) => {
-    await selectEntireNote(remdo, 'note1');
-    await act(async () => {
-      remdo.editor.update(() => {
-        const note = $getNoteByText('note1');
-        note.clear();
-        const linkNode = $createAutoLinkNode('javascript:alert(1)');
-        linkNode.append($createTextNode('Example'));
-        note.append(linkNode);
-      });
-    });
-    await remdo.waitForSynced();
-
-    remdo.validate(() => {
-      expect($getNoteById('note1').getChildren().find($isLinkNode)?.getURL()).toBe('javascript:alert(1)');
-    });
-    expect(remdo.editor.getElementByKey(remdo.validate(() => $getNoteById('note1').getKey()))?.querySelector('a')?.getAttribute('href')).toBe('about:blank');
-  });
+  }
 
   it('pasting a foreign note-shaped URL keeps it as a regular external link', meta({ fixture: 'flat' }), async ({ remdo }) => {
     await selectEntireNote(remdo, 'note1');
@@ -868,9 +847,9 @@ describe('note links (docs/specs/outliner/links.md)', () => {
     expect(document.querySelector('[data-note-link-picker]')).toBeNull();
   });
 
-  it('keeps links to notes and files as written', meta({ document: '- [a](note:k3x9) and [b](file:notes.md)' }), async ({ remdo }) => {
+  it('keeps links to notes and files as written', meta({ document: '- [a](note:k3x9), [b](file:notes.md) and [c](../assets/chart.png)' }), async ({ remdo }) => {
     await remdo.waitForSynced();
 
-    expect(remdo).toMatchDocument('- [a](note:k3x9) and [b](file:notes.md)');
+    expect(remdo).toMatchDocument('- [a](note:k3x9), [b](file:notes.md) and [c](../assets/chart.png)');
   });
 });

@@ -7,6 +7,7 @@ import { $createListItemNode, $isListNode } from '@lexical/list';
 import type { LexicalNode, NodeKey, TextNode } from 'lexical';
 import { $createLineBreakNode, $createTextNode, $getRoot, $getState, $isLineBreakNode, $isTextNode, $setState, TEXT_TYPE_TO_FORMAT } from 'lexical';
 import { $createDateNode, $isDateNode } from '#client/editor/features/date/date-node';
+import { linkAttributes } from '#client/editor/features/links/link-attributes';
 import {
   $getOrCreateChildList, getContentSiblings, getNodesForNote, insertAfter, insertBefore, maybeRemoveEmptyWrapper,
 } from '#client/editor/outline/list-structure';
@@ -404,7 +405,7 @@ function $nodesOf(atoms: readonly Atom[]): LexicalNode[] {
     }
     if (atom.link !== (link?.getURL() ?? null)) link = null;
     if (atom.link !== null && link === null) {
-      link = $createLinkNode(atom.link);
+      link = $createLinkNode(atom.link, { ...linkAttributes(atom.link) });
       nodes.push(link);
     }
     const node = $createTextNode(text).setFormat(atom.format);
