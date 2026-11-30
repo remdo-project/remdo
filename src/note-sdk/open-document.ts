@@ -29,7 +29,7 @@ export interface SearchResult {
   path: readonly EditorNoteSnapshot[];
 }
 
-/** How a note's marker shows: its kind, its number or heading level, and whether its checkbox shows. */
+/** How a note's marker shows: its kind, its number or heading level, and whether it has a checkbox. */
 export interface NoteMarkerView {
   readonly kind: 'bullet' | 'number' | 'heading' | 'block';
   readonly number: number | null;

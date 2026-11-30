@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { $setNoteCheckedRaw } from '#client/editor/outline/note-state';
+import type { TextNode } from 'lexical';
 import { $getNoteByText, meta, placeCaretAtNote, placeCaretAtNoteTextNode, selectNoteRange, selectStructuralNotes } from '#tests';
 import { formatDateNodeLabel } from '#client/editor/features/date/date-label';
 
@@ -38,10 +38,12 @@ describe('toMatchDocument', () => {
     });
   }
 
-  it('refuses a checked note stored without its checkbox', meta({ document: '- a' }), async ({ remdo }) => {
-    await remdo.mutate(() => $setNoteCheckedRaw($getNoteByText('a'), true));
+  it('refuses text struck through by hand, which its tree reads as a checked note', meta({ document: '- a' }), async ({ remdo }) => {
+    await remdo.mutate(() => {
+      ($getNoteByText('a').getFirstChildOrThrow() as TextNode).toggleFormat('strikethrough');
+    });
 
-    expect(() => expect(remdo).toMatchDocument('- [x] a')).toThrow(/stored state isn't what applying its own tree gives/u);
+    expect(() => expect(remdo).toMatchDocument('- ~~a~~')).toThrow(/stored state isn't what applying its own tree gives/u);
   });
   it('matches edge whitespace after a name', meta({ document: '- Status:: &#32;x\n- Empty:: &#32;' }), async ({ remdo }) => {
     expect(remdo).toMatchDocument('- Status:: &#32;x\n- Empty:: &#32;');

@@ -4,8 +4,8 @@ import type { LexicalNode } from 'lexical';
 import { $getState, $isElementNode, $setState } from 'lexical';
 import type { NoteListType } from '#note-sdk';
 import { getContentSiblings, getPreviousContentSibling } from './list-structure';
-import { $setNoteCheckedRaw, checkboxState, markerState } from './note-state';
-import { getContentSiblingsForItem, getNestedList, getNextContentSibling, getParentContentItem } from './selection/tree';
+import { $hasNoteCheckbox, $setNoteCheckedRaw, checkboxState, markerState } from './note-state';
+import { getNestedList, getNextContentSibling, getParentContentItem } from './selection/tree';
 
 // Placement, conversion and checkbox rules: docs/specs/outliner/list-types.md.
 
@@ -16,35 +16,16 @@ const $counts = (item: ListItemNode) => $getState(item, markerState) !== 'block'
 
 const $isNumbered = (item: ListItemNode) => $getState(item, markerState)?.startsWith('number') === true;
 
-/**
- * Whether a note belongs to a check list's checkboxes, which only check lists, placement and reading a
- * written checkbox give it; checking a note leaves this alone.
- */
-const $hasCheckbox = (item: ListItemNode) => $getState(item, checkboxState) === true;
-
-/** Whether notes read as a check list: every one a bullet with a checkbox. */
 const $isCheckList = (notes: readonly ListItemNode[]) =>
-  notes.length > 0 && notes.every((note) => $hasCheckbox(note) && !$isNumbered(note));
+  notes.length > 0 && notes.every((note) => $hasNoteCheckbox(note) && !$isNumbered(note));
 
 const $setCheckbox = (item: ListItemNode, boxed: boolean) => {
   if (($getState(item, checkboxState) === true) !== boxed) $setState(item, checkboxState, boxed ? true : undefined);
 };
 
-/** Whether siblings read as a check list, headings and bodies aside. */
-export function $readsAsCheckList(siblings: readonly ListItemNode[]): boolean {
-  return $isCheckList(siblings.filter($counts));
-}
-
-const $inCheckList = (item: ListItemNode) => $readsAsCheckList(getContentSiblingsForItem(item));
-
-/** Whether a note shows its checkbox: it has one, in a list that reads as a check list; headings and bodies show none. */
-export function $showsCheckbox(note: ListItemNode, checkList = $inCheckList(note)): boolean {
-  return checkList && $counts(note) && $hasCheckbox(note);
-}
-
 /**
- * Gives notes that land where they were created or moved the markers and checkboxes their places
- * call for, each judged by the notes around it that aren't landing with it.
+ * Gives notes that land where they were created or moved the marker and checkbox of the note beside
+ * or above them, judged by the notes that aren't landing with them.
  */
 export function $placeNotes(items: readonly ListItemNode[]): void {
   const landing = new Set(items.map((item) => item.getKey()));
@@ -55,17 +36,10 @@ export function $placeNotes(items: readonly ListItemNode[]): void {
     return sibling;
   };
   const placed = items.filter($counts).map((item) => {
-    const before = $nearest(item, getPreviousContentSibling);
-    const after = $nearest(item, getNextContentSibling);
     const parent = getParentContentItem(item);
-    const source = before ?? after ?? (parent && !$isHeading(parent) ? parent : null);
-    const marker = source && $isNumbered(source) ? 'number' : 'bullet';
-    const others = getContentSiblingsForItem(item).filter($settled);
-    // A first child's boxes follow its parent's level, the parent included.
-    const boxed = others.length > 0
-      ? $isCheckList(others)
-      : before === null && parent !== null && $inCheckList(parent);
-    return { item, marker, boxed };
+    const source = $nearest(item, getPreviousContentSibling) ?? $nearest(item, getNextContentSibling)
+      ?? (parent && !$isHeading(parent) ? parent : null);
+    return { item, marker: source && $isNumbered(source) ? 'number' : 'bullet', boxed: source !== null && $hasNoteCheckbox(source) };
   });
   for (const { item, marker, boxed } of placed) {
     if ($getState(item, markerState) !== marker) $setState(item, markerState, marker);
@@ -115,8 +89,8 @@ export function $getNestedListType(note: ListItemNode): NoteListType | null {
 
 /** Whether setting a child list type would change the note: a marker, or a checkbox the type adds or removes. */
 const $changes = (item: ListItemNode, type: NoteListType) => (type === 'check'
-  ? $isNumbered(item) || !$hasCheckbox(item)
-  : $isNumbered(item) !== (type === 'number') || $hasCheckbox(item));
+  ? $isNumbered(item) || !$hasNoteCheckbox(item)
+  : $isNumbered(item) !== (type === 'number') || $hasNoteCheckbox(item));
 
 /** The list types setting a note's children to would change them; none for a leaf. */
 export function $childListTypeChanges(note: ListItemNode): NoteListType[] {
@@ -126,7 +100,7 @@ export function $childListTypeChanges(note: ListItemNode): NoteListType[] {
 
 /**
  * Sets a note's children other than headings to a list type: a check list gives each a bullet and a
- * checkbox; bullets and numbers take their marker and drop open checkboxes. Checked state stays.
+ * checkbox; bullets and numbers take their marker without one. Checked state stays.
  */
 export function $setChildListType(note: ListItemNode, type: NoteListType): void {
   for (const child of $countedNotes(getNestedList(note))) {

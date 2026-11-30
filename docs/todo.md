@@ -170,6 +170,10 @@ Gaps:
 - **Shapes a workspace file can't hold.** Gestures can still put a note under
   a body line, a heading under a list item, or a note right after a heading at
   that heading's level, which a workspace's hub then refuses to save.
+- **Outline view markers.** The outline agents read (`src/headless/outline.ts`)
+  shows each level with its list type's marker and `[x]` for every checked note,
+  where a note's own marker and checkbox can differ; the SDK reads no note's
+  own marker.
 - **Tests on editor documents.** Until editor documents go:
   - `legacyFixture` loads a fixture as an editor document, reading a
     `note:<workspaceId>_<id>` link as another editor document;

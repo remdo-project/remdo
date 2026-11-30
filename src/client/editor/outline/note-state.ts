@@ -33,5 +33,5 @@ export function $setNoteCheckedRaw(node: ListItemNode, value: boolean | undefine
 }
 
 export function $hasNoteCheckbox(note: ListItemNode): boolean {
-  return $getState(note, checkboxState) === true || $getNoteChecked(note) === true;
+  return $getState(note, checkboxState) === true;
 }

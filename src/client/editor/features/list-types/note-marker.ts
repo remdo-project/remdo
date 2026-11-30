@@ -3,8 +3,8 @@ import { $ariaChecked } from './checked-display';
 import { $getState } from 'lexical';
 import type { NoteMarkerView } from '#note-sdk';
 import { isWrapperItem } from '#client/editor/outline/list-structure';
-import { $getNoteChecked, checkboxState, checklistState, markerState, verbatimState } from '#client/editor/outline/note-state';
-import { $readsAsCheckList, $showsCheckbox } from '#client/editor/outline/placement';
+import { noteMarkerAttributes } from '#client/editor/outline/note-marker-attributes';
+import { $getNoteChecked, $hasNoteCheckbox, checkboxState, checklistState, markerState, verbatimState } from '#client/editor/outline/note-state';
 import { patchListItemStateConfig } from '#client/editor/runtime/list-item-state-config';
 
 let didPatch = false;
@@ -21,15 +21,15 @@ export function ensureNoteMarkerStateConfig(): void {
   patchListItemMarkerDOM();
 }
 
-// Lexical writes checkbox semantics only for check lists, which notes don't use. A note's own marker
-// attributes are written as Lexical renders it; its number and checkbox depend on its siblings, so
-// NoteMarkerPlugin writes them.
+// Lexical writes checkbox semantics only for check lists, which notes don't use, so a note's own marker
+// and checkbox are written as Lexical renders it. Its number depends on its siblings, so
+// NoteMarkerPlugin writes it.
 function patchListItemMarkerDOM(): void {
   const originalExportDOM = ListItemNode.prototype.exportDOM;
   ListItemNode.prototype.exportDOM = function $exportDOM(this: ListItemNode, ...args: Parameters<ListItemNode['exportDOM']>) {
     const output = originalExportDOM.apply(this, args);
     // Importers read a checkbox as true or false only.
-    const ariaChecked = $showsCheckbox(this) ? String($getNoteChecked(this) === true) : null;
+    const ariaChecked = $hasNoteCheckbox(this) ? String($getNoteChecked(this) === true) : null;
     if (output.element instanceof HTMLElement) setAttributes(output.element, $checkboxAttributes(ariaChecked, undefined));
     return output;
   };
@@ -45,10 +45,10 @@ function patchListItemMarkerDOM(): void {
     if (isWrapperItem(this)) {
       return;
     }
-    const [kind, detail] = $getNoteMarker(this).split(':');
-    setAttributes(dom, { 'data-marker': kind, 'data-heading-level': kind === 'heading' ? detail : undefined });
-    // Lexical's render drops a shown checkbox's semantics, which this puts back as they were.
-    if (dom.dataset.checkbox === 'true') setAttributes(dom, $checkboxAttributes(ariaChecked ?? $ariaChecked(this), '-1'));
+    const [view] = $noteMarkerViews([this]);
+    const { 'data-number': _number, ...attributes } = noteMarkerAttributes(view!);
+    // A checkbox's ARIA state walks the note's subtree, so a render keeps the state it had.
+    setAttributes(dom, { ...attributes, ...$checkboxAttributes(view!.checkbox ? ariaChecked ?? $ariaChecked(this) : null, '-1') });
   };
 }
 
@@ -73,11 +73,8 @@ export function $getNoteMarker(note: ListItemNode): string {
 }
 
 
-/**
- * How consecutive sibling notes' markers show, numbering each from its start or the note before it,
- * with checkboxes where the siblings read as a check list.
- */
-export function $noteMarkerViews(siblings: readonly ListItemNode[], checkList = $readsAsCheckList(siblings)): NoteMarkerView[] {
+/** How consecutive sibling notes' markers show, numbering each from its start or the note before it. */
+export function $noteMarkerViews(siblings: readonly ListItemNode[]): NoteMarkerView[] {
   let previous: number | null = null;
   return siblings.map((note) => {
     const [kind, detail] = $getNoteMarker(note).split(':') as [NoteMarkerView['kind'], string | undefined];
@@ -87,7 +84,7 @@ export function $noteMarkerViews(siblings: readonly ListItemNode[], checkList = 
       kind,
       number,
       headingLevel: kind === 'heading' ? Number(detail) : null,
-      checkbox: $showsCheckbox(note, checkList),
+      checkbox: $hasNoteCheckbox(note),
     };
   });
 }

@@ -9,7 +9,7 @@ import { $resolveRootContentList } from '#client/editor/outline/schema';
 import { getNestedList } from '#client/editor/outline/selection/tree';
 import { $getNoteId } from '#client/editor/runtime/note-ids/note-id-state';
 import { $getDocumentTextId, $hasTextId } from '#client/editor/runtime/note-ids/text-id-state';
-import { isPlainText, normalizeRuns, splitName, trimRuns, trimVerbatim } from './runs';
+import { isPlainText, normalizeRuns, splitName, trimRuns, trimVerbatim, withStrike } from './runs';
 import type { Document, Mark, Marker, OutlineNote, Run, TreeNote } from './tree';
 
 export const FORMAT_MARKS: ReadonlyArray<[TextFormatType, Mark]> = [
@@ -48,15 +48,16 @@ function $readNotes(list: ListNode): TreeNote[] {
 }
 
 
-export function $readNote(item: ListItemNode, { children = true, afterNumber = false } = {}): TreeNote {
+/** A checked note without a checkbox writes its text struck through. */
+export function $readNote(item: ListItemNode, { children = true, afterNumber = false, boxed = $hasNoteCheckbox(item) } = {}): TreeNote {
   const cacheId = $getNoteId(item);
   const marker = $getState(item, markerState);
   if (marker === 'block') return { kind: 'body', source: item.getTextContent().split('\n'), cacheId };
-  const boxed = $hasNoteCheckbox(item);
+  const checked = $getNoteChecked(item) === true;
   const note: OutlineNote = {
     kind: 'outline',
     marker: markerFromEditor(marker, afterNumber),
-    checkbox: boxed ? ($getNoteChecked(item) === true ? 'checked' : 'open') : null,
+    checkbox: boxed ? (checked ? 'checked' : 'open') : null,
     name: null,
     runs: [],
     id: $hasTextId(item) ? cacheId : null,
@@ -71,7 +72,7 @@ export function $readNote(item: ListItemNode, { children = true, afterNumber = f
   } else {
     const { name, runs } = $nameAndRuns(item.getChildren());
     note.name = name;
-    note.runs = trimRuns(normalizeRuns(runs));
+    note.runs = trimRuns(normalizeRuns(checked && !boxed ? withStrike(runs, true) : runs));
   }
   const nested = children ? getNestedList(item) : null;
   if (nested) note.children = $readNotes(nested);

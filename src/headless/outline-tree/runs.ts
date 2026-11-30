@@ -118,6 +118,25 @@ export function trimRuns(runs: readonly Run[]): Run[] {
   return copy.filter((run) => run.kind !== 'text' || run.text !== '');
 }
 
+const textsOf = (runs: readonly Run[]): Array<Extract<Run, { kind: 'text' }>> =>
+  runs.flatMap((run) => (run.kind === 'text' ? [run] : run.kind === 'link' ? textsOf(run.runs) : []));
+
+/** Whether a note's text is all struck through, its dates and the spaces around them aside. */
+export function isStruck(runs: readonly Run[]): boolean {
+  const texts = textsOf(runs).filter((run) => run.text.trim() !== '');
+  return texts.length > 0 && texts.every((run) => run.marks.includes('strike'));
+}
+
+/** Runs with all their text struck through, or none of it. */
+export function withStrike(runs: readonly Run[], struck: boolean): Run[] {
+  return runs.map((run) => {
+    if (run.kind === 'link') return { ...run, runs: withStrike(run.runs, struck) };
+    if (run.kind !== 'text') return run;
+    const marks = run.marks.filter((mark) => mark !== 'strike');
+    return { ...run, marks: struck ? [...marks, 'strike'] : marks };
+  });
+}
+
 /** Verbatim source as the reader keeps it: continuation lines start at their text. */
 export function trimVerbatim(source: string): string {
   return source.trim().split('\n').map((line) => line.trimStart()).join('\n');

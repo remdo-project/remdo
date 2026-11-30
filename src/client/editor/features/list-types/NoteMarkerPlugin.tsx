@@ -5,12 +5,10 @@ import { useEffect } from 'react';
 
 import { $getListItemByKey, getContentSiblings } from '#client/editor/outline/list-structure';
 import { noteMarkerAttributes } from '#client/editor/outline/note-marker-attributes';
-import { $ariaChecked } from './checked-display';
-import { NoteCheckedDisplayCache } from './checked-subtree';
-import { $checkboxAttributes, $noteMarkerViews, setAttributes } from './note-marker';
+import { $noteMarkerViews, setAttributes } from './note-marker';
 
-/** Numbers notes and shows checkboxes, which depend on their siblings; each note's other marker
- *  attributes are written as Lexical renders it. */
+/** Numbers notes, which depends on their siblings; each note's other marker attributes are written as
+ *  Lexical renders it. */
 export function NoteMarkerPlugin() {
   const [editor] = useLexicalComposerContext();
 
@@ -26,19 +24,9 @@ export function NoteMarkerPlugin() {
         }
         for (const list of lists.values()) {
           const notes = getContentSiblings(list);
-          const displays = new NoteCheckedDisplayCache();
           $noteMarkerViews(notes).forEach((view, index) => {
-            const note = notes[index]!;
-            const element = editor.getElementByKey(note.getKey());
-            if (element instanceof HTMLElement) {
-              const { 'data-number': number, 'data-checkbox': checkbox } = noteMarkerAttributes(view);
-              setAttributes(element, {
-                'data-number': number,
-                'data-checkbox': checkbox,
-                // A note's ARIA state walks its subtree, so only a shown checkbox pays for it.
-                ...$checkboxAttributes(view.checkbox ? $ariaChecked(note, displays) : null, '-1'),
-              });
-            }
+            const element = editor.getElementByKey(notes[index]!.getKey());
+            if (element instanceof HTMLElement) setAttributes(element, { 'data-number': noteMarkerAttributes(view)['data-number'] });
           });
         }
       });

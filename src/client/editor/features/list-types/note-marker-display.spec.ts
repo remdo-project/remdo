@@ -37,13 +37,13 @@ it('shows checkboxes in a check list', meta({ document: '- [ ] a\n- [x] b' }), a
   expect(checkbox('b')).toEqual(['true', 'checkbox', 'true']);
 });
 
-it('shows no checkbox on a checked heading in a check list', meta({ document: '- [ ] a\n- [x] b' }), async ({ remdo }) => {
-  await remdo.mutate(() => {
-    $setState($getNoteByText('b'), markerState, 'heading:2');
-  });
+it('shows each note\'s own checkbox, whatever its siblings have', meta({ document: '- [ ] a\n- ~~b~~\n- [x] c' }), async ({ remdo }) => {
+  const shown = (text: string) => {
+    const element = getNoteElement(remdo, text);
+    return [element.dataset.noteChecked, element.dataset.checkbox, element.getAttribute('aria-checked')];
+  };
 
-  const b = getNoteElement(remdo, 'b');
-  expect([b.dataset.noteChecked, b.dataset.checkbox, b.getAttribute('role')]).toEqual(['true', undefined, null]);
+  expect([shown('a'), shown('b'), shown('c')]).toEqual([[undefined, 'true', 'false'], ['true', undefined, null], ['true', 'true', 'true']]);
 });
 
 it('numbers a note from 1 when the note before it is not numbered', meta({ fixture: 'flat' }), async ({ remdo }) => {
@@ -71,7 +71,7 @@ it('keeps a check list its checkbox semantics while a note\'s text is edited', m
   expect([note.dataset.checkbox, note.getAttribute('role'), note.getAttribute('aria-checked')]).toEqual(['true', 'checkbox', 'true']);
 });
 
-it('copies checkbox semantics into HTML only from lists where every note has a checkbox', meta({ document: '- [x] a\n- b\n    - [ ] c\n    - [x] d' }), async ({ remdo }) => {
+it('copies each note\'s own checkbox into HTML', meta({ document: '- ~~a~~\n- b\n    - [ ] c\n    - [x] d' }), async ({ remdo }) => {
   const exported = (text: string) =>
     remdo.validate(() => {
       const { element } = $getNoteByText(text).exportDOM(remdo.editor);

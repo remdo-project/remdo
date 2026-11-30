@@ -3,7 +3,7 @@
 // imports stays until the migration goes. It accepts only the shapes it reads and throws on
 // anything else, failing the migration rather than losing a note.
 import { $isAutoLinkNode, $isLinkNode } from '@lexical/link';
-import { markerState, verbatimState } from '#client/editor/outline/note-state';
+import { $getNoteChecked, $hasNoteCheckbox, markerState, verbatimState } from '#client/editor/outline/note-state';
 import type { ListItemNode, ListNode } from '@lexical/list';
 import { $isListItemNode, $isListNode } from '@lexical/list';
 import type { LexicalNode } from 'lexical';
@@ -74,16 +74,16 @@ class Reader {
   }
 
   note(item: ListItemNode, list: ListNode, afterNumber: boolean): TreeNote {
-    const note = $readNote(item, { children: false, afterNumber });
-    this.notesRead += 1;
-    if (note.kind === 'body') return note;
     // Editor documents kept a list's type on the list: a note without a marker of its own followed
     // it, and every note in a check list, or checked, showed a checkbox.
     const listType = list.getListType();
+    const boxed = listType === 'check' || $getNoteChecked(item) === true || $hasNoteCheckbox(item);
+    const note = $readNote(item, { children: false, afterNumber, boxed });
+    this.notesRead += 1;
+    if (note.kind === 'body') return note;
     if ($getState(item, markerState) === undefined) {
       note.marker = listType === 'number' ? { kind: 'number', start: null } : { kind: 'bullet' };
     }
-    if (note.checkbox === null && listType === 'check') note.checkbox = 'open';
     const body = getNoteBody(item)?.getTextContent();
     if (body) {
       this.bodiesRead += 1;

@@ -78,12 +78,6 @@ describe('lexical document search', () => {
       });
     });
 
-  it('previews checkboxes only where the whole child list reads as a check list', meta({ document: '- p\n    - [ ] a\n    - b' }), ({ remdo }) => {
-    const { flatResults } = collectLexicalDocumentSearchResults(remdo.editor, { ...ALL, childPreviewLimit: 1 });
-
-    expect(flatResults[0]!.childPreview.markers).toEqual([{ kind: 'bullet', number: null, headingLevel: null, checkbox: false }]);
-  });
-
   it('keeps a body out of the note list while matching its text', meta({ fixture: 'basic' }), async ({ remdo }) => {
     await remdo.mutate(() => {
       $addNoteBody($getNoteByText('note1')).append($createTextNode('body-only-token'));

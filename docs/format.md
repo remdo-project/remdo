@@ -43,6 +43,9 @@ An outline note holds:
 
 - Marker:: heading level, bullet or number
 - Checkbox:: optional open or checked state after any marker, as in `1. [x]`
+    > - A checked note without a checkbox has its text struck through, as in
+    >   `- ~~done~~`, and a note so written, dates aside, is checked; one with
+    >   no text to strike reads unchecked
 - Name:: optional plain text at the start of a note, written as `name:: text`
     > - `::` must be followed by a space or the end of the line
     > - May contain spaces

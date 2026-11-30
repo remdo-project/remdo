@@ -18,7 +18,7 @@ import { $getNoteId, noteIdState } from '#client/editor/runtime/note-ids/note-id
 import { $getDocumentTextId, $hasTextId, $setDocumentTextId, $setHasTextId } from '#client/editor/runtime/note-ids/text-id-state';
 import { createUniqueNoteId } from '#domain/notes/ids';
 import { $readNote, FORMAT_MARKS, isNumbered } from './read';
-import { isPlainText, isSpace, joinName } from './runs';
+import { isPlainText, isSpace, isStruck, joinName, withStrike } from './runs';
 import type { Document, OutlineNote, Run, TreeNote } from './tree';
 
 /**
@@ -108,11 +108,9 @@ function $applyChildren(list: ListNode, notes: readonly TreeNote[], matching: Ma
   const matched = notes.map((note) => targets.get(note) ?? null);
   $matchByContent(current, position, notes, matched, kept);
   const stay = inPlace(position, matched);
-  const checkList = $isWrittenCheckList(notes);
   let previous: ListItemNode | null = null;
   notes.forEach((note, index) => {
     let item = matched[index];
-    const existing = item !== null;
     if (!item) {
       item = $createListItemNode();
       // A cache ID another note holds would duplicate it, so the created note gets a fresh one.
@@ -127,12 +125,6 @@ function $applyChildren(list: ListNode, notes: readonly TreeNote[], matching: Ma
     }
     $updateNote(item, note, isNumbered(notes[index - 1]));
     if (note.kind === 'outline') {
-      // A checked note is written alike in and out of a check list, so an existing one keeps its checkbox and
-      // a new one has one only in a list written as a check list.
-      const checkbox = note.checkbox === 'checked'
-        ? (existing ? $getState(item, checkboxState) === true : checkList)
-        : note.checkbox === 'open';
-      if (($getState(item, checkboxState) === true) !== checkbox) $setState(item, checkboxState, checkbox ? true : undefined);
       $claimWrittenId(item, note, matching);
       if (note.children.length > 0) $applyChildren($getOrCreateChildList(item), note.children, matching);
     }
@@ -140,11 +132,6 @@ function $applyChildren(list: ListNode, notes: readonly TreeNote[], matching: Ma
   });
 }
 
-/** Whether notes, headings aside, are written as a check list: every one a bullet with a checkbox. */
-function $isWrittenCheckList(notes: readonly TreeNote[]): boolean {
-  const listed = notes.filter((note): note is OutlineNote => note.kind === 'outline' && note.marker.kind !== 'heading');
-  return listed.length > 0 && listed.every((note) => note.checkbox !== null && note.marker.kind === 'bullet');
-}
 
 /** What a note says: its kind, name and text, not its marker, checkbox or ID. */
 const contentKey = (note: TreeNote) =>
@@ -238,11 +225,16 @@ function $updateNote(item: ListItemNode, note: TreeNote, afterNumber: boolean) {
   if (isDeepStrictEqual(own(current), own(note))) return;
   const marker = markerOf(note);
   if ($getState(item, markerState) !== marker) $setState(item, markerState, marker);
-  const checked = note.kind === 'outline' && note.checkbox === 'checked';
+  const outline = note.kind === 'outline' ? note : null;
+  // A note without a checkbox whose text is all struck through is checked, its text kept unstruck.
+  const struck = outline?.checkbox === null && isStruck(outline.runs);
+  const checkbox = outline !== null && outline.checkbox !== null;
+  if (($getState(item, checkboxState) === true) !== checkbox) $setState(item, checkboxState, checkbox ? true : undefined);
+  const checked = outline?.checkbox === 'checked' || struck;
   if (($getNoteChecked(item) === true) !== checked) $setNoteCheckedRaw(item, checked);
-  const verbatim = note.kind === 'outline' && note.runs[0]?.kind === 'verbatim';
+  const verbatim = outline?.runs[0]?.kind === 'verbatim';
   if (($getState(item, verbatimState) === true) !== verbatim) $setState(item, verbatimState, verbatim ? true : undefined);
-  $spliceContent(item, atomsOf(note), note.kind === 'outline');
+  $spliceContent(item, atomsOf(struck ? { ...outline, runs: withStrike(outline.runs, false) } : note), outline !== null);
 }
 
 function markerOf(note: TreeNote): string {
