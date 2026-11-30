@@ -4,9 +4,6 @@ import type { DocumentNote } from './documents';
 /** How a list's notes read: all checkboxed, otherwise all numbered, otherwise bulleted. */
 export type NoteListType = 'bullet' | 'number' | 'check';
 
-/** A conversion of a note's children, per docs/specs/outliner/list-types.md#type-conversion. */
-export type ChildConversion = 'bullet' | 'number' | 'check' | 'removeCheckboxes';
-
 /** Immutable parent-owned child order and presentation. */
 export interface ChildListSnapshot {
   readonly listType: NoteListType;
@@ -85,8 +82,8 @@ export interface OpenDocumentNote extends AddressableNote<'editor-note'> {
   readonly getChildren: () => readonly OpenDocumentNote[];
   /** How the children read, or null when there are none. */
   readonly getChildListType: () => NoteListType | null;
-  /** The conversions that would change the children, none for a leaf. */
-  readonly getChildConversions: () => readonly ChildConversion[];
+  /** The list types setting the children to would change them, none for a leaf. */
+  readonly getChildListTypeChanges: () => readonly NoteListType[];
   /** Appends notes as the last children; resolves with their IDs in order. */
   readonly appendChildren: (notes: readonly NewNote[]) => Promise<NoteId[]>;
   /** Returns the current content text. */
@@ -104,7 +101,7 @@ export interface OpenDocumentNote extends AddressableNote<'editor-note'> {
   /** Toggles only this note's subtree, independently of selection. */
   readonly toggleChecked: () => Promise<void>;
   /** Converts only this note's children; rejects for a leaf. */
-  readonly setChildListType: (conversion: ChildConversion) => Promise<void>;
+  readonly setChildListType: (listType: NoteListType) => Promise<void>;
   readonly zoom: () => void;
   /** Notifies when this note's exposed values, parent identity, children, eligibility, or readability may have changed. */
   readonly subscribe: (listener: () => void) => () => void;

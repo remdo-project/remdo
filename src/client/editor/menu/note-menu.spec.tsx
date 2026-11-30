@@ -51,8 +51,8 @@ describe('quick action menu (docs/specs/outliner/menu.md)', () => {
     await remdo.openDocument.noteRef('note1').toggleFold();
 
     await waitFor(() => {
-      expect(document.querySelector('[data-note-menu-item="list-check"]')).toBeNull();
-      expect(document.querySelector('[data-note-menu-item="list-remove-checkboxes"]')).not.toBeNull();
+      expect(document.querySelector('[data-note-menu-item="list-check"]')?.getAttribute('aria-disabled')).toBe('true');
+      expect(document.querySelector('[data-note-menu-item="list-bullet"]')?.getAttribute('aria-disabled')).toBeNull();
       expect(document.querySelector('[data-note-menu-item="fold"]')?.textContent).toBe('Unfold');
     });
   });

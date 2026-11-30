@@ -27,6 +27,11 @@ const ARIA_CHECKED_BY_DISPLAY: Record<NoteCheckedDisplay, string> = {
   unchecked: 'false',
 };
 
+/** A shown checkbox's ARIA state, mixed for a checked note whose subtree holds unfinished work. */
+export function $ariaChecked(note: ListItemNode): string {
+  return ARIA_CHECKED_BY_DISPLAY[new NoteCheckedDisplayCache().get(note)];
+}
+
 const $syncNoteCheckedDataset = (
   editor: LexicalEditor,
   node: ListItemNode,

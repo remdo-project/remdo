@@ -16,7 +16,6 @@ type MenuItemId =
   | 'zoom-out'
   | 'list-number'
   | 'list-check'
-  | 'list-remove-checkboxes'
   | 'list-bullet'
   | 'view-fold-to-level';
 

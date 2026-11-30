@@ -7,28 +7,36 @@ resolution for checked-state changes.
 
 ## Markers and checkboxes
 
-Each note has its own marker and checkbox, as the
-[text format](../../format.md) holds them.
+Each note has its own marker, as the [text format](../../format.md) holds it.
 
 - **Bullet:** shows a bullet.
 - **Number:** shows its start when it has one, otherwise one more than the
   sibling before it when that sibling is numbered, otherwise 1.
 - **Heading:** shows a bullet, with its text styled by its level.
-- **Checkbox:** none, open, or checked, shown after the marker whatever the
-  marker is.
+
+Sibling notes other than headings read as one list type, and the top-level
+notes as another:
+
+- **Check list:** every one is a bullet with a checkbox; each shows its
+  checkbox, open or checked.
+- **Numbered list:** otherwise, when the first one is numbered.
+- **Bulleted list:** otherwise.
+
+A checked note in a numbered or bulleted list shows its text checked.
 
 ## Placement
 
 A note lands where it is created, by `Enter`, a split, an append or a paste,
 and where it moves under a new parent; reordering among the same siblings
 changes nothing. In this section, siblings are outline notes other than
-headings. A landing note other than a heading takes:
+headings, and notes landing together are judged by the siblings that stay. A
+landing note other than a heading takes:
 
 - **Marker:** that of the sibling before it, otherwise after it, otherwise its
   parent's, without a start; under a heading or at the top level it is a
   bullet.
-- **Checkbox:** an open one when every other sibling has a checkbox, or, as a
-  first child, when every sibling of its parent has one; otherwise none. A
+- **Checkbox:** an open one when its other siblings read as a check list, or,
+  as a first child, when its parent's level does, its parent included. A
   checked note keeps its checkbox.
 
 A heading or body keeps its own kind wherever it lands, within what the
@@ -36,22 +44,22 @@ A heading or body keeps its own kind wherever it lands, within what the
 
 ## Type conversion
 
-Converting acts on a note's children other than headings; deeper notes keep
-theirs.
+Setting a note's children to a list type acts on its children other than
+headings; deeper notes keep theirs, and every note keeps its checked state.
 
-- **To bullet or number:** each takes that marker, keeping its checkbox.
-- **To check:** each without a checkbox takes an open one, keeping its marker.
-- **Removing checkboxes:** each open checkbox is removed; checked notes keep
-  theirs.
+- **Check list:** each becomes a bullet with a checkbox, checked when the note
+  is.
+- **Numbered or bulleted list:** each takes that marker, and its open checkbox
+  goes; a number keeps its start.
 
-The children are a check list when every one has a checkbox.
+Setting a list type that would change no child is a no-op.
 
 ## Checked state
 
-A note is checked when its checkbox is checked. Checking a note without a
-checkbox gives it a checked one, and unchecking leaves an open one. Checked
-state survives conversion, reload, and collaboration. Bodies have no
-checked state.
+A note is checked or unchecked, whatever its list type. Checking a note gives it
+a checked checkbox, and unchecking it leaves an open one in a check list and
+none elsewhere. Checked state survives conversion, reload, and collaboration.
+Bodies have no checked state.
 
 Setting a note's checked state is recursive: the note and all of its
 descendants take the same state.

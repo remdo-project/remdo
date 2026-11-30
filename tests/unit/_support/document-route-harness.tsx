@@ -113,7 +113,7 @@ function MockEditor({
           getFolded: () => false,
           getChecked: () => false,
           getChildListType: () => null,
-          getChildConversions: () => [],
+          getChildListTypeChanges: () => [],
           canToggleFold: () => false,
           canToggleChecked: () => true,
           canSetChildListType: () => false,

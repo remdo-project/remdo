@@ -5,10 +5,10 @@ import { useEffect } from 'react';
 
 import { $getListItemByKey, getContentSiblings } from '#client/editor/outline/list-structure';
 import { noteMarkerAttributes } from '#client/editor/outline/note-marker-attributes';
-import { $noteMarkerViews, setAttributes } from './note-marker';
+import { $checkboxAttributes, $noteMarkerViews, setAttributes } from './note-marker';
 
-/** Numbers notes, which depend on their siblings; each note's other marker attributes are written
- *  as Lexical renders it. */
+/** Numbers notes and shows checkboxes, which depend on their siblings; each note's other marker
+ *  attributes are written as Lexical renders it. */
 export function NoteMarkerPlugin() {
   const [editor] = useLexicalComposerContext();
 
@@ -27,7 +27,12 @@ export function NoteMarkerPlugin() {
           $noteMarkerViews(notes).forEach((view, index) => {
             const element = editor.getElementByKey(notes[index]!.getKey());
             if (element instanceof HTMLElement) {
-              setAttributes(element, { 'data-number': noteMarkerAttributes(view)['data-number'] });
+              const { 'data-number': number, 'data-checkbox': checkbox } = noteMarkerAttributes(view);
+              setAttributes(element, {
+                'data-number': number,
+                'data-checkbox': checkbox,
+                ...$checkboxAttributes(notes[index]!, view.checkbox, '-1'),
+              });
             }
           });
         }

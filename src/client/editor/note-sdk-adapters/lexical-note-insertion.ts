@@ -4,7 +4,7 @@ import { $createListItemNode, $createListNode } from '@lexical/list';
 import { $createTextNode, $setState } from 'lexical';
 import type { NewNote, NoteId } from '#note-sdk';
 import { createUniqueNoteId } from '#domain/notes/ids';
-import { $convertChildren, $placeNote } from '#client/editor/outline/placement';
+import { $placeNote, $setChildListType } from '#client/editor/outline/placement';
 import { removeNoteSubtree } from '#client/editor/outline/selection/tree';
 import { noteIdState } from '#client/editor/runtime/note-ids/note-id-state';
 
@@ -30,9 +30,7 @@ export function $appendNewNotes(list: ListNode, notes: readonly NewNote[], repla
       const childList = $createListNode('bullet');
       list.append($createListItemNode().append(childList));
       $appendNewNotes(childList, note.children);
-      if (note.childListType) $convertChildren(item, note.childListType);
-      // A stated bullet or number list holds no open checkboxes, whatever placement gave its notes.
-      if (note.childListType && note.childListType !== 'check') $convertChildren(item, 'removeCheckboxes');
+      if (note.childListType) $setChildListType(item, note.childListType);
     }
     return noteId;
   });

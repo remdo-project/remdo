@@ -2,7 +2,7 @@ import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useEffect } from 'react';
 import { Header, Menu, MenuItem, MenuSection } from 'react-aria-components';
 import { IneligibleOperationError } from '#note-sdk';
-import type { ChildConversion, OpenDocument, OpenDocumentNote } from '#note-sdk';
+import type { NoteListType, OpenDocument, OpenDocumentNote } from '#note-sdk';
 import { useZoomNoteId } from '#client/editor/view/EditorViewProvider';
 import { useNoteMenuState } from './useNoteMenuState';
 import { handleNoteMenuShortcut } from './note-menu-shortcuts';
@@ -10,7 +10,6 @@ import { handleNoteMenuShortcut } from './note-menu-shortcuts';
 const listTypeOptions = [
   { type: 'number' as const, label: 'Numbered list', id: 'list-number' },
   { type: 'check' as const, label: 'Checklist', id: 'list-check' },
-  { type: 'removeCheckboxes' as const, label: 'Remove checkboxes', id: 'list-remove-checkboxes' },
   { type: 'bullet' as const, label: 'Bulleted list', id: 'list-bullet' },
 ];
 
@@ -59,7 +58,7 @@ export function NoteMenu({ note, view, selection, editorRoot, closeMenu, focusRo
   const triggerZoom = () => runAction(note.zoom);
   const triggerZoomOut = () => runAction(view.zoomOut);
   const triggerFoldViewToLevel = (level: number) => runAction(() => view.foldToLevel(level));
-  const convertChildList = (conversion: ChildConversion) => runAction(() => note.setChildListType(conversion));
+  const convertChildList = (listType: NoteListType) => runAction(() => note.setChildListType(listType));
   const actions = {
     foldViewToLevel: triggerFoldViewToLevel,
     toggleFold: canToggleFold ? triggerFoldToggle : undefined,
@@ -93,7 +92,7 @@ export function NoteMenu({ note, view, selection, editorRoot, closeMenu, focusRo
 
   if (!state) return null;
   const foldLabel = state.folded ? 'Unfold' : 'Fold';
-  const listActions = listTypeOptions.filter((option) => state.childConversions.includes(option.type));
+  const listActions = state.hasChildList ? listTypeOptions : [];
 
   return (
     <div onKeyDown={handleMenuKeyDown}>
@@ -128,6 +127,7 @@ export function NoteMenu({ note, view, selection, editorRoot, closeMenu, focusRo
                   <MenuItem
                     data-note-menu-item={option.id}
                     id={option.id}
+                    isDisabled={!state.childListTypeChanges.includes(option.type)}
                     key={option.type}
                     onAction={() => {
                       convertChildList(option.type);

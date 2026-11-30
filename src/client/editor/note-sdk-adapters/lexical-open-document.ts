@@ -19,13 +19,12 @@ import type {
   OpenDocumentNote,
   DocumentNote,
   NoteListType,
-  ChildConversion,
 } from '#note-sdk';
 import { IneligibleOperationError, NoteUnavailableError } from '#note-sdk';
 import { createDocumentNote } from '../../../note-sdk/create-document-note';
 import { createNoteAs } from '../../../note-sdk/handle-utils';
 import { $toggleNoteCheckedForTargets } from '#client/editor/features/list-types/checked-operations';
-import { $childConversions, $convertChildren, $getListTypeOfList, $getNestedListType } from '#client/editor/outline/placement';
+import { $childListTypeChanges, $getListTypeOfList, $getNestedListType, $setChildListType } from '#client/editor/outline/placement';
 import {
   DELETE_SELECTED_NOTES_COMMAND,
   FOLD_VIEW_TO_LEVEL_COMMAND,
@@ -70,7 +69,7 @@ interface AddressedNoteValues {
   body: string | null;
   checked: boolean;
   childListType: NoteListType | null;
-  childConversions: readonly ChildConversion[];
+  childListTypeChanges: readonly NoteListType[];
   childIds: readonly NoteId[];
 }
 
@@ -121,7 +120,7 @@ function addressedNoteValuesEqual(
       && left.folded === right.folded
       && left.checked === right.checked
       && left.childListType === right.childListType
-      && left.childConversions.join() === right.childConversions.join()
+      && left.childListTypeChanges.join() === right.childListTypeChanges.join()
       && sameIds(left.childIds, right.childIds)
       && left.text === right.text
       && left.body === right.body);
@@ -230,7 +229,7 @@ export function createLexicalOpenDocumentRuntime({
         body: getNoteBodyText(note),
         checked: $getNoteChecked(note) === true,
         childListType: $getNestedListType(note),
-        childConversions: $childConversions(note),
+        childListTypeChanges: $childListTypeChanges(note),
         childIds: $getNestedChildNoteIds(note),
       });
     } catch {
@@ -558,13 +557,13 @@ export function createLexicalOpenDocumentRuntime({
         $setNoteFolded(note, !$isNoteFolded(note));
       }),
       toggleChecked: () => updateAddressedNote(noteId, (note) => $toggleNoteCheckedForTargets([note])),
-      setChildListType: (conversion) => updateAddressedNote(noteId, (note) => {
+      setChildListType: (listType) => updateAddressedNote(noteId, (note) => {
         if ($getNestedListType(note) === null) {
           throw new IneligibleOperationError('Only a note with children has a child list.');
         }
-        $convertChildren(note, conversion);
+        $setChildListType(note, listType);
       }),
-      getChildConversions: () => requireAddressedNote(noteId, $childConversions),
+      getChildListTypeChanges: () => requireAddressedNote(noteId, $childListTypeChanges),
       zoom: () => {
         if (readAddressedNote(noteId, (note) => note !== null)) {
           editor.dispatchCommand(ZOOM_TO_NOTE_COMMAND, { noteId });

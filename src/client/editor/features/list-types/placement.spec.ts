@@ -36,26 +36,39 @@ describe('list types per note', () => {
     expect(remdo).toMatchDocument('- [ ] a\n    - [ ] b');
   });
 
-  it('leaves an open checkbox when a note is unchecked', meta({ document: '- a\n- b' }), async ({ remdo }) => {
+  it('checks a note in a bulleted list, and unchecks it without a checkbox', meta({ document: '- a\n- b' }), async ({ remdo }) => {
     await placeCaretAtNote(remdo, 'a');
     await pressKey(remdo, { key: 'Enter', ctrlOrMeta: true });
     expect(remdo).toMatchDocument('- [x] a\n- b');
 
     await pressKey(remdo, { key: 'Enter', ctrlOrMeta: true });
-    expect(remdo).toMatchDocument('- [ ] a\n- b');
+    expect(remdo).toMatchDocument('- a\n- b');
   });
 
-  it('converts children to numbers, keeping their checkboxes', meta({ document: '- p\n    - [ ] a\n    - [x] b' }), async ({ remdo }) => {
+  it('leaves an open checkbox when a note in a check list is unchecked', meta({ document: '- [ ] a\n- [x] b' }), async ({ remdo }) => {
+    await placeCaretAtNote(remdo, 'b');
+    await pressKey(remdo, { key: 'Enter', ctrlOrMeta: true });
+
+    expect(remdo).toMatchDocument('- [ ] a\n- [ ] b');
+  });
+
+  it('numbers a check list\'s notes, keeping checked ones checked', meta({ document: '- p\n    - [ ] a\n    - [x] b' }), async ({ remdo }) => {
     await remdo.openDocument.noteRef('p').setChildListType('number');
 
-    expect(remdo).toMatchDocument('- p\n    1. [ ] a\n    2. [x] b');
+    expect(remdo).toMatchDocument('- p\n    1. a\n    2. [x] b');
   });
 
-  it('removes open checkboxes, keeping checked ones', meta({ document: '- p\n    - [ ] a\n    - [x] b' }), async ({ remdo }) => {
-    expect(remdo.openDocument.noteRef('p').getChildConversions()).toEqual(['number', 'removeCheckboxes']);
-    await remdo.openDocument.noteRef('p').setChildListType('removeCheckboxes');
+  it('turns a check list into bullets, keeping checked ones checked', meta({ document: '- p\n    - [ ] a\n    - [x] b' }), async ({ remdo }) => {
+    expect(remdo.openDocument.noteRef('p').getChildListTypeChanges()).toEqual(['bullet', 'number']);
+    await remdo.openDocument.noteRef('p').setChildListType('bullet');
 
     expect(remdo).toMatchDocument('- p\n    - a\n    - [x] b');
+  });
+
+  it('turns numbered notes into a check list of bullets', meta({ document: '- p\n    1. a\n    2. [x] b' }), async ({ remdo }) => {
+    await remdo.openDocument.noteRef('p').setChildListType('check');
+
+    expect(remdo).toMatchDocument('- p\n    - [ ] a\n    - [x] b');
   });
 
   it('places appended notes among the notes that remain after an empty placeholder goes', meta({ document: '-' }), async ({ remdo }) => {
@@ -86,15 +99,15 @@ describe('list types per note', () => {
     expect(remdo).toMatchDocument('1. c\n2. p\n3. q');
   });
 
-  it('notifies a parent\'s subscribers when its children\'s conversions change', meta({ document: '- p\n    1. [ ] a\n    2. [ ] b' }), async ({ remdo }) => {
+  it('notifies a parent\'s subscribers when the list types its children could take change', meta({ document: '- p\n    - [ ] a\n    - [ ] b' }), async ({ remdo }) => {
     const parent = remdo.openDocument.noteRef('p');
-    expect(parent.getChildConversions()).toEqual(['bullet', 'removeCheckboxes']);
+    expect(parent.getChildListTypeChanges()).toEqual(['bullet', 'number']);
     const listener = vi.fn();
     onTestFinished(parent.subscribe(listener));
 
-    await parent.setChildListType('bullet');
+    await parent.setChildListType('number');
 
-    expect(parent.getChildConversions()).toEqual(['number', 'removeCheckboxes']);
+    expect(parent.getChildListTypeChanges()).toEqual(['bullet', 'check']);
     await vi.waitFor(() => expect(listener).toHaveBeenCalledOnce());
   });
 

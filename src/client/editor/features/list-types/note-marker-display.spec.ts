@@ -1,5 +1,5 @@
-import { $getNoteByText, getNoteElement, meta, placeCaretAtNote, setRawNoteCheckedState, typeText } from '#tests';
-import { checkboxState, markerState } from '#client/editor/outline/note-state';
+import { $getNoteByText, getNoteElement, meta, placeCaretAtNote, pressKey, typeText } from '#tests';
+import { markerState } from '#client/editor/outline/note-state';
 import { $setState } from 'lexical';
 import { expect, it } from 'vitest';
 
@@ -13,22 +13,28 @@ const shown = (remdo: RemdoTestApi) =>
     return { marker, number, headingLevel, checkbox };
   });
 
-it('shows each note its own marker, number and checkbox', meta({ fixture: 'flat' }), async ({ remdo }) => {
+it('shows each note its own marker and number', meta({ fixture: 'flat' }), async ({ remdo }) => {
   await remdo.mutate(() => {
     $setState($getNoteByText('note1'), markerState, 'heading:2');
     $setState($getNoteByText('note2'), markerState, 'number:3');
-    const note3 = $getNoteByText('note3');
-    $setState(note3, markerState, 'number');
-    $setState(note3, checkboxState, true);
+    $setState($getNoteByText('note3'), markerState, 'number');
   });
 
   expect(shown(remdo)).toEqual([
     { marker: 'heading', number: undefined, headingLevel: '2', checkbox: undefined },
     { marker: 'number', number: '3', headingLevel: undefined, checkbox: undefined },
-    { marker: 'number', number: '4', headingLevel: undefined, checkbox: 'true' },
+    { marker: 'number', number: '4', headingLevel: undefined, checkbox: undefined },
   ]);
-  const note3 = getNoteElement(remdo, 'note3');
-  expect([note3.getAttribute('role'), note3.getAttribute('aria-checked')]).toEqual(['checkbox', 'false']);
+});
+
+it('shows checkboxes in a check list', meta({ document: '- [ ] a\n- [x] b' }), async ({ remdo }) => {
+  const checkbox = (text: string) => {
+    const element = getNoteElement(remdo, text);
+    return [element.dataset.checkbox, element.getAttribute('role'), element.getAttribute('aria-checked')];
+  };
+
+  expect(checkbox('a')).toEqual(['true', 'checkbox', 'false']);
+  expect(checkbox('b')).toEqual(['true', 'checkbox', 'true']);
 });
 
 it('numbers a note from 1 when the note before it is not numbered', meta({ fixture: 'flat' }), async ({ remdo }) => {
@@ -40,29 +46,20 @@ it('numbers a note from 1 when the note before it is not numbered', meta({ fixtu
   expect(shown(remdo).map(({ number }) => number)).toEqual(['5', undefined, '1']);
 });
 
-it('gives a checked note a ticked box in any list', meta({ fixture: 'flat' }), async ({ remdo }) => {
-  await setRawNoteCheckedState(remdo, 'note2', true);
+it('shows a checked note in a bulleted list as checked text', meta({ fixture: 'flat' }), async ({ remdo }) => {
+  await placeCaretAtNote(remdo, 'note2');
+  await pressKey(remdo, { key: 'Enter', ctrlOrMeta: true });
 
   const note2 = getNoteElement(remdo, 'note2');
-  expect([note2.dataset.checkbox, note2.getAttribute('role'), note2.getAttribute('aria-checked')]).toEqual([
-    'true',
-    'checkbox',
-    'true',
-  ]);
-  expect(getNoteElement(remdo, 'note1').dataset.checkbox).toBeUndefined();
+  expect([note2.dataset.noteChecked, note2.dataset.checkbox, note2.getAttribute('role')]).toEqual(['true', undefined, null]);
 });
 
-it('keeps a checked note its checkbox semantics while its text is edited', meta({ fixture: 'flat' }), async ({ remdo }) => {
-  await setRawNoteCheckedState(remdo, 'note2', true);
-  await placeCaretAtNote(remdo, 'note2', Number.POSITIVE_INFINITY);
+it('keeps a check list its checkbox semantics while a note\'s text is edited', meta({ document: '- [ ] a\n- [x] b' }), async ({ remdo }) => {
+  await placeCaretAtNote(remdo, 'b', Number.POSITIVE_INFINITY);
   await typeText(remdo, 'x');
 
-  const note2 = getNoteElement(remdo, 'note2x');
-  expect([note2.dataset.checkbox, note2.getAttribute('role'), note2.getAttribute('aria-checked')]).toEqual([
-    'true',
-    'checkbox',
-    'true',
-  ]);
+  const note = getNoteElement(remdo, 'bx');
+  expect([note.dataset.checkbox, note.getAttribute('role'), note.getAttribute('aria-checked')]).toEqual(['true', 'checkbox', 'true']);
 });
 
 it('copies checkbox semantics into HTML only from lists where every note has a checkbox', meta({ document: '- [x] a\n- b\n    - [ ] c\n    - [x] d' }), async ({ remdo }) => {

@@ -1,10 +1,11 @@
 import { $isListNode, ListItemNode } from '@lexical/list';
+import { $ariaChecked } from './checked-display';
 import { $getState } from 'lexical';
 import type { NoteMarkerView } from '#note-sdk';
 import { isWrapperItem } from '#client/editor/outline/list-structure';
 import { noteMarkerAttributes } from '#client/editor/outline/note-marker-attributes';
-import { $getNoteChecked, $hasNoteCheckbox, checkboxState, markerState, verbatimState } from '#client/editor/outline/note-state';
-import { $getListTypeOfList } from '#client/editor/outline/placement';
+import { $hasNoteCheckbox, checkboxState, markerState, verbatimState } from '#client/editor/outline/note-state';
+import { $getListTypeOfList, $readsAsCheckList } from '#client/editor/outline/placement';
 import { patchListItemStateConfig } from '#client/editor/runtime/list-item-state-config';
 
 let didPatch = false;
@@ -30,10 +31,8 @@ function patchListItemMarkerDOM(): void {
     // Importers read any list holding a checkbox item as a check list, so copied HTML marks
     // checkboxes only in lists where every note has one.
     const list = this.getParent();
-    const checkList = $isListNode(list) && $getListTypeOfList(list) === 'check';
-    if (output.element instanceof HTMLElement) {
-      setAttributes(output.element, checkList ? $checkboxAttributes(this, undefined) : { role: undefined, tabIndex: undefined, 'aria-checked': undefined });
-    }
+    const shown = $isListNode(list) && $getListTypeOfList(list) === 'check' && $hasNoteCheckbox(this);
+    if (output.element instanceof HTMLElement) setAttributes(output.element, $checkboxAttributes(this, shown, undefined));
     return output;
   };
 
@@ -46,16 +45,18 @@ function patchListItemMarkerDOM(): void {
     if (isWrapperItem(this)) {
       return;
     }
+    // The number and checkbox depend on the note's siblings, so NoteMarkerPlugin writes them; Lexical's
+    // render drops a shown checkbox's semantics, which this restores.
     const [view] = $noteMarkerViews([this]);
-    const { 'data-number': _number, ...attributes } = noteMarkerAttributes(view!);
+    const { 'data-number': _number, 'data-checkbox': _checkbox, ...attributes } = noteMarkerAttributes(view!);
     const dom = args[1];
-    setAttributes(dom, { ...attributes, ...$checkboxAttributes(this, '-1') });
+    setAttributes(dom, { ...attributes, ...$checkboxAttributes(this, dom.dataset.checkbox === 'true', '-1') });
   };
 }
 
-function $checkboxAttributes(note: ListItemNode, tabIndex: string | undefined): Record<string, string | undefined> {
-  return $hasNoteCheckbox(note)
-    ? { role: 'checkbox', tabIndex, 'aria-checked': $getNoteChecked(note) === true ? 'true' : 'false' }
+export function $checkboxAttributes(note: ListItemNode, shown: boolean, tabIndex: string | undefined): Record<string, string | undefined> {
+  return shown
+    ? { role: 'checkbox', tabIndex, 'aria-checked': $ariaChecked(note) }
     : { role: undefined, tabIndex: undefined, 'aria-checked': undefined };
 }
 
@@ -74,8 +75,12 @@ export function $getNoteMarker(note: ListItemNode): string {
 }
 
 
-/** How consecutive sibling notes' markers show, numbering each from its start or the note before it. */
+/**
+ * How consecutive sibling notes' markers show, numbering each from its start or the note before it,
+ * with checkboxes where the siblings read as a check list.
+ */
 export function $noteMarkerViews(siblings: readonly ListItemNode[]): NoteMarkerView[] {
+  const checkList = $readsAsCheckList(siblings);
   let previous: number | null = null;
   return siblings.map((note) => {
     const [kind, detail] = $getNoteMarker(note).split(':') as [NoteMarkerView['kind'], string | undefined];
@@ -85,7 +90,7 @@ export function $noteMarkerViews(siblings: readonly ListItemNode[]): NoteMarkerV
       kind,
       number,
       headingLevel: kind === 'heading' ? Number(detail) : null,
-      checkbox: $hasNoteCheckbox(note),
+      checkbox: checkList && $hasNoteCheckbox(note),
     };
   });
 }

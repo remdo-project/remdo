@@ -167,11 +167,6 @@ Steps, in order, one pull request in review at a time:
 
 Gaps:
 
-- **List types over MCP.** `read_document` writes each list's markers from
-  how the whole list reads, so a numbered checklist reads as bullets and a
-  lone open checkbox is dropped, and `set_child_list_type` can't remove
-  checkboxes, which converting to bullets now keeps; both wait for the MCP
-  schema to change.
 - **Shapes a workspace file can't hold.** Gestures can still put a note under
   a body line, a heading under a list item, or a note right after a heading at
   that heading's level, which a workspace's hub then refuses to save.
