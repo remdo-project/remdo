@@ -24,7 +24,16 @@ export function BlankTargetLinkInterceptorPlugin() {
       }
 
       const anchor = findAnchor(target);
-      if (anchor === null || anchor.target !== '_blank' || anchor.href.length === 0) {
+      if (anchor === null) {
+        return;
+      }
+      // Lexical's click handler would navigate this tab to the sanitized `about:blank`.
+      if (anchor.getAttribute('href') === 'about:blank') {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      if (anchor.target !== '_blank' || anchor.href.length === 0) {
         return;
       }
 

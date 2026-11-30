@@ -11,7 +11,7 @@ import { $getNoteById, $getNoteByText, getNoteElement,
 import { $createAutoLinkNode, $createLinkNode, $isAutoLinkNode, $isLinkNode } from '@lexical/link';
 import { act } from '@testing-library/react';
 import { $createTextNode, $isTextNode, CONTROLLED_TEXT_INSERTION_COMMAND, PASTE_COMMAND } from 'lexical';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { $isNoteLinkNode } from '#client/editor/features/links/note-link-node';
 import type { RemdoTestApi } from '#client/editor/dev';
@@ -354,13 +354,15 @@ describe('note links (docs/specs/outliner/links.md)', () => {
         remdo.editor.update(() => {
           const note = $getNoteByText('note1');
           note.clear();
-          note.append($createLink('javascript:alert(1)').append($createTextNode('Example')));
+          note.append($createLink('javascript:alert(1)', { target: '_blank' }).append($createTextNode('Example')));
         });
       });
       await remdo.waitForSynced();
 
       expect(remdo.validate(() => $getNoteById('note1').getChildren().find($isLinkNode)?.getURL())).toBe('javascript:alert(1)');
-      expect(getNoteElement(remdo, { id: 'note1' }).querySelector('a')?.getAttribute('href')).toBe('about:blank');
+      const anchor = getNoteElement(remdo, { id: 'note1' }).querySelector('a');
+      expect(anchor?.getAttribute('href')).toBe('about:blank');
+      expect(anchor?.hasAttribute('target')).toBe(false);
     });
   }
 
@@ -851,5 +853,22 @@ describe('note links (docs/specs/outliner/links.md)', () => {
     await remdo.waitForSynced();
 
     expect(remdo).toMatchDocument('- [a](note:k3x9), [b](file:notes.md) and [c](../assets/chart.png)');
+  });
+
+  it('clicking an inert link opens nothing', meta({ document: '- [a](note:k3x9)' }), async ({ remdo }) => {
+    await remdo.waitForSynced();
+    const open = vi.spyOn(globalThis, 'open').mockReturnValue(null);
+    try {
+      const anchor = remdo.editor.getRootElement()!.querySelector('a')!;
+      const event = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+      await act(async () => {
+        anchor.dispatchEvent(event);
+      });
+
+      expect(open).not.toHaveBeenCalled();
+      expect(event.defaultPrevented).toBe(true);
+    } finally {
+      open.mockRestore();
+    }
   });
 });

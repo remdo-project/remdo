@@ -71,11 +71,11 @@ function $normalizeExternalLinkNode(node: LinkNode | AutoLinkNode) {
     node.replace(replacement);
     return;
   }
-  // Lexical renders a target a browser would run inert.
-  if (!attributes || (node.getTarget() === attributes.target && node.getRel() === attributes.rel)) {
-    return;
+  const target = attributes?.target ?? null;
+  const rel = attributes?.rel ?? null;
+  if (node.getTarget() !== target || node.getRel() !== rel) {
+    node.setTarget(target).setRel(rel);
   }
-  node.setTarget(attributes.target).setRel(attributes.rel);
 }
 
 function registerExternalLinkMutationListener(
