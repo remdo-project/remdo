@@ -2,7 +2,10 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { $getNoteByText, buildClipboardPayload, meta, pastePayload, pasteText, placeCaretAtNote, pressKey, selectEntireNote, selectNoteRange, selectStructuralNotes, typeText } from '#tests';
 import { $getState, $setState } from 'lexical';
 import { REORDER_NOTES_UP_COMMAND } from '#client/editor/foundation/commands';
-import { markerState } from '#client/editor/outline/note-state';
+import { $getNoteChecked, markerState } from '#client/editor/outline/note-state';
+import type { OutlineNote } from '../../../../headless/outline-tree/tree';
+import { $applyTree } from '../../../../headless/outline-tree/apply';
+import { $readTree } from '../../../../headless/outline-tree/read';
 
 // docs/specs/outliner/list-types.md: Placement, Type conversion and Checked state.
 describe('list types per note', () => {
@@ -157,6 +160,28 @@ describe('list types per note', () => {
     );
 
     expect(remdo).toMatchDocument('- n\n- p\n    - [x] done\n    - [ ] open\n- q\n    1. one');
+  });
+
+  it('keeps the checked state of a pasted HTML checklist nested at its start', meta({ document: '- n' }), async ({ remdo }) => {
+    await placeCaretAtNote(remdo, 'n', Number.POSITIVE_INFINITY);
+    await pasteText(remdo, 'done\nx', '<ul><li><ul><li role="checkbox" aria-checked="true">done</li></ul></li><li>x</li></ul>');
+
+    expect(remdo.validate(() => $getNoteChecked($getNoteByText('done')))).toBe(true);
+  });
+
+  it('keeps a checked bulleted list bulleted when an edited copy of the document is applied', meta({ document: '- a\n- b' }), async ({ remdo }) => {
+    for (const text of ['a', 'b']) {
+      await placeCaretAtNote(remdo, text);
+      await pressKey(remdo, { key: 'Enter', ctrlOrMeta: true });
+    }
+    await remdo.mutate(() => {
+      const tree = $readTree();
+      const [, b] = tree.children as OutlineNote[];
+      b!.runs = [{ kind: 'text', text: 'b edited', marks: [] }];
+      $applyTree(tree);
+    });
+
+    expect(remdo.openDocument.root.content.getChildListType()).toBe('bullet');
   });
 });
 

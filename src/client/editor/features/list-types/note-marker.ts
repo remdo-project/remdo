@@ -77,8 +77,7 @@ export function $getNoteMarker(note: ListItemNode): string {
  * How consecutive sibling notes' markers show, numbering each from its start or the note before it,
  * with checkboxes where the siblings read as a check list.
  */
-export function $noteMarkerViews(siblings: readonly ListItemNode[]): NoteMarkerView[] {
-  const checkList = $readsAsCheckList(siblings);
+export function $noteMarkerViews(siblings: readonly ListItemNode[], checkList = $readsAsCheckList(siblings)): NoteMarkerView[] {
   let previous: number | null = null;
   return siblings.map((note) => {
     const [kind, detail] = $getNoteMarker(note).split(':') as [NoteMarkerView['kind'], string | undefined];

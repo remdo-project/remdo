@@ -24,7 +24,8 @@ notes as another:
 
 A checked note in a numbered or bulleted list shows its text checked. The text
 format writes a checked note with `[x]` and an open checkbox with `[ ]`; reading
-it, siblings written as bullets that all carry one of them are a check list.
+it, siblings written as bullets that all carry one of them are a check list. A
+note the document already holds keeps its own checkbox when written checked.
 
 ## Placement
 

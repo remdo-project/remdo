@@ -1,6 +1,6 @@
 import type { ListItemNode } from '@lexical/list';
 import { $getNoteChecked } from '#client/editor/outline/note-state';
-import { $getListTypeOfList } from '#client/editor/outline/placement';
+import { $getListTypeOfList, $readsAsCheckList } from '#client/editor/outline/placement';
 import type { LexicalEditor } from 'lexical';
 import type { DocumentSearchOptions, DocumentSearchResults, EditorNoteSnapshot } from '#note-sdk';
 import { $noteMarkerViews } from '#client/editor/features/list-types/note-marker';
@@ -120,7 +120,7 @@ export function collectLexicalDocumentSearchResults(
           note: record(note),
           childPreview: {
             notes: previewed.map(record),
-            markers: $noteMarkerViews(previewed),
+            markers: $noteMarkerViews(previewed, $readsAsCheckList(children)),
             totalCount: children.length,
           },
           path: pathNotes.map(record),

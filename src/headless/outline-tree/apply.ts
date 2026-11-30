@@ -112,6 +112,7 @@ function $applyChildren(list: ListNode, notes: readonly TreeNote[], matching: Ma
   let previous: ListItemNode | null = null;
   notes.forEach((note, index) => {
     let item = matched[index];
+    const existing = item !== null;
     if (!item) {
       item = $createListItemNode();
       // A cache ID another note holds would duplicate it, so the created note gets a fresh one.
@@ -126,8 +127,11 @@ function $applyChildren(list: ListNode, notes: readonly TreeNote[], matching: Ma
     }
     $updateNote(item, note, isNumbered(notes[index - 1]));
     if (note.kind === 'outline') {
-      // Reading a checked note gives no checkbox of its own; only a written check list's notes have one.
-      const checkbox = note.checkbox === 'open' || (note.checkbox === 'checked' && checkList);
+      // A checked note is written alike in and out of a check list, so an existing one keeps its checkbox and
+      // a new one has one only in a list written as a check list.
+      const checkbox = note.checkbox === 'checked'
+        ? (existing ? $getState(item, checkboxState) === true : checkList)
+        : note.checkbox === 'open';
       if (($getState(item, checkboxState) === true) !== checkbox) $setState(item, checkboxState, checkbox ? true : undefined);
       $claimWrittenId(item, note, matching);
       if (note.children.length > 0) $applyChildren($getOrCreateChildList(item), note.children, matching);

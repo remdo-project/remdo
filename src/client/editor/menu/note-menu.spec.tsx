@@ -2,7 +2,9 @@ import { $getNoteByText, getNoteElement, getNoteKey, meta, placeCaretAtNote } fr
 import { fireEvent, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { $setState } from 'lexical';
 import { OPEN_NOTE_MENU_COMMAND } from '#client/editor/foundation/commands';
+import { markerState } from '#client/editor/outline/note-state';
 import { handleNoteMenuShortcut } from '#client/editor/menu/note-menu-shortcuts';
 
 const createShortcutEvent = (key: string) => ({
@@ -41,6 +43,18 @@ describe('quick action menu (docs/specs/outliner/menu.md)', () => {
     expect(document.querySelector('[data-note-menu-item="list-check"]')).not.toBeNull();
     expect(document.querySelector('[data-note-menu-item="list-bullet"]')).not.toBeNull();
     expect(document.querySelector('[data-note-menu-item="view-fold-to-level"]')).not.toBeNull();
+  });
+
+  it('shows every list type disabled for children that are all headings', meta({ document: '- p\n    - h' }), async ({ remdo }) => {
+    await remdo.mutate(() => {
+      $setState($getNoteByText('h'), markerState, 'heading:2');
+    });
+    await remdo.dispatchCommand(OPEN_NOTE_MENU_COMMAND, { noteItemKey: getNoteKey(remdo, 'p') });
+
+    await waitFor(() => expect(document.querySelector('[data-note-menu-section="children"]')).not.toBeNull());
+    for (const type of ['bullet', 'number', 'check']) {
+      expect(document.querySelector(`[data-note-menu-item="list-${type}"]`)?.getAttribute('aria-disabled')).toBe('true');
+    }
   });
 
   it('refreshes the open menu when the addressed note changes', meta({ fixture: 'tree-list-types' }), async ({ remdo }) => {

@@ -5,6 +5,7 @@ import type { NoteListType, OpenDocumentNote } from '#note-sdk';
 interface NoteMenuState {
   folded: boolean;
   canToggleFold: boolean;
+  hasChildList: boolean;
   childListTypeChanges: readonly NoteListType[];
 }
 
@@ -17,9 +18,11 @@ export function useNoteMenuState(note: OpenDocumentNote): NoteMenuState | null {
         const next = {
           folded: note.getFolded(),
           canToggleFold: note.canToggleFold(),
+          hasChildList: note.canSetChildListType(),
           childListTypeChanges: note.getChildListTypeChanges(),
         };
         if (!current || current.folded !== next.folded || current.canToggleFold !== next.canToggleFold
+          || current.hasChildList !== next.hasChildList
           || current.childListTypeChanges.join() !== next.childListTypeChanges.join()) {
           current = next;
         }

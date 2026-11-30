@@ -182,7 +182,6 @@ function $promoteLeadingClipboardChildren(nodes: LexicalNode[]): void {
 }
 
 function $clipboardNodesToNotes(nodes: LexicalNode[]): LexicalNode[] {
-  $adoptListTypes(nodes);
   const notes: LexicalNode[] = [];
   let inlineItem: ListItemNode | null = null;
   for (const node of nodes) {
@@ -863,6 +862,8 @@ export function ClipboardPlugin() {
           const provenance = lastPasteProvenanceRef.current;
           lastPasteProvenanceRef.current = null;
 
+          // Promotion moves items out of their own lists, whose types they need first.
+          $adoptListTypes(payload.nodes);
           $promoteLeadingClipboardChildren(payload.nodes);
 
           const pasteBody = $isRangeSelection(payload.selection)
