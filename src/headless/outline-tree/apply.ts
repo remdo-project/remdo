@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { checkboxState, $getNoteChecked, markerState, $setNoteCheckedRaw, verbatimState } from '#client/editor/outline/note-state';
+import { $getNoteChecked, $setNoteCheckbox, $setNoteCheckedRaw, $setNoteMarker, verbatimState } from '#client/editor/outline/note-state';
 import { $createLinkNode, $isLinkNode } from '@lexical/link';
 import type { LinkNode } from '@lexical/link';
 import type { ListItemNode, ListNode } from '@lexical/list';
@@ -115,7 +115,7 @@ function $applyChildren(list: ListNode, notes: readonly TreeNote[], matching: Ma
       item = $createListItemNode();
       // A cache ID another note holds would duplicate it, so the created note gets a fresh one.
       $setCacheId(item, note.cacheId !== null && !live.has(note.cacheId) ? note.cacheId : createUniqueNoteId(), live);
-      $setState(item, markerState, markerOf(note));
+      $setNoteMarker(item, markerOf(note));
       kept.add(item.getKey());
       $place(list, previous, [item]);
     } else if (!stay.has(item.getKey())) {
@@ -131,7 +131,6 @@ function $applyChildren(list: ListNode, notes: readonly TreeNote[], matching: Ma
     previous = item;
   });
 }
-
 
 /** What a note says: its kind, name and text, not its marker, checkbox or ID. */
 const contentKey = (note: TreeNote) =>
@@ -223,13 +222,11 @@ const own = (note: TreeNote) => (note.kind === 'outline' ? { ...note, cacheId: n
 function $updateNote(item: ListItemNode, note: TreeNote, afterNumber: boolean) {
   const current = $readNote(item, { children: false, afterNumber });
   if (isDeepStrictEqual(own(current), own(note))) return;
-  const marker = markerOf(note);
-  if ($getState(item, markerState) !== marker) $setState(item, markerState, marker);
+  $setNoteMarker(item, markerOf(note));
   const outline = note.kind === 'outline' ? note : null;
   // A note without a checkbox whose text is all struck through is checked, its text kept unstruck.
   const struck = outline?.checkbox === null && isStruck(outline.runs);
-  const checkbox = outline !== null && outline.checkbox !== null;
-  if (($getState(item, checkboxState) === true) !== checkbox) $setState(item, checkboxState, checkbox ? true : undefined);
+  $setNoteCheckbox(item, outline !== null && outline.checkbox !== null);
   const checked = outline?.checkbox === 'checked' || struck;
   if (($getNoteChecked(item) === true) !== checked) $setNoteCheckedRaw(item, checked);
   const verbatim = outline?.runs[0]?.kind === 'verbatim';

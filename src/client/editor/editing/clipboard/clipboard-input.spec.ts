@@ -1,8 +1,8 @@
 import { $getNoteById, $getNoteByText,
-  copySelection, createDataTransfer, meta, pastePayload, pasteText, placeCaretAtNote, pressKey,
+  copySelection, meta, pastePayload, pasteText, placeCaretAtNote, pressKey,
   readCaretNoteId, readOutline, selectEntireNote, selectStructuralNotes, typeText } from '#tests';
 import { describe, expect, it } from 'vitest';
-import { $getRoot, $getSelection, $isRangeSelection, $isTextNode, PASTE_COMMAND } from 'lexical';
+import { $getRoot, $getSelection, $isRangeSelection, $isTextNode } from 'lexical';
 import { getNoteBody } from '#client/editor/outline/selection/body-region';
 import { $isNoteLinkNode } from '#client/editor/features/links/note-link-node';
 
@@ -300,9 +300,7 @@ describe('rich clipboard input', () => {
   for (const separator of ['\n', '\r\n', '\r']) {
     it(`keeps plain-text separator ${JSON.stringify(separator)} as a note boundary`, meta({ fixture: 'flat' }), async ({ remdo }) => {
       await selectEntireNote(remdo, 'note2');
-      const data = createDataTransfer();
-      data.setData('text/plain', `Alpha${separator}Beta`);
-      await remdo.dispatchCommand(PASTE_COMMAND, new ClipboardEvent('paste', { clipboardData: data }));
+      await pasteText(remdo, `Alpha${separator}Beta`);
       expect(remdo).toMatchOutline(`
         - note1
         - Alpha

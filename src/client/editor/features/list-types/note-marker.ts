@@ -1,5 +1,4 @@
 import { ListItemNode } from '@lexical/list';
-import { $ariaChecked } from './checked-display';
 import { $getState } from 'lexical';
 import type { NoteMarkerView } from '#note-sdk';
 import { isWrapperItem } from '#client/editor/outline/list-structure';
@@ -28,9 +27,7 @@ function patchListItemMarkerDOM(): void {
   const originalExportDOM = ListItemNode.prototype.exportDOM;
   ListItemNode.prototype.exportDOM = function $exportDOM(this: ListItemNode, ...args: Parameters<ListItemNode['exportDOM']>) {
     const output = originalExportDOM.apply(this, args);
-    // Importers read a checkbox as true or false only.
-    const ariaChecked = $hasNoteCheckbox(this) ? String($getNoteChecked(this) === true) : null;
-    if (output.element instanceof HTMLElement) setAttributes(output.element, $checkboxAttributes(ariaChecked, undefined));
+    if (output.element instanceof HTMLElement) setAttributes(output.element, $checkboxAttributes(this, undefined));
     return output;
   };
 
@@ -39,22 +36,19 @@ function patchListItemMarkerDOM(): void {
     this: ListItemNode,
     ...args: Parameters<ListItemNode['updateListItemDOM']>
   ) {
-    const dom = args[1];
-    const ariaChecked = dom.getAttribute('aria-checked');
     original.apply(this, args);
     if (isWrapperItem(this)) {
       return;
     }
-    const [view] = $noteMarkerViews([this]);
-    const { 'data-number': _number, ...attributes } = noteMarkerAttributes(view!);
-    // A checkbox's ARIA state walks the note's subtree, so a render keeps the state it had.
-    setAttributes(dom, { ...attributes, ...$checkboxAttributes(view!.checkbox ? ariaChecked ?? $ariaChecked(this) : null, '-1') });
+    const { 'data-number': _number, ...attributes } = noteMarkerAttributes($noteMarkerViews([this])[0]!);
+    setAttributes(args[1], { ...attributes, ...$checkboxAttributes(this, '-1') });
   };
 }
 
-export function $checkboxAttributes(ariaChecked: string | null, tabIndex: string | undefined): Record<string, string | undefined> {
-  return ariaChecked !== null
-    ? { role: 'checkbox', tabIndex, 'aria-checked': ariaChecked }
+// The note's own state; NoteCheckedDisplayPlugin marks a checkbox mixed from its subtree.
+function $checkboxAttributes(note: ListItemNode, tabIndex: string | undefined): Record<string, string | undefined> {
+  return $hasNoteCheckbox(note)
+    ? { role: 'checkbox', tabIndex, 'aria-checked': String($getNoteChecked(note) === true) }
     : { role: undefined, tabIndex: undefined, 'aria-checked': undefined };
 }
 

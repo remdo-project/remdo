@@ -35,3 +35,11 @@ export function $setNoteCheckedRaw(node: ListItemNode, value: boolean | undefine
 export function $hasNoteCheckbox(note: ListItemNode): boolean {
   return $getState(note, checkboxState) === true;
 }
+
+export function $setNoteCheckbox(note: ListItemNode, boxed: boolean): void {
+  if ($hasNoteCheckbox(note) !== boxed) $setState(note, checkboxState, boxed ? true : undefined);
+}
+
+export function $setNoteMarker(note: ListItemNode, marker: string): void {
+  if ($getState(note, markerState) !== marker) $setState(note, markerState, marker);
+}

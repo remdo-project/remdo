@@ -1,4 +1,4 @@
-import { $getNoteByText, getNoteElement, meta, placeCaretAtNote, pressKey, typeText } from '#tests';
+import { $getNoteByText, getNoteElement, meta, placeCaretAtNote, typeText } from '#tests';
 import { markerState } from '#client/editor/outline/note-state';
 import { $setState } from 'lexical';
 import { expect, it } from 'vitest';
@@ -27,23 +27,15 @@ it('shows each note its own marker and number', meta({ fixture: 'flat' }), async
   ]);
 });
 
-it('shows checkboxes in a check list', meta({ document: '- [ ] a\n- [x] b' }), async ({ remdo }) => {
-  const checkbox = (text: string) => {
-    const element = getNoteElement(remdo, text);
-    return [element.dataset.checkbox, element.getAttribute('role'), element.getAttribute('aria-checked')];
-  };
-
-  expect(checkbox('a')).toEqual(['true', 'checkbox', 'false']);
-  expect(checkbox('b')).toEqual(['true', 'checkbox', 'true']);
-});
-
 it('shows each note\'s own checkbox, whatever its siblings have', meta({ document: '- [ ] a\n- ~~b~~\n- [x] c' }), async ({ remdo }) => {
   const shown = (text: string) => {
     const element = getNoteElement(remdo, text);
-    return [element.dataset.noteChecked, element.dataset.checkbox, element.getAttribute('aria-checked')];
+    return [element.dataset.noteChecked, element.dataset.checkbox, element.getAttribute('role'), element.getAttribute('aria-checked')];
   };
 
-  expect([shown('a'), shown('b'), shown('c')]).toEqual([[undefined, 'true', 'false'], ['true', undefined, null], ['true', 'true', 'true']]);
+  expect(shown('a')).toEqual([undefined, 'true', 'checkbox', 'false']);
+  expect(shown('b')).toEqual(['true', undefined, null, null]);
+  expect(shown('c')).toEqual(['true', 'true', 'checkbox', 'true']);
 });
 
 it('numbers a note from 1 when the note before it is not numbered', meta({ fixture: 'flat' }), async ({ remdo }) => {
@@ -53,14 +45,6 @@ it('numbers a note from 1 when the note before it is not numbered', meta({ fixtu
   });
 
   expect(shown(remdo).map(({ number }) => number)).toEqual(['5', undefined, '1']);
-});
-
-it('shows a checked note in a bulleted list as checked text', meta({ fixture: 'flat' }), async ({ remdo }) => {
-  await placeCaretAtNote(remdo, 'note2');
-  await pressKey(remdo, { key: 'Enter', ctrlOrMeta: true });
-
-  const note2 = getNoteElement(remdo, 'note2');
-  expect([note2.dataset.noteChecked, note2.dataset.checkbox, note2.getAttribute('role')]).toEqual(['true', undefined, null]);
 });
 
 it('keeps a check list its checkbox semantics while a note\'s text is edited', meta({ document: '- [ ] a\n- [x] b' }), async ({ remdo }) => {

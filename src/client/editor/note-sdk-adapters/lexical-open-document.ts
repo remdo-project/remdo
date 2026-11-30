@@ -549,7 +549,7 @@ export function createLexicalOpenDocumentRuntime({
       getChildListType: () => requireAddressedNote(noteId, $getNestedListType),
       canToggleFold: () => readAddressedNote(noteId, (note) => note !== null && noteHasChildren(note)),
       canToggleChecked: () => readAddressedNote(noteId, (note) => note !== null),
-      canSetChildListType: () => readAddressedNote(noteId, (note) => note !== null && $getNestedListType(note) !== null),
+      canSetChildListType: () => readAddressedNote(noteId, (note) => note !== null && noteHasChildren(note)),
       toggleFold: () => updateAddressedNote(noteId, (note) => {
         if (!noteHasChildren(note)) {
           throw new IneligibleOperationError('Only a note with children can fold.');
@@ -558,7 +558,7 @@ export function createLexicalOpenDocumentRuntime({
       }),
       toggleChecked: () => updateAddressedNote(noteId, (note) => $toggleNoteCheckedForTargets([note])),
       setChildListType: (listType) => updateAddressedNote(noteId, (note) => {
-        if ($getNestedListType(note) === null) {
+        if (!noteHasChildren(note)) {
           throw new IneligibleOperationError('Only a note with children has a child list.');
         }
         $setChildListType(note, listType);

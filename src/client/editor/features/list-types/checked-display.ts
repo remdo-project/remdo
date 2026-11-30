@@ -27,11 +27,6 @@ const ARIA_CHECKED_BY_DISPLAY: Record<NoteCheckedDisplay, string> = {
   unchecked: 'false',
 };
 
-/** A shown checkbox's ARIA state, mixed for a checked note whose subtree holds unfinished work. */
-export function $ariaChecked(note: ListItemNode, displays = new NoteCheckedDisplayCache()): string {
-  return ARIA_CHECKED_BY_DISPLAY[displays.get(note)];
-}
-
 const $syncNoteCheckedDataset = (
   editor: LexicalEditor,
   node: ListItemNode,
@@ -66,7 +61,7 @@ const $syncNoteCheckedDataset = (
       delete wrapperElement.dataset.noteUnderChecked;
     }
   }
-  // A note's subtree changes its checkbox's ARIA state without the note's list changing.
+  // A note's subtree changes its checkbox's ARIA state without the note itself changing.
   if (element.getAttribute('role') === 'checkbox') {
     element.setAttribute('aria-checked', ARIA_CHECKED_BY_DISPLAY[display]);
   }

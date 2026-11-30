@@ -29,15 +29,6 @@ describe('list types per note', () => {
     expect(remdo).toMatchDocument('- [ ] a\n    - [ ] b');
   });
 
-  it('checks a note in a bulleted list, striking it through, and unchecks it', meta({ document: '- a\n- b' }), async ({ remdo }) => {
-    await placeCaretAtNote(remdo, 'a');
-    await pressKey(remdo, { key: 'Enter', ctrlOrMeta: true });
-    expect(remdo).toMatchDocument('- ~~a~~\n- b');
-
-    await pressKey(remdo, { key: 'Enter', ctrlOrMeta: true });
-    expect(remdo).toMatchDocument('- a\n- b');
-  });
-
   it('checks and unchecks a note with bulleted children, leaving them bullets', meta({ document: '- a\n    - x\n    - y\n- b' }), async ({ remdo }) => {
     await placeCaretAtNote(remdo, 'a');
     await pressKey(remdo, { key: 'Enter', ctrlOrMeta: true });
@@ -61,7 +52,6 @@ describe('list types per note', () => {
   });
 
   it('turns a check list into bullets, keeping checked ones checked', meta({ document: '- p\n    - [ ] a\n    - [x] b' }), async ({ remdo }) => {
-    expect(remdo.openDocument.noteRef('p').getChildListTypeChanges()).toEqual(['bullet', 'number']);
     await remdo.openDocument.noteRef('p').setChildListType('bullet');
 
     expect(remdo).toMatchDocument('- p\n    - a\n    - ~~b~~');

@@ -378,10 +378,8 @@ export function DeletionPlugin() {
       const textNode = $setItemText(target, merged);
       textNode.select(joinOffset, joinOffset);
 
-      const movedChildren = currentHasChildren
-        ? $moveChildrenToTarget(current, target, targetIsParent ? 'replace' : 'append')
-        : [];
-      if (currentHasChildren && shouldInheritFoldedState) {
+      const movedChildren = $moveChildrenToTarget(current, target, targetIsParent ? 'replace' : 'append');
+      if (shouldInheritFoldedState) {
         $setNoteFolded(target, inheritedFoldedState);
       }
 

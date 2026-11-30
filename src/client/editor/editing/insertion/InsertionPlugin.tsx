@@ -5,7 +5,6 @@ import {
   $createTextNode,
   $getSelection,
   $isRangeSelection,
-  $isTextNode,
   COMMAND_PRIORITY_CRITICAL,
   COMMAND_PRIORITY_HIGH,
   KEY_DOWN_COMMAND,
@@ -23,11 +22,12 @@ import { resolveCaretPlacement } from '#client/editor/outline/selection/caret-pl
 import { $insertFirstChildNodes, $splitContentItemAtSelection } from '#client/editor/outline/selection/split-content-item';
 import { getViewRoot } from '#client/editor/outline/view-root';
 import { getNestedList, noteHasChildren } from '#client/editor/outline/selection/tree';
-import { $placeNote } from '#client/editor/outline/placement';
+import { $placeNotes } from '#client/editor/outline/placement';
+import { $selectItemEdge } from '#client/editor/outline/selection/caret';
 
 function $enterNote(note: ListItemNode) {
-  $placeNote(note);
-  note.getChildren().find($isTextNode)?.select(0, 0);
+  $placeNotes([note]);
+  $selectItemEdge(note, 'start');
 }
 
 function $createNote(text: string): ListItemNode {
