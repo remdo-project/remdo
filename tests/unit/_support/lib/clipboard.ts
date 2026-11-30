@@ -96,6 +96,14 @@ export async function copySelectionClipboardData(remdo: RemdoTestApi): Promise<D
   return clipboardEvent.clipboardData!;
 }
 
+/** Pastes plain text, with HTML when given, as a browser's clipboard holds them. */
+export async function pasteText(remdo: RemdoTestApi, plain: string, html?: string) {
+  const data = createDataTransfer();
+  if (html !== undefined) data.setData('text/html', html);
+  data.setData('text/plain', plain);
+  await remdo.dispatchCommand(PASTE_COMMAND, new ClipboardEvent('paste', { clipboardData: data }));
+}
+
 export async function pastePayload(remdo: RemdoTestApi, payload: unknown) {
   await remdo.dispatchCommand(PASTE_COMMAND, createClipboardEvent(payload));
 }

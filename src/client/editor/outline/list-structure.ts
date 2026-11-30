@@ -157,7 +157,7 @@ export const $getOrCreateChildList = (parentNote: ListItemNode): ListNode => {
   }
 
   const wrapper = $createListItemNode();
-  const nested = $createListNode(parentList.getListType());
+  const nested = $createListNode('bullet');
   wrapper.append(nested);
   afterNote.insertAfter(wrapper);
   return nested;

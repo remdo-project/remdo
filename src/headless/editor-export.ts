@@ -3,6 +3,7 @@
 // imports stays until the migration goes. It accepts only the shapes it reads and throws on
 // anything else, failing the migration rather than losing a note.
 import { $isAutoLinkNode, $isLinkNode } from '@lexical/link';
+import { $getNoteChecked, $hasNoteCheckbox, markerState, verbatimState } from '#client/editor/outline/note-state';
 import type { ListItemNode, ListNode } from '@lexical/list';
 import { $isListItemNode, $isListNode } from '@lexical/list';
 import type { LexicalNode } from 'lexical';
@@ -10,8 +11,6 @@ import { $getRoot, $getState, $isLineBreakNode, $isParagraphNode, $isTextNode, T
 import { applyUpdate, Doc } from 'yjs';
 import { $isDateNode } from '#client/editor/features/date/date-node';
 import { $isNoteLinkNode } from '#client/editor/features/links/note-link-node';
-import { $getNoteChecked } from '#client/editor/features/list-types/checked-state';
-import { $hasNoteCheckbox, markerState, verbatimState } from '#client/editor/features/list-types/note-marker';
 import { $isNoteBodyNode, isBodyWrapper } from '#client/editor/outline/note-body-node';
 import { getContentSiblings } from '#client/editor/outline/list-structure';
 import { getNoteBody } from '#client/editor/outline/selection/body-region';
@@ -75,12 +74,16 @@ class Reader {
   }
 
   note(item: ListItemNode, list: ListNode, afterNumber: boolean): TreeNote {
-    const note = $readNote(item, list.getListType(), { children: false, afterNumber });
+    // Editor documents kept a list's type on the list: a note without a marker of its own followed
+    // it, and every note in a check list, or checked, showed a checkbox.
+    const listType = list.getListType();
+    const boxed = listType === 'check' || $getNoteChecked(item) === true || $hasNoteCheckbox(item);
+    const note = $readNote(item, { children: false, afterNumber, boxed });
     this.notesRead += 1;
     if (note.kind === 'body') return note;
-    // The editor shows a checkbox wherever a note is checked or sits in a check list, which the
-    // tree reader, applied to workspace rooms where neither arises without the other, doesn't.
-    note.checkbox = $hasNoteCheckbox(item) ? ($getNoteChecked(item) === true ? 'checked' : 'open') : null;
+    if ($getState(item, markerState) === undefined) {
+      note.marker = listType === 'number' ? { kind: 'number', start: null } : { kind: 'bullet' };
+    }
     const body = getNoteBody(item)?.getTextContent();
     if (body) {
       this.bodiesRead += 1;

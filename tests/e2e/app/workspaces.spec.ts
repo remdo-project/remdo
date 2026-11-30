@@ -87,6 +87,6 @@ test('a workspace document opens as an editable outline of its Markdown', async 
   await expect(note('Four days.')).toHaveAttribute('data-marker', 'block');
   await expect(note('Alfama')).toHaveAttribute('data-number', '1');
   await expect(note('Belém')).toHaveAttribute('data-number', '2');
-  await expect(note('Book flights')).toHaveAttribute('data-checkbox', 'true');
   await expect(note('Book flights')).toHaveAttribute('data-note-checked', 'true');
+  await expect(note('Book flights')).toHaveAttribute('aria-checked', 'true');
 });

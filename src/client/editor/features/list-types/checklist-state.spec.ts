@@ -1,11 +1,10 @@
 import { $getNoteById, $getNoteByText, getNoteElement, meta, placeCaretAtNote, selectNoteRange, setRawNoteCheckedState } from '#tests';
-import type { ListNode } from '@lexical/list';
+import { $getNoteChecked } from '#client/editor/outline/note-state';
 import { $isListItemNode } from '@lexical/list';
-import { $createTextNode, $getRoot } from 'lexical';
+import { $createTextNode } from 'lexical';
 import { expect, it } from 'vitest';
 
 import type { RemdoTestApi } from '#client/editor/dev';
-import { $getNoteChecked } from '#client/editor/features/list-types/checked-state';
 import { $addNoteBody } from '#client/editor/features/note-body/note-body-ops';
 import { SET_NOTE_CHECKED_COMMAND } from '#client/editor/foundation/commands';
 import { isContentItem } from '#client/editor/outline/list-structure';
@@ -26,43 +25,6 @@ it('stores checked state on bullet list items', meta({ fixture: 'flat' }), async
 
   const element = getNoteElement(remdo, 'note1');
   expect(element.dataset.noteChecked).toBe('true');
-});
-
-it('restores checked state when list type toggles', meta({ fixture: 'flat' }), async ({ remdo }) => {
-  await setRawNoteCheckedState(remdo, 'note1', true);
-
-  await remdo.mutate(() => {
-    const list = $getRoot().getFirstChild() as ListNode;
-    list.setListType('check');
-  });
-
-  const checkedInChecklist = remdo.editor.getEditorState().read(() => {
-    const item = $getNoteByText('note1');
-    return item.getChecked();
-  });
-  expect(checkedInChecklist).toBe(true);
-
-  await remdo.mutate(() => {
-    const list = $getRoot().getFirstChild() as ListNode;
-    list.setListType('bullet');
-  });
-
-  const storedInBullet = remdo.editor.getEditorState().read(() => {
-    const item = $getNoteByText('note1');
-    return $getNoteChecked(item);
-  });
-  expect(storedInBullet).toBe(true);
-
-  await remdo.mutate(() => {
-    const list = $getRoot().getFirstChild() as ListNode;
-    list.setListType('check');
-  });
-
-  const checkedAgain = remdo.editor.getEditorState().read(() => {
-    const item = $getNoteByText('note1');
-    return item.getChecked();
-  });
-  expect(checkedAgain).toBe(true);
 });
 
 it('toggles checked state for the caret note on non-checklist lists', meta({ fixture: 'flat' }), async ({ remdo }) => {

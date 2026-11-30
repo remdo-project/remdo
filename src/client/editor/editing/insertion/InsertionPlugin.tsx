@@ -5,7 +5,6 @@ import {
   $createTextNode,
   $getSelection,
   $isRangeSelection,
-  $isTextNode,
   COMMAND_PRIORITY_CRITICAL,
   COMMAND_PRIORITY_HIGH,
   KEY_DOWN_COMMAND,
@@ -23,6 +22,13 @@ import { resolveCaretPlacement } from '#client/editor/outline/selection/caret-pl
 import { $insertFirstChildNodes, $splitContentItemAtSelection } from '#client/editor/outline/selection/split-content-item';
 import { getViewRoot } from '#client/editor/outline/view-root';
 import { getNestedList, noteHasChildren } from '#client/editor/outline/selection/tree';
+import { $placeNotes } from '#client/editor/outline/placement';
+import { $selectItemEdge } from '#client/editor/outline/selection/caret';
+
+function $enterNote(note: ListItemNode) {
+  $placeNotes([note]);
+  $selectItemEdge(note, 'start');
+}
 
 function $createNote(text: string): ListItemNode {
   const item = $createListItemNode();
@@ -33,8 +39,7 @@ function $createNote(text: string): ListItemNode {
 function $handleEnterAtStart(contentItem: ListItemNode) {
   const newItem = $createNote('');
   contentItem.insertBefore(newItem);
-  const textNode = newItem.getChildren().find($isTextNode);
-  textNode?.select(0, 0);
+  $enterNote(newItem);
 }
 
 function $handleEnterAtEnd(contentItem: ListItemNode) {
@@ -46,8 +51,7 @@ function $handleEnterAtEnd(contentItem: ListItemNode) {
       const newSibling = $createNote('');
       const wrapper = nestedList.getParentOrThrow();
       wrapper.insertAfter(newSibling);
-      const textNode = newSibling.getChildren().find($isTextNode);
-      textNode?.select(0, 0);
+      $enterNote(newSibling);
       return;
     }
 
@@ -58,8 +62,7 @@ function $handleEnterAtEnd(contentItem: ListItemNode) {
     } else {
       nestedList.append(newChild);
     }
-    const textNode = newChild.getChildren().find($isTextNode);
-    textNode?.select(0, 0);
+    $enterNote(newChild);
     return;
   }
 
@@ -67,15 +70,13 @@ function $handleEnterAtEnd(contentItem: ListItemNode) {
   // A next sibling goes after the note's body-wrapper (if any), not between the
   // note and its body.
   (getBodyWrapper(contentItem) ?? contentItem).insertAfter(newSibling);
-  const textNode = newSibling.getChildren().find($isTextNode);
-  textNode?.select(0, 0);
+  $enterNote(newSibling);
 }
 
 function $insertEmptyFirstChild(contentItem: ListItemNode) {
   const newChild = $createNote('');
   $insertFirstChildNodes(contentItem, [newChild]);
-  const textNode = newChild.getChildren().find($isTextNode);
-  textNode?.select(0, 0);
+  $enterNote(newChild);
 }
 
 // Whole-note snapping lands a microtask after the keystroke, so a synchronous

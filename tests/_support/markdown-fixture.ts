@@ -33,7 +33,8 @@ export function buildFixtureState(source: string): SerializedEditorState {
         noteId: ids.get(note)!,
         value,
         indent: depth,
-        ...(kind === 'check' && { checked: note.checked === true }),
+        marker: kind === 'number' ? 'number' : 'bullet',
+        ...(item.checkbox && { checkbox: true }),
         ...(note.checked && { checkState: true }),
         ...(note.folded && { folded: true }),
         children: inlineNodes(item.inline ?? []),
@@ -52,15 +53,14 @@ export function buildFixtureState(source: string): SerializedEditorState {
           type: 'listitem',
           value,
           indent: depth,
-          ...(kind === 'check' && { checked: false }),
           children: [list(note.children, depth + 1)],
         });
       }
     }
     return {
       type: 'list',
-      listType: kind,
-      tag: kind === 'number' ? 'ol' : 'ul',
+      listType: 'bullet',
+      tag: 'ul',
       children,
     };
   };

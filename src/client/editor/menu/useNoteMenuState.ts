@@ -4,9 +4,8 @@ import type { NoteListType, OpenDocumentNote } from '#note-sdk';
 
 interface NoteMenuState {
   folded: boolean;
-  childListType: NoteListType | null;
   canToggleFold: boolean;
-  canSetChildListType: boolean;
+  childListTypeChanges: readonly NoteListType[];
 }
 
 /** Keep React's cached snapshot protocol local to the menu's observation binding. */
@@ -17,12 +16,11 @@ export function useNoteMenuState(note: OpenDocumentNote): NoteMenuState | null {
       try {
         const next = {
           folded: note.getFolded(),
-          childListType: note.getChildListType(),
           canToggleFold: note.canToggleFold(),
-          canSetChildListType: note.canSetChildListType(),
+          childListTypeChanges: note.getChildListTypeChanges(),
         };
-        if (!current || current.folded !== next.folded || current.childListType !== next.childListType
-          || current.canToggleFold !== next.canToggleFold || current.canSetChildListType !== next.canSetChildListType) {
+        if (!current || current.folded !== next.folded || current.canToggleFold !== next.canToggleFold
+          || current.childListTypeChanges.join() !== next.childListTypeChanges.join()) {
           current = next;
         }
         return current;

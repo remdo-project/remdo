@@ -1,25 +1,11 @@
-import { $isListNode, ListItemNode } from '@lexical/list';
-import { $getState, createState } from 'lexical';
+import { ListItemNode, ListNode } from '@lexical/list';
+import { $getSelection, $getState } from 'lexical';
 import type { NoteMarkerView } from '#note-sdk';
-import { isWrapperItem } from '#client/editor/outline/list-structure';
+import { getContentSiblings, isWrapperItem } from '#client/editor/outline/list-structure';
+import { $getListTypeOfNotes } from '#client/editor/outline/placement';
 import { noteMarkerAttributes } from '#client/editor/outline/note-marker-attributes';
+import { $getNoteChecked, $hasNoteCheckbox, checkboxState, checklistState, markerState, verbatimState } from '#client/editor/outline/note-state';
 import { patchListItemStateConfig } from '#client/editor/runtime/list-item-state-config';
-import { $getNoteChecked } from './checked-state';
-
-export const markerState = createState('marker', {
-  parse: (value) =>
-    typeof value === 'string' && /^(?:bullet|block|number(?::(?:0|[1-9]\d{0,8}))?|heading:[1-6])$/.test(value)
-      ? value
-      : undefined,
-});
-
-export const checkboxState = createState('checkbox', {
-  parse: (value) => (value === true ? true : undefined),
-});
-
-export const verbatimState = createState('verbatim', {
-  parse: (value) => (value === true ? true : undefined),
-});
 
 let didPatch = false;
 
@@ -31,21 +17,31 @@ export function ensureNoteMarkerStateConfig(): void {
   patchListItemStateConfig(markerState);
   patchListItemStateConfig(checkboxState);
   patchListItemStateConfig(verbatimState);
+  patchListItemStateConfig(checklistState);
   patchListItemMarkerDOM();
 }
 
-// Lexical rewrites a list item's checkbox semantics whenever it renders the item, keeping them only
-// in check lists, so a note's own marker attributes are written in that same step. Its number
-// depends on its siblings and is written by NoteMarkerPlugin.
+// Lexical writes checkbox semantics only for check lists, which notes don't use, so a note's own marker
+// and checkbox are written as Lexical renders it. Its number depends on its siblings, so
+// NoteMarkerPlugin writes it.
 function patchListItemMarkerDOM(): void {
-  // Copied HTML keeps checkbox semantics only in check lists: importers read any list holding a
-  // checkbox item as a check list.
+  // Lists hold no type of their own, so one whose copied notes read as numbered copies as one.
+  const originalListExportDOM = ListNode.prototype.exportDOM;
+  ListNode.prototype.exportDOM = function $exportDOM(this: ListNode, ...args: Parameters<ListNode['exportDOM']>) {
+    const output = originalListExportDOM.apply(this, args);
+    const notes = getContentSiblings(this);
+    const selection = $getSelection();
+    const copied = selection ? notes.filter((note) => note.isSelected(selection)) : [];
+    if (!(output.element instanceof HTMLElement) || $getListTypeOfNotes(copied.length > 0 ? copied : notes) !== 'number') return output;
+    const numbered = document.createElement('ol');
+    for (const { name, value } of output.element.attributes) numbered.setAttribute(name, value);
+    return { ...output, element: numbered };
+  };
+
   const originalExportDOM = ListItemNode.prototype.exportDOM;
   ListItemNode.prototype.exportDOM = function $exportDOM(this: ListItemNode, ...args: Parameters<ListItemNode['exportDOM']>) {
     const output = originalExportDOM.apply(this, args);
-    if (output.element instanceof HTMLElement && !$isInCheckList(this)) {
-      setAttributes(output.element, { role: undefined, tabIndex: undefined, 'aria-checked': undefined });
-    }
+    if (output.element instanceof HTMLElement) setAttributes(output.element, $checkboxAttributes(this, undefined));
     return output;
   };
 
@@ -58,18 +54,16 @@ function patchListItemMarkerDOM(): void {
     if (isWrapperItem(this)) {
       return;
     }
-    const [view] = $noteMarkerViews([this]);
-    const { 'data-number': _number, ...attributes } = noteMarkerAttributes(view!);
-    const dom = args[1];
-    setAttributes(dom, attributes);
-    if (view!.checkbox && !$isInCheckList(this)) {
-      setAttributes(dom, {
-        role: 'checkbox',
-        tabIndex: '-1',
-        'aria-checked': $getNoteChecked(this) === true ? 'true' : 'false',
-      });
-    }
+    const { 'data-number': _number, ...attributes } = noteMarkerAttributes($noteMarkerViews([this])[0]!);
+    setAttributes(args[1], { ...attributes, ...$checkboxAttributes(this, '-1') });
   };
+}
+
+// The note's own state; NoteCheckedDisplayPlugin marks a checkbox mixed from its subtree.
+function $checkboxAttributes(note: ListItemNode, tabIndex: string | undefined): Record<string, string | undefined> {
+  return $hasNoteCheckbox(note)
+    ? { role: 'checkbox', tabIndex, 'aria-checked': String($getNoteChecked(note) === true) }
+    : { role: undefined, tabIndex: undefined, 'aria-checked': undefined };
 }
 
 export function setAttributes(element: HTMLElement, attributes: Record<string, string | undefined>): void {
@@ -82,28 +76,10 @@ export function setAttributes(element: HTMLElement, attributes: Record<string, s
   }
 }
 
-// Editor documents keep a list's type on the list until they move to the text format, so a note
-// without a marker of its own follows its list.
 export function $getNoteMarker(note: ListItemNode): string {
-  const stored = $getState(note, markerState);
-  if (stored !== undefined) {
-    return stored;
-  }
-  const list = note.getParent();
-  return $isListNode(list) && list.getListType() === 'number' ? 'number' : 'bullet';
+  return $getState(note, markerState) ?? 'bullet';
 }
 
-export function $hasNoteCheckbox(note: ListItemNode): boolean {
-  if ($getState(note, checkboxState) === true || $getNoteChecked(note) === true) {
-    return true;
-  }
-  return $isInCheckList(note);
-}
-
-export function $isInCheckList(note: ListItemNode): boolean {
-  const list = note.getParent();
-  return $isListNode(list) && list.getListType() === 'check';
-}
 
 /** How consecutive sibling notes' markers show, numbering each from its start or the note before it. */
 export function $noteMarkerViews(siblings: readonly ListItemNode[]): NoteMarkerView[] {

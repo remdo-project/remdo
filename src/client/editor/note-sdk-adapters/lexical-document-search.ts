@@ -1,7 +1,8 @@
 import type { ListItemNode } from '@lexical/list';
+import { $getNoteChecked } from '#client/editor/outline/note-state';
+import { $getListTypeOfList } from '#client/editor/outline/placement';
 import type { LexicalEditor } from 'lexical';
 import type { DocumentSearchOptions, DocumentSearchResults, EditorNoteSnapshot } from '#note-sdk';
-import { $getNoteChecked } from '#client/editor/features/list-types/checked-state';
 import { $noteMarkerViews } from '#client/editor/features/list-types/note-marker';
 import { $isNoteFolded } from '#client/editor/outline/fold-state';
 import { getContentSiblings } from '#client/editor/outline/list-structure';
@@ -85,7 +86,7 @@ export function collectLexicalDocumentSearchResults(
         folded: $isNoteFolded(note),
         children: nested
           ? Object.freeze({
-              listType: nested.getListType(),
+              listType: $getListTypeOfList(nested),
               noteIds: Object.freeze($getChildNoteIds(nested)),
             })
           : null,

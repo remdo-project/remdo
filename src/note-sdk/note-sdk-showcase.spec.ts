@@ -70,7 +70,7 @@ describe('note SDK showcase', () => {
       });
     });
 
-    it('reads fresh child-list state through a retained parent reference', meta({ legacyFixture: 'tree-list-types' }), async ({ remdo }) => {
+    it('reads fresh child-list state through a retained parent reference', meta({ fixture: 'tree-list-types' }), async ({ remdo }) => {
       const parent = remdo.openDocument.noteRef('note2').getParent();
       expect(parent.getChildListType()).toBe('number');
 

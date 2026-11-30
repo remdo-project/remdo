@@ -41,7 +41,7 @@ test.describe('note links', () => {
     await expect(picker).toHaveCount(1);
 
     const note1 = editorLocator(page).locator('li.list-item', { hasText: 'note1' }).first();
-    await expect(note1).not.toHaveClass(/list-item-checked/);
+    await expect(note1).not.toHaveAttribute('data-note-checked', 'true');
     await page.keyboard.press('ControlOrMeta+Enter');
 
     // The chord did nothing: the note is still unchecked and the picker is open.
@@ -50,7 +50,7 @@ test.describe('note links', () => {
     // through and can still edit the query. See useTriggerSession's CRITICAL
     // KEY_DOWN handler; paste-into-query is covered by inspection, not here, since
     // driving the OS clipboard in headless Chromium is unreliable.)
-    await expect(note1).not.toHaveClass(/list-item-checked/);
+    await expect(note1).not.toHaveAttribute('data-note-checked', 'true');
     await expect(picker).toHaveCount(1);
   });
 

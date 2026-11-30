@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
+import { $getNoteChecked, $setNoteCheckbox, $setNoteCheckedRaw, $setNoteMarker, verbatimState } from '#client/editor/outline/note-state';
 import { $createLinkNode, $isLinkNode } from '@lexical/link';
 import type { LinkNode } from '@lexical/link';
 import type { ListItemNode, ListNode } from '@lexical/list';
@@ -6,8 +7,6 @@ import { $createListItemNode, $isListNode } from '@lexical/list';
 import type { LexicalNode, NodeKey, TextNode } from 'lexical';
 import { $createLineBreakNode, $createTextNode, $getRoot, $getState, $isLineBreakNode, $isTextNode, $setState, TEXT_TYPE_TO_FORMAT } from 'lexical';
 import { $createDateNode, $isDateNode } from '#client/editor/features/date/date-node';
-import { $getNoteChecked, $setNoteCheckedRaw } from '#client/editor/features/list-types/checked-state';
-import { checkboxState, markerState, verbatimState } from '#client/editor/features/list-types/note-marker';
 import {
   $getOrCreateChildList, getContentSiblings, getNodesForNote, insertAfter, insertBefore, maybeRemoveEmptyWrapper,
 } from '#client/editor/outline/list-structure';
@@ -19,7 +18,7 @@ import { $getNoteId, noteIdState } from '#client/editor/runtime/note-ids/note-id
 import { $getDocumentTextId, $hasTextId, $setDocumentTextId, $setHasTextId } from '#client/editor/runtime/note-ids/text-id-state';
 import { createUniqueNoteId } from '#domain/notes/ids';
 import { $readNote, FORMAT_MARKS, isNumbered } from './read';
-import { isPlainText, isSpace, joinName } from './runs';
+import { isPlainText, isSpace, isStruck, joinName, withStrike } from './runs';
 import type { Document, OutlineNote, Run, TreeNote } from './tree';
 
 /**
@@ -107,7 +106,7 @@ function $applyChildren(list: ListNode, notes: readonly TreeNote[], matching: Ma
   const current = getContentSiblings(list);
   const position = new Map(current.map((item, index) => [item.getKey(), index]));
   const matched = notes.map((note) => targets.get(note) ?? null);
-  $matchByContent(current, position, list.getListType(), notes, matched, kept);
+  $matchByContent(current, position, notes, matched, kept);
   const stay = inPlace(position, matched);
   let previous: ListItemNode | null = null;
   notes.forEach((note, index) => {
@@ -116,7 +115,7 @@ function $applyChildren(list: ListNode, notes: readonly TreeNote[], matching: Ma
       item = $createListItemNode();
       // A cache ID another note holds would duplicate it, so the created note gets a fresh one.
       $setCacheId(item, note.cacheId !== null && !live.has(note.cacheId) ? note.cacheId : createUniqueNoteId(), live);
-      $setState(item, markerState, markerOf(note));
+      $setNoteMarker(item, markerOf(note));
       kept.add(item.getKey());
       $place(list, previous, [item]);
     } else if (!stay.has(item.getKey())) {
@@ -124,7 +123,7 @@ function $applyChildren(list: ListNode, notes: readonly TreeNote[], matching: Ma
       $place(list, previous, getNodesForNote(item));
       if ($isListNode(from)) maybeRemoveEmptyWrapper(from);
     }
-    $updateNote(item, note, list.getListType(), isNumbered(notes[index - 1]));
+    $updateNote(item, note, isNumbered(notes[index - 1]));
     if (note.kind === 'outline') {
       $claimWrittenId(item, note, matching);
       if (note.children.length > 0) $applyChildren($getOrCreateChildList(item), note.children, matching);
@@ -155,7 +154,6 @@ function runKey(run: Run): unknown[] {
 function $matchByContent(
   current: readonly ListItemNode[],
   position: ReadonlyMap<NodeKey, number>,
-  listType: string,
   notes: readonly TreeNote[],
   matched: (ListItemNode | null)[],
   kept: Set<NodeKey>,
@@ -164,7 +162,7 @@ function $matchByContent(
   const unclaimed = new Map<string, ListItemNode[]>();
   for (const item of current) {
     if (kept.has(item.getKey())) continue;
-    const key = contentKey($readNote(item, listType, { children: false }));
+    const key = contentKey($readNote(item, { children: false }));
     const same = unclaimed.get(key);
     if (same) same.push(item);
     else unclaimed.set(key, [item]);
@@ -221,18 +219,19 @@ function $place(list: ListNode, previous: ListItemNode | null, nodes: LexicalNod
 // A note's IDs are claimed apart from its content.
 const own = (note: TreeNote) => (note.kind === 'outline' ? { ...note, cacheId: null, id: null, children: [] } : { ...note, cacheId: null });
 
-function $updateNote(item: ListItemNode, note: TreeNote, listType: string, afterNumber: boolean) {
-  const current = $readNote(item, listType, { children: false, afterNumber });
+function $updateNote(item: ListItemNode, note: TreeNote, afterNumber: boolean) {
+  const current = $readNote(item, { children: false, afterNumber });
   if (isDeepStrictEqual(own(current), own(note))) return;
-  const marker = markerOf(note);
-  if ($getState(item, markerState) !== marker) $setState(item, markerState, marker);
-  const checkbox = note.kind === 'outline' && note.checkbox !== null;
-  if (($getState(item, checkboxState) === true) !== checkbox) $setState(item, checkboxState, checkbox ? true : undefined);
-  const checked = note.kind === 'outline' && note.checkbox === 'checked';
+  $setNoteMarker(item, markerOf(note));
+  const outline = note.kind === 'outline' ? note : null;
+  // A note without a checkbox whose text is all struck through is checked, its text kept unstruck.
+  const struck = outline?.checkbox === null && isStruck(outline.runs);
+  $setNoteCheckbox(item, outline !== null && outline.checkbox !== null);
+  const checked = outline?.checkbox === 'checked' || struck;
   if (($getNoteChecked(item) === true) !== checked) $setNoteCheckedRaw(item, checked);
-  const verbatim = note.kind === 'outline' && note.runs[0]?.kind === 'verbatim';
+  const verbatim = outline?.runs[0]?.kind === 'verbatim';
   if (($getState(item, verbatimState) === true) !== verbatim) $setState(item, verbatimState, verbatim ? true : undefined);
-  $spliceContent(item, atomsOf(note), note.kind === 'outline');
+  $spliceContent(item, atomsOf(struck ? { ...outline, runs: withStrike(outline.runs, false) } : note), outline !== null);
 }
 
 function markerOf(note: TreeNote): string {

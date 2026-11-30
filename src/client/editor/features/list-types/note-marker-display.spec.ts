@@ -1,10 +1,9 @@
-import { $getNoteByText, getNoteElement, meta, placeCaretAtNote, setRawNoteCheckedState, typeText } from '#tests';
+import { $getNoteByText, copySelectionClipboardData, getNoteElement, meta, pasteText, placeCaretAtNote, selectStructuralNotes, typeText } from '#tests';
+import { markerState } from '#client/editor/outline/note-state';
 import { $setState } from 'lexical';
 import { expect, it } from 'vitest';
 
 import type { RemdoTestApi } from '#client/editor/dev';
-import { $requireRootContentList } from '#client/editor/outline/schema';
-import { checkboxState, markerState } from './note-marker';
 
 const NOTES = ['note1', 'note2', 'note3'];
 
@@ -14,46 +13,29 @@ const shown = (remdo: RemdoTestApi) =>
     return { marker, number, headingLevel, checkbox };
   });
 
-const setListType = (remdo: RemdoTestApi, type: 'bullet' | 'number' | 'check') =>
-  remdo.mutate(() => {
-    $requireRootContentList().setListType(type);
-  });
-
-it('shows an editor document list type on each of its notes', meta({ legacyFixture: 'flat' }), async ({ remdo }) => {
-  const bullet = { marker: 'bullet', number: undefined, headingLevel: undefined, checkbox: undefined };
-  expect(shown(remdo)).toEqual([bullet, bullet, bullet]);
-
-  await setListType(remdo, 'number');
-  expect(shown(remdo).map(({ marker, number }) => [marker, number])).toEqual([
-    ['number', '1'],
-    ['number', '2'],
-    ['number', '3'],
-  ]);
-
-  await setListType(remdo, 'check');
-  expect(shown(remdo).map(({ marker, checkbox }) => [marker, checkbox])).toEqual([
-    ['bullet', 'true'],
-    ['bullet', 'true'],
-    ['bullet', 'true'],
-  ]);
-});
-
-it('shows each note its own marker, number and checkbox', meta({ fixture: 'flat' }), async ({ remdo }) => {
+it('shows each note its own marker and number', meta({ fixture: 'flat' }), async ({ remdo }) => {
   await remdo.mutate(() => {
     $setState($getNoteByText('note1'), markerState, 'heading:2');
     $setState($getNoteByText('note2'), markerState, 'number:3');
-    const note3 = $getNoteByText('note3');
-    $setState(note3, markerState, 'number');
-    $setState(note3, checkboxState, true);
+    $setState($getNoteByText('note3'), markerState, 'number');
   });
 
   expect(shown(remdo)).toEqual([
     { marker: 'heading', number: undefined, headingLevel: '2', checkbox: undefined },
     { marker: 'number', number: '3', headingLevel: undefined, checkbox: undefined },
-    { marker: 'number', number: '4', headingLevel: undefined, checkbox: 'true' },
+    { marker: 'number', number: '4', headingLevel: undefined, checkbox: undefined },
   ]);
-  const note3 = getNoteElement(remdo, 'note3');
-  expect([note3.getAttribute('role'), note3.getAttribute('aria-checked')]).toEqual(['checkbox', 'false']);
+});
+
+it('shows each note\'s own checkbox, whatever its siblings have', meta({ document: '- [ ] a\n- ~~b~~\n- [x] c' }), async ({ remdo }) => {
+  const shown = (text: string) => {
+    const element = getNoteElement(remdo, text);
+    return [element.dataset.noteChecked, element.dataset.checkbox, element.getAttribute('role'), element.getAttribute('aria-checked')];
+  };
+
+  expect(shown('a')).toEqual([undefined, 'true', 'checkbox', 'false']);
+  expect(shown('b')).toEqual(['true', undefined, null, null]);
+  expect(shown('c')).toEqual(['true', 'true', 'checkbox', 'true']);
 });
 
 it('numbers a note from 1 when the note before it is not numbered', meta({ fixture: 'flat' }), async ({ remdo }) => {
@@ -65,40 +47,47 @@ it('numbers a note from 1 when the note before it is not numbered', meta({ fixtu
   expect(shown(remdo).map(({ number }) => number)).toEqual(['5', undefined, '1']);
 });
 
-it('gives a checked note a ticked box in any list', meta({ fixture: 'flat' }), async ({ remdo }) => {
-  await setRawNoteCheckedState(remdo, 'note2', true);
-
-  const note2 = getNoteElement(remdo, 'note2');
-  expect([note2.dataset.checkbox, note2.getAttribute('role'), note2.getAttribute('aria-checked')]).toEqual([
-    'true',
-    'checkbox',
-    'true',
-  ]);
-  expect(getNoteElement(remdo, 'note1').dataset.checkbox).toBeUndefined();
-});
-
-it('keeps a checked note its checkbox semantics while its text is edited', meta({ fixture: 'flat' }), async ({ remdo }) => {
-  await setRawNoteCheckedState(remdo, 'note2', true);
-  await placeCaretAtNote(remdo, 'note2', Number.POSITIVE_INFINITY);
+it('keeps a check list its checkbox semantics while a note\'s text is edited', meta({ document: '- [ ] a\n- [x] b' }), async ({ remdo }) => {
+  await placeCaretAtNote(remdo, 'b', Number.POSITIVE_INFINITY);
   await typeText(remdo, 'x');
 
-  const note2 = getNoteElement(remdo, 'note2x');
-  expect([note2.dataset.checkbox, note2.getAttribute('role'), note2.getAttribute('aria-checked')]).toEqual([
-    'true',
-    'checkbox',
-    'true',
-  ]);
+  const note = getNoteElement(remdo, 'bx');
+  expect([note.dataset.checkbox, note.getAttribute('role'), note.getAttribute('aria-checked')]).toEqual(['true', 'checkbox', 'true']);
 });
 
-it('copies checkbox semantics into HTML only from a check list', meta({ legacyFixture: 'tree-list-types' }), async ({ remdo }) => {
-  await setRawNoteCheckedState(remdo, 'note6', true);
-
+it('copies each note\'s own checkbox into HTML', meta({ document: '- ~~a~~\n- b\n    - [ ] c\n    - [x] d' }), async ({ remdo }) => {
   const exported = (text: string) =>
     remdo.validate(() => {
       const { element } = $getNoteByText(text).exportDOM(remdo.editor);
       return element instanceof HTMLElement ? [element.getAttribute('role'), element.getAttribute('aria-checked')] : null;
     });
 
-  expect(exported('note6')).toEqual([null, null]);
-  expect(exported('note4')).toEqual(['checkbox', 'false']);
+  expect(exported('a')).toEqual([null, null]);
+  expect(exported('c')).toEqual(['checkbox', 'false']);
+  expect(exported('d')).toEqual(['checkbox', 'true']);
+});
+
+it('copies a list that reads as numbered into HTML as a numbered list', meta({ document: '- p\n    1. a\n    2. b\n- q' }), async ({ remdo }) => {
+  await selectStructuralNotes(remdo, 'p', 'b');
+  const copied = await copySelectionClipboardData(remdo);
+  await placeCaretAtNote(remdo, 'q', Number.POSITIVE_INFINITY);
+  await pasteText(remdo, copied.getData('text/plain'), copied.getData('text/html'));
+
+  expect(remdo.openDocument.root.content.getChildren().map((note) => note.getChildListType())).toEqual(['number', null, 'number']);
+});
+
+it('keeps the checkboxes of a numbered list copied into HTML', meta({ document: '- p\n    1. [x] a\n    2. [ ] b\n- q' }), async ({ remdo }) => {
+  await selectStructuralNotes(remdo, 'p', 'b');
+  const copied = await copySelectionClipboardData(remdo);
+  await placeCaretAtNote(remdo, 'q', Number.POSITIVE_INFINITY);
+  await pasteText(remdo, copied.getData('text/plain'), copied.getData('text/html'));
+
+  expect(remdo).toMatchDocument('- p\n    1. [x] a\n    2. [ ] b\n- q\n- p\n    1. [x] a\n    2. [ ] b');
+});
+
+it('copies the notes a selection takes into HTML by their own list type', meta({ document: '1. intro\n- a\n- b' }), async ({ remdo }) => {
+  await selectStructuralNotes(remdo, 'a', 'b');
+  const html = (await copySelectionClipboardData(remdo)).getData('text/html');
+
+  expect([html.includes('<ul'), html.includes('<ol')]).toEqual([true, false]);
 });

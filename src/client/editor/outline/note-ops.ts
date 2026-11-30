@@ -1,4 +1,5 @@
 import type { ListItemNode, ListNode } from '@lexical/list';
+import { $placeNotes } from './placement';
 import { $isListNode } from '@lexical/list';
 import { $indentNote, $outdentNote } from './indentation';
 import type { OutlineSelectionRange } from './selection/model';
@@ -63,6 +64,7 @@ function $indentNotes(notes: ListItemNode[], boundaryRoot: ListItemNode | null):
   for (const item of notes) {
     $indentNote(item);
   }
+  $placeNotes(notes);
 
   return true;
 }
@@ -85,6 +87,7 @@ function $outdentNotes(notes: ListItemNode[], boundaryRoot: ListItemNode | null)
   for (const item of notes.toReversed()) {
     $outdentNote(item);
   }
+  $placeNotes(notes);
 
   return true;
 }
@@ -213,12 +216,13 @@ function $moveToParentSiblingChildList(
   } else {
     targetList.append(...nodesToMove);
   }
+  $placeNotes(notes);
 
   maybeRemoveEmptyWrapper(sourceList);
   return true;
 }
 
-function outdentMoveFallback(notes: ListItemNode[], direction: MoveDirection, boundaryRoot: ListItemNode | null): boolean {
+function $outdentMoveFallback(notes: ListItemNode[], direction: MoveDirection, boundaryRoot: ListItemNode | null): boolean {
   const context = resolveParentMoveContext(notes, boundaryRoot);
   if (!context) {
     return false;
@@ -240,6 +244,7 @@ function outdentMoveFallback(notes: ListItemNode[], direction: MoveDirection, bo
   } else {
     insertBefore(parentContent, nodesToMove);
   }
+  $placeNotes(notes);
 
   maybeRemoveEmptyWrapper(sourceList);
   return true;
@@ -272,7 +277,7 @@ function $moveNotes(notes: ListItemNode[], direction: MoveDirection, boundaryRoo
   return (
     moveWithinList(movableHeads, siblings, direction, boundaryRoot)
     || $moveToParentSiblingChildList(movableHeads, direction, boundaryRoot)
-    || outdentMoveFallback(movableHeads, direction, boundaryRoot)
+    || $outdentMoveFallback(movableHeads, direction, boundaryRoot)
   );
 }
 

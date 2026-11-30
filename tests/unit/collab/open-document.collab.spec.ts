@@ -7,7 +7,7 @@ import { createCollabPeer } from './_support/remdo-peers';
 describe('open document collaboration', () => {
   it('observes a remote parent change without retargeting a retained parent reference', meta({
     collabDocId: 'sdkRemoteParent',
-    legacyFixture: 'tree-list-types',
+    fixture: 'tree-list-types',
   }), async ({ remdo }) => {
     await remdo.waitForSynced();
     const peer = await createCollabPeer(remdo);
@@ -75,13 +75,13 @@ describe('open document collaboration', () => {
     onTestFinished(note.subscribe(listener));
     const remote = peer.openDocument.noteRef('note2');
 
-    await remote.toggleChecked();
     await remote.setChildListType('number');
     await remote.toggleFold();
+    await waitFor(() => expect(note.getChildListType()).toBe('number'));
+    await remote.toggleChecked();
 
     await waitFor(() => {
       expect(note.getChecked()).toBe(true);
-      expect(note.getChildListType()).toBe('number');
       expect(note.getFolded()).toBe(true);
       expect(remdo.openDocument.noteRef('note3').getChecked()).toBe(true);
       expect(listener).toHaveBeenCalled();

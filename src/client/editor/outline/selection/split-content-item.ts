@@ -5,6 +5,7 @@ import { $autoExpandIfFolded, $isNoteFolded, $setNoteFolded } from '#client/edit
 import { $getOrCreateChildList, getNodesForNote, insertBefore } from '#client/editor/outline/list-structure';
 import { resolveContentItemFromNode } from '#client/editor/outline/schema';
 import { $selectItemEdge } from '#client/editor/outline/selection/caret';
+import { $placeNotes } from '../placement';
 
 export function $insertFirstChildNodes(contentItem: ListItemNode, nodes: LexicalNode[]): void {
   if (nodes.length === 0) {
@@ -49,6 +50,7 @@ export function $splitContentItemAtSelection(
     const trailingNoteNodes = getNodesForNote(trailingItem);
     $insertFirstChildNodes(contentItem, trailingNoteNodes);
   }
+  $placeNotes([trailingItem]);
 
   $selectItemEdge(trailingItem, 'start');
   return trailingItem;

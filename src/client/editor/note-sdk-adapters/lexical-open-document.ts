@@ -1,4 +1,5 @@
 import type { ListItemNode } from '@lexical/list';
+import { $getNoteChecked } from '#client/editor/outline/note-state';
 import { $isListItemNode } from '@lexical/list';
 import type { EditorState, LexicalEditor, NodeKey } from 'lexical';
 import {
@@ -23,8 +24,7 @@ import { IneligibleOperationError, NoteUnavailableError } from '#note-sdk';
 import { createDocumentNote } from '../../../note-sdk/create-document-note';
 import { createNoteAs } from '../../../note-sdk/handle-utils';
 import { $toggleNoteCheckedForTargets } from '#client/editor/features/list-types/checked-operations';
-import { $getNoteChecked } from '#client/editor/features/list-types/checked-state';
-import { $getNestedListType } from '#client/editor/features/list-types/nested-list-type';
+import { $childListTypeChanges, $getListTypeOfList, $getNestedListType, $setChildListType } from '#client/editor/outline/placement';
 import {
   DELETE_SELECTED_NOTES_COMMAND,
   FOLD_VIEW_TO_LEVEL_COMMAND,
@@ -45,7 +45,7 @@ import { $canDeleteFocusedOrSelectedNotes } from '#client/editor/outline/selecti
 import { getNoteOwnText } from '#client/editor/outline/selection/note-body';
 import { getNoteBodyText } from '#client/editor/outline/selection/body-region';
 import { $findNoteById } from '#client/editor/outline/note-traversal';
-import { getNestedList, getParentContentItem, isWithinBoundary, noteHasChildren, removeNoteSubtree } from '#client/editor/outline/selection/tree';
+import { getNestedList, getParentContentItem, isWithinBoundary, noteHasChildren } from '#client/editor/outline/selection/tree';
 import { forEachContentItemInOutline } from '#client/editor/outline/list-traversal';
 import { $getChildNoteIds, $getDocumentPlaceholder, $requireContentItemNoteId, $requireRootContentList } from '#client/editor/outline/schema';
 import { $resolveViewRoot, subscribeViewRoot } from '#client/editor/outline/view-root';
@@ -69,6 +69,7 @@ interface AddressedNoteValues {
   body: string | null;
   checked: boolean;
   childListType: NoteListType | null;
+  childListTypeChanges: readonly NoteListType[];
   childIds: readonly NoteId[];
 }
 
@@ -119,6 +120,7 @@ function addressedNoteValuesEqual(
       && left.folded === right.folded
       && left.checked === right.checked
       && left.childListType === right.childListType
+      && left.childListTypeChanges.join() === right.childListTypeChanges.join()
       && sameIds(left.childIds, right.childIds)
       && left.text === right.text
       && left.body === right.body);
@@ -227,6 +229,7 @@ export function createLexicalOpenDocumentRuntime({
         body: getNoteBodyText(note),
         checked: $getNoteChecked(note) === true,
         childListType: $getNestedListType(note),
+        childListTypeChanges: $childListTypeChanges(note),
         childIds: $getNestedChildNoteIds(note),
       });
     } catch {
@@ -247,7 +250,7 @@ export function createLexicalOpenDocumentRuntime({
     try {
       return editor.getEditorState().read(() => {
         const list = $requireRootContentList();
-        return { childListType: list.getListType(), childIds: $getChildNoteIds(list) };
+        return { childListType: $getListTypeOfList(list), childIds: $getChildNoteIds(list) };
       }, { editor });
     } catch {
       // Consumers reread the root to receive the original failure.
@@ -359,10 +362,7 @@ export function createLexicalOpenDocumentRuntime({
       if (parent) {
         return $appendNewNotes($getOrCreateChildList(parent), notes);
       }
-      const placeholder = $getDocumentPlaceholder();
-      const noteIds = $appendNewNotes($requireRootContentList(), notes);
-      if (placeholder) removeNoteSubtree(placeholder);
-      return noteIds;
+      return $appendNewNotes($requireRootContentList(), notes, $getDocumentPlaceholder());
     });
 
   const refresh = (forceRoot = false) => {
@@ -510,7 +510,7 @@ export function createLexicalOpenDocumentRuntime({
         if (!started || disposed || !sourceReady) {
           throw new NoteUnavailableError(docId);
         }
-        return editor.getEditorState().read(() => $requireRootContentList().getListType(), { editor });
+        return editor.getEditorState().read(() => $getListTypeOfList($requireRootContentList()), { editor });
       },
       appendChildren: (notes: readonly NewNote[]) => appendChildren(null, notes),
       subscribe: (listener) => {
@@ -549,7 +549,7 @@ export function createLexicalOpenDocumentRuntime({
       getChildListType: () => requireAddressedNote(noteId, $getNestedListType),
       canToggleFold: () => readAddressedNote(noteId, (note) => note !== null && noteHasChildren(note)),
       canToggleChecked: () => readAddressedNote(noteId, (note) => note !== null),
-      canSetChildListType: () => readAddressedNote(noteId, (note) => note !== null && $getNestedListType(note) !== null),
+      canSetChildListType: () => readAddressedNote(noteId, (note) => note !== null && noteHasChildren(note)),
       toggleFold: () => updateAddressedNote(noteId, (note) => {
         if (!noteHasChildren(note)) {
           throw new IneligibleOperationError('Only a note with children can fold.');
@@ -558,12 +558,12 @@ export function createLexicalOpenDocumentRuntime({
       }),
       toggleChecked: () => updateAddressedNote(noteId, (note) => $toggleNoteCheckedForTargets([note])),
       setChildListType: (listType) => updateAddressedNote(noteId, (note) => {
-        const childList = getNestedList(note);
-        if (!childList) {
+        if (!noteHasChildren(note)) {
           throw new IneligibleOperationError('Only a note with children has a child list.');
         }
-        childList.setListType(listType);
+        $setChildListType(note, listType);
       }),
+      getChildListTypeChanges: () => requireAddressedNote(noteId, $childListTypeChanges),
       zoom: () => {
         if (readAddressedNote(noteId, (note) => note !== null)) {
           editor.dispatchCommand(ZOOM_TO_NOTE_COMMAND, { noteId });

@@ -8,7 +8,7 @@ import { renderOutline } from './outline';
 
 const url = (noteId: string) => `https://remdo.example/n/doc_${noteId}`;
 
-it('renders list types, checked state, bodies, and note links as nested Markdown', meta({ legacyFixture: 'tree-list-types' }), async ({ remdo }) => {
+it('renders list types, checked state, bodies, and note links as nested Markdown', meta({ fixture: 'tree-list-types' }), async ({ remdo }) => {
   await remdo.mutate(() => {
     $addNoteBody($getNoteByText('note3')).append($createTextNode('- details'));
   });
@@ -26,7 +26,7 @@ it('renders list types, checked state, bodies, and note links as nested Markdown
   ].join('\n'));
 });
 
-it('renders a note read on its own with the marker of its containing list', meta({ legacyFixture: 'tree-list-types' }), async ({ remdo }) => {
+it('renders a note read on its own with the marker of its containing list', meta({ fixture: 'tree-list-types' }), async ({ remdo }) => {
   const read = (noteId: string) => renderOutline([remdo.openDocument.noteRef(noteId)], url);
 
   expect(read('note2')).toBe('1. [note2](https://remdo.example/n/doc_note2)');
@@ -36,7 +36,7 @@ it('renders a note read on its own with the marker of its containing list', meta
   expect(() => read('missing')).toThrow(NoteUnavailableError);
 });
 
-it('renders top-level notes with the marker of the content collection list', meta({ legacyFixture: 'tree-ordered-root' }), ({ remdo }) => {
+it('renders top-level notes with the marker of the content collection list', meta({ fixture: 'tree-ordered-root' }), ({ remdo }) => {
   expect(renderOutline(remdo.openDocument.root.content.getChildren(), url)).toBe([
     '1. [note1](https://remdo.example/n/doc_note1)',
     '1. [note2](https://remdo.example/n/doc_note2)',

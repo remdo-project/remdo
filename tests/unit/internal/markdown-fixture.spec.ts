@@ -37,50 +37,46 @@ describe('building fixture state from a test document', () => {
         children: [{
           type: 'list',
           children: [
-            { type: 'listitem', noteId: 'note1', value: 1, children: [{ type: 'text', text: 'note1' }] },
+            { type: 'listitem', noteId: 'note1', value: 1, marker: 'bullet', children: [{ type: 'text', text: 'note1' }] },
             {
               type: 'listitem',
               value: 2,
               children: [{
                 type: 'list',
-                listType: 'number',
-                tag: 'ol',
                 children: [
-                  { type: 'listitem', noteId: 'note2', value: 1, indent: 1, children: [{ type: 'text', text: 'note2' }] },
-                  { type: 'listitem', noteId: 'note3', value: 2, indent: 1, children: [{ type: 'text', text: 'note3' }] },
+                  { type: 'listitem', noteId: 'note2', value: 1, indent: 1, marker: 'number', children: [{ type: 'text', text: 'note2' }] },
+                  { type: 'listitem', noteId: 'note3', value: 2, indent: 1, marker: 'number', children: [{ type: 'text', text: 'note3' }] },
                   {
                     type: 'listitem',
                     value: 3,
                     indent: 1,
                     children: [{
                       type: 'list',
-                      listType: 'check',
                       children: [
-                        { type: 'listitem', noteId: 'done', value: 1, indent: 2, checked: true, checkState: true, children: [{ type: 'text', text: 'done' }] },
+                        { type: 'listitem', noteId: 'done', value: 1, indent: 2, marker: 'bullet', checkbox: true, checkState: true, children: [{ type: 'text', text: 'done' }] },
                         {
                           type: 'listitem',
                           value: 2,
                           indent: 2,
-                          checked: false,
                           children: [{
                             type: 'list',
-                            children: [{ type: 'listitem', noteId: 'kid', value: 1, indent: 3, children: [{ type: 'text', text: 'kid' }] }],
+                            children: [{ type: 'listitem', noteId: 'kid', value: 1, indent: 3, marker: 'bullet', children: [{ type: 'text', text: 'kid' }] }],
                           }],
                         },
-                        { type: 'listitem', noteId: 'open', value: 2, indent: 2, checked: false, children: [{ type: 'text', text: 'open' }] },
+                        { type: 'listitem', noteId: 'open', value: 2, indent: 2, marker: 'bullet', checkbox: true, children: [{ type: 'text', text: 'open' }] },
                       ],
                     }],
                   },
                 ],
               }],
             },
-            { type: 'listitem', noteId: 'empty', value: 2, folded: true, children: [] },
+            { type: 'listitem', noteId: 'empty', value: 2, marker: 'bullet', folded: true, children: [] },
             {
               type: 'listitem',
               value: 3,
               children: [{
                 type: 'list',
-                children: [{ type: 'listitem', noteId: 'child', value: 1, indent: 1, children: [{ type: 'text', text: 'child' }] }],
+                children: [{ type: 'listitem', noteId: 'child', value: 1, indent: 1, marker: 'bullet', children: [{ type: 'text', text: 'child' }] }],
               }],
             },
           ],
@@ -133,7 +129,7 @@ describe('building fixture state from a test document', () => {
     ]);
   });
 
-  it('builds bodies, and checked notes outside check lists', () => {
+  it('builds bodies, and each note\'s own marker and checkbox', () => {
     expect(firstList(`
       - [x] done
           > **body**
@@ -141,7 +137,7 @@ describe('building fixture state from a test document', () => {
           > last
       - open
     `)).toEqual([
-      { type: 'listitem', noteId: 'done', value: 1, checkState: true, children: [{ type: 'text', text: 'done' }] },
+      { type: 'listitem', noteId: 'done', value: 1, marker: 'bullet', checkbox: true, checkState: true, children: [{ type: 'text', text: 'done' }] },
       {
         type: 'note-body-wrapper',
         children: [{
@@ -154,10 +150,10 @@ describe('building fixture state from a test document', () => {
           ],
         }],
       },
-      { type: 'listitem', noteId: 'open', value: 3, children: [{ type: 'text', text: 'open' }] },
+      { type: 'listitem', noteId: 'open', value: 3, marker: 'bullet', children: [{ type: 'text', text: 'open' }] },
     ]);
     expect(firstList('1. [x] step')).toEqual([
-      { type: 'listitem', noteId: 'step', value: 1, checkState: true, children: [{ type: 'text', text: 'step' }] },
+      { type: 'listitem', noteId: 'step', value: 1, marker: 'number', checkbox: true, checkState: true, children: [{ type: 'text', text: 'step' }] },
     ]);
   });
 

@@ -1,9 +1,9 @@
 import { $isListNode, ListItemNode } from '@lexical/list';
+import { $getNoteChecked } from '#client/editor/outline/note-state';
 import type { LexicalEditor } from 'lexical';
 import { $getNodeByKey } from 'lexical';
 import type { NoteCheckedDisplay } from './checked-subtree';
 import { NoteCheckedDisplayCache } from './checked-subtree';
-import { $getNoteChecked } from './checked-state';
 import { getPreviousContentSibling, isChildrenWrapper, isContentItem } from '#client/editor/outline/list-structure';
 import { getWrapperForContent } from '#client/editor/outline/selection/tree';
 
@@ -61,8 +61,7 @@ const $syncNoteCheckedDataset = (
       delete wrapperElement.dataset.noteUnderChecked;
     }
   }
-  // Lexical writes a binary aria-checked from the item's own checked flag while
-  // reconciling a check-type list; a mixed subtree needs the third ARIA value.
+  // A note's subtree changes its checkbox's ARIA state without the note itself changing.
   if (element.getAttribute('role') === 'checkbox') {
     element.setAttribute('aria-checked', ARIA_CHECKED_BY_DISPLAY[display]);
   }

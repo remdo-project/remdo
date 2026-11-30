@@ -343,58 +343,47 @@ test.describe('Note menu', () => {
     await expect(input).toHaveClass(/editor-input--structural/);
   });
 
-  test('shows list type actions for notes with children', async ({ page, editor }) => {
+  test('shows the list types that would change a note\'s children', async ({ page, editor }) => {
     await editor.load('tree-list-types');
+    const expectActions = async (note: string, current: 'list-number' | 'list-check' | 'list-bullet') => {
+      const menu = await openNoteMenu(page, note);
+      await menu.expectOpen();
+      await expect(menu.item('toggle-checked')).toHaveCount(1);
+      for (const id of ['list-number', 'list-check', 'list-bullet'] as const) {
+        await expect(menu.item(id)).toHaveCount(id === current ? 0 : 1);
+      }
+      await page.keyboard.press('Escape');
+    };
 
-    const menu = await openNoteMenu(page, 'note1');
-    await menu.expectOpen();
-    await expect(menu.item('toggle-checked')).toHaveCount(1);
-    await expect(menu.item('list-number')).toHaveCount(0);
-    await expect(menu.item('list-check')).toHaveCount(1);
-    await expect(menu.item('list-bullet')).toHaveCount(1);
-
-    const checkMenu = await openNoteMenu(page, 'note3');
-    await checkMenu.expectOpen();
-    await expect(checkMenu.item('toggle-checked')).toHaveCount(1);
-    await expect(checkMenu.item('list-number')).toHaveCount(1);
-    await expect(checkMenu.item('list-check')).toHaveCount(0);
-    await expect(checkMenu.item('list-bullet')).toHaveCount(1);
-
-    const bulletMenu = await openNoteMenu(page, 'note5');
-    await bulletMenu.expectOpen();
-    await expect(bulletMenu.item('toggle-checked')).toHaveCount(1);
-    await expect(bulletMenu.item('list-number')).toHaveCount(1);
-    await expect(bulletMenu.item('list-check')).toHaveCount(1);
-    await expect(bulletMenu.item('list-bullet')).toHaveCount(0);
+    await expectActions('note1', 'list-number');
+    await expectActions('note3', 'list-check');
+    await expectActions('note5', 'list-bullet');
   });
 
-  test('switches child list types and updates visuals', async ({ page, editor }) => {
+  test('sets children\'s list type and updates visuals', async ({ page, editor }) => {
     await editor.load('tree-list-types');
-
-    const menu = await openNoteMenu(page, 'note3');
-    await menu.item('list-number').click();
-    await menu.expectClosed();
-    await expect(menu.item('list-number')).toHaveCount(0);
-
     const childItem = editorLocator(page)
       .locator('li.list-item:not(.list-nested-item)')
-      .filter({ hasText: 'note4' })
+      .filter({ hasText: 'note6' })
       .first();
     await expect(childItem).toHaveCount(1);
-    await expect(childItem.locator('xpath=ancestor::ol[1]')).toHaveClass(/list-ol/);
 
-    const menuAfter = await openNoteMenu(page, 'note3');
-    await menuAfter.item('list-check').click();
-    await menuAfter.expectClosed();
+    const menu = await openNoteMenu(page, 'note5');
+    await menu.item('list-number').click();
+    await menu.expectClosed();
+    await expect(childItem).toHaveAttribute('data-marker', 'number');
 
-    await expect(childItem).toHaveClass(/list-item-unchecked/);
+    const checkMenu = await openNoteMenu(page, 'note5');
+    await checkMenu.item('list-check').click();
+    await checkMenu.expectClosed();
     await expect(childItem).toHaveAttribute('role', 'checkbox');
+    await expect(childItem).toHaveAttribute('aria-checked', 'false');
+    await expect(childItem).toHaveAttribute('data-marker', 'bullet');
 
-    await childItem.focus();
-    await expect(childItem).toBeFocused();
-    await page.keyboard.press('Space');
-    await expect(childItem).toHaveAttribute('aria-checked', 'true');
-    await expect(childItem).toHaveClass(/list-item-checked/);
+    const bulletMenu = await openNoteMenu(page, 'note5');
+    await bulletMenu.item('list-bullet').click();
+    await bulletMenu.expectClosed();
+    await expect(childItem).not.toHaveAttribute('role', 'checkbox');
   });
 
   test('hides fold action for leaf notes', async ({ page, editor }) => {

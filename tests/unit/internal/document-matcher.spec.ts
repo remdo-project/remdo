@@ -1,10 +1,7 @@
-import type { ListNode } from '@lexical/list';
-import { $getRoot, $setState } from 'lexical';
 import { describe, expect, it } from 'vitest';
+import type { TextNode } from 'lexical';
 import { $getNoteByText, meta, placeCaretAtNote, placeCaretAtNoteTextNode, selectNoteRange, selectStructuralNotes } from '#tests';
-import { $setNoteCheckedRaw } from '#client/editor/features/list-types/checked-state';
 import { formatDateNodeLabel } from '#client/editor/features/date/date-label';
-import { markerState } from '#client/editor/features/list-types/note-marker';
 
 const document = `
   - plain
@@ -41,20 +38,12 @@ describe('toMatchDocument', () => {
     });
   }
 
-  it('refuses a list type, which a new-format document never stores', meta({ document: '- a\n- b' }), async ({ remdo }) => {
+  it('refuses text struck through by hand, which its tree reads as a checked note', meta({ document: '- a' }), async ({ remdo }) => {
     await remdo.mutate(() => {
-      ($getRoot().getFirstChild() as ListNode).setListType('check');
-      $setState($getNoteByText('a'), markerState, undefined);
-      $setState($getNoteByText('b'), markerState, undefined);
+      ($getNoteByText('a').getFirstChildOrThrow() as TextNode).toggleFormat('strikethrough');
     });
 
-    expect(() => expect(remdo).toMatchDocument('- [ ] a\n- [ ] b')).toThrow(/stored state isn't what applying its own tree gives/u);
-  });
-
-  it('refuses a checked note whose checkbox only its checked state implies', meta({ document: '- a' }), async ({ remdo }) => {
-    await remdo.mutate(() => $setNoteCheckedRaw($getNoteByText('a'), true));
-
-    expect(() => expect(remdo).toMatchDocument('- a')).toThrow(/stored state isn't what applying its own tree gives/u);
+    expect(() => expect(remdo).toMatchDocument('- ~~a~~')).toThrow(/stored state isn't what applying its own tree gives/u);
   });
   it('matches edge whitespace after a name', meta({ document: '- Status:: &#32;x\n- Empty:: &#32;' }), async ({ remdo }) => {
     expect(remdo).toMatchDocument('- Status:: &#32;x\n- Empty:: &#32;');

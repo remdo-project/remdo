@@ -122,8 +122,7 @@ test.describe('note body list markers (docs/specs/outliner/body.md)', () => {
     await editor.load('editor-showcase');
 
     const wrapper = bodyWrapperForText(page, 'Done task body');
-    await expect(wrapper).not.toHaveClass(/list-item-checked/);
-    await expect(wrapper).not.toHaveClass(/list-item-unchecked/);
+    await expect(wrapper).not.toHaveAttribute('role', 'checkbox');
     await expect(wrapper).not.toHaveClass(/\blist-item\b/);
   });
 

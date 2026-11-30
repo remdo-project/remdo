@@ -1,4 +1,5 @@
 import { $getNoteById, $getNoteByText, createMountedLexicalEditor, getNoteKey, meta, placeCaretAtNote, selectNoteRange, typeText } from '#tests';
+import { $getNoteChecked } from '#client/editor/outline/note-state';
 import { waitFor } from '@testing-library/react';
 import { $createListItemNode, $createListNode } from '@lexical/list';
 import {
@@ -15,7 +16,6 @@ import type { LexicalEditor } from 'lexical';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { IneligibleOperationError, NoteUnavailableError } from '#note-sdk';
 import { editorConfig } from '#client/editor/runtime/config';
-import { $getNoteChecked } from '#client/editor/features/list-types/checked-state';
 import { $addNoteBody } from '#client/editor/features/note-body/note-body-ops';
 import {
   DELETE_SELECTED_NOTES_COMMAND,
@@ -242,11 +242,11 @@ describe('lexical open document', () => {
     await waitFor(() => expect(runtime.openDocument.noteRef('note2').getFolded()).toBe(true));
   });
 
-  it('reads the document root list type', meta({ legacyFixture: 'tree-ordered-root' }), ({ remdo }) => {
+  it('reads the document root list type', meta({ fixture: 'tree-ordered-root' }), ({ remdo }) => {
     expect(remdo.openDocument.root.content.getChildListType()).toBe('number');
   });
 
-  it('reads parent references through body wrappers and returns the root for top-level notes', meta({ legacyFixture: 'tree-list-types' }), async ({ remdo }) => {
+  it('reads parent references through body wrappers and returns the root for top-level notes', meta({ fixture: 'tree-list-types' }), async ({ remdo }) => {
     await remdo.mutate(() => {
       $addNoteBody($getNoteByText('note1')).append($createTextNode('Parent details'));
     });
@@ -259,7 +259,7 @@ describe('lexical open document', () => {
     expect(openDocument.noteRef('missing').getParent).toThrow(NoteUnavailableError);
   });
 
-  it('observes a change of parent while a retained parent reference keeps its identity', meta({ legacyFixture: 'tree-list-types' }), async ({ remdo }) => {
+  it('observes a change of parent while a retained parent reference keeps its identity', meta({ fixture: 'tree-list-types' }), async ({ remdo }) => {
     const { openDocument } = remdo;
     const note = openDocument.noteRef('note2');
     const previousParent = note.getParent();
@@ -352,10 +352,10 @@ describe('lexical open document', () => {
     const replacement = remdo.editor.parseEditorState(JSON.stringify(serialized));
     remdo.editor.setEditorState(replacement);
     await note.toggleFold();
-    await note.toggleChecked();
     await note.setChildListType('number');
-    expect(note.getChecked()).toBe(true);
     expect(note.getChildListType()).toBe('number');
+    await note.toggleChecked();
+    expect(note.getChecked()).toBe(true);
 
     expect(note.getFolded()).toBe(true);
     expect(remdo.editor.read(() => $isNoteFolded($getNoteByText('note2')))).toBe(true);
@@ -648,10 +648,11 @@ describe('lexical open document', () => {
     onTestFinished(parent.subscribe(listener));
     await openDocument.noteRef('note3').toggleChecked();
     await placeCaretAtNote(remdo, 'note6');
+    const deeper = openDocument.noteRef('note2').getChildListType();
 
     await parent.setChildListType('number');
     expect(parent.getChildListType()).toBe('number');
-    expect(openDocument.noteRef('note2').getChildListType()).toBe('bullet');
+    expect(openDocument.noteRef('note2').getChildListType()).toBe(deeper);
     expect(openDocument.noteRef('note6').getChildListType()).toBe('bullet');
     expect(openDocument.noteRef('note3').getChecked()).toBe(true);
     expect(remdo).toMatchSelection({ state: 'caret', note: 'note6' });

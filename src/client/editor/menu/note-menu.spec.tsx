@@ -2,7 +2,9 @@ import { $getNoteByText, getNoteElement, getNoteKey, meta, placeCaretAtNote } fr
 import { fireEvent, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { $setState } from 'lexical';
 import { OPEN_NOTE_MENU_COMMAND } from '#client/editor/foundation/commands';
+import { markerState } from '#client/editor/outline/note-state';
 import { handleNoteMenuShortcut } from '#client/editor/menu/note-menu-shortcuts';
 
 const createShortcutEvent = (key: string) => ({
@@ -25,7 +27,7 @@ describe('quick action menu (docs/specs/outliner/menu.md)', () => {
     });
   });
 
-  it('shows note, children, and view sections', meta({ legacyFixture: 'tree-list-types' }), async ({ remdo }) => {
+  it('shows note, children, and view sections', meta({ fixture: 'tree-list-types' }), async ({ remdo }) => {
     const noteKey = getNoteKey(remdo, 'note1');
     await remdo.dispatchCommand(OPEN_NOTE_MENU_COMMAND, { noteItemKey: noteKey });
 
@@ -43,6 +45,16 @@ describe('quick action menu (docs/specs/outliner/menu.md)', () => {
     expect(document.querySelector('[data-note-menu-item="view-fold-to-level"]')).not.toBeNull();
   });
 
+  it('shows no list types for children that are all headings', meta({ document: '- p\n    - h' }), async ({ remdo }) => {
+    await remdo.mutate(() => {
+      $setState($getNoteByText('h'), markerState, 'heading:2');
+    });
+    await remdo.dispatchCommand(OPEN_NOTE_MENU_COMMAND, { noteItemKey: getNoteKey(remdo, 'p') });
+
+    await waitFor(() => expect(document.querySelector('[data-note-menu]')).not.toBeNull());
+    expect(document.querySelector('[data-note-menu-section="children"]')).toBeNull();
+  });
+
   it('refreshes the open menu when the addressed note changes', meta({ fixture: 'tree-list-types' }), async ({ remdo }) => {
     await remdo.dispatchCommand(OPEN_NOTE_MENU_COMMAND, { noteItemKey: getNoteKey(remdo, 'note1') });
     await waitFor(() => expect(document.querySelector('[data-note-menu-note-id="note1"]')).not.toBeNull());
@@ -52,7 +64,7 @@ describe('quick action menu (docs/specs/outliner/menu.md)', () => {
 
     await waitFor(() => {
       expect(document.querySelector('[data-note-menu-item="list-check"]')).toBeNull();
-      expect(document.querySelector('[data-note-menu-item="list-number"]')).not.toBeNull();
+      expect(document.querySelector('[data-note-menu-item="list-bullet"]')).not.toBeNull();
       expect(document.querySelector('[data-note-menu-item="fold"]')?.textContent).toBe('Unfold');
     });
   });
@@ -100,7 +112,7 @@ describe('quick action menu (docs/specs/outliner/menu.md)', () => {
     const noteKey = getNoteKey(remdo, 'note1');
     await remdo.dispatchCommand(OPEN_NOTE_MENU_COMMAND, { noteItemKey: noteKey });
     await waitFor(() => {
-      expect(document.querySelector('[data-note-menu]')).not.toBeNull();
+      expect(document.querySelector('[data-note-menu]')?.contains(document.activeElement)).toBe(true);
     });
 
     const editorRoot = remdo.editor.getRootElement();

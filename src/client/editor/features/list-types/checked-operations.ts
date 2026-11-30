@@ -1,22 +1,12 @@
 import type { ListItemNode } from '@lexical/list';
 import { getSubtreeItems } from '#client/editor/outline/selection/tree';
-import { $setNoteCheckedRaw } from './checked-state';
-import { $isInCheckList } from './note-marker';
+import { $setNoteCheckedRaw } from '#client/editor/outline/note-state';
 import { $isNoteSubtreeChecked } from './checked-subtree';
-
-const $setNoteCheckedForSingleNode = (node: ListItemNode, checked: boolean) => {
-  $setNoteCheckedRaw(node, checked);
-  if ($isInCheckList(node)) {
-    node.setChecked(checked);
-  }
-};
 
 // User-facing checklist actions always apply to a subtree so descendants match
 // the toggled root.
 export const $setNoteCheckedRecursively = (node: ListItemNode, checked: boolean) => {
-  for (const item of getSubtreeItems(node)) {
-    $setNoteCheckedForSingleNode(item, checked);
-  }
+  for (const item of getSubtreeItems(node)) $setNoteCheckedRaw(item, checked);
 };
 
 // Toggling is one decision over the whole target set: it unchecks only when

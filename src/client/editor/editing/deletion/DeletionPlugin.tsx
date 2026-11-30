@@ -1,5 +1,6 @@
 //TODO review, refactor, simplify, extract common helpers
 import type { ListItemNode, ListNode } from '@lexical/list';
+import { $placeNotes } from '#client/editor/outline/placement';
 import { $isListItemNode, $isListNode } from '@lexical/list';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import {
@@ -202,22 +203,20 @@ function $moveChildrenToTarget(
   current: ListItemNode,
   target: ListItemNode,
   mode: 'append' | 'replace'
-): boolean {
+): ListItemNode[] {
   const children = getChildContentItems(current);
   if (children.length === 0) {
-    return false;
+    return [];
   }
 
   const nodesToMove = flattenNoteNodes(children);
   if (mode === 'replace') {
     insertBefore(current, nodesToMove);
-    return true;
+  } else {
+    $autoExpandIfFolded(target);
+    $getOrCreateChildList(target).append(...nodesToMove);
   }
-
-  $autoExpandIfFolded(target);
-  const targetList = $getOrCreateChildList(target);
-  targetList.append(...nodesToMove);
-  return true;
+  return children;
 }
 
 function getNextNoteInDocumentOrder(item: ListItemNode): ListItemNode | null {
@@ -379,15 +378,14 @@ export function DeletionPlugin() {
       const textNode = $setItemText(target, merged);
       textNode.select(joinOffset, joinOffset);
 
-      if (currentHasChildren) {
-        $moveChildrenToTarget(current, target, targetIsParent ? 'replace' : 'append');
-        if (shouldInheritFoldedState) {
-          $setNoteFolded(target, inheritedFoldedState);
-        }
+      const movedChildren = $moveChildrenToTarget(current, target, targetIsParent ? 'replace' : 'append');
+      if (shouldInheritFoldedState) {
+        $setNoteFolded(target, inheritedFoldedState);
       }
 
       $carryBodyToSurvivor(current, target, 'after');
       removeNoteSubtree(current);
+      $placeNotes(movedChildren);
       if ($isRangeSelection(selection)) {
         selection.dirty = true;
       }
