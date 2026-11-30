@@ -2,9 +2,9 @@ import type { ListItemNode, ListNode } from '@lexical/list';
 import { $setNoteCheckedRaw } from '#client/editor/outline/note-state';
 import { $createListItemNode, $createListNode } from '@lexical/list';
 import { $createTextNode, $setState } from 'lexical';
-import type { NewNote, NoteId } from '#note-sdk';
+import type { NewNote, NoteId, NoteListType } from '#note-sdk';
 import { createUniqueNoteId } from '#domain/notes/ids';
-import { $placeNotes, $setChildListType } from '#client/editor/outline/placement';
+import { $placeNotes, $setListType } from '#client/editor/outline/placement';
 import { removeNoteSubtree } from '#client/editor/outline/selection/tree';
 import { noteIdState } from '#client/editor/runtime/note-ids/note-id-state';
 
@@ -15,7 +15,12 @@ export function hasLineBreak(notes: readonly NewNote[]): boolean {
 // Assigns IDs here rather than relying on the browser's note-ID transform, which
 // headless editors do not register. A replaced note goes once the first note lands, so the list never
 // empties and placement never reads it as a sibling.
-export function $appendNewNotes(list: ListNode, notes: readonly NewNote[], replacing: ListItemNode | null = null): NoteId[] {
+export function $appendNewNotes(
+  list: ListNode,
+  notes: readonly NewNote[],
+  replacing: ListItemNode | null = null,
+  listType: NoteListType | null = null,
+): NoteId[] {
   const appended = notes.map((note, index) => {
     const noteId = createUniqueNoteId();
     const item = $createListItemNode();
@@ -29,10 +34,10 @@ export function $appendNewNotes(list: ListNode, notes: readonly NewNote[], repla
     return { note, noteId, item, childList };
   });
   $placeNotes(appended.map(({ item }) => item));
-  for (const { note, item, childList } of appended) {
-    if (!childList) continue;
-    $appendNewNotes(childList, note.children!);
-    if (note.childListType) $setChildListType(item, note.childListType);
+  // A stated type applies before the children's own children land, which place by it.
+  if (listType) $setListType(list, listType);
+  for (const { note, childList } of appended) {
+    if (childList) $appendNewNotes(childList, note.children!, null, note.childListType ?? null);
   }
   return appended.map(({ noteId }) => noteId);
 }

@@ -120,6 +120,12 @@ describe('list types per note', () => {
     expect(remdo).toMatchDocument('- [ ] a\n- [ ] p\n    - x\n    - y');
   });
 
+  it('places appended grandchildren by the list type stated for their parents', meta({ document: '- [ ] a' }), async ({ remdo }) => {
+    await remdo.openDocument.root.content.appendChildren([{ text: 'p', childListType: 'number', children: [{ text: 'x', children: [{ text: 'z' }] }] }]);
+
+    expect(remdo).toMatchDocument('- [ ] a\n- [ ] p\n    1. x\n        1. z');
+  });
+
   for (const document of ['- a\n- [ ] b\n- c', '- a\n- b\n- [ ] c']) {
     it(`places notes indented together by the notes around them: ${JSON.stringify(document)}`, meta({ document }), async ({ remdo }) => {
       await selectNoteRange(remdo, 'b', 'c');
@@ -145,6 +151,13 @@ describe('list types per note', () => {
     );
 
     expect(remdo).toMatchDocument('- n\n- p\n    - [x] done\n    - [ ] open\n- q\n    1. one');
+  });
+
+  it('boxes only the pasted HTML list items that had a checkbox', meta({ document: '- n' }), async ({ remdo }) => {
+    await placeCaretAtNote(remdo, 'n', Number.POSITIVE_INFINITY);
+    await pasteText(remdo, 'p\na\nb', '<ul><li>p<ul><li>a</li><li role="checkbox" aria-checked="false">b</li></ul></li></ul>');
+
+    expect(remdo).toMatchDocument('- n\n- p\n    - a\n    - [ ] b');
   });
 
   it('keeps the checked state of a pasted HTML checklist nested at its start', meta({ document: '- n' }), async ({ remdo }) => {

@@ -70,10 +70,11 @@ export function $adoptListTypes(nodes: readonly LexicalNode[]): void {
       const type = node.getListType();
       for (const item of getContentSiblings(node)) {
         if ($getState(item, markerState) === undefined) $setNoteMarker(item, type === 'number' ? 'number' : 'bullet');
-        if (type === 'check') {
+        // Lexical reads a list with any checkbox item as a check list, flagging only the items that had one.
+        const imported = item.getLatest().__checked;
+        if (type === 'check' && imported !== undefined) {
           $setNoteCheckbox(item, true);
-          // eslint-disable-next-line no-restricted-syntax -- an imported check list's own flag, read once into the note's state.
-          if (item.getChecked() === true) $setNoteCheckedRaw(item, true);
+          if (imported) $setNoteCheckedRaw(item, true);
         }
       }
       if (type !== 'bullet') node.setListType('bullet');
@@ -106,7 +107,11 @@ export function $childListTypeChanges(note: ListItemNode): NoteListType[] {
  * checkbox; bullets and numbers take their marker without one. Checked state stays.
  */
 export function $setChildListType(note: ListItemNode, type: NoteListType): void {
-  for (const child of $countedNotes(getNestedList(note))) {
+  $setListType(getNestedList(note), type);
+}
+
+export function $setListType(list: ListNode | null, type: NoteListType): void {
+  for (const child of $countedNotes(list)) {
     const numbered = type === 'number';
     // A number keeps its start when its list becomes numbered.
     if ($isNumbered(child) !== numbered) $setNoteMarker(child, numbered ? 'number' : 'bullet');
