@@ -1,4 +1,4 @@
-import { $getNoteByText, getNoteElement, meta, placeCaretAtNote, typeText } from '#tests';
+import { $getNoteByText, copySelectionClipboardData, getNoteElement, meta, pasteText, placeCaretAtNote, selectStructuralNotes, typeText } from '#tests';
 import { markerState } from '#client/editor/outline/note-state';
 import { $setState } from 'lexical';
 import { expect, it } from 'vitest';
@@ -65,4 +65,13 @@ it('copies each note\'s own checkbox into HTML', meta({ document: '- ~~a~~\n- b\
   expect(exported('a')).toEqual([null, null]);
   expect(exported('c')).toEqual(['checkbox', 'false']);
   expect(exported('d')).toEqual(['checkbox', 'true']);
+});
+
+it('copies a list that reads as numbered into HTML as a numbered list', meta({ document: '- p\n    1. a\n    2. b\n- q' }), async ({ remdo }) => {
+  await selectStructuralNotes(remdo, 'p', 'b');
+  const copied = await copySelectionClipboardData(remdo);
+  await placeCaretAtNote(remdo, 'q', Number.POSITIVE_INFINITY);
+  await pasteText(remdo, copied.getData('text/plain'), copied.getData('text/html'));
+
+  expect(remdo.openDocument.root.content.getChildren().map((note) => note.getChildListType())).toEqual(['number', null, 'number']);
 });
