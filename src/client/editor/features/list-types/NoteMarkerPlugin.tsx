@@ -5,6 +5,8 @@ import { useEffect } from 'react';
 
 import { $getListItemByKey, getContentSiblings } from '#client/editor/outline/list-structure';
 import { noteMarkerAttributes } from '#client/editor/outline/note-marker-attributes';
+import { $ariaChecked } from './checked-display';
+import { NoteCheckedDisplayCache } from './checked-subtree';
 import { $checkboxAttributes, $noteMarkerViews, setAttributes } from './note-marker';
 
 /** Numbers notes and shows checkboxes, which depend on their siblings; each note's other marker
@@ -24,6 +26,7 @@ export function NoteMarkerPlugin() {
         }
         for (const list of lists.values()) {
           const notes = getContentSiblings(list);
+          const displays = new NoteCheckedDisplayCache();
           $noteMarkerViews(notes).forEach((view, index) => {
             const element = editor.getElementByKey(notes[index]!.getKey());
             if (element instanceof HTMLElement) {
@@ -31,7 +34,7 @@ export function NoteMarkerPlugin() {
               setAttributes(element, {
                 'data-number': number,
                 'data-checkbox': checkbox,
-                ...$checkboxAttributes(notes[index]!, view.checkbox, '-1'),
+                ...$checkboxAttributes(view.checkbox, $ariaChecked(notes[index]!, displays), '-1'),
               });
             }
           });

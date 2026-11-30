@@ -45,10 +45,9 @@ A heading or body keeps its own kind wherever it lands, within what the
 ## Type conversion
 
 Setting a note's children to a list type acts on its children other than
-headings; deeper notes keep theirs, and every note keeps its checked state.
+headings; deeper notes keep theirs.
 
-- **Check list:** each becomes a bullet with a checkbox, checked when the note
-  is.
+- **Check list:** each becomes a bullet with a checkbox.
 - **Numbered or bulleted list:** each takes that marker, and its open checkbox
   goes; a number keeps its start.
 
@@ -57,9 +56,9 @@ Setting a list type that would change no child is a no-op.
 ## Checked state
 
 A note is checked or unchecked, whatever its list type. Checking a note gives it
-a checked checkbox, and unchecking it leaves an open one in a check list and
-none elsewhere. Checked state survives conversion, reload, and collaboration.
-Bodies have no checked state.
+a checked checkbox, and unchecking it leaves an open one only in a check list.
+Checked state survives conversion, reload, and collaboration. Bodies have no
+checked state.
 
 Setting a note's checked state is recursive: the note and all of its
 descendants take the same state.

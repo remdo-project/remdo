@@ -28,8 +28,8 @@ const ARIA_CHECKED_BY_DISPLAY: Record<NoteCheckedDisplay, string> = {
 };
 
 /** A shown checkbox's ARIA state, mixed for a checked note whose subtree holds unfinished work. */
-export function $ariaChecked(note: ListItemNode): string {
-  return ARIA_CHECKED_BY_DISPLAY[new NoteCheckedDisplayCache().get(note)];
+export function $ariaChecked(note: ListItemNode, displays = new NoteCheckedDisplayCache()): string {
+  return ARIA_CHECKED_BY_DISPLAY[displays.get(note)];
 }
 
 const $syncNoteCheckedDataset = (
@@ -66,7 +66,7 @@ const $syncNoteCheckedDataset = (
       delete wrapperElement.dataset.noteUnderChecked;
     }
   }
-  // The marker patch writes a binary aria-checked from the note's own state; a mixed subtree needs the third ARIA value.
+  // A note's subtree changes its checkbox's ARIA state without the note's list changing.
   if (element.getAttribute('role') === 'checkbox') {
     element.setAttribute('aria-checked', ARIA_CHECKED_BY_DISPLAY[display]);
   }

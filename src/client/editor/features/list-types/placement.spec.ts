@@ -1,15 +1,6 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { PASTE_COMMAND } from 'lexical';
-import { buildClipboardPayload, createDataTransfer, meta, pastePayload, placeCaretAtNote, pressKey, selectEntireNote, selectNoteRange, selectStructuralNotes, typeText } from '#tests';
-import type { RemdoTestApi } from '#client/editor/dev';
+import { buildClipboardPayload, meta, pastePayload, pasteText, placeCaretAtNote, pressKey, selectEntireNote, selectNoteRange, selectStructuralNotes, typeText } from '#tests';
 import { REORDER_NOTES_UP_COMMAND } from '#client/editor/foundation/commands';
-
-async function paste(remdo: RemdoTestApi, plain: string, html?: string) {
-  const data = createDataTransfer();
-  if (html) data.setData('text/html', html);
-  data.setData('text/plain', plain);
-  await remdo.dispatchCommand(PASTE_COMMAND, new ClipboardEvent('paste', { clipboardData: data }));
-}
 
 // docs/specs/outliner/list-types.md: Placement, Type conversion and Checked state.
 describe('list types per note', () => {
@@ -128,14 +119,14 @@ describe('list types per note', () => {
 
   it('places the notes a paste over a selection adds as first children', meta({ document: '- p\n    1. a\n    2. b' }), async ({ remdo }) => {
     await selectEntireNote(remdo, 'p');
-    await paste(remdo, 'x\ny');
+    await pasteText(remdo, 'x\ny');
 
     expect(remdo).toMatchDocument('- x\n    1. y\n    2. a\n    3. b');
   });
 
   it('keeps the checked states and numbers of pasted HTML lists', meta({ document: '- n' }), async ({ remdo }) => {
     await placeCaretAtNote(remdo, 'n', Number.POSITIVE_INFINITY);
-    await paste(
+    await pasteText(
       remdo,
       'p\ndone\nopen\nq\none',
       '<ul><li>p<ul><li role="checkbox" aria-checked="true">done</li><li role="checkbox" aria-checked="false">open</li></ul></li><li>q<ol><li>one</li></ol></li></ul>',

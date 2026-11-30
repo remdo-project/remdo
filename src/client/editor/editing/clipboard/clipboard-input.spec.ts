@@ -1,24 +1,16 @@
 import { $getNoteById, $getNoteByText,
-  copySelection, createDataTransfer, meta, pastePayload, placeCaretAtNote, pressKey,
+  copySelection, createDataTransfer, meta, pastePayload, pasteText, placeCaretAtNote, pressKey,
   readCaretNoteId, readOutline, selectEntireNote, selectStructuralNotes, typeText } from '#tests';
 import { describe, expect, it } from 'vitest';
 import { $getRoot, $getSelection, $isRangeSelection, $isTextNode, PASTE_COMMAND } from 'lexical';
-import type { RemdoTestApi } from '#client/editor/dev';
 import { getNoteBody } from '#client/editor/outline/selection/body-region';
 import { $isNoteLinkNode } from '#client/editor/features/links/note-link-node';
-
-async function pasteHtml(remdo: RemdoTestApi, html: string, plain: string) {
-  const data = createDataTransfer();
-  data.setData('text/html', html);
-  data.setData('text/plain', plain);
-  await remdo.dispatchCommand(PASTE_COMMAND, new ClipboardEvent('paste', { clipboardData: data }));
-}
 
 describe('rich clipboard input', () => {
   it('keeps owned note URL identity when HTML accompanies plain text', meta({ fixture: 'flat' }), async ({ remdo }) => {
     await placeCaretAtNote(remdo, 'note1', Number.POSITIVE_INFINITY);
     const url = new URL(`/n/${remdo.getCollabDocId()}_note2`, globalThis.location.href).toString();
-    await pasteHtml(remdo, `<a href="${url}">${url}</a>`, url);
+    await pasteText(remdo, url, `<a href="${url}">${url}</a>`);
     remdo.validate(() => {
       const link = $getNoteById('note1').getChildren().find($isNoteLinkNode)!;
       expect(link.getDocId()).toBe(remdo.getCollabDocId());
@@ -35,7 +27,7 @@ describe('rich clipboard input', () => {
   ] as const) {
     it(`joins ${name} inside a rich label and prefers HTML over plain text`, meta({ fixture: 'tree' }), async ({ remdo }) => {
       await placeCaretAtNote(remdo, 'note2', 2);
-      await pasteHtml(remdo, html, 'Alpha\nBeta');
+      await pasteText(remdo, 'Alpha\nBeta', html);
       expect(remdo).toMatchOutline(`
         - note1
         - noAlpha Betate2
@@ -48,7 +40,7 @@ describe('rich clipboard input', () => {
 
   it('keeps inline code formatting across a normalized label break', meta({ fixture: 'flat' }), async ({ remdo }) => {
     await selectEntireNote(remdo, 'note2');
-    await pasteHtml(remdo, '<p><code>Alpha<br>Beta</code></p>', 'Alpha\nBeta');
+    await pasteText(remdo, 'Alpha\nBeta', '<p><code>Alpha<br>Beta</code></p>');
     remdo.validate(() => {
       const note = $getNoteById('note2');
       expect(note.getTextContent()).toBe('Alpha Beta');
@@ -58,7 +50,7 @@ describe('rich clipboard input', () => {
 
   it('keeps bare text beside an HTML block when no plain-text flavor is supplied', meta({ fixture: 'flat' }), async ({ remdo }) => {
     await placeCaretAtNote(remdo, 'note2', 0);
-    await pasteHtml(remdo, 'Before<p>After<br></p>', '');
+    await pasteText(remdo, '', 'Before<p>After<br></p>');
     expect(remdo).toMatchOutline(`
       - note1
       - Before
@@ -70,9 +62,9 @@ describe('rich clipboard input', () => {
 
   it('retains mixed blocks, hierarchy, formatting and links through middle placement', meta({ fixture: 'tree' }), async ({ remdo }) => {
     await placeCaretAtNote(remdo, 'note2', 2);
-    await pasteHtml(remdo,
-      '<p>Before</p><ul><li><b>Alpha</b><br>Beta<ul><li>Child</li></ul></li></ul><p><a href="https://example.com">After</a></p>',
-      'Before\nAlpha\nBeta\nChild\nAfter');
+    await pasteText(remdo,
+      'Before\nAlpha\nBeta\nChild\nAfter',
+      '<p>Before</p><ul><li><b>Alpha</b><br>Beta<ul><li>Child</li></ul></li></ul><p><a href="https://example.com">After</a></p>');
     expect(remdo).toMatchOutline(`
       - note1
       - no
@@ -93,7 +85,7 @@ describe('rich clipboard input', () => {
 
   it('retains rich paragraphs when replacing an inline selection', meta({ fixture: 'tree' }), async ({ remdo }) => {
     await selectEntireNote(remdo, 'note2');
-    await pasteHtml(remdo, '<p><b>Alpha</b><br>Beta</p><p><a href="https://example.com">Gamma</a></p>', 'Alpha\nBeta\nGamma');
+    await pasteText(remdo, 'Alpha\nBeta\nGamma', '<p><b>Alpha</b><br>Beta</p><p><a href="https://example.com">Gamma</a></p>');
     expect(remdo).toMatchOutline(`
       - note1
       - Alpha Beta
@@ -110,9 +102,9 @@ describe('rich clipboard input', () => {
 
   it('retains source children and subsequent note subtrees over an inline selection', meta({ fixture: 'tree' }), async ({ remdo }) => {
     await selectEntireNote(remdo, 'note2');
-    await pasteHtml(remdo,
-      '<ul><li><p>Alpha</p><p>Beta</p><ul><li>Child</li></ul></li><li>Gamma<ul><li>Grandchild</li></ul></li></ul>',
-      'Alpha\nBeta\nChild\nGamma\nGrandchild');
+    await pasteText(remdo,
+      'Alpha\nBeta\nChild\nGamma\nGrandchild',
+      '<ul><li><p>Alpha</p><p>Beta</p><ul><li>Child</li></ul></li><li>Gamma<ul><li>Grandchild</li></ul></li></ul>');
     expect(remdo).toMatchOutline(`
       - note1
       - Alpha Beta
@@ -131,7 +123,7 @@ describe('rich clipboard input', () => {
 
   it('replaces a structural selection with rich blocks and their subtrees', meta({ fixture: 'tree' }), async ({ remdo }) => {
     await selectStructuralNotes(remdo, 'note2', 'note3');
-    await pasteHtml(remdo, '<p><b>Before</b></p><ul><li>Alpha<br>Beta<ul><li>Child</li></ul></li></ul>', 'Before\nAlpha\nBeta\nChild');
+    await pasteText(remdo, 'Before\nAlpha\nBeta\nChild', '<p><b>Before</b></p><ul><li>Alpha<br>Beta<ul><li>Child</li></ul></li></ul>');
     expect(remdo).toMatchOutline(`
       - note1
       - Before
@@ -146,7 +138,7 @@ describe('rich clipboard input', () => {
 
   it('keeps a child-only HTML list following a paragraph over an inline selection', meta({ fixture: 'tree' }), async ({ remdo }) => {
     await selectEntireNote(remdo, 'note2');
-    await pasteHtml(remdo, '<p>Before</p><ul><li><ul><li>Child</li></ul></li></ul>', 'Before\nChild');
+    await pasteText(remdo, 'Before\nChild', '<p>Before</p><ul><li><ul><li>Child</li></ul></li></ul>');
     expect(remdo).toMatchOutline(`
       - note1
       - Before
@@ -159,7 +151,7 @@ describe('rich clipboard input', () => {
   for (const tag of ['div', 'blockquote']) {
     it(`keeps text and a list inside an HTML ${tag} wrapper`, meta({ fixture: 'tree' }), async ({ remdo }) => {
       await selectEntireNote(remdo, 'note2');
-      await pasteHtml(remdo, `<${tag}>Before<ul><li>Child</li></ul>After</${tag}>`, 'Before\nChild\nAfter');
+      await pasteText(remdo, 'Before\nChild\nAfter', `<${tag}>Before<ul><li>Child</li></ul>After</${tag}>`);
       expect(remdo).toMatchOutline(`
         - note1
         - Before
@@ -175,9 +167,9 @@ describe('rich clipboard input', () => {
     it(`promotes leading child-only lists for ${destination} paste`, meta({ fixture: 'tree' }), async ({ remdo }) => {
       if (destination === 'inline') await selectEntireNote(remdo, 'note1');
       else await placeCaretAtNote(remdo, 'note1', 0);
-      await pasteHtml(remdo,
-        '<ul><li><ul><li><ul><li>Child<ul><li>Grandchild</li></ul></li></ul></li></ul></li><li>After</li></ul>',
-        'Child\nGrandchild\nAfter');
+      await pasteText(remdo,
+        'Child\nGrandchild\nAfter',
+        '<ul><li><ul><li><ul><li>Child<ul><li>Grandchild</li></ul></li></ul></li></ul></li><li>After</li></ul>');
       if (destination === 'inline') {
         expect(remdo).toMatchOutline(`
           - Child
@@ -203,7 +195,7 @@ describe('rich clipboard input', () => {
   it('preserves paragraph and hard breaks plus formatting in a body', meta({ fixture: 'flat' }), async ({ remdo }) => {
     await placeCaretAtNote(remdo, 'note2');
     await pressKey(remdo, { key: 'Enter', shift: true });
-    await pasteHtml(remdo, '<p><b>Alpha</b><br>Beta</p><p><a href="https://example.com">Gamma</a></p>', 'Alpha\nBeta\nGamma');
+    await pasteText(remdo, 'Alpha\nBeta\nGamma', '<p><b>Alpha</b><br>Beta</p><p><a href="https://example.com">Gamma</a></p>');
     expect(remdo).toMatchOutline(`
       - note1
       - note2
@@ -221,7 +213,7 @@ describe('rich clipboard input', () => {
   it('keeps every mixed HTML block when a body needs plain-text flattening', meta({ fixture: 'flat' }), async ({ remdo }) => {
     await placeCaretAtNote(remdo, 'note2');
     await pressKey(remdo, { key: 'Enter', shift: true });
-    await pasteHtml(remdo, '<p>Before</p><ul><li>Alpha<br>Beta</li></ul><p>After</p>', 'Before\nAlpha\nBeta\nAfter');
+    await pasteText(remdo, 'Before\nAlpha\nBeta\nAfter', '<p>Before</p><ul><li>Alpha<br>Beta</li></ul><p>After</p>');
     expect(remdo).toMatchOutline(`
       - note1
       - note2

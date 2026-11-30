@@ -2,7 +2,6 @@ import type { CreateEditorArgs } from 'lexical';
 import { AutoLinkNode, LinkNode } from '@lexical/link';
 import { ListItemNode, ListNode } from '@lexical/list';
 
-import { ensureCheckedStateConfig } from '#client/editor/features/list-types/checked-state';
 import { ensureNoteMarkerStateConfig } from '#client/editor/features/list-types/note-marker';
 import { ensureFoldStateConfig } from '#client/editor/outline/fold-state';
 import { DateNode } from '../features/date/date-node';
@@ -13,7 +12,6 @@ import { ensureTextIdStateConfig } from './note-ids/text-id-state';
 
 ensureNoteIdStateConfig();
 ensureFoldStateConfig();
-ensureCheckedStateConfig();
 ensureNoteMarkerStateConfig();
 ensureTextIdStateConfig();
 

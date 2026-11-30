@@ -1,7 +1,7 @@
 import type { AddressableNote, NoteId } from './notes';
 import type { DocumentNote } from './documents';
 
-/** How a list's notes read: all checkboxed, otherwise all numbered, otherwise bulleted. */
+/** How a list's notes read: a check list when every one is a bullet with a checkbox, otherwise as their first note. */
 export type NoteListType = 'bullet' | 'number' | 'check';
 
 /** Immutable parent-owned child order and presentation. */
@@ -29,7 +29,7 @@ export interface SearchResult {
   path: readonly EditorNoteSnapshot[];
 }
 
-/** How a note's marker shows: its kind, its number or heading level, and whether it has a checkbox. */
+/** How a note's marker shows: its kind, its number or heading level, and whether its checkbox shows. */
 export interface NoteMarkerView {
   readonly kind: 'bullet' | 'number' | 'heading' | 'block';
   readonly number: number | null;

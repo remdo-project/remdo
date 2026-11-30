@@ -1,11 +1,10 @@
-import { $isListNode, ListItemNode } from '@lexical/list';
+import { ListItemNode } from '@lexical/list';
 import { $ariaChecked } from './checked-display';
 import { $getState } from 'lexical';
 import type { NoteMarkerView } from '#note-sdk';
 import { isWrapperItem } from '#client/editor/outline/list-structure';
-import { noteMarkerAttributes } from '#client/editor/outline/note-marker-attributes';
-import { $hasNoteCheckbox, checkboxState, markerState, verbatimState } from '#client/editor/outline/note-state';
-import { $getListTypeOfList, $readsAsCheckList } from '#client/editor/outline/placement';
+import { $getNoteChecked, $hasNoteCheckbox, checkboxState, checklistState, markerState, verbatimState } from '#client/editor/outline/note-state';
+import { $readsAsCheckList, $showsCheckbox } from '#client/editor/outline/placement';
 import { patchListItemStateConfig } from '#client/editor/runtime/list-item-state-config';
 
 let didPatch = false;
@@ -18,21 +17,20 @@ export function ensureNoteMarkerStateConfig(): void {
   patchListItemStateConfig(markerState);
   patchListItemStateConfig(checkboxState);
   patchListItemStateConfig(verbatimState);
+  patchListItemStateConfig(checklistState);
   patchListItemMarkerDOM();
 }
 
-// Lexical writes checkbox semantics only for check lists, which notes don't use, so each note's own
-// marker and checkbox attributes are written as Lexical renders the item. Its number depends on its
-// siblings and is written by NoteMarkerPlugin.
+// Lexical writes checkbox semantics only for check lists, which notes don't use. A note's own marker
+// attributes are written as Lexical renders it; its number and checkbox depend on its siblings, so
+// NoteMarkerPlugin writes them.
 function patchListItemMarkerDOM(): void {
   const originalExportDOM = ListItemNode.prototype.exportDOM;
   ListItemNode.prototype.exportDOM = function $exportDOM(this: ListItemNode, ...args: Parameters<ListItemNode['exportDOM']>) {
     const output = originalExportDOM.apply(this, args);
-    // Importers read any list holding a checkbox item as a check list, so copied HTML marks
-    // checkboxes only in lists where every note has one.
-    const list = this.getParent();
-    const shown = $isListNode(list) && $getListTypeOfList(list) === 'check' && $hasNoteCheckbox(this);
-    if (output.element instanceof HTMLElement) setAttributes(output.element, $checkboxAttributes(this, shown, undefined));
+    // Importers read a checkbox as true or false only.
+    const checked = $getNoteChecked(this) === true ? 'true' : 'false';
+    if (output.element instanceof HTMLElement) setAttributes(output.element, $checkboxAttributes($showsCheckbox(this), checked, undefined));
     return output;
   };
 
@@ -41,22 +39,22 @@ function patchListItemMarkerDOM(): void {
     this: ListItemNode,
     ...args: Parameters<ListItemNode['updateListItemDOM']>
   ) {
+    const dom = args[1];
+    const ariaChecked = dom.getAttribute('aria-checked');
     original.apply(this, args);
     if (isWrapperItem(this)) {
       return;
     }
-    // The number and checkbox depend on the note's siblings, so NoteMarkerPlugin writes them; Lexical's
-    // render drops a shown checkbox's semantics, which this restores.
-    const [view] = $noteMarkerViews([this]);
-    const { 'data-number': _number, 'data-checkbox': _checkbox, ...attributes } = noteMarkerAttributes(view!);
-    const dom = args[1];
-    setAttributes(dom, { ...attributes, ...$checkboxAttributes(this, dom.dataset.checkbox === 'true', '-1') });
+    const [kind, detail] = $getNoteMarker(this).split(':');
+    setAttributes(dom, { 'data-marker': kind, 'data-heading-level': kind === 'heading' ? detail : undefined });
+    // Lexical's render drops a shown checkbox's semantics, which this puts back as they were.
+    if (dom.dataset.checkbox === 'true') setAttributes(dom, $checkboxAttributes(true, ariaChecked ?? $ariaChecked(this), '-1'));
   };
 }
 
-export function $checkboxAttributes(note: ListItemNode, shown: boolean, tabIndex: string | undefined): Record<string, string | undefined> {
+export function $checkboxAttributes(shown: boolean, ariaChecked: string, tabIndex: string | undefined): Record<string, string | undefined> {
   return shown
-    ? { role: 'checkbox', tabIndex, 'aria-checked': $ariaChecked(note) }
+    ? { role: 'checkbox', tabIndex, 'aria-checked': ariaChecked }
     : { role: undefined, tabIndex: undefined, 'aria-checked': undefined };
 }
 

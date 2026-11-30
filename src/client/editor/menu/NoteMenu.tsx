@@ -92,7 +92,7 @@ export function NoteMenu({ note, view, selection, editorRoot, closeMenu, focusRo
 
   if (!state) return null;
   const foldLabel = state.folded ? 'Unfold' : 'Fold';
-  const listActions = state.hasChildList ? listTypeOptions : [];
+  const listActions = state.childListTypeChanges.length > 0 ? listTypeOptions : [];
 
   return (
     <div onKeyDown={handleMenuKeyDown}>
