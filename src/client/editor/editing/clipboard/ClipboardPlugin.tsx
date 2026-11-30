@@ -1,5 +1,5 @@
 import { $createListItemNode, $isListItemNode, $isListNode } from '@lexical/list';
-import { $placeNote } from '#client/editor/outline/placement';
+import { $adoptListTypes, $placeNotes } from '#client/editor/outline/placement';
 import type { ListItemNode, ListNode } from '@lexical/list';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import type { BaseSelection, LexicalEditor, LexicalNode, RangeSelection, SerializedLexicalNode } from 'lexical';
@@ -182,6 +182,7 @@ function $promoteLeadingClipboardChildren(nodes: LexicalNode[]): void {
 }
 
 function $clipboardNodesToNotes(nodes: LexicalNode[]): LexicalNode[] {
+  $adoptListTypes(nodes);
   const notes: LexicalNode[] = [];
   let inlineItem: ListItemNode | null = null;
   for (const node of nodes) {
@@ -292,6 +293,7 @@ function $insertFirstChildNotes(contentItem: ListItemNode | null, lines: string[
   }
   const nodes = buildListItemsFromPlainText(lines.join('\n'));
   $insertFirstChildNodes(contentItem, nodes);
+  $placeNotes(nodes.filter(isContentItem));
 }
 
 function $clearClipboardNoteIds(nodes: LexicalNode[]) {
@@ -787,9 +789,7 @@ function $insertNodesAtSelection(
   if (orderedHeads.length > 0) {
     removeNoteHeads(orderedHeads);
   }
-  for (const node of nodes) {
-    if (isContentItem(node)) $placeNote(node);
-  }
+  $placeNotes(nodes.filter(isContentItem));
 
   if (lastInserted) {
     $selectItemEdge(lastInserted, 'end');
@@ -925,6 +925,7 @@ export function ClipboardPlugin() {
                 remaining.splice(0, 1, ...firstChildList.getChildren());
               }
               $insertFirstChildNodes(inlineContentItem, remaining);
+              $placeNotes(remaining.filter(isContentItem));
               const lastNote = remaining.findLast(isContentItem);
               if (lastNote) $selectItemEdge(lastNote, 'end');
               return true;

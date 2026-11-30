@@ -31,6 +31,8 @@ export function $appendNewNotes(list: ListNode, notes: readonly NewNote[], repla
       list.append($createListItemNode().append(childList));
       $appendNewNotes(childList, note.children);
       if (note.childListType) $convertChildren(item, note.childListType);
+      // A stated bullet or number list holds no open checkboxes, whatever placement gave its notes.
+      if (note.childListType && note.childListType !== 'check') $convertChildren(item, 'removeCheckboxes');
     }
     return noteId;
   });

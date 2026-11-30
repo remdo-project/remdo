@@ -1,8 +1,10 @@
 import type { ListItemNode, ListNode } from '@lexical/list';
-import { $getState, $setState } from 'lexical';
+import { $isListNode } from '@lexical/list';
+import type { LexicalNode } from 'lexical';
+import { $getState, $isElementNode, $setState } from 'lexical';
 import type { ChildConversion, NoteListType } from '#note-sdk';
 import { getContentSiblings, getPreviousContentSibling } from './list-structure';
-import { $getNoteChecked, $hasNoteCheckbox, checkboxState, markerState } from './note-state';
+import { $getNoteChecked, $hasNoteCheckbox, $setNoteCheckedRaw, checkboxState, markerState } from './note-state';
 import { getContentSiblingsForItem, getNestedList, getNextContentSibling, getParentContentItem } from './selection/tree';
 
 // Placement, conversion and checkbox rules: docs/specs/outliner/list-types.md.
@@ -25,31 +27,60 @@ export function $giveCheckbox(item: ListItemNode): void {
   if ($counts(item)) $setCheckbox(item, true);
 }
 
-const $nearest = (item: ListItemNode, step: (item: ListItemNode) => ListItemNode | null) => {
-  let sibling = step(item);
-  while (sibling && !$counts(sibling)) sibling = step(sibling);
-  return sibling;
-};
-
-/** Gives a note that lands where it was created or moved the marker and checkbox its place calls for. */
-export function $placeNote(item: ListItemNode): void {
-  if (!$counts(item)) return;
-  const before = $nearest(item, getPreviousContentSibling);
-  const after = $nearest(item, getNextContentSibling);
-  const parent = getParentContentItem(item);
-  const source = before ?? after ?? (parent && !$isHeading(parent) ? parent : null);
-  const marker = source && $isNumbered(source) ? 'number' : 'bullet';
-  if ($getState(item, markerState) !== marker) $setState(item, markerState, marker);
-  if ($getNoteChecked(item) === true) {
-    $setCheckbox(item, true);
-    return;
+/**
+ * Gives notes that land where they were created or moved the markers and checkboxes their places
+ * call for, each judged by the notes around it that aren't landing with it.
+ */
+export function $placeNotes(items: readonly ListItemNode[]): void {
+  const landing = new Set(items.map((item) => item.getKey()));
+  const $settled = (item: ListItemNode) => $counts(item) && !landing.has(item.getKey());
+  const $nearest = (item: ListItemNode, step: (item: ListItemNode) => ListItemNode | null) => {
+    let sibling = step(item);
+    while (sibling && !$settled(sibling)) sibling = step(sibling);
+    return sibling;
+  };
+  const placed = items.filter($counts).map((item) => {
+    const before = $nearest(item, getPreviousContentSibling);
+    const after = $nearest(item, getNextContentSibling);
+    const parent = getParentContentItem(item);
+    const source = before ?? after ?? (parent && !$isHeading(parent) ? parent : null);
+    const marker = source && $isNumbered(source) ? 'number' : 'bullet';
+    if ($getNoteChecked(item) === true) return { item, marker, boxed: true };
+    const others = getContentSiblingsForItem(item).filter($settled);
+    // A first child's boxes follow its parent's level, the parent included.
+    const boxed = others.length > 0
+      ? $allBoxed(others)
+      : before === null && parent !== null && $allBoxed(getContentSiblingsForItem(parent).filter($counts));
+    return { item, marker, boxed };
+  });
+  for (const { item, marker, boxed } of placed) {
+    if ($getState(item, markerState) !== marker) $setState(item, markerState, marker);
+    $setCheckbox(item, boxed);
   }
-  const others = getContentSiblingsForItem(item).filter((sibling) => !sibling.is(item) && $counts(sibling));
-  // A first child's boxes follow its parent's level, the parent included.
-  const boxed = others.length > 0
-    ? $allBoxed(others)
-    : before === null && parent !== null && $allBoxed(getContentSiblingsForItem(parent).filter($counts));
-  $setCheckbox(item, boxed);
+}
+
+export function $placeNote(item: ListItemNode): void {
+  $placeNotes([item]);
+}
+
+/** Turns the list types of imported lists, as HTML gives them, into their notes' own markers and checkboxes. */
+export function $adoptListTypes(nodes: readonly LexicalNode[]): void {
+  for (const node of nodes) {
+    if (!$isElementNode(node)) continue;
+    if ($isListNode(node)) {
+      const type = node.getListType();
+      for (const item of getContentSiblings(node)) {
+        if ($getState(item, markerState) === undefined) $setState(item, markerState, type === 'number' ? 'number' : 'bullet');
+        if (type === 'check') {
+          $setCheckbox(item, true);
+          // eslint-disable-next-line no-restricted-syntax -- an imported check list's own flag, read once into the note's state.
+          if (item.getChecked() === true) $setNoteCheckedRaw(item, true);
+        }
+      }
+      if (type !== 'bullet') node.setListType('bullet');
+    }
+    $adoptListTypes(node.getChildren());
+  }
 }
 
 const $countedNotes = (list: ListNode | null) => (list ? getContentSiblings(list).filter($counts) : []);

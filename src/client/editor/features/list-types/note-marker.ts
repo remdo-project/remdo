@@ -1,9 +1,10 @@
-import { ListItemNode } from '@lexical/list';
+import { $isListNode, ListItemNode } from '@lexical/list';
 import { $getState } from 'lexical';
 import type { NoteMarkerView } from '#note-sdk';
 import { isWrapperItem } from '#client/editor/outline/list-structure';
 import { noteMarkerAttributes } from '#client/editor/outline/note-marker-attributes';
 import { $getNoteChecked, $hasNoteCheckbox, checkboxState, markerState, verbatimState } from '#client/editor/outline/note-state';
+import { $getListTypeOfList } from '#client/editor/outline/placement';
 import { patchListItemStateConfig } from '#client/editor/runtime/list-item-state-config';
 
 let didPatch = false;
@@ -26,7 +27,13 @@ function patchListItemMarkerDOM(): void {
   const originalExportDOM = ListItemNode.prototype.exportDOM;
   ListItemNode.prototype.exportDOM = function $exportDOM(this: ListItemNode, ...args: Parameters<ListItemNode['exportDOM']>) {
     const output = originalExportDOM.apply(this, args);
-    if (output.element instanceof HTMLElement) setAttributes(output.element, $checkboxAttributes(this, undefined));
+    // Importers read any list holding a checkbox item as a check list, so copied HTML marks
+    // checkboxes only in lists where every note has one.
+    const list = this.getParent();
+    const checkList = $isListNode(list) && $getListTypeOfList(list) === 'check';
+    if (output.element instanceof HTMLElement) {
+      setAttributes(output.element, checkList ? $checkboxAttributes(this, undefined) : { role: undefined, tabIndex: undefined, 'aria-checked': undefined });
+    }
     return output;
   };
 

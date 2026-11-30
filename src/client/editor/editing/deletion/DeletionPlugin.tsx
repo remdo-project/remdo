@@ -1,6 +1,6 @@
 //TODO review, refactor, simplify, extract common helpers
 import type { ListItemNode, ListNode } from '@lexical/list';
-import { $placeNote } from '#client/editor/outline/placement';
+import { $placeNotes } from '#client/editor/outline/placement';
 import { $isListItemNode, $isListNode } from '@lexical/list';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import {
@@ -387,7 +387,7 @@ export function DeletionPlugin() {
 
       $carryBodyToSurvivor(current, target, 'after');
       removeNoteSubtree(current);
-      for (const child of movedChildren) $placeNote(child);
+      $placeNotes(movedChildren);
       if ($isRangeSelection(selection)) {
         selection.dirty = true;
       }

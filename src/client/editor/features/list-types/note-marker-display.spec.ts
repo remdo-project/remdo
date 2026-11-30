@@ -65,16 +65,14 @@ it('keeps a checked note its checkbox semantics while its text is edited', meta(
   ]);
 });
 
-it('copies each note\'s own checkbox semantics into HTML', meta({ fixture: 'tree-list-types' }), async ({ remdo }) => {
-  await setRawNoteCheckedState(remdo, 'note6', true);
-
+it('copies checkbox semantics into HTML only from lists where every note has a checkbox', meta({ document: '- [x] a\n- b\n    - [ ] c\n    - [x] d' }), async ({ remdo }) => {
   const exported = (text: string) =>
     remdo.validate(() => {
       const { element } = $getNoteByText(text).exportDOM(remdo.editor);
       return element instanceof HTMLElement ? [element.getAttribute('role'), element.getAttribute('aria-checked')] : null;
     });
 
-  expect(exported('note6')).toEqual(['checkbox', 'true']);
-  expect(exported('note4')).toEqual(['checkbox', 'false']);
-  expect(exported('note5')).toEqual([null, null]);
+  expect(exported('a')).toEqual([null, null]);
+  expect(exported('c')).toEqual(['checkbox', 'false']);
+  expect(exported('d')).toEqual(['checkbox', 'true']);
 });
