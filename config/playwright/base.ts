@@ -22,7 +22,7 @@ export const playwrightBaseConfig = {
   testDir: 'tests/e2e',
   outputDir: 'data/test-results/playwright',
   // The environment gives a string, which Playwright accepts only as a percentage.
-  workers: PLAYWRIGHT_WORKERS === undefined
+  workers: !PLAYWRIGHT_WORKERS
     ? Math.max(2, os.cpus().length - 1)
     : PLAYWRIGHT_WORKERS.endsWith('%') ? PLAYWRIGHT_WORKERS : Number(PLAYWRIGHT_WORKERS),
   fullyParallel: true,

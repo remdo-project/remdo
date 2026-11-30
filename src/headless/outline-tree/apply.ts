@@ -108,6 +108,7 @@ function $applyChildren(list: ListNode, notes: readonly TreeNote[], matching: Ma
   const matched = notes.map((note) => targets.get(note) ?? null);
   $matchByContent(current, position, notes, matched, kept);
   const stay = inPlace(position, matched);
+  const checkList = $isWrittenCheckList(notes);
   let previous: ListItemNode | null = null;
   notes.forEach((note, index) => {
     let item = matched[index];
@@ -125,11 +126,20 @@ function $applyChildren(list: ListNode, notes: readonly TreeNote[], matching: Ma
     }
     $updateNote(item, note, isNumbered(notes[index - 1]));
     if (note.kind === 'outline') {
+      // Reading a checked note gives no checkbox of its own; only a written check list's notes have one.
+      const checkbox = note.checkbox === 'open' || (note.checkbox === 'checked' && checkList);
+      if (($getState(item, checkboxState) === true) !== checkbox) $setState(item, checkboxState, checkbox ? true : undefined);
       $claimWrittenId(item, note, matching);
       if (note.children.length > 0) $applyChildren($getOrCreateChildList(item), note.children, matching);
     }
     previous = item;
   });
+}
+
+/** Whether notes, headings aside, are written as a check list: every one a bullet with a checkbox. */
+function $isWrittenCheckList(notes: readonly TreeNote[]): boolean {
+  const listed = notes.filter((note): note is OutlineNote => note.kind === 'outline' && note.marker.kind !== 'heading');
+  return listed.length > 0 && listed.every((note) => note.checkbox !== null && note.marker.kind === 'bullet');
 }
 
 /** What a note says: its kind, name and text, not its marker, checkbox or ID. */
@@ -224,8 +234,6 @@ function $updateNote(item: ListItemNode, note: TreeNote, afterNumber: boolean) {
   if (isDeepStrictEqual(own(current), own(note))) return;
   const marker = markerOf(note);
   if ($getState(item, markerState) !== marker) $setState(item, markerState, marker);
-  const checkbox = note.kind === 'outline' && note.checkbox !== null;
-  if (($getState(item, checkboxState) === true) !== checkbox) $setState(item, checkboxState, checkbox ? true : undefined);
   const checked = note.kind === 'outline' && note.checkbox === 'checked';
   if (($getNoteChecked(item) === true) !== checked) $setNoteCheckedRaw(item, checked);
   const verbatim = note.kind === 'outline' && note.runs[0]?.kind === 'verbatim';

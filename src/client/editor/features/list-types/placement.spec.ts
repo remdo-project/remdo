@@ -1,6 +1,8 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { buildClipboardPayload, meta, pastePayload, pasteText, placeCaretAtNote, pressKey, selectEntireNote, selectNoteRange, selectStructuralNotes, typeText } from '#tests';
+import { $getNoteByText, buildClipboardPayload, meta, pastePayload, pasteText, placeCaretAtNote, pressKey, selectEntireNote, selectNoteRange, selectStructuralNotes, typeText } from '#tests';
+import { $getState, $setState } from 'lexical';
 import { REORDER_NOTES_UP_COMMAND } from '#client/editor/foundation/commands';
+import { markerState } from '#client/editor/outline/note-state';
 
 // docs/specs/outliner/list-types.md: Placement, Type conversion and Checked state.
 describe('list types per note', () => {
@@ -36,6 +38,17 @@ describe('list types per note', () => {
     expect(remdo).toMatchDocument('- a\n- b');
   });
 
+  it('checks and unchecks a note with bulleted children, leaving them bullets', meta({ document: '- a\n    - x\n    - y\n- b' }), async ({ remdo }) => {
+    await placeCaretAtNote(remdo, 'a');
+    await pressKey(remdo, { key: 'Enter', ctrlOrMeta: true });
+    // Checked bullets and an all-checked check list are written alike, so the checked state is read directly.
+    expect(remdo.openDocument.noteRef('x').getChecked()).toBe(true);
+    expect(remdo.openDocument.noteRef('a').getChildListType()).toBe('bullet');
+
+    await pressKey(remdo, { key: 'Enter', ctrlOrMeta: true });
+    expect(remdo).toMatchDocument('- a\n    - x\n    - y\n- b');
+  });
+
   it('leaves an open checkbox when a note in a check list is unchecked', meta({ document: '- [ ] a\n- [x] b' }), async ({ remdo }) => {
     await placeCaretAtNote(remdo, 'b');
     await pressKey(remdo, { key: 'Enter', ctrlOrMeta: true });
@@ -62,10 +75,21 @@ describe('list types per note', () => {
     expect(remdo).toMatchDocument('- p\n    - [ ] a\n    - [x] b');
   });
 
+  it('reads children that are all headings as bullets, and setting their list type changes nothing', meta({ document: '- p\n    - h' }), async ({ remdo }) => {
+    await remdo.mutate(() => {
+      $setState($getNoteByText('h'), markerState, 'heading:2');
+    });
+    const parent = remdo.openDocument.noteRef('p');
+
+    expect(parent.getChildListType()).toBe('bullet');
+    await parent.setChildListType('number');
+    expect(remdo.validate(() => $getState($getNoteByText('h'), markerState))).toBe('heading:2');
+  });
+
   it('places appended notes among the notes that remain after an empty placeholder goes', meta({ document: '-' }), async ({ remdo }) => {
     await remdo.openDocument.root.content.appendChildren([{ text: 'a', checked: true }, { text: 'b' }]);
 
-    expect(remdo).toMatchDocument('- [x] a\n- [ ] b');
+    expect(remdo).toMatchDocument('- [x] a\n- b');
   });
 
   it('places a pasted note among the notes that remain after the selection it replaces', meta({ document: '1. a\n- b\n- c' }), async ({ remdo }) => {

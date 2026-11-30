@@ -74,7 +74,7 @@ describe('lexical document search', () => {
       expect(flatResults[3]!.path.map(({ id }) => id)).toEqual(['note3', 'note4']);
       expect(flatResults[4]!.childPreview).toMatchObject({
         notes: [{ id: 'note6', checked: true }],
-        markers: [{ kind: 'bullet', number: null, headingLevel: null, checkbox: true }],
+        markers: [{ kind: 'bullet', number: null, headingLevel: null, checkbox: false }],
       });
     });
 

@@ -3,7 +3,7 @@ import { $ariaChecked } from './checked-display';
 import { $getState } from 'lexical';
 import type { NoteMarkerView } from '#note-sdk';
 import { isWrapperItem } from '#client/editor/outline/list-structure';
-import { $getNoteChecked, $hasNoteCheckbox, checkboxState, checklistState, markerState, verbatimState } from '#client/editor/outline/note-state';
+import { $getNoteChecked, checkboxState, checklistState, markerState, verbatimState } from '#client/editor/outline/note-state';
 import { $readsAsCheckList, $showsCheckbox } from '#client/editor/outline/placement';
 import { patchListItemStateConfig } from '#client/editor/runtime/list-item-state-config';
 
@@ -29,8 +29,8 @@ function patchListItemMarkerDOM(): void {
   ListItemNode.prototype.exportDOM = function $exportDOM(this: ListItemNode, ...args: Parameters<ListItemNode['exportDOM']>) {
     const output = originalExportDOM.apply(this, args);
     // Importers read a checkbox as true or false only.
-    const checked = $getNoteChecked(this) === true ? 'true' : 'false';
-    if (output.element instanceof HTMLElement) setAttributes(output.element, $checkboxAttributes($showsCheckbox(this), checked, undefined));
+    const ariaChecked = $showsCheckbox(this) ? String($getNoteChecked(this) === true) : null;
+    if (output.element instanceof HTMLElement) setAttributes(output.element, $checkboxAttributes(ariaChecked, undefined));
     return output;
   };
 
@@ -48,12 +48,12 @@ function patchListItemMarkerDOM(): void {
     const [kind, detail] = $getNoteMarker(this).split(':');
     setAttributes(dom, { 'data-marker': kind, 'data-heading-level': kind === 'heading' ? detail : undefined });
     // Lexical's render drops a shown checkbox's semantics, which this puts back as they were.
-    if (dom.dataset.checkbox === 'true') setAttributes(dom, $checkboxAttributes(true, ariaChecked ?? $ariaChecked(this), '-1'));
+    if (dom.dataset.checkbox === 'true') setAttributes(dom, $checkboxAttributes(ariaChecked ?? $ariaChecked(this), '-1'));
   };
 }
 
-export function $checkboxAttributes(shown: boolean, ariaChecked: string, tabIndex: string | undefined): Record<string, string | undefined> {
-  return shown
+export function $checkboxAttributes(ariaChecked: string | null, tabIndex: string | undefined): Record<string, string | undefined> {
+  return ariaChecked !== null
     ? { role: 'checkbox', tabIndex, 'aria-checked': ariaChecked }
     : { role: undefined, tabIndex: undefined, 'aria-checked': undefined };
 }
@@ -88,7 +88,7 @@ export function $noteMarkerViews(siblings: readonly ListItemNode[]): NoteMarkerV
       kind,
       number,
       headingLevel: kind === 'heading' ? Number(detail) : null,
-      checkbox: checkList && $hasNoteCheckbox(note),
+      checkbox: $showsCheckbox(note, checkList),
     };
   });
 }

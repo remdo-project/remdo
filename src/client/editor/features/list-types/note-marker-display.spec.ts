@@ -37,6 +37,15 @@ it('shows checkboxes in a check list', meta({ document: '- [ ] a\n- [x] b' }), a
   expect(checkbox('b')).toEqual(['true', 'checkbox', 'true']);
 });
 
+it('shows no checkbox on a checked heading in a check list', meta({ document: '- [ ] a\n- [x] b' }), async ({ remdo }) => {
+  await remdo.mutate(() => {
+    $setState($getNoteByText('b'), markerState, 'heading:2');
+  });
+
+  const b = getNoteElement(remdo, 'b');
+  expect([b.dataset.noteChecked, b.dataset.checkbox, b.getAttribute('role')]).toEqual(['true', undefined, null]);
+});
+
 it('numbers a note from 1 when the note before it is not numbered', meta({ fixture: 'flat' }), async ({ remdo }) => {
   await remdo.mutate(() => {
     $setState($getNoteByText('note1'), markerState, 'number:5');

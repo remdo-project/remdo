@@ -22,7 +22,9 @@ notes as another:
 - **Numbered list:** otherwise, when the first one is numbered.
 - **Bulleted list:** otherwise.
 
-A checked note in a numbered or bulleted list shows its text checked.
+A checked note in a numbered or bulleted list shows its text checked. The text
+format writes a checked note with `[x]` and an open checkbox with `[ ]`; reading
+it, siblings written as bullets that all carry one of them are a check list.
 
 ## Placement
 
@@ -36,8 +38,7 @@ landing note other than a heading takes:
   parent's, without a start; under a heading or at the top level it is a
   bullet.
 - **Checkbox:** an open one when its other siblings read as a check list, or,
-  as a first child, when its parent's level does, its parent included. A
-  checked note keeps its checkbox.
+  as a first child, when its parent's level does, its parent included.
 
 A heading or body keeps its own kind wherever it lands, within what the
 [text format](../../format.md) can hold.
@@ -55,10 +56,9 @@ Setting a list type that would change no child is a no-op.
 
 ## Checked state
 
-A note is checked or unchecked, whatever its list type. Checking a note gives it
-a checked checkbox, and unchecking it leaves an open one only in a check list.
-Checked state survives conversion, reload, and collaboration. Bodies have no
-checked state.
+A note is checked or unchecked, whatever its list type, and checking or
+unchecking it changes only that. Checked state survives conversion, reload, and
+collaboration. Bodies have no checked state.
 
 Setting a note's checked state is recursive: the note and all of its
 descendants take the same state.

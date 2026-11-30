@@ -28,13 +28,15 @@ export function NoteMarkerPlugin() {
           const notes = getContentSiblings(list);
           const displays = new NoteCheckedDisplayCache();
           $noteMarkerViews(notes).forEach((view, index) => {
-            const element = editor.getElementByKey(notes[index]!.getKey());
+            const note = notes[index]!;
+            const element = editor.getElementByKey(note.getKey());
             if (element instanceof HTMLElement) {
               const { 'data-number': number, 'data-checkbox': checkbox } = noteMarkerAttributes(view);
               setAttributes(element, {
                 'data-number': number,
                 'data-checkbox': checkbox,
-                ...$checkboxAttributes(view.checkbox, $ariaChecked(notes[index]!, displays), '-1'),
+                // A note's ARIA state walks its subtree, so only a shown checkbox pays for it.
+                ...$checkboxAttributes(view.checkbox ? $ariaChecked(note, displays) : null, '-1'),
               });
             }
           });
