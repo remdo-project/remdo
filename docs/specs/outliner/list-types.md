@@ -7,7 +7,8 @@ resolution for checked-state changes.
 
 ## Markers and checkboxes
 
-Each note has its own marker, as the [text format](../../format.md) holds it.
+Each [outline note](./note-model.md#note-kinds) has its own marker, as the
+[text format](../../format.md) holds it.
 
 - **Bullet:** shows a bullet.
 - **Number:** shows its start when it has one, otherwise one more than the
@@ -33,7 +34,7 @@ A note lands where it is created, by `Enter`, a split, an append or a paste,
 and where it moves under a new parent; reordering among the same siblings
 changes nothing. In this section, siblings are outline notes other than
 headings, and notes landing together are judged by the siblings that stay. A
-landing note other than a heading takes:
+landing outline note other than a heading takes:
 
 - **Marker:** that of the sibling before it, otherwise after it, otherwise its
   parent's, without a start; under a heading or at the top level it is a
