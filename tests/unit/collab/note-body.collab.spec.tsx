@@ -43,7 +43,7 @@ describe('note body collaboration', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
     });
 
     // Secondary edits inside the body; primary removes the body. Deleting the
-    // body-wrapper subtree wins over the concurrent edit into it (standard Yjs
+    // body wins over the concurrent edit into it (standard Yjs
     // delete-parent vs edit-child resolution) — the body is gone on both peers,
     // with no orphaned content and no divergence.
     await placeCaretAtNote(secondary, 'note1', 0);

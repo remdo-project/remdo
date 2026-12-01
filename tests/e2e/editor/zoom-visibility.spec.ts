@@ -88,10 +88,9 @@ test.describe('Zoom visibility', () => {
     const metrics = await getBulletMetrics(note1);
     await page.mouse.click(metrics.x, metrics.y);
 
-    // note3 is hidden, and so is its body-wrapper (a .note-body-wrapper, not a
-    // .list-item — it must still match the zoom-hidden rule).
+    // note3 is hidden, and so is its body.
     await expect(editorRoot.locator('li.list-item', { hasText: 'note3' }).first()).toBeHidden();
-    await expect(editorRoot.locator('li.note-body-wrapper').first()).toBeHidden();
+    await expect(editorRoot.locator('li[data-marker="block"]').first()).toBeHidden();
   });
 
   test('shows direct children of a folded zoom root without clearing the folded state', async ({ page, editor }) => {

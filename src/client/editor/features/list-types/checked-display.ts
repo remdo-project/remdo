@@ -84,9 +84,8 @@ export function registerNoteCheckedDisplay(editor: LexicalEditor): () => void {
           // and its wrapper's owner.
           continue;
         }
-        // Wrappers are ListItemNodes too, and a body wrapper's next
-        // sibling is the owning note's children wrapper — syncing one as
-        // if it were a note would clear that wrapper's open-work flag.
+        // Wrappers and bodies are ListItemNodes too; syncing one as if it
+        // were a note would clear a children wrapper's open-work flag.
         const node = $getNodeByKey(key);
         if (isContentItem(node)) {
           mutated.push(node);

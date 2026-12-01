@@ -5,7 +5,7 @@ import {
   syncYjsStateToLexicalV2__EXPERIMENTAL,
 } from '@lexical/yjs';
 import { createEditor } from 'lexical';
-import type { LexicalEditor } from 'lexical';
+import type { Klass, LexicalEditor, LexicalNode } from 'lexical';
 import { encodeStateAsUpdate } from 'yjs';
 import type { Doc } from 'yjs';
 import { editorConfig } from '#client/editor/runtime/config';
@@ -33,8 +33,9 @@ function withEditor<T>(
   doc: Doc,
   run: (editor: LexicalEditor, binding: ReturnType<typeof createBindingV2__EXPERIMENTAL>) => T,
   onError = editorConfig.onError,
+  nodes: Klass<LexicalNode>[] = [],
 ): T {
-  const editor = createEditor({ ...editorConfig, onError });
+  const editor = createEditor({ ...editorConfig, nodes: [...editorConfig.nodes ?? [], ...nodes], onError });
   const binding = createBindingV2__EXPERIMENTAL(editor, 'outline-tree', doc, new Map([['outline-tree', doc]]));
   syncYjsStateToLexicalV2__EXPERIMENTAL(binding, noPeers);
   editor.update(() => {}, { discrete: true });
@@ -42,13 +43,14 @@ function withEditor<T>(
 }
 
 /**
- * What `read` returns from a document's current Yjs state, read as the editor holds it. An error
- * loading the state throws, where production's editor would report it and read what loaded.
+ * What `read` returns from a document's current Yjs state, read as the editor holds it, with any
+ * further `nodes` it holds. An error loading the state throws, where production's editor would
+ * report it and read what loaded.
  */
-export function readDoc<T>(doc: Doc, read: () => T): T {
+export function readDoc<T>(doc: Doc, read: () => T, nodes: Klass<LexicalNode>[] = []): T {
   return withEditor(doc, (editor) => editor.getEditorState().read(read), (error) => {
     throw error;
-  });
+  }, nodes);
 }
 
 /** The tree of a document's current Yjs state. */

@@ -2,26 +2,25 @@ import { expect, test } from '#editor/fixtures';
 import type { Page } from '#editor/fixtures';
 import { editorLocator } from '#editor/locators';
 
-// A body-wrapper is a dedicated `.note-body-wrapper` <li> (the BodyWrapperNode),
-// not a `.list-item`, so list markers (bullet, ordered counter, checkbox) — which
-// all target `li.list-item` — never apply to it, and it is never a checkbox in
-// the accessibility tree (see docs/specs/outliner/body.md). These assert that computed
+// A body is a `block` item among its note's children: it shows no list marker
+// (bullet, ordered counter or checkbox) and is never a checkbox in the
+// accessibility tree (see docs/specs/outliner/body.md). These assert that computed
 // state in a real browser, where the marker rules actually apply.
 
-function bodyWrapperForText(page: Page, bodyText: string) {
+function bodyForText(page: Page, bodyText: string) {
   return editorLocator(page)
-    .locator('li.note-body-wrapper')
+    .locator('li[data-marker="block"]')
     .filter({ hasText: bodyText })
     .first();
 }
 
 /** The computed pseudo-element `content` for the li that holds the body. */
-function bodyWrapperPseudoContent(
+function bodyPseudoContent(
   page: Page,
   bodyText: string,
   pseudo: '::before' | '::after'
 ) {
-  return bodyWrapperForText(page, bodyText).evaluate(
+  return bodyForText(page, bodyText).evaluate(
     (el, p) => globalThis.getComputedStyle(el, p).content,
     pseudo
   );
@@ -60,7 +59,7 @@ async function bodyTextDecorationLine(
   bodyText: string
 ): Promise<string> {
   return editorLocator(page)
-    .locator('.note-body')
+    .locator('li[data-marker="block"]')
     .filter({ hasText: bodyText })
     .first()
     .evaluate((el) => globalThis.getComputedStyle(el).textDecorationLine);
@@ -70,11 +69,11 @@ test.describe('note body list markers (docs/specs/outliner/body.md)', () => {
   test('a body in a numbered list shows no number and does not offset the count', async ({ page, editor }) => {
     await editor.load('editor-showcase');
 
-    // The body-wrapper neither numbers nor increments the ordered counter.
+    // The body neither numbers nor increments the ordered counter.
     expect(
-      await bodyWrapperPseudoContent(page, 'Second step body', '::before')
+      await bodyPseudoContent(page, 'Second step body', '::before')
     ).toBe('none');
-    const wrapperIncrement = await bodyWrapperForText(
+    const wrapperIncrement = await bodyForText(
       page,
       'Second step body'
     ).evaluate((el) => globalThis.getComputedStyle(el).counterIncrement);
@@ -85,7 +84,7 @@ test.describe('note body list markers (docs/specs/outliner/body.md)', () => {
     await editor.load('editor-showcase');
 
     expect(
-      await bodyWrapperPseudoContent(page, 'Done task body', '::after')
+      await bodyPseudoContent(page, 'Done task body', '::after')
     ).toBe('none');
   });
 
@@ -121,17 +120,15 @@ test.describe('note body list markers (docs/specs/outliner/body.md)', () => {
   test('a body in a check list carries no checkbox classes or hit area', async ({ page, editor }) => {
     await editor.load('editor-showcase');
 
-    const wrapper = bodyWrapperForText(page, 'Done task body');
+    const wrapper = bodyForText(page, 'Done task body');
     await expect(wrapper).not.toHaveAttribute('role', 'checkbox');
-    await expect(wrapper).not.toHaveClass(/\blist-item\b/);
+    await expect(wrapper).not.toHaveAttribute('data-checkbox');
   });
 
   test('a body in a check list is not exposed as a checkbox to accessibility', async ({ page, editor }) => {
-    // The BodyWrapperNode's DOM never emits checkbox semantics, so there is
-    // nothing to strip and nothing exposed.
     await editor.load('editor-showcase');
 
-    const wrapper = bodyWrapperForText(page, 'Done task body');
+    const wrapper = bodyForText(page, 'Done task body');
     await expect(wrapper).not.toHaveAttribute('role', 'checkbox');
     await expect(wrapper).not.toHaveAttribute('aria-checked');
   });

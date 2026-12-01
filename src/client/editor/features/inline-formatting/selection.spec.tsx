@@ -1,8 +1,7 @@
 import { $getNoteById, $getNoteByText, meta, placeCaretAtNote, pressKey, selectNoteTextRange, selectStructuralNotes, typeText } from '#tests';
 import { describe, expect, it } from 'vitest';
 import { $createRangeSelection, $createTextNode, $getSelection, $isRangeSelection, $setSelection } from 'lexical';
-import type { ElementNode } from 'lexical';
-import { getBodyWrapper } from '#client/editor/outline/list-structure';
+import { getNoteBody } from '#client/editor/outline/selection/body-region';
 import { getWrapperForContent } from '#client/editor/outline/selection/tree';
 import { $createDateNode } from '#client/editor/features/date/date-node';
 import { setPopupActive } from '#client/editor/triggers/active-popup';
@@ -44,7 +43,7 @@ describe('inline formatting target', () => {
     await pressKey(remdo, { key: 'Enter', shift: true });
     await typeText(remdo, 'body text');
     await remdo.mutate(() => {
-      const body = getBodyWrapper($getNoteByText('note1'))!.getFirstChild()! as ElementNode;
+      const body = getNoteBody($getNoteByText('note1'))!;
       const text = body.getFirstChild()!;
       const selection = $createRangeSelection();
       selection.anchor.set(text.getKey(), 1, 'text');

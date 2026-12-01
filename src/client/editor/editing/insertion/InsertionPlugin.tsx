@@ -16,7 +16,7 @@ import { useEffect } from 'react';
 import { stopKeyboardEvent } from '#client/editor/foundation/keyboard-event';
 import { $isNoteFolded } from '#client/editor/outline/fold-state';
 import { resolveContentItemFromNode } from '#client/editor/outline/schema';
-import { getBodyWrapper, insertBefore } from '#client/editor/outline/list-structure';
+import { getNodesForNote } from '#client/editor/outline/list-structure';
 import { getNoteOwnText } from '#client/editor/outline/selection/note-body';
 import { resolveCaretPlacement } from '#client/editor/outline/selection/caret-placement';
 import { $insertFirstChildNodes, $splitContentItemAtSelection } from '#client/editor/outline/selection/split-content-item';
@@ -56,20 +56,14 @@ function $handleEnterAtEnd(contentItem: ListItemNode) {
     }
 
     const newChild = $createNote('');
-    const firstChild = nestedList.getFirstChild();
-    if (firstChild) {
-      insertBefore(firstChild, [newChild]);
-    } else {
-      nestedList.append(newChild);
-    }
+    $insertFirstChildNodes(contentItem, [newChild]);
     $enterNote(newChild);
     return;
   }
 
   const newSibling = $createNote('');
-  // A next sibling goes after the note's body-wrapper (if any), not between the
-  // note and its body.
-  (getBodyWrapper(contentItem) ?? contentItem).insertAfter(newSibling);
+  // A next sibling goes after the note's children-wrapper, which holds any body.
+  getNodesForNote(contentItem).at(-1)!.insertAfter(newSibling);
   $enterNote(newSibling);
 }
 

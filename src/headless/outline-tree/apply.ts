@@ -9,7 +9,7 @@ import { $createLineBreakNode, $createTextNode, $getRoot, $getState, $isLineBrea
 import { $createDateNode, $isDateNode } from '#client/editor/features/date/date-node';
 import { linkAttributes } from '#client/editor/features/links/link-attributes';
 import {
-  $getOrCreateChildList, getContentSiblings, getNodesForNote, insertAfter, insertBefore, maybeRemoveEmptyWrapper,
+  $getOrCreateChildList, getChildItems, getNodesForNote, insertAfter, insertBefore, maybeRemoveEmptyWrapper,
 } from '#client/editor/outline/list-structure';
 import { forEachContentItemInOutline } from '#client/editor/outline/list-traversal';
 import { $normalizeOutlineRoot, $shouldNormalizeOutlineRoot } from '#client/editor/outline/normalization';
@@ -104,7 +104,7 @@ function $claimWrittenId(item: ListItemNode, note: OutlineNote, { live, owners }
 
 function $applyChildren(list: ListNode, notes: readonly TreeNote[], matching: Matching) {
   const { live, kept, targets } = matching;
-  const current = getContentSiblings(list);
+  const current = getChildItems(list);
   const position = new Map(current.map((item, index) => [item.getKey(), index]));
   const matched = notes.map((note) => targets.get(note) ?? null);
   $matchByContent(current, position, notes, matched, kept);

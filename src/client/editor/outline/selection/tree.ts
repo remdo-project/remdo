@@ -3,8 +3,7 @@ import { $isListItemNode, $isListNode } from '@lexical/list';
 import type { LexicalNode } from 'lexical';
 
 import { reportInvariant } from '#client/editor/foundation/invariant';
-import { isBodyWrapper } from '#client/editor/outline/note-body-node';
-import { getBodyWrapper, getContentSiblings, getPreviousContentSibling, isChildrenWrapper, isContentItem, maybeRemoveEmptyWrapper } from '../list-structure';
+import { getContentSiblings, getPreviousContentSibling, isChildrenWrapper, isContentItem, maybeRemoveEmptyWrapper } from '../list-structure';
 
 export function normalizeContentRange(
   start: ListItemNode,
@@ -77,7 +76,7 @@ export function getParentContentItem(item: ListItemNode): ListItemNode | null {
     return null;
   }
 
-  // The parent note sits before the children-wrapper, after any body-wrapper.
+  // The parent note sits right before its children-wrapper.
   const parentContent = getPreviousContentSibling(parentWrapper);
   if (parentContent) {
     return parentContent;
@@ -118,9 +117,8 @@ export function getSubtreeTail(item: ListItemNode): ListItemNode {
   let current = item;
   let nestedList = getNestedList(current);
   while (nestedList) {
-    // The last list child can be a trailing wrapper (a body-wrapper, or a
-    // children-wrapper for a nested subtree); the subtree tail is the deepest
-    // content note, so take the last content sibling.
+    // The last list child can be a body or a children-wrapper; the subtree
+    // tail is the deepest content note, so take the last content sibling.
     const lastChild = getContentSiblings(nestedList).at(-1);
     if (!lastChild) {
       break;
@@ -223,11 +221,7 @@ export function getLastDescendantListItem(node: LexicalNode | null): ListItemNod
 }
 
 export function getWrapperForContent(item: ListItemNode): ListItemNode | null {
-  // The children-wrapper sits after the note, after any body-wrapper.
-  let next = item.getNextSibling();
-  if (isBodyWrapper(next)) {
-    next = next.getNextSibling();
-  }
+  const next = item.getNextSibling();
   return isChildrenWrapper(next) ? next : null;
 }
 
@@ -238,12 +232,6 @@ export function removeNoteSubtree(item: ListItemNode) {
   const wrapper = getWrapperForContent(item);
   if (wrapper) {
     wrapper.remove();
-  }
-
-  // The body-wrapper (if any) travels with the note.
-  const bodyWrapper = getBodyWrapper(item);
-  if (bodyWrapper) {
-    bodyWrapper.remove();
   }
 
   item.remove();

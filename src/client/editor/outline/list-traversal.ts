@@ -1,7 +1,7 @@
 import type { ListItemNode, ListNode } from '@lexical/list';
 import { $isListItemNode, $isListNode } from '@lexical/list';
 
-import { getBodyWrapper, isChildrenWrapper, isWrapperItem } from './list-structure';
+import { isChildrenWrapper, isWrapperItem } from './list-structure';
 
 type TraverseResult = void | boolean;
 type ContentItemVisitor = (item: ListItemNode, ancestors: ListItemNode[]) => TraverseResult;
@@ -13,9 +13,7 @@ interface ContentFrame {
 }
 
 function getNestedListForContentItem(item: ListItemNode): ListNode | null {
-  // The children-wrapper sits after the note, after any body-wrapper.
-  const bodyWrapper = getBodyWrapper(item);
-  const wrapper = (bodyWrapper ?? item).getNextSibling();
+  const wrapper = item.getNextSibling();
   if (!isChildrenWrapper(wrapper)) {
     return null;
   }

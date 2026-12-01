@@ -4,8 +4,9 @@ import type { LexicalNode, RangeSelection } from 'lexical';
 import { $getNodeByKey } from 'lexical';
 
 import { reportInvariant } from '#client/editor/foundation/invariant';
+import { $isNoteFolded } from '#client/editor/outline/fold-state';
 import { $getNoteBodyFromNode, $getNoteForBody } from '#client/editor/outline/selection/body-region';
-import { getBodyWrapper, getPreviousContentSibling, isChildrenWrapper, isWrapperItem } from '#client/editor/outline/list-structure';
+import { getChildItems, getPreviousContentSibling, isBodyItem, isChildrenWrapper } from '#client/editor/outline/list-structure';
 import { resolveContentItemFromNode } from '#client/editor/outline/schema';
 
 import { isPointAtBoundary } from './caret';
@@ -14,7 +15,7 @@ import type { OutlineSelectionRange } from './model';
 import { isEmptyNoteBody } from './note-body';
 import type { Direction, LadderState, Rung } from './rungs';
 import { $replayLadder } from './rungs';
-import { getNextContentSibling, getSubtreeTail, normalizeContentRange, sortHeadsByDocumentOrder } from './tree';
+import { getNestedList, getNextContentSibling, getSubtreeTail, normalizeContentRange, sortHeadsByDocumentOrder } from './tree';
 
 export interface SnapPayload {
   anchorKey: string;
@@ -72,13 +73,12 @@ export function $resolveSelectionPointItem(
     return null;
   }
 
-  // An element point landing on a wrapper (children- or body-wrapper) resolves
-  // to the content item that owns it.
-  if (!isWrapperItem(child)) {
-    return child;
+  // An element point landing on a children-wrapper or a body resolves to the
+  // note that owns it.
+  if (isBodyItem(child)) {
+    return $getNoteForBody(child);
   }
-  const owner = getPreviousContentSibling(child);
-  return owner ?? null;
+  return isChildrenWrapper(child) ? getPreviousContentSibling(child) : child;
 }
 
 function resolveEmptySiblingFromBoundary(
@@ -203,11 +203,15 @@ export function computeStructuralRangeFromHeads(heads: ListItemNode[]): OutlineS
   const caretItems = noteItems;
   const caretStartItem = caretItems[0]!;
   const caretEndItem = caretItems.at(-1)!;
-  const tailItem = getSubtreeTail(caretEndItem);
-  // The visual range must reach the tail note's body (a body-wrapper li renders
-  // below the note), so the highlight/collapse range covers what a structural
-  // delete removes — including a single note selected together with its body.
-  const visualEndItem = getBodyWrapper(tailItem) ?? tailItem;
+  // The visual range reaches the subtree's last shown line, a body included, so
+  // the highlight/collapse range covers what a structural delete removes.
+  let visualEndItem = caretEndItem;
+  for (let nested = getNestedList(visualEndItem); nested; nested = getNestedList(visualEndItem)) {
+    const shown = $isNoteFolded(visualEndItem) ? getChildItems(nested).filter(isBodyItem) : getChildItems(nested);
+    const last = shown.at(-1);
+    if (!last) break;
+    visualEndItem = last;
+  }
 
   return {
     headStartKey: caretStartItem.getKey(),

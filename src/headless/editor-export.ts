@@ -11,7 +11,7 @@ import { $getRoot, $getState, $isLineBreakNode, $isParagraphNode, $isTextNode, T
 import { applyUpdate, Doc } from 'yjs';
 import { $isDateNode } from '#client/editor/features/date/date-node';
 import { $isNoteLinkNode } from '#client/editor/features/links/note-link-node';
-import { $isNoteBodyNode, isBodyWrapper } from '#client/editor/outline/note-body-node';
+import { $isNoteBodyNode, BodyWrapperNode, isBodyWrapper, NoteBodyNode } from './editor-document-nodes';
 import { $getDocumentTextId } from '#client/editor/runtime/note-ids/text-id-state';
 import { $readNote, FORMAT_MARKS, isNumbered } from './outline-tree/read';
 import type { Document, TreeNote } from './outline-tree/tree';
@@ -33,7 +33,7 @@ export function exportEditorDocument(state: Uint8Array): Document {
         throw new Error('An editor document holds content outside the editor\'s root.');
       }
     }
-    return readDoc(doc, () => new Reader().document());
+    return readDoc(doc, () => new Reader().document(), [BodyWrapperNode, NoteBodyNode]);
   } finally {
     doc.destroy();
   }

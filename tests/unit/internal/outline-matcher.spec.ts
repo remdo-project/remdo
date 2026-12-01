@@ -5,9 +5,8 @@ import { $getNoteId } from '#client/editor/runtime/note-ids/note-id-state';
 import { $outlineItems } from '#tests-common/test-document';
 import { listFixtureNames, readFixtureMarkdown } from '#tools/fixtures';
 
-// Editor documents report a line break in a note's text, and a collaborating editor stores formatted
-// text unlike a fresh one applying the same tree.
-const UNHELD = new Set(['editor-showcase', ...(config.env.COLLAB_ENABLED ? ['formatted', 'large'] : [])]);
+// A collaborating editor stores formatted text unlike a fresh one applying the same tree.
+const UNHELD = new Set(config.env.COLLAB_ENABLED ? ['editor-showcase', 'formatted', 'large'] : []);
 
 describe('toMatchOutline smoke coverage', async () => {
   for (const fixture of await listFixtureNames()) {

@@ -1,7 +1,7 @@
 import { ListItemNode, ListNode } from '@lexical/list';
 import { $getSelection, $getState } from 'lexical';
 import type { NoteMarkerView } from '#note-sdk';
-import { getContentSiblings, isWrapperItem } from '#client/editor/outline/list-structure';
+import { getContentSiblings, isChildrenWrapper } from '#client/editor/outline/list-structure';
 import { $getListTypeOfNotes } from '#client/editor/outline/placement';
 import { noteMarkerAttributes } from '#client/editor/outline/note-marker-attributes';
 import { $getNoteChecked, $hasNoteCheckbox, checkboxState, checklistState, markerState, verbatimState } from '#client/editor/outline/note-state';
@@ -51,7 +51,7 @@ function patchListItemMarkerDOM(): void {
     ...args: Parameters<ListItemNode['updateListItemDOM']>
   ) {
     original.apply(this, args);
-    if (isWrapperItem(this)) {
+    if (isChildrenWrapper(this)) {
       return;
     }
     const { 'data-number': _number, ...attributes } = noteMarkerAttributes($noteMarkerViews([this])[0]!);

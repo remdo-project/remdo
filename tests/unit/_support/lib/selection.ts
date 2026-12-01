@@ -1,9 +1,9 @@
 import { $isListItemNode } from '@lexical/list';
 import type { ListItemNode } from '@lexical/list';
 import type { LexicalNode, RangeSelection } from 'lexical';
-import { isChildrenWrapper } from '#client/editor/outline/list-structure';
+import { isBodyItem, isChildrenWrapper } from '#client/editor/outline/list-structure';
 
-export { isChildrenWrapper };
+export { isBodyItem, isChildrenWrapper };
 
 export function collectSelectedListItems(selection: RangeSelection): ListItemNode[] {
   // Collects unique list items touched by a RangeSelection for structural logic.
@@ -41,9 +41,13 @@ export function resolveContentListItem(item: ListItemNode): ListItemNode {
 }
 
 export function findNearestListItem(node: LexicalNode | null): ListItemNode | null {
-  // Walks up the tree to find the nearest list item for a node.
+  // Walks up the tree to find the nearest list item for a node; a body's is its note's.
   let current: LexicalNode | null = node;
   while (current) {
+    if (isBodyItem(current)) {
+      const owner = current.getParent()?.getParent()?.getPreviousSibling();
+      return $isListItemNode(owner) ? owner : current;
+    }
     if ($isListItemNode(current)) {
       return resolveContentListItem(current);
     }

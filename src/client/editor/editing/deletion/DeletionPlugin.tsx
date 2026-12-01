@@ -20,7 +20,7 @@ import { useEffect, useState } from 'react';
 import {
   $getOrCreateChildList,
   flattenNoteNodes,
-  getBodyWrapper,
+  removeChildItem,
   getContentSiblings,
   getPreviousContentSibling,
   insertBefore,
@@ -43,7 +43,7 @@ import {
   isContentDescendantOf,
 } from '#client/editor/outline/selection/tree';
 import { isNoteBodyEmpty } from '#client/editor/features/note-body/note-body-ops';
-import { getNoteBody } from '#client/editor/outline/selection/body-region';
+import { getNoteBodies, getNoteBody } from '#client/editor/outline/selection/body-region';
 import { $autoExpandIfFolded, $isNoteFolded, $setNoteFolded } from '#client/editor/outline/fold-state';
 
 const TRAILING_WHITESPACE_PATTERN = /\s$/;
@@ -55,43 +55,47 @@ function getParentNote(list: ListNode): ListItemNode | null {
     return null;
   }
 
-  // The parent note sits before the children-wrapper, after any body-wrapper.
+  // The parent note sits right before its children-wrapper.
   return getPreviousContentSibling(wrapper);
 }
 
-// Before `removed` is deleted in a merge, carry its body (if any) to `survivor`
-// (docs/specs/outliner/body.md "Note merge"). With one body between them the
-// wrapper moves to sit immediately after the survivor's content item. With two,
-// the removed note's lines join the survivor's body across a line break in
-// document order — before it when `removed` precedes the survivor — so merging
-// never silently drops or reorders text; undo restores both notes as one step.
+// Before `removed` is deleted in a merge, carry its bodies to `survivor`
+// (docs/specs/outliner/body.md "Note merge"). When the survivor has no body they
+// become its first children. Otherwise their lines join the survivor's first body
+// across a line break in document order — before it when `removed` precedes the
+// survivor — so merging never silently drops or reorders text; undo restores both
+// notes as one step.
 function $carryBodyToSurvivor(
   removed: ListItemNode,
   survivor: ListItemNode,
   removedPosition: 'before' | 'after'
 ): void {
-  const bodyWrapper = getBodyWrapper(removed);
-  if (!bodyWrapper) {
+  const removedBodies = getNoteBodies(removed);
+  if (removedBodies.length === 0) {
     return;
   }
 
-  const removedBody = getNoteBody(removed);
   const survivingBody = getNoteBody(survivor);
-  if (!removedBody || !survivingBody) {
-    survivor.insertAfter(bodyWrapper);
+  if (!survivingBody) {
+    const children = $getOrCreateChildList(survivor);
+    const first = children.getFirstChild();
+    if (first) insertBefore(first, removedBodies);
+    else children.append(...removedBodies);
     return;
   }
 
-  if (!isNoteBodyEmpty(removedBody)) {
-    const carried = removedBody.getChildren();
-    const separator = isNoteBodyEmpty(survivingBody) ? [] : [$createLineBreakNode()];
-    if (removedPosition === 'before') {
-      survivingBody.splice(0, 0, [...carried, ...separator]);
-    } else {
-      survivingBody.append(...separator, ...carried);
+  for (const removedBody of removedPosition === 'before' ? removedBodies.toReversed() : removedBodies) {
+    if (!isNoteBodyEmpty(removedBody)) {
+      const carried = removedBody.getChildren();
+      const separator = isNoteBodyEmpty(survivingBody) ? [] : [$createLineBreakNode()];
+      if (removedPosition === 'before') {
+        survivingBody.splice(0, 0, [...carried, ...separator]);
+      } else {
+        survivingBody.append(...separator, ...carried);
+      }
     }
+    removeChildItem(removedBody);
   }
-  bodyWrapper.remove();
 }
 
 function getFirstChildContentItem(item: ListItemNode): ListItemNode | null {
@@ -183,11 +187,10 @@ function hasNoContentText(item: ListItemNode): boolean {
   return item.getTextContent().length === 0;
 }
 
-// True when the note has no body or an empty one. A non-empty body means the
-// note carries content beyond its label, so it must not be removed as empty.
+// True when the note's bodies are all empty. A non-empty body means the note
+// carries content beyond its label, so it must not be removed as empty.
 function $noteBodyIsEmpty(item: ListItemNode): boolean {
-  const body = getNoteBody(item);
-  return body === null || isNoteBodyEmpty(body);
+  return getNoteBodies(item).every(isNoteBodyEmpty);
 }
 
 function getChildContentItems(item: ListItemNode): ListItemNode[] {

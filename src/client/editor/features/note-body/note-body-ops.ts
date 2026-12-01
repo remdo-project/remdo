@@ -1,9 +1,10 @@
 import type { ListItemNode } from '@lexical/list';
-import { $createTextNode, $getSelection, $isRangeSelection } from 'lexical';
-import type { LexicalEditor, LexicalNode } from 'lexical';
+import { $createListItemNode } from '@lexical/list';
+import { $getSelection, $isRangeSelection } from 'lexical';
+import type { LexicalEditor } from 'lexical';
 import { $isCaretOnElementEdgeVisualLine } from '#client/editor/outline/selection/visual-line';
 
-import { getBodyWrapper, getPreviousContentSibling } from '#client/editor/outline/list-structure';
+import { $getOrCreateChildList, getChildItems, getPreviousContentSibling, isBodyItem, isContentItem, removeChildItem } from '#client/editor/outline/list-structure';
 import { $isNoteFolded } from '#client/editor/outline/fold-state';
 import { resolveContentItemFromNode } from '#client/editor/outline/schema';
 import { $selectItemEdge, isPointAtBoundary } from '#client/editor/outline/selection/caret';
@@ -15,60 +16,8 @@ import {
   getParentContentItem,
   isWithinBoundary,
 } from '#client/editor/outline/selection/tree';
-import type { NoteBodyNode } from '#client/editor/outline/note-body-node';
-import { $createBodyWrapper, $isNoteBodyNode, isBodyWrapper } from '#client/editor/outline/note-body-node';
+import { $setNoteMarker } from '#client/editor/outline/note-state';
 import { getNoteBody, $getNoteForBody } from '#client/editor/outline/selection/body-region';
-
-/**
- * Reconcile concurrently-created body-wrappers so a note keeps at most one body
- * (the documented invariant). Under collaboration, two `Shift+Enter`s on the
- * same body-less note can each insert a body-wrapper before either syncs; on
- * merge the note ends up with several. Keep the first body and fold every later
- * body-wrapper's content into it, dropping the now-empty wrappers. A node
- * transform runs this until the tree is stable.
- */
-export function $reconcileNoteBodyWrappers(note: ListItemNode): void {
-  // Collect every body-wrapper in the note's adjacency run (its siblings up to
-  // the next content note — body-wrapper(s) and an optional children-wrapper, in
-  // any order). A concurrent collab merge can land a body-wrapper after the
-  // children-wrapper (`note, children-wrapper, body-wrapper`), where the
-  // immediate-sibling getBodyWrapper would miss it and leave the body orphaned.
-  // The run ends at the next content note (a body-wrapper / children-wrapper are
-  // not content items); collect every body-wrapper before it.
-  const runEnd = getNextContentSibling(note);
-  const bodyWrappers: ListItemNode[] = [];
-  let sibling: LexicalNode | null = note.getNextSibling();
-  while (sibling !== null && sibling !== runEnd) {
-    const after: LexicalNode | null = sibling.getNextSibling();
-    if (isBodyWrapper(sibling)) {
-      bodyWrappers.push(sibling);
-    }
-    sibling = after;
-  }
-
-  const [firstWrapper, ...duplicateWrappers] = bodyWrappers;
-  if (!firstWrapper) {
-    return;
-  }
-  const firstBody = firstWrapper.getFirstChild();
-  if (!$isNoteBodyNode(firstBody)) {
-    return;
-  }
-  // The body-wrapper belongs immediately after the note (before any
-  // children-wrapper). Move it there if a merge stranded it elsewhere.
-  if (note.getNextSibling() !== firstWrapper) {
-    note.insertAfter(firstWrapper);
-  }
-  // Fold every other body-wrapper's content into the first and drop it, so the
-  // note keeps at most one body.
-  for (const duplicate of duplicateWrappers) {
-    const duplicateBody = duplicate.getFirstChild();
-    if ($isNoteBodyNode(duplicateBody)) {
-      firstBody.append(...duplicateBody.getChildren());
-    }
-    duplicate.remove();
-  }
-}
 
 /**
  * The content note directly below `note` in document order, ignoring any body:
@@ -106,6 +55,46 @@ function $noteAbove(note: ListItemNode): ListItemNode | null {
   return getParentContentItem(note);
 }
 
+/** The items a note shows below its text: its children, or only its bodies while folded. */
+function $shownChildItems(note: ListItemNode): ListItemNode[] {
+  const nested = getNestedList(note);
+  const items = nested ? getChildItems(nested) : [];
+  return $isNoteFolded(note) ? items.filter(isBodyItem) : items;
+}
+
+function $nextItem(item: ListItemNode): ListItemNode | null {
+  for (let sibling = item.getNextSibling(); sibling; sibling = sibling.getNextSibling()) {
+    if (isBodyItem(sibling) || isContentItem(sibling)) return sibling;
+  }
+  return null;
+}
+
+function $previousItem(item: ListItemNode): ListItemNode | null {
+  for (let sibling = item.getPreviousSibling(); sibling; sibling = sibling.getPreviousSibling()) {
+    if (isBodyItem(sibling) || isContentItem(sibling)) return sibling;
+  }
+  return null;
+}
+
+/** The line shown right below `note`'s text: a note or a body. */
+function $lineBelow(note: ListItemNode): ListItemNode | null {
+  const first = $shownChildItems(note)[0];
+  if (first) return first;
+  for (let current: ListItemNode | null = note; current; current = getParentContentItem(current)) {
+    const next = $nextItem(current);
+    if (next) return next;
+  }
+  return null;
+}
+
+/** The line shown right above `note`'s text: a note or a body. */
+function $lineAbove(note: ListItemNode): ListItemNode | null {
+  let line = $previousItem(note);
+  if (!line) return getParentContentItem(note);
+  for (let last = $shownChildItems(line).at(-1); last; last = $shownChildItems(line).at(-1)) line = last;
+  return line;
+}
+
 // Is the caret on the visual edge line of `note`'s content toward `edge`? A
 // note's label can soft-wrap over several visual lines, so a vertical arrow only
 // leaves the note (into an adjacent body) from the edge line; from an interior
@@ -140,64 +129,48 @@ export function $skipBodyForNav(
   if (!note) return false;
   const forward = direction === 'down' || direction === 'right';
   const vertical = direction === 'up' || direction === 'down';
-  const above = forward ? null : $noteAbove(note);
-  if (forward) {
-    if (!getBodyWrapper(note)) return false;
-  } else if (!above || !isWithinBoundary(above, boundaryRoot) || !getBodyWrapper(above)) {
-    return false;
-  }
+  const line = forward ? $lineBelow(note) : $lineAbove(note);
+  if (!isBodyItem(line) || !isWithinBoundary(line, boundaryRoot)) return false;
+  const nearest = forward ? $noteBelow(note) : $noteAbove(note);
+  const target = nearest && isWithinBoundary(nearest, boundaryRoot) ? nearest : null;
+  if (!forward && !target) return false;
   const onEdge = vertical
     ? $caretOnNoteEdgeLine(editor, note, forward ? 'trailing' : 'leading')
     : isPointAtBoundary(selection.anchor, note, forward ? 'end' : 'start');
   if (!onEdge) return false;
-  let target = above;
-  if (forward) {
-    const below = $noteBelow(note);
-    target = below && isWithinBoundary(below, boundaryRoot) ? below : null;
-  }
   if (target) $selectItemEdge(target, forward ? 'start' : 'end');
   else if (vertical) $selectItemEdge(note, 'end');
   return true;
 }
 
 /**
- * Add a body to the note (or return its existing one), and place the caret at
- * the start of the body. The body-wrapper is inserted immediately after the
- * note's content item, before any children-wrapper.
+ * Add a body to the note as its first child, or continue its first body, with
+ * the caret at the body's end.
  */
-export function $addNoteBody(note: ListItemNode): NoteBodyNode {
+export function $addNoteBody(note: ListItemNode): ListItemNode {
   const existing = getNoteBody(note);
   if (existing) {
-    // Land at the end: the gesture means "add to this note's body", so typing
-    // appends. Landing at the start would fuse the new text onto the existing
-    // text with no separator.
     existing.selectEnd();
     return existing;
   }
-
-  const wrapper = $createBodyWrapper();
-  note.insertAfter(wrapper);
-  const body = wrapper.getFirstChild();
-  if (!$isNoteBodyNode(body)) {
-    throw new Error('Expected freshly created body-wrapper to hold a note body.');
-  }
-  // Anchor the caret on an empty text node inside the body (mirroring how an
-  // empty note holds its caret), so typed text lands in the body rather than
-  // bubbling up to the list-item parent.
-  const anchor = $createTextNode('');
-  body.append(anchor);
-  anchor.select(0, 0);
+  const body = $createListItemNode();
+  $setNoteMarker(body, 'block');
+  const list = $getOrCreateChildList(note);
+  const first = list.getFirstChild();
+  if (first) first.insertBefore(body);
+  else list.append(body);
+  body.select(0, 0);
   return body;
 }
 
-/** Remove a note body and place the caret back at the end of its note. */
-export function $removeNoteBody(body: NoteBodyNode): void {
-  const note = $getNoteForBody(body);
-  body.getParent()?.remove();
-  note?.selectEnd();
+/** Remove a body and place the caret at the end of the line above it. */
+export function $removeNoteBody(body: ListItemNode): void {
+  const above = $getNoteForBody(body) ?? $previousItem(body);
+  removeChildItem(body);
+  above?.selectEnd();
 }
 
 /** True when the body has no text content (after trimming whitespace). */
-export function isNoteBodyEmpty(body: NoteBodyNode): boolean {
+export function isNoteBodyEmpty(body: ListItemNode): boolean {
   return body.getTextContent().trim().length === 0;
 }

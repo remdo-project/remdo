@@ -33,11 +33,7 @@ describe('assertEditorSchema', () => {
   );
 
   it('accepts line breaks in a body', () => {
-    const bodyWrapper = {
-      type: 'note-body-wrapper', version: 1,
-      children: [{ type: 'note-body', version: 1, children: [lineBreak, link] }],
-    };
-    assertEditorSchema(editNotes(minimalValid(), { note1: (note) => [note, bodyWrapper] }));
+    expect(() => assertEditorSchema(buildFixtureState('- note1\n    > one\n    > two'))).not.toThrow();
   });
 
   it(

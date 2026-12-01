@@ -4,14 +4,14 @@ import { $getRoot, $hasUpdateTag, $setState, mergeRegister } from 'lexical';
 import { useEffect, useRef } from 'react';
 import { createUniqueNoteId } from '#domain/notes/ids';
 import { $getNoteId, noteIdState } from '#client/editor/runtime/note-ids/note-id-state';
-import { isWrapperItem } from '#client/editor/outline/list-structure';
+import { isChildrenWrapper } from '#client/editor/outline/list-structure';
 import { useCollaborationStatus } from '#client/editor/runtime/collaboration';
 import { $normalizeNoteIdsOnLoad } from './note-id-normalization';
 import { NOTE_ID_NORMALIZE_TAG, TEST_BRIDGE_LOAD_TAG } from '#client/editor/foundation/update-tags';
 
 function $ensureNoteId(item: ListItemNode) {
-  // Adjacency wrappers (children-wrapper, body-wrapper) are not notes.
-  if (isWrapperItem(item) || $getNoteId(item)) {
+  // A children-wrapper is not a note.
+  if (isChildrenWrapper(item) || $getNoteId(item)) {
     return;
   }
 

@@ -139,18 +139,26 @@ describe('building fixture state from a test document', () => {
     `)).toEqual([
       { type: 'listitem', noteId: 'done', value: 1, marker: 'bullet', checkbox: true, checkState: true, children: [{ type: 'text', text: 'done' }] },
       {
-        type: 'note-body-wrapper',
+        type: 'listitem',
+        value: 2,
         children: [{
-          type: 'note-body',
-          children: [
-            { type: 'text', text: 'body', format: 1 },
-            { type: 'linebreak' },
-            { type: 'linebreak' },
-            { type: 'text', text: 'last' },
-          ],
+          type: 'list',
+          children: [{
+            type: 'listitem',
+            noteId: 'doneBody',
+            value: 1,
+            indent: 1,
+            marker: 'block',
+            children: [
+              { type: 'text', text: '**body**' },
+              { type: 'linebreak' },
+              { type: 'linebreak' },
+              { type: 'text', text: 'last' },
+            ],
+          }],
         }],
       },
-      { type: 'listitem', noteId: 'open', value: 3, marker: 'bullet', children: [{ type: 'text', text: 'open' }] },
+      { type: 'listitem', noteId: 'open', value: 2, marker: 'bullet', children: [{ type: 'text', text: 'open' }] },
     ]);
     expect(firstList('1. [x] step')).toEqual([
       { type: 'listitem', noteId: 'step', value: 1, marker: 'number', checkbox: true, checkState: true, children: [{ type: 'text', text: 'step' }] },

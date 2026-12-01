@@ -5,8 +5,6 @@ export const editorTheme: EditorThemeClasses = {
   // checkboxes); `editor-root` adds editor-only chrome and interaction state.
   root: 'editor-root remdo-outline',
   paragraph: 'editor-paragraph',
-  noteBody: 'note-body',
-  noteBodyWrapper: 'note-body-wrapper',
   link: 'text-link',
   text: {
     bold: 'text-bold',

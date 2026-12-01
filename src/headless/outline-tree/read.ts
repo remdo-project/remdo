@@ -4,7 +4,7 @@ import type { ListItemNode, ListNode } from '@lexical/list';
 import type { LexicalNode, TextFormatType } from 'lexical';
 import { $getRoot, $getState, $isLineBreakNode, $isTextNode } from 'lexical';
 import { $isDateNode } from '#client/editor/features/date/date-node';
-import { getContentSiblings } from '#client/editor/outline/list-structure';
+import { getChildItems } from '#client/editor/outline/list-structure';
 import { $resolveRootContentList } from '#client/editor/outline/schema';
 import { getNestedList } from '#client/editor/outline/selection/tree';
 import { $getNoteId } from '#client/editor/runtime/note-ids/note-id-state';
@@ -37,7 +37,7 @@ export function $readTree(): Document {
 
 function $readNotes(list: ListNode): TreeNote[] {
   const notes: TreeNote[] = [];
-  for (const item of getContentSiblings(list)) {
+  for (const item of getChildItems(list)) {
     const note = $readNote(item, { afterNumber: isNumbered(notes.at(-1)) });
     notes.push(note);
     // A body has no children, so notes nested under one read as the notes after it.

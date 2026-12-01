@@ -5,7 +5,7 @@ import type { Token } from 'markdown-it';
 export interface MarkdownNote {
   text?: string;
   checked?: true;
-  /** The note's body: its `>` lines before any child, each read as inline Markdown, joined by line breaks. */
+  /** The note's body: its `>` lines before any child, as Markdown source joined by line breaks. */
   body?: string;
   id?: string;
   folded?: true;
@@ -40,7 +40,6 @@ export interface MarkdownItem {
   inline?: Token[];
   /** The marker line's text after the checkbox, trimmed, then without its selection tags. */
   content: string;
-  bodyLines?: Token[][];
   /** The body's lines without their `>` prefixes. */
   bodySource?: string[];
 }
@@ -256,10 +255,8 @@ function readBody(tokens: Token[], open: number, frame: Frame, lines: string[]):
   if (source.some((line) => !/^\s*>/.test(line))) {
     throw new Error('Every body line starts with >, on its own line below the note\'s text.');
   }
-  const bodyLines = source.map((line) => markdown.parseInline(line.replace(/^\s*> ?/, ''), {})[0]?.children ?? []);
-  note.body = bodyLines.map(plainText).join('\n');
-  frame.item!.bodyLines = bodyLines;
   frame.item!.bodySource = source.map((line) => line.replace(/^\s*> ?/, ''));
+  note.body = frame.item!.bodySource.join('\n');
   frame.textRead = true;
   return closeOf(tokens, open);
 }

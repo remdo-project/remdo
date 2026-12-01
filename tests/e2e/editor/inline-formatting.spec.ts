@@ -247,9 +247,9 @@ test('formats full body text and editable location-header text while preserving 
   await expect(toolbar(page)).toBeVisible();
   await expect.poll(() => page.evaluate(() => globalThis.__remdoTestBridges!.list()[0]!.editor.selection.get())).toBeNull();
   await toolbar(page).getByRole('button', { name: 'Underline', exact: true }).click();
-  await expect(input(page).locator('.note-body .text-underline')).toHaveText(['first line', 'second line']);
+  await expect(input(page).locator('li[data-marker="block"] .text-underline')).toHaveText(['first line', 'second line']);
   await page.keyboard.press('ControlOrMeta+e');
-  await expect(input(page).locator('.note-body .text-code.text-underline')).toHaveText(['first line', 'second line']);
+  await expect(input(page).locator('li[data-marker="block"] .text-code.text-underline')).toHaveText(['first line', 'second line']);
   await expect(input(page)).toBeFocused();
   await expect.poll(() => selectedText(page)).toBe('first line\nsecond line');
   await page.keyboard.press('Escape');
@@ -296,7 +296,7 @@ test('rejects one-note and multi-note structural selections, content-to-body cro
   await page.keyboard.press('Shift+Enter');
   await page.keyboard.type('body');
   await setCaretAtText(page, 'note1', 2);
-  const body = input(page).locator('.note-body');
+  const body = input(page).locator('li[data-marker="block"]');
   const box = (await body.boundingBox())!;
   await page.keyboard.down('Shift');
   await page.mouse.click(box.x + 10, box.y + box.height / 2);

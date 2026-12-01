@@ -42,10 +42,9 @@ test.describe('Folding', () => {
     `);
   });
 
-  test('folding a note that has a body still hides its children', async ({ page, editor }) => {
-    // tree: note1; note2 > note3. Give note2 a body so a body-wrapper sits
-    // between note2 and its children-wrapper, then fold and verify the child
-    // hides (the fold CSS must reach across the body-wrapper).
+  test('folding a note that has a body hides its children and keeps the body', async ({ page, editor }) => {
+    // tree: note1; note2 > note3. Give note2 a body, which sits among its
+    // children, then fold and verify the child hides.
     await editor.load('tree');
 
     await setCaretAtText(page, 'note2', Number.POSITIVE_INFINITY);
@@ -63,6 +62,7 @@ test.describe('Folding', () => {
 
     await expect(listItem).toHaveAttribute('data-folded', 'true');
     await expect(childItem).toBeHidden();
+    await expect(editorLocator(page).locator('li[data-marker="block"]', { hasText: 'its body' })).toBeVisible();
   });
 
   test('opening note menu via shortcut does not toggle folding', async ({ page, editor }) => {
@@ -142,7 +142,7 @@ test.describe('Folding', () => {
       return {
         isCollapsed: sel.isCollapsed,
         anchorText: anchor?.textContent ?? null,
-        inBody: Boolean(el?.closest('.note-body')),
+        inBody: Boolean(el?.closest('li[data-marker="block"]')),
       };
     });
 

@@ -4,7 +4,6 @@ import type { LexicalNode, RangeSelection } from 'lexical';
 
 import { reportInvariant } from '#client/editor/foundation/invariant';
 import { $getNoteBodyFromNode, $getNoteForBody, $isSelectionWithinOneBody, $resolveNoteForSelectionPoint } from '#client/editor/outline/selection/body-region';
-import { isBodyWrapper } from '#client/editor/outline/note-body-node';
 import { getContentSiblings, isContentItem } from '../list-structure';
 import { resolveContentItemFromNode } from '../schema';
 import { getNextContentSibling, normalizeContentRange } from './tree';
@@ -106,7 +105,7 @@ export function $getSelectedNotes(selection: RangeSelection): ListItemNode[] {
   for (const node of candidates) {
     // A node inside a body belongs to that body's owner note (for selection the
     // body is part of its note); resolve to the owner rather than treat it as a
-    // stray. A bare body-wrapper carries no note of its own.
+    // stray.
     const body = $getNoteBodyFromNode(node);
     if (body) {
       const owner = $getNoteForBody(body);
@@ -115,10 +114,6 @@ export function $getSelectedNotes(selection: RangeSelection): ListItemNode[] {
       }
       continue;
     }
-    if (isBodyWrapper(node)) {
-      continue;
-    }
-
     const contentItem = resolveContentItemFromNode(node);
     if (!contentItem) {
       reportInvariant({

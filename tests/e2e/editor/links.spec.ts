@@ -276,7 +276,7 @@ test.describe('note links', () => {
     const focusInBody = await page.evaluate(() => {
       const node = globalThis.getSelection()?.focusNode ?? null;
       const el = node instanceof Element ? node : node?.parentElement ?? null;
-      return Boolean(el?.closest('.note-body'));
+      return Boolean(el?.closest('li[data-marker="block"]'));
     });
     expect(focusInBody).toBe(false);
   });
