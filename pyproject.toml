@@ -21,8 +21,8 @@ dependencies = [
 ]
 
 [tool.uv]
-# Renovate's release-age hold skips lock-file maintenance and updates applied outside its branches, so uv enforces it.
-exclude-newer = "3 days"
+# Renovate's three-day hold stays above this floor (CONTRIBUTING.md#dependency-updates).
+exclude-newer = "1 day"
 
 [tool.ruff]
 line-length = 100

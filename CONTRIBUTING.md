@@ -89,48 +89,47 @@ removed.
 
 ## Dependency Updates
 
-Use [Mend-hosted Renovate](https://docs.renovatebot.com/mend-hosted/overview/) with [renovate.json5](renovate.json5) for dependency updates.
-Keep [Dependabot alerts](https://docs.github.com/en/code-security/concepts/supply-chain-security/about-dependabot-alerts) and
-[Dependabot security updates](https://docs.github.com/en/code-security/dependabot/dependabot-security-updates/about-dependabot-security-updates)
-enabled. Renovate produces version update pull requests, and Dependabot produces
-security fix pull requests.
+Dependency upkeep is a short, occasional chore. An open bot pull request or
+alert on GitHub means updates are waiting; nothing else needs watching. One
+[`remdo-review-deps`](.claude/skills/remdo-review-deps/SKILL.md) run assesses
+each update as a version bump, a code change, or a chance to simplify or drop a
+workaround, and prepares one mechanical batch plus one pull request per update
+that needs code. Once those land, no reminder is left open. Own as little as
+possible; rely on Renovate, Dependabot, and package-manager defaults.
+
+[Mend-hosted Renovate](https://docs.renovatebot.com/mend-hosted/overview/) with [renovate.json5](renovate.json5) raises version updates, and
+[Dependabot alerts](https://docs.github.com/en/code-security/concepts/supply-chain-security/about-dependabot-alerts) with
+[security updates](https://docs.github.com/en/code-security/dependabot/dependabot-security-updates/about-dependabot-security-updates)
+raise security fixes.
 
 Dependency changes preserve workspace catalogs, applicable trust and
 build-approval policy, package-manager integrity, and locked runtime and project
 dependencies.
 
-Dependency updates land only after review, and majors also need the
-developer's approval. Each npm and PyPI update waits three days after its
-release, except a security fix: a fix younger than that lands through the
-`remdo-review-deps` batch with a release-age exclusion for its exact version,
-which a later batch removes once the version is three days old. Updates that
-need no runtime code change land together in one batch pull request; each
-update, or Renovate group that must move together, that needs or enables one
-lands in its own pull request with that code. Changes never go on bot branches:
-their bots stop updating a branch carrying added commits, and a requested
-rebase discards them.
+Updates land only after review; majors also need the developer's approval. Each
+resolved npm and PyPI version is at least one day old; a younger security fix
+lands with a release-age exclusion for its exact version, which a later batch
+removes. Renovate holds npm and PyPI updates for three days, so the bot pull
+requests a landed batch supersedes hold only versions still under that hold;
+the developer closes them and deletes their branches, and Renovate reopens one
+only for newer updates.
+Changes never go on bot branches, which their bots stop updating or rebase
+away.
 
-The developer runs [`remdo-review-deps`](.claude/skills/remdo-review-deps/SKILL.md)
-once Renovate's weekly pull requests open, and when a Dependabot alert opens.
-
-Dependency-specific workarounds and updater holds follow the
-[tracked-comment policy](#code-comments), which is the only record of deferred
-dependency work. A hold that blocks an update disables it with a
-[renovate.json5](renovate.json5) rule; closing a Renovate pull request by hand
-would make Renovate ignore that version, or the whole major for a major,
-instead. Remove an affected existing hold only when the selected update proves
-its deferral obsolete.
+Holds and dependency-specific workarounds follow the
+[tracked-comment policy](#code-comments). A hold disables its update with a
+[renovate.json5](renovate.json5) rule, since closing a Renovate pull request
+that no batch supersedes ignores that version, or the whole major. Remove a
+hold only when an update proves it obsolete.
 
 ### Dependency patches
 
-The [dependency-patch registry](pnpm-workspace.yaml) inventories exact-version patches for upstream runtime
-defects. Each patch records its rationale and a focused regression that fails
-without the correction. Renovate cannot regenerate a patch, so a Renovate
-rule holds each patched dependency's updates for approval.
-
-For an affected dependency update, retain the patch, regenerate it for the new
-exact version, or remove it when its focused regression passes without it. New
-dependency patches require developer approval.
+The [dependency-patch registry](pnpm-workspace.yaml) inventories exact-version
+patches for upstream runtime defects, each with its rationale and a focused
+regression that fails without it. Renovate cannot regenerate a patch, so a
+Renovate rule gives each patched dependency its own pull request, which
+retains or regenerates the patch, or removes it once its regression passes
+without it. New dependency patches require developer approval.
 
 ## UI Libraries
 
