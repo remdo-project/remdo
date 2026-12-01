@@ -40,6 +40,7 @@ import {
   getSubtreeTail,
   removeNoteSubtree,
   isContentDescendantOf,
+  sortHeadsByDocumentOrder,
 } from '#client/editor/outline/selection/tree';
 import { $joinBodies, isNoteBodyEmpty } from '#client/editor/features/note-body/note-body-ops';
 import { getNoteBodies, getNoteBody } from '#client/editor/outline/selection/body-region';
@@ -74,7 +75,7 @@ function $carryBodyToSurvivor(removed: ListItemNode, survivor: ListItemNode): vo
     return;
   }
 
-  $joinBodies(survivingBody, [...getNoteBodies(survivor), ...removedBodies].sort((a, b) => (a.isBefore(b) ? -1 : 1)));
+  $joinBodies(survivingBody, sortHeadsByDocumentOrder([...getNoteBodies(survivor), ...removedBodies]));
 }
 
 function getFirstChildContentItem(item: ListItemNode): ListItemNode | null {

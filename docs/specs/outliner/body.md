@@ -14,10 +14,10 @@ navigation, lifecycle, and merge behavior.
    content and leaves that content text unchanged.
 2. **Ownership.** A body belongs to one note, which may hold several, each
    shown in its place among the note's children; the add gesture continues the
-   first. Bodies that come to sit next to each other join into the first, each
-   later text a new paragraph. Bodies travel with their note through
-   indent/outdent, reorder, structural delete, and [clipboard](./clipboard.md)
-   copy/cut/paste. A middle
+   first. Bodies that come to sit next to each other join into the first: each
+   later text follows as a new paragraph, and an empty body adds nothing.
+   Bodies travel with their note through indent/outdent, reorder, structural
+   delete, and [clipboard](./clipboard.md) copy/cut/paste. A middle
    [split](./insertion.md#default-behavior-caret-selection) transfers them
    to the fresh note holding the trailing text.
 3. **Visually distinct.** A body renders set apart from the note's content. If
@@ -103,6 +103,6 @@ When two notes merge into one (see [Deletion](./deletion.md) for when a
 2. **Exactly one has bodies.** The merge proceeds and the surviving note ends up
    with those bodies.
 3. **Both have bodies.** The merge proceeds and the surviving note's first body
-   keeps all their texts in document order, each a new paragraph. An empty
-   body contributes no text and no separator. A merge never silently discards
-   body text, and undo restores both notes and their bodies as a single step.
+   joins all their texts in document order, as bodies that meet join. A merge
+   never silently discards body text, and undo restores both notes and their
+   bodies as a single step.

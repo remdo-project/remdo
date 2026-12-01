@@ -158,10 +158,11 @@ export function isNoteBodyEmpty(body: ListItemNode): boolean {
   return body.getTextContent().trim().length === 0;
 }
 
-/** Join `bodies`' texts, in order, into `into` as paragraphs, removing the others; an empty body adds no text. */
+/** Join `bodies`' texts, in order, into `into`, one of them, as paragraphs, removing the others; an empty body adds no text. */
 export function $joinBodies(into: ListItemNode, bodies: readonly ListItemNode[]): void {
   const texts = bodies.filter((body) => !isNoteBodyEmpty(body));
-  into.append(...texts.flatMap((body, index) => [...(index > 0 ? [$createLineBreakNode(), $createLineBreakNode()] : []), ...body.getChildren()]));
+  const kept = texts[0] === into ? 1 : 0;
+  into.append(...texts.slice(kept).flatMap((body, index) => [...(index + kept > 0 ? [$createLineBreakNode(), $createLineBreakNode()] : []), ...body.getChildren()]));
   for (const body of bodies) {
     if (body !== into) removeNoteSubtree(body);
   }

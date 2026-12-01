@@ -1,4 +1,5 @@
 import { $getNoteByText,
+  $insertBodyAfter,
   collapseDomSelectionAtNode,
   copySelection,
   copySelectionClipboardData,
@@ -17,7 +18,6 @@ import { $getNoteByText,
 import { describe, expect, it } from 'vitest';
 import { act } from '@testing-library/react';
 import { $createListItemNode, $createListNode } from '@lexical/list';
-import type { ListItemNode } from '@lexical/list';
 import { REDO_COMMAND, UNDO_COMMAND, $createLineBreakNode, $createTextNode, $getRoot, $getSelection, $isLineBreakNode, $isRangeSelection, $isTextNode, $setState  } from 'lexical';
 import { REORDER_NOTES_DOWN_COMMAND } from '#client/editor/foundation/commands';
 import { $createBodySourceNode } from '#client/editor/outline/body-source-node';
@@ -27,7 +27,7 @@ import type { OutlineNote } from '../../../../headless/outline-tree/tree';
 import { $readInlineFormatTarget } from '#client/editor/features/inline-formatting/selection';
 import { $normalizeOutlineRoot } from '#client/editor/outline/normalization';
 import type { RemdoTestApi } from '#client/editor/dev';
-import { getChildItems, getNodesForNote, isBodyItem } from '#client/editor/outline/list-structure';
+import { getChildItems, isBodyItem } from '#client/editor/outline/list-structure';
 import { $setNoteMarker } from '#client/editor/outline/note-state';
 import { getNoteOwnText } from '#client/editor/outline/selection/note-body';
 import { getNestedList, getSubtreeTail, removeNoteSubtree } from '#client/editor/outline/selection/tree';
@@ -1022,12 +1022,6 @@ describe('note body vertical navigation (docs/specs/outliner/body.md)', () => {
     expect(readCaretNoteId(remdo)).toBe('note1');
   });
 
-  const $insertBodyAfter = (item: ListItemNode, text: string) => {
-    const body = $createListItemNode();
-    $setNoteMarker(body, 'block');
-    getNodesForNote(item).at(-1)!.insertAfter(body.append($createTextNode(text)));
-  };
-
   it('merging keeps body texts in document order when the survivor\'s body follows the merged note', meta({ fixture: 'tree' }), async ({ remdo }) => {
     // tree: note1; note2 > [note3 > body b3, body b2]. Backspace at note3's start merges it into note2.
     await placeCaretAtNote(remdo, 'note3', Number.POSITIVE_INFINITY);
@@ -1154,10 +1148,8 @@ describe('note body vertical navigation (docs/specs/outliner/body.md)', () => {
 
   it('joins two bodies\' source into one block, keeping the caret, when the note between them is deleted', meta({ document: '- n\n    > | x |\n    > |---|\n    - c' }), async ({ remdo }) => {
     await remdo.mutate(() => {
-      const body = $createListItemNode();
-      $setNoteMarker(body, 'block');
       const line = $createBodySourceNode('| y |');
-      $getNoteByText('c').insertAfter(body.append(line, $createLineBreakNode(), $createBodySourceNode('|---|')));
+      $insertBodyAfter($getNoteByText('c'), [line, $createLineBreakNode(), $createBodySourceNode('|---|')]);
       line.select(1, 1);
       removeNoteSubtree($getNoteByText('c'));
     });

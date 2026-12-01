@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { waitFor } from '@testing-library/react';
-import { $createListItemNode } from '@lexical/list';
-import { $createTextNode, UNDO_COMMAND } from 'lexical';
-import { $setNoteMarker } from '#client/editor/outline/note-state';
+import { UNDO_COMMAND } from 'lexical';
 
-import { $getNoteByText, placeCaretAtNote, pressKey, readOutline, selectStructuralNotes, typeText, meta } from '#tests';
+import { $getNoteByText, $insertBodyAfter, placeCaretAtNote, pressKey, readOutline, selectStructuralNotes, typeText, meta } from '#tests';
 import { createCollabPeer } from './_support/remdo-peers';
 import { COLLAB_LONG_TIMEOUT_MS } from './_support/timeouts';
 
@@ -125,11 +123,7 @@ describe('note body collaboration', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
 
   it('two bodies joined on one peer reach the other as one body, their text once', meta({ fixture: 'body-and-children' }), async ({ remdo }) => {
     const secondary = await createCollabPeer(remdo);
-    await remdo.mutate(() => {
-      const body = $createListItemNode();
-      $setNoteMarker(body, 'block');
-      $getNoteByText('note2').insertAfter(body.append($createTextNode('more')));
-    });
+    await remdo.mutate(() => $insertBodyAfter($getNoteByText('note2'), 'more'));
     await remdo.waitForSynced();
 
     await selectStructuralNotes(remdo, 'note2');

@@ -171,10 +171,11 @@ function $keepSourceLineText(node: TextNode): void {
   for (const point of points) point.set(source.getKey(), point.offset, 'text');
 }
 
-// Bodies that come to sit next to each other, as when the note between them moves away, join into one.
+// A file reads consecutive `>` lines as one body, so bodies that meet join.
 function $joinNextBody(item: ListItemNode): void {
+  if (!isBodyItem(item)) return;
   const next = item.getNextSibling();
-  if (isBodyItem(item) && isBodyItem(next)) $joinBodies(item, [item, next]);
+  if (isBodyItem(next)) $joinBodies(item, [item, next]);
 }
 
 /** The note body containing the current caret/selection, or null. */
