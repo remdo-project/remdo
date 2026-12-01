@@ -66,10 +66,11 @@ def line_breaks(value):
     raise TypeError(f"{value!r} isn't text")
 
 
-def indentation(document):
-    """A generous bound on the indentation writing `document` takes, which grows with the square
-    of its depth, so a small tree can't make a huge text: each level as wide as the widest list
-    marker the tree's numbers could take."""
+def markup(document):
+    """A generous bound on the indentation and list markers writing `document` adds to its text,
+    which grows with the square of its depth and with the width of its list numbers, so a small
+    tree can't make a huge text: each line's marker, and each level of its indent, as wide as the
+    widest marker the tree's numbers could take."""
     levels = 0
     widest = 1
     stack = [(note, 0, len(document.children)) for note in document.children]
@@ -78,10 +79,13 @@ def indentation(document):
         value = note.marker[1] if note.kind == "outline" and len(note.marker) > 1 else None
         if value is not None and type(value) is not int:
             raise TypeError(f"{value!r} isn't a marker's number")
+        # The writer spells a heading's level out in full.
+        if note.kind == "outline" and note.marker[0] == "heading" and not 1 <= value <= 6:
+            raise ValueError(f"{value} isn't a heading level")
         if note.kind == "outline" and note.marker[0] == "number":
             widest = max(widest, len(str((value or 0) + siblings)))
         lines = 1 + len(note.source) + line_breaks([note.name, note.id, note.source, note.runs])
-        levels += depth * lines
+        levels += (depth + 1) * lines
         stack.extend((child, depth + 1, len(note.children)) for child in note.children)
     return levels * max(4, widest + 2)
 
@@ -117,10 +121,10 @@ class WriteView(NotesView):
         tree = data.validated_data["tree"]
         try:
             document = text_format.from_json(tree)
-            indent = indentation(document)
+            added = markup(document)
         except (KeyError, TypeError, ValueError, AttributeError, RecursionError) as error:
             raise serializers.ValidationError({"tree": "Not an outline tree."}) from error
-        if indent > FILE_MAX_BYTES:
+        if added > FILE_MAX_BYTES:
             raise serializers.ValidationError({"tree": "Over the file limit."})
         try:
             text = text_format.write(document, source)

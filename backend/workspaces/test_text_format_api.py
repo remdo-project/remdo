@@ -79,11 +79,6 @@ class TextFormatApiTests(TestCase):
         numbered = {**outline(), "marker": {"kind": "number", "start": 999_999_999}}
         unnumbered = {**outline(), "marker": {"kind": "number", "start": None}}
         self.assertFalse(faithful({"id": None, "children": [numbered, unnumbered]}))
-        self.assertFalse(
-            faithful(
-                {"id": None, "children": [{**outline(), "marker": {"kind": "heading", "level": 7}}]}
-            )
-        )
 
     def test_write_refuses_a_tree_nested_past_what_it_can_hold(self):
         self.assertEqual(self.post("write", {"tree": chain(5000)[0]}).status_code, 400)
@@ -121,10 +116,33 @@ class TextFormatApiTests(TestCase):
             self.assertEqual(response.json(), {"tree": "Over the file limit."}, runs[0]["kind"])
             write.assert_not_called()
 
+    def test_write_counts_list_numbers_toward_the_file_limit(self):
+        start = int("9" * 2000)
+        numbered = {**outline(), "marker": {"kind": "number", "start": start}}
+        continued = {**outline(), "marker": {"kind": "number", "start": None}}
+        tree = {"id": None, "children": [numbered, *(continued for _ in range(6000))]}
+
+        with mock.patch.object(text_format, "write", side_effect=AssertionError("wrote")) as write:
+            response = self.post("write", {"tree": tree})
+
+        self.assertEqual(response.json(), {"tree": "Over the file limit."})
+        write.assert_not_called()
+
     def test_write_refuses_a_marker_number_that_isnt_one(self):
-        for marker in ({"kind": "heading", "level": "1"}, {"kind": "number", "start": "5"}):
+        for marker in (
+            {"kind": "heading", "level": "1"},
+            {"kind": "heading", "level": 7},
+            {"kind": "heading", "level": 10**9},
+            {"kind": "number", "start": "5"},
+        ):
             tree = {"id": None, "children": [{**outline(), "marker": marker}]}
-            self.assertEqual(self.post("write", {"tree": tree}).status_code, 400, marker)
+            with mock.patch.object(
+                text_format, "write", side_effect=AssertionError("wrote")
+            ) as write:
+                response = self.post("write", {"tree": tree})
+
+            self.assertEqual(response.status_code, 400, marker)
+            write.assert_not_called()
 
 
 def outline():
