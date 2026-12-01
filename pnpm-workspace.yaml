@@ -1,6 +1,6 @@
 catalogMode: prefer
 
-# pnpm's default age, set explicitly so pnpm enforces it strictly; Renovate's three-day hold stays above it (CONTRIBUTING.md#dependency-updates).
+# pnpm's default, set explicitly so pnpm enforces it strictly; keep below Renovate's three-day hold (CONTRIBUTING.md#dependency-updates).
 minimumReleaseAge: 1440
 minimumReleaseAgeExcludePrune: true
 trustPolicy: no-downgrade

@@ -109,12 +109,11 @@ dependencies.
 Updates land only after review; majors also need the developer's approval. Each
 resolved npm and PyPI version is at least one day old; a younger security fix
 lands with a release-age exclusion for its exact version, which a later batch
-removes. Renovate holds npm and PyPI updates for three days, so the bot pull
-requests a landed batch supersedes hold only versions still under that hold;
-the developer closes them and deletes their branches, and Renovate reopens one
-only for newer updates.
-Changes never go on bot branches, which their bots stop updating or rebase
-away.
+removes once that version is a day old. Renovate holds npm and PyPI updates
+for three days, so after a batch lands, a bot pull request it supersedes stays
+open only for updates still in that hold; the developer closes it and deletes
+its branch, and Renovate reopens it only for newer updates. Changes never go on
+bot branches, which their bots stop updating or rebase away.
 
 Holds and dependency-specific workarounds follow the
 [tracked-comment policy](#code-comments). A hold disables its update with a
@@ -127,9 +126,10 @@ hold only when an update proves it obsolete.
 The [dependency-patch registry](pnpm-workspace.yaml) inventories exact-version
 patches for upstream runtime defects, each with its rationale and a focused
 regression that fails without it. Renovate cannot regenerate a patch, so a
-Renovate rule gives each patched dependency its own pull request, which
-retains or regenerates the patch, or removes it once its regression passes
-without it. New dependency patches require developer approval.
+Renovate rule gives each patched dependency its own bot pull request, and its
+update lands as a code change that retains or regenerates the patch, or removes
+it once its regression passes without it. New dependency patches require
+developer approval.
 
 ## UI Libraries
 
