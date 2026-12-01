@@ -29,7 +29,7 @@ import { $setNoteFolded } from '#client/editor/outline/fold-state';
 import { noteIdState } from '#client/editor/runtime/note-ids/note-id-state';
 import { $normalizeNoteIdsOnLoad } from '#client/editor/runtime/note-ids/note-id-normalization';
 import { $skipBodyForNav } from './note-body-ops';
-import { getNoteBody } from '#client/editor/outline/selection/body-region';
+import { getNoteBodies, getNoteBody } from '#client/editor/outline/selection/body-region';
 import { $resolveLinkPickerOptions } from '#client/editor/features/links/picker/options';
 
 describe('note body (docs/specs/outliner/body.md)', () => {
@@ -1060,5 +1060,21 @@ describe('note body vertical navigation (docs/specs/outliner/body.md)', () => {
       return getChildItems(nested).map((item) => item.getTextContent());
     });
     expect(children).toEqual(['b', 'pbody', 'b']);
+  });
+
+  it('merging joins every body of both notes into the survivor\'s first body', meta({ fixture: 'flat' }), async ({ remdo }) => {
+    await placeCaretAtNote(remdo, 'note1', Number.POSITIVE_INFINITY);
+    await pressKey(remdo, { key: 'Enter', shift: true });
+    await typeText(remdo, 'A1');
+    await remdo.mutate(() => $insertBodyAfter(getNoteBody($getNoteByText('note1'))!, 'A2'));
+    await placeCaretAtNote(remdo, 'note2', Number.POSITIVE_INFINITY);
+    await pressKey(remdo, { key: 'Enter', shift: true });
+    await typeText(remdo, 'B');
+
+    await placeCaretAtNote(remdo, 'note2', 0);
+    await pressKey(remdo, { key: 'Backspace' });
+
+    expect(remdo.validate(() => getNoteBodies($getNoteByText('note1 note2')).map((body) => body.getTextContent())))
+      .toEqual(['A1\nA2\nB']);
   });
 });

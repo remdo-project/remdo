@@ -60,9 +60,9 @@ function getParentNote(list: ListNode): ListItemNode | null {
 
 // Before `removed` is deleted in a merge, carry its bodies to `survivor`
 // (docs/specs/outliner/body.md "Note merge"). When the survivor has no body they
-// become its first children. Otherwise their lines join the survivor's first body
-// across a line break in document order, so merging never silently drops or
-// reorders text; undo restores both notes as one step.
+// become its first children. Otherwise every body of both notes joins the
+// survivor's first body across line breaks in document order, so merging never
+// silently drops or reorders text; undo restores both notes as one step.
 function $carryBodyToSurvivor(removed: ListItemNode, survivor: ListItemNode): void {
   const removedBodies = getNoteBodies(removed);
   if (removedBodies.length === 0) {
@@ -75,19 +75,11 @@ function $carryBodyToSurvivor(removed: ListItemNode, survivor: ListItemNode): vo
     return;
   }
 
-  const before = removedBodies.filter((body) => body.isBefore(survivingBody));
-  const after = removedBodies.filter((body) => !before.includes(body));
-  for (const removedBody of [...before.toReversed(), ...after]) {
-    if (!isNoteBodyEmpty(removedBody)) {
-      const carried = removedBody.getChildren();
-      const separator = isNoteBodyEmpty(survivingBody) ? [] : [$createLineBreakNode()];
-      if (before.includes(removedBody)) {
-        survivingBody.splice(0, 0, [...carried, ...separator]);
-      } else {
-        survivingBody.append(...separator, ...carried);
-      }
-    }
-    removeNoteSubtree(removedBody);
+  const bodies = [...getNoteBodies(survivor), ...removedBodies].sort((a, b) => (a.isBefore(b) ? -1 : 1));
+  const texts = bodies.filter((body) => !isNoteBodyEmpty(body));
+  survivingBody.append(...texts.flatMap((body, index) => [...(index > 0 ? [$createLineBreakNode()] : []), ...body.getChildren()]));
+  for (const body of bodies) {
+    if (body !== survivingBody) removeNoteSubtree(body);
   }
 }
 
