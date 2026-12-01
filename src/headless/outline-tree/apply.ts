@@ -1,4 +1,3 @@
-import { isDeepStrictEqual } from 'node:util';
 import { $getNoteChecked, $setNoteCheckbox, $setNoteCheckedRaw, $setNoteMarker, verbatimState } from '#client/editor/outline/note-state';
 import { $createLinkNode, $isLinkNode } from '@lexical/link';
 import type { LinkNode } from '@lexical/link';
@@ -225,12 +224,21 @@ function $place(list: ListNode, previous: ListItemNode | null, nodes: LexicalNod
   else list.append(...nodes);
 }
 
+function sameJson(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length
+    && keys.every((key) => Object.hasOwn(b, key) && sameJson((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key]));
+}
+
 // A note's IDs are claimed apart from its content.
 const own = (note: TreeNote) => (note.kind === 'outline' ? { ...note, cacheId: null, id: null, children: [] } : { ...note, cacheId: null });
 
 function $updateNote(item: ListItemNode, note: TreeNote, afterNumber: boolean) {
   const current = $readNote(item, { children: false, afterNumber });
-  if (isDeepStrictEqual(own(current), own(note))) return;
+  if (sameJson(own(current), own(note))) return;
   $setNoteMarker(item, markerOf(note));
   const outline = note.kind === 'outline' ? note : null;
   // A note without a checkbox whose text is all struck through is checked, its text kept unstruck.
