@@ -93,26 +93,44 @@ function $nameAndRuns(nodes: readonly LexicalNode[]): { name: string | null; run
 }
 
 /**
- * A body's blocks from its content: blank lines divide them, and a block holding source text reads
- * as written, where a paragraph's line breaks are hard breaks.
+ * A body's blocks from its content: its paragraphs, which blank lines and source text divide, a
+ * paragraph's line breaks being hard breaks, and the source text between them as written.
  */
 export function $bodyBlocks(nodes: readonly LexicalNode[]): Run[][] {
-  const blocks: LexicalNode[][] = [[]];
-  nodes.forEach((node, index) => {
-    if ($isLineBreakNode(node) && ($isLineBreakNode(nodes[index - 1]) || $isLineBreakNode(nodes[index + 1]))) {
-      if (blocks.at(-1)!.length > 0) blocks.push([]);
+  const lines: LexicalNode[][] = [[]];
+  for (const node of nodes) {
+    if ($isLineBreakNode(node)) lines.push([]);
+    else lines.at(-1)!.push(node);
+  }
+  const blocks: Run[][] = [];
+  let source: string[] = [];
+  let paragraph: LexicalNode[][] = [];
+  const flushSource = () => {
+    const text = source.join('\n').replace(/\n+$/, '');
+    if (text.trim()) blocks.push([{ kind: 'verbatim', text }]);
+    source = [];
+  };
+  const flushParagraph = () => {
+    const read = paragraph.flatMap((line, index): Run[] => [...(index > 0 ? [{ kind: 'break' } as const] : []), ...$runsOf(line, true)]);
+    const runs = trimRuns(asWrittenLines(normalizeRuns(read)));
+    if (runs.length > 0) blocks.push(runs);
+    paragraph = [];
+  };
+  for (const line of lines) {
+    if (line.some($isBodySourceNode)) {
+      flushParagraph();
+      source.push(line.map((node) => node.getTextContent()).join(''));
+    } else if (line.every((node) => $isTextNode(node) && !node.getTextContent().trim())) {
+      flushParagraph();
+      if (source.length > 0) source.push('');
     } else {
-      blocks.at(-1)!.push(node);
+      flushSource();
+      paragraph.push(line);
     }
-  });
-  return blocks.flatMap((block): Run[][] => {
-    if (block.some($isBodySourceNode)) {
-      const text = block.map((node) => ($isLineBreakNode(node) ? '\n' : node.getTextContent())).join('');
-      return text.trim() ? [[{ kind: 'verbatim', text }]] : [];
-    }
-    const runs = trimRuns(asWrittenLines(normalizeRuns($runsOf(block, true))));
-    return runs.length > 0 ? [runs] : [];
-  });
+  }
+  flushParagraph();
+  flushSource();
+  return blocks;
 }
 
 /**

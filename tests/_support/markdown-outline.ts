@@ -311,31 +311,32 @@ function readSelection(
 
 /**
  * A body's blocks as Python's reader divides them (`body_blocks` in text_format.py): a paragraph's
- * inline tokens, or another block's lines as written, which a paragraph holding text the tree
- * doesn't model is too.
+ * inline tokens, or the lines between paragraphs as written, which a paragraph holding text the
+ * tree doesn't model is part of.
  */
 export function readBodyBlocks(lines: string[]): Array<{ inline: Token[] } | { verbatim: string }> {
   // Front matter, as Python's `_is_front_matter` tells it.
   if (lines.length > 1 && lines[0] === '---' && lines.at(-1) === '---') return [{ verbatim: lines.join('\n') }];
   const tokens = markdown.parse(lines.join('\n'), {});
   const blocks: Array<{ inline: Token[] } | { verbatim: string }> = [];
-  let covered = 0;
-  const verbatim = (first: number, stop: number) => {
-    const text = lines.slice(first, stop).join('\n').replace(/^\n+|\n+$/g, '');
+  let sourceFirst = 0;
+  const verbatim = (stop: number) => {
+    const text = lines.slice(sourceFirst, stop).join('\n').replace(/^\n+|\n+$/g, '');
     if (text.trim()) blocks.push({ verbatim: text });
   };
   for (let index = 0; index < tokens.length;) {
     const token = tokens[index]!;
     const close = token.nesting === 1 ? closeOf(tokens, index) : index;
-    const [first, stop] = token.map!;
-    verbatim(covered, first);
     const inline = token.type === 'paragraph_open' ? tokens[index + 1]!.children ?? [] : null;
-    if (inline && !inline.some(isUnmodelledInBody)) blocks.push({ inline });
-    else verbatim(first, stop);
-    covered = stop;
+    if (inline && !inline.some(isUnmodelledInBody)) {
+      const [first, stop] = token.map!;
+      verbatim(first);
+      blocks.push({ inline });
+      sourceFirst = stop;
+    }
     index = close + 1;
   }
-  verbatim(covered, lines.length);
+  verbatim(lines.length);
   return blocks;
 }
 

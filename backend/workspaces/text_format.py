@@ -373,16 +373,16 @@ def _runs(tokens, content, breaks=False):
 
 
 def body_blocks(lines):
-    """A body's blocks, each a list of runs: a paragraph's text with breaks, or any other block,
-    and front matter, as one verbatim run of its lines as written."""
+    """A body's blocks, each a list of runs: a paragraph's text with breaks, or the Markdown
+    between paragraphs, front matter included, as one verbatim run of its lines as written."""
     if _is_front_matter(lines):
         return [[Run("verbatim", "\n".join(lines))]]
     tokens = _markdown.parse("\n".join(lines))
     blocks = []
-    covered = 0
+    source_first = 0
 
-    def verbatim(first, stop):
-        text = "\n".join(lines[first:stop]).strip("\n")
+    def verbatim(stop):
+        text = "\n".join(lines[source_first:stop]).strip("\n")
         if text.strip():
             blocks.append([Run("verbatim", text)])
 
@@ -391,20 +391,18 @@ def body_blocks(lines):
         token = tokens[index]
         close = _close_of(tokens, index) if token.nesting == 1 else index
         first, stop = token.map
-        # Lines no token covers, such as link reference definitions, are a block as written.
-        verbatim(covered, first)
         runs = (
             _runs(tokens[index + 1].children or [], tokens[index + 1].content, breaks=True)
             if token.type == "paragraph_open"
             else None
         )
+        # Lines no token covers, such as link reference definitions, are source too.
         if runs and not (len(runs) == 1 and runs[0].kind == "verbatim"):
+            verbatim(first)
             blocks.append(runs)
-        else:
-            verbatim(first, stop)
-        covered = stop
+            source_first = stop
         index = close + 1
-    verbatim(covered, len(lines))
+    verbatim(len(lines))
     return blocks
 
 

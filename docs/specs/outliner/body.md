@@ -27,9 +27,9 @@ navigation, lifecycle, and merge behavior.
    with its note. A body is never independently collapsed.
 5. **Inline content.** A body's paragraphs support the same inline content as
    note content — [inline formatting](./inline-formatting.md) and `@` note
-   links (see [Links](./links.md)). Its other blocks, such as tables and code
-   fences, are Markdown source shown as written, which inline formatting does
-   not apply to.
+   links (see [Links](./links.md)). The Markdown between its paragraphs, such
+   as tables and code fences, is source shown as written, which inline
+   formatting does not apply to.
 
 ## Selection and structural targeting
 

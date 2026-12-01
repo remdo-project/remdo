@@ -18,8 +18,10 @@ import { describe, expect, it } from 'vitest';
 import { act } from '@testing-library/react';
 import { $createListItemNode, $createListNode } from '@lexical/list';
 import type { ListItemNode } from '@lexical/list';
-import { REDO_COMMAND, UNDO_COMMAND, $createTextNode, $getRoot, $getSelection, $isTextNode, $setState  } from 'lexical';
+import { REDO_COMMAND, UNDO_COMMAND, $createTextNode, $getRoot, $getSelection, $isLineBreakNode, $isTextNode, $setState  } from 'lexical';
 import type { TextNode } from 'lexical';
+import { $readTree } from '../../../../headless/outline-tree/read';
+import type { OutlineNote } from '../../../../headless/outline-tree/tree';
 import { $readInlineFormatTarget } from '#client/editor/features/inline-formatting/selection';
 import { $normalizeOutlineRoot } from '#client/editor/outline/normalization';
 import type { RemdoTestApi } from '#client/editor/dev';
@@ -1100,5 +1102,21 @@ describe('note body vertical navigation (docs/specs/outliner/body.md)', () => {
       source.select(0, 3);
     });
     expect(remdo.validate(() => $readInlineFormatTarget(remdo.editor))).toBeNull();
+  });
+
+  it('keeps the source between paragraphs as one block, blank lines included', meta({ document: '- n\n    > ```\n    > x\n    >\n    >\n    > y\n    > ```\n    >\n    > p' }), ({ remdo }) => {
+    expect(remdo).toMatchDocument('- n\n    > ```\n    > x\n    >\n    >\n    > y\n    > ```\n    >\n    > p');
+  });
+
+  it('reads a paragraph run into source text as its own block, keeping its formatting', meta({ document: '- n\n    > | x |\n    > |---|\n    >\n    > **p**' }), async ({ remdo }) => {
+    // Remove the blank line between the table and the paragraph.
+    await remdo.mutate(() => {
+      const body = getNoteBody($getNoteByText('n'))!;
+      const breaks = body.getChildren().filter($isLineBreakNode);
+      breaks.at(-1)!.remove();
+    });
+
+    expect(remdo.validate(() => ($readTree().children[0] as OutlineNote).children[0]))
+      .toEqual({ kind: 'body', blocks: [[{ kind: 'verbatim', text: '| x |\n|---|' }], [{ kind: 'text', text: 'p', marks: ['bold'] }]], cacheId: expect.any(String) });
   });
 });

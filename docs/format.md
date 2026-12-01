@@ -37,8 +37,8 @@ A heading contains everything up to the next heading of its level or higher.
 
 Headings and list items other than [property](#properties) lines divide a
 note's children. Everything else between them is one body, a note holding that
-Markdown: its paragraphs read as Text does, keeping hard breaks, and its other
-blocks as written; headings and lists inside it are plain content.
+Markdown: its paragraphs read as Text does, keeping hard breaks, and the
+Markdown between them as written; headings and lists inside it are plain content.
 
 An outline note holds:
 

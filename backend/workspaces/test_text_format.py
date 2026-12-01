@@ -250,6 +250,19 @@ class ReadingTests(SimpleTestCase):
                 written = text_format.write(text_format.from_json(tree))
                 self.assertEqual(text_format.to_json(text_format.read(written)), tree)
 
+    def test_the_markdown_between_a_bodys_paragraphs_is_one_block_as_written(self):
+        source = "- a\n    > ```\n    > x\n    >\n    >\n    > y\n    > ```\n    >\n    > | t |\n    > |---|\n    >\n    > p\n"
+        [body] = text_format.to_json(text_format.read(source))["children"][0]["children"]
+        self.assertEqual(
+            body["blocks"],
+            [
+                [{"kind": "verbatim", "text": "```\nx\n\n\ny\n```\n\n| t |\n|---|"}],
+                [{"kind": "text", "text": "p", "marks": []}],
+            ],
+        )
+        tree = text_format.to_json(text_format.read(source))
+        self.assertEqual(text_format.write(text_format.from_json(tree)), source)
+
     def test_a_numbered_list_keeps_a_first_number_other_than_one(self):
         source = "- parent\n\n    3. three\n    4. four\n"
         [note] = text_format.read(source).children

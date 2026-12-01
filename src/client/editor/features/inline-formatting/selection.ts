@@ -45,7 +45,7 @@ export function $readInlineFormatTarget(editor: LexicalEditor): InlineFormatTarg
   const slices: SelectedTextSlice[] = [];
   for (const node of selection.getNodes()) {
     if (!$isTextNode(node)) continue;
-    if (!node.canHaveFormat()) return null;
+    if (!node.canHaveFormat()) continue;
     const sliceStart = start.type === 'text' && start.key === node.getKey() ? start.offset : 0;
     const sliceEnd = end.type === 'text' && end.key === node.getKey() ? end.offset : node.getTextContentSize();
     if (sliceStart < sliceEnd) slices.push({ node, start: sliceStart, end: sliceEnd });
