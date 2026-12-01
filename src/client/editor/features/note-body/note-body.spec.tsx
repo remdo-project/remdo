@@ -1161,6 +1161,39 @@ describe('note body vertical navigation (docs/specs/outliner/body.md)', () => {
     })).toBe(1);
   });
 
+  it('joins two bodies across one blank line when the first ends in a line break', meta({ document: '- n\n    > a\n    - c\n    - d' }), async ({ remdo }) => {
+    await remdo.mutate(() => {
+      getNoteBody($getNoteByText('n'))!.append($createLineBreakNode());
+      $insertBodyAfter($getNoteByText('c'), [$createLineBreakNode(), $createTextNode('b')]);
+      removeNoteSubtree($getNoteByText('c'));
+    });
+
+    expect(remdo.validate(() => getNoteBodies($getNoteByText('n')).map((body) => body.getTextContent()))).toEqual(['a\n\nb']);
+  });
+
+  it('a blank first body adds nothing when the next body joins it', meta({ document: '- n\n    > a\n    - c\n    - d' }), async ({ remdo }) => {
+    await remdo.mutate(() => {
+      getNoteBody($getNoteByText('n'))!.clear().append($createTextNode('  '));
+      $insertBodyAfter($getNoteByText('c'), 'b');
+      removeNoteSubtree($getNoteByText('c'));
+    });
+
+    expect(remdo.validate(() => getNoteBodies($getNoteByText('n')).map((body) => body.getTextContent()))).toEqual(['b']);
+  });
+
+  it('keeps a document\'s front matter apart from a body that comes to follow it', meta({ document: '- c' }), async ({ remdo }) => {
+    await remdo.mutate(() => {
+      const frontMatter = $createListItemNode();
+      $setNoteMarker(frontMatter, 'block');
+      $getNoteByText('c').insertBefore(frontMatter.append(...['---', 'x: 1', '---'].flatMap((line, index) => [...(index > 0 ? [$createLineBreakNode()] : []), $createBodySourceNode(line)])));
+      $insertBodyAfter($getNoteByText('c'), 'intro');
+      removeNoteSubtree($getNoteByText('c'));
+    });
+
+    expect(remdo.validate(() => $readTree().children.map((child) => child.kind === 'body' ? child.blocks : child.kind)))
+      .toEqual([[[{ kind: 'verbatim', text: '---\nx: 1\n---' }]], [[{ kind: 'text', text: 'intro', marks: [] }]]]);
+  });
+
   it('undo brings back the note between two joined bodies and both bodies', meta({ document: '- n\n    > a\n    - c\n    - d' }), async ({ remdo }) => {
     await remdo.mutate(() => $insertBodyAfter($getNoteByText('c'), 'b'));
     await selectStructuralNotes(remdo, 'c');

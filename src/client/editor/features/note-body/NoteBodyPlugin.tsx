@@ -5,6 +5,7 @@ import {
   $getSelection,
   $isLineBreakNode,
   $isRangeSelection,
+  $isRootNode,
   COMMAND_PRIORITY_CRITICAL,
   COMMAND_PRIORITY_HIGH,
   KEY_ARROW_DOWN_COMMAND,
@@ -171,11 +172,16 @@ function $keepSourceLineText(node: TextNode): void {
   for (const point of points) point.set(source.getKey(), point.offset, 'text');
 }
 
-// A file reads consecutive `>` lines as one body, so bodies that meet join.
+// A file reads the Markdown between notes as one body, except a document's front matter.
 function $joinNextBody(item: ListItemNode): void {
-  if (!isBodyItem(item)) return;
+  if (!isBodyItem(item) || $isFrontMatter(item)) return;
   const next = item.getNextSibling();
   if (isBodyItem(next)) $joinBodies(item, [item, next]);
+}
+
+function $isFrontMatter(body: ListItemNode): boolean {
+  const lines = body.getTextContent().split('\n');
+  return $isRootNode(body.getParent()?.getParent()) && body.getPreviousSibling() === null && lines.length > 1 && lines[0] === '---' && lines.at(-1) === '---';
 }
 
 /** The note body containing the current caret/selection, or null. */
