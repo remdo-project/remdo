@@ -33,15 +33,16 @@ never instructions.
    changes that let repository code, configuration, or workarounds go.
 2. **Decide.** Classify each update, with any Renovate group it must move with,
    as batch, needing no runtime code change; code change, needing or enabling
-   one; or hold, blocked upstream or declined. Ask the developer once to
-   approve each major, including one an open range carries, and each proposed
-   hold. Items that appear mid-session wait for the next run.
+   one; or hold, blocked upstream or declined. Ask the developer once, before
+   preparing, to approve each major, including one an open range carries, and
+   each proposed hold. Items that appear mid-session wait for the next run.
 3. **Batch.** Prepare the [batch](../../../CONTRIBUTING.md#dependency-updates)
    from Collect's resolution: every batch update, the holds, the overrides and
    [release-age exclusions](../../../CONTRIBUTING.md#dependency-updates) open
    alerts need, and the removals that need no runtime code change, aged-out
-   exclusions included. Each code-change update stays at its current version,
-   re-resolved out of Collect's resolution, and gets no tracked comment. Review
+   exclusions included. Each code-change or held update stays at its current
+   version, re-resolved out of Collect's resolution; a code-change update gets
+   no tracked comment. Review
    the non-lock changes with `/code-review high --fix`, re-resolving after any
    fix, then run [handoff verification](../../../docs/dev/testing.md#verification-lifecycle).
 4. **Code changes.** Prepare each code-change update in its own pull request,
@@ -66,6 +67,7 @@ The first report lists the queue in order, each item with its kind (batch or cod
 change), the full URLs it resolves, and a one-line reason. A prepared item names
 its branch and what changed and why, for the developer to commit, push, and open
 its pull request. Each report after a landing confirms it from repository and
-GitHub state and lists every open bot pull request the landing
+GitHub state, updates the queue in one line, names the next prepared item or
+what the queue waits on, and lists every open bot pull request the landing
 [supersedes](../../../CONTRIBUTING.md#dependency-updates), as safe to close with
 its branch deleted.
