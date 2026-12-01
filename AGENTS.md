@@ -95,6 +95,8 @@ change. Do not add update-tracking sections to durable documents.
   [decision](docs/specs/agents/protocol.md#decisions) for handoff. Otherwise stop
   before the choice and ask the developer, or return the unresolved choice as a
   [concern](docs/specs/agents/protocol.md#concerns) when acting as a capability.
+- Keep existing code and wording when an alternative is no clear improvement;
+  minimize the diff without trading away a real gain.
 - Include directly encountered adjacent cleanup when it is local,
   behavior-preserving, clearly correct from current owners, and more costly to
   rediscover or track separately than to fix now. Do not use this rule to
