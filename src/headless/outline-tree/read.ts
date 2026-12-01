@@ -4,6 +4,7 @@ import type { ListItemNode, ListNode } from '@lexical/list';
 import type { LexicalNode, TextFormatType } from 'lexical';
 import { $getRoot, $getState, $isLineBreakNode, $isTextNode } from 'lexical';
 import { $isDateNode } from '#client/editor/features/date/date-node';
+import { $isBodySourceNode } from '#client/editor/outline/body-source-node';
 import { getChildItems } from '#client/editor/outline/list-structure';
 import { $resolveRootContentList } from '#client/editor/outline/schema';
 import { getNestedList } from '#client/editor/outline/selection/tree';
@@ -52,7 +53,7 @@ function $readNotes(list: ListNode): TreeNote[] {
 export function $readNote(item: ListItemNode, { children = true, afterNumber = false, boxed = $hasNoteCheckbox(item) } = {}): TreeNote {
   const cacheId = $getNoteId(item);
   const marker = $getState(item, markerState);
-  if (marker === 'block') return { kind: 'body', source: item.getTextContent().split('\n'), cacheId };
+  if (marker === 'block') return { kind: 'body', blocks: $bodyBlocks(item.getChildren()), cacheId };
   const checked = $getNoteChecked(item) === true;
   const note: OutlineNote = {
     kind: 'outline',
@@ -91,17 +92,40 @@ function $nameAndRuns(nodes: readonly LexicalNode[]): { name: string | null; run
   return { name, runs: rest ? [{ kind: 'text', text: rest, marks: [] }, ...tail] : tail };
 }
 
-function $runsOf(nodes: readonly LexicalNode[]): Run[] {
+/**
+ * A body's blocks from its content: blank lines divide them, and a block holding source text reads
+ * as written, where a paragraph's line breaks are hard breaks.
+ */
+export function $bodyBlocks(nodes: readonly LexicalNode[]): Run[][] {
+  const blocks: LexicalNode[][] = [[]];
+  nodes.forEach((node, index) => {
+    if ($isLineBreakNode(node) && ($isLineBreakNode(nodes[index - 1]) || $isLineBreakNode(nodes[index + 1]))) {
+      if (blocks.at(-1)!.length > 0) blocks.push([]);
+    } else {
+      blocks.at(-1)!.push(node);
+    }
+  });
+  return blocks.flatMap((block): Run[][] => {
+    if (block.some($isBodySourceNode)) {
+      const text = block.map((node) => ($isLineBreakNode(node) ? '\n' : node.getTextContent())).join('');
+      return text.trim() ? [[{ kind: 'verbatim', text }]] : [];
+    }
+    const runs = trimRuns(normalizeRuns($runsOf(block, true)));
+    return runs.length > 0 ? [runs] : [];
+  });
+}
+
+function $runsOf(nodes: readonly LexicalNode[], breaks = false): Run[] {
   const runs: Run[] = [];
   for (const node of nodes) {
     if ($isTextNode(node)) {
       const marks = FORMAT_MARKS.filter(([format]) => node.hasFormat(format)).map(([, mark]) => mark);
       runs.push({ kind: 'text', text: node.getTextContent(), marks });
     } else if ($isLineBreakNode(node)) {
-      // A line break outside verbatim source reads as the space a joined continuation line becomes.
-      runs.push({ kind: 'text', text: ' ', marks: [] });
+      // In a note's text, a line break reads as the space a joined continuation line becomes.
+      runs.push(breaks ? { kind: 'break' } : { kind: 'text', text: ' ', marks: [] });
     } else if ($isLinkNode(node)) {
-      runs.push({ kind: 'link', href: node.getURL(), runs: $runsOf(node.getChildren()) });
+      runs.push({ kind: 'link', href: node.getURL(), runs: $runsOf(node.getChildren(), breaks) });
     } else if ($isDateNode(node)) {
       runs.push({ kind: 'date', date: node.getIsoDate() });
     }

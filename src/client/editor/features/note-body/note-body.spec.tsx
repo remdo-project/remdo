@@ -19,6 +19,8 @@ import { act } from '@testing-library/react';
 import { $createListItemNode, $createListNode } from '@lexical/list';
 import type { ListItemNode } from '@lexical/list';
 import { REDO_COMMAND, UNDO_COMMAND, $createTextNode, $getRoot, $getSelection, $isTextNode, $setState  } from 'lexical';
+import type { TextNode } from 'lexical';
+import { $readInlineFormatTarget } from '#client/editor/features/inline-formatting/selection';
 import { $normalizeOutlineRoot } from '#client/editor/outline/normalization';
 import type { RemdoTestApi } from '#client/editor/dev';
 import { getChildItems, getNodesForNote, isBodyItem } from '#client/editor/outline/list-structure';
@@ -1076,5 +1078,27 @@ describe('note body vertical navigation (docs/specs/outliner/body.md)', () => {
 
     expect(remdo.validate(() => getNoteBodies($getNoteByText('note1 note2')).map((body) => body.getTextContent())))
       .toEqual(['A1\nA2\nB']);
+  });
+
+  it('keeps a body\'s paragraphs as text and its other blocks as written', meta({ document: '- n\n    > a **b**\\\n    > c\n    >\n    > | x |\n    > |---|' }), ({ remdo }) => {
+    expect(remdo).toMatchDocument('- n\n    > a **b**\\\n    > c\n    >\n    > | x |\n    > |---|');
+  });
+
+  it('enter in a body writes a hard break', meta({ fixture: 'flat' }), async ({ remdo }) => {
+    await placeCaretAtNote(remdo, 'note1', Number.POSITIVE_INFINITY);
+    await pressKey(remdo, { key: 'Enter', shift: true });
+    await typeText(remdo, 'a');
+    await pressKey(remdo, { key: 'Enter' });
+    await typeText(remdo, 'b');
+
+    expect(remdo).toMatchDocument('- note1\n    > a\\\n    > b\n- note2\n- note3');
+  });
+
+  it('offers no formatting in a body\'s source text', meta({ document: '- n\n    > | x |\n    > |---|' }), async ({ remdo }) => {
+    await remdo.mutate(() => {
+      const source = getNoteBody($getNoteByText('n'))!.getFirstChild() as TextNode;
+      source.select(0, 3);
+    });
+    expect(remdo.validate(() => $readInlineFormatTarget(remdo.editor))).toBeNull();
   });
 });

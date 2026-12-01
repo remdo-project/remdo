@@ -1,7 +1,7 @@
 - id:: Doc1
 
-Intro paragraph
-soft-wrapped across lines.
+Intro paragraph\
+with a hard break.
 
 A second body.
 

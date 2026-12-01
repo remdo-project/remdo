@@ -120,10 +120,10 @@ describe('note SDK showcase', () => {
 
       const outline = walk(remdo.openDocument.root.content);
 
-      // A note's body stays separate from its short label, as its Markdown source.
+      // A note's body stays separate from its short label.
       expect(outline.find(({ text }) => text === 'Note with body')).toEqual({
         text: 'Note with body',
-        body: 'Body has **rich text** and a [note link](note:checkDone)\nSecond body line\nThird body line',
+        body: 'Body has rich text and a note link\nSecond body line\nThird body line',
         childListType: null,
         children: [],
       });

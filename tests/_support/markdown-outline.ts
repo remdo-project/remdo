@@ -50,7 +50,7 @@ export interface MarkdownOutline {
   selection: MarkdownSelection | null;
 }
 
-const markdown = new MarkdownIt('commonmark').enable('strikethrough');
+const markdown = new MarkdownIt('commonmark').enable(['strikethrough', 'table']);
 // As in Python's reader, link targets are kept as written.
 markdown.validateLink = () => true;
 markdown.normalizeLink = (url) => url;
@@ -307,4 +307,44 @@ function readSelection(
     return { state: 'inline', start: point(first!), end: point(second!) };
   }
   throw new Error('Mark a caret with <selection />, a range within one note with <selection>…</selection>, or whole notes with tags on their own lines.');
+}
+
+/**
+ * A body's blocks as Python's reader divides them (`body_blocks` in text_format.py): a paragraph's
+ * inline tokens, or another block's lines as written, which a paragraph holding text the tree
+ * doesn't model is too.
+ */
+export function readBodyBlocks(lines: string[]): Array<{ inline: Token[] } | { verbatim: string }> {
+  const tokens = markdown.parse(lines.join('\n'), {});
+  const blocks: Array<{ inline: Token[] } | { verbatim: string }> = [];
+  let covered = 0;
+  const verbatim = (first: number, stop: number) => {
+    const text = lines.slice(first, stop).join('\n').replace(/^\n+|\n+$/g, '');
+    if (text.trim()) blocks.push({ verbatim: text });
+  };
+  for (let index = 0; index < tokens.length;) {
+    const token = tokens[index]!;
+    let close = index;
+    if (token.nesting === 1) {
+      for (let depth = 0; ; close += 1) {
+        depth += tokens[close]!.nesting;
+        if (depth === 0) break;
+      }
+    }
+    const [first, stop] = token.map!;
+    verbatim(covered, first);
+    const inline = token.type === 'paragraph_open' ? tokens[index + 1]!.children ?? [] : null;
+    if (inline && !inline.some(isUnmodelledInBody)) blocks.push({ inline });
+    else verbatim(first, stop);
+    covered = stop;
+    index = close + 1;
+  }
+  verbatim(covered, lines.length);
+  return blocks;
+}
+
+function isUnmodelledInBody(token: Token): boolean {
+  return token.type === 'image'
+    || (token.type === 'html_inline' && !/^<\/?u>$/.test(token.content))
+    || (token.type === 'link_open' && token.markup === 'autolink');
 }

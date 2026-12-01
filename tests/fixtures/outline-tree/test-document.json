@@ -159,10 +159,21 @@
       "children": [
         {
           "kind": "body",
-          "source": [
-            "A body line.",
-            "",
-            "Its second paragraph."
+          "blocks": [
+            [
+              {
+                "kind": "text",
+                "text": "A body line.",
+                "marks": []
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Its second paragraph.",
+                "marks": []
+              }
+            ]
           ],
           "cacheId": null
         },

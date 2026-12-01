@@ -136,7 +136,7 @@ describe('the outline tree', () => {
   });
 
   it('drops the bodies a tree no longer holds, whether removed or rewritten', () => {
-    const body = (line: string): TreeNote => ({ kind: 'body', source: [line], cacheId: null });
+    const body = (line: string): TreeNote => ({ kind: 'body', blocks: [[{ kind: 'text', text: line, marks: [] }]], cacheId: null });
     const doc = opened({ id: null, children: [note('a', { children: [body('old a')] }), note('b', { children: [body('old b')] })] });
     const tree: Document = { id: null, children: [note('a'), note('b', { children: [body('new b')] })] };
 
@@ -341,7 +341,7 @@ describe('applying to an editor', () => {
   });
 
   it('reads notes nested under a body as the notes after it', () => {
-    const editor = editorWith({ id: null, children: [{ kind: 'body', source: ['text'], cacheId: null }, note('under')] });
+    const editor = editorWith({ id: null, children: [{ kind: 'body', blocks: [[{ kind: 'text', text: 'text', marks: [] }]], cacheId: null }, note('under')] });
     const [body, under] = editor.getEditorState().read($readTree).children;
     editor.update(() => {
       const nested = $getOrCreateChildList($item(body!.cacheId!));
@@ -349,7 +349,7 @@ describe('applying to an editor', () => {
     }, { discrete: true });
 
     expect(withoutCacheIds(editor.getEditorState().read($readTree))).toEqual(withoutCacheIds({
-      id: null, children: [{ kind: 'body', source: ['text'], cacheId: null }, note('under')],
+      id: null, children: [{ kind: 'body', blocks: [[{ kind: 'text', text: 'text', marks: [] }]], cacheId: null }, note('under')],
     }));
   });
 

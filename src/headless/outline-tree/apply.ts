@@ -7,6 +7,7 @@ import { $createListItemNode, $isListNode } from '@lexical/list';
 import type { LexicalNode, NodeKey, TextNode } from 'lexical';
 import { $createLineBreakNode, $createTextNode, $getRoot, $getState, $isLineBreakNode, $isTextNode, $setState, TEXT_TYPE_TO_FORMAT } from 'lexical';
 import { $createDateNode, $isDateNode } from '#client/editor/features/date/date-node';
+import { $createBodySourceNode, $isBodySourceNode } from '#client/editor/outline/body-source-node';
 import { linkAttributes } from '#client/editor/features/links/link-attributes';
 import {
   $getOrCreateChildList, getChildItems, getNodesForNote, insertAfter, insertBefore, maybeRemoveEmptyWrapper,
@@ -143,7 +144,7 @@ function $applyChildren(list: ListNode, notes: readonly TreeNote[], matching: Ma
 
 /** What a note says: its kind, name and text, not its marker, checkbox or ID. */
 const contentKey = (note: TreeNote) =>
-  JSON.stringify(note.kind === 'body' ? ['body', note.source] : ['outline', note.name, note.runs.map(runKey)]);
+  JSON.stringify(note.kind === 'body' ? ['body', note.blocks.map((block) => block.map(runKey))] : ['outline', note.name, note.runs.map(runKey)]);
 
 // Fields in a fixed order, so trees built by Python and TypeScript compare alike.
 function runKey(run: Run): unknown[] {
@@ -151,6 +152,7 @@ function runKey(run: Run): unknown[] {
     case 'text': return ['text', run.text, [...run.marks].sort()];
     case 'link': return ['link', run.href, run.runs.map(runKey)];
     case 'date': return ['date', run.date];
+    case 'break': return ['break'];
     case 'verbatim': return ['verbatim', run.text];
     default: return [];
   }
@@ -251,7 +253,8 @@ function markerOf(note: TreeNote): string {
   return 'bullet';
 }
 
-interface Char { kind: 'char'; char: string; format: number; link: string | null }
+/** A character of text, or of a body's source text. */
+interface Char { kind: 'char'; char: string; format: number; link: string | null; source: boolean }
 /** A character of live content, with where it sits. */
 interface LiveChar extends Char { node: TextNode; offset: number }
 type Atom = Char | LiveChar | { kind: 'break' } | { kind: 'date'; date: string } | { kind: 'other' };
@@ -260,13 +263,18 @@ const isLive = (atom: Atom | undefined): atom is LiveChar => atom?.kind === 'cha
 
 const FORMAT_BITS = new Map(FORMAT_MARKS.map(([format, mark]) => [mark, TEXT_TYPE_TO_FORMAT[format]]));
 
-function textAtoms(text: string, format = 0, link: string | null = null): Atom[] {
-  return [...text].map((char) => (char === '\n' ? { kind: 'break' } : { kind: 'char', char, format, link }));
+function textAtoms(text: string, format = 0, link: string | null = null, source = false): Atom[] {
+  return [...text].map((char) => (char === '\n' ? { kind: 'break' } : { kind: 'char', char, format, link, source }));
 }
 
 /** The editor content a tree note holds, one atom per character, break or date. */
 function atomsOf(note: TreeNote): Atom[] {
-  if (note.kind === 'body') return textAtoms(note.source.join('\n'));
+  if (note.kind === 'body') {
+    return note.blocks.flatMap((block, index) => [
+      ...(index > 0 ? [{ kind: 'break' } as const, { kind: 'break' } as const] : []),
+      ...(block.length === 1 && block[0]!.kind === 'verbatim' ? textAtoms(block[0]!.text, 0, null, true) : runAtoms(block, null)),
+    ]);
+  }
   const [first] = note.runs;
   if (first?.kind === 'verbatim') return textAtoms(joinName(note.name, first.text));
   const runs = [...note.runs];
@@ -286,6 +294,7 @@ function runAtoms(runs: readonly Run[], link: string | null): Atom[] {
       case 'text': return textAtoms(run.text, run.marks.reduce((bits, mark) => bits | FORMAT_BITS.get(mark)!, 0), link);
       case 'link': return runAtoms(run.runs, run.href);
       case 'date': return [{ kind: 'date', date: run.date }];
+      case 'break': return [{ kind: 'break' }];
       case 'verbatim': return textAtoms(run.text, 0, link);
       default: return [];
     }
@@ -303,7 +312,7 @@ function $liveAtoms(item: ListItemNode): { atoms: Atom[]; owners: number[] } {
   const addText = (node: TextNode, owner: number, link: string | null) => {
     let offset = 0;
     for (const char of node.getTextContent()) {
-      add({ kind: 'char', char, format: node.getFormat(), link, node, offset }, owner);
+      add({ kind: 'char', char, format: node.getFormat(), link, source: $isBodySourceNode(node), node, offset }, owner);
       offset += char.length;
     }
   };
@@ -323,7 +332,9 @@ function $liveAtoms(item: ListItemNode): { atoms: Atom[]; owners: number[] } {
 
 function sameAtom(a: Atom, b: Atom): boolean {
   if (a.kind !== b.kind) return false;
-  if (a.kind === 'char' && b.kind === 'char') return a.char === b.char && a.format === b.format && a.link === b.link;
+  if (a.kind === 'char' && b.kind === 'char') {
+    return a.char === b.char && a.format === b.format && a.link === b.link && a.source === b.source;
+  }
   if (a.kind === 'date' && b.kind === 'date') return a.date === b.date;
   return a.kind === 'break';
 }
@@ -383,7 +394,8 @@ function $spliceOneText(atoms: Atom[], start: number, removed: Atom[], inserted:
   const before = atoms[start - 1];
   const host = removed[0] ?? (before?.kind === 'char' ? before : atoms[start]);
   if (!isLive(host)) return false;
-  const fits = (atom: Atom): atom is Char => atom.kind === 'char' && atom.format === host.format && atom.link === host.link;
+  const fits = (atom: Atom): atom is Char =>
+    atom.kind === 'char' && atom.format === host.format && atom.link === host.link && atom.source === host.source;
   if (!removed.every((atom) => isLive(atom) && fits(atom) && atom.node === host.node)) return false;
   if (!inserted.every(fits)) return false;
   const offset = removed.length === 0 && host === before ? host.offset + host.char.length : host.offset;
@@ -407,7 +419,7 @@ function $nodesOf(atoms: readonly Atom[]): LexicalNode[] {
     let text = atom.char;
     while (index < atoms.length) {
       const next = atoms[index]!;
-      if (next.kind !== 'char' || next.format !== atom.format || next.link !== atom.link) break;
+      if (next.kind !== 'char' || next.format !== atom.format || next.link !== atom.link || next.source !== atom.source) break;
       text += next.char;
       index += 1;
     }
@@ -416,7 +428,7 @@ function $nodesOf(atoms: readonly Atom[]): LexicalNode[] {
       link = $createLinkNode(atom.link, { ...linkAttributes(atom.link) });
       nodes.push(link);
     }
-    const node = $createTextNode(text).setFormat(atom.format);
+    const node = (atom.source ? $createBodySourceNode(text) : $createTextNode(text)).setFormat(atom.format);
     if (link) link.append(node);
     else nodes.push(node);
   }

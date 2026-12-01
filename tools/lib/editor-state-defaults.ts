@@ -28,6 +28,12 @@ const NODE_DEFAULTS = {
     mode: 'normal',
     style: '',
   },
+  'body-source': {
+    detail: 0,
+    format: 0,
+    mode: 'normal',
+    style: '',
+  },
   'note-link': {
     ...ELEMENT_DEFAULTS,
     rel: null,
