@@ -1,7 +1,5 @@
-import { ClickableLinkPlugin } from '@lexical/react/LexicalClickableLinkPlugin';
-
-import { BlankTargetLinkInterceptorPlugin } from './BlankTargetLinkInterceptorPlugin';
 import { ExternalLinkPlugin } from './ExternalLinkPlugin';
+import { LinkClickPlugin } from './LinkClickPlugin';
 import { NoteLinkPlugin } from './NoteLinkPlugin';
 
 export function LinksPlugin() {
@@ -10,8 +8,7 @@ export function LinksPlugin() {
     <>
       <NoteLinkPlugin />
       <ExternalLinkPlugin />
-      <BlankTargetLinkInterceptorPlugin />
-      <ClickableLinkPlugin newTab={false} />
+      <LinkClickPlugin />
     </>
   );
 }

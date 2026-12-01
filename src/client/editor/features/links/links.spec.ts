@@ -855,19 +855,23 @@ describe('note links (docs/specs/outliner/links.md)', () => {
     expect(remdo).toMatchDocument('- [a](note:k3x9), [b](file:notes.md) and [c](../assets/chart.png)');
   });
 
-  it('clicking an inert link opens nothing', meta({ document: '- [a](note:k3x9)' }), async ({ remdo }) => {
+  it('clicking an inert link opens nothing and still reaches the editor', meta({ document: '- [a](note:k3x9)' }), async ({ remdo }) => {
     await remdo.waitForSynced();
     const open = vi.spyOn(globalThis, 'open').mockReturnValue(null);
+    const root = remdo.editor.getRootElement()!;
+    const reachedRoot = vi.fn();
+    root.addEventListener('click', reachedRoot);
     try {
-      const anchor = remdo.editor.getRootElement()!.querySelector('a')!;
       const event = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
       await act(async () => {
-        anchor.dispatchEvent(event);
+        root.querySelector('a')!.dispatchEvent(event);
       });
 
       expect(open).not.toHaveBeenCalled();
       expect(event.defaultPrevented).toBe(true);
+      expect(reachedRoot).toHaveBeenCalledOnce();
     } finally {
+      root.removeEventListener('click', reachedRoot);
       open.mockRestore();
     }
   });

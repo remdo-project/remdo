@@ -195,6 +195,11 @@ Gaps:
 - **`@` links in workspace documents.** An `@` note link in a workspace's
   document saves as an editor-document route rather than a `note:` link, until
   the note layer.
+- **Link targets without a scheme.** A bare target such as `notes.md` opens as
+  `https://notes.md`, and a relative target resolves against the app's address
+  rather than its document's file, until the note layer.
+- **Middle click on an inert link in older Safari.** Safari before 18.2 opens a
+  blank tab.
 - **Workspace document view.** A workspace's document keeps no local cache, so
   edits made offline are lost on reload until live safety handles a cache from
   an older room, and it has no search box or keyboard reference yet.
