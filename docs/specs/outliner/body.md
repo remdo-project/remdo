@@ -25,11 +25,11 @@ navigation, lifecycle, and merge behavior.
    descendant's body hides with it, while the folded note keeps its own body.
    A body outside the current [zoom boundary](./zoom.md#definitions) is hidden
    with its note. A body is never independently collapsed.
-5. **Inline content.** Body text supports the same inline content as
+5. **Inline content.** A body's paragraphs support the same inline content as
    note content — [inline formatting](./inline-formatting.md) and `@` note
-   links (see [Links](./links.md)). In a workspace's Document, body text is its Markdown
-   source, shown as written, and inline formatting and `@` note links do not
-   apply to it.
+   links (see [Links](./links.md)). Its other blocks, such as tables and code
+   fences, are Markdown source shown as written, which inline formatting does
+   not apply to.
 
 ## Selection and structural targeting
 
