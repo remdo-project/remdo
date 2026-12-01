@@ -9,10 +9,6 @@ import { getWrapperForContent } from '#client/editor/outline/selection/tree';
 import { createUniqueNoteId } from '#domain/notes/ids';
 import { noteIdState } from '#client/editor/runtime/note-ids/note-id-state';
 
-function $isContentImmediatelyBeforeWrapper(content: ListItemNode, wrapper: ListItemNode): boolean {
-  return wrapper.getPreviousSibling() === content;
-}
-
 export function $normalizeOutlineRoot(
   root: RootNode,
   options?: { skipOrphanWrappers?: boolean }
@@ -131,7 +127,7 @@ function hasOrphanWrapper(list: ListNode): boolean {
         return true;
       }
 
-      if (!$isContentImmediatelyBeforeWrapper(previousContent, child)) {
+      if (child.getPreviousSibling() !== previousContent) {
         return true;
       }
 
@@ -190,7 +186,7 @@ function normalizeOrphanWrappers(list: ListNode): void {
       continue;
     }
 
-    if ($isContentImmediatelyBeforeWrapper(previousContent, child)) {
+    if (child.getPreviousSibling() === previousContent) {
       const nested = child.getFirstChild();
       if ($isListNode(nested)) {
         stack.push({

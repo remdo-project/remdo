@@ -39,7 +39,7 @@ import {
 } from '#client/editor/foundation/commands';
 import { $canOfferFold } from '#client/editor/features/folding/fold-offer';
 import { $isNoteFolded, $setNoteFolded } from '#client/editor/outline/fold-state';
-import { $getOrCreateChildList, isWrapperItem } from '#client/editor/outline/list-structure';
+import { $getOrCreateChildList, isContentItem } from '#client/editor/outline/list-structure';
 import { $resolveFocusNoteKey } from '#client/editor/outline/note-context';
 import { $canDeleteFocusedOrSelectedNotes } from '#client/editor/outline/selection/delete-selection';
 import { getNoteOwnText } from '#client/editor/outline/selection/note-body';
@@ -183,7 +183,7 @@ export function createLexicalOpenDocumentRuntime({
   const $resolveFocusedNote = (): ListItemNode | null => {
     const focusKey = $resolveFocusNoteKey(editor);
     const focusNode = focusKey ? $getNodeByKey(focusKey) : null;
-    return $isListItemNode(focusNode) && !isWrapperItem(focusNode) ? focusNode : null;
+    return isContentItem(focusNode) ? focusNode : null;
   };
 
   const $getNestedChildNoteIds = (note: ListItemNode): NoteId[] => {

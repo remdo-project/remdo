@@ -19,8 +19,8 @@ import { DELETE_SELECTED_NOTES_COMMAND } from '#client/editor/foundation/command
 import { useEffect, useState } from 'react';
 import {
   $getOrCreateChildList,
+  $prependChildItems,
   flattenNoteNodes,
-  removeChildItem,
   getContentSiblings,
   getPreviousContentSibling,
   insertBefore,
@@ -77,10 +77,7 @@ function $carryBodyToSurvivor(
 
   const survivingBody = getNoteBody(survivor);
   if (!survivingBody) {
-    const children = $getOrCreateChildList(survivor);
-    const first = children.getFirstChild();
-    if (first) insertBefore(first, removedBodies);
-    else children.append(...removedBodies);
+    $prependChildItems(survivor, removedBodies);
     return;
   }
 
@@ -94,7 +91,7 @@ function $carryBodyToSurvivor(
         survivingBody.append(...separator, ...carried);
       }
     }
-    removeChildItem(removedBody);
+    removeNoteSubtree(removedBody);
   }
 }
 
@@ -442,7 +439,7 @@ export function DeletionPlugin() {
 
         const currentHasChildren = noteHasChildren(contentItem);
         // A note that owns a non-empty body is not a removable empty leaf: the
-        // Delete fast path removes the whole subtree (body-wrapper included)
+        // Delete fast path removes the whole subtree
         // without carrying the body, so treating it as empty would lose the body
         // text. Fall through to the merge path, which carries the body over.
         const currentIsEmptyLeaf =

@@ -2,7 +2,8 @@ import type { ListItemNode } from '@lexical/list';
 import { $isListItemNode } from '@lexical/list';
 import type { LexicalNode, RangeSelection } from 'lexical';
 import { $autoExpandIfFolded, $isNoteFolded, $setNoteFolded } from '#client/editor/outline/fold-state';
-import { $getOrCreateChildList, getNodesForNote, insertBefore, isBodyItem } from '#client/editor/outline/list-structure';
+import { $getOrCreateChildList, getNodesForNote, insertBefore } from '#client/editor/outline/list-structure';
+import { getFirstDescendantListItem } from '#client/editor/outline/selection/tree';
 import { resolveContentItemFromNode } from '#client/editor/outline/schema';
 import { $selectItemEdge } from '#client/editor/outline/selection/caret';
 import { $placeNotes } from '../placement';
@@ -15,7 +16,7 @@ export function $insertFirstChildNodes(contentItem: ListItemNode, nodes: Lexical
   $autoExpandIfFolded(contentItem);
   const childList = $getOrCreateChildList(contentItem);
   // A note's leading bodies stay right below its text.
-  const firstChild = childList.getChildren().find((child) => !isBodyItem(child));
+  const firstChild = getFirstDescendantListItem(childList);
   if (firstChild) {
     insertBefore(firstChild, nodes);
     return;

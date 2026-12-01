@@ -3,7 +3,8 @@ import { $isListItemNode, $isListNode } from '@lexical/list';
 import type { LexicalNode } from 'lexical';
 
 import { reportInvariant } from '#client/editor/foundation/invariant';
-import { getContentSiblings, getPreviousContentSibling, isChildrenWrapper, isContentItem, maybeRemoveEmptyWrapper } from '../list-structure';
+import { $isNoteFolded } from '../fold-state';
+import { getContentSiblings, getPreviousContentSibling, isBodyItem, isChildrenWrapper, isContentItem, maybeRemoveEmptyWrapper } from '../list-structure';
 
 export function normalizeContentRange(
   start: ListItemNode,
@@ -140,6 +141,36 @@ export function getNestedList(item: ListItemNode): ListNode | null {
     }
   }
   return null;
+}
+
+const isLineItem = (node: LexicalNode): node is ListItemNode => $isListItemNode(node) && !isChildrenWrapper(node);
+
+/** The note or body beside `item` in its list. */
+export function getAdjacentItem(item: ListItemNode, direction: 'next' | 'previous'): ListItemNode | null {
+  const step = (node: LexicalNode) => (direction === 'next' ? node.getNextSibling() : node.getPreviousSibling());
+  for (let sibling = step(item); sibling; sibling = step(sibling)) {
+    if (isLineItem(sibling)) return sibling;
+  }
+  return null;
+}
+
+/** The first or last child line a note shows: any child, or only a body while folded. */
+export function $getShownChildEdge(note: ListItemNode, edge: 'first' | 'last'): ListItemNode | null {
+  const nested = getNestedList(note);
+  if (!nested) return null;
+  const folded = $isNoteFolded(note);
+  const step = (node: LexicalNode) => (edge === 'first' ? node.getNextSibling() : node.getPreviousSibling());
+  for (let child = edge === 'first' ? nested.getFirstChild() : nested.getLastChild(); child; child = step(child)) {
+    if (isBodyItem(child) || (!folded && isLineItem(child))) return child;
+  }
+  return null;
+}
+
+/** The last line shown in `item`'s subtree, a body included. */
+export function $getLastShownLine(item: ListItemNode): ListItemNode {
+  let line = item;
+  for (let last = $getShownChildEdge(line, 'last'); last; last = $getShownChildEdge(line, 'last')) line = last;
+  return line;
 }
 
 export function noteHasChildren(item: ListItemNode): boolean {

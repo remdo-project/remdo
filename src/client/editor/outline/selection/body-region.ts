@@ -12,7 +12,7 @@ export function getNoteBodies(note: ListItemNode): ListItemNode[] {
 
 /** The note's first body, which the add gesture continues. */
 export function getNoteBody(note: ListItemNode): ListItemNode | null {
-  return getNoteBodies(note)[0] ?? null;
+  return getNestedList(note)?.getChildren().find(isBodyItem) ?? null;
 }
 
 export function getNoteBodyText(note: ListItemNode): string | null {

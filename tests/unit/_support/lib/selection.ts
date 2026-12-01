@@ -2,6 +2,7 @@ import { $isListItemNode } from '@lexical/list';
 import type { ListItemNode } from '@lexical/list';
 import type { LexicalNode, RangeSelection } from 'lexical';
 import { isBodyItem, isChildrenWrapper } from '#client/editor/outline/list-structure';
+import { getParentContentItem } from '#client/editor/outline/selection/tree';
 
 export { isBodyItem, isChildrenWrapper };
 
@@ -45,8 +46,7 @@ export function findNearestListItem(node: LexicalNode | null): ListItemNode | nu
   let current: LexicalNode | null = node;
   while (current) {
     if (isBodyItem(current)) {
-      const owner = current.getParent()?.getParent()?.getPreviousSibling();
-      return $isListItemNode(owner) ? owner : current;
+      return getParentContentItem(current) ?? current;
     }
     if ($isListItemNode(current)) {
       return resolveContentListItem(current);

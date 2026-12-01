@@ -4,9 +4,8 @@ import type { LexicalNode, RangeSelection } from 'lexical';
 import { $getNodeByKey } from 'lexical';
 
 import { reportInvariant } from '#client/editor/foundation/invariant';
-import { $isNoteFolded } from '#client/editor/outline/fold-state';
 import { $getNoteBodyFromNode, $getNoteForBody } from '#client/editor/outline/selection/body-region';
-import { getChildItems, getPreviousContentSibling, isBodyItem, isChildrenWrapper } from '#client/editor/outline/list-structure';
+import { getPreviousContentSibling, isBodyItem, isChildrenWrapper } from '#client/editor/outline/list-structure';
 import { resolveContentItemFromNode } from '#client/editor/outline/schema';
 
 import { isPointAtBoundary } from './caret';
@@ -15,7 +14,7 @@ import type { OutlineSelectionRange } from './model';
 import { isEmptyNoteBody } from './note-body';
 import type { Direction, LadderState, Rung } from './rungs';
 import { $replayLadder } from './rungs';
-import { getNestedList, getNextContentSibling, getSubtreeTail, normalizeContentRange, sortHeadsByDocumentOrder } from './tree';
+import { $getLastShownLine, getNextContentSibling, getSubtreeTail, normalizeContentRange, sortHeadsByDocumentOrder } from './tree';
 
 export interface SnapPayload {
   anchorKey: string;
@@ -191,7 +190,7 @@ export function $createSnapPayload(
   } satisfies SnapPayload;
 }
 
-export function computeStructuralRangeFromHeads(heads: ListItemNode[]): OutlineSelectionRange | null {
+export function $computeStructuralRangeFromHeads(heads: ListItemNode[]): OutlineSelectionRange | null {
   const noteItems = heads;
   if (noteItems.length === 0) {
     reportInvariant({
@@ -205,13 +204,7 @@ export function computeStructuralRangeFromHeads(heads: ListItemNode[]): OutlineS
   const caretEndItem = caretItems.at(-1)!;
   // The visual range reaches the subtree's last shown line, a body included, so
   // the highlight/collapse range covers what a structural delete removes.
-  let visualEndItem = caretEndItem;
-  for (let nested = getNestedList(visualEndItem); nested; nested = getNestedList(visualEndItem)) {
-    const shown = $isNoteFolded(visualEndItem) ? getChildItems(nested).filter(isBodyItem) : getChildItems(nested);
-    const last = shown.at(-1);
-    if (!last) break;
-    visualEndItem = last;
-  }
+  const visualEndItem = $getLastShownLine(caretEndItem);
 
   return {
     headStartKey: caretStartItem.getKey(),

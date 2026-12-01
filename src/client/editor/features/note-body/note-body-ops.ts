@@ -4,17 +4,21 @@ import { $getSelection, $isRangeSelection } from 'lexical';
 import type { LexicalEditor } from 'lexical';
 import { $isCaretOnElementEdgeVisualLine } from '#client/editor/outline/selection/visual-line';
 
-import { $getOrCreateChildList, getChildItems, getPreviousContentSibling, isBodyItem, isContentItem, removeChildItem } from '#client/editor/outline/list-structure';
+import { $prependChildItems, getPreviousContentSibling, isBodyItem } from '#client/editor/outline/list-structure';
 import { $isNoteFolded } from '#client/editor/outline/fold-state';
 import { resolveContentItemFromNode } from '#client/editor/outline/schema';
 import { $selectItemEdge, isPointAtBoundary } from '#client/editor/outline/selection/caret';
 import {
+  $getLastShownLine,
+  $getShownChildEdge,
+  getAdjacentItem,
   getFirstDescendantListItem,
   getLastDescendantListItem,
   getNestedList,
   getNextContentSibling,
   getParentContentItem,
   isWithinBoundary,
+  removeNoteSubtree,
 } from '#client/editor/outline/selection/tree';
 import { $setNoteMarker } from '#client/editor/outline/note-state';
 import { getNoteBody, $getNoteForBody } from '#client/editor/outline/selection/body-region';
@@ -55,33 +59,12 @@ function $noteAbove(note: ListItemNode): ListItemNode | null {
   return getParentContentItem(note);
 }
 
-/** The items a note shows below its text: its children, or only its bodies while folded. */
-function $shownChildItems(note: ListItemNode): ListItemNode[] {
-  const nested = getNestedList(note);
-  const items = nested ? getChildItems(nested) : [];
-  return $isNoteFolded(note) ? items.filter(isBodyItem) : items;
-}
-
-function $nextItem(item: ListItemNode): ListItemNode | null {
-  for (let sibling = item.getNextSibling(); sibling; sibling = sibling.getNextSibling()) {
-    if (isBodyItem(sibling) || isContentItem(sibling)) return sibling;
-  }
-  return null;
-}
-
-function $previousItem(item: ListItemNode): ListItemNode | null {
-  for (let sibling = item.getPreviousSibling(); sibling; sibling = sibling.getPreviousSibling()) {
-    if (isBodyItem(sibling) || isContentItem(sibling)) return sibling;
-  }
-  return null;
-}
-
 /** The line shown right below `note`'s text: a note or a body. */
 function $lineBelow(note: ListItemNode): ListItemNode | null {
-  const first = $shownChildItems(note)[0];
+  const first = $getShownChildEdge(note, 'first');
   if (first) return first;
   for (let current: ListItemNode | null = note; current; current = getParentContentItem(current)) {
-    const next = $nextItem(current);
+    const next = getAdjacentItem(current, 'next');
     if (next) return next;
   }
   return null;
@@ -89,10 +72,8 @@ function $lineBelow(note: ListItemNode): ListItemNode | null {
 
 /** The line shown right above `note`'s text: a note or a body. */
 function $lineAbove(note: ListItemNode): ListItemNode | null {
-  let line = $previousItem(note);
-  if (!line) return getParentContentItem(note);
-  for (let last = $shownChildItems(line).at(-1); last; last = $shownChildItems(line).at(-1)) line = last;
-  return line;
+  const previous = getAdjacentItem(note, 'previous');
+  return previous ? $getLastShownLine(previous) : getParentContentItem(note);
 }
 
 // Is the caret on the visual edge line of `note`'s content toward `edge`? A
@@ -155,18 +136,15 @@ export function $addNoteBody(note: ListItemNode): ListItemNode {
   }
   const body = $createListItemNode();
   $setNoteMarker(body, 'block');
-  const list = $getOrCreateChildList(note);
-  const first = list.getFirstChild();
-  if (first) first.insertBefore(body);
-  else list.append(body);
+  $prependChildItems(note, [body]);
   body.select(0, 0);
   return body;
 }
 
 /** Remove a body and place the caret at the end of the line above it. */
 export function $removeNoteBody(body: ListItemNode): void {
-  const above = $getNoteForBody(body) ?? $previousItem(body);
-  removeChildItem(body);
+  const above = $getNoteForBody(body) ?? getAdjacentItem(body, 'previous');
+  removeNoteSubtree(body);
   above?.selectEnd();
 }
 

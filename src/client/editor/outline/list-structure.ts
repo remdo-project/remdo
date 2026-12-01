@@ -69,11 +69,8 @@ export const isBodyItem = (node: LexicalNode | null | undefined): node is BodyIt
   $isListItemNode(node) && $getState(node, markerState) === 'block';
 
 // A list item is a content note unless it is a children-wrapper holding a nested list, or a body.
-export const isWrapperItem = (node: LexicalNode | null | undefined): boolean =>
-  isChildrenWrapper(node) || isBodyItem(node);
-
 export const isContentItem = (node: LexicalNode | null | undefined): node is ListItemNode =>
-  $isListItemNode(node) && !isWrapperItem(node);
+  $isListItemNode(node) && !isChildrenWrapper(node) && !isBodyItem(node);
 
 /** A list's notes and bodies, in order: every item the text format reads. */
 export const getChildItems = (list: ListNode): ListItemNode[] =>
@@ -158,13 +155,12 @@ export const $getOrCreateChildList = (parentNote: ListItemNode): ListNode => {
   return nested;
 };
 
-/** Removes an item, and the children-wrapper it leaves empty: Lexical drops an emptied list but not its wrapper. */
-export const removeChildItem = (item: ListItemNode) => {
-  const wrapper = item.getParent()?.getParent();
-  item.remove();
-  if ($isListItemNode(wrapper) && wrapper.isAttached() && wrapper.isEmpty()) {
-    wrapper.remove();
-  }
+/** Puts `nodes` first among a note's children. */
+export const $prependChildItems = (note: ListItemNode, nodes: LexicalNode[]) => {
+  const list = $getOrCreateChildList(note);
+  const first = list.getFirstChild();
+  if (first) insertBefore(first, nodes);
+  else list.append(...nodes);
 };
 
 export const maybeRemoveEmptyWrapper = (list: ListNode) => {

@@ -1,7 +1,8 @@
 import type { ListItemNode, ListNode } from '@lexical/list';
 import { $isListItemNode, $isListNode } from '@lexical/list';
 
-import { isChildrenWrapper, isWrapperItem } from './list-structure';
+import { isChildrenWrapper, isContentItem } from './list-structure';
+import { getNestedList } from './selection/tree';
 
 type TraverseResult = void | boolean;
 type ContentItemVisitor = (item: ListItemNode, ancestors: ListItemNode[]) => TraverseResult;
@@ -10,16 +11,6 @@ interface ContentFrame {
   children: ReturnType<ListNode['getChildren']>;
   childIndex: number;
   ancestors: ListItemNode[];
-}
-
-function getNestedListForContentItem(item: ListItemNode): ListNode | null {
-  const wrapper = item.getNextSibling();
-  if (!isChildrenWrapper(wrapper)) {
-    return null;
-  }
-
-  const nested = wrapper.getFirstChild();
-  return $isListNode(nested) ? nested : null;
 }
 
 function forEachContentItemFrameInOutline(rootList: ListNode, visit: ContentItemVisitor): void {
@@ -40,7 +31,7 @@ function forEachContentItemFrameInOutline(rootList: ListNode, visit: ContentItem
 
     const child = frame.children[frame.childIndex];
     frame.childIndex += 1;
-    if (!$isListItemNode(child) || isWrapperItem(child)) {
+    if (!isContentItem(child)) {
       continue;
     }
 
@@ -48,7 +39,7 @@ function forEachContentItemFrameInOutline(rootList: ListNode, visit: ContentItem
       return;
     }
 
-    const nested = getNestedListForContentItem(child);
+    const nested = getNestedList(child);
     if (!nested) {
       continue;
     }
