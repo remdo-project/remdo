@@ -107,8 +107,12 @@ export const getContentListItem = (item: ListItemNode): ListItemNode => {
 };
 
 export const getNodesForNote = (note: ListItemNode): LexicalNode[] => {
-  const next = note.getNextSibling();
-  return isChildrenWrapper(next) ? [note, next] : [note];
+  const nodes: LexicalNode[] = [note];
+  const sibling = note.getNextSibling();
+  if (isChildrenWrapper(sibling)) {
+    nodes.push(sibling);
+  }
+  return nodes;
 };
 
 export const flattenNoteNodes = (notes: ListItemNode[]): LexicalNode[] => notes.flatMap(getNodesForNote);

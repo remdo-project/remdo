@@ -62,7 +62,7 @@ test.describe('Folding', () => {
 
     await expect(listItem).toHaveAttribute('data-folded', 'true');
     await expect(childItem).toBeHidden();
-    await expect(editorLocator(page).locator('li[data-marker="block"]', { hasText: 'its body' })).toBeVisible();
+    await expect(editorLocator(page).locator('.note-body', { hasText: 'its body' })).toBeVisible();
   });
 
   test('opening note menu via shortcut does not toggle folding', async ({ page, editor }) => {
@@ -142,7 +142,7 @@ test.describe('Folding', () => {
       return {
         isCollapsed: sel.isCollapsed,
         anchorText: anchor?.textContent ?? null,
-        inBody: Boolean(el?.closest('li[data-marker="block"]')),
+        inBody: Boolean(el?.closest('.note-body')),
       };
     });
 

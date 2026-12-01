@@ -9,7 +9,6 @@ import { isChildrenWrapper } from '#client/editor/outline/list-structure';
 import { reportInvariant } from '#client/editor/foundation/invariant';
 
 function $normalizeNoteIdOnLoad(item: ListItemNode, usedIds: Set<string>, path: number[]) {
-  // A children-wrapper is not a note.
   if (isChildrenWrapper(item)) {
     return;
   }

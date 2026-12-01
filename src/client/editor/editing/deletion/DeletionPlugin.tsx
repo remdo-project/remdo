@@ -55,21 +55,15 @@ function getParentNote(list: ListNode): ListItemNode | null {
     return null;
   }
 
-  // The parent note sits right before its children-wrapper.
   return getPreviousContentSibling(wrapper);
 }
 
 // Before `removed` is deleted in a merge, carry its bodies to `survivor`
 // (docs/specs/outliner/body.md "Note merge"). When the survivor has no body they
 // become its first children. Otherwise their lines join the survivor's first body
-// across a line break in document order — before it when `removed` precedes the
-// survivor — so merging never silently drops or reorders text; undo restores both
-// notes as one step.
-function $carryBodyToSurvivor(
-  removed: ListItemNode,
-  survivor: ListItemNode,
-  removedPosition: 'before' | 'after'
-): void {
+// across a line break in document order, so merging never silently drops or
+// reorders text; undo restores both notes as one step.
+function $carryBodyToSurvivor(removed: ListItemNode, survivor: ListItemNode): void {
   const removedBodies = getNoteBodies(removed);
   if (removedBodies.length === 0) {
     return;
@@ -81,11 +75,13 @@ function $carryBodyToSurvivor(
     return;
   }
 
-  for (const removedBody of removedPosition === 'before' ? removedBodies.toReversed() : removedBodies) {
+  const before = removedBodies.filter((body) => body.isBefore(survivingBody));
+  const after = removedBodies.filter((body) => !before.includes(body));
+  for (const removedBody of [...before.toReversed(), ...after]) {
     if (!isNoteBodyEmpty(removedBody)) {
       const carried = removedBody.getChildren();
       const separator = isNoteBodyEmpty(survivingBody) ? [] : [$createLineBreakNode()];
-      if (removedPosition === 'before') {
+      if (before.includes(removedBody)) {
         survivingBody.splice(0, 0, [...carried, ...separator]);
       } else {
         survivingBody.append(...separator, ...carried);
@@ -359,14 +355,14 @@ export function DeletionPlugin() {
       const targetIsEmptyLeaf = !targetHasChildren && hasNoContentText(target);
 
       if (targetIsEmptyLeaf) {
-        $carryBodyToSurvivor(target, current, 'before');
+        $carryBodyToSurvivor(target, current);
         removeNoteSubtree(target);
         $selectItemEdge(current, 'start');
         return true;
       }
 
       if (currentIsEmptyLeaf) {
-        $carryBodyToSurvivor(current, target, 'after');
+        $carryBodyToSurvivor(current, target);
         removeNoteSubtree(current);
         $selectItemEdge(target, 'end');
         return true;
@@ -383,7 +379,7 @@ export function DeletionPlugin() {
         $setNoteFolded(target, inheritedFoldedState);
       }
 
-      $carryBodyToSurvivor(current, target, 'after');
+      $carryBodyToSurvivor(current, target);
       removeNoteSubtree(current);
       $placeNotes(movedChildren);
       if ($isRangeSelection(selection)) {

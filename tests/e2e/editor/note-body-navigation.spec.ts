@@ -18,7 +18,7 @@ async function caretInBody(page: Parameters<typeof setCaretAtText>[0]): Promise<
   return page.evaluate(() => {
     const node = globalThis.getSelection()?.anchorNode ?? null;
     const el = node instanceof Element ? node : node?.parentElement ?? null;
-    return Boolean(el?.closest('li[data-marker="block"]'));
+    return Boolean(el?.closest('.note-body'));
   });
 }
 
@@ -132,7 +132,7 @@ async function focusInBody(page: Parameters<typeof setCaretAtText>[0]): Promise<
   return page.evaluate(() => {
     const node = globalThis.getSelection()?.focusNode ?? null;
     const el = node instanceof Element ? node : node?.parentElement ?? null;
-    return Boolean(el?.closest('li[data-marker="block"]'));
+    return Boolean(el?.closest('.note-body'));
   });
 }
 
@@ -219,7 +219,7 @@ test.describe('note body shift-arrow selection boundary (docs/specs/outliner/bod
     // Confirm the body actually wraps (more than ~1.5 line tall), else the test
     // is vacuous in this layout.
     const wraps = await page.evaluate(() => {
-      const el = document.querySelector('li[data-marker="block"]');
+      const el = document.querySelector('.note-body');
       if (!el) return false;
       const rect = el.getBoundingClientRect();
       const line = Number.parseFloat(getComputedStyle(el).lineHeight) || 16;

@@ -27,9 +27,9 @@ export function getNoteTextNode(remdo: RemdoTestApi, note: NoteRef): Text {
   return firstTextNodeIn(textElement, `note: ${JSON.stringify(note)}`);
 }
 
-// The first text node inside the first body of `note`: a `block` item in the
-// children-wrapper, the note element's next `li` sibling.
+// The first text node inside the body attached to `note`. The body lives in the
+// note's children-wrapper, the note element's next `li` sibling.
 export function getNoteBodyTextNode(remdo: RemdoTestApi, note: NoteRef): Text {
-  const bodyElement = getNoteElement(remdo, note).nextElementSibling?.querySelector(':scope > :is(ul, ol) > li[data-marker="block"]');
+  const bodyElement = getNoteElement(remdo, note).nextElementSibling?.querySelector('.note-body');
   return firstTextNodeIn(bodyElement, `body of note: ${JSON.stringify(note)}`);
 }

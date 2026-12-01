@@ -27,8 +27,8 @@ import { getNoteBody, $getNoteForBody } from '#client/editor/outline/selection/b
  * its first child when expanded with children, otherwise the next content
  * sibling, climbing to ancestors when `note` is a last child. Null at the end.
  */
-function $noteBelow(note: ListItemNode): ListItemNode | null {
-  if (!$isNoteFolded(note)) {
+function $noteBelow(note: ListItemNode, folded: boolean): ListItemNode | null {
+  if (!folded) {
     const firstChild = getFirstDescendantListItem(getNestedList(note));
     if (firstChild) {
       return firstChild;
@@ -64,8 +64,8 @@ function $noteAbove(note: ListItemNode): ListItemNode | null {
 }
 
 /** The line shown right below `note`'s text: a note or a body. */
-function $lineBelow(note: ListItemNode): ListItemNode | null {
-  const first = $getShownChildEdge(note, 'first');
+function $lineBelow(note: ListItemNode, folded: boolean): ListItemNode | null {
+  const first = $getShownChildEdge(note, 'first', folded);
   if (first) return first;
   for (let current: ListItemNode | null = note; current; current = getParentContentItem(current)) {
     const next = getAdjacentItem(current, 'next');
@@ -100,8 +100,8 @@ function $caretOnNoteEdgeLine(
 /**
  * Arrows skip bodies when entering from outside. Vertical movement leaves from
  * the rendered edge line; horizontal movement leaves only at the text edge.
- * At the final note, vertical movement lands at its end and horizontal movement
- * is a no-op. Folding and zoom determine the visible destination.
+ * With no note past the body, vertical movement lands at the note's edge and
+ * horizontal movement is a no-op. Folding and zoom determine the visible destination.
  */
 export function $skipBodyForNav(
   editor: LexicalEditor,
@@ -114,17 +114,18 @@ export function $skipBodyForNav(
   if (!note) return false;
   const forward = direction === 'down' || direction === 'right';
   const vertical = direction === 'up' || direction === 'down';
-  const line = forward ? $lineBelow(note) : $lineAbove(note);
+  // The zoom root shows all its children, folded or not.
+  const folded = $isNoteFolded(note) && !note.is(boundaryRoot);
+  const line = forward ? $lineBelow(note, folded) : $lineAbove(note);
   if (!isBodyItem(line) || !isWithinBoundary(line, boundaryRoot)) return false;
-  const nearest = forward ? $noteBelow(note) : $noteAbove(note);
+  const nearest = forward ? $noteBelow(note, folded) : $noteAbove(note);
   const target = nearest && isWithinBoundary(nearest, boundaryRoot) ? nearest : null;
-  if (!forward && !target) return false;
   const onEdge = vertical
     ? $caretOnNoteEdgeLine(editor, note, forward ? 'trailing' : 'leading')
     : isPointAtBoundary(selection.anchor, note, forward ? 'end' : 'start');
   if (!onEdge) return false;
   if (target) $selectItemEdge(target, forward ? 'start' : 'end');
-  else if (vertical) $selectItemEdge(note, 'end');
+  else if (vertical) $selectItemEdge(note, forward ? 'end' : 'start');
   return true;
 }
 
@@ -145,7 +146,7 @@ export function $addNoteBody(note: ListItemNode): ListItemNode {
   return body;
 }
 
-/** Remove a body and place the caret at the end of the line above it. */
+/** Remove a body and return the caret to its note, or to the item before it when it has none. */
 export function $removeNoteBody(body: ListItemNode): void {
   const above = $getNoteForBody(body) ?? getAdjacentItem(body, 'previous');
   removeNoteSubtree(body);

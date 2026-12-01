@@ -26,7 +26,7 @@ interface NoteControlsLayout extends Pick<NoteControlsState, 'left' | 'top' | 'f
 type InteractionSource = 'hover' | 'caret';
 
 const resolveTargetByY = (root: HTMLElement, clientY: number): HTMLElement | null => {
-  const items = root.querySelectorAll<HTMLElement>('li.list-item:not(.list-nested-item)');
+  const items = root.querySelectorAll<HTMLElement>('li.list-item:not(.list-nested-item, .note-body)');
   for (const item of items) {
     const rect = item.getBoundingClientRect();
     if (clientY >= rect.top && clientY <= rect.bottom) {
@@ -235,7 +235,7 @@ export function NoteControlsPlugin() {
 
       const candidate =
         eventTarget instanceof Element
-          ? eventTarget.closest<HTMLElement>('li.list-item:not(.list-nested-item)')
+          ? eventTarget.closest<HTMLElement>('li.list-item:not(.list-nested-item, .note-body)')
           : null;
       const nextHover = candidate ?? resolveTargetByY(root, event.clientY);
 

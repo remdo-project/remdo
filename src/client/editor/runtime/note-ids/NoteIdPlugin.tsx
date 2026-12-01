@@ -10,7 +10,6 @@ import { $normalizeNoteIdsOnLoad } from './note-id-normalization';
 import { NOTE_ID_NORMALIZE_TAG, TEST_BRIDGE_LOAD_TAG } from '#client/editor/foundation/update-tags';
 
 function $ensureNoteId(item: ListItemNode) {
-  // A children-wrapper is not a note.
   if (isChildrenWrapper(item) || $getNoteId(item)) {
     return;
   }

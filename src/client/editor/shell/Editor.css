@@ -188,7 +188,7 @@
   li.list-item[data-folded='true']:not([data-zoom-root='true'])
   + li.list-nested-item:not([data-zoom-flatten='true'])
   > :is(ul, ol)
-  > li:not([data-marker='block']) {
+  > li:not(.note-body) {
   display: none;
 }
 
@@ -343,7 +343,7 @@
 
 /* A top-level note's subtree is set off from the next top-level note; a folded
    note has no subtree to set off. */
-.remdo-outline > :is(ul, ol) > li.list-item:not([data-folded='true'], .list-nested-item) + li.list-nested-item + li.list-item:not(.list-nested-item) {
+.remdo-outline > :is(ul, ol) > li.list-item:not([data-folded='true'], .list-nested-item) + li.list-nested-item:has(> :is(ul, ol) > li:not(.note-body)) + li.list-item:not(.list-nested-item) {
   margin-top: 0.75rem;
 }
 

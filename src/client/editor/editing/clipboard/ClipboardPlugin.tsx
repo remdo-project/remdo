@@ -56,6 +56,7 @@ import {
 import {
   getFirstDescendantListItem,
   getNestedList,
+  getAdjacentItem,
   getNextContentSibling,
   getParentContentItem,
   getSubtreeTail,
@@ -296,7 +297,8 @@ function $insertFirstChildNotes(contentItem: ListItemNode | null, lines: string[
   $placeNotes(nodes.filter(isContentItem));
 }
 
-function $clearClipboardNoteIds(nodes: LexicalNode[]) {
+// Nothing links to a body, so a pasted body always gets a new ID.
+function $clearClipboardNoteIds(nodes: LexicalNode[], keepNoteIds: boolean) {
   const stack = nodes.toReversed();
   while (stack.length > 0) {
     const node = stack.pop();
@@ -304,7 +306,7 @@ function $clearClipboardNoteIds(nodes: LexicalNode[]) {
       continue;
     }
 
-    if (isContentItem(node) || isBodyItem(node)) {
+    if (isBodyItem(node) || (!keepNoteIds && isContentItem(node))) {
       $setState(node, noteIdState, undefined);
     }
 
@@ -655,7 +657,7 @@ function $resolveClipboardSourceGap(
   if (focusItem !== previousTail || !isPointAtBoundary(selection.anchor, previousTail, 'end')) {
     return null;
   }
-  return { parentList, nextSibling: getNextContentSibling(anchor) };
+  return { parentList, nextSibling: getAdjacentItem(anchor, 'next') };
 }
 
 function $insertNodesAtSelection(
@@ -698,7 +700,7 @@ function $insertNodesAtSelection(
         return false;
       }
       parentList = candidateParent;
-      nextSibling = getNextContentSibling(lastHead);
+      nextSibling = getAdjacentItem(lastHead, 'next');
     }
   } else if ($isRangeSelection(selection) && selection.isCollapsed()) {
     const contentItem = resolveContentItemFromNode(selection.anchor.getNode());
@@ -757,7 +759,7 @@ function $insertNodesAtSelection(
             parentList = nested;
             nextSibling = getFirstDescendantListItem(nested);
           } else {
-            nextSibling = getNextContentSibling(contentItem);
+            nextSibling = getAdjacentItem(contentItem, 'next');
           }
         }
       }
@@ -903,13 +905,10 @@ export function ClipboardPlugin() {
             return true;
           }
 
-          const canPreserveNoteIds = $canPreserveClipboardNoteIds(insertNodes, provenance, docId);
-          if (!canPreserveNoteIds) {
-            // Copy, foreign/legacy payloads, cross-document cuts, and colliding
-            // cuts all create notes. Erase any supplied identity and let the
-            // ordinary ListItemNode transform initialize IDs after insertion.
-            $clearClipboardNoteIds(insertNodes);
-          }
+          // Copy, foreign/legacy payloads, cross-document cuts, and colliding
+          // cuts all create notes. Erase any supplied identity and let the
+          // ordinary ListItemNode transform initialize IDs after insertion.
+          $clearClipboardNoteIds(insertNodes, $canPreserveClipboardNoteIds(insertNodes, provenance, docId));
 
           if (isInlineSelection && $isRangeSelection(payload.selection)) {
             const inlineContentItem = resolveContentItemFromNode(payload.selection.anchor.getNode());

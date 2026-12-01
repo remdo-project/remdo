@@ -1,5 +1,7 @@
-import { ListItemNode } from '@lexical/list';
-import { $createLineBreakNode,
+import type { ListItemNode } from '@lexical/list';
+import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
+import { isAnyPopupActive } from '#client/editor/triggers/active-popup';
+import {
   $getSelection,
   $isLineBreakNode,
   $isRangeSelection,
@@ -14,13 +16,11 @@ import { $createLineBreakNode,
   KEY_ENTER_COMMAND,
   KEY_ESCAPE_COMMAND,
   SELECT_ALL_COMMAND,
-  mergeRegister } from 'lexical';
-import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { isAnyPopupActive } from '#client/editor/triggers/active-popup';
+  mergeRegister,
+} from 'lexical';
 import type { LexicalEditor, Point } from 'lexical';
 import { useEffect } from 'react';
 
-import { isBodyItem } from '#client/editor/outline/list-structure';
 import { resolveContentItemFromNode } from '#client/editor/outline/schema';
 import { stopKeyboardEvent } from '#client/editor/foundation/keyboard-event';
 import { $resolveViewRoot } from '#client/editor/outline/view-root';
@@ -150,17 +150,6 @@ function $handleBodyShiftArrow(editor: LexicalEditor, direction: ArrowDirection,
   return true;
 }
 
-// Bodies side by side read from the file as one, so they join into one here too, as a blank line
-// between them is written.
-function $joinNextBody(item: ListItemNode): void {
-  const next = item.getNextSibling();
-  if (!isBodyItem(item) || !isBodyItem(next)) {
-    return;
-  }
-  item.append($createLineBreakNode(), $createLineBreakNode(), ...next.getChildren());
-  next.remove();
-}
-
 /** The note body containing the current caret/selection, or null. */
 function $getActiveNoteBody(): ListItemNode | null {
   const selection = $getSelection();
@@ -200,7 +189,6 @@ export function NoteBodyPlugin() {
     };
 
     return mergeRegister(
-      editor.registerNodeTransform(ListItemNode, $joinNextBody),
       editor.registerCommand(
         KEY_ARROW_UP_COMMAND,
         (event) => $onArrow('up', event),

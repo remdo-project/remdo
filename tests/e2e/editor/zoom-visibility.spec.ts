@@ -90,7 +90,7 @@ test.describe('Zoom visibility', () => {
 
     // note3 is hidden, and so is its body.
     await expect(editorRoot.locator('li.list-item', { hasText: 'note3' }).first()).toBeHidden();
-    await expect(editorRoot.locator('li[data-marker="block"]').first()).toBeHidden();
+    await expect(editorRoot.locator('.note-body').first()).toBeHidden();
   });
 
   test('shows direct children of a folded zoom root without clearing the folded state', async ({ page, editor }) => {

@@ -77,7 +77,6 @@ export function getParentContentItem(item: ListItemNode): ListItemNode | null {
     return null;
   }
 
-  // The parent note sits right before its children-wrapper.
   const parentContent = getPreviousContentSibling(parentWrapper);
   if (parentContent) {
     return parentContent;
@@ -155,10 +154,9 @@ export function getAdjacentItem(item: ListItemNode, direction: 'next' | 'previou
 }
 
 /** The first or last child line a note shows: any child, or only a body while folded. */
-export function $getShownChildEdge(note: ListItemNode, edge: 'first' | 'last'): ListItemNode | null {
+export function $getShownChildEdge(note: ListItemNode, edge: 'first' | 'last', folded = $isNoteFolded(note)): ListItemNode | null {
   const nested = getNestedList(note);
   if (!nested) return null;
-  const folded = $isNoteFolded(note);
   const step = (node: LexicalNode) => (edge === 'first' ? node.getNextSibling() : node.getPreviousSibling());
   for (let child = edge === 'first' ? nested.getFirstChild() : nested.getLastChild(); child; child = step(child)) {
     if (isBodyItem(child) || (!folded && isLineItem(child))) return child;
