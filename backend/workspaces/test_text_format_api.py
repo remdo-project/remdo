@@ -1,0 +1,76 @@
+from accounts.models import User
+from django.contrib.auth.models import Permission
+from django.test import TestCase
+
+SOURCE = """\
+# Trip
+
+* [ ] Book flights
+    - id:: k3x9
+    > Seats 14A.
+- Hotel
+"""
+
+
+class TextFormatApiTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user("owner@example.test", "Owner-password-123")
+        cls.user.user_permissions.add(Permission.objects.get(codename="use_workspaces"))
+
+    def setUp(self):
+        self.client.force_login(self.user)
+
+    def post(self, kind, body):
+        return self.client.post(f"/api/text-format/{kind}", body, content_type="application/json")
+
+    def test_only_users_with_the_permission_reach_the_format(self):
+        self.client.force_login(User.objects.create_user("other@example.test", "Other-pass-123"))
+
+        self.assertEqual(self.post("read", {"text": ""}).status_code, 403)
+        self.assertEqual(
+            self.post("write", {"tree": {"id": None, "children": []}}).status_code, 403
+        )
+
+    def test_read_gives_the_tree_and_each_notes_first_line_in_document_order(self):
+        result = self.post("read", {"text": SOURCE}).json()
+
+        heading = result["tree"]["children"][0]
+        flights, hotel = heading["children"]
+        self.assertEqual(heading["marker"], {"kind": "heading", "level": 1})
+        self.assertEqual((flights["checkbox"], flights["id"]), ("open", "k3x9"))
+        self.assertEqual(flights["children"][0]["source"], ["Seats 14A."])
+        self.assertEqual(hotel["runs"], [{"kind": "text", "text": "Hotel", "marks": []}])
+        # Trip, Book flights, its body, Hotel.
+        self.assertEqual(result["lines"], [0, 2, 4, 5])
+
+    def test_write_keeps_the_sources_spelling_for_notes_it_leaves_alone(self):
+        tree = self.post("read", {"text": SOURCE}).json()["tree"]
+        tree["children"][0]["children"][1]["runs"][0]["text"] = "Hotel in Alfama"
+
+        result = self.post("write", {"tree": tree, "source": SOURCE}).json()
+
+        self.assertEqual(result["text"], SOURCE.replace("- Hotel", "- Hotel in Alfama"))
+        self.assertEqual(result["lines"], [0, 2, 4, 5])
+
+    def test_write_without_a_source_gives_canonical_spelling(self):
+        tree = self.post("read", {"text": SOURCE}).json()["tree"]
+
+        text = self.post("write", {"tree": tree}).json()["text"]
+
+        self.assertIn("- [ ] Book flights", text)
+        self.assertNotIn("* [ ]", text)
+
+    def test_write_refuses_what_isnt_an_outline_tree(self):
+        self.assertEqual(self.post("write", {"tree": {"children": [{}]}}).status_code, 400)
+
+    def test_write_refuses_a_tree_nested_too_deep_to_read(self):
+        note = {"kind": "outline", "marker": {"kind": "bullet"}, "checkbox": None, "name": None}
+        tree = {"id": None, "children": []}
+        children = tree["children"]
+        for _ in range(5000):
+            child = {**note, "runs": [], "id": None, "cacheId": None, "children": []}
+            children.append(child)
+            children = child["children"]
+
+        self.assertEqual(self.post("write", {"tree": tree}).status_code, 400)

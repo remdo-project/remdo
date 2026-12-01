@@ -1,0 +1,50 @@
+# Markdown source
+
+The Markdown source pane shows a workspace's document as its file in the
+[RemDo text format](../../format.md), beside the outline, and keeps the two in
+step both ways. It is an optional view for people who prefer the source; every
+note, [bodies](./body.md) included, stays fully editable in the outline without it.
+
+## Opening
+
+1. A workspace document's [location header](./location-header.md#actions) has
+   an icon-only **Markdown source** toggle that opens and closes the pane. The
+   pane sits beside the outline, or below it on narrow screens. Editor
+   documents have no pane.
+2. The pane holds the whole document at every [zoom](./zoom.md) level.
+3. The source editor loads with the pane. Until it loads, the pane says so; if
+   it fails to load, the pane says so, and reopening the pane retries.
+
+## Following the outline
+
+1. After a pause in outline edits, the pane shows the outline written in the
+   text format. Lines of notes the outline left unchanged keep the spelling
+   the pane shows; changed notes take the [canonical spelling](../../format.md#canonical-spelling).
+   **Deterministic.**
+2. Source typed since the last apply stays in the pane until it applies; an
+   outline edit doesn't overwrite it.
+
+## Editing the source
+
+1. After a pause in typing, the outline takes the notes the source reads as,
+   and the document's room saves them to the file. **Deterministic.**
+2. A note whose first line is unchanged, edited in place, or moved unchanged
+   remains the same outline note rather than being recreated, so it keeps its
+   fold state. **Deterministic.**
+3. Applying the source keeps outline changes others made since the pane last
+   followed the outline, in notes whose source lines the edit left alone.
+   **Deterministic.**
+4. An edit that removes a written [note ID](./note-ids.md) isn't applied: the
+   pane names the ID and waits until the ID is restored in the source or the
+   note is deleted in the outline. **Deterministic.**
+5. The caret stays in the source while the outline changes.
+6. Undo in the pane undoes source edits, and the outline follows; the pane's
+   updates from the outline aren't undo steps.
+7. If the source can't be read or a request fails, the outline is unchanged
+   and the pane's status shows the failure until the next apply succeeds; the
+   next pause in typing retries.
+
+## Display
+
+The source shows line numbers and Markdown syntax highlighting, wraps long
+lines, and indents by four spaces.

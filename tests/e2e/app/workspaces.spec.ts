@@ -90,3 +90,29 @@ test('a workspace document opens as an editable outline of its Markdown', async 
   await expect(note('Book flights')).toHaveAttribute('data-note-checked', 'true');
   await expect(note('Book flights')).toHaveAttribute('aria-checked', 'true');
 });
+
+test('the Markdown source pane follows the outline and edits it', async ({ page }) => {
+  await call(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'Source', content: '- Flights\n' }]);
+  const workspace = (await accountWorkspaces(page))[0]!.ref;
+  await page.goto('/');
+  await page.getByRole('group', { name: 'Current Server', exact: true }).getByRole('button', { name: 'Source', exact: true }).click();
+  const outline = page.getByRole('textbox', { name: 'Outline' });
+  await expect(outline).toHaveAttribute('contenteditable', 'true');
+  await ensureReady(page);
+
+  await page.getByRole('button', { name: 'Markdown source', exact: true }).click();
+  const source = page.getByRole('textbox', { name: 'Markdown' });
+  await expect(source).toHaveText('- Flights');
+
+  await outline.locator('li.list-item').filter({ hasText: 'Flights' }).click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' to Lisbon');
+  await expect(source).toHaveText('- Flights to Lisbon');
+
+  await source.click();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.insertText('\n- [ ] Hotel');
+  await expect(outline.locator('li.list-item').filter({ hasText: 'Hotel' })).toHaveAttribute('aria-checked', 'false');
+  // The hub saves up to five seconds after an edit, then Django commits the file.
+  await expect.poll(() => readme(page, workspace), { timeout: 15_000 }).toBe('- Flights to Lisbon\n- [ ] Hotel\n');
+});

@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { IconMarkdown } from '@tabler/icons-react';
+import { ToggleButton } from 'react-aria-components';
+import { ActionTooltip } from '#client/ui/ActionTooltip';
 import Editor from '#client/editor/shell/Editor';
 import { EditorViewProvider, useEditorViewActions, useOpenDocument, useZoomPath } from '#client/editor/view/EditorViewProvider';
 import { APP_TITLE, formatNavigationLabel } from '#client/ui/navigation-label';
@@ -32,6 +35,8 @@ function WorkspaceDocument({ workspace, zoomed, onClose }: { workspace: Workspac
   const [menuTarget, setMenuTarget] = useState<'header' | 'note'>('header');
   const [statusHost, setStatusHost] = useState<HTMLDivElement | null>(null);
   const [editingToolbarHost, setEditingToolbarHost] = useState<HTMLDivElement | null>(null);
+  const [sourceHost, setSourceHost] = useState<HTMLDivElement | null>(null);
+  const [sourceOpen, setSourceOpen] = useState(false);
   const { requestZoomNoteId } = useEditorViewActions();
   const zoomPath = useZoomPath();
   const openDocument = useOpenDocument();
@@ -79,20 +84,29 @@ function WorkspaceDocument({ workspace, zoomed, onClose }: { workspace: Workspac
             </h1>
           </div>
           <div className="location-header-toolbar" ref={setEditingToolbarHost} />
+          <ActionTooltip label="Markdown source">
+            <ToggleButton aria-label="Markdown source" className="workspace-source-toggle" isSelected={sourceOpen} onChange={setSourceOpen}>
+              <IconMarkdown aria-hidden="true" size={18} />
+            </ToggleButton>
+          </ActionTooltip>
         </div>
       )}
-      <div
-        className="document-editor-pane"
-        {...noteMenuTargetHandlers(() => { setMenuTarget('note'); })}
-      >
-        <Editor
-          key={id}
-          docId={id}
-          room={workspaceRoom(id)}
-          onSelectHome={onClose}
-          statusPortalRoot={statusHost}
-          editingToolbarPortalRoot={editingToolbarHost}
-        />
+      <div className={sourceOpen ? 'workspace-document-split' : undefined}>
+        <div
+          className="document-editor-pane"
+          {...noteMenuTargetHandlers(() => { setMenuTarget('note'); })}
+        >
+          <Editor
+            key={id}
+            docId={id}
+            room={workspaceRoom(id)}
+            onSelectHome={onClose}
+            statusPortalRoot={statusHost}
+            editingToolbarPortalRoot={editingToolbarHost}
+            markdownSource={sourceOpen ? { documentRef: `${id}/README.md`, portalRoot: sourceHost } : null}
+          />
+        </div>
+        {sourceOpen && <div className="workspace-document-source" ref={setSourceHost} />}
       </div>
       {documentDialog}
     </div>

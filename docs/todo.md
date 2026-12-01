@@ -274,6 +274,19 @@ After cutover:
   tested alias covers packaging, Redis and auth, and RemDo's collaboration suite
   and the randomized test pass.
 
+### Markdown source pane
+
+Gaps in the [Markdown source pane](specs/outliner/markdown-source.md):
+
+- **Collaborators' structure.** Applying the source reverts a move, insert or
+  delete another person made in the outline since the pane last followed it;
+  only their text in notes the edit left alone survives, until
+  [live safety](#text-format-migration).
+- **Offline.** Each pause in either pane reads or writes through the server,
+  so offline the pane neither follows the outline nor applies the source.
+- **Caret.** The source caret and the outline's focused note don't follow each
+  other.
+
 ### Post-Hocuspocus simplification proposals
 
 Proposals from a read-only assessment of what the Hocuspocus migration leaves

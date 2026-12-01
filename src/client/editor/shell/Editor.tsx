@@ -37,6 +37,8 @@ import { DesktopEditingToolbar } from './DesktopEditingToolbar';
 import { useCoarsePointer } from '#client/browser/useCoarsePointer';
 import { PendingDocumentImportPlugin } from '#client/editor/runtime/PendingDocumentImportPlugin';
 import { DocumentEditAnalyticsPlugin } from '#client/editor/runtime/DocumentEditAnalyticsPlugin';
+import { MarkdownSourcePlugin } from '#client/editor/features/markdown-source/MarkdownSourcePlugin';
+import type { MarkdownSourcePane } from '#client/editor/features/markdown-source/MarkdownSourcePlugin';
 import { useLexicalOpenDocument } from '#client/editor/note-sdk-adapters';
 import { useRegisterOpenDocument } from '#client/editor/view/EditorViewProvider';
 import './Editor.css';
@@ -51,6 +53,8 @@ interface EditorProps {
   statusPortalRoot: HTMLElement | null;
   editingToolbarPortalRoot?: HTMLElement | null;
   onPendingDocumentImportError?: (error: Error) => void;
+  /** Shows the document's Markdown beside the outline, kept in step both ways. */
+  markdownSource?: MarkdownSourcePane | null;
 }
 
 export default function Editor({
@@ -62,6 +66,7 @@ export default function Editor({
   editingToolbarPortalRoot,
   onPendingDocumentImportError,
   onSelectHome,
+  markdownSource,
 }: EditorProps) {
   return (
     <div className="editor-container">
@@ -75,6 +80,7 @@ export default function Editor({
             editingToolbarPortalRoot={editingToolbarPortalRoot}
             onPendingDocumentImportError={onPendingDocumentImportError}
             onSelectHome={onSelectHome}
+            markdownSource={markdownSource}
           />
         </CollaborationPlugin>
       </LexicalExtensionComposer>
@@ -89,6 +95,7 @@ function EditorRuntime({
   editingToolbarPortalRoot = null,
   onPendingDocumentImportError,
   onSelectHome,
+  markdownSource,
 }: EditorProps) {
   const [editor] = useLexicalComposerContext();
   const coarse = useCoarsePointer();
@@ -162,6 +169,7 @@ function EditorRuntime({
                 <PendingDocumentImportPlugin onError={onPendingDocumentImportError} />
               ) : null}
               <DevEditorSeam openDocument={openDocument} />
+              {markdownSource && <MarkdownSourcePlugin {...markdownSource} />}
             </>
           ) : null}
         </>
