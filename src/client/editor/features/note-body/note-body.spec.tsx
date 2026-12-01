@@ -1196,6 +1196,9 @@ describe('note body vertical navigation (docs/specs/outliner/body.md)', () => {
 
   it('undo brings back the note between two joined bodies and both bodies', meta({ document: '- n\n    > a\n    - c\n    - d' }), async ({ remdo }) => {
     await remdo.mutate(() => $insertBodyAfter($getNoteByText('c'), 'b'));
+    await remdo.waitForSynced();
+    // Past the collab undo capture window, so undo doesn't also take back the inserted body.
+    await new Promise((resolve) => setTimeout(resolve, 600));
     await selectStructuralNotes(remdo, 'c');
     await pressKey(remdo, { key: 'Delete' });
     expect(remdo).toMatchDocument('- n\n    > a\n    >\n    > b\n    - d');
