@@ -65,8 +65,15 @@ def readable(marker):
     return True
 
 
-def line_breaks(runs):
-    return sum(run.text.count("\n") + line_breaks(run.runs) for run in runs)
+def line_breaks(value):
+    """The line breaks in every string `value` holds, each a line the writer indents."""
+    if isinstance(value, str):
+        return value.count("\n")
+    if isinstance(value, list | tuple):
+        return sum(line_breaks(item) for item in value)
+    if isinstance(value, text_format.Run):
+        return line_breaks(list(vars(value).values()))
+    return 0
 
 
 def indentation(document):
@@ -80,7 +87,7 @@ def indentation(document):
         if depth > MAX_DEPTH or (note.kind == "outline" and not readable(note.marker)):
             return None
         number = note.marker[1] if note.kind == "outline" and note.marker[0] == "number" else None
-        lines = 1 + len(note.source) + line_breaks(note.runs) + (note.name or "").count("\n")
+        lines = 1 + len(note.source) + line_breaks([note.name, note.id, note.source, note.runs])
         total += indent * lines
         width = max(4, len(f"{number}. ")) if number is not None else 4
         stack.extend((child, depth + 1, indent + width) for child in note.children)

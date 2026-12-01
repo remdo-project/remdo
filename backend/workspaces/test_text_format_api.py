@@ -83,15 +83,20 @@ class TextFormatApiTests(TestCase):
         self.assertEqual(response.json(), {"tree": "Over the file limit."})
         write.assert_not_called()
 
-    def test_write_counts_each_line_a_runs_breaks_make_toward_the_file_limit(self):
-        tree, deepest = chain(200)
-        deepest.append({**outline(), "runs": [{"kind": "verbatim", "text": "x\n" * 15_000}]})
+    def test_write_counts_each_line_break_in_a_notes_strings_toward_the_file_limit(self):
+        breaks = "x\n" * 15_000
+        link = {"kind": "link", "href": f"https://a/{breaks}", "runs": []}
+        for runs in ([{"kind": "verbatim", "text": breaks}], [link]):
+            tree, deepest = chain(200)
+            deepest.append({**outline(), "runs": runs})
 
-        with mock.patch.object(text_format, "write", side_effect=AssertionError("wrote")) as write:
-            response = self.post("write", {"tree": tree})
+            with mock.patch.object(
+                text_format, "write", side_effect=AssertionError("wrote")
+            ) as write:
+                response = self.post("write", {"tree": tree})
 
-        self.assertEqual(response.json(), {"tree": "Over the file limit."})
-        write.assert_not_called()
+            self.assertEqual(response.json(), {"tree": "Over the file limit."}, runs[0]["kind"])
+            write.assert_not_called()
 
     def test_write_refuses_a_marker_the_text_format_cant_spell(self):
         for marker in (
