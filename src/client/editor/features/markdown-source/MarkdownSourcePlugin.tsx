@@ -35,8 +35,13 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
   const sourceRef = useRef<SourceHandle | null>(null);
   // The text both sides last agreed on, with the editor's tree, cache IDs included.
   const baseRef = useRef<Reading | null>(null);
+  // The saved text, whose spelling the pane keeps until both sides first agree.
+  const savedRef = useRef<string | null>(null);
+  const [following, setFollowing] = useState(false);
   // Source typed since the last apply, which outline changes mustn't overwrite.
   const typingRef = useRef(false);
+  // An outline change the pane hasn't shown because source was typed meanwhile.
+  const missedRef = useRef(false);
   const sourceTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   // Only the latest request's reply is used.
   const sequenceRef = useRef(0);
@@ -45,6 +50,7 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
 
   const fromOutline = useEffectEvent(async (source: string) => {
     const ticket = ++sequenceRef.current;
+    missedRef.current = false;
     const tree = editor.getEditorState().read($readTree);
     let written: Awaited<ReturnType<typeof writeTree>>;
     try {
@@ -53,13 +59,15 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
       if (ticket === sequenceRef.current) setStatus(`Not following the outline: ${describe(error)}`);
       return;
     }
+    if (typingRef.current) missedRef.current = true;
     if (ticket !== sequenceRef.current || typingRef.current) return;
     baseRef.current = { text: written.text, tree, lines: written.lines };
     sourceRef.current?.replace(written.text);
+    setFollowing(true);
     setStatus(null);
   });
 
-  const fromSource = async () => {
+  const fromSource = useEffectEvent(async () => {
     const text = sourceRef.current?.text();
     const agreed = baseRef.current;
     if (text === undefined || !agreed) return;
@@ -73,19 +81,22 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
       return;
     }
     if (ticket !== sequenceRef.current || sourceRef.current?.text() !== text) return;
-    const dropped = droppedIds(agreed.tree, reading.tree);
+    const live = editor.getEditorState().read($readTree);
+    const deletedInOutline = new Set(droppedIds(agreed.tree, live));
+    const dropped = droppedIds(agreed.tree, reading.tree).filter((id) => !deletedInOutline.has(id));
     if (dropped.length > 0) {
       setWarning(`Not applied: this removes id:: ${dropped.join(', ')}, which links may point to. Restore it or delete the note in the outline.`);
       return;
     }
     setWarning(null);
-    const merged = carryIdentity(agreed, reading, editor.getEditorState().read($readTree));
+    const merged = carryIdentity(agreed, reading, live);
     // The caret stays in the source while the outline changes under it.
     editor.update(() => $applyTree(merged), { tag: [MARKDOWN_SOURCE_TAG, SKIP_DOM_SELECTION_TAG], discrete: true });
     baseRef.current = { text, tree: editor.getEditorState().read($readTree), lines: reading.lines };
     typingRef.current = false;
     setStatus(null);
-  };
+    if (missedRef.current) void fromOutline(text);
+  });
 
   const load = useEffectEvent(loadSource);
 
@@ -93,6 +104,18 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
     typingRef.current = true;
     clearTimeout(sourceTimerRef.current);
     sourceTimerRef.current = setTimeout(() => { void fromSource(); }, SOURCE_PAUSE_MS);
+  });
+
+  const outlineChanged = useEffectEvent(() => {
+    const source = baseRef.current?.text ?? savedRef.current;
+    if (source === null) return;
+    if (!typingRef.current) {
+      void fromOutline(source);
+      return;
+    }
+    missedRef.current = true;
+    // Deleting the note in the outline may resolve the warning.
+    if (warning) edited();
   });
 
   // CodeMirror loads with the pane, outside the editor's own bundle; reopening the pane retries.
@@ -118,16 +141,16 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
   useEffect(() => {
     const controller = new AbortController();
     let outlineTimer: ReturnType<typeof setTimeout> | undefined;
-    load(controller.signal).then(fromOutline).catch((error: unknown) => {
+    load(controller.signal).then((saved) => {
+      savedRef.current = saved;
+      return fromOutline(saved);
+    }).catch((error: unknown) => {
       if (!controller.signal.aborted) setStatus(`Could not load: ${describe(error)}`);
     });
     const unregister = editor.registerUpdateListener(({ tags, dirtyElements, dirtyLeaves }) => {
       if (tags.has(MARKDOWN_SOURCE_TAG) || (dirtyElements.size === 0 && dirtyLeaves.size === 0)) return;
       clearTimeout(outlineTimer);
-      outlineTimer = setTimeout(() => {
-        const base = baseRef.current;
-        if (base && !typingRef.current) void fromOutline(base.text);
-      }, OUTLINE_PAUSE_MS);
+      outlineTimer = setTimeout(outlineChanged, OUTLINE_PAUSE_MS);
     });
     return () => {
       controller.abort();
@@ -145,9 +168,9 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
         <span className="markdown-source-status" role="status">{status}</span>
       </header>
       {warning && <p className="markdown-source-warning" role="alert">{warning}</p>}
-      {loaded === 'loading' && <p className="markdown-source-loading">Loading editor…</p>}
+      {(loaded === 'loading' || (loaded === 'ready' && !following && status === null)) && <p className="markdown-source-loading">Loading editor…</p>}
       {loaded === 'failed' && <p className="markdown-source-loading" role="alert">The Markdown editor didn&apos;t load. Close and reopen it to retry.</p>}
-      <div className="markdown-source-editor" hidden={loaded !== 'ready'} ref={hostRef} />
+      <div className="markdown-source-editor" hidden={loaded !== 'ready' || !following} ref={hostRef} />
     </section>,
     portalRoot,
   );

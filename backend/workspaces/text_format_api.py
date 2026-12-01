@@ -50,22 +50,38 @@ def too_large(text):
 
 # CommonMark reads at most nine digits as a list item's number.
 MAX_LIST_NUMBER = 999_999_999
+MAX_HEADING_LEVEL = 6
 # The reader's nesting limit counts a list and its item apart.
 MAX_DEPTH = text_format.MAX_NESTING // 2
 
 
+def readable(marker):
+    """Whether the text format reads back the marker it writes for `marker`."""
+    kind, *value = marker
+    if kind == "heading":
+        return type(value[0]) is int and 1 <= value[0] <= MAX_HEADING_LEVEL
+    if kind == "number":
+        return value[0] is None or (type(value[0]) is int and 0 <= value[0] <= MAX_LIST_NUMBER)
+    return True
+
+
+def line_breaks(runs):
+    return sum(run.text.count("\n") + line_breaks(run.runs) for run in runs)
+
+
 def indentation(document):
     """A bound on the indentation writing `document` takes, which grows with the square of its
-    depth, so a small tree can't make a huge text; or None for a tree nested deeper or numbered
-    higher than the text format reads."""
+    depth, so a small tree can't make a huge text; or None for a tree nested deeper, or with a
+    marker, past what the text format reads."""
     total = 0
     stack = [(note, 0, 0) for note in document.children]
     while stack:
         note, depth, indent = stack.pop()
-        number = note.marker[1] if note.kind == "outline" and note.marker[0] == "number" else None
-        if depth > MAX_DEPTH or not 0 <= (number or 0) <= MAX_LIST_NUMBER:
+        if depth > MAX_DEPTH or (note.kind == "outline" and not readable(note.marker)):
             return None
-        total += indent * (1 + len(note.source))
+        number = note.marker[1] if note.kind == "outline" and note.marker[0] == "number" else None
+        lines = 1 + len(note.source) + line_breaks(note.runs) + (note.name or "").count("\n")
+        total += indent * lines
         width = max(4, len(f"{number}. ")) if number is not None else 4
         stack.extend((child, depth + 1, indent + width) for child in note.children)
     return total
@@ -98,7 +114,7 @@ class WriteView(NotesView):
         indent = indentation(document)
         if indent is None:
             raise serializers.ValidationError(
-                {"tree": "Nested or numbered past what the text format reads."}
+                {"tree": "Nested or marked past what the text format reads."}
             )
         if indent > FILE_MAX_BYTES:
             raise serializers.ValidationError({"tree": "Over the file limit."})

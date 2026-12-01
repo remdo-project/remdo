@@ -27,6 +27,16 @@ function linesByNote(reading: Reading): Map<TreeNote, number> {
   return result;
 }
 
+/** Each note's own lines, from its first line to the next note's, without trailing blank lines. */
+function ownLines(byNote: Map<TreeNote, number>, lines: readonly string[]): Map<TreeNote, string> {
+  const starts = [...byNote];
+  return new Map(starts.map(([note, start], index) => {
+    const own = lines.slice(start, starts[index + 1]?.[1] ?? lines.length);
+    while (own.length > 1 && own.at(-1)!.trim() === '') own.pop();
+    return [note, own.join('\n')];
+  }));
+}
+
 // Beyond this many changed lines the diff gives up, leaving notes to Apply's content matching.
 const MAX_DIFF_CELLS = 4_000_000;
 
@@ -94,19 +104,22 @@ export function mapLines(before: readonly string[], after: readonly string[]): M
 /**
  * `next`'s tree for Apply. A note whose first line continues a note's first line in `base` takes
  * that note's cache ID, so Apply updates it in place instead of recreating it; an outline note
- * whose line is unchanged also takes its `live` content, so a collaborator's typing since `base`
+ * whose lines are unchanged also takes its `live` content, so a collaborator's typing since `base`
  * survives.
  */
 export function carryIdentity(base: Reading, next: Reading, live: Document): Document {
   const tree = structuredClone(next.tree);
+  const baseLines = linesByNote(base);
   const baseNotes = new Map<number, TreeNote>();
-  for (const [note, line] of linesByNote(base)) baseNotes.set(line, note);
+  for (const [note, line] of baseLines) baseNotes.set(line, note);
   const liveNotes = new Map<string, TreeNote>();
   for (const note of inOrder(live.children)) if (note.cacheId !== null) liveNotes.set(note.cacheId, note);
   const before = base.text.split('\n');
   const after = next.text.split('\n');
   const lineMap = mapLines(before, after);
   const nextLines = linesByNote({ ...next, tree });
+  const baseOwn = ownLines(baseLines, before);
+  const nextOwn = ownLines(nextLines, after);
   const claimed = new Set<string>();
   for (const note of inOrder(tree.children)) {
     const line = nextLines.get(note);
@@ -116,7 +129,7 @@ export function carryIdentity(base: Reading, next: Reading, live: Document): Doc
     claimed.add(old.cacheId);
     note.cacheId = old.cacheId;
     const current = liveNotes.get(old.cacheId);
-    if (note.kind !== 'outline' || current?.kind !== 'outline' || before[from] !== after[line]) continue;
+    if (note.kind !== 'outline' || current?.kind !== 'outline' || baseOwn.get(old) !== nextOwn.get(note)) continue;
     note.marker = current.marker;
     note.checkbox = current.checkbox;
     note.name = current.name;
@@ -127,8 +140,10 @@ export function carryIdentity(base: Reading, next: Reading, live: Document): Doc
 
 /** Written IDs `base` holds that `next` doesn't, which an edit drops along with every link to them. */
 export function droppedIds(base: Document, next: Document): string[] {
-  const kept = new Set<string>();
-  for (const note of inOrder(next.children)) if (note.kind === 'outline' && note.id !== null) kept.add(note.id);
-  return inOrder(base.children)
-    .flatMap((note) => (note.kind === 'outline' && note.id !== null && !kept.has(note.id) ? [note.id] : []));
+  const ids = (document: Document) => [
+    document.id,
+    ...inOrder(document.children).map((note) => (note.kind === 'outline' ? note.id : null)),
+  ].filter((id) => id !== null);
+  const kept = new Set(ids(next));
+  return ids(base).filter((id) => !kept.has(id));
 }

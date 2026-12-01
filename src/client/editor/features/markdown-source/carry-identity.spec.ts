@@ -69,10 +69,23 @@ describe('carryIdentity', () => {
       [{ kind: 'text', text: 'Two!', marks: [] }],
     ]);
   });
+
+  it('takes the source\'s text of a note edited past its first line', () => {
+    const before = reading('- Hello\n  world\n- Two', doc(note('Hello world', 'c1'), note('Two', 'c2')), [0, 2]);
+    const next = reading('- Hello\n  earth\n- Two', doc(note('Hello earth'), note('Two')), [0, 2]);
+
+    const merged = carryIdentity(before, next, before.tree);
+
+    expect(merged.children[0]).toMatchObject({ cacheId: 'c1', runs: [{ kind: 'text', text: 'Hello earth', marks: [] }] });
+  });
 });
 
 describe('droppedIds', () => {
   it('names written IDs the edit removes', () => {
     expect(droppedIds(doc(note('A', null, [], 'k3x9'), note('B', null, [], 'p0q1')), doc(note('B', null, [], 'p0q1')))).toEqual(['k3x9']);
+  });
+
+  it('names the document\'s own written ID when the edit removes it', () => {
+    expect(droppedIds({ id: 'd0c1', children: [] }, doc())).toEqual(['d0c1']);
   });
 });
