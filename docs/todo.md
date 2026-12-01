@@ -124,12 +124,10 @@ deploys to production:
 
 Steps, in order, one pull request in review at a time:
 
-1. **Blocks and bodies.** Headings, `block` lines and bodies lose the body
-   wrapper. A body's paragraphs hold rich text as a note's text does, escaped
-   on write, and its other blocks, such as tables, code fences, quotes and
-   HTML, keep their source as written and show it. A note's name stays in its
-   text, escaped when it shouldn't read as one. The body wrapper's
-   `legacyFixture` tests go.
+1. **Blocks and bodies.** A body's paragraphs hold rich text as a note's text
+   does, escaped on write, and its other blocks, such as tables, code fences,
+   quotes and HTML, keep their source as written and show it. A note's name
+   stays in its text, escaped when it shouldn't read as one.
 2. **Editor actions as note operations.** The open document's semantic
    operations move into [note operations](specs/outliner/note-operations.md), with cases written once as
    text before, operations, and text after or the refusal.
@@ -168,9 +166,9 @@ Steps, in order, one pull request in review at a time:
 
 Gaps:
 
-- **Shapes a workspace file can't hold.** Gestures can still put a note under
-  a body line, a heading under a list item, or a note right after a heading at
-  that heading's level, which a workspace's hub then refuses to save.
+- **Shapes a workspace file can't hold.** Gestures can still put a heading
+  under a list item, or a note right after a heading at that heading's level,
+  which a workspace's hub then refuses to save.
 - **Outline view markers.** The outline agents read (`src/headless/outline.ts`)
   shows each level with its list type's marker and `[x]` for every checked note,
   where a note's own marker and checkbox can differ; the SDK reads no note's
@@ -190,8 +188,8 @@ Gaps:
   live safety closes this. When a peer empties the document, Lexical's Yjs
   binding adds an empty root paragraph to the room, which reading the tree
   skips, so the room holds a node no file line gives.
-- **Bodies in workspace documents.** A body typed with Shift+Enter in a
-  workspace's document isn't saved to its file until the blocks step.
+- **Formatting in bodies.** Formatting and `@` note links typed in a body are
+  saved as its plain text until the blocks step.
 - **`@` links in workspace documents.** An `@` note link in a workspace's
   document saves as an editor-document route rather than a `note:` link, until
   the note layer.
