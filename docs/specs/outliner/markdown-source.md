@@ -11,9 +11,11 @@ note, [bodies](./body.md) included, stays fully editable in the outline without 
    an icon-only **Markdown source** toggle that opens and closes the pane. The
    pane sits beside the outline, or below it on narrow screens. Editor
    documents have no pane.
-2. The pane holds the whole document at every [zoom](./zoom.md) level.
+2. The pane holds the whole document. [Zooming](./zoom.md) into a note hides
+   it until the view returns to the document.
 3. The source editor loads with the pane. Until it loads, the pane says so; if
-   it fails to load, the pane says so, and reopening the pane retries.
+   it fails to load, the pane says so and asks for a page reload.
+4. Closing the pane applies source typed since the last apply.
 
 ## Following the outline
 

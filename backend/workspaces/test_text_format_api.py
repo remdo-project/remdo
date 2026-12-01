@@ -69,12 +69,30 @@ class TextFormatApiTests(TestCase):
         self.assertEqual(self.post("write", {"tree": {"children": [{}]}}).status_code, 400)
 
     def test_write_refuses_a_tree_nested_too_deep_to_read(self):
-        for depth in (202, 5000):
+        tree, _ = chain(199)
+        self.assertEqual(self.post("write", {"tree": tree}).status_code, 200)
+        for depth in (200, 5000):
             tree, _ = chain(depth)
             self.assertEqual(self.post("write", {"tree": tree}).status_code, 400)
 
+    def test_write_refuses_numbers_a_list_would_count_past_what_reads_as_a_list(self):
+        numbered = {**outline(), "marker": {"kind": "number", "start": 999_999_999}}
+        unnumbered = {**outline(), "marker": {"kind": "number", "start": None}}
+
+        response = self.post("write", {"tree": {"id": None, "children": [numbered, unnumbered]}})
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_write_refuses_text_of_the_wrong_type(self):
+        runs = [{"kind": "text", "text": 5, "marks": []}]
+        tree = {"id": None, "children": [{**outline(), "runs": runs}]}
+        self.assertEqual(self.post("write", {"tree": tree}).status_code, 400)
+
+    def test_read_gives_a_note_starting_on_its_parents_line_no_first_line_of_its_own(self):
+        self.assertEqual(self.post("read", {"text": "- - x\n- y\n"}).json()["lines"], [0, None, 1])
+
     def test_write_refuses_a_tree_whose_indentation_passes_the_file_limit(self):
-        tree, deepest = chain(200)
+        tree, deepest = chain(198)
         deepest.extend(outline() for _ in range(15_000))
 
         with mock.patch.object(text_format, "write", side_effect=AssertionError("wrote")) as write:
@@ -87,7 +105,7 @@ class TextFormatApiTests(TestCase):
         breaks = "x\n" * 15_000
         link = {"kind": "link", "href": f"https://a/{breaks}", "runs": []}
         for runs in ([{"kind": "verbatim", "text": breaks}], [link]):
-            tree, deepest = chain(200)
+            tree, deepest = chain(198)
             deepest.append({**outline(), "runs": runs})
 
             with mock.patch.object(

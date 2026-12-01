@@ -43,7 +43,12 @@ function WorkspaceDocument({ workspace, zoomed, onClose }: { workspace: Workspac
   const openDocument = useOpenDocument();
   const { documentDialog, openDelete, openRename, openShare } = useDocumentDialogs(headingRef, onClose);
   const id = workspace.getId();
-  const readReadme = async (signal: AbortSignal) => (await readNote(`${id}/README.md`, { depth: 0, content: true }, signal)).content ?? '';
+  const readReadme = async (signal: AbortSignal) => {
+    const readme = await readNote(`${id}/README.md`, { depth: 0, content: true }, signal);
+    // Text that isn't UTF-8 has no spelling to keep.
+    return readme.contentEncoding === 'base64' ? '' : readme.content ?? '';
+  };
+  const sourceShown = sourceOpen && !zoomed;
   const name = workspace.getText();
   const label = formatNavigationLabel(name);
   const titleItem = zoomPath.at(-1) ?? null;
@@ -93,7 +98,7 @@ function WorkspaceDocument({ workspace, zoomed, onClose }: { workspace: Workspac
           </ActionTooltip>
         </div>
       )}
-      <div className={sourceOpen ? 'workspace-document-split' : undefined}>
+      <div className={sourceShown ? 'workspace-document-split' : undefined}>
         <div
           className="document-editor-pane"
           {...noteMenuTargetHandlers(() => { setMenuTarget('note'); })}
@@ -105,10 +110,10 @@ function WorkspaceDocument({ workspace, zoomed, onClose }: { workspace: Workspac
             onSelectHome={onClose}
             statusPortalRoot={statusHost}
             editingToolbarPortalRoot={editingToolbarHost}
-            markdownSource={sourceOpen ? { loadSource: readReadme, portalRoot: sourceHost } : null}
+            markdownSource={sourceShown ? { loadSource: readReadme, portalRoot: sourceHost } : null}
           />
         </div>
-        {sourceOpen && <div className="workspace-document-source" ref={setSourceHost} />}
+        {sourceShown && <div className="workspace-document-source" ref={setSourceHost} />}
       </div>
       {documentDialog}
     </div>

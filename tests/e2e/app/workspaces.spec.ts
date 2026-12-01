@@ -116,3 +116,34 @@ test('the Markdown source pane follows the outline and edits it', async ({ page 
   // The hub saves up to five seconds after an edit, then Django commits the file.
   await expect.poll(() => readme(page, workspace), { timeout: 15_000 }).toBe('- Flights to Lisbon\n- [ ] Hotel\n');
 });
+
+test('the Markdown source pane keeps written IDs and applies typing when closed', async ({ page }) => {
+  await call(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'IDs', content: '- Flights\n- Hotel\n' }]);
+  const workspace = (await accountWorkspaces(page))[0]!.ref;
+  await page.goto('/');
+  await page.getByRole('group', { name: 'Current Server', exact: true }).getByRole('button', { name: 'IDs', exact: true }).click();
+  const outline = page.getByRole('textbox', { name: 'Outline' });
+  await expect(outline).toHaveAttribute('contenteditable', 'true');
+  await ensureReady(page);
+  const toggle = page.getByRole('button', { name: 'Markdown source', exact: true });
+  await toggle.click();
+  const source = page.getByRole('textbox', { name: 'Markdown' });
+  await expect(source).toContainText('- Hotel');
+
+  await source.click();
+  await page.keyboard.press('ControlOrMeta+Home');
+  await page.keyboard.press('End');
+  await page.keyboard.insertText('\n    - id:: k3x9');
+  await expect.poll(() => readme(page, workspace), { timeout: 15_000 }).toBe('- Flights\n    - id:: k3x9\n- Hotel\n');
+
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.insertText('- Flights\n- Hotel');
+  await expect(page.getByRole('alert')).toContainText('k3x9');
+
+  await page.keyboard.press('ControlOrMeta+Z');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.insertText('\n- Car');
+  await toggle.click();
+  await expect(outline.locator('li.list-item').filter({ hasText: 'Car' })).toHaveCount(1);
+});

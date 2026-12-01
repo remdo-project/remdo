@@ -40,7 +40,7 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
   const [following, setFollowing] = useState(false);
   // Source typed since the last apply, which outline changes mustn't overwrite.
   const typingRef = useRef(false);
-  // An outline change the pane hasn't shown because source was typed meanwhile.
+  // An outline change the pane hasn't shown yet, which it follows after the next apply.
   const missedRef = useRef(false);
   const sourceTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   // Only the latest request's reply is used.
@@ -50,25 +50,29 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
 
   const fromOutline = useEffectEvent(async (source: string) => {
     const ticket = ++sequenceRef.current;
-    missedRef.current = false;
     const tree = editor.getEditorState().read($readTree);
     let written: Awaited<ReturnType<typeof writeTree>>;
     try {
       written = await writeTree(tree, source);
     } catch (error) {
+      missedRef.current = true;
       if (ticket === sequenceRef.current) setStatus(`Not following the outline: ${describe(error)}`);
       return;
     }
-    if (typingRef.current) missedRef.current = true;
-    if (ticket !== sequenceRef.current || typingRef.current) return;
+    if (ticket !== sequenceRef.current || typingRef.current) {
+      missedRef.current = true;
+      return;
+    }
+    missedRef.current = false;
     baseRef.current = { text: written.text, tree, lines: written.lines };
     sourceRef.current?.replace(written.text);
     setFollowing(true);
     setStatus(null);
   });
 
-  const fromSource = useEffectEvent(async () => {
-    const text = sourceRef.current?.text();
+  // `closing` is the text of a pane closing with source typed since the last apply.
+  const fromSource = useEffectEvent(async (closing?: string) => {
+    const text = closing ?? sourceRef.current?.text();
     const agreed = baseRef.current;
     if (text === undefined || !agreed) return;
     const ticket = ++sequenceRef.current;
@@ -80,7 +84,7 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
       if (ticket === sequenceRef.current) setStatus(`Not applied: ${describe(error)}`);
       return;
     }
-    if (ticket !== sequenceRef.current || sourceRef.current?.text() !== text) return;
+    if (ticket !== sequenceRef.current || (closing === undefined && sourceRef.current?.text() !== text)) return;
     const live = editor.getEditorState().read($readTree);
     const deletedInOutline = new Set(droppedIds(agreed.tree, live));
     const dropped = droppedIds(agreed.tree, reading.tree).filter((id) => !deletedInOutline.has(id));
@@ -118,7 +122,7 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
     if (warning) edited();
   });
 
-  // CodeMirror loads with the pane, outside the editor's own bundle; reopening the pane retries.
+  // CodeMirror loads with the pane, outside the editor's own bundle.
   useEffect(() => {
     let current = true;
     let handle: SourceHandle | null = null;
@@ -133,6 +137,7 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
     });
     return () => {
       current = false;
+      if (handle && typingRef.current) void fromSource(handle.text());
       handle?.destroy();
       sourceRef.current = null;
     };
@@ -169,7 +174,7 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
       </header>
       {warning && <p className="markdown-source-warning" role="alert">{warning}</p>}
       {(loaded === 'loading' || (loaded === 'ready' && !following && status === null)) && <p className="markdown-source-loading">Loading editor…</p>}
-      {loaded === 'failed' && <p className="markdown-source-loading" role="alert">The Markdown editor didn&apos;t load. Close and reopen it to retry.</p>}
+      {loaded === 'failed' && <p className="markdown-source-loading" role="alert">The Markdown editor didn&apos;t load. Reload the page to retry.</p>}
       <div className="markdown-source-editor" hidden={loaded !== 'ready' || !following} ref={hostRef} />
     </section>,
     portalRoot,
