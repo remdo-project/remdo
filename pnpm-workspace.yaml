@@ -1,7 +1,7 @@
 catalogMode: prefer
 
-# Renovate's release-age hold skips lock-file maintenance and updates applied outside its branches, so pnpm enforces it.
-minimumReleaseAge: 4320
+# pnpm's default age, set explicitly so pnpm enforces it strictly; Renovate's three-day hold stays above it (CONTRIBUTING.md#dependency-updates).
+minimumReleaseAge: 1440
 minimumReleaseAgeExcludePrune: true
 trustPolicy: no-downgrade
 
