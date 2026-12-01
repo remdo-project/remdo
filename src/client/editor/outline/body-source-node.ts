@@ -7,6 +7,10 @@ export class BodySourceNode extends TextNode {
     return this.config('body-source', { extends: TextNode });
   }
 
+  canHaveFormat(): boolean {
+    return false;
+  }
+
   createDOM(config: EditorConfig): HTMLElement {
     const element = super.createDOM(config);
     element.classList.add('body-source');

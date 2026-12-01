@@ -13,6 +13,13 @@ const ELEMENT_DEFAULTS = {
   direction: null,
 } as const satisfies DefaultEntry;
 
+const TEXT_DEFAULTS = {
+  detail: 0,
+  format: 0,
+  mode: 'normal',
+  style: '',
+};
+
 const NODE_DEFAULTS = {
   root: ELEMENT_DEFAULTS,
   list: {
@@ -22,18 +29,8 @@ const NODE_DEFAULTS = {
     tag: 'ul',
   },
   listitem: ELEMENT_DEFAULTS,
-  text: {
-    detail: 0,
-    format: 0,
-    mode: 'normal',
-    style: '',
-  },
-  'body-source': {
-    detail: 0,
-    format: 0,
-    mode: 'normal',
-    style: '',
-  },
+  text: TEXT_DEFAULTS,
+  'body-source': TEXT_DEFAULTS,
   'note-link': {
     ...ELEMENT_DEFAULTS,
     rel: null,

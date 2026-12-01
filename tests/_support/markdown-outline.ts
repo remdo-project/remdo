@@ -324,13 +324,7 @@ export function readBodyBlocks(lines: string[]): Array<{ inline: Token[] } | { v
   };
   for (let index = 0; index < tokens.length;) {
     const token = tokens[index]!;
-    let close = index;
-    if (token.nesting === 1) {
-      for (let depth = 0; ; close += 1) {
-        depth += tokens[close]!.nesting;
-        if (depth === 0) break;
-      }
-    }
+    const close = token.nesting === 1 ? closeOf(tokens, index) : index;
     const [first, stop] = token.map!;
     verbatim(covered, first);
     const inline = token.type === 'paragraph_open' ? tokens[index + 1]!.children ?? [] : null;
@@ -343,8 +337,10 @@ export function readBodyBlocks(lines: string[]): Array<{ inline: Token[] } | { v
   return blocks;
 }
 
-function isUnmodelledInBody(token: Token): boolean {
+function isUnmodelledInBody(token: Token, index: number, tokens: Token[]): boolean {
+  const inLink = tokens.slice(0, index).findLast((each) => each.type === 'link_open' || each.type === 'link_close')?.type === 'link_open';
   return token.type === 'image'
-    || (token.type === 'html_inline' && !/^<\/?u>$/.test(token.content))
+    || (token.type === 'hardbreak' && inLink)
+    || (token.type === 'html_inline' && !UNDERLINE_TAG.test(token.content))
     || (token.type === 'link_open' && token.markup === 'autolink');
 }

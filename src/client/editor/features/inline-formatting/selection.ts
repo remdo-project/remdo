@@ -1,7 +1,6 @@
 import { $getSelection, $isRangeSelection, $isTextNode } from 'lexical';
 import type { LexicalEditor, TextNode } from 'lexical';
 import type { ToggleInlineFormatPayload } from '#client/editor/foundation/commands';
-import { $isBodySourceNode } from '#client/editor/outline/body-source-node';
 import { $getNoteBodyFromNode } from '#client/editor/outline/selection/body-region';
 import { resolveContentItemFromNode } from '#client/editor/outline/schema';
 import { isAnyPopupActive } from '#client/editor/triggers/active-popup';
@@ -46,8 +45,7 @@ export function $readInlineFormatTarget(editor: LexicalEditor): InlineFormatTarg
   const slices: SelectedTextSlice[] = [];
   for (const node of selection.getNodes()) {
     if (!$isTextNode(node)) continue;
-    // A body's source text is Markdown as written, which formatting can't apply to.
-    if ($isBodySourceNode(node)) return null;
+    if (!node.canHaveFormat()) return null;
     const sliceStart = start.type === 'text' && start.key === node.getKey() ? start.offset : 0;
     const sliceEnd = end.type === 'text' && end.key === node.getKey() ? end.offset : node.getTextContentSize();
     if (sliceStart < sliceEnd) slices.push({ node, start: sliceStart, end: sliceEnd });

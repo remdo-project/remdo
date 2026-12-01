@@ -6,6 +6,7 @@ lines as written. A body's paragraphs read as text with breaks; its other blocks
 
 import dataclasses
 import datetime
+import functools
 import json
 import re
 from collections import deque
@@ -413,10 +414,7 @@ def body_source(blocks):
     for block in blocks:
         if lines:
             lines.append("")
-        if len(block) == 1 and block[0].kind == "verbatim":
-            lines.extend(block[0].text.split("\n"))
-        else:
-            lines.extend(write_runs(block, line_start=True).split("\n"))
+        lines.extend(write_runs(block, line_start=True).split("\n"))
     return lines
 
 
@@ -575,7 +573,13 @@ def _note_json(note):
 
 def blocks_json(lines):
     """The tree's blocks for a body's lines."""
-    return [[_run_json(run) for run in block] for block in body_blocks(lines)]
+    return json.loads(_blocks_text(tuple(lines)))
+
+
+# Edits key, write and read each body several times, and a parse is what costs.
+@functools.lru_cache(maxsize=4096)
+def _blocks_text(lines):
+    return json.dumps([[_run_json(run) for run in block] for block in body_blocks(list(lines))])
 
 
 def _run_json(run):
@@ -779,7 +783,7 @@ def _first_line(note):
 def _reads_as(note, under_item):
     if note.kind == "body":
         # A body's lines read as written only where they were: under a list item they lose quoting.
-        return ("body", under_item, json.dumps(blocks_json(note.source)))
+        return ("body", under_item, _blocks_text(tuple(note.source)))
     runs = json.dumps([_run_json(run) for run in note.runs])
     return ("outline", note.marker, note.checkbox, note.name, runs)
 

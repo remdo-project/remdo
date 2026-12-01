@@ -261,6 +261,8 @@ type Atom = Char | LiveChar | { kind: 'break' } | { kind: 'date'; date: string }
 
 const isLive = (atom: Atom | undefined): atom is LiveChar => atom?.kind === 'char' && 'node' in atom;
 
+const sameStyle = (a: Char, b: Char) => a.format === b.format && a.link === b.link && a.source === b.source;
+
 const FORMAT_BITS = new Map(FORMAT_MARKS.map(([format, mark]) => [mark, TEXT_TYPE_TO_FORMAT[format]]));
 
 function textAtoms(text: string, format = 0, link: string | null = null, source = false): Atom[] {
@@ -332,9 +334,7 @@ function $liveAtoms(item: ListItemNode): { atoms: Atom[]; owners: number[] } {
 
 function sameAtom(a: Atom, b: Atom): boolean {
   if (a.kind !== b.kind) return false;
-  if (a.kind === 'char' && b.kind === 'char') {
-    return a.char === b.char && a.format === b.format && a.link === b.link && a.source === b.source;
-  }
+  if (a.kind === 'char' && b.kind === 'char') return a.char === b.char && sameStyle(a, b);
   if (a.kind === 'date' && b.kind === 'date') return a.date === b.date;
   return a.kind === 'break';
 }
@@ -394,8 +394,7 @@ function $spliceOneText(atoms: Atom[], start: number, removed: Atom[], inserted:
   const before = atoms[start - 1];
   const host = removed[0] ?? (before?.kind === 'char' ? before : atoms[start]);
   if (!isLive(host)) return false;
-  const fits = (atom: Atom): atom is Char =>
-    atom.kind === 'char' && atom.format === host.format && atom.link === host.link && atom.source === host.source;
+  const fits = (atom: Atom): atom is Char => atom.kind === 'char' && sameStyle(atom, host);
   if (!removed.every((atom) => isLive(atom) && fits(atom) && atom.node === host.node)) return false;
   if (!inserted.every(fits)) return false;
   const offset = removed.length === 0 && host === before ? host.offset + host.char.length : host.offset;
@@ -419,7 +418,7 @@ function $nodesOf(atoms: readonly Atom[]): LexicalNode[] {
     let text = atom.char;
     while (index < atoms.length) {
       const next = atoms[index]!;
-      if (next.kind !== 'char' || next.format !== atom.format || next.link !== atom.link || next.source !== atom.source) break;
+      if (next.kind !== 'char' || !sameStyle(next, atom)) break;
       text += next.char;
       index += 1;
     }
