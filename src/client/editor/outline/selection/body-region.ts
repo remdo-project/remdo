@@ -5,7 +5,6 @@ import { findNearestListItem, isBodyItem } from '#client/editor/outline/list-str
 import { resolveContentItemFromNode } from '#client/editor/outline/schema';
 import { getNestedList, getParentContentItem } from '#client/editor/outline/selection/tree';
 
-/** A note's bodies, in order among its children. */
 export function getNoteBodies(note: ListItemNode): ListItemNode[] {
   return getNestedList(note)?.getChildren().filter(isBodyItem) ?? [];
 }

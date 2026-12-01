@@ -155,7 +155,6 @@ export const $getOrCreateChildList = (parentNote: ListItemNode): ListNode => {
   return nested;
 };
 
-/** Puts `nodes` first among a note's children. */
 export const $prependChildItems = (note: ListItemNode, nodes: LexicalNode[]) => {
   const list = $getOrCreateChildList(note);
   const first = list.getFirstChild();

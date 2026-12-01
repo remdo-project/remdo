@@ -135,8 +135,18 @@ describe('the outline tree', () => {
     expect([a.cacheId, b.cacheId, c.cacheId]).not.toContain(third!.cacheId);
   });
 
+  it('drops the bodies a tree no longer holds, whether removed or rewritten', () => {
+    const body = (line: string): TreeNote => ({ kind: 'body', source: [line], cacheId: null });
+    const doc = opened({ id: null, children: [note('a', { children: [body('old a')] }), note('b', { children: [body('old b')] })] });
+    const tree: Document = { id: null, children: [note('a'), note('b', { children: [body('new b')] })] };
+
+    applyTree(doc, tree);
+
+    expect(withoutCacheIds(readTree(doc))).toEqual(withoutCacheIds(tree));
+  });
+
   // A tree read from a file carries no cache IDs.
-  const fromFile = (tree: Document): Document => JSON.parse(JSON.stringify(tree, (key, entry: unknown) => (key === 'cacheId' ? null : entry))) as Document;
+  const fromFile =(tree: Document): Document => JSON.parse(JSON.stringify(tree, (key, entry: unknown) => (key === 'cacheId' ? null : entry))) as Document;
   const cacheIds = (doc: Y.Doc) => (readTree(doc).children as OutlineNote[]).map((child) => child.cacheId);
 
   it('keeps the cache IDs of notes a file tree leaves as they were, and gives a changed note a new one', () => {

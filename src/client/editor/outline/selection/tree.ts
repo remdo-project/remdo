@@ -220,37 +220,6 @@ export function getFirstDescendantListItem(node: LexicalNode | null): ListItemNo
   return null;
 }
 
-export function getLastDescendantListItem(node: LexicalNode | null): ListItemNode | null {
-  if (!$isListNode(node)) {
-    return null;
-  }
-
-  let currentList: ListNode | null = node;
-  let fallback: ListItemNode | null = null;
-
-  while (currentList) {
-    const children = currentList.getChildren();
-    let lastContentChild: ListItemNode | null = null;
-    for (let i = children.length - 1; i >= 0; i -= 1) {
-      const child = children[i];
-      if (isContentItem(child)) {
-        lastContentChild = child;
-        break;
-      }
-    }
-
-    if (!lastContentChild) {
-      return fallback;
-    }
-
-    fallback = lastContentChild;
-    const nested = getNestedList(lastContentChild);
-    currentList = nested;
-  }
-
-  return fallback;
-}
-
 export function getWrapperForContent(item: ListItemNode): ListItemNode | null {
   const next = item.getNextSibling();
   return isChildrenWrapper(next) ? next : null;

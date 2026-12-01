@@ -304,7 +304,7 @@ function $clearClipboardNoteIds(nodes: LexicalNode[]) {
       continue;
     }
 
-    if (isContentItem(node)) {
+    if (isContentItem(node) || isBodyItem(node)) {
       $setState(node, noteIdState, undefined);
     }
 
@@ -448,15 +448,16 @@ function $populateInlineClipboardFromSelection(
   const selection = $getSelection();
   if (
     !isClipboardEvent(event) || !event.clipboardData
-    || !$isRangeSelection(selection) || !$isInlineSelectionWithinSingleNote(selection)
+    || !$isRangeSelection(selection) || selection.isCollapsed()
+    || !($isInlineSelectionWithinSingleNote(selection) || $getSelectionBody(selection))
     || selection.getNodes().length === 0
   ) {
     return false;
   }
 
   const payload = $generateJSONFromSelectedNodes<SerializedLexicalNode>(editor, selection);
-  // Lexical may extract a complete label's enclosing list item. The selection
-  // is still inline, so remove only list wrappers from its sliced rich export.
+  // Lexical may extract a complete label's or body's enclosing list item. The
+  // selection is still inline, so remove only list wrappers from its sliced rich export.
   payload.nodes = unwrapInlineClipboardNodes(payload.nodes);
   const html = document.createElement('div');
   html.innerHTML = $getHtmlContent(editor, selection);

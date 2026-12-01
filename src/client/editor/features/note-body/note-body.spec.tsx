@@ -23,7 +23,8 @@ import type { RemdoTestApi } from '#client/editor/dev';
 import { isBodyItem } from '#client/editor/outline/list-structure';
 import { $setNoteMarker } from '#client/editor/outline/note-state';
 import { getNoteOwnText } from '#client/editor/outline/selection/note-body';
-import { getSubtreeTail } from '#client/editor/outline/selection/tree';
+import { getSubtreeTail, removeNoteSubtree } from '#client/editor/outline/selection/tree';
+import { $setNoteFolded } from '#client/editor/outline/fold-state';
 import { noteIdState } from '#client/editor/runtime/note-ids/note-id-state';
 import { $normalizeNoteIdsOnLoad } from '#client/editor/runtime/note-ids/note-id-normalization';
 import { $skipBodyForNav } from './note-body-ops';
@@ -715,6 +716,35 @@ describe('note body (docs/specs/outliner/body.md)', () => {
     expect(clipboard.getData('text/plain')).toBe('body');
   });
 
+  it('a body\'s whole text, copied, pastes as text into another body and into a note', meta({ fixture: 'flat' }), async ({ remdo }) => {
+    await placeCaretAtNote(remdo, 'note1', Number.POSITIVE_INFINITY);
+    await pressKey(remdo, { key: 'Enter', shift: true });
+    await typeText(remdo, 'first');
+    await placeCaretAtNote(remdo, 'note2', Number.POSITIVE_INFINITY);
+    await pressKey(remdo, { key: 'Enter', shift: true });
+    await typeText(remdo, 'second');
+
+    const bodyTextNode = getNoteBodyTextNode(remdo, 'note1');
+    await collapseDomSelectionAtNode(bodyTextNode, 0);
+    await extendDomSelectionToNode(bodyTextNode, 'first'.length);
+    const payload = await copySelection(remdo);
+
+    await remdo.mutate(() => {
+      getNoteBody($getNoteByText('note2'))!.selectEnd();
+    });
+    await pastePayload(remdo, payload);
+    await placeCaretAtNote(remdo, 'note3', Number.POSITIVE_INFINITY);
+    await pastePayload(remdo, payload);
+
+    expect(remdo).toMatchOutline(`
+      - note1
+          > first
+      - note2
+          > secondfirst
+      - note3first
+    `);
+  });
+
   it('copying a whole note carries its body to the pasted copy', meta({ fixture: 'flat' }), async ({ remdo }) => {
     // A clean whole-note structural copy (not spanning into the body) must carry
     // the body in the lexical payload, so an internal paste recreates the note
@@ -965,6 +995,24 @@ describe('note body vertical navigation (docs/specs/outliner/body.md)', () => {
     });
     expect(handled).toBe(true);
     expect(readCaretNoteId(remdo)).toBe('note3');
+  });
+
+  it('up past a folded note\'s body lands on that note, not its hidden children', meta({ fixture: 'tree-complex' }), async ({ remdo }) => {
+    // note1 > note2 > note3; note5 follows note1. With note4 gone, note2 is
+    // note1's last child; folded with a body, that body renders just above note5.
+    await addBodyTo(remdo, 'note2', 'body');
+    await remdo.mutate(() => {
+      removeNoteSubtree($getNoteByText('note4'));
+      $setNoteFolded($getNoteByText('note2'), true);
+    });
+    await placeCaretAtNote(remdo, 'note5', 0);
+
+    let handled = false;
+    await remdo.mutate(() => {
+      handled = $skipBodyForNav(remdo.editor, 'up', null);
+    });
+    expect(handled).toBe(true);
+    expect(readCaretNoteId(remdo)).toBe('note2');
   });
 
   it('up from a note not below any body is left to native movement', meta({ fixture: 'flat' }), async ({ remdo }) => {

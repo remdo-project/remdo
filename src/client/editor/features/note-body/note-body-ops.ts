@@ -4,7 +4,7 @@ import { $getSelection, $isRangeSelection } from 'lexical';
 import type { LexicalEditor } from 'lexical';
 import { $isCaretOnElementEdgeVisualLine } from '#client/editor/outline/selection/visual-line';
 
-import { $prependChildItems, getPreviousContentSibling, isBodyItem } from '#client/editor/outline/list-structure';
+import { $prependChildItems, getContentSiblings, getPreviousContentSibling, isBodyItem } from '#client/editor/outline/list-structure';
 import { $isNoteFolded } from '#client/editor/outline/fold-state';
 import { resolveContentItemFromNode } from '#client/editor/outline/schema';
 import { $selectItemEdge, isPointAtBoundary } from '#client/editor/outline/selection/caret';
@@ -13,7 +13,6 @@ import {
   $getShownChildEdge,
   getAdjacentItem,
   getFirstDescendantListItem,
-  getLastDescendantListItem,
   getNestedList,
   getNextContentSibling,
   getParentContentItem,
@@ -47,16 +46,21 @@ function $noteBelow(note: ListItemNode): ListItemNode | null {
 }
 
 /**
- * The content note directly above `note` in document order, ignoring any body:
- * the previous content sibling's deepest last descendant (its visually-last
- * line), otherwise the parent. Null at the top.
+ * The content note shown directly above `note`, ignoring any body: the previous
+ * content sibling's last shown descendant, otherwise the parent. Null at the top.
  */
 function $noteAbove(note: ListItemNode): ListItemNode | null {
-  const previous = getPreviousContentSibling(note);
-  if (previous) {
-    return $isNoteFolded(previous) ? previous : getLastDescendantListItem(getNestedList(previous)) ?? previous;
+  let above = getPreviousContentSibling(note);
+  if (!above) {
+    return getParentContentItem(note);
   }
-  return getParentContentItem(note);
+  while (!$isNoteFolded(above)) {
+    const nested = getNestedList(above);
+    const last = nested ? getContentSiblings(nested).at(-1) : undefined;
+    if (!last) break;
+    above = last;
+  }
+  return above;
 }
 
 /** The line shown right below `note`'s text: a note or a body. */
