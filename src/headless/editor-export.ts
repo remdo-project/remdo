@@ -12,9 +12,6 @@ import { applyUpdate, Doc } from 'yjs';
 import { $isDateNode } from '#client/editor/features/date/date-node';
 import { $isNoteLinkNode } from '#client/editor/features/links/note-link-node';
 import { $isNoteBodyNode, isBodyWrapper } from '#client/editor/outline/note-body-node';
-import { getContentSiblings } from '#client/editor/outline/list-structure';
-import { getNoteBody } from '#client/editor/outline/selection/body-region';
-import { getNestedList } from '#client/editor/outline/selection/tree';
 import { $getDocumentTextId } from '#client/editor/runtime/note-ids/text-id-state';
 import { $readNote, FORMAT_MARKS, isNumbered } from './outline-tree/read';
 import type { Document, TreeNote } from './outline-tree/tree';
@@ -40,6 +37,28 @@ export function exportEditorDocument(state: Uint8Array): Document {
   } finally {
     doc.destroy();
   }
+}
+
+// An editor document holds a note's body in a wrapper item right after the note, and its children in
+// a wrapper item after that.
+function wrappedList(node: LexicalNode | null): ListNode | null {
+  const list = $isListItemNode(node) && node.getChildrenSize() === 1 ? node.getFirstChild() : null;
+  return $isListNode(list) ? list : null;
+}
+
+const getContentSiblings = (list: ListNode): ListItemNode[] =>
+  list.getChildren().filter((node: LexicalNode): node is ListItemNode => $isListItemNode(node) && !wrappedList(node) && !isBodyWrapper(node));
+
+const getBodyWrapper = (item: ListItemNode) => {
+  const next = item.getNextSibling();
+  return isBodyWrapper(next) ? next : null;
+};
+
+const getNestedList = (item: ListItemNode) => wrappedList((getBodyWrapper(item) ?? item).getNextSibling());
+
+function getNoteBody(item: ListItemNode) {
+  const body = getBodyWrapper(item)?.getFirstChild();
+  return $isNoteBodyNode(body) ? body : null;
 }
 
 function unsupported(node: LexicalNode): never {
