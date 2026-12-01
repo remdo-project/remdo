@@ -238,6 +238,18 @@ class ReadingTests(SimpleTestCase):
         source = "- a\n    > broken  \n    > line\n"
         self.assertEqual(text_format.write(text_format.read(source)), source)
 
+    def test_a_body_line_after_a_hard_break_reads_as_text(self):
+        for line in ("=", "- x", "# x", ":--|--", "|---|"):
+            with self.subTest(line=line):
+                body = [{"kind": "text", "text": "a|b", "marks": []}, {"kind": "break"}]
+                body.append({"kind": "text", "text": line, "marks": []})
+                tree = {
+                    "id": None,
+                    "children": [{"kind": "body", "blocks": [body], "cacheId": None}],
+                }
+                written = text_format.write(text_format.from_json(tree))
+                self.assertEqual(text_format.to_json(text_format.read(written)), tree)
+
     def test_a_numbered_list_keeps_a_first_number_other_than_one(self):
         source = "- parent\n\n    3. three\n    4. four\n"
         [note] = text_format.read(source).children

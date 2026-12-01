@@ -198,7 +198,8 @@ def in_order(notes):
 def _content(note):
     """What a note says: its kind, name and text, not its marker, checkbox or ID."""
     if note["kind"] == "body":
-        return json.dumps(["body", note["blocks"]])
+        # A cached tree from before bodies held blocks matches nothing, so it gets new cache IDs.
+        return json.dumps(["body", note.get("blocks", note.get("source"))])
     return json.dumps(["outline", note["name"], [_run(run) for run in note["runs"]]])
 
 

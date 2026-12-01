@@ -110,9 +110,23 @@ export function $bodyBlocks(nodes: readonly LexicalNode[]): Run[][] {
       const text = block.map((node) => ($isLineBreakNode(node) ? '\n' : node.getTextContent())).join('');
       return text.trim() ? [[{ kind: 'verbatim', text }]] : [];
     }
-    const runs = trimRuns(normalizeRuns($runsOf(block, true)));
+    const runs = trimRuns(asWrittenLines(normalizeRuns($runsOf(block, true))));
     return runs.length > 0 ? [runs] : [];
   });
+}
+
+/**
+ * A paragraph's runs as its written text reads back: a line after a hard break starts at its text,
+ * and a break ending the paragraph would write a literal backslash.
+ */
+function asWrittenLines(runs: readonly Run[]): Run[] {
+  const lines = runs.flatMap((run, index): Run[] => {
+    if (run.kind !== 'text' || run.marks.includes('code') || runs[index - 1]?.kind !== 'break') return [run];
+    const text = run.text.trimStart();
+    return text ? [{ ...run, text }] : [];
+  });
+  while (lines.at(-1)?.kind === 'break') lines.pop();
+  return lines;
 }
 
 function $runsOf(nodes: readonly LexicalNode[], breaks = false): Run[] {
@@ -125,7 +139,8 @@ function $runsOf(nodes: readonly LexicalNode[], breaks = false): Run[] {
       // In a note's text, a line break reads as the space a joined continuation line becomes.
       runs.push(breaks ? { kind: 'break' } : { kind: 'text', text: ' ', marks: [] });
     } else if ($isLinkNode(node)) {
-      runs.push({ kind: 'link', href: node.getURL(), runs: $runsOf(node.getChildren(), breaks) });
+      // A hard break in a link's label would read back as the whole paragraph's source.
+      runs.push({ kind: 'link', href: node.getURL(), runs: $runsOf(node.getChildren()) });
     } else if ($isDateNode(node)) {
       runs.push({ kind: 'date', date: node.getIsoDate() });
     }

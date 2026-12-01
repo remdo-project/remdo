@@ -315,6 +315,8 @@ function readSelection(
  * doesn't model is too.
  */
 export function readBodyBlocks(lines: string[]): Array<{ inline: Token[] } | { verbatim: string }> {
+  // Front matter, as Python's `_is_front_matter` tells it.
+  if (lines.length > 1 && lines[0] === '---' && lines.at(-1) === '---') return [{ verbatim: lines.join('\n') }];
   const tokens = markdown.parse(lines.join('\n'), {});
   const blocks: Array<{ inline: Token[] } | { verbatim: string }> = [];
   let covered = 0;

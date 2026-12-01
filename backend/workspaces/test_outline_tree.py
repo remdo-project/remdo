@@ -57,6 +57,16 @@ class MatchTests(SimpleTestCase):
 
 
 class CurrentTreeTests(SimpleTestCase):
+    def test_a_row_tree_holding_bodies_as_lines_gives_the_files_reading(self):
+        old = outline_tree.match(tree_of("- a\n    > body\n"))
+        body = old["children"][0]["children"][0]
+        body["source"] = ["body"]
+        del body["blocks"]
+
+        current = outline_tree.current(old, tree_of("- a\n    > body\n"))
+
+        self.assertEqual(current["children"][0]["cacheId"], old["children"][0]["cacheId"])
+
     def test_a_row_tree_that_reads_as_the_file_is_the_current_tree(self):
         tree = outline_tree.match(tree_of("- a\n"))
 

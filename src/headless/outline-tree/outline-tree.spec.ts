@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { $createLinkNode } from '@lexical/link';
 import { $isListItemNode } from '@lexical/list';
 import type { ListItemNode } from '@lexical/list';
-import { $getRoot, $isElementNode, $isTextNode, $setState, createEditor } from 'lexical';
+import { $createLineBreakNode, $createTextNode, $getRoot, $isElementNode, $isTextNode, $setState, createEditor } from 'lexical';
 import type { LexicalNode } from 'lexical';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
@@ -350,6 +350,26 @@ describe('applying to an editor', () => {
 
     expect(withoutCacheIds(editor.getEditorState().read($readTree))).toEqual(withoutCacheIds({
       id: null, children: [{ kind: 'body', blocks: [[{ kind: 'text', text: 'text', marks: [] }]], cacheId: null }, note('under')],
+    }));
+  });
+
+  it('reads a body paragraph\'s line breaks as the hard breaks its written text reads back as', () => {
+    const editor = editorWith({ id: null, children: [{ kind: 'body', blocks: [[text('placeholder')]], cacheId: null }] });
+    const cacheId = editor.getEditorState().read($readTree).children[0]!.cacheId!;
+    editor.update(() => {
+      const link = $createLinkNode('https://example.test').append($createTextNode('b'), $createLineBreakNode(), $createTextNode('c'));
+      $item(cacheId).clear().append(
+        $createTextNode('a'), $createLineBreakNode(), $createTextNode('  - x'), $createLineBreakNode(), link, $createLineBreakNode(),
+      );
+    }, { discrete: true });
+
+    expect(withoutCacheIds(editor.getEditorState().read($readTree))).toEqual(withoutCacheIds({
+      id: null,
+      children: [{
+        kind: 'body',
+        blocks: [[text('a'), { kind: 'break' }, text('- x'), { kind: 'break' }, { kind: 'link', href: 'https://example.test', runs: [text('b c')] }]],
+        cacheId: null,
+      }],
     }));
   });
 

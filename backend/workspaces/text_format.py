@@ -1109,6 +1109,7 @@ def write_runs(runs, line_start=False):
     out = []
     open_marks = []
     at_start = line_start
+    after_break = False
 
     def retarget(wanted):
         while any(mark not in wanted for mark in open_marks):
@@ -1133,17 +1134,19 @@ def write_runs(runs, line_start=False):
             out.append(f"[{write_runs(label)}]({href})")
         elif run.kind == "text":
             retarget(set(run.marks))
-            out.append(_code(run.text) if "code" in run.marks else _escape(run.text, at_start))
+            out.append(
+                _code(run.text) if "code" in run.marks else _escape(run.text, at_start, after_break)
+            )
         elif run.kind == "break":
             out.append("\\\n")
-            at_start = True
+            at_start = after_break = True
             continue
         else:
             retarget(set())
             out.append(
                 run.text if run.kind == "verbatim" else f"[{_escape(run.text)}](date:{run.href})"
             )
-        at_start = False
+        at_start = after_break = False
     retarget(set())
     return "".join(out)
 
@@ -1160,9 +1163,12 @@ def _code(text):
     return f"{fence} {text} {fence}" if padded else f"`{text}`"
 
 
-def _escape(text, at_line_start=False):
+def _escape(text, at_line_start=False, after_break=False):
     escaped = re.sub(r"([\\`*_\[\]<&~])", r"\\\1", text)
     if at_line_start:
         escaped = re.sub(r"^([#>+-])", r"\\\1", escaped)
         escaped = re.sub(r"^(\d+)([.)])", r"\1\\\2", escaped)
+    if after_break:
+        # Under a paragraph's line, these would start a setext underline or a table's delimiter row.
+        escaped = re.sub(r"^([=|:])", r"\\\1", escaped)
     return escaped
