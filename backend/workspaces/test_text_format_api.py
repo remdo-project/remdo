@@ -68,20 +68,25 @@ class TextFormatApiTests(TestCase):
     def test_write_refuses_what_isnt_an_outline_tree(self):
         self.assertEqual(self.post("write", {"tree": {"children": [{}]}}).status_code, 400)
 
-    def test_write_refuses_a_tree_nested_too_deep_to_read(self):
-        tree, _ = chain(199)
-        self.assertEqual(self.post("write", {"tree": tree}).status_code, 200)
-        for depth in (200, 5000):
-            tree, _ = chain(depth)
-            self.assertEqual(self.post("write", {"tree": tree}).status_code, 400)
+    def test_write_says_whether_the_text_reads_back_as_the_tree(self):
+        def faithful(tree):
+            return self.post("write", {"tree": tree}).json()["faithful"]
 
-    def test_write_refuses_numbers_a_list_would_count_past_what_reads_as_a_list(self):
+        self.assertTrue(faithful(chain(199)[0]))
+        # The reader drops the text of a note nested deeper.
+        self.assertFalse(faithful(chain(200)[0]))
+        # The writer numbers b 1000000000, which CommonMark doesn't read as a list item.
         numbered = {**outline(), "marker": {"kind": "number", "start": 999_999_999}}
         unnumbered = {**outline(), "marker": {"kind": "number", "start": None}}
+        self.assertFalse(faithful({"id": None, "children": [numbered, unnumbered]}))
+        self.assertFalse(
+            faithful(
+                {"id": None, "children": [{**outline(), "marker": {"kind": "heading", "level": 7}}]}
+            )
+        )
 
-        response = self.post("write", {"tree": {"id": None, "children": [numbered, unnumbered]}})
-
-        self.assertEqual(response.status_code, 400)
+    def test_write_refuses_a_tree_nested_past_what_it_can_hold(self):
+        self.assertEqual(self.post("write", {"tree": chain(5000)[0]}).status_code, 400)
 
     def test_write_refuses_text_of_the_wrong_type(self):
         runs = [{"kind": "text", "text": 5, "marks": []}]
@@ -116,20 +121,10 @@ class TextFormatApiTests(TestCase):
             self.assertEqual(response.json(), {"tree": "Over the file limit."}, runs[0]["kind"])
             write.assert_not_called()
 
-    def test_write_refuses_a_marker_the_text_format_cant_spell(self):
-        for marker in (
-            {"kind": "heading", "level": 7},
-            {"kind": "heading", "level": "1"},
-            {"kind": "number", "start": "5"},
-        ):
+    def test_write_refuses_a_marker_number_that_isnt_one(self):
+        for marker in ({"kind": "heading", "level": "1"}, {"kind": "number", "start": "5"}):
             tree = {"id": None, "children": [{**outline(), "marker": marker}]}
-            with mock.patch.object(
-                text_format, "write", side_effect=AssertionError("wrote")
-            ) as write:
-                response = self.post("write", {"tree": tree})
-
-            self.assertEqual(response.status_code, 400, marker)
-            write.assert_not_called()
+            self.assertEqual(self.post("write", {"tree": tree}).status_code, 400, marker)
 
 
 def outline():
@@ -150,7 +145,7 @@ def chain(depth):
     tree = {"id": None, "children": []}
     children = tree["children"]
     for _ in range(depth):
-        child = outline()
+        child = {**outline(), "runs": [{"kind": "text", "text": "x", "marks": []}]}
         children.append(child)
         children = child["children"]
     return tree, children

@@ -29,6 +29,7 @@ class ReadingSerializer(LinesSerializer):
 
 class WritingSerializer(LinesSerializer):
     text = serializers.CharField(allow_blank=True, trim_whitespace=False)
+    faithful = serializers.BooleanField(help_text="Whether the text reads back as the tree.")
 
 
 def first_lines(document):
@@ -52,28 +53,6 @@ def too_large(text):
     return len(text.encode()) > FILE_MAX_BYTES
 
 
-# CommonMark reads at most nine digits as a list item's number.
-MAX_LIST_NUMBER = 999_999_999
-MAX_HEADING_LEVEL = 6
-# The reader's nesting limit counts a list and its item apart, and drops the text of the two
-# deepest levels it reaches.
-MAX_DEPTH = text_format.MAX_NESTING // 2 - 2
-
-
-def readable(marker, siblings):
-    """Whether the text format reads back the marker it writes for `marker` on a note among
-    `siblings` notes, which the writer numbers upward from a list's start."""
-    kind, *value = marker
-    if kind == "heading":
-        return type(value[0]) is int and 1 <= value[0] <= MAX_HEADING_LEVEL
-    if kind == "number":
-        start = value[0]
-        return start is None or (
-            type(start) is int and 0 <= start <= MAX_LIST_NUMBER - siblings + 1
-        )
-    return True
-
-
 def line_breaks(value):
     """The line breaks in every string `value` holds, each a line the writer indents."""
     if isinstance(value, str):
@@ -82,31 +61,37 @@ def line_breaks(value):
         return sum(line_breaks(item) for item in value)
     if isinstance(value, text_format.Run):
         return line_breaks(list(vars(value).values()))
-    return 0
+    if value is None:
+        return 0
+    raise TypeError(f"{value!r} isn't text")
 
 
 def indentation(document):
-    """A bound on the indentation writing `document` takes, which grows with the square of its
-    depth, so a small tree can't make a huge text; or None for a tree nested deeper, or with a
-    marker, past what the text format reads."""
-    total = 0
-    stack = [(note, 0, 0, len(document.children)) for note in document.children]
+    """A generous bound on the indentation writing `document` takes, which grows with the square
+    of its depth, so a small tree can't make a huge text: each level as wide as the widest list
+    marker the tree's numbers could take."""
+    levels = 0
+    widest = 1
+    stack = [(note, 0, len(document.children)) for note in document.children]
     while stack:
-        note, depth, indent, siblings = stack.pop()
-        outline = note.kind == "outline"
-        if depth > MAX_DEPTH or (outline and not readable(note.marker, siblings)):
-            return None
-        number = note.marker[1] if outline and note.marker[0] == "number" else None
+        note, depth, siblings = stack.pop()
+        value = note.marker[1] if note.kind == "outline" and len(note.marker) > 1 else None
+        if value is not None and type(value) is not int:
+            raise TypeError(f"{value!r} isn't a marker's number")
+        if note.kind == "outline" and note.marker[0] == "number":
+            widest = max(widest, len(str((value or 0) + siblings)))
         lines = 1 + len(note.source) + line_breaks([note.name, note.id, note.source, note.runs])
-        total += indent * lines
-        width = max(4, len(f"{number + siblings - 1}. ")) if number is not None else 4
-        children = len(note.children)
-        stack.extend((child, depth + 1, indent + width, children) for child in note.children)
-    return total
+        levels += depth * lines
+        stack.extend((child, depth + 1, len(note.children)) for child in note.children)
+    return levels * max(4, widest + 2)
 
 
-# What reading a tree whose fields have the wrong shapes or types raises.
-MALFORMED = (KeyError, TypeError, ValueError, AttributeError, RecursionError)
+def without_cache_ids(value):
+    if isinstance(value, dict):
+        return {key: without_cache_ids(item) for key, item in value.items() if key != "cacheId"}
+    if isinstance(value, list):
+        return [without_cache_ids(item) for item in value]
+    return value
 
 
 class ReadView(NotesView):
@@ -129,21 +114,20 @@ class WriteView(NotesView):
         source = data.validated_data.get("source")
         if source is not None and too_large(source):
             raise serializers.ValidationError({"source": "Over the file limit."})
+        tree = data.validated_data["tree"]
         try:
-            document = text_format.from_json(data.validated_data["tree"])
+            document = text_format.from_json(tree)
             indent = indentation(document)
-        except MALFORMED as error:
+        except (KeyError, TypeError, ValueError, AttributeError, RecursionError) as error:
             raise serializers.ValidationError({"tree": "Not an outline tree."}) from error
-        if indent is None:
-            raise serializers.ValidationError(
-                {"tree": "Nested or marked past what the text format reads."}
-            )
         if indent > FILE_MAX_BYTES:
             raise serializers.ValidationError({"tree": "Over the file limit."})
         try:
             text = text_format.write(document, source)
-        except MALFORMED as error:
-            raise serializers.ValidationError({"tree": "Not an outline tree."}) from error
+        except RecursionError as error:
+            raise serializers.ValidationError({"tree": "Nested too deep to write."}) from error
         if too_large(text):
             raise serializers.ValidationError({"tree": "Over the file limit."})
-        return Response({"text": text, "lines": first_lines(text_format.read(text))})
+        reading = text_format.read(text)
+        faithful = without_cache_ids(text_format.to_json(reading)) == without_cache_ids(tree)
+        return Response({"text": text, "lines": first_lines(reading), "faithful": faithful})

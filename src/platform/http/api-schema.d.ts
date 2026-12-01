@@ -327,6 +327,8 @@ export interface components {
         Writing: {
             lines: (number | null)[];
             text: string;
+            /** @description Whether the text reads back as the tree. */
+            faithful: boolean;
         };
     };
     responses: never;

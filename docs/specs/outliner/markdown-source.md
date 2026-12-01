@@ -15,7 +15,8 @@ note, [bodies](./body.md) included, stays fully editable in the outline without 
    it until the view returns to the document.
 3. The source editor loads with the pane. Until it loads, the pane says so; if
    it fails to load, the pane says so and asks for a page reload.
-4. Closing the pane applies source typed since the last apply.
+4. Closing the pane applies source typed since the last apply, unless that
+   apply is refused or fails.
 
 ## Following the outline
 
@@ -24,7 +25,9 @@ note, [bodies](./body.md) included, stays fully editable in the outline without 
    the pane shows; changed notes take the [canonical spelling](../../format.md#canonical-spelling).
    **Deterministic.**
 2. Source typed since the last apply stays in the pane until it applies; an
-   outline edit doesn't overwrite it.
+   outline edit doesn't overwrite it, and the pane shows it after the apply.
+3. While the written text doesn't read back as the outline, as with a note
+   nested past the depth the format reads, the pane is read-only and says so.
 
 ## Editing the source
 

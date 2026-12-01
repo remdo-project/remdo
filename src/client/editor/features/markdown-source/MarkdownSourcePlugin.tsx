@@ -45,6 +45,11 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
   const sourceTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   // Only the latest request's reply is used.
   const sequenceRef = useRef(0);
+  // The latest source request's ticket.
+  const sourceTicketRef = useRef(0);
+  // Source edits apply only while the outline reads back the same from its Markdown.
+  const [faithful, setFaithful] = useState(true);
+  const faithfulRef = useRef(true);
   const [status, setStatus] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
 
@@ -55,16 +60,23 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
     try {
       written = await writeTree(tree, source);
     } catch (error) {
-      missedRef.current = true;
-      if (ticket === sequenceRef.current) setStatus(`Not following the outline: ${describe(error)}`);
+      if (ticket === sequenceRef.current) {
+        missedRef.current = true;
+        setStatus(`Not following the outline: ${describe(error)}`);
+      } else if (sourceTicketRef.current > ticket) {
+        missedRef.current = true;
+      }
       return;
     }
     if (ticket !== sequenceRef.current || typingRef.current) {
-      missedRef.current = true;
+      if (typingRef.current || sourceTicketRef.current > ticket) missedRef.current = true;
       return;
     }
     missedRef.current = false;
     baseRef.current = { text: written.text, tree, lines: written.lines };
+    faithfulRef.current = written.faithful;
+    setFaithful(written.faithful);
+    sourceRef.current?.setEditable(written.faithful);
     sourceRef.current?.replace(written.text);
     setFollowing(true);
     setStatus(null);
@@ -74,8 +86,9 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
   const fromSource = useEffectEvent(async (closing?: string) => {
     const text = closing ?? sourceRef.current?.text();
     const agreed = baseRef.current;
-    if (text === undefined || !agreed) return;
+    if (text === undefined || !agreed || !faithfulRef.current) return;
     const ticket = ++sequenceRef.current;
+    sourceTicketRef.current = ticket;
     let reading: Reading;
     try {
       reading = await readText(text);
@@ -94,8 +107,10 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
     }
     setWarning(null);
     const merged = carryIdentity(agreed, reading, live);
-    // The caret stays in the source while the outline changes under it.
-    editor.update(() => $applyTree(merged), { tag: [MARKDOWN_SOURCE_TAG, SKIP_DOM_SELECTION_TAG], discrete: true });
+    // The caret stays in the source while the outline changes under it. A closing pane's apply
+    // is left untagged, so a pane reopened meanwhile follows it.
+    const tag = closing === undefined ? [MARKDOWN_SOURCE_TAG, SKIP_DOM_SELECTION_TAG] : [SKIP_DOM_SELECTION_TAG];
+    editor.update(() => $applyTree(merged), { tag, discrete: true });
     baseRef.current = { text, tree: editor.getEditorState().read($readTree), lines: reading.lines };
     typingRef.current = false;
     setStatus(null);
@@ -130,6 +145,7 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
       if (!current || !hostRef.current) return;
       handle = createSourceEditor(hostRef.current, edited);
       handle.replace(baseRef.current?.text ?? '');
+      handle.setEditable(faithfulRef.current);
       sourceRef.current = handle;
       setLoaded('ready');
     }, () => {
@@ -173,6 +189,7 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
         <span className="markdown-source-status" role="status">{status}</span>
       </header>
       {warning && <p className="markdown-source-warning" role="alert">{warning}</p>}
+      {!faithful && <p className="markdown-source-warning" role="alert">Read only: the outline doesn&apos;t read back the same from Markdown, as a note nested past the format&apos;s depth doesn&apos;t.</p>}
       {(loaded === 'loading' || (loaded === 'ready' && !following && status === null)) && <p className="markdown-source-loading">Loading editor…</p>}
       {loaded === 'failed' && <p className="markdown-source-loading" role="alert">The Markdown editor didn&apos;t load. Reload the page to retry.</p>}
       <div className="markdown-source-editor" hidden={loaded !== 'ready' || !following} ref={hostRef} />

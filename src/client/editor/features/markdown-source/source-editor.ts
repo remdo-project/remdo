@@ -1,6 +1,6 @@
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
 import { defineLanguageFacet, HighlightStyle, indentUnit, Language, syntaxHighlighting } from '@codemirror/language';
-import { Annotation, EditorState, Transaction } from '@codemirror/state';
+import { Annotation, Compartment, EditorState, Transaction } from '@codemirror/state';
 import { drawSelection, EditorView, highlightActiveLine, keymap, lineNumbers } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import { GFM, parser } from '@lezer/markdown';
@@ -9,6 +9,7 @@ export interface SourceHandle {
   text: () => string;
   /** Replaces the text from outside, keeping the caret where the change leaves it. */
   replace: (text: string) => void;
+  setEditable: (editable: boolean) => void;
   destroy: () => void;
 }
 
@@ -59,6 +60,7 @@ function changeBetween(from: string, to: string) {
 
 /** A Markdown editor in `parent`, calling `onEdit` when its text is typed rather than replaced. */
 export function createSourceEditor(parent: HTMLElement, onEdit: () => void): SourceHandle {
+  const editable = new Compartment();
   const view = new EditorView({
     parent,
     state: EditorState.create({
@@ -74,6 +76,7 @@ export function createSourceEditor(parent: HTMLElement, onEdit: () => void): Sou
         gfm,
         syntaxHighlighting(highlighting),
         theme,
+        editable.of(EditorView.editable.of(true)),
         EditorView.contentAttributes.of({ 'aria-label': 'Markdown', 'spellcheck': 'false' }),
         EditorView.updateListener.of((update) => {
           if (update.docChanged && !update.transactions.some((transaction) => transaction.annotation(fromOutside))) onEdit();
@@ -92,6 +95,7 @@ export function createSourceEditor(parent: HTMLElement, onEdit: () => void): Sou
         annotations: [fromOutside.of(true), Transaction.addToHistory.of(false)],
       });
     },
+    setEditable: (on) => view.dispatch({ effects: editable.reconfigure(EditorView.editable.of(on)) }),
     destroy: () => view.destroy(),
   };
 }

@@ -8,7 +8,7 @@ export async function readText(text: string): Promise<Reading> {
 }
 
 /** `tree` as text, keeping `source`'s spelling for the notes it leaves alone. */
-export async function writeTree(tree: Document, source: string): Promise<Omit<Reading, 'tree'>> {
+export async function writeTree(tree: Document, source: string): Promise<Omit<Reading, 'tree'> & { faithful: boolean }> {
   const data = requireData(await api.POST('/api/text-format/write', { body: { tree, source } }));
-  return { text: data.text, lines: data.lines };
+  return { text: data.text, lines: data.lines, faithful: data.faithful };
 }
