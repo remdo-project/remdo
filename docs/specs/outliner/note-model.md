@@ -18,13 +18,11 @@ structure.
 
 Adapters preserve these guarantees whenever they create, import, or export notes:
 
-- Addressability is kind-specific. An editor note carries a unique
+- Addressability is kind-specific. An editor note or a [body](./body.md) carries a unique
   [`noteId`](./note-ids.md) within its tree. An editor document carries its separate
-  [`docId`](../../architecture.md#document-identity); a [body](./body.md) is identified
-  through its owning editor note rather than by its own identifier.
+  [`docId`](../../architecture.md#document-identity).
 - A contained note has exactly one canonical parent, independent of the route
-  used to reach it. Its parent lists it among its children. An editor note's body
-  is separate from its content and is not one of its children.
+  used to reach it. Its parent lists it among its children.
 - A parent read identifies the current parent, or returns null for a known
   structural root. Reparenting a note does not retarget a previously returned
   parent reference.

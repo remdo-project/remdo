@@ -15,9 +15,8 @@ payload. When that note has children, an adjacent wrapper `ListItemNode`
 follows it. The wrapper contains the nested `ListNode` whose items represent
 the note's children.
 
-A [body](../outliner/body.md) is a `ListItemNode` with the `block` marker
-among its note's children, holding the body's lines. It is not itself an
-editor note.
+A [body](../outliner/body.md) note is a `ListItemNode` with the `block` marker
+among its parent's children, holding its Markdown as written.
 
 Wrapper adjacency is authoritative when resolving parent and child
 relationships. Lexical's `indent` field is metadata and agrees with that
