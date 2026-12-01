@@ -1,6 +1,5 @@
 import type { ListItemNode, ListNode } from '@lexical/list';
-import { markerState } from '#client/editor/outline/note-state';
-import { $getState, $isTextNode, $setState } from 'lexical';
+import { $isTextNode, $setState } from 'lexical';
 import type { Token } from 'markdown-it';
 import { formatDateNodeLabel } from '#client/editor/features/date/date-label';
 import { isValidIsoDate } from '#client/editor/features/date/date-node';
@@ -214,7 +213,6 @@ export function $outlineItems(): Array<{ path: NotePath; item: ListItemNode }> {
   const walk = (list: ListNode, path: NotePath) => {
     let index = 0;
     for (const item of getContentSiblings(list)) {
-      if ($getState(item, markerState) === 'block') continue;
       const itemPath = [...path, index];
       index += 1;
       found.push({ path: itemPath, item });

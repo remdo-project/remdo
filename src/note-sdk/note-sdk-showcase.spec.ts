@@ -109,7 +109,7 @@ describe('note SDK showcase', () => {
       expect(children[1]!.getChildren().map(note => note.getText())).toEqual(['note3']);
     });
 
-    it('walks document content through children reads, including bodies', meta({ legacyFixture: 'editor-showcase' }), ({ remdo }) => {
+    it('walks document content through children reads, including bodies', meta({ fixture: 'editor-showcase' }), ({ remdo }) => {
       interface OutlineEntry { text: string; body: string | null; childListType: NoteListType | null; children: OutlineEntry[] }
       const walk = (parent: DocumentNote['content'] | OpenDocumentNote): OutlineEntry[] => parent.getChildren().map((note) => ({
         text: note.getText(),
@@ -120,10 +120,10 @@ describe('note SDK showcase', () => {
 
       const outline = walk(remdo.openDocument.root.content);
 
-      // A note's body stays separate from its short label.
+      // A note's body stays separate from its short label, as its Markdown source.
       expect(outline.find(({ text }) => text === 'Note with body')).toEqual({
         text: 'Note with body',
-        body: 'Body has rich text and a note link\nSecond body line\nThird body line',
+        body: 'Body has **rich text** and a [note link](note:checkDone)\nSecond body line\nThird body line',
         childListType: null,
         children: [],
       });

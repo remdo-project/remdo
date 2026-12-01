@@ -1,14 +1,11 @@
 import { $getNoteById, $getNoteByText, getNoteElement, meta, placeCaretAtNote, selectNoteRange, setRawNoteCheckedState } from '#tests';
 import { $getNoteChecked } from '#client/editor/outline/note-state';
-import { $isListItemNode } from '@lexical/list';
 import { $createTextNode } from 'lexical';
 import { expect, it } from 'vitest';
 
 import type { RemdoTestApi } from '#client/editor/dev';
 import { $addNoteBody } from '#client/editor/features/note-body/note-body-ops';
 import { SET_NOTE_CHECKED_COMMAND } from '#client/editor/foundation/commands';
-import { isContentItem } from '#client/editor/outline/list-structure';
-import { getWrapperForContent } from '#client/editor/outline/selection/tree';
 
 const checkedStates = (remdo: RemdoTestApi, ...noteIds: string[]) =>
   remdo.editor.getEditorState().read(() => noteIds.map((id) => $getNoteChecked($getNoteById(id))));
@@ -152,26 +149,12 @@ it('marks the subtree of a checked note as open work', meta({ fixture: 'tree-com
   expect(wrapperOf('note2')?.dataset.noteUnderChecked).toBeUndefined();
 });
 
-it('keeps the open-work marking when a checked note also has a body', meta({ legacyFixture: 'body-and-children' }), async ({ remdo }) => {
-  // A body-wrapper is a ListItemNode whose next sibling is the note's own
-  // children-wrapper, so syncing one as if it were a note would clear the flag.
+it('keeps the open-work marking when a checked note also has a body', meta({ fixture: 'body-and-children' }), async ({ remdo }) => {
+  // The body sits among note1's children, so syncing it as if it were a note
+  // would clear the flag on the children-wrapper.
   await setRawNoteCheckedState(remdo, 'note1', true);
-  const childrenWrapper = getNoteElement(remdo, 'note1').nextElementSibling?.nextElementSibling as HTMLElement;
+  const childrenWrapper = getNoteElement(remdo, 'note1').nextElementSibling as HTMLElement;
   expect(childrenWrapper.dataset.noteUnderChecked).toBe('true');
-
-  // The body-wrapper must not be treated as a note in its own right: its next
-  // sibling is the children-wrapper above, so resolving a wrapper for it would
-  // target — and clear — that same element.
-  const resolvedFromBodyWrapper = remdo.editor.getEditorState().read(() => {
-    const note = $getNoteById('note1');
-    const bodyWrapper = note.getNextSibling();
-    expect(isContentItem(bodyWrapper)).toBe(false);
-    return $isListItemNode(bodyWrapper) ? getWrapperForContent(bodyWrapper)?.getKey() ?? null : null;
-  });
-  const childrenWrapperKey = remdo.editor.getEditorState().read(() =>
-    getWrapperForContent($getNoteById('note1'))?.getKey() ?? null
-  );
-  expect(resolvedFromBodyWrapper).toBe(childrenWrapperKey);
 });
 
 it('applies one target state to every note in the range when toggling', meta({ fixture: 'tree-complex' }), async ({ remdo }) => {

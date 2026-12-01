@@ -9,6 +9,7 @@ import type { MarkdownNote, MarkdownPoint, MarkdownSelection, NotePath } from '#
 import {
   collectSelectedListItems,
   findNearestListItem,
+  isBodyItem,
   isChildrenWrapper,
   resolveContentListItem,
 } from '#tests';
@@ -436,7 +437,7 @@ function traverseListItems(node: LexicalNode | null, callbacks: ListItemTraversa
   }
 
   for (const child of node.getChildren()) {
-    if (!$isListItemNode(child)) {
+    if (!$isListItemNode(child) || isBodyItem(child)) {
       continue;
     }
 

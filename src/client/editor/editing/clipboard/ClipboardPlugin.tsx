@@ -32,14 +32,16 @@ import { $createNoteLinkNode } from '#client/editor/features/links/note-link-nod
 import { $getNoteId, noteIdState } from '#client/editor/runtime/note-ids/note-id-state';
 import {
   $getOrCreateChildList,
+  getChildItems,
   getContentSiblings,
   getNodesForNote,
   getPreviousContentSibling,
   insertBefore,
+  isBodyItem,
   isContentItem,
   isChildrenWrapper,
 } from '#client/editor/outline/list-structure';
-import { getNoteBody, $getSelectionBody } from '#client/editor/outline/selection/body-region';
+import { $getSelectionBody } from '#client/editor/outline/selection/body-region';
 import { getNoteOwnText } from '#client/editor/outline/selection/note-body';
 import { $getDocumentPlaceholder, resolveContentItemFromNode } from '#client/editor/outline/schema';
 import { getViewRoot } from '#client/editor/outline/view-root';
@@ -54,6 +56,7 @@ import {
 import {
   getFirstDescendantListItem,
   getNestedList,
+  getAdjacentItem,
   getNextContentSibling,
   getParentContentItem,
   getSubtreeTail,
@@ -69,7 +72,6 @@ import {
   $splitContentItemAtSelection,
 } from '#client/editor/outline/selection/split-content-item';
 import { $deleteNotesInRange } from '#client/editor/outline/selection/delete-selection';
-import { $isNoteBodyNode } from '#client/editor/outline/note-body-node';
 
 const NEWLINE_PATTERN = /\r\n|[\r\n]/;
 
@@ -143,7 +145,7 @@ function $getPlainTextFromClipboardNodes(nodes: LexicalNode[]): string {
 
 function $normalizeClipboardLabelBreaks(nodes: LexicalNode[]): void {
   for (const node of nodes) {
-    if ($isNoteBodyNode(node)) continue;
+    if (isBodyItem(node)) continue;
     if ($isLineBreakNode(node)) {
       const space = $createTextNode(' ');
       const previous = node.getPreviousSibling();
@@ -162,13 +164,13 @@ function $normalizeClipboardLabelBreaks(nodes: LexicalNode[]): void {
 }
 
 function $hasClipboardBody(nodes: LexicalNode[]): boolean {
-  return nodes.some((node) => $isNoteBodyNode(node)
+  return nodes.some((node) => isBodyItem(node)
     || ($isElementNode(node) && $hasClipboardBody(node.getChildren())));
 }
 
 function $promoteLeadingClipboardChildren(nodes: LexicalNode[]): void {
   for (const node of nodes) {
-    if (!$isElementNode(node) || $isNoteBodyNode(node)) continue;
+    if (!$isElementNode(node) || isBodyItem(node)) continue;
     $promoteLeadingClipboardChildren(node.getChildren());
     if (!$isListNode(node)) continue;
     let first = node.getFirstChild();
@@ -210,9 +212,9 @@ function $extractSingleNoteLabelNodes(nodes: LexicalNode[]): LexicalNode[] | nul
     return null;
   }
 
-  // A structural payload can place the note's body-wrapper beside the content
-  // item and its subtree list inside it. A body is an inline destination, so
-  // only the note label's rich inline children belong there.
+  // A structural payload can place the note's subtree list, bodies included,
+  // inside the content item. A body is an inline destination, so only the note
+  // label's rich inline children belong there.
   return contentItems[0]!
     .getChildren()
     .filter((child) => !$isListNode(child));
@@ -295,7 +297,8 @@ function $insertFirstChildNotes(contentItem: ListItemNode | null, lines: string[
   $placeNotes(nodes.filter(isContentItem));
 }
 
-function $clearClipboardNoteIds(nodes: LexicalNode[]) {
+// Nothing links to a body, so a pasted body always gets a new ID.
+function $clearClipboardNoteIds(nodes: LexicalNode[], keepNoteIds: boolean) {
   const stack = nodes.toReversed();
   while (stack.length > 0) {
     const node = stack.pop();
@@ -303,7 +306,7 @@ function $clearClipboardNoteIds(nodes: LexicalNode[]) {
       continue;
     }
 
-    if (isContentItem(node)) {
+    if (isBodyItem(node) || (!keepNoteIds && isContentItem(node))) {
       $setState(node, noteIdState, undefined);
     }
 
@@ -447,15 +450,16 @@ function $populateInlineClipboardFromSelection(
   const selection = $getSelection();
   if (
     !isClipboardEvent(event) || !event.clipboardData
-    || !$isRangeSelection(selection) || !$isInlineSelectionWithinSingleNote(selection)
+    || !$isRangeSelection(selection) || selection.isCollapsed()
+    || !($isInlineSelectionWithinSingleNote(selection) || $getSelectionBody(selection))
     || selection.getNodes().length === 0
   ) {
     return false;
   }
 
   const payload = $generateJSONFromSelectedNodes<SerializedLexicalNode>(editor, selection);
-  // Lexical may extract a complete label's enclosing list item. The selection
-  // is still inline, so remove only list wrappers from its sliced rich export.
+  // Lexical may extract a complete label's or body's enclosing list item. The
+  // selection is still inline, so remove only list wrappers from its sliced rich export.
   payload.nodes = unwrapInlineClipboardNodes(payload.nodes);
   const html = document.createElement('div');
   html.innerHTML = $getHtmlContent(editor, selection);
@@ -498,15 +502,9 @@ function $serializeStructuralHeads(heads: ListItemNode[]): SerializedLexicalNode
 // Plain text follows reading order: own text, body text, then descendants.
 function noteClipboardPlainText(note: ListItemNode): string[] {
   const lines = [getNoteOwnText(note)];
-  const body = getNoteBody(note);
-  if (body) {
-    lines.push(body.getTextContent());
-  }
   const nested = getNestedList(note);
-  if (nested) {
-    for (const child of getContentSiblings(nested)) {
-      lines.push(...noteClipboardPlainText(child));
-    }
+  for (const child of nested ? getChildItems(nested) : []) {
+    lines.push(...(isBodyItem(child) ? [child.getTextContent()] : noteClipboardPlainText(child)));
   }
   return lines;
 }
@@ -659,7 +657,7 @@ function $resolveClipboardSourceGap(
   if (focusItem !== previousTail || !isPointAtBoundary(selection.anchor, previousTail, 'end')) {
     return null;
   }
-  return { parentList, nextSibling: getNextContentSibling(anchor) };
+  return { parentList, nextSibling: getAdjacentItem(anchor, 'next') };
 }
 
 function $insertNodesAtSelection(
@@ -702,7 +700,7 @@ function $insertNodesAtSelection(
         return false;
       }
       parentList = candidateParent;
-      nextSibling = getNextContentSibling(lastHead);
+      nextSibling = getAdjacentItem(lastHead, 'next');
     }
   } else if ($isRangeSelection(selection) && selection.isCollapsed()) {
     const contentItem = resolveContentItemFromNode(selection.anchor.getNode());
@@ -761,7 +759,7 @@ function $insertNodesAtSelection(
             parentList = nested;
             nextSibling = getFirstDescendantListItem(nested);
           } else {
-            nextSibling = getNextContentSibling(contentItem);
+            nextSibling = getAdjacentItem(contentItem, 'next');
           }
         }
       }
@@ -907,13 +905,10 @@ export function ClipboardPlugin() {
             return true;
           }
 
-          const canPreserveNoteIds = $canPreserveClipboardNoteIds(insertNodes, provenance, docId);
-          if (!canPreserveNoteIds) {
-            // Copy, foreign/legacy payloads, cross-document cuts, and colliding
-            // cuts all create notes. Erase any supplied identity and let the
-            // ordinary ListItemNode transform initialize IDs after insertion.
-            $clearClipboardNoteIds(insertNodes);
-          }
+          // Copy, foreign/legacy payloads, cross-document cuts, and colliding
+          // cuts all create notes. Erase any supplied identity and let the
+          // ordinary ListItemNode transform initialize IDs after insertion.
+          $clearClipboardNoteIds(insertNodes, $canPreserveClipboardNoteIds(insertNodes, provenance, docId));
 
           if (isInlineSelection && $isRangeSelection(payload.selection)) {
             const inlineContentItem = resolveContentItemFromNode(payload.selection.anchor.getNode());

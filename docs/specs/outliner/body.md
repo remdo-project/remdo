@@ -12,14 +12,12 @@ navigation, lifecycle, and merge behavior.
    continues that body rather than fusing onto its front. The
    gesture applies to a [caret or inline text selection](./selection.md#selection-states) in the note's
    content and leaves that content text unchanged.
-2. **Ownership.** A note has at most one body, and a body belongs to that one
-   note. The body travels with the note through indent/outdent, reorder,
-   structural delete, and [clipboard](./clipboard.md) copy/cut/paste. A middle
-   [split](./insertion.md#default-behavior-caret-selection) transfers the body
-   to the fresh note holding the trailing text. In a workspace's
-   [Document](./note-model.md#note-kinds), a note may hold several bodies, each
+2. **Ownership.** A body belongs to one note, which may hold several, each
    shown in its place among the note's children; the add gesture continues the
-   first.
+   first. Bodies travel with their note through indent/outdent, reorder,
+   structural delete, and [clipboard](./clipboard.md) copy/cut/paste. A middle
+   [split](./insertion.md#default-behavior-caret-selection) transfers them
+   to the fresh note holding the trailing text.
 3. **Visually distinct.** A body renders set apart from the note's content. If
    its owning note is [checked](./list-types.md#checked-state), the body text is crossed out with the note.
 4. **Visibility follows the note.** A body is displayed exactly when its owning
@@ -100,9 +98,9 @@ When two notes merge into one (see [Deletion](./deletion.md) for when a
 `Backspace`/`Delete` joins notes), their bodies resolve by count:
 
 1. **Neither has a body.** The notes merge as usual.
-2. **Exactly one has a body.** The merge proceeds and the surviving note ends up
-   with that body.
-3. **Both have a body.** The merge proceeds and the surviving note's body keeps
-   both texts, joined by a line break. An empty body contributes no text and no
-   separator. A merge never silently discards body text, and undo restores both
-   notes and their bodies as a single step.
+2. **Exactly one has bodies.** The merge proceeds and the surviving note ends up
+   with those bodies.
+3. **Both have bodies.** The merge proceeds and the surviving note's first body
+   keeps all their texts in document order, joined by line breaks. An empty
+   body contributes no text and no separator. A merge never silently discards
+   body text, and undo restores both notes and their bodies as a single step.

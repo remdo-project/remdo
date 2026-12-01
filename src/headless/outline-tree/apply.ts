@@ -9,12 +9,11 @@ import { $createLineBreakNode, $createTextNode, $getRoot, $getState, $isLineBrea
 import { $createDateNode, $isDateNode } from '#client/editor/features/date/date-node';
 import { linkAttributes } from '#client/editor/features/links/link-attributes';
 import {
-  $getOrCreateChildList, getContentSiblings, getNodesForNote, insertAfter, insertBefore, maybeRemoveEmptyWrapper,
+  $getOrCreateChildList, getChildItems, getNodesForNote, insertAfter, insertBefore, maybeRemoveEmptyWrapper,
 } from '#client/editor/outline/list-structure';
-import { forEachContentItemInOutline } from '#client/editor/outline/list-traversal';
 import { $normalizeOutlineRoot, $shouldNormalizeOutlineRoot } from '#client/editor/outline/normalization';
 import { $requireRootContentList } from '#client/editor/outline/schema';
-import { removeNoteSubtree } from '#client/editor/outline/selection/tree';
+import { getNestedList, removeNoteSubtree } from '#client/editor/outline/selection/tree';
 import { $getNoteId, noteIdState } from '#client/editor/runtime/note-ids/note-id-state';
 import { $getDocumentTextId, $hasTextId, $setDocumentTextId, $setHasTextId } from '#client/editor/runtime/note-ids/text-id-state';
 import { createUniqueNoteId } from '#domain/notes/ids';
@@ -34,7 +33,7 @@ export function $applyTree(document: Document): void {
   const list = $requireRootContentList();
   const live = new Map<string, ListItemNode>();
   const items: ListItemNode[] = [];
-  forEachContentItemInOutline(list, (item) => {
+  $forEachNoteAndBody(list, (item) => {
     items.push(item);
     const cacheId = $getNoteId(item);
     if (cacheId === null) return;
@@ -45,6 +44,15 @@ export function $applyTree(document: Document): void {
   $applyChildren(list, document.children, matching);
   for (const item of items) {
     if (!matching.kept.has(item.getKey()) && item.isAttached()) removeNoteSubtree(item);
+  }
+}
+
+// In document order, so the first of two items holding one cache ID keeps it.
+function $forEachNoteAndBody(list: ListNode, visit: (item: ListItemNode) => void) {
+  for (const item of getChildItems(list)) {
+    visit(item);
+    const nested = getNestedList(item);
+    if (nested) $forEachNoteAndBody(nested, visit);
   }
 }
 
@@ -104,7 +112,7 @@ function $claimWrittenId(item: ListItemNode, note: OutlineNote, { live, owners }
 
 function $applyChildren(list: ListNode, notes: readonly TreeNote[], matching: Matching) {
   const { live, kept, targets } = matching;
-  const current = getContentSiblings(list);
+  const current = getChildItems(list);
   const position = new Map(current.map((item, index) => [item.getKey(), index]));
   const matched = notes.map((note) => targets.get(note) ?? null);
   $matchByContent(current, position, notes, matched, kept);

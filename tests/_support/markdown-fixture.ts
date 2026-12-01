@@ -40,20 +40,27 @@ export function buildFixtureState(source: string): SerializedEditorState {
         children: inlineNodes(item.inline ?? []),
       });
       value += 1;
-      if (item.bodyLines) {
-        children.push({
-          type: 'note-body-wrapper',
-          indent: depth,
-          children: [{ type: 'note-body', children: bodyNodes(item.bodyLines) }],
-        });
-        value += 1;
-      }
-      if (note.children) {
+      if (note.children || item.bodySource) {
+        const nested = list(note.children ?? [], depth + 1);
+        if (item.bodySource) {
+          // A body is a `block` item, first among its note's children, holding its Markdown source.
+          (nested.children as UnfilledNode[]).unshift({
+            type: 'listitem',
+            noteId: `${ids.get(note)!.slice(0, 16)}Body`,
+            value: 1,
+            indent: depth + 1,
+            marker: 'block',
+            children: item.bodySource.flatMap((line, index) => [
+              ...(index > 0 ? [{ type: 'linebreak' }] : []),
+              ...(line ? [{ type: 'text', text: line }] : []),
+            ]),
+          });
+        }
         children.push({
           type: 'listitem',
           value,
           indent: depth,
-          children: [list(note.children, depth + 1)],
+          children: [nested],
         });
       }
     }
@@ -106,10 +113,6 @@ function inlineNodes(tokens: Token[]): UnfilledNode[] {
   }
   if (marks.includes(IS_UNDERLINE)) throw new Error('Fixture note text opens <u> without closing it.');
   return top;
-}
-
-function bodyNodes(lines: Token[][]): UnfilledNode[] {
-  return lines.flatMap((tokens, index) => [...(index > 0 ? [{ type: 'linebreak' }] : []), ...inlineNodes(tokens)]);
 }
 
 function linkNode(href: string): UnfilledNode {

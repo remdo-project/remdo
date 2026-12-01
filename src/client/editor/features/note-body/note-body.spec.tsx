@@ -17,33 +17,40 @@ import { $getNoteByText,
 import { describe, expect, it } from 'vitest';
 import { act } from '@testing-library/react';
 import { $createListItemNode, $createListNode } from '@lexical/list';
+import type { ListItemNode } from '@lexical/list';
 import { REDO_COMMAND, UNDO_COMMAND, $createTextNode, $getRoot, $getSelection, $isTextNode, $setState  } from 'lexical';
 import { $normalizeOutlineRoot } from '#client/editor/outline/normalization';
 import type { RemdoTestApi } from '#client/editor/dev';
-import { getBodyWrapper } from '#client/editor/outline/list-structure';
-import { getSubtreeTail } from '#client/editor/outline/selection/tree';
-import { $createBodyWrapper, $isNoteBodyNode, isBodyWrapper } from '#client/editor/outline/note-body-node';
-import { $getNoteId, noteIdState } from '#client/editor/runtime/note-ids/note-id-state';
+import { getChildItems, getNodesForNote, isBodyItem } from '#client/editor/outline/list-structure';
+import { $setNoteMarker } from '#client/editor/outline/note-state';
+import { getNoteOwnText } from '#client/editor/outline/selection/note-body';
+import { getNestedList, getSubtreeTail, removeNoteSubtree } from '#client/editor/outline/selection/tree';
+import { $setNoteFolded } from '#client/editor/outline/fold-state';
+import { noteIdState } from '#client/editor/runtime/note-ids/note-id-state';
 import { $normalizeNoteIdsOnLoad } from '#client/editor/runtime/note-ids/note-id-normalization';
 import { $skipBodyForNav } from './note-body-ops';
-import { getNoteBody } from '#client/editor/outline/selection/body-region';
+import { getNoteBodies, getNoteBody } from '#client/editor/outline/selection/body-region';
 import { $resolveLinkPickerOptions } from '#client/editor/features/links/picker/options';
 
 describe('note body (docs/specs/outliner/body.md)', () => {
-  it('normalization merges a duplicate child-wrapper past a body-wrapper', meta({
+  it('normalization merges a duplicate child-wrapper into the one holding a body', meta({
     expectedConsoleIssues: ['runtime.invariant orphan-wrapper-merged-into-previous'],
   }), async ({ remdo }) => {
-    // Malformed shape: note1, body-wrapper, children-wrapper(note2), then an
-    // orphan duplicate children-wrapper(note3). The repair must look past the
-    // body-wrapper to find note1's real children-wrapper and merge note3 into it,
-    // not hoist note3 as a sibling note.
+    // Malformed shape: note1, children-wrapper(body, note2), then an orphan
+    // duplicate children-wrapper(note3). The repair must merge note3 into note1's
+    // children, not hoist it as a sibling note.
     await remdo.mutate(() => {
       const root = $getRoot();
       root.clear();
 
-      const $buildChildWrapper = (noteId: string, text: string) => {
+      const $buildChildWrapper = (noteId: string, text: string, body?: string) => {
         const wrapper = $createListItemNode();
         const innerList = $createListNode('bullet');
+        if (body !== undefined) {
+          const bodyItem = $createListItemNode();
+          $setNoteMarker(bodyItem, 'block');
+          innerList.append(bodyItem.append($createTextNode(body)));
+        }
         const note = $createListItemNode();
         note.append($createTextNode(text));
         $setState(note, noteIdState, noteId);
@@ -57,13 +64,7 @@ describe('note body (docs/specs/outliner/body.md)', () => {
       note1.append($createTextNode('note1'));
       $setState(note1, noteIdState, 'note1');
 
-      const bodyWrapper = $createBodyWrapper();
-      const body = bodyWrapper.getFirstChild();
-      if ($isNoteBodyNode(body)) {
-        body.append($createTextNode('thebody'));
-      }
-
-      list.append(note1, bodyWrapper, $buildChildWrapper('note2', 'child2'), $buildChildWrapper('note3', 'child3'));
+      list.append(note1, $buildChildWrapper('note2', 'child2', 'thebody'), $buildChildWrapper('note3', 'child3'));
       root.append(list);
 
       $normalizeOutlineRoot(root);
@@ -190,7 +191,7 @@ describe('note body (docs/specs/outliner/body.md)', () => {
   it('delete on an empty label whose note has a non-empty body keeps the body', meta({ fixture: 'flat' }), async ({ remdo }) => {
     // note2 gets a body, then its label is emptied. Pressing Delete at the end of
     // the empty label must not drop the note as an empty leaf (that would remove
-    // the body-wrapper and lose the text). Instead it merges with the next note
+    // the body and lose the text). Instead it merges with the next note
     // per the body merge contract (docs/specs/outliner/body.md "Note merge", case 2):
     // the survivor keeps the single body.
     await placeCaretAtNote(remdo, 'note2', 0);
@@ -290,7 +291,7 @@ describe('note body (docs/specs/outliner/body.md)', () => {
     await typeText(remdo, 'pbody');
 
     // Backspace at the start of the child note3 must merge it into note2 (its
-    // real parent), leaving note2's body intact — never into the body-wrapper.
+    // real parent), leaving note2's body intact — never into the body.
     await placeCaretAtNote(remdo, 'note3', 0);
     await pressKey(remdo, { key: 'Backspace' });
 
@@ -305,8 +306,8 @@ describe('note body (docs/specs/outliner/body.md)', () => {
   it('the subtree tail of a note skips a trailing body on its deepest last child', meta({ fixture: 'tree' }), async ({ remdo }) => {
     // tree: note1; note2 > note3. Give note3 (note2's deepest last child) a body.
     // getSubtreeTail(note2) must return note3 (the deepest content note), not its
-    // body-wrapper — otherwise document-order merges target the wrapper and
-    // corrupt the outline.
+    // body — otherwise document-order merges target the body and corrupt the
+    // outline.
     await placeCaretAtNote(remdo, 'note3', Number.POSITIVE_INFINITY);
     await pressKey(remdo, { key: 'Enter', shift: true });
     await typeText(remdo, 'cbody');
@@ -314,34 +315,27 @@ describe('note body (docs/specs/outliner/body.md)', () => {
     const tail = remdo.validate(() => {
       const note2 = $getNoteByText('note2');
       const tailItem = getSubtreeTail(note2);
-      return { isBody: getBodyWrapper(tailItem) !== null, isWrapper: isBodyWrapper(tailItem), text: tailItem.getTextContent() };
+      return { hasBody: getNoteBody(tailItem) !== null, isBody: isBodyItem(tailItem), text: getNoteOwnText(tailItem) };
     });
-    // The tail is note3's content item (it has a body), never the body-wrapper.
-    expect(tail.isWrapper).toBe(false);
-    expect(tail.isBody).toBe(true);
+    // The tail is note3's content item (it has a body), never the body.
+    expect(tail.isBody).toBe(false);
+    expect(tail.hasBody).toBe(true);
     expect(tail.text).toBe('note3');
   });
 
-  it('load-time note-id normalization leaves the body-wrapper id-less (no missing-note-id)', meta({ fixture: 'flat' }), async ({ remdo }) => {
+  it('load-time note-id normalization accepts a body', meta({ fixture: 'flat' }), async ({ remdo }) => {
     await placeCaretAtNote(remdo, 'note1', 0);
     await pressKey(remdo, { key: 'Enter', shift: true });
     await typeText(remdo, 'bodytext');
 
-    // Simulate a fresh document load. The body-wrapper must not be treated as a
-    // note: it keeps no noteId and the normalizer reports no missing-note-id
-    // invariant (which the harness would surface as a console error → failure).
-    // Run via editor.update directly since a correct normalize is a no-op here.
+    // Simulate a fresh document load: the normalizer reports no invariant (which
+    // the harness would surface as a console error → failure). Run via
+    // editor.update directly since a correct normalize is a no-op here.
     await act(async () => {
       remdo.editor.update(() => {
         $normalizeNoteIdsOnLoad($getRoot(), remdo.getCollabDocId());
       });
     });
-
-    const wrapperHasNoId = remdo.validate(() => {
-      const wrapper = getBodyWrapper($getNoteByText('note1'))!;
-      return $getNoteId(wrapper) === null;
-    });
-    expect(wrapperHasNoId).toBe(true);
 
     expect(remdo).toMatchOutline(`
       - note1
@@ -485,65 +479,6 @@ describe('note body (docs/specs/outliner/body.md)', () => {
           > note2 body
           - id:: note1
       - note3
-    `);
-  });
-
-  it('reconciles duplicate body-wrappers (concurrent Shift+Enter under collab) into one body', meta({ fixture: 'flat' }), async ({ remdo }) => {
-    // One body via the normal gesture.
-    await placeCaretAtNote(remdo, 'note1', 0);
-    await pressKey(remdo, { key: 'Enter', shift: true });
-    await typeText(remdo, 'first');
-
-    // Simulate the collab merge end-state: a second body-wrapper inserted after
-    // the first (each collaborator's Shift+Enter passed the local body check
-    // before syncing). The body node transform must fold them back into one body
-    // so the at-most-one-body invariant holds and the second body is not orphaned.
-    await act(async () => {
-      remdo.editor.update(() => {
-        const firstWrapper = getBodyWrapper($getNoteByText('note1'))!;
-        const second = $createBodyWrapper();
-        const body = second.getFirstChild();
-        if ($isNoteBodyNode(body)) {
-          body.append($createTextNode('second'));
-        }
-        firstWrapper.insertAfter(second);
-      });
-    });
-
-    expect(remdo).toMatchOutline(`
-      - note1
-          > firstsecond
-      - note2
-      - note3
-    `);
-  });
-
-  it('reconciles a body-wrapper stranded after the children-wrapper back into place', meta({ fixture: 'tree' }), async ({ remdo }) => {
-    // tree: note1; note2 > note3. Give note2 a body so its siblings are
-    // [note2, body-wrapper, children-wrapper(note3)].
-    await placeCaretAtNote(remdo, 'note2', Number.POSITIVE_INFINITY);
-    await pressKey(remdo, { key: 'Enter', shift: true });
-    await typeText(remdo, 'note2 body');
-
-    // Simulate a concurrent collab merge that orders the wrappers as
-    // [note2, children-wrapper, body-wrapper] — getBodyWrapper (immediate
-    // sibling) would then miss the body and leave it orphaned. Moving the
-    // body-wrapper marks it dirty, so the reconcile transform must move it back
-    // to immediately after note2, keeping the body reachable.
-    await act(async () => {
-      remdo.editor.update(() => {
-        const note2 = $getNoteByText('note2');
-        const bodyWrapper = getBodyWrapper(note2)!;
-        const childrenWrapper = bodyWrapper.getNextSibling()!;
-        childrenWrapper.insertAfter(bodyWrapper);
-      });
-    });
-
-    expect(remdo).toMatchOutline(`
-      - note1
-      - note2
-          > note2 body
-          - note3
     `);
   });
 
@@ -751,6 +686,35 @@ describe('note body (docs/specs/outliner/body.md)', () => {
     // Inline copy is just text — the rich payload is Lexical's default text copy,
     // not a whole-note structure; plain text is the selected characters.
     expect(clipboard.getData('text/plain')).toBe('body');
+  });
+
+  it('a body\'s whole text, copied, pastes as text into another body and into a note', meta({ fixture: 'flat' }), async ({ remdo }) => {
+    await placeCaretAtNote(remdo, 'note1', Number.POSITIVE_INFINITY);
+    await pressKey(remdo, { key: 'Enter', shift: true });
+    await typeText(remdo, 'first');
+    await placeCaretAtNote(remdo, 'note2', Number.POSITIVE_INFINITY);
+    await pressKey(remdo, { key: 'Enter', shift: true });
+    await typeText(remdo, 'second');
+
+    const bodyTextNode = getNoteBodyTextNode(remdo, 'note1');
+    await collapseDomSelectionAtNode(bodyTextNode, 0);
+    await extendDomSelectionToNode(bodyTextNode, 'first'.length);
+    const payload = await copySelection(remdo);
+
+    await remdo.mutate(() => {
+      getNoteBody($getNoteByText('note2'))!.selectEnd();
+    });
+    await pastePayload(remdo, payload);
+    await placeCaretAtNote(remdo, 'note3', Number.POSITIVE_INFINITY);
+    await pastePayload(remdo, payload);
+
+    expect(remdo).toMatchOutline(`
+      - note1
+          > first
+      - note2
+          > secondfirst
+      - note3first
+    `);
   });
 
   it('copying a whole note carries its body to the pasted copy', meta({ fixture: 'flat' }), async ({ remdo }) => {
@@ -1005,6 +969,24 @@ describe('note body vertical navigation (docs/specs/outliner/body.md)', () => {
     expect(readCaretNoteId(remdo)).toBe('note3');
   });
 
+  it('up past a folded note\'s body lands on that note, not its hidden children', meta({ fixture: 'tree-complex' }), async ({ remdo }) => {
+    // note1 > note2 > note3; note5 follows note1. With note4 gone, note2 is
+    // note1's last child; folded with a body, that body renders just above note5.
+    await addBodyTo(remdo, 'note2', 'body');
+    await remdo.mutate(() => {
+      removeNoteSubtree($getNoteByText('note4'));
+      $setNoteFolded($getNoteByText('note2'), true);
+    });
+    await placeCaretAtNote(remdo, 'note5', 0);
+
+    let handled = false;
+    await remdo.mutate(() => {
+      handled = $skipBodyForNav(remdo.editor, 'up', null);
+    });
+    expect(handled).toBe(true);
+    expect(readCaretNoteId(remdo)).toBe('note2');
+  });
+
   it('up from a note not below any body is left to native movement', meta({ fixture: 'flat' }), async ({ remdo }) => {
     await addBodyTo(remdo, 'note1', 'body');
     await placeCaretAtNote(remdo, 'note3', 0);
@@ -1029,5 +1011,70 @@ describe('note body vertical navigation (docs/specs/outliner/body.md)', () => {
     });
     expect(handled).toBe(true);
     expect(readCaretNoteId(remdo)).toBe('note1');
+  });
+
+  const $insertBodyAfter = (item: ListItemNode, text: string) => {
+    const body = $createListItemNode();
+    $setNoteMarker(body, 'block');
+    getNodesForNote(item).at(-1)!.insertAfter(body.append($createTextNode(text)));
+  };
+
+  it('merging keeps body texts in document order when the survivor\'s body follows the merged note', meta({ fixture: 'tree' }), async ({ remdo }) => {
+    // tree: note1; note2 > [note3 > body b3, body b2]. Backspace at note3's start merges it into note2.
+    await placeCaretAtNote(remdo, 'note3', Number.POSITIVE_INFINITY);
+    await pressKey(remdo, { key: 'Enter', shift: true });
+    await typeText(remdo, 'b3');
+    await remdo.mutate(() => $insertBodyAfter($getNoteByText('note3'), 'b2'));
+
+    await placeCaretAtNote(remdo, 'note3', 0);
+    await pressKey(remdo, { key: 'Backspace' });
+
+    expect(remdo.validate(() => getNoteBody($getNoteByText('note2 note3'))?.getTextContent())).toBe('b3\nb2');
+  });
+
+  it('up from the first note stays out of a document-level body above it', meta({ fixture: 'flat' }), async ({ remdo }) => {
+    await remdo.mutate(() => {
+      const body = $createListItemNode();
+      $setNoteMarker(body, 'block');
+      $getNoteByText('note1').insertBefore(body.append($createTextNode('intro')));
+    });
+    await placeCaretAtNote(remdo, 'note1', 0);
+
+    let handled = false;
+    await remdo.mutate(() => {
+      handled = $skipBodyForNav(remdo.editor, 'up', null);
+    });
+    expect(handled).toBe(true);
+    expect(readCaretNoteId(remdo)).toBe('note1');
+  });
+
+  it('a structural paste takes the replaced note\'s place, before a body that follows it', meta({ document: '- p\n    - a\n    - b' }), async ({ remdo }) => {
+    await remdo.mutate(() => $insertBodyAfter($getNoteByText('a'), 'pbody'));
+    await selectStructuralNotes(remdo, 'b');
+    const payload = await copySelection(remdo);
+    await selectStructuralNotes(remdo, 'a');
+    await pastePayload(remdo, payload);
+
+    const children = remdo.validate(() => {
+      const nested = getNestedList($getNoteByText('p'))!;
+      return getChildItems(nested).map((item) => item.getTextContent());
+    });
+    expect(children).toEqual(['b', 'pbody', 'b']);
+  });
+
+  it('merging joins every body of both notes into the survivor\'s first body', meta({ fixture: 'flat' }), async ({ remdo }) => {
+    await placeCaretAtNote(remdo, 'note1', Number.POSITIVE_INFINITY);
+    await pressKey(remdo, { key: 'Enter', shift: true });
+    await typeText(remdo, 'A1');
+    await remdo.mutate(() => $insertBodyAfter(getNoteBody($getNoteByText('note1'))!, 'A2'));
+    await placeCaretAtNote(remdo, 'note2', Number.POSITIVE_INFINITY);
+    await pressKey(remdo, { key: 'Enter', shift: true });
+    await typeText(remdo, 'B');
+
+    await placeCaretAtNote(remdo, 'note2', 0);
+    await pressKey(remdo, { key: 'Backspace' });
+
+    expect(remdo.validate(() => getNoteBodies($getNoteByText('note1 note2')).map((body) => body.getTextContent())))
+      .toEqual(['A1\nA2\nB']);
   });
 });

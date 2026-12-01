@@ -246,7 +246,7 @@ describe('lexical open document', () => {
     expect(remdo.openDocument.root.content.getChildListType()).toBe('number');
   });
 
-  it('reads parent references through body wrappers and returns the root for top-level notes', meta({ fixture: 'tree-list-types' }), async ({ remdo }) => {
+  it('reads parent references past bodies and returns the root for top-level notes', meta({ fixture: 'tree-list-types' }), async ({ remdo }) => {
     await remdo.mutate(() => {
       $addNoteBody($getNoteByText('note1')).append($createTextNode('Parent details'));
     });

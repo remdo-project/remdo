@@ -1,40 +1,32 @@
 import type { ListItemNode } from '@lexical/list';
-import { $isListItemNode } from '@lexical/list';
 import type { LexicalNode, RangeSelection } from 'lexical';
 
-import { getBodyWrapper, getPreviousContentSibling } from '#client/editor/outline/list-structure';
+import { findNearestListItem, isBodyItem } from '#client/editor/outline/list-structure';
 import { resolveContentItemFromNode } from '#client/editor/outline/schema';
-import type { NoteBodyNode } from '#client/editor/outline/note-body-node';
-import { $isNoteBodyNode } from '#client/editor/outline/note-body-node';
+import { getNestedList, getParentContentItem } from '#client/editor/outline/selection/tree';
 
-export function getNoteBody(note: ListItemNode): NoteBodyNode | null {
-  const wrapper = getBodyWrapper(note);
-  if (!wrapper) {
-    return null;
-  }
-  const body = wrapper.getFirstChild();
-  return $isNoteBodyNode(body) ? body : null;
+export function getNoteBodies(note: ListItemNode): ListItemNode[] {
+  return getNestedList(note)?.getChildren().filter(isBodyItem) ?? [];
+}
+
+/** The note's first body, which the add gesture continues. */
+export function getNoteBody(note: ListItemNode): ListItemNode | null {
+  return getNestedList(note)?.getChildren().find(isBodyItem) ?? null;
 }
 
 export function getNoteBodyText(note: ListItemNode): string | null {
-  return getNoteBody(note)?.getTextContent() ?? null;
+  const bodies = getNoteBodies(note);
+  return bodies.length > 0 ? bodies.map((body) => body.getTextContent()).join('\n') : null;
 }
 
-export function $getNoteBodyFromNode(node: LexicalNode | null): NoteBodyNode | null {
-  let current: LexicalNode | null = node;
-  while (current) {
-    if ($isNoteBodyNode(current)) {
-      return current;
-    }
-    current = current.getParent();
-  }
-  return null;
+export function $getNoteBodyFromNode(node: LexicalNode | null): ListItemNode | null {
+  const item = findNearestListItem(node);
+  return isBodyItem(item) ? item : null;
 }
 
-/** A body lives in a wrapper adjacent to its note (`docs/specs/outliner/body.md`). */
-export function $getNoteForBody(body: NoteBodyNode): ListItemNode | null {
-  const wrapper = body.getParent();
-  return $isListItemNode(wrapper) ? getPreviousContentSibling(wrapper) : null;
+/** A body belongs to the note whose children hold it; a body outside any note has none. */
+export function $getNoteForBody(body: ListItemNode): ListItemNode | null {
+  return getParentContentItem(body);
 }
 
 /** For selection a body belongs to its note, so the structural snap can take a
@@ -47,7 +39,7 @@ export function $resolveNoteForSelectionPoint(node: LexicalNode | null): ListIte
   return resolveContentItemFromNode(node);
 }
 
-export function $getSelectionBody(selection: RangeSelection): NoteBodyNode | null {
+export function $getSelectionBody(selection: RangeSelection): ListItemNode | null {
   const anchorBody = $getNoteBodyFromNode(selection.anchor.getNode());
   return anchorBody !== null && anchorBody === $getNoteBodyFromNode(selection.focus.getNode())
     ? anchorBody

@@ -1,33 +1,34 @@
-/* A note body is a rich-text region attached to a note, rendered set apart from
-   the note's own content (see docs/specs/outliner/body.md). It lives in a dedicated
-   `.note-body-wrapper` <li> (the BodyWrapperNode), which carries no `.list-item`
-   class — so every list marker (bullet, ordered counter, checkbox), all of which
-   target `li.list-item`, naturally skips it; no marker suppression is needed. */
-.note-body-wrapper {
-  list-style: none;
-  padding-left: var(--remdo-bullet-allowance);
-}
-
-.remdo-outline li.list-item[data-checkbox] + li.note-body-wrapper {
-  padding-left: var(--remdo-checklist-allowance);
-}
-
-.note-body,
-.remdo-outline li.list-item[data-marker='block'] {
-  margin: 0.1rem 0 0.2rem;
+/* A note body is a `block` item among its note's children, rendered set apart
+   from the note's own content and aligned with it (see docs/specs/outliner/body.md). */
+.remdo-outline li.list-item.note-body {
+  margin-top: 0.1rem;
+  margin-bottom: 0.2rem;
   color: var(--mantine-color-dimmed, #868e96);
-  font-size: 0.9em;
   line-height: 1.45;
 }
 
-/* Matches the note text: a checked note strikes its body too. */
-.remdo-outline
-  li.list-item[data-note-checked='true']
-  + li.note-body-wrapper
-  .note-body {
-  text-decoration: line-through;
+/* Sized on the text, so the item's em-based offsets match its note's. */
+.remdo-outline li.list-item.note-body > * {
+  font-size: 0.9em;
 }
 
-.remdo-outline li.list-item[data-marker='block']::before {
+.remdo-outline li.list-item.note-body::before {
   content: none;
+}
+
+.remdo-outline li.list-nested-item:not([data-zoom-flatten='true']) > :is(ul, ol) > li.list-item.note-body {
+  margin-left: calc(-1 * (var(--remdo-nested-indent) + var(--remdo-bullet-allowance)));
+}
+
+.remdo-outline li.list-item[data-checkbox] + li.list-nested-item > :is(ul, ol) > li.list-item.note-body {
+  padding-left: var(--remdo-checklist-allowance);
+}
+
+/* Matches the note text: a checked note strikes its bodies too. */
+.remdo-outline
+  li.list-item[data-note-checked='true']
+  + li.list-nested-item
+  > :is(ul, ol)
+  > li.list-item.note-body {
+  text-decoration: line-through;
 }

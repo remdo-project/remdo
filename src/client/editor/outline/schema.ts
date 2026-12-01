@@ -4,11 +4,10 @@ import { $getRoot } from 'lexical';
 import type { LexicalNode } from 'lexical';
 
 import { $getNoteId } from '#client/editor/runtime/note-ids/note-id-state';
-import { isBodyWrapper } from '#client/editor/outline/note-body-node';
 import { reportInvariant } from '#client/editor/foundation/invariant';
-import { findNearestListItem, getBodyWrapper, getContentListItem, getContentSiblings, isChildrenWrapper } from './list-structure';
+import { findNearestListItem, getChildItems, getContentListItem, getContentSiblings, isBodyItem, isChildrenWrapper } from './list-structure';
 import { isEmptyNoteBody } from './selection/note-body';
-import { noteHasChildren } from './selection/tree';
+import { getNestedList } from './selection/tree';
 
 function failOutlineInvariant(message: string, context: Record<string, unknown>): never {
   reportInvariant({ message, context });
@@ -39,11 +38,10 @@ export function $resolveRootContentList(): ListNode | null {
 }
 
 export function $getDocumentPlaceholder(): ListItemNode | null {
-  const notes = getContentSiblings($requireRootContentList());
-  const note = notes.length === 1 ? notes[0]! : null;
-  return note && isEmptyNoteBody(note) && getBodyWrapper(note) === null && !noteHasChildren(note)
-    ? note
-    : null;
+  const items = getChildItems($requireRootContentList());
+  const note = items.length === 1 && !isBodyItem(items[0]) ? items[0]! : null;
+  const nested = note && getNestedList(note);
+  return note && isEmptyNoteBody(note) && (!nested || getChildItems(nested).length === 0) ? note : null;
 }
 
 export function resolveContentItemFromNode(node: LexicalNode | null): ListItemNode | null {
@@ -52,7 +50,7 @@ export function resolveContentItemFromNode(node: LexicalNode | null): ListItemNo
     return null;
   }
   // A node inside a body is not note content; it must not resolve to a note.
-  if (isBodyWrapper(listItem)) {
+  if (isBodyItem(listItem)) {
     return null;
   }
   const contentItem = getContentListItem(listItem);

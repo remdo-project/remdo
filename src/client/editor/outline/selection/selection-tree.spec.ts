@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { $getNoteId, noteIdState } from '#client/editor/runtime/note-ids/note-id-state';
 import { $normalizeNoteIdsOnLoad } from '#client/editor/runtime/note-ids/note-id-normalization';
-import { getLastDescendantListItem, getSubtreeItems, getSubtreeTail, isWithinBoundary } from '#client/editor/outline/selection/tree';
+import { getSubtreeItems, getSubtreeTail, isWithinBoundary } from '#client/editor/outline/selection/tree';
 
 function createListEditor(): { editor: LexicalEditor; dispose: () => void } {
   const editor = createEditor({
@@ -121,9 +121,7 @@ describe('selection tree helpers', () => {
         count: number;
         firstId: string | null;
         tailId: string | null;
-        lastId: string | null;
         lastCollectedId: string | null;
-        leafNoteId: string | undefined;
       } | null = null;
 
       await act(async () => {
@@ -132,15 +130,12 @@ describe('selection tree helpers', () => {
           const first = rootList.getFirstChild() as ListItemNode;
           const items = getSubtreeItems(first);
           const tail = getSubtreeTail(first);
-          const last = getLastDescendantListItem(rootList)!;
 
           result = {
             count: items.length,
             firstId: $getNoteId(items[0]!),
             tailId: $getNoteId(tail),
-            lastId: $getNoteId(last),
             lastCollectedId: $getNoteId(items.at(-1)!),
-            leafNoteId: $getNoteId(last) ?? undefined,
           };
         });
       });
@@ -150,9 +145,7 @@ describe('selection tree helpers', () => {
       expect(result!.firstId).toBe('deep0');
       // getSubtreeTail returns the deepest content note, not a trailing wrapper.
       expect(result!.tailId).toBe(`deep${depth - 1}`);
-      expect(result!.lastId).toBe(`deep${depth - 1}`);
       expect(result!.lastCollectedId).toBe(`deep${depth - 1}`);
-      expect(result!.leafNoteId).toBe(`deep${depth - 1}`);
     } finally {
       dispose();
     }

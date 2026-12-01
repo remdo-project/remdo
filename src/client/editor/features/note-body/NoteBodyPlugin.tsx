@@ -1,4 +1,4 @@
-import { ListItemNode } from '@lexical/list';
+import type { ListItemNode } from '@lexical/list';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { isAnyPopupActive } from '#client/editor/triggers/active-popup';
 import {
@@ -21,15 +21,11 @@ import {
 import type { LexicalEditor, Point } from 'lexical';
 import { useEffect } from 'react';
 
-import { getPreviousContentSibling, isChildrenWrapper } from '#client/editor/outline/list-structure';
 import { resolveContentItemFromNode } from '#client/editor/outline/schema';
 import { stopKeyboardEvent } from '#client/editor/foundation/keyboard-event';
 import { $resolveViewRoot } from '#client/editor/outline/view-root';
-import { BodyWrapperNode, isBodyWrapper } from '#client/editor/outline/note-body-node';
-import type { NoteBodyNode } from '#client/editor/outline/note-body-node';
 import {
   $addNoteBody,
-  $reconcileNoteBodyWrappers,
   $removeNoteBody,
   $skipBodyForNav,
   isNoteBodyEmpty,
@@ -43,7 +39,7 @@ import './note-body.css';
  * where a delete or selection extension would otherwise reach into the
  * surrounding notes.
  */
-function $pointAtBodyEdge(body: NoteBodyNode, point: Point, edge: 'leading' | 'trailing'): boolean {
+function $pointAtBodyEdge(body: ListItemNode, point: Point, edge: 'leading' | 'trailing'): boolean {
   const node = point.getNode();
   if (edge === 'leading') {
     // An element point on the body itself at offset 0 is the leading edge (e.g.
@@ -71,7 +67,7 @@ function $pointAtBodyEdge(body: NoteBodyNode, point: Point, edge: 'leading' | 't
  * interior line, so any Shift+Down/Up would otherwise escape). Lines are split by
  * line break nodes that are direct children of the body.
  */
-function $pointOnBodyEdgeLine(body: NoteBodyNode, point: Point, edge: 'leading' | 'trailing'): boolean {
+function $pointOnBodyEdgeLine(body: ListItemNode, point: Point, edge: 'leading' | 'trailing'): boolean {
   const node = point.getNode();
   if (node !== body && !body.isParentOf(node)) {
     return false;
@@ -99,7 +95,7 @@ function $pointOnBodyEdgeLine(body: NoteBodyNode, point: Point, edge: 'leading' 
 }
 
 /** True when a collapsed caret sits at the body's leading/trailing edge. */
-function $isCaretAtBodyEdge(body: NoteBodyNode, direction: 'backward' | 'forward'): boolean {
+function $isCaretAtBodyEdge(body: ListItemNode, direction: 'backward' | 'forward'): boolean {
   const selection = $getSelection();
   if (!$isRangeSelection(selection) || !selection.isCollapsed()) {
     return false;
@@ -111,7 +107,7 @@ type ArrowDirection = 'up' | 'down' | 'left' | 'right';
 
 function $isCaretOnBodyEdgeVisualLine(
   editor: LexicalEditor,
-  body: NoteBodyNode,
+  body: ListItemNode,
   edge: 'leading' | 'trailing'
 ): boolean | null {
   const bodyElement = editor.getElementByKey(body.getKey());
@@ -154,21 +150,8 @@ function $handleBodyShiftArrow(editor: LexicalEditor, direction: ArrowDirection,
   return true;
 }
 
-// Fold any duplicate body-wrappers under a note back into one. The dirty node is
-// the owner note itself (a content item), or a body-wrapper whose owner is the
-// content sibling before it; children-wrappers are not notes.
-function $reconcileFromDirtyListItem(node: ListItemNode): void {
-  if (isChildrenWrapper(node)) {
-    return;
-  }
-  const note = isBodyWrapper(node) ? getPreviousContentSibling(node) : node;
-  if (note) {
-    $reconcileNoteBodyWrappers(note);
-  }
-}
-
 /** The note body containing the current caret/selection, or null. */
-function $getActiveNoteBody(): NoteBodyNode | null {
+function $getActiveNoteBody(): ListItemNode | null {
   const selection = $getSelection();
   return $isRangeSelection(selection) ? $getSelectionBody(selection) : null;
 }
@@ -206,13 +189,6 @@ export function NoteBodyPlugin() {
     };
 
     return mergeRegister(
-      // Keep a note to at most one body: concurrent Shift+Enter under collab can
-      // produce duplicate body-wrappers, which this folds back into one. A newly
-      // inserted duplicate marks the body-wrapper dirty (not the owner note), so
-      // the transform is registered for both node types and resolves the owner
-      // from either a content item or a body-wrapper.
-      editor.registerNodeTransform(ListItemNode, $reconcileFromDirtyListItem),
-      editor.registerNodeTransform(BodyWrapperNode, $reconcileFromDirtyListItem),
       editor.registerCommand(
         KEY_ARROW_UP_COMMAND,
         (event) => $onArrow('up', event),

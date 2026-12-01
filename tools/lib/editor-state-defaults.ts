@@ -22,8 +22,6 @@ const NODE_DEFAULTS = {
     tag: 'ul',
   },
   listitem: ELEMENT_DEFAULTS,
-  'note-body-wrapper': ELEMENT_DEFAULTS,
-  'note-body': ELEMENT_DEFAULTS,
   text: {
     detail: 0,
     format: 0,

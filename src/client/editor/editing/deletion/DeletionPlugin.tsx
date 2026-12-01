@@ -19,8 +19,8 @@ import { DELETE_SELECTED_NOTES_COMMAND } from '#client/editor/foundation/command
 import { useEffect, useState } from 'react';
 import {
   $getOrCreateChildList,
+  $prependChildItems,
   flattenNoteNodes,
-  getBodyWrapper,
   getContentSiblings,
   getPreviousContentSibling,
   insertBefore,
@@ -43,7 +43,7 @@ import {
   isContentDescendantOf,
 } from '#client/editor/outline/selection/tree';
 import { isNoteBodyEmpty } from '#client/editor/features/note-body/note-body-ops';
-import { getNoteBody } from '#client/editor/outline/selection/body-region';
+import { getNoteBodies, getNoteBody } from '#client/editor/outline/selection/body-region';
 import { $autoExpandIfFolded, $isNoteFolded, $setNoteFolded } from '#client/editor/outline/fold-state';
 
 const TRAILING_WHITESPACE_PATTERN = /\s$/;
@@ -55,43 +55,32 @@ function getParentNote(list: ListNode): ListItemNode | null {
     return null;
   }
 
-  // The parent note sits before the children-wrapper, after any body-wrapper.
   return getPreviousContentSibling(wrapper);
 }
 
-// Before `removed` is deleted in a merge, carry its body (if any) to `survivor`
-// (docs/specs/outliner/body.md "Note merge"). With one body between them the
-// wrapper moves to sit immediately after the survivor's content item. With two,
-// the removed note's lines join the survivor's body across a line break in
-// document order — before it when `removed` precedes the survivor — so merging
-// never silently drops or reorders text; undo restores both notes as one step.
-function $carryBodyToSurvivor(
-  removed: ListItemNode,
-  survivor: ListItemNode,
-  removedPosition: 'before' | 'after'
-): void {
-  const bodyWrapper = getBodyWrapper(removed);
-  if (!bodyWrapper) {
+// Before `removed` is deleted in a merge, carry its bodies to `survivor`
+// (docs/specs/outliner/body.md "Note merge"). When the survivor has no body they
+// become its first children. Otherwise every body of both notes joins the
+// survivor's first body across line breaks in document order, so merging never
+// silently drops or reorders text; undo restores both notes as one step.
+function $carryBodyToSurvivor(removed: ListItemNode, survivor: ListItemNode): void {
+  const removedBodies = getNoteBodies(removed);
+  if (removedBodies.length === 0) {
     return;
   }
 
-  const removedBody = getNoteBody(removed);
   const survivingBody = getNoteBody(survivor);
-  if (!removedBody || !survivingBody) {
-    survivor.insertAfter(bodyWrapper);
+  if (!survivingBody) {
+    $prependChildItems(survivor, removedBodies);
     return;
   }
 
-  if (!isNoteBodyEmpty(removedBody)) {
-    const carried = removedBody.getChildren();
-    const separator = isNoteBodyEmpty(survivingBody) ? [] : [$createLineBreakNode()];
-    if (removedPosition === 'before') {
-      survivingBody.splice(0, 0, [...carried, ...separator]);
-    } else {
-      survivingBody.append(...separator, ...carried);
-    }
+  const bodies = [...getNoteBodies(survivor), ...removedBodies].sort((a, b) => (a.isBefore(b) ? -1 : 1));
+  const texts = bodies.filter((body) => !isNoteBodyEmpty(body));
+  survivingBody.append(...texts.flatMap((body, index) => [...(index > 0 ? [$createLineBreakNode()] : []), ...body.getChildren()]));
+  for (const body of bodies) {
+    if (body !== survivingBody) removeNoteSubtree(body);
   }
-  bodyWrapper.remove();
 }
 
 function getFirstChildContentItem(item: ListItemNode): ListItemNode | null {
@@ -183,11 +172,10 @@ function hasNoContentText(item: ListItemNode): boolean {
   return item.getTextContent().length === 0;
 }
 
-// True when the note has no body or an empty one. A non-empty body means the
-// note carries content beyond its label, so it must not be removed as empty.
+// True when the note's bodies are all empty. A non-empty body means the note
+// carries content beyond its label, so it must not be removed as empty.
 function $noteBodyIsEmpty(item: ListItemNode): boolean {
-  const body = getNoteBody(item);
-  return body === null || isNoteBodyEmpty(body);
+  return getNoteBodies(item).every(isNoteBodyEmpty);
 }
 
 function getChildContentItems(item: ListItemNode): ListItemNode[] {
@@ -359,14 +347,14 @@ export function DeletionPlugin() {
       const targetIsEmptyLeaf = !targetHasChildren && hasNoContentText(target);
 
       if (targetIsEmptyLeaf) {
-        $carryBodyToSurvivor(target, current, 'before');
+        $carryBodyToSurvivor(target, current);
         removeNoteSubtree(target);
         $selectItemEdge(current, 'start');
         return true;
       }
 
       if (currentIsEmptyLeaf) {
-        $carryBodyToSurvivor(current, target, 'after');
+        $carryBodyToSurvivor(current, target);
         removeNoteSubtree(current);
         $selectItemEdge(target, 'end');
         return true;
@@ -383,7 +371,7 @@ export function DeletionPlugin() {
         $setNoteFolded(target, inheritedFoldedState);
       }
 
-      $carryBodyToSurvivor(current, target, 'after');
+      $carryBodyToSurvivor(current, target);
       removeNoteSubtree(current);
       $placeNotes(movedChildren);
       if ($isRangeSelection(selection)) {
@@ -439,7 +427,7 @@ export function DeletionPlugin() {
 
         const currentHasChildren = noteHasChildren(contentItem);
         // A note that owns a non-empty body is not a removable empty leaf: the
-        // Delete fast path removes the whole subtree (body-wrapper included)
+        // Delete fast path removes the whole subtree
         // without carrying the body, so treating it as empty would lose the body
         // text. Fall through to the merge path, which carries the body over.
         const currentIsEmptyLeaf =
