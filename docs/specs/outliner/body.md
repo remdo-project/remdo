@@ -15,7 +15,8 @@ navigation, lifecycle, and merge behavior.
 2. **Ownership.** A body belongs to one note, which may hold several, each
    shown in its place among the note's children; the add gesture continues the
    first. Bodies that come to sit next to each other join into the first: each
-   later text follows as a new paragraph, and an empty body adds nothing.
+   later text follows as a new paragraph, and an empty body adds nothing. A
+   document's front matter stays a body of its own.
    Bodies travel with their note through indent/outdent, reorder, structural
    delete, and [clipboard](./clipboard.md) copy/cut/paste. A middle
    [split](./insertion.md#default-behavior-caret-selection) transfers them

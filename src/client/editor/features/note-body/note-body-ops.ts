@@ -1,7 +1,7 @@
 import type { ListItemNode } from '@lexical/list';
 import { $createListItemNode } from '@lexical/list';
-import { $createLineBreakNode, $getSelection, $isLineBreakNode, $isRangeSelection } from 'lexical';
-import type { LexicalEditor } from 'lexical';
+import { $createLineBreakNode, $getSelection, $isLineBreakNode, $isRangeSelection, $isTextNode } from 'lexical';
+import type { LexicalEditor, LexicalNode } from 'lexical';
 import { $isCaretOnElementEdgeVisualLine } from '#client/editor/outline/selection/visual-line';
 
 import { $prependChildItems, getContentSiblings, getPreviousContentSibling, isBodyItem } from '#client/editor/outline/list-structure';
@@ -158,15 +158,19 @@ export function isNoteBodyEmpty(body: ListItemNode): boolean {
   return body.getTextContent().trim().length === 0;
 }
 
+function isBlank(node: LexicalNode | null): boolean {
+  return $isLineBreakNode(node) || ($isTextNode(node) && node.getTextContent().trim() === '');
+}
+
 /** Join `bodies`' texts, in order, into `into`, one of them, as paragraphs, removing the others; an empty body adds no text. */
 export function $joinBodies(into: ListItemNode, bodies: readonly ListItemNode[]): void {
   const texts = bodies.filter((body) => !isNoteBodyEmpty(body));
   if (texts.length > 0 && !texts.includes(into)) into.clear();
   for (const body of texts.slice(1)) {
-    while ($isLineBreakNode(body.getFirstChild())) body.getFirstChild()!.remove();
+    while (isBlank(body.getFirstChild())) body.getFirstChild()!.remove();
   }
   for (const body of texts.slice(0, -1)) {
-    while ($isLineBreakNode(body.getLastChild())) body.getLastChild()!.remove();
+    while (isBlank(body.getLastChild())) body.getLastChild()!.remove();
   }
   const kept = texts[0] === into ? 1 : 0;
   into.append(...texts.slice(kept).flatMap((body, index) => [...(index + kept > 0 ? [$createLineBreakNode(), $createLineBreakNode()] : []), ...body.getChildren()]));

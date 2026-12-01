@@ -174,9 +174,9 @@ function $keepSourceLineText(node: TextNode): void {
 
 // A file reads the Markdown between notes as one body, except a document's front matter.
 function $joinNextBody(item: ListItemNode): void {
-  if (!isBodyItem(item) || $isFrontMatter(item)) return;
+  if (!isBodyItem(item)) return;
   const next = item.getNextSibling();
-  if (isBodyItem(next)) $joinBodies(item, [item, next]);
+  if (isBodyItem(next) && !$isFrontMatter(item)) $joinBodies(item, [item, next]);
 }
 
 function $isFrontMatter(body: ListItemNode): boolean {

@@ -1171,6 +1171,16 @@ describe('note body vertical navigation (docs/specs/outliner/body.md)', () => {
     expect(remdo.validate(() => getNoteBodies($getNoteByText('n')).map((body) => body.getTextContent()))).toEqual(['a\n\nb']);
   });
 
+  it('joins two bodies across one blank line when the first ends in a blank line', meta({ document: '- n\n    > a\n    - c\n    - d' }), async ({ remdo }) => {
+    await remdo.mutate(() => {
+      getNoteBody($getNoteByText('n'))!.append($createLineBreakNode(), $createTextNode('  '));
+      $insertBodyAfter($getNoteByText('c'), 'b');
+      removeNoteSubtree($getNoteByText('c'));
+    });
+
+    expect(remdo.validate(() => getNoteBodies($getNoteByText('n')).map((body) => body.getTextContent()))).toEqual(['a\n\nb']);
+  });
+
   it('a blank first body adds nothing when the next body joins it', meta({ document: '- n\n    > a\n    - c\n    - d' }), async ({ remdo }) => {
     await remdo.mutate(() => {
       getNoteBody($getNoteByText('n'))!.clear().append($createTextNode('  '));
