@@ -4,7 +4,7 @@
     "config:recommended",
     "group:allNonMajor",
     "schedule:weekly",
-    // Three days, above the batch's one-day floor, so a superseded pull request stays closed until new updates age in (CONTRIBUTING.md#dependency-updates).
+    // Three days, above the lock floors (CONTRIBUTING.md#dependency-updates).
     "security:minimumReleaseAgeNpm",
     "security:minimumReleaseAgePypi",
     ":rebaseStalePrs",

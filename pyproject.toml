@@ -21,7 +21,7 @@ dependencies = [
 ]
 
 [tool.uv]
-# Renovate's three-day hold stays above this floor (CONTRIBUTING.md#dependency-updates).
+# Keep below Renovate's three-day hold (CONTRIBUTING.md#dependency-updates).
 exclude-newer = "1 day"
 
 [tool.ruff]
