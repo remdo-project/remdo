@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { waitFor } from '@testing-library/react';
-import { UNDO_COMMAND } from 'lexical';
+import { $createListItemNode } from '@lexical/list';
+import { $createTextNode, UNDO_COMMAND } from 'lexical';
+import { $setNoteMarker } from '#client/editor/outline/note-state';
 
-import { placeCaretAtNote, pressKey, readOutline, typeText, meta } from '#tests';
+import { $getNoteByText, placeCaretAtNote, pressKey, readOutline, selectStructuralNotes, typeText, meta } from '#tests';
 import { createCollabPeer } from './_support/remdo-peers';
 import { COLLAB_LONG_TIMEOUT_MS } from './_support/timeouts';
 
@@ -94,6 +96,7 @@ describe('note body collaboration', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
     const merged = `
       - note1 note2
           > note1 body
+          >
           > note2 body
           - id:: note1
       - note3
@@ -116,6 +119,32 @@ describe('note body collaboration', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
     await waitFor(() => {
       expect(remdo).toMatchOutline(restored);
       expect(secondary).toMatchOutline(restored);
+    });
+    expect(readOutline(secondary)).toEqual(readOutline(remdo));
+  });
+
+  it('two bodies joined on one peer reach the other as one body, their text once', meta({ fixture: 'body-and-children' }), async ({ remdo }) => {
+    const secondary = await createCollabPeer(remdo);
+    await remdo.mutate(() => {
+      const body = $createListItemNode();
+      $setNoteMarker(body, 'block');
+      $getNoteByText('note2').insertAfter(body.append($createTextNode('more')));
+    });
+    await remdo.waitForSynced();
+
+    await selectStructuralNotes(remdo, 'note2');
+    await pressKey(remdo, { key: 'Delete' });
+    await remdo.waitForSynced();
+
+    const joined = `
+      - note1
+          > body
+          >
+          > more
+    `;
+    await waitFor(() => {
+      expect(remdo).toMatchOutline(joined);
+      expect(secondary).toMatchOutline(joined);
     });
     expect(readOutline(secondary)).toEqual(readOutline(remdo));
   });

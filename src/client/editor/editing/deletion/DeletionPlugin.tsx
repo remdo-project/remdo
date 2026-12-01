@@ -4,7 +4,6 @@ import { $placeNotes } from '#client/editor/outline/placement';
 import { $isListItemNode, $isListNode } from '@lexical/list';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import {
-  $createLineBreakNode,
   $createTextNode,
   $getSelection,
   $isRangeSelection,
@@ -42,7 +41,7 @@ import {
   removeNoteSubtree,
   isContentDescendantOf,
 } from '#client/editor/outline/selection/tree';
-import { isNoteBodyEmpty } from '#client/editor/features/note-body/note-body-ops';
+import { $joinBodies, isNoteBodyEmpty } from '#client/editor/features/note-body/note-body-ops';
 import { getNoteBodies, getNoteBody } from '#client/editor/outline/selection/body-region';
 import { $autoExpandIfFolded, $isNoteFolded, $setNoteFolded } from '#client/editor/outline/fold-state';
 
@@ -61,7 +60,7 @@ function getParentNote(list: ListNode): ListItemNode | null {
 // Before `removed` is deleted in a merge, carry its bodies to `survivor`
 // (docs/specs/outliner/body.md "Note merge"). When the survivor has no body they
 // become its first children. Otherwise every body of both notes joins the
-// survivor's first body across line breaks in document order, so merging never
+// survivor's first body as paragraphs in document order, so merging never
 // silently drops or reorders text; undo restores both notes as one step.
 function $carryBodyToSurvivor(removed: ListItemNode, survivor: ListItemNode): void {
   const removedBodies = getNoteBodies(removed);
@@ -75,12 +74,7 @@ function $carryBodyToSurvivor(removed: ListItemNode, survivor: ListItemNode): vo
     return;
   }
 
-  const bodies = [...getNoteBodies(survivor), ...removedBodies].sort((a, b) => (a.isBefore(b) ? -1 : 1));
-  const texts = bodies.filter((body) => !isNoteBodyEmpty(body));
-  survivingBody.append(...texts.flatMap((body, index) => [...(index > 0 ? [$createLineBreakNode()] : []), ...body.getChildren()]));
-  for (const body of bodies) {
-    if (body !== survivingBody) removeNoteSubtree(body);
-  }
+  $joinBodies(survivingBody, [...getNoteBodies(survivor), ...removedBodies].sort((a, b) => (a.isBefore(b) ? -1 : 1)));
 }
 
 function getFirstChildContentItem(item: ListItemNode): ListItemNode | null {

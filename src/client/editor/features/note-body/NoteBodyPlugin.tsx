@@ -1,4 +1,4 @@
-import type { ListItemNode } from '@lexical/list';
+import { ListItemNode } from '@lexical/list';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { isAnyPopupActive } from '#client/editor/triggers/active-popup';
 import {
@@ -29,6 +29,7 @@ import { stopKeyboardEvent } from '#client/editor/foundation/keyboard-event';
 import { $resolveViewRoot } from '#client/editor/outline/view-root';
 import {
   $addNoteBody,
+  $joinBodies,
   $removeNoteBody,
   $skipBodyForNav,
   isNoteBodyEmpty,
@@ -170,6 +171,12 @@ function $keepSourceLineText(node: TextNode): void {
   for (const point of points) point.set(source.getKey(), point.offset, 'text');
 }
 
+// Bodies that come to sit next to each other, as when the note between them moves away, join into one.
+function $joinNextBody(item: ListItemNode): void {
+  const next = item.getNextSibling();
+  if (isBodyItem(item) && isBodyItem(next)) $joinBodies(item, [item, next]);
+}
+
 /** The note body containing the current caret/selection, or null. */
 function $getActiveNoteBody(): ListItemNode | null {
   const selection = $getSelection();
@@ -210,6 +217,7 @@ export function NoteBodyPlugin() {
 
     return mergeRegister(
       editor.registerNodeTransform(TextNode, $keepSourceLineText),
+      editor.registerNodeTransform(ListItemNode, $joinNextBody),
       editor.registerCommand(
         KEY_ARROW_UP_COMMAND,
         (event) => $onArrow('up', event),

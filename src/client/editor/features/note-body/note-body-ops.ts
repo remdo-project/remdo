@@ -1,6 +1,6 @@
 import type { ListItemNode } from '@lexical/list';
 import { $createListItemNode } from '@lexical/list';
-import { $getSelection, $isRangeSelection } from 'lexical';
+import { $createLineBreakNode, $getSelection, $isRangeSelection } from 'lexical';
 import type { LexicalEditor } from 'lexical';
 import { $isCaretOnElementEdgeVisualLine } from '#client/editor/outline/selection/visual-line';
 
@@ -156,4 +156,13 @@ export function $removeNoteBody(body: ListItemNode): void {
 /** True when the body has no text content (after trimming whitespace). */
 export function isNoteBodyEmpty(body: ListItemNode): boolean {
   return body.getTextContent().trim().length === 0;
+}
+
+/** Join `bodies`' texts, in order, into `into` as paragraphs, removing the others; an empty body adds no text. */
+export function $joinBodies(into: ListItemNode, bodies: readonly ListItemNode[]): void {
+  const texts = bodies.filter((body) => !isNoteBodyEmpty(body));
+  into.append(...texts.flatMap((body, index) => [...(index > 0 ? [$createLineBreakNode(), $createLineBreakNode()] : []), ...body.getChildren()]));
+  for (const body of bodies) {
+    if (body !== into) removeNoteSubtree(body);
+  }
 }

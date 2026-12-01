@@ -18,7 +18,9 @@ import { describe, expect, it } from 'vitest';
 import { act } from '@testing-library/react';
 import { $createListItemNode, $createListNode } from '@lexical/list';
 import type { ListItemNode } from '@lexical/list';
-import { REDO_COMMAND, UNDO_COMMAND, $createTextNode, $getRoot, $getSelection, $isLineBreakNode, $isTextNode, $setState  } from 'lexical';
+import { REDO_COMMAND, UNDO_COMMAND, $createLineBreakNode, $createTextNode, $getRoot, $getSelection, $isLineBreakNode, $isRangeSelection, $isTextNode, $setState  } from 'lexical';
+import { REORDER_NOTES_DOWN_COMMAND } from '#client/editor/foundation/commands';
+import { $createBodySourceNode } from '#client/editor/outline/body-source-node';
 import type { TextNode } from 'lexical';
 import { $readTree } from '../../../../headless/outline-tree/read';
 import type { OutlineNote } from '../../../../headless/outline-tree/tree';
@@ -397,7 +399,7 @@ describe('note body (docs/specs/outliner/body.md)', () => {
     `);
   });
 
-  it('merging two notes that both have a body joins the bodies with a line break', meta({ fixture: 'flat' }), async ({ remdo }) => {
+  it('merging two notes that both have a body joins the bodies as paragraphs', meta({ fixture: 'flat' }), async ({ remdo }) => {
     await placeCaretAtNote(remdo, 'note1', Number.POSITIVE_INFINITY);
     await pressKey(remdo, { key: 'Enter', shift: true });
     await typeText(remdo, 'note1 body');
@@ -413,6 +415,7 @@ describe('note body (docs/specs/outliner/body.md)', () => {
     expect(remdo).toMatchOutline(`
       - note1 note2
           > note1 body
+          >
           > note2 body
           - id:: note1
       - note3
@@ -438,6 +441,7 @@ describe('note body (docs/specs/outliner/body.md)', () => {
     expect(remdo).toMatchOutline(`
       - note1
           > note1 body
+          >
           > orphan body
           - id:: note1
       - note3
@@ -461,6 +465,7 @@ describe('note body (docs/specs/outliner/body.md)', () => {
     expect(remdo).toMatchOutline(`
       - note2
           > first body
+          >
           > second body
           - id:: note2
       - note3
@@ -1033,7 +1038,7 @@ describe('note body vertical navigation (docs/specs/outliner/body.md)', () => {
     await placeCaretAtNote(remdo, 'note3', 0);
     await pressKey(remdo, { key: 'Backspace' });
 
-    expect(remdo.validate(() => getNoteBody($getNoteByText('note2 note3'))?.getTextContent())).toBe('b3\nb2');
+    expect(remdo.validate(() => getNoteBody($getNoteByText('note2 note3'))?.getTextContent())).toBe('b3\n\nb2');
   });
 
   it('up from the first note stays out of a document-level body above it', meta({ fixture: 'flat' }), async ({ remdo }) => {
@@ -1079,7 +1084,7 @@ describe('note body vertical navigation (docs/specs/outliner/body.md)', () => {
     await pressKey(remdo, { key: 'Backspace' });
 
     expect(remdo.validate(() => getNoteBodies($getNoteByText('note1 note2')).map((body) => body.getTextContent())))
-      .toEqual(['A1\nA2\nB']);
+      .toEqual(['A1\n\nA2\n\nB']);
   });
 
   it('keeps a body\'s paragraphs as text and its other blocks as written', meta({ document: '- n\n    > a **b**\\\n    > c\n    >\n    > | x |\n    > |---|' }), ({ remdo }) => {
@@ -1129,5 +1134,50 @@ describe('note body vertical navigation (docs/specs/outliner/body.md)', () => {
     await typeText(remdo, 'yz');
 
     expect(remdo).toMatchDocument('- n\n    > ```\n    > x\n    > yz\n    > ```');
+  });
+
+  it('joins two bodies as paragraphs when the note between them moves away', meta({ document: '- n\n    > a\n    - c\n    - d' }), async ({ remdo }) => {
+    await remdo.mutate(() => $insertBodyAfter($getNoteByText('c'), 'b'));
+    await placeCaretAtNote(remdo, 'c');
+    await remdo.dispatchCommand(REORDER_NOTES_DOWN_COMMAND);
+
+    expect(remdo).toMatchDocument('- n\n    > a\n    >\n    > b\n    - d\n    - c');
+  });
+
+  it('joins two bodies when the note between them is outdented', meta({ document: '- n\n    > | x |\n    > |---|\n    - c' }), async ({ remdo }) => {
+    await remdo.mutate(() => $insertBodyAfter($getNoteByText('c'), 'b'));
+    await placeCaretAtNote(remdo, 'c');
+    await pressKey(remdo, { key: 'Tab', shift: true });
+
+    expect(remdo).toMatchDocument('- n\n    > | x |\n    > |---|\n    >\n    > b\n- c');
+  });
+
+  it('joins two bodies\' source into one block, keeping the caret, when the note between them is deleted', meta({ document: '- n\n    > | x |\n    > |---|\n    - c' }), async ({ remdo }) => {
+    await remdo.mutate(() => {
+      const body = $createListItemNode();
+      $setNoteMarker(body, 'block');
+      const line = $createBodySourceNode('| y |');
+      $getNoteByText('c').insertAfter(body.append(line, $createLineBreakNode(), $createBodySourceNode('|---|')));
+      line.select(1, 1);
+      removeNoteSubtree($getNoteByText('c'));
+    });
+
+    expect(remdo).toMatchDocument('- n\n    > | x |\n    > |---|\n    >\n    > | y |\n    > |---|');
+    expect(remdo.validate(() => {
+      const selection = $getSelection();
+      return $isRangeSelection(selection) && getNoteBody($getNoteByText('n'))!.isParentOf(selection.anchor.getNode()) ? selection.anchor.offset : null;
+    })).toBe(1);
+  });
+
+  it('undo brings back the note between two joined bodies and both bodies', meta({ document: '- n\n    > a\n    - c\n    - d' }), async ({ remdo }) => {
+    await remdo.mutate(() => $insertBodyAfter($getNoteByText('c'), 'b'));
+    await selectStructuralNotes(remdo, 'c');
+    await pressKey(remdo, { key: 'Delete' });
+    expect(remdo).toMatchDocument('- n\n    > a\n    >\n    > b\n    - d');
+
+    await remdo.dispatchCommand(UNDO_COMMAND);
+
+    expect(remdo.validate(() => getChildItems(getNestedList($getNoteByText('n'))!).map((item) => item.getTextContent())))
+      .toEqual(['a', 'c', 'b', 'd']);
   });
 });
