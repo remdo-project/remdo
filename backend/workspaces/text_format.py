@@ -6,7 +6,6 @@ lines as written. A body's paragraphs read as text with breaks; its other blocks
 
 import dataclasses
 import datetime
-import functools
 import json
 import re
 from collections import deque
@@ -67,6 +66,7 @@ class Note:
     prefix: str = field(default="", compare=False, repr=False)
     id_line: int | None = field(default=None, compare=False, repr=False)
     line: int | None = field(default=None, compare=False, repr=False)  # a list item's marker line
+    blocks_text: tuple | None = field(default=None, compare=False, repr=False)
 
     @property
     def text(self):
@@ -353,7 +353,13 @@ def _runs(tokens, content, breaks=False):
         elif token.type == "softbreak":
             push(" ")
         elif token.type == "hardbreak":
-            top.append(Run("break"))
+            # An empty line can't sit inside a paragraph in the editor, so breaks in a row are one.
+            while len(top) > 1 and top[-1].kind == "text" and not top[-1].text.strip():
+                if top[-2].kind != "break":
+                    break
+                top.pop()
+            if not (top and top[-1].kind == "break"):
+                top.append(Run("break"))
         elif token.type == "code_inline":
             push(token.content, ("code",))
         elif token.type == "link_open":
@@ -552,7 +558,7 @@ def to_json(document):
 
 def _note_json(note):
     if note.kind == "body":
-        return {"kind": "body", "blocks": blocks_json(note.source), "cacheId": note.cache_id}
+        return {"kind": "body", "blocks": json.loads(_blocks_text(note)), "cacheId": note.cache_id}
     kind, *value = note.marker
     marker = {"kind": kind}
     if kind in MARKER_FIELDS:
@@ -571,13 +577,16 @@ def _note_json(note):
 
 def blocks_json(lines):
     """The tree's blocks for a body's lines."""
-    return json.loads(_blocks_text(tuple(lines)))
+    return [[_run_json(run) for run in block] for block in body_blocks(lines)]
 
 
-# Edits key, write and read each body several times, and a parse is what costs.
-@functools.lru_cache(maxsize=4096)
-def _blocks_text(lines):
-    return json.dumps([[_run_json(run) for run in block] for block in body_blocks(list(lines))])
+def _blocks_text(note):
+    """A body's blocks as JSON text, read once for its lines: edits key, write and read each body
+    several times, and a parse is what costs."""
+    lines = tuple(note.source)
+    if note.blocks_text is None or note.blocks_text[0] != lines:
+        note.blocks_text = (lines, json.dumps(blocks_json(note.source)))
+    return note.blocks_text[1]
 
 
 def _run_json(run):
@@ -781,7 +790,7 @@ def _first_line(note):
 def _reads_as(note, under_item):
     if note.kind == "body":
         # A body's lines read as written only where they were: under a list item they lose quoting.
-        return ("body", under_item, _blocks_text(tuple(note.source)))
+        return ("body", under_item, _blocks_text(note))
     runs = json.dumps([_run_json(run) for run in note.runs])
     return ("outline", note.marker, note.checkbox, note.name, runs)
 
@@ -1136,6 +1145,8 @@ def write_runs(runs, line_start=False):
                 _code(run.text) if "code" in run.marks else _escape(run.text, at_start, after_break)
             )
         elif run.kind == "break":
+            # A mark can't close at a line's start, so it closes before the break.
+            retarget(set())
             out.append("\\\n")
             at_start = after_break = True
             continue

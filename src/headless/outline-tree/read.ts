@@ -4,7 +4,7 @@ import type { ListItemNode, ListNode } from '@lexical/list';
 import type { LexicalNode, TextFormatType } from 'lexical';
 import { $getRoot, $getState, $isLineBreakNode, $isTextNode } from 'lexical';
 import { $isDateNode } from '#client/editor/features/date/date-node';
-import { $isBodySourceNode } from '#client/editor/outline/body-source-node';
+import { linesOf, sourceLines } from '#client/editor/outline/body-source-node';
 import { getChildItems } from '#client/editor/outline/list-structure';
 import { $resolveRootContentList } from '#client/editor/outline/schema';
 import { getNestedList } from '#client/editor/outline/selection/tree';
@@ -93,15 +93,12 @@ function $nameAndRuns(nodes: readonly LexicalNode[]): { name: string | null; run
 }
 
 /**
- * A body's blocks from its content: its paragraphs, which blank lines and source text divide, a
- * paragraph's line breaks being hard breaks, and the source text between them as written.
+ * A body's blocks from its content: its paragraphs, which blank lines and source lines divide, a
+ * paragraph's line breaks being hard breaks, and the source between them as written.
  */
 export function $bodyBlocks(nodes: readonly LexicalNode[]): Run[][] {
-  const lines: LexicalNode[][] = [[]];
-  for (const node of nodes) {
-    if ($isLineBreakNode(node)) lines.push([]);
-    else lines.at(-1)!.push(node);
-  }
+  const lines = linesOf(nodes);
+  const isSource = sourceLines(lines);
   const blocks: Run[][] = [];
   let source: string[] = [];
   let paragraph: LexicalNode[][] = [];
@@ -116,8 +113,8 @@ export function $bodyBlocks(nodes: readonly LexicalNode[]): Run[][] {
     if (runs.length > 0) blocks.push(runs);
     paragraph = [];
   };
-  for (const line of lines) {
-    if (line.some($isBodySourceNode)) {
+  for (const [index, line] of lines.entries()) {
+    if (isSource[index]) {
       flushParagraph();
       source.push(line.map((node) => node.getTextContent()).join(''));
     } else if (line.every((node) => $isTextNode(node) && !node.getTextContent().trim())) {

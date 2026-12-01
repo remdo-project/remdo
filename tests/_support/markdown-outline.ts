@@ -328,7 +328,8 @@ export function readBodyBlocks(lines: string[]): Array<{ inline: Token[] } | { v
     const token = tokens[index]!;
     const close = token.nesting === 1 ? closeOf(tokens, index) : index;
     const inline = token.type === 'paragraph_open' ? tokens[index + 1]!.children ?? [] : null;
-    if (inline && !inline.some(isUnmodelledInBody)) {
+    // A paragraph reading as no text is source, as Python's reader keeps it.
+    if (inline && !inline.some(isUnmodelledInBody) && inline.some((each) => (each.type === 'text' || each.type === 'code_inline') && each.content.trim())) {
       const [first, stop] = token.map!;
       verbatim(first);
       blocks.push({ inline });

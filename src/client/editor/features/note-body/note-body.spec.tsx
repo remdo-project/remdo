@@ -1119,4 +1119,15 @@ describe('note body vertical navigation (docs/specs/outliner/body.md)', () => {
     expect(remdo.validate(() => ($readTree().children[0] as OutlineNote).children[0]))
       .toEqual({ kind: 'body', blocks: [[{ kind: 'verbatim', text: '| x |\n|---|' }], [{ kind: 'text', text: 'p', marks: ['bold'] }]], cacheId: expect.any(String) });
   });
+
+  it('keeps a line typed inside a code fence as its source', meta({ document: '- n\n    > ```\n    > x\n    > ```' }), async ({ remdo }) => {
+    await remdo.mutate(() => {
+      const line = getNoteBody($getNoteByText('n'))!.getChildren().find((node) => node.getTextContent() === 'x') as TextNode;
+      line.select(1, 1);
+    });
+    await pressKey(remdo, { key: 'Enter' });
+    await typeText(remdo, 'yz');
+
+    expect(remdo).toMatchDocument('- n\n    > ```\n    > x\n    > yz\n    > ```');
+  });
 });

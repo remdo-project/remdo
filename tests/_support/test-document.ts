@@ -192,7 +192,9 @@ function runsOf(tokens: Token[]): Run[] {
     } else if (token.type === 'softbreak') {
       text(' ');
     } else if (token.type === 'hardbreak') {
-      top.push({ kind: 'break' });
+      // As Python's reader does, breaks in a row are one.
+      while (top.at(-1)?.kind === 'text' && !(top.at(-1) as Extract<Run, { kind: 'text' }>).text.trim() && top.at(-2)?.kind === 'break') top.pop();
+      if (top.at(-1)?.kind !== 'break') top.push({ kind: 'break' });
     } else if (token.type === 'link_open' && token.markup === 'autolink') {
       // Python's reader keeps a note with an autolink as verbatim source.
       throw new Error('A test document\'s note text can\'t hold autolinks yet.');

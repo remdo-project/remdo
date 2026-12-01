@@ -16,11 +16,14 @@ import {
   KEY_ENTER_COMMAND,
   KEY_ESCAPE_COMMAND,
   SELECT_ALL_COMMAND,
+  TextNode,
   mergeRegister,
 } from 'lexical';
 import type { LexicalEditor, Point } from 'lexical';
 import { useEffect } from 'react';
 
+import { $createBodySourceNode, linesOf, sourceLines } from '#client/editor/outline/body-source-node';
+import { isBodyItem } from '#client/editor/outline/list-structure';
 import { resolveContentItemFromNode } from '#client/editor/outline/schema';
 import { stopKeyboardEvent } from '#client/editor/foundation/keyboard-event';
 import { $resolveViewRoot } from '#client/editor/outline/view-root';
@@ -150,6 +153,23 @@ function $handleBodyShiftArrow(editor: LexicalEditor, direction: ArrowDirection,
   return true;
 }
 
+// Text typed on a source line, as inside a code fence, is that source's text.
+function $keepSourceLineText(node: TextNode): void {
+  const body = node.getParent();
+  if (node.getType() !== 'text' || !isBodyItem(body)) {
+    return;
+  }
+  const lines = linesOf(body.getChildren());
+  if (!sourceLines(lines)[lines.findIndex((line) => line.includes(node))]) {
+    return;
+  }
+  const source = $createBodySourceNode(node.getTextContent());
+  const selection = $getSelection();
+  const points = $isRangeSelection(selection) ? [selection.anchor, selection.focus].filter((point) => point.key === node.getKey()) : [];
+  node.replace(source);
+  for (const point of points) point.set(source.getKey(), point.offset, 'text');
+}
+
 /** The note body containing the current caret/selection, or null. */
 function $getActiveNoteBody(): ListItemNode | null {
   const selection = $getSelection();
@@ -189,6 +209,7 @@ export function NoteBodyPlugin() {
     };
 
     return mergeRegister(
+      editor.registerNodeTransform(TextNode, $keepSourceLineText),
       editor.registerCommand(
         KEY_ARROW_UP_COMMAND,
         (event) => $onArrow('up', event),
