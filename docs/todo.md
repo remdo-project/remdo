@@ -336,28 +336,13 @@ Decisions requiring a contract owner's judgement:
    introduce vocabulary when it lands. This is the doc prose only, not the
    redesign that entry tracks.
 
-### Account administration
-
-- **Coherent email editing after Django integration.** Constrain operator email
-  changes to one identity model across `User.email`, allauth primary/login
-  addresses, session display, and local sharing lookup. Editing the user alone
-  can leave the old primary address usable for login while sharing uses the new
-  address. Prefer restricting duplicate writers over adding public email management.
-
 ### Documentation
-
-- **Large-scope documentation alignment.** Evaluate the structured finding
-  schema and parallel specialist-reviewer layout from the Upkeep skill
-  (wei18/Upkeep) as a way to speed alignment over large scopes.
 
 - **Format levels and repository Markdown.** Separate in the
   [text format](format.md) what RemDo reads (every CommonMark and GFM file),
   the [canonical spelling](format.md#canonical-spelling) tools write, and
   authoring guidelines for structure. Then align the repository's Markdown and
   its lint with the canonical spelling, including the format's lint follow-up.
-
-- **Skill-prose pressure testing.** Evaluate superpowers `writing-skills`
-  adversarial subagent trials as an additional check for skill-file prose.
 
 ### Performance
 
@@ -393,33 +378,12 @@ Decisions requiring a contract owner's judgement:
 
 ### Operations
 
-- **Expired Django sessions after integration.** Define how supported
-  deployments invoke Django's existing expired-session cleanup. Reuse framework
-  maintenance without introducing a general worker or scheduler architecture for
-  this task.
-
 - **Durable collaboration acknowledgements.** [Synced](architecture.md#hydration-vs-sync) currently acknowledges
   receipt in the collaboration server before SQL persistence. The accepted crash
   window can lose acknowledged edits and grows during database outages. Design
   durable-save acknowledgements and their browser/logout semantics when stronger
   guarantees are required; headless hosts already report writes complete only
   after a committed persistence barrier.
-
-- **Backup and recovery.** Define and verify coherent recovery
-  for [supported deployments](guides/production-deployment.md), covering application metadata, document content,
-  and secrets. The Django image has no scheduled exporter or backup scheduler.
-  Reassess readable exports, scheduling, maintenance-failure behavior, and
-  legacy backup tooling together rather than carrying forward the old design as
-  requirements.
-
-- **Production secret initialization.** Revisit [secret bootstrap](specs/runtime/configuration.md#secret-bootstrap) ownership
-  alongside runtime changes. Evaluate explicit initialization before Django
-  startup rather than generation during settings loading; keep the mechanism
-  open and preserve convenient first setup and refusal to replace missing
-  secrets for an existing dataset.
-
-- **Public-release readiness.** Reassess the remaining requirements for
-  admitting public users after collaboration and recovery work.
 
 ### Claude MCP: save a conversation to RemDo
 
@@ -528,25 +492,6 @@ removal; an accepted interface change must still respect every pending review.
 - **Cleanup.** Remove retired assertions' imports, fixture-only setup and local
   markers, and remove this section when no temporary guards remain. Keep
   semantic regression coverage; preserve provenance in Git history.
-
-### Landing redesign
-
-The public pages, the app shell, the shared header and footer, the document
-page, Home, the menus, and the dialogs follow the
-[final Figma design](https://www.figma.com/design/doTT65AwFC2WqcvUBh1Tjn/).
-Remaining:
-
-- **Editor surface.** Restyle the search results and the sync, touch, and
-  collaboration states. Decide what the frames leave open: the
-  [location header](specs/outliner/location-header.md) requires a visible
-  document heading that the outline frame omits, bold top-level notes and a
-  "Press Shift twice for note actions" hint appear only in the mock, and
-  Favorites and Recents groups have no product behind them.
-- **Team section.** The Figma Team section moves to the About page, where its
-  bios are reconciled with the current team list.
-- **App header links appear on hydration.** Rendering About on the server
-  would end the pop-in but changes the [connection-unavailable
-  state](architecture.md#shared-presentation), which hides the header links.
 
 
 ### Delegated access
@@ -679,7 +624,7 @@ concrete unmet need.
   differently from an unreachable server. Still to decide: whether an
   authentication failure gets its own surface with a route to sign-in rather than
   a Retry that cannot succeed, and whether that surface replaces the stale
-  listing. Server-side [expired-session cleanup](#operations) is separate.
+  listing.
 
 - **Link sharing.** Bearer-link issuance, resolution, regeneration, revocation,
   and invalid-link behavior are unbuilt. Define their behavior in
@@ -709,22 +654,7 @@ concrete unmet need.
   which needs recency state, and a handoff from empty note search to document
   search.
 
-### Agents
-
-- **Post-skill retrospectives.** Make an on-demand retrospective available
-  after skill runs, using saved session logs to explain elapsed time, repeated
-  or costly work, and concrete lessons. Add dedicated orchestration or
-  instrumentation only if real retrospectives show that the existing evidence
-  is insufficient.
-
 ### Tooling
-
-- **Media uploads.** Add upload tooling for [recordings](specs/demo/demo-video.md), likely reusing `remdo-share`.
-
-- **Development setup and workflow.** Allow per-checkout backend settings
-  overrides and reduce setup and launcher complexity in [local development](guides/local-development.md).
-  Preserve independent instances and Node-independent backend commands; reassess
-  mechanisms when resuming.
 
 - **Upstream ast-grep project-config validation.** Contribute upstream support
   for rejecting unknown project-config keys or shipping version-matched schemas

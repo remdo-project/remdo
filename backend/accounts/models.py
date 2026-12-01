@@ -1,4 +1,5 @@
 from django.contrib.auth.models import AbstractUser, BaseUserManager
+from django.contrib.auth.signals import user_logged_in
 from django.db import models, transaction
 from django.db.models.signals import post_save
 from django.dispatch import receiver
@@ -45,10 +46,9 @@ def record_verified_address(user):
     """An operator vouches for the address, so mandatory verification cannot lock it out."""
     from allauth.account.models import EmailAddress
 
-    if not EmailAddress.objects.filter(email=user.email).exclude(user=user).exists():
-        EmailAddress.objects.get_or_create(
-            user=user, email=user.email, defaults={"primary": True, "verified": True}
-        )
+    EmailAddress.objects.get_or_create(
+        user=user, email=user.email, defaults={"primary": True, "verified": True}
+    )
 
 
 @receiver(post_save, sender=User)
@@ -57,6 +57,12 @@ def create_starter_document(sender, instance, created, raw, **kwargs):
         from documents.models import Document
 
         Document.objects.create(owner=instance, title="New Document")
+
+
+# Pruning on each sign-in keeps the session table bounded without a scheduled job.
+@receiver(user_logged_in)
+def clear_expired_sessions(sender, request, user, **kwargs):
+    request.session.clear_expired()
 
 
 class SigningKey(models.Model):

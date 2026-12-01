@@ -2,6 +2,7 @@ import json
 import os
 import re
 import tempfile
+from datetime import timedelta
 from pathlib import Path
 from unittest.mock import Mock, patch
 from urllib.parse import parse_qs, urlsplit
@@ -10,13 +11,15 @@ from allauth.account.models import EmailAddress
 from allauth.socialaccount.models import SocialAccount, SocialToken
 from allauth.socialaccount.providers.google.views import GoogleOAuth2Adapter
 from django.conf import settings
+from django.contrib.sessions.models import Session
 from django.core import mail
 from django.core.cache import cache
 from django.core.management import call_command
-from django.db import connection
+from django.db import IntegrityError, connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.urls import path as route
+from django.utils import timezone
 from documents.models import Document
 from remdo.base import EMAIL_SIGNUP_SETTINGS
 
@@ -125,6 +128,22 @@ class LoginPageTests(TestCase):
 
     def setUp(self):
         self.client = Client(enforce_csrf_checks=True)
+
+    def test_sign_in_clears_expired_sessions(self):
+        now = timezone.now()
+        Session.objects.create(
+            session_key="expired", session_data="", expire_date=now - timedelta(days=1)
+        )
+        Session.objects.create(
+            session_key="live", session_data="", expire_date=now + timedelta(days=1)
+        )
+
+        self.client.force_login(self.user)
+
+        self.assertCountEqual(
+            Session.objects.values_list("session_key", flat=True),
+            ["live", self.client.session.session_key],
+        )
 
     def login(self, **fields):
         page = self.client.get("/accounts/login/")
@@ -854,13 +873,14 @@ class EmailSignInTests(SessionEmailMixin, TestCase):
         self.assertTemplateUsed(response, "accounts/login_complete.html")
         self.assertEqual(self.session_email(), "alice@example.test")
 
-    def test_superuser_creation_skips_an_address_another_account_holds_verified(self):
+    def test_superuser_creation_refuses_an_address_another_account_holds_verified(self):
         other = self.account("other@example.test")
         EmailAddress.objects.create(user=other, email="held@example.test", verified=True)
 
-        User.objects.create_superuser("held@example.test", self.PASSWORD)
+        with self.assertRaises(IntegrityError):
+            User.objects.create_superuser("held@example.test", self.PASSWORD)
 
-        self.assertEqual(EmailAddress.objects.filter(email="held@example.test").count(), 1)
+        self.assertFalse(User.objects.filter(email="held@example.test").exists())
 
     def test_stale_password_record_of_another_account_does_not_admit_a_promoted_signup(self):
         other = self.account("other@example.test")
@@ -1126,7 +1146,7 @@ class EmailSignInTests(SessionEmailMixin, TestCase):
         stale = self.client.get("/accounts/confirm-email/")
         self.assertEqual(stale["Location"], "/accounts/login/")
 
-    def test_admin_add_form_skips_an_address_another_account_holds_verified(self):
+    def test_admin_add_form_refuses_an_address_another_account_signs_in_with(self):
         other = self.account("other@example.test")
         EmailAddress.objects.create(user=other, email="held@example.test", verified=True)
         operator = User.objects.create_superuser("operator@example.test", self.PASSWORD)
@@ -1134,11 +1154,11 @@ class EmailSignInTests(SessionEmailMixin, TestCase):
 
         response = self.post(
             "/admin/accounts/user/add/",
-            {"email": "held@example.test", "password1": self.PASSWORD, "password2": self.PASSWORD},
+            {"email": "Held@example.test", "password1": self.PASSWORD, "password2": self.PASSWORD},
         )
 
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(EmailAddress.objects.filter(email="held@example.test").count(), 1)
+        self.assertContains(response, "Another account signs in with this address.")
+        self.assertFalse(User.objects.filter(email__iexact="held@example.test").exists())
 
     def test_operator_created_account_signs_in_with_its_password(self):
         operator = User.objects.create_superuser("operator@example.test", self.PASSWORD)
