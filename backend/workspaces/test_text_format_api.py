@@ -1,6 +1,10 @@
+from unittest import mock
+
 from accounts.models import User
 from django.contrib.auth.models import Permission
 from django.test import TestCase
+
+from . import text_format
 
 SOURCE = """\
 # Trip
@@ -65,12 +69,40 @@ class TextFormatApiTests(TestCase):
         self.assertEqual(self.post("write", {"tree": {"children": [{}]}}).status_code, 400)
 
     def test_write_refuses_a_tree_nested_too_deep_to_read(self):
-        note = {"kind": "outline", "marker": {"kind": "bullet"}, "checkbox": None, "name": None}
-        tree = {"id": None, "children": []}
-        children = tree["children"]
-        for _ in range(5000):
-            child = {**note, "runs": [], "id": None, "cacheId": None, "children": []}
-            children.append(child)
-            children = child["children"]
+        for depth in (202, 5000):
+            tree, _ = chain(depth)
+            self.assertEqual(self.post("write", {"tree": tree}).status_code, 400)
 
-        self.assertEqual(self.post("write", {"tree": tree}).status_code, 400)
+    def test_write_refuses_a_tree_whose_indentation_passes_the_file_limit(self):
+        tree, deepest = chain(200)
+        deepest.extend(outline() for _ in range(15_000))
+
+        with mock.patch.object(text_format, "write") as write:
+            response = self.post("write", {"tree": tree})
+
+        self.assertEqual(response.json(), {"tree": "Over the file limit."})
+        write.assert_not_called()
+
+
+def outline():
+    return {
+        "kind": "outline",
+        "marker": {"kind": "bullet"},
+        "checkbox": None,
+        "name": None,
+        "runs": [],
+        "id": None,
+        "cacheId": None,
+        "children": [],
+    }
+
+
+def chain(depth):
+    """A tree of `depth` notes each nested in the last, and the deepest one's children."""
+    tree = {"id": None, "children": []}
+    children = tree["children"]
+    for _ in range(depth):
+        child = outline()
+        children.append(child)
+        children = child["children"]
+    return tree, children

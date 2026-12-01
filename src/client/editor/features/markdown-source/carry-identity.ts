@@ -92,45 +92,31 @@ export function mapLines(before: readonly string[], after: readonly string[]): M
 }
 
 /**
- * `next`'s tree with the cache IDs of the notes in `base` whose first lines its notes' first lines
- * continue, so Apply updates those notes in place instead of recreating them.
+ * `next`'s tree for Apply. A note whose first line continues a note's first line in `base` takes
+ * that note's cache ID, so Apply updates it in place instead of recreating it; an outline note
+ * whose line is unchanged also takes its `live` content, so a collaborator's typing since `base`
+ * survives.
  */
-export function carryCacheIds(base: Reading, next: Reading): Document {
+export function carryIdentity(base: Reading, next: Reading, live: Document): Document {
   const tree = structuredClone(next.tree);
   const baseNotes = new Map<number, TreeNote>();
   for (const [note, line] of linesByNote(base)) baseNotes.set(line, note);
-  const lineMap = mapLines(base.text.split('\n'), next.text.split('\n'));
-  const nextLines = linesByNote({ ...next, tree });
-  const claimed = new Set<string>();
-  for (const note of inOrder(tree.children)) {
-    const line = nextLines.get(note);
-    const from = line === undefined ? undefined : lineMap.get(line);
-    const old = from === undefined ? undefined : baseNotes.get(from);
-    if (old?.kind !== note.kind || old.cacheId === null || claimed.has(old.cacheId)) continue;
-    claimed.add(old.cacheId);
-    note.cacheId = old.cacheId;
-  }
-  return tree;
-}
-
-/**
- * `next` with the live content of each outline note whose source didn't change since `base`, so a
- * collaborator's typing in the outline since `base` was read survives applying `next`.
- */
-export function keepLiveContent(base: Reading, next: Reading, carried: Document, live: Document): Document {
-  const tree = structuredClone(carried);
   const liveNotes = new Map<string, TreeNote>();
   for (const note of inOrder(live.children)) if (note.cacheId !== null) liveNotes.set(note.cacheId, note);
   const before = base.text.split('\n');
   const after = next.text.split('\n');
   const lineMap = mapLines(before, after);
   const nextLines = linesByNote({ ...next, tree });
+  const claimed = new Set<string>();
   for (const note of inOrder(tree.children)) {
     const line = nextLines.get(note);
-    const current = note.cacheId === null ? undefined : liveNotes.get(note.cacheId);
-    if (note.kind !== 'outline' || current?.kind !== 'outline' || line === undefined) continue;
-    const from = lineMap.get(line);
-    if (from === undefined || before[from] !== after[line]) continue;
+    const from = line === undefined ? undefined : lineMap.get(line);
+    const old = from === undefined ? undefined : baseNotes.get(from);
+    if (line === undefined || from === undefined || old?.kind !== note.kind || old.cacheId === null || claimed.has(old.cacheId)) continue;
+    claimed.add(old.cacheId);
+    note.cacheId = old.cacheId;
+    const current = liveNotes.get(old.cacheId);
+    if (note.kind !== 'outline' || current?.kind !== 'outline' || before[from] !== after[line]) continue;
     note.marker = current.marker;
     note.checkbox = current.checkbox;
     note.name = current.name;

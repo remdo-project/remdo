@@ -10,6 +10,7 @@ import { DocumentMenu } from '../document/DocumentMenu';
 import DocumentToolbar from '../document/DocumentToolbar';
 import { useDocumentDialogs } from '../document/useDocumentDialogs';
 import { noteMenuTargetHandlers } from '../document/note-menu-target';
+import { readNote } from './notes-api';
 import type { WorkspaceEntry } from './use-workspaces';
 
 /** A workspace's document in the editor, joined to the workspace's room, whose hub saves it to the file. */
@@ -42,6 +43,7 @@ function WorkspaceDocument({ workspace, zoomed, onClose }: { workspace: Workspac
   const openDocument = useOpenDocument();
   const { documentDialog, openDelete, openRename, openShare } = useDocumentDialogs(headingRef, onClose);
   const id = workspace.getId();
+  const readReadme = async (signal: AbortSignal) => (await readNote(`${id}/README.md`, { depth: 0, content: true }, signal)).content ?? '';
   const name = workspace.getText();
   const label = formatNavigationLabel(name);
   const titleItem = zoomPath.at(-1) ?? null;
@@ -103,7 +105,7 @@ function WorkspaceDocument({ workspace, zoomed, onClose }: { workspace: Workspac
             onSelectHome={onClose}
             statusPortalRoot={statusHost}
             editingToolbarPortalRoot={editingToolbarHost}
-            markdownSource={sourceOpen ? { documentRef: `${id}/README.md`, portalRoot: sourceHost } : null}
+            markdownSource={sourceOpen ? { loadSource: readReadme, portalRoot: sourceHost } : null}
           />
         </div>
         {sourceOpen && <div className="workspace-document-source" ref={setSourceHost} />}

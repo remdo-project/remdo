@@ -6,8 +6,8 @@ import { $applyTree } from '../../../../headless/outline-tree/apply';
 import { $readTree } from '../../../../headless/outline-tree/read';
 import type { Reading } from './carry-identity';
 import type { SourceHandle } from './source-editor';
-import { carryCacheIds, droppedIds, keepLiveContent } from './carry-identity';
-import { readFile, readText, writeTree } from './text-format-api';
+import { carryIdentity, droppedIds } from './carry-identity';
+import { readText, writeTree } from './text-format-api';
 import './markdown-source.css';
 
 /** Marks the editor updates this pane makes, so it doesn't write them back into itself. */
@@ -18,8 +18,8 @@ const SOURCE_PAUSE_MS = 350;
 const describe = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export interface MarkdownSourcePane {
-  /** The note reference of the workspace document the editor holds. */
-  documentRef: string;
+  /** The saved text of the document the editor holds. */
+  loadSource: (signal: AbortSignal) => Promise<string>;
   portalRoot: HTMLElement | null;
 }
 
@@ -28,13 +28,11 @@ export interface MarkdownSourcePane {
  * written through the text format's writer, and source edits are read by its reader and applied
  * to the editor, whose room saves them to the file.
  */
-export function MarkdownSourcePlugin({ documentRef, portalRoot }: MarkdownSourcePane) {
+export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourcePane) {
   const [editor] = useLexicalComposerContext();
   const hostRef = useRef<HTMLDivElement | null>(null);
   const [loaded, setLoaded] = useState<'loading' | 'ready' | 'failed'>('loading');
   const sourceRef = useRef<SourceHandle | null>(null);
-  // The text to show once the source editor has loaded.
-  const shownRef = useRef('');
   // The text both sides last agreed on, with the editor's tree, cache IDs included.
   const baseRef = useRef<Reading | null>(null);
   // Source typed since the last apply, which outline changes mustn't overwrite.
@@ -42,19 +40,13 @@ export function MarkdownSourcePlugin({ documentRef, portalRoot }: MarkdownSource
   const sourceTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   // Only the latest request's reply is used.
   const sequenceRef = useRef(0);
-  // Only a failure has something to say.
   const [status, setStatus] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
-
-  const show = (text: string) => {
-    shownRef.current = text;
-    sourceRef.current?.replace(text);
-  };
 
   const fromOutline = useEffectEvent(async (source: string) => {
     const ticket = ++sequenceRef.current;
     const tree = editor.getEditorState().read($readTree);
-    let written: Reading;
+    let written: Awaited<ReturnType<typeof writeTree>>;
     try {
       written = await writeTree(tree, source);
     } catch (error) {
@@ -63,7 +55,7 @@ export function MarkdownSourcePlugin({ documentRef, portalRoot }: MarkdownSource
     }
     if (ticket !== sequenceRef.current || typingRef.current) return;
     baseRef.current = { text: written.text, tree, lines: written.lines };
-    show(written.text);
+    sourceRef.current?.replace(written.text);
     setStatus(null);
   });
 
@@ -87,9 +79,7 @@ export function MarkdownSourcePlugin({ documentRef, portalRoot }: MarkdownSource
       return;
     }
     setWarning(null);
-    const carried = carryCacheIds(agreed, reading);
-    const live = editor.getEditorState().read($readTree);
-    const merged = keepLiveContent(agreed, reading, carried, live);
+    const merged = carryIdentity(agreed, reading, editor.getEditorState().read($readTree));
     // The caret stays in the source while the outline changes under it.
     editor.update(() => $applyTree(merged), { tag: [MARKDOWN_SOURCE_TAG, SKIP_DOM_SELECTION_TAG], discrete: true });
     baseRef.current = { text, tree: editor.getEditorState().read($readTree), lines: reading.lines };
@@ -97,13 +87,13 @@ export function MarkdownSourcePlugin({ documentRef, portalRoot }: MarkdownSource
     setStatus(null);
   };
 
-  const scheduleSource = () => {
+  const load = useEffectEvent(loadSource);
+
+  const edited = useEffectEvent(() => {
     typingRef.current = true;
     clearTimeout(sourceTimerRef.current);
     sourceTimerRef.current = setTimeout(() => { void fromSource(); }, SOURCE_PAUSE_MS);
-  };
-
-  const edited = useEffectEvent(() => scheduleSource());
+  });
 
   // CodeMirror loads with the pane, outside the editor's own bundle; reopening the pane retries.
   useEffect(() => {
@@ -112,7 +102,7 @@ export function MarkdownSourcePlugin({ documentRef, portalRoot }: MarkdownSource
     import('./source-editor').then(({ createSourceEditor }) => {
       if (!current || !hostRef.current) return;
       handle = createSourceEditor(hostRef.current, edited);
-      handle.replace(shownRef.current);
+      handle.replace(baseRef.current?.text ?? '');
       sourceRef.current = handle;
       setLoaded('ready');
     }, () => {
@@ -128,7 +118,7 @@ export function MarkdownSourcePlugin({ documentRef, portalRoot }: MarkdownSource
   useEffect(() => {
     const controller = new AbortController();
     let outlineTimer: ReturnType<typeof setTimeout> | undefined;
-    readFile(documentRef, controller.signal).then(fromOutline).catch((error: unknown) => {
+    load(controller.signal).then(fromOutline).catch((error: unknown) => {
       if (!controller.signal.aborted) setStatus(`Could not load: ${describe(error)}`);
     });
     const unregister = editor.registerUpdateListener(({ tags, dirtyElements, dirtyLeaves }) => {
@@ -145,7 +135,7 @@ export function MarkdownSourcePlugin({ documentRef, portalRoot }: MarkdownSource
       clearTimeout(outlineTimer);
       clearTimeout(sourceTimerRef.current);
     };
-  }, [editor, documentRef]);
+  }, [editor]);
 
   if (!portalRoot) return null;
   return createPortal(

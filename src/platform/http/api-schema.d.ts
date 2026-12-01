@@ -291,8 +291,8 @@ export interface components {
             text: string;
         };
         Reading: {
-            tree: unknown;
             lines: (number | null)[];
+            tree: unknown;
         };
         Refusal: {
             code: string;
@@ -325,7 +325,6 @@ export interface components {
             source?: string;
         };
         Writing: {
-            tree: unknown;
             lines: (number | null)[];
             text: string;
         };

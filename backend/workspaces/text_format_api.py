@@ -1,13 +1,10 @@
 """The text format's reader and writer as pure calls, so the editor's Markdown source pane shares
 Python's reading and spelling instead of keeping its own (docs/format.md)."""
 
-from django.utils.decorators import method_decorator
-from django.views.decorators.cache import never_cache
 from drf_spectacular.utils import extend_schema
-from notes.views import CanUseWorkspaces
-from rest_framework import permissions, serializers
+from notes.views import NotesView
+from rest_framework import serializers
 from rest_framework.response import Response
-from rest_framework.views import APIView
 
 from . import text_format
 from .models import FILE_MAX_BYTES
@@ -22,12 +19,15 @@ class WriteRequestSerializer(serializers.Serializer):
     source = serializers.CharField(allow_blank=True, trim_whitespace=False, required=False)
 
 
-class ReadingSerializer(serializers.Serializer):
-    tree = serializers.JSONField()
+class LinesSerializer(serializers.Serializer):
     lines = serializers.ListField(child=serializers.IntegerField(allow_null=True))
 
 
-class WritingSerializer(ReadingSerializer):
+class ReadingSerializer(LinesSerializer):
+    tree = serializers.JSONField()
+
+
+class WritingSerializer(LinesSerializer):
     text = serializers.CharField(allow_blank=True, trim_whitespace=False)
 
 
@@ -37,31 +37,41 @@ def first_lines(document):
 
     def walk(notes):
         for note in notes:
-            if note.line is not None:
-                result.append(note.line)
-            else:
-                result.append(note.span[0] if note.span is not None else None)
+            result.append(note.line if note.line is not None else note.span and note.span[0])
             walk(note.children)
 
     walk(document.children)
     return result
 
 
-def reading(text):
-    document = text_format.read(text)
-    return {"tree": text_format.to_json(document), "lines": first_lines(document)}
-
-
 def too_large(text):
     return len(text.encode()) > FILE_MAX_BYTES
 
 
-@method_decorator(never_cache, name="dispatch")
-class TextFormatView(APIView):
-    permission_classes = [permissions.IsAuthenticated, CanUseWorkspaces]
+# CommonMark reads at most nine digits as a list item's number.
+MAX_LIST_NUMBER = 999_999_999
+# The reader's nesting limit counts a list and its item apart.
+MAX_DEPTH = text_format.MAX_NESTING // 2
 
 
-class ReadView(TextFormatView):
+def indentation(document):
+    """A bound on the indentation writing `document` takes, which grows with the square of its
+    depth, so a small tree can't make a huge text; or None for a tree nested deeper or numbered
+    higher than the text format reads."""
+    total = 0
+    stack = [(note, 0, 0) for note in document.children]
+    while stack:
+        note, depth, indent = stack.pop()
+        number = note.marker[1] if note.kind == "outline" and note.marker[0] == "number" else None
+        if depth > MAX_DEPTH or not 0 <= (number or 0) <= MAX_LIST_NUMBER:
+            return None
+        total += indent * (1 + len(note.source))
+        width = max(4, len(f"{number}. ")) if number is not None else 4
+        stack.extend((child, depth + 1, indent + width) for child in note.children)
+    return total
+
+
+class ReadView(NotesView):
     @extend_schema(request=ReadRequestSerializer, responses={200: ReadingSerializer})
     def post(self, request):
         data = ReadRequestSerializer(data=request.data)
@@ -69,10 +79,11 @@ class ReadView(TextFormatView):
         text = data.validated_data["text"]
         if too_large(text):
             raise serializers.ValidationError({"text": "Over the file limit."})
-        return Response(reading(text))
+        document = text_format.read(text)
+        return Response({"tree": text_format.to_json(document), "lines": first_lines(document)})
 
 
-class WriteView(TextFormatView):
+class WriteView(NotesView):
     @extend_schema(request=WriteRequestSerializer, responses={200: WritingSerializer})
     def post(self, request):
         data = WriteRequestSerializer(data=request.data)
@@ -84,7 +95,14 @@ class WriteView(TextFormatView):
             document = text_format.from_json(data.validated_data["tree"])
         except (KeyError, TypeError, ValueError, AttributeError, RecursionError) as error:
             raise serializers.ValidationError({"tree": "Not an outline tree."}) from error
+        indent = indentation(document)
+        if indent is None:
+            raise serializers.ValidationError(
+                {"tree": "Nested or numbered past what the text format reads."}
+            )
+        if indent > FILE_MAX_BYTES:
+            raise serializers.ValidationError({"tree": "Over the file limit."})
         text = text_format.write(document, source)
         if too_large(text):
             raise serializers.ValidationError({"tree": "Over the file limit."})
-        return Response({"text": text, **reading(text)})
+        return Response({"text": text, "lines": first_lines(text_format.read(text))})

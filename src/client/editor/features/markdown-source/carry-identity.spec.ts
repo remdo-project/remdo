@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Document, OutlineNote, TreeNote } from '../../../../headless/outline-tree/tree';
 import type { Reading } from './carry-identity';
-import { carryCacheIds, droppedIds, keepLiveContent, mapLines } from './carry-identity';
+import { carryIdentity, droppedIds, mapLines } from './carry-identity';
 
 function note(text: string, cacheId: string | null = null, children: TreeNote[] = [], id: string | null = null): OutlineNote {
   return {
@@ -36,35 +36,33 @@ describe('mapLines', () => {
   });
 });
 
-describe('carryCacheIds', () => {
+describe('carryIdentity', () => {
   const base = reading('- One\n- Two\n- Three', doc(note('One', 'c1'), note('Two', 'c2'), note('Three', 'c3')), [0, 1, 2]);
 
   it('keeps an edited note\'s cache ID, so Apply updates it rather than recreating it', () => {
     const next = reading('- One\n- Two, edited\n- Three', doc(note('One'), note('Two, edited'), note('Three')), [0, 1, 2]);
 
-    expect(cacheIds(carryCacheIds(base, next))).toEqual(['c1', 'c2', 'c3']);
+    expect(cacheIds(carryIdentity(base, next, base.tree))).toEqual(['c1', 'c2', 'c3']);
   });
 
   it('keeps cache IDs of notes after an inserted one, and gives the inserted one none', () => {
     const next = reading('- One\n- New\n- Two\n- Three', doc(note('One'), note('New'), note('Two'), note('Three')), [0, 1, 2, 3]);
 
-    expect(cacheIds(carryCacheIds(base, next))).toEqual(['c1', null, 'c2', 'c3']);
+    expect(cacheIds(carryIdentity(base, next, base.tree))).toEqual(['c1', null, 'c2', 'c3']);
   });
 
   it('keeps a moved note\'s cache ID when its line moves unchanged', () => {
     const next = reading('- Two\n- Three\n- One', doc(note('Two'), note('Three'), note('One')), [0, 1, 2]);
 
-    expect(cacheIds(carryCacheIds(base, next))).toEqual(['c2', 'c3', 'c1']);
+    expect(cacheIds(carryIdentity(base, next, base.tree))).toEqual(['c2', 'c3', 'c1']);
   });
-});
 
-describe('keepLiveContent', () => {
   it('takes the live text of notes the source left alone, and the source\'s text of edited ones', () => {
-    const base = reading('- One\n- Two', doc(note('One', 'c1'), note('Two', 'c2')), [0, 1]);
+    const before = reading('- One\n- Two', doc(note('One', 'c1'), note('Two', 'c2')), [0, 1]);
     const next = reading('- One\n- Two!', doc(note('One'), note('Two!')), [0, 1]);
     const live = doc(note('One, typed by a collaborator', 'c1'), note('Two', 'c2'));
 
-    const merged = keepLiveContent(base, next, carryCacheIds(base, next), live);
+    const merged = carryIdentity(before, next, live);
 
     expect(merged.children.map((child) => child.kind === 'outline' && child.runs)).toEqual([
       [{ kind: 'text', text: 'One, typed by a collaborator', marks: [] }],
