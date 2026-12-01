@@ -1,6 +1,8 @@
+import { namedSignals } from '@lexical/extension';
+import { registerClickableLink } from '@lexical/link';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { useEffect } from 'react';
-import { $getSelection, $isRangeSelection, isHTMLAnchorElement } from 'lexical';
+import { $getSelection, $isRangeSelection, isHTMLAnchorElement, mergeRegister } from 'lexical';
 
 function findAnchor(startNode: Node): HTMLAnchorElement | null {
   let node: Node | null = startNode;
@@ -13,10 +15,11 @@ function findAnchor(startNode: Node): HTMLAnchorElement | null {
   return null;
 }
 
-export function BlankTargetLinkInterceptorPlugin() {
+export function LinkClickPlugin() {
   const [editor] = useLexicalComposerContext();
 
   useEffect(() => {
+    const clickableLink = namedSignals({ disabled: false, newTab: false });
     const onClick = (event: MouseEvent) => {
       const target = event.target;
       if (!(target instanceof Node)) {
@@ -24,6 +27,12 @@ export function BlankTargetLinkInterceptorPlugin() {
       }
 
       const anchor = findAnchor(target);
+      const inert = anchor?.getAttribute('href') === 'about:blank';
+      clickableLink.disabled.value = inert;
+      if (inert) {
+        event.preventDefault();
+        return;
+      }
       if (anchor === null || anchor.target !== '_blank' || anchor.href.length === 0) {
         return;
       }
@@ -63,13 +72,12 @@ export function BlankTargetLinkInterceptorPlugin() {
       currentRootElement = rootElement;
     });
 
-    return () => {
+    return mergeRegister(registerClickableLink(editor, clickableLink), unregisterRootListener, () => {
       if (currentRootElement !== null) {
         currentRootElement.removeEventListener('click', onClick, true);
         currentRootElement.removeEventListener('auxclick', onAuxClick, true);
       }
-      unregisterRootListener();
-    };
+    });
   }, [editor]);
 
   return null;

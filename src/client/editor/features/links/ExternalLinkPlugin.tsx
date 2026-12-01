@@ -8,20 +8,16 @@ import { useEffect } from 'react';
 import tlds from 'tlds';
 
 import { $isNoteLinkNode } from '#client/editor/features/links/note-link-node';
+import { linkAttributes, NEW_TAB_ATTRIBUTES } from './link-attributes';
 
-const EXTERNAL_LINK_ATTRIBUTES = {
-  rel: 'noopener noreferrer',
-  target: '_blank',
-} as const;
 const WWW_PREFIX_PATTERN = /^www\./i;
-const URL_SCHEME_PATTERN = /^[a-z][a-z\d+.-]*:/i;
 
 const linkify = new LinkifyIt()
   .tlds(tlds)
   .set({ fuzzyEmail: false, fuzzyIP: false, fuzzyLink: true, urlAuth: true });
 
 interface MatchResult {
-  attributes: typeof EXTERNAL_LINK_ATTRIBUTES;
+  attributes: typeof NEW_TAB_ATTRIBUTES;
   index: number;
   length: number;
   text: string;
@@ -40,24 +36,6 @@ function isSupportedExternalMatch(match: ExternalLinkifyMatch) {
   return match.schema === 'http:' || match.schema === 'https:' || match.schema === '//' || WWW_PREFIX_PATTERN.test(match.raw);
 }
 
-function normalizeExternalUrl(url: string): string | null {
-  if (WWW_PREFIX_PATTERN.test(url)) {
-    return `https://${url}`;
-  }
-  if (url.startsWith('//')) {
-    return url;
-  }
-  if (!URL_SCHEME_PATTERN.test(url)) {
-    return url;
-  }
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? url : null;
-  } catch {
-    return null;
-  }
-}
-
 const externalUrlMatcher: LinkMatcher = (text): MatchResult | null => {
   const match = linkify.match(text)?.find(isSupportedExternalMatch);
   if (!match) {
@@ -67,7 +45,7 @@ const externalUrlMatcher: LinkMatcher = (text): MatchResult | null => {
   const url = match.schema ? match.url : `https://${match.raw}`;
 
   return {
-    attributes: EXTERNAL_LINK_ATTRIBUTES,
+    attributes: NEW_TAB_ATTRIBUTES,
     index: match.index,
     length: match.lastIndex - match.index,
     text: match.raw,
@@ -77,46 +55,27 @@ const externalUrlMatcher: LinkMatcher = (text): MatchResult | null => {
 
 const MATCHERS = [externalUrlMatcher];
 
-function unwrapLinkNode(node: LinkNode | AutoLinkNode) {
-  const parent = node.getParentOrThrow();
-  parent.splice(node.getIndexWithinParent(), 1, node.getChildren());
-}
-
 function $normalizeExternalLinkNode(node: LinkNode | AutoLinkNode) {
   if ($isNoteLinkNode(node)) {
     return;
   }
-  const normalizedUrl = normalizeExternalUrl(node.getURL());
-  if (!normalizedUrl) {
-    unwrapLinkNode(node);
-    return;
-  }
+  const attributes = linkAttributes(node.getURL());
   // An imported autolink whose text is not itself a URL (e.g. <a href=…>Example</a>) can never be
   // maintained by AutoLinkPlugin, which keys off the text; convert it to a plain link so its URL
   // survives. When the text *does* match a URL the node stays an AutoLinkNode even if the two
   // disagree: that is a link the user is editing, and upstream re-syncs the URL from the new text
   // (or unlinks it). Converting there would freeze the old destination under the new text.
   if (node instanceof AutoLinkNode && !externalUrlMatcher(node.getTextContent())) {
-    const replacement = $createLinkNode(normalizedUrl, {
-      rel: EXTERNAL_LINK_ATTRIBUTES.rel,
-      target: EXTERNAL_LINK_ATTRIBUTES.target,
-      title: node.getTitle(),
-    });
+    const replacement = $createLinkNode(node.getURL(), { ...attributes, title: node.getTitle() });
     replacement.append(...node.getChildren());
     node.replace(replacement);
     return;
   }
-  if (
-    node.getURL() === normalizedUrl
-    && node.getTarget() === EXTERNAL_LINK_ATTRIBUTES.target
-    && node.getRel() === EXTERNAL_LINK_ATTRIBUTES.rel
-  ) {
-    return;
+  const target = attributes?.target ?? null;
+  const rel = attributes?.rel ?? null;
+  if (node.getTarget() !== target || node.getRel() !== rel) {
+    node.setTarget(target).setRel(rel);
   }
-  node
-    .setURL(normalizedUrl)
-    .setTarget(EXTERNAL_LINK_ATTRIBUTES.target)
-    .setRel(EXTERNAL_LINK_ATTRIBUTES.rel);
 }
 
 function registerExternalLinkMutationListener(
