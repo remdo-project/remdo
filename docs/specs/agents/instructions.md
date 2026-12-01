@@ -102,6 +102,8 @@ processes, runtime data and port separation, and scratch files.
 - Prefer the simplest permanent implementation. Stop on a missing task
   dependency and investigate repository evidence before asking.
 - The shared entry point owns its
+  [diff-minimization rule](../../../AGENTS.md#execution-and-evidence).
+- The shared entry point owns its
   [adjacent-cleanup rule](../../../AGENTS.md#execution-and-evidence).
 - The shared entry point owns its
   [decision rule](../../../AGENTS.md#execution-and-evidence).
