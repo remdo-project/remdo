@@ -6,6 +6,7 @@ export type Run =
   | { kind: 'text'; text: string; marks: Mark[] }
   | { kind: 'link'; href: string; runs: Run[] }
   | { kind: 'date'; date: string }
+  | { kind: 'break' }
   | { kind: 'verbatim'; text: string };
 
 export type Marker =
@@ -24,9 +25,10 @@ export interface OutlineNote {
   children: TreeNote[];
 }
 
+/** A body's blocks: a paragraph's runs, or another block's Markdown as one verbatim run. */
 export interface Body {
   kind: 'body';
-  source: string[];
+  blocks: Run[][];
   cacheId: string | null;
 }
 

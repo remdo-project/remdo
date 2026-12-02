@@ -13,7 +13,7 @@ import { $readTree } from '../../src/headless/outline-tree/read';
 import { isPlainText, nameOf, normalizeRuns, splitName, trimRuns } from '../../src/headless/outline-tree/runs';
 import type { Document, Mark, Marker, OutlineNote, Run, TreeNote } from '../../src/headless/outline-tree/tree';
 import type { MarkdownItem, MarkdownNote, MarkdownPoint, MarkdownSelection, NotePath } from './markdown-outline';
-import { readMarkdownOutline, withContent } from './markdown-outline';
+import { readBodyBlocks, readMarkdownOutline, withContent } from './markdown-outline';
 import { assignIds } from './outline';
 
 export interface TestDocument {
@@ -50,7 +50,7 @@ export function readTestDocument(source: string, { startIds = false } = {}): Tes
         id: note.id ?? null,
         cacheId: note.id === undefined ? ids?.get(note) ?? null : null,
         children: [
-          ...(item.bodySource ? [{ kind: 'body' as const, source: item.bodySource, cacheId: null }] : []),
+          ...(item.bodySource ? [{ kind: 'body' as const, blocks: bodyBlocksOf(item.bodySource), cacheId: null }] : []),
           ...outline(note.children ?? [], notePath),
         ],
       } satisfies OutlineNote);
@@ -165,6 +165,11 @@ function dateOf(link: Token): string | null {
   return href.startsWith('date:') && isValidIsoDate(iso) && !iso.startsWith('0000') ? iso : null;
 }
 
+/** A body's blocks as Python's reader reads them (`body_blocks` in text_format.py). */
+function bodyBlocksOf(lines: string[]): Run[][] {
+  return readBodyBlocks(lines).map((block) => ('verbatim' in block ? [{ kind: 'verbatim', text: block.verbatim }] : trimRuns(normalizeRuns(runsOf(block.inline)))));
+}
+
 function runsOf(tokens: Token[]): Run[] {
   const top: Run[] = [];
   let target = top;
@@ -184,6 +189,12 @@ function runsOf(tokens: Token[]): Run[] {
       text(token.content);
     } else if (token.type === 'code_inline') {
       text(token.content, ['code']);
+    } else if (token.type === 'softbreak') {
+      text(' ');
+    } else if (token.type === 'hardbreak') {
+      // As Python's reader does, breaks in a row are one.
+      while (top.at(-1)?.kind === 'text' && !(top.at(-1) as Extract<Run, { kind: 'text' }>).text.trim() && top.at(-2)?.kind === 'break') top.pop();
+      if (top.at(-1)?.kind !== 'break') top.push({ kind: 'break' });
     } else if (token.type === 'link_open' && token.markup === 'autolink') {
       // Python's reader keeps a note with an autolink as verbatim source.
       throw new Error('A test document\'s note text can\'t hold autolinks yet.');

@@ -162,8 +162,8 @@ Node converts a workspace [document](specs/outliner/note-model.md#note-kinds)'s
 Yjs state to and from its outline tree: the [text format](format.md)'s note
 model as JSON, which Python reads from text and writes as text. The tree holds
 the document's ID and children, each outline note's marker, checkbox, name,
-text, ID, cache ID and children, and each body's lines as written. Fold state
-stays out of it.
+text, ID, cache ID and children, and each body's blocks: its paragraphs' text
+and the Markdown between them as written. Fold state stays out of it.
 
 - **Read** returns the tree of a document's Yjs state, with notes
   nested under a body as the notes after it. For structure the text format can

@@ -159,10 +159,21 @@
       "children": [
         {
           "kind": "body",
-          "source": [
-            "A body line.",
-            "",
-            "Its second paragraph."
+          "blocks": [
+            [
+              {
+                "kind": "text",
+                "text": "A body line.",
+                "marks": []
+              }
+            ],
+            [
+              {
+                "kind": "text",
+                "text": "Its second paragraph.",
+                "marks": []
+              }
+            ]
           ],
           "cacheId": null
         },
@@ -497,6 +508,37 @@
       "id": null,
       "cacheId": null,
       "children": []
+    },
+    {
+      "kind": "outline",
+      "marker": {
+        "kind": "bullet"
+      },
+      "checkbox": null,
+      "name": null,
+      "runs": [
+        {
+          "kind": "text",
+          "text": "front matter as a body",
+          "marks": []
+        }
+      ],
+      "id": null,
+      "cacheId": null,
+      "children": [
+        {
+          "kind": "body",
+          "blocks": [
+            [
+              {
+                "kind": "verbatim",
+                "text": "---\n**x**\n\ny\n---"
+              }
+            ]
+          ],
+          "cacheId": null
+        }
+      ]
     }
   ]
 }
