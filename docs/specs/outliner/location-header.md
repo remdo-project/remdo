@@ -25,6 +25,8 @@ Editable content and heading semantics remain separately exposed to assistive te
 
 A document view's header has a [quick action menu](./menu.md) button. Home actions follow [Home](./home.md#document-actions).
 
+A workspace's document view adds the icon-only [Markdown source](./markdown-source.md#opening) toggle.
+
 The document toolbar adds an icon-only **Share** control after [search](./search.md), status,
 and the [keyboard reference](./keyboard-reference.md) when present. It opens the document's [sharing surface](../access/access-control.md#document-sharing)
 at every zoom level. Closing restores focus to its invoking control, or the

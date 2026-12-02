@@ -308,6 +308,10 @@ unchanged.
   takes the change at once, as on a stale save, so its clients see it and
   lose no unsaved edits; a room the hub doesn't reach takes it at its next
   save.
+- **Bases:** the tree, cache IDs included, of each version of the document
+  that a Read of its notes, or a call changing it, returned is kept for 7 days
+  after it was last returned, so an operation stating an earlier version can
+  tell which notes changed since.
 - **Cached copies:** the row's state stays one lineage of Yjs state, so a
   client's [cached copy](#offline-application-behavior) syncs with the room.
 - **Refusal:** a save whose text is over the file limit or whose tree is

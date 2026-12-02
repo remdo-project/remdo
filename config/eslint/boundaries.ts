@@ -17,6 +17,7 @@ const FEATURE_TYPES = [
   'features-links',
   'features-note-body',
   'features-zoom',
+  'features-markdown-source',
 ] as const;
 
 const EDITING_TYPES = [
@@ -49,6 +50,7 @@ export const editorBoundaries = {
     element('features-links', `${EDITOR}/features/links`),
     element('features-note-body', `${EDITOR}/features/note-body`),
     element('features-zoom', `${EDITOR}/features/zoom`),
+    element('features-markdown-source', `${EDITOR}/features/markdown-source`),
     element('outline', `${EDITOR}/outline`),
     element('runtime', `${EDITOR}/runtime`),
     element('keymap', `${EDITOR}/keymap`),

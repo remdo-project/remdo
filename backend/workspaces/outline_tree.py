@@ -3,8 +3,10 @@ state): the cache IDs Apply gives a tree's notes, and a document's current tree.
 
 import copy
 import json
+from datetime import timedelta
 
 from django.db import transaction
+from django.utils import timezone
 
 from . import models, store
 
@@ -38,23 +40,67 @@ def current(tree, reading):
     return tree if tree is not None and same(tree, reading) else match(reading, tree)
 
 
-def kept(workspace, reading, version):
+def kept(workspace, reading, version, given=False):
     """The current tree of `workspace`'s document, whose file at `version` reads as `reading`,
-    which its cache row then holds while that version is still the file's."""
+    which its cache row then holds while that version is still the file's, and, when `given` to a
+    caller, the version's base."""
     with transaction.atomic():
         rows = _locked(workspace)
         tree = rows.values_list("tree", flat=True).first()
         result = current(tree, reading)
-        if result is not tree and store.version(workspace, store.README) == version:
-            _store(workspace, rows, result)
+        if store.version(workspace, store.README) == version:
+            if result is not tree:
+                _store(workspace, rows, result)
+            if given and version is not None:
+                _keep_base(workspace, version, result)
     return result
 
 
-def keep(workspace, tree):
-    """Keep `tree` on `workspace`'s cache row, leaving the row's state and the version it builds on
-    to the room."""
+def keep(workspace, tree, version):
+    """Keep `tree`, the document's at `version`, on `workspace`'s cache row and as that version's
+    base, leaving the row's state and the version it builds on to the room."""
     with transaction.atomic():
         _store(workspace, _locked(workspace), tree)
+        _keep_base(workspace, version, tree)
+
+
+BASE_KEPT = timedelta(days=7)
+
+
+def base(workspace, version):
+    """The tree a caller was given with `version` of `workspace`'s document, if given recently."""
+    return (
+        models.DocumentBase.objects.filter(
+            workspace=workspace, version=version, given_at__gte=_oldest_kept()
+        )
+        .values_list("tree", flat=True)
+        .first()
+    )
+
+
+def unchanged(base, tree):
+    """The cache IDs of the notes that read alike in `base` and `tree`, their children aside."""
+    after = _own_notes(tree)
+    return {cache_id for cache_id, note in _own_notes(base).items() if after.get(cache_id) == note}
+
+
+def _own_notes(tree):
+    return {
+        note["cacheId"]: {key: value for key, value in note.items() if key != "children"}
+        for note in in_order(tree["children"])
+    }
+
+
+def _keep_base(workspace, version, tree):
+    _, created = models.DocumentBase.objects.update_or_create(
+        workspace=workspace, version=version, defaults={"tree": tree}
+    )
+    if created:
+        models.DocumentBase.objects.filter(given_at__lt=_oldest_kept()).delete()
+
+
+def _oldest_kept():
+    return timezone.now() - BASE_KEPT
 
 
 def _locked(workspace):
