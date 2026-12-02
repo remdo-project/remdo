@@ -17,6 +17,7 @@ Thumbs.db
 # local files
 *.local
 .claude/settings.local.json
+.claude/worktrees/
 .env
 
 # per-working-dir agent scratch (plans, mid-task notes); never versioned
