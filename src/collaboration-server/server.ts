@@ -196,6 +196,13 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
     return next;
   }
 
+  function retire(document: Document) {
+    deleted.add(document);
+    dirty.delete(document);
+    forgetRetry(document);
+    server.hocuspocus.closeConnections(document.name);
+  }
+
   async function writeState(document: Document) {
     if (deleted.has(document)) throw new DocumentDeleted();
     const savedRevision = dirty.get(document);
@@ -219,12 +226,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
       if (dirty.get(document) === savedRevision) dirty.delete(document);
       forgetRetry(document);
     } catch (error) {
-      if (error instanceof DocumentDeleted) {
-        deleted.add(document);
-        dirty.delete(document);
-        forgetRetry(document);
-        server.hocuspocus.closeConnections(document.name);
-      }
+      if (error instanceof DocumentDeleted) retire(document);
       if (error instanceof DocumentDeleted || error instanceof SaveRefused) throw error;
       scheduleRetry(document);
       // Hocuspocus logs hook failures: never attach the request, content, or original error.
@@ -233,9 +235,8 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
   }
 
   /**
-   * A workspace room's state, as its row holds it. When that doesn't hold the current file, the
-   * file's tree is applied and saved before any client syncs, so every load after one change gives
-   * the same state.
+   * A workspace room's state, as its row holds it, with the current file applied and saved when the
+   * row doesn't hold it, so every load or take after one change gives the same state.
    */
   async function loadWorkspaceState(name: string, known?: Uint8Array) {
     const loaded = JSON.parse((await loadContent(endpoint(name, 'content'))).toString()) as WorkspaceContent;
@@ -272,8 +273,10 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
       // A room still loading may have read the file before the change.
       document = server.hocuspocus.documents.get(room) ?? await server.hocuspocus.loadingDocuments.get(room);
       if (document && !deleted.has(document)) await requestTake(document);
-    } catch {
-      // A failed take leaves the room behind its row, so its next save is stale and takes the file.
+    } catch (error) {
+      if (document && error instanceof DocumentDeleted) retire(document);
+      // A failed take leaves the room behind its row, so a retried save is stale and takes the file.
+      else if (document) scheduleRetry(document);
     }
     // Clients that left during the take found the room busy and left it loaded.
     if (document) await server.hocuspocus.unloadDocument(document);

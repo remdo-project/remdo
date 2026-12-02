@@ -796,6 +796,28 @@ it('closes a workspace room deleted while its stale save takes the file', async 
   await expect.poll(() => runtime.server.hocuspocus.documents.size).toBe(0);
 });
 
+it('retries a failed take, so idle clients see the file', async () => {
+  const provider = connect('workspace:ws');
+  await expect.poll(() => provider.synced).toBe(true);
+  workspaceLoads = [{ status: 503, body: {} }, { status: 200, body: { version: 'v2', state: stateWith('from file') } }];
+  workspaceReplies = [{ status: 409, body: { version: 'v2' } }];
+
+  expect((await noticeWorkspace('ws')).status).toBe(202);
+
+  await expect.poll(() => provider.document.getText('file').toString(), { timeout: 5000 }).toBe('from file');
+});
+
+it('closes a workspace room a notice finds deleted', async () => {
+  const provider = connect('workspace:ws');
+  await expect.poll(() => provider.synced).toBe(true);
+  workspaceLoads = [{ status: 404, body: {} }];
+  const disconnected = new Promise<void>(resolve => provider.on('close', () => resolve()));
+
+  expect((await noticeWorkspace('ws')).status).toBe(202);
+
+  await disconnected;
+});
+
 it('takes a file whose notice it failed to take when its next save is stale', async () => {
   const provider = connect('workspace:ws');
   await expect.poll(() => provider.synced).toBe(true);
