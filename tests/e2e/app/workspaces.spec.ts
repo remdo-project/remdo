@@ -147,3 +147,28 @@ test('the Markdown source pane keeps written IDs and applies typing when closed'
   await toggle.click();
   await expect(outline.locator('li.list-item').filter({ hasText: 'Car' })).toHaveCount(1);
 });
+
+test('the Markdown source pane edits a document with bodies', async ({ page }) => {
+  await call(page, [{
+    op: 'insert', parent: 'me', kind: 'workspace', text: 'Bodies',
+    content: '# Trip\n\nFour **days**, see [map](https://example.com).\n\n1. Alfama\n2. Belém\n- [x] Book flights\n',
+  }]);
+  await page.goto('/');
+  await page.getByRole('group', { name: 'Current Server', exact: true }).getByRole('button', { name: 'Bodies', exact: true }).click();
+  const outline = page.getByRole('textbox', { name: 'Outline' });
+  await expect(outline).toHaveAttribute('contenteditable', 'true');
+  await ensureReady(page);
+
+  await page.getByRole('button', { name: 'Markdown source', exact: true }).click();
+  const source = page.getByRole('textbox', { name: 'Markdown' });
+  await expect(source).toContainText('Four **days**');
+  await expect(source).toHaveAttribute('contenteditable', 'true');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+
+  await source.click();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.insertText('\n- Taxi');
+  const note = (text: string) => outline.locator('li.list-item:not(.list-nested-item)').filter({ hasText: text });
+  await expect(note('Taxi')).toHaveCount(1);
+  await expect(note('Four days')).toHaveAttribute('data-marker', 'block');
+});

@@ -43,7 +43,10 @@ class TextFormatApiTests(TestCase):
         flights, hotel = heading["children"]
         self.assertEqual(heading["marker"], {"kind": "heading", "level": 1})
         self.assertEqual((flights["checkbox"], flights["id"]), ("open", "k3x9"))
-        self.assertEqual(flights["children"][0]["source"], ["Seats 14A."])
+        self.assertEqual(
+            flights["children"][0]["blocks"],
+            [[{"kind": "text", "text": "Seats 14A.", "marks": []}]],
+        )
         self.assertEqual(hotel["runs"], [{"kind": "text", "text": "Hotel", "marks": []}])
         # Trip, Book flights, its body, Hotel.
         self.assertEqual(result["lines"], [0, 2, 4, 5])
@@ -72,6 +75,10 @@ class TextFormatApiTests(TestCase):
         def faithful(tree):
             return self.post("write", {"tree": tree}).json()["faithful"]
 
+        bodies = (
+            "# Trip\n\nFour **days**, see [map](https://example.com).\n\n```\ncode\n```\n\n- a\n"
+        )
+        self.assertTrue(faithful(self.post("read", {"text": bodies}).json()["tree"]))
         self.assertTrue(faithful(chain(199)[0]))
         # The reader drops the text of a note nested deeper.
         self.assertFalse(faithful(chain(200)[0]))
@@ -104,7 +111,8 @@ class TextFormatApiTests(TestCase):
     def test_write_counts_each_line_break_in_a_notes_strings_toward_the_file_limit(self):
         breaks = "x\n" * 15_000
         link = {"kind": "link", "href": f"https://a/{breaks}", "runs": []}
-        for runs in ([{"kind": "verbatim", "text": breaks}], [link]):
+        hard_breaks = [{"kind": "break"} for _ in range(15_000)]
+        for runs in ([{"kind": "verbatim", "text": breaks}], [link], hard_breaks):
             tree, deepest = chain(198)
             deepest.append({**outline(), "runs": runs})
 

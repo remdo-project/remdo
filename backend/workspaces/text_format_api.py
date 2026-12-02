@@ -54,13 +54,14 @@ def too_large(text):
 
 
 def line_breaks(value):
-    """The line breaks in every string `value` holds, each a line the writer indents."""
+    """The line breaks `value` holds, in its strings and as break runs, each a line the writer
+    indents."""
     if isinstance(value, str):
         return value.count("\n")
     if isinstance(value, list | tuple):
         return sum(line_breaks(item) for item in value)
     if isinstance(value, text_format.Run):
-        return line_breaks(list(vars(value).values()))
+        return (value.kind == "break") + line_breaks(list(vars(value).values()))
     if value is None:
         return 0
     raise TypeError(f"{value!r} isn't text")
