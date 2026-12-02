@@ -188,6 +188,10 @@ Gaps:
   an open room's unsaved typing deleted commits, but the room's merge keeps
   the deletion, so its next save drops the operation's change to that note.
   Which side should win is undecided.
+- **Client IDs from merged operations.** Each note operation merged into an
+  open workspace room adds a new Yjs client ID to its state, so an agent
+  making many changes to an open document grows the state vector every sync
+  and save carries.
 - **`@` links in workspace documents.** An `@` note link in a workspace's
   document saves as an editor-document route rather than a `note:` link, until
   the note layer.
