@@ -27,6 +27,8 @@
     "tests/unit/_support/server-failure.ts",
     // The migration to workspaces (docs/todo.md) will run it.
     "src/headless/editor-export.ts!",
+    // Set content and loading a changed file (docs/todo.md) will call it.
+    "src/headless/outline-tree/carry.ts!",
     "tools/{check-pnpm-policy,generate-api-client,hosted-demo-reset}.ts",
     "tools/demo/record.ts",
     // Django's launcher consumes the server configuration projection.
