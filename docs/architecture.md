@@ -256,8 +256,8 @@ the cookie and browser origin, or the token, to Django before loading each
 requested document. Reconnecting repeats authorization; an established
 connection retains its authorization until disconnect.
 
-Private authorization, binary content load/store, and registry change notices
-are loopback-only and require the internal collaboration secret.
+Private authorization, binary content load/store, and registry and workspace
+change notices are loopback-only and require the internal collaboration secret.
 Public gateways block internal routes and remove internal credential headers
 from browser traffic. Operator tools use the internal credential without a
 browser session, and may open only registered documents.
@@ -298,12 +298,16 @@ unchanged.
   unchanged updates only the row, and one whose kept lines would put the file
   over its limit writes it in canonical spelling. **Deterministic.**
 - **Stale save:** when the file changed since the room's state, a save writes
-  nothing, and the room merges the current tree into its state, keeping what
-  was typed since its last save, before trying again. **Deterministic.**
+  nothing. The room takes the file as a load does, applying it to the row's
+  state and saving that, then merges the result into its own state as Yjs
+  merges a client's update, keeping what was typed since its last save,
+  before trying again. **Deterministic.**
 - **Note operations:** a note operation changes the current tree and, in one
   transaction, writes it as the document's file in its own commit and keeps
   it, cache IDs included, as the row's tree. A room open on the document then
-  takes the change as on a stale save, so its clients lose no unsaved edits.
+  takes the change at once, as on a stale save, so its clients see it and
+  lose no unsaved edits; a room the hub doesn't reach takes it at its next
+  save.
 - **Stale client:** loading a file's tree into an empty state starts a new
   lineage of the document's Yjs state. A client holding state from an earlier
   lineage never syncs it; what it changed since its last synced text merges

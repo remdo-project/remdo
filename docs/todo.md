@@ -181,11 +181,9 @@ Gaps:
 
   The test-document reader doesn't yet read headings, which no editor test
   states, or autolinks, which Python's reader keeps as verbatim source.
-- **Workspace changes made elsewhere.** An open workspace document shows a
-  file change made elsewhere only once a client saves or the room reloads;
-  live safety closes this. When a peer empties the document, Lexical's Yjs
-  binding adds an empty root paragraph to the room, which reading the tree
-  skips, so the room holds a node no file line gives.
+- **Emptied workspace documents.** When a peer empties the document,
+  Lexical's Yjs binding adds an empty root paragraph to the room, which
+  reading the tree skips, so the room holds a node no file line gives.
 - **`@` links in workspace documents.** An `@` note link in a workspace's
   document saves as an editor-document route rather than a `note:` link, until
   the note layer.
@@ -198,7 +196,8 @@ Gaps:
 - **Refused workspace saves out of sight.** A workspace room whose save is
   [refused](architecture.md#workspace-document-state) tells none of its
   clients, and a refused load leaves the client reconnecting, reported again
-  each time. The editor shows neither; live safety shows both.
+  each time, as does a room whose stale save takes a file Django refuses to
+  load. The editor shows neither; live safety shows both.
 - **Partial room saves.** Outside development and tests, the editor's
   configuration only reports a load error, so a workspace room whose state
   doesn't load whole reads, and saves to its file, as what loaded.
@@ -209,14 +208,6 @@ Gaps:
   dragging across a block fails, and switching shifts layout. Paste, `Enter`
   inside a fence or table, IME, find in page, screen readers, Firefox, Safari
   and mobile are unchecked.
-- **Typing lost to a stale save.** When a workspace's file changes while its
-  room is open, as a note operation changes it, the room's next save applies
-  the document's current tree, discarding what was typed since its last save.
-  Live safety closes this. A spike merged changes into open rooms three ways
-  from the state the room last saved; the merge base must come from the row
-  rather than the hub's memory, since a lost save reply would otherwise
-  duplicate text. It left open what an operation on a note that unsaved typing
-  deleted does.
 - **Stale versions refuse agents.** Per-file versions refuse an agent's call
   whenever someone saved the same document since its read; live safety's
   open-room operations reduce that.

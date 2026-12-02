@@ -178,13 +178,14 @@ class WorkspaceRoomTests(TestCase):
         self.assertEqual(Workspace.objects.get(pk=self.workspace.pk).head, changed)
         self.assertEqual(bytes(DocumentState.objects.get(workspace=self.workspace).state), b"first")
 
-    def test_a_save_after_a_commit_whose_reply_was_lost_isnt_stale(self):
-        self.save(tree_of("- one\n"), None)
+    def test_a_save_retried_after_its_reply_was_lost_is_stale(self):
+        version = self.save(tree_of("- one\n"), None).json()["version"]
 
         response = self.save(tree_of("- one\n- two\n"), None)
 
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(self.readme().content, b"- one\n- two\n")
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["version"], version)
+        self.assertEqual(self.readme().content, b"- one\n")
 
     def test_a_load_after_the_file_changed_includes_its_tree_with_the_saved_cache_ids(self):
         saved = tree_of("- one\n- two\n")

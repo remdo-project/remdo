@@ -10,6 +10,7 @@ import base64
 import difflib
 import re
 
+from documents.notices import relay
 from notes.core import Call, Refusal, with_children
 
 from . import models, outline_tree, store, text_format
@@ -967,6 +968,8 @@ class WorkspaceCall(Call):
                     self.expectations.first_use.get(error.path),
                     {self.ref(path): version for path, version in error.occupants.items()},
                 ) from error
+            if README in changes:
+                relay(f"/internal/workspaces/{self.workspace.pk}/changed", {})
         if dry_run:
             self.tree.load_blobs(
                 before for before, content in changes.values() if before and content is not None
