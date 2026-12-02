@@ -1,0 +1,35 @@
+.markdown-source {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  min-width: 0;
+  height: 100%;
+}
+
+.markdown-source-header {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--mantine-spacing-sm);
+  color: var(--mantine-color-dimmed);
+  font-size: var(--mantine-font-size-xs);
+}
+
+.markdown-source-warning {
+  margin: 0;
+  color: var(--mantine-color-yellow-5);
+  font-size: var(--mantine-font-size-xs);
+}
+
+.markdown-source-loading {
+  margin: 0;
+  color: var(--mantine-color-dimmed);
+  font-size: var(--mantine-font-size-xs);
+}
+
+.markdown-source-editor {
+  flex: 1;
+  min-height: 24rem;
+  overflow: hidden;
+  border: 1px solid var(--mantine-color-dark-4);
+  border-radius: var(--mantine-radius-sm);
+}

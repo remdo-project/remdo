@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { IconMarkdown } from '@tabler/icons-react';
+import { ToggleButton } from 'react-aria-components';
+import { ActionTooltip } from '#client/ui/ActionTooltip';
 import Editor from '#client/editor/shell/Editor';
 import { EditorViewProvider, useEditorViewActions, useOpenDocument, useZoomPath } from '#client/editor/view/EditorViewProvider';
 import { APP_TITLE, formatNavigationLabel } from '#client/ui/navigation-label';
@@ -7,6 +10,7 @@ import { DocumentMenu } from '../document/DocumentMenu';
 import DocumentToolbar from '../document/DocumentToolbar';
 import { useDocumentDialogs } from '../document/useDocumentDialogs';
 import { noteMenuTargetHandlers } from '../document/note-menu-target';
+import { readNote } from './notes-api';
 import type { WorkspaceEntry } from './use-workspaces';
 
 /** A workspace's document in the editor, joined to the workspace's room, whose hub saves it to the file. */
@@ -32,11 +36,19 @@ function WorkspaceDocument({ workspace, zoomed, onClose }: { workspace: Workspac
   const [menuTarget, setMenuTarget] = useState<'header' | 'note'>('header');
   const [statusHost, setStatusHost] = useState<HTMLDivElement | null>(null);
   const [editingToolbarHost, setEditingToolbarHost] = useState<HTMLDivElement | null>(null);
+  const [sourceHost, setSourceHost] = useState<HTMLDivElement | null>(null);
+  const [sourceOpen, setSourceOpen] = useState(false);
   const { requestZoomNoteId } = useEditorViewActions();
   const zoomPath = useZoomPath();
   const openDocument = useOpenDocument();
   const { documentDialog, openDelete, openRename, openShare } = useDocumentDialogs(headingRef, onClose);
   const id = workspace.getId();
+  const readReadme = async (signal: AbortSignal) => {
+    const readme = await readNote(`${id}/README.md`, { depth: 0, content: true }, signal);
+    // Text that isn't UTF-8 has no spelling to keep.
+    return readme.contentEncoding === 'base64' ? '' : readme.content ?? '';
+  };
+  const sourceShown = sourceOpen && !zoomed;
   const name = workspace.getText();
   const label = formatNavigationLabel(name);
   const titleItem = zoomPath.at(-1) ?? null;
@@ -79,20 +91,29 @@ function WorkspaceDocument({ workspace, zoomed, onClose }: { workspace: Workspac
             </h1>
           </div>
           <div className="location-header-toolbar" ref={setEditingToolbarHost} />
+          <ActionTooltip label="Markdown source">
+            <ToggleButton aria-label="Markdown source" className="workspace-source-toggle" isSelected={sourceOpen} onChange={setSourceOpen}>
+              <IconMarkdown aria-hidden="true" size={18} />
+            </ToggleButton>
+          </ActionTooltip>
         </div>
       )}
-      <div
-        className="document-editor-pane"
-        {...noteMenuTargetHandlers(() => { setMenuTarget('note'); })}
-      >
-        <Editor
-          key={id}
-          docId={id}
-          room={workspaceRoom(id)}
-          onSelectHome={onClose}
-          statusPortalRoot={statusHost}
-          editingToolbarPortalRoot={editingToolbarHost}
-        />
+      <div className={sourceShown ? 'workspace-document-split' : undefined}>
+        <div
+          className="document-editor-pane"
+          {...noteMenuTargetHandlers(() => { setMenuTarget('note'); })}
+        >
+          <Editor
+            key={id}
+            docId={id}
+            room={workspaceRoom(id)}
+            onSelectHome={onClose}
+            statusPortalRoot={statusHost}
+            editingToolbarPortalRoot={editingToolbarHost}
+            markdownSource={sourceShown ? { loadSource: readReadme, portalRoot: sourceHost } : null}
+          />
+        </div>
+        {sourceShown && <div className="workspace-document-source" ref={setSourceHost} />}
       </div>
       {documentDialog}
     </div>

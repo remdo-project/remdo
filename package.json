@@ -90,6 +90,10 @@
     "api:check": "pnpm run api:generate --check"
   },
   "dependencies": {
+    "@codemirror/commands": "catalog:",
+    "@codemirror/language": "catalog:",
+    "@codemirror/state": "catalog:",
+    "@codemirror/view": "catalog:",
     "@hocuspocus/extension-database": "catalog:",
     "@hocuspocus/provider": "catalog:",
     "@hocuspocus/server": "catalog:",
@@ -101,6 +105,8 @@
     "@lexical/react": "catalog:",
     "@lexical/rich-text": "catalog:",
     "@lexical/yjs": "catalog:",
+    "@lezer/highlight": "catalog:",
+    "@lezer/markdown": "catalog:",
     "@mantine/core": "catalog:",
     "@mantine/hooks": "catalog:",
     "@sentry/browser": "catalog:",

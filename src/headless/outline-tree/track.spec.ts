@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Body, Document, OutlineNote, TreeNote } from './tree';
-import { trackCacheIds } from './track';
+import { droppedIds, trackCacheIds } from './track';
 
 function note(text: string, cacheId: string | null = null, children: TreeNote[] = []): OutlineNote {
   return {
@@ -118,5 +118,16 @@ describe('trackCacheIds', () => {
     const next = doc(note('first, edited'), ...Array.from({ length: count - 2 }, (_, i) => note(text(i + 1))), note('last, edited'));
 
     expect(cacheIds(trackCacheIds(before, next)).slice(1, -1)).toEqual(Array.from({ length: count - 2 }, (_, i) => `c${i + 1}`));
+  });
+});
+
+describe('droppedIds', () => {
+  it('names written IDs the edit removes', () => {
+    const written = (text: string, id: string) => ({ ...note(text), id });
+    expect(droppedIds(doc(written('A', 'k3x9'), written('B', 'p0q1')), doc(written('B', 'p0q1')))).toEqual(['k3x9']);
+  });
+
+  it('names the document\'s own written ID when the edit removes it', () => {
+    expect(droppedIds({ id: 'd0c1', children: [] }, doc())).toEqual(['d0c1']);
   });
 });

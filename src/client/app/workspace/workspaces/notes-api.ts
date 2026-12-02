@@ -13,7 +13,7 @@ function dataOrRefusal<T>(result: { data?: T; error?: unknown; response: Respons
 
 export async function readNote(
   ref: string,
-  query: { depth?: number },
+  query: { depth?: number; content?: boolean },
   signal?: AbortSignal,
 ): Promise<NoteRead> {
   return dataOrRefusal(await api.GET('/api/notes/{ref}', { params: { path: { ref }, query }, signal }));

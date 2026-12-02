@@ -1,7 +1,9 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from '#e2e/fixtures';
+import { expect, setExpectedConsoleIssues, test } from '#e2e/fixtures';
 import type { components } from '#platform/http/api-schema';
 import { ensureReady } from '../editor/_support/bridge';
+import { setCaretAtText } from '../editor/_support/locators';
+import { openNoteMenu } from '../editor/_support/menu';
 
 async function accountWorkspaces(page: Page): Promise<Array<{ ref: string }>> {
   return ((await (await page.request.get('/api/notes/me')).json()) as { children: Array<{ ref: string }> }).children;
@@ -10,6 +12,15 @@ async function accountWorkspaces(page: Page): Promise<Array<{ ref: string }>> {
 async function readme(page: Page, workspace: string): Promise<string> {
   const read = await (await page.request.get(`/api/notes/${encodeURIComponent(`${workspace}/README.md`)}?content=true`)).json() as { content?: string };
   return read.content ?? '';
+}
+
+async function openWorkspace(page: Page, name: string) {
+  await page.goto('/');
+  await page.getByRole('group', { name: 'Current Server', exact: true }).getByRole('button', { name, exact: true }).click();
+  const outline = page.getByRole('textbox', { name: 'Outline' });
+  await expect(outline).toHaveAttribute('contenteditable', 'true');
+  await ensureReady(page);
+  return outline;
 }
 
 async function call(
@@ -89,4 +100,142 @@ test('a workspace document opens as an editable outline of its Markdown', async 
   await expect(note('Belém')).toHaveAttribute('data-number', '2');
   await expect(note('Book flights')).toHaveAttribute('data-note-checked', 'true');
   await expect(note('Book flights')).toHaveAttribute('aria-checked', 'true');
+});
+
+test('the Markdown source pane follows the outline and edits it', async ({ page }) => {
+  await call(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'Source', content: '- Flights\n' }]);
+  const workspace = (await accountWorkspaces(page))[0]!.ref;
+  const outline = await openWorkspace(page, 'Source');
+
+  await page.getByRole('button', { name: 'Markdown source', exact: true }).click();
+  const source = page.getByRole('textbox', { name: 'Markdown' });
+  await expect(source).toHaveText('- Flights');
+
+  await outline.locator('li.list-item').filter({ hasText: 'Flights' }).click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' to Lisbon');
+  await expect(source).toHaveText('- Flights to Lisbon');
+
+  await source.click();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.insertText('\n- [ ] Hotel');
+  await expect(outline.locator('li.list-item').filter({ hasText: 'Hotel' })).toHaveAttribute('aria-checked', 'false');
+  // The hub saves up to five seconds after an edit, then Django commits the file.
+  await expect.poll(() => readme(page, workspace), { timeout: 15_000 }).toBe('- Flights to Lisbon\n- [ ] Hotel\n');
+});
+
+test('the Markdown source pane keeps written IDs and applies typing when closed', async ({ page }) => {
+  await call(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'IDs', content: '- Flights\n- Hotel\n' }]);
+  const workspace = (await accountWorkspaces(page))[0]!.ref;
+  const outline = await openWorkspace(page, 'IDs');
+  const toggle = page.getByRole('button', { name: 'Markdown source', exact: true });
+  await toggle.click();
+  const source = page.getByRole('textbox', { name: 'Markdown' });
+  await expect(source).toContainText('- Hotel');
+
+  await source.click();
+  await page.keyboard.press('ControlOrMeta+Home');
+  await page.keyboard.press('End');
+  await page.keyboard.insertText('\n    - id:: k3x9');
+  await expect.poll(() => readme(page, workspace), { timeout: 15_000 }).toBe('- Flights\n    - id:: k3x9\n- Hotel\n');
+
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.insertText('- Flights\n- Hotel');
+  await expect(page.getByRole('alert')).toContainText('k3x9');
+
+  await page.keyboard.press('ControlOrMeta+Z');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.insertText('\n- Car');
+  await toggle.click();
+  await expect(outline.locator('li.list-item').filter({ hasText: 'Car' })).toHaveCount(1);
+});
+
+test('the Markdown source pane edits a document with bodies', async ({ page }) => {
+  await call(page, [{
+    op: 'insert', parent: 'me', kind: 'workspace', text: 'Bodies',
+    content: '# Trip\n\nFour **days**, see [map](https://example.com).\n\n1. Alfama\n2. Belém\n- [x] Book flights\n',
+  }]);
+  const outline = await openWorkspace(page, 'Bodies');
+
+  await page.getByRole('button', { name: 'Markdown source', exact: true }).click();
+  const source = page.getByRole('textbox', { name: 'Markdown' });
+  await expect(source).toContainText('Four **days**');
+  await expect(source).toHaveAttribute('contenteditable', 'true');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+
+  await source.click();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.insertText('\n- Taxi');
+  const note = (text: string) => outline.locator('li.list-item:not(.list-nested-item)').filter({ hasText: text });
+  await expect(note('Taxi')).toHaveCount(1);
+  await expect(note('Four days')).toHaveAttribute('data-marker', 'block');
+});
+
+test('the Markdown source pane keeps a collaborator\'s structural change', async ({ page }) => {
+  await call(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'Shared', content: '- One\n- Two\n- Three\n' }]);
+  const outline = await openWorkspace(page, 'Shared');
+  await page.getByRole('button', { name: 'Markdown source', exact: true }).click();
+  const source = page.getByRole('textbox', { name: 'Markdown' });
+  const sourceLines = () => page.locator('.markdown-source .cm-line').allTextContents();
+  await expect.poll(sourceLines).toEqual(['- One', '- Two', '- Three', '']);
+  const collaborator = await page.context().newPage();
+  const collaboratorOutline = await openWorkspace(collaborator, 'Shared');
+
+  // The source's apply waits until the collaborator's change has reached this tab.
+  let release!: () => void;
+  const released = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/api/text-format/read', async (route) => {
+    await released;
+    await route.continue();
+  });
+  await source.click();
+  await page.keyboard.press('ControlOrMeta+Home');
+  await page.keyboard.press('End');
+  await page.keyboard.insertText(' edited');
+  await collaboratorOutline.locator('li.list-item').filter({ hasText: 'Three' }).click();
+  await collaborator.keyboard.press('Tab');
+  const nestedThree = outline.locator('li.list-nested-item li.list-item').filter({ hasText: 'Three' });
+  await expect(nestedThree).toHaveCount(1);
+  release();
+
+  await expect(outline.locator('li.list-item').filter({ hasText: 'One edited' })).toHaveCount(1);
+  await expect(nestedThree).toHaveCount(1);
+  await expect(source).toBeFocused();
+  await expect.poll(sourceLines).toEqual(['- One edited', '- Two', '    - Three', '']);
+});
+
+test('the Markdown source pane keeps a note it edits folded', async ({ page }) => {
+  await call(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'Folds', content: '- Trip\n    - Day one\n- Flights\n' }]);
+  const outline = await openWorkspace(page, 'Folds');
+  await setCaretAtText(page, 'Trip', 0);
+  const menu = await openNoteMenu(page, 'Trip', { anchor: 'caret', openMethod: 'shortcut' });
+  await menu.pressShortcut('f');
+  await menu.expectClosed();
+  const trip = outline.locator('li.list-item:not(.list-nested-item)').filter({ hasText: 'Trip' }).first();
+  await expect(trip).toHaveAttribute('data-folded', 'true');
+
+  await page.getByRole('button', { name: 'Markdown source', exact: true }).click();
+  const source = page.getByRole('textbox', { name: 'Markdown' });
+  await expect(source).toContainText('- Flights');
+  await source.click();
+  await page.keyboard.press('ControlOrMeta+Home');
+  await page.keyboard.press('End');
+  await page.keyboard.insertText(' to Lisbon');
+  await expect(trip).toContainText('Trip to Lisbon');
+  await expect(trip).toHaveAttribute('data-folded', 'true');
+});
+
+test('the Markdown source pane retries loading the file at the next outline edit', async ({ page }) => {
+  await call(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'Retry', content: '- Flights\n' }]);
+  const outline = await openWorkspace(page, 'Retry');
+  await page.route(/README\.md/, (route) => route.abort(), { times: 1 });
+  setExpectedConsoleIssues(page, ['net::ERR_FAILED'], { mode: 'contains' });
+  await page.getByRole('button', { name: 'Markdown source', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Markdown source' }).getByRole('status')).toContainText('Could not load');
+
+  await outline.locator('li.list-item').filter({ hasText: 'Flights' }).click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' to Lisbon');
+  await expect(page.getByRole('textbox', { name: 'Markdown' })).toHaveText('- Flights to Lisbon');
 });
