@@ -763,6 +763,20 @@ it('keeps a refused save shown to a client reconnecting to its reloaded room unt
   await expect.poll(() => session.snapshot().saveRefusal).toBeNull();
 });
 
+it('shows a refused take of a changed file until a take holds the file again', async () => {
+  const { session, provider } = workspaceClient();
+  await expect.poll(() => provider.synced).toBe(true);
+  workspaceLoads = [{ status: 422, body: { code: 'UNREADABLE' } }];
+
+  expect((await noticeWorkspace('ws')).status).toBe(202);
+  await expect.poll(() => session.snapshot().saveRefusal).toBe('UNREADABLE');
+
+  workspaceLoads = [{ status: 200, body: { version: 'v3', state: stateWith('fixed') } }];
+  expect((await noticeWorkspace('ws')).status).toBe(202);
+  await expect.poll(() => session.snapshot().saveRefusal).toBeNull();
+  expect(provider.document.getText('file').toString()).toBe('fixed');
+});
+
 it('stops a client reconnecting to a workspace room whose file Django refuses to load', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout'] });
   workspaceLoads = Array.from({ length: 10 }, () => ({ status: 422, body: { code: 'UNREADABLE' } }));

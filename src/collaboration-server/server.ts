@@ -89,9 +89,8 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
   const workspaceVersions = new WeakMap<Document, string | null>();
   const queuedTakes = new Map<Document, Promise<void>>();
   const warnedClientIds = new WeakSet<Document>();
-  // A room's last save outcome, a refusal code or null, once it has one: a client reconnecting to a
-  // room reloaded since keeps what it last heard until the room saves.
-  const saveRefusals = new WeakMap<Document, string | null>();
+  // By room name, so a client joining a room reloaded since its save was refused still learns it.
+  const saveRefusals = new Map<string, string>();
   let revision = 0;
   let stopping = false;
   let server: Server;
@@ -213,6 +212,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
 
   function retire(document: Document) {
     deleted.add(document);
+    saveRefusals.delete(document.name);
     dirty.delete(document);
     forgetRetry(document);
     server.hocuspocus.closeConnections(document.name);
@@ -256,8 +256,9 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
   }
 
   function showSaveRefusal(document: Document, code: string | null) {
-    if (saveRefusals.has(document) && saveRefusals.get(document) === code) return;
-    saveRefusals.set(document, code);
+    if (workspaceOf(document.name) === null || (saveRefusals.get(document.name) ?? null) === code) return;
+    if (code === null) saveRefusals.delete(document.name);
+    else saveRefusals.set(document.name, code);
     document.broadcastStateless(encodePersistenceMessage({ type: 'save-refused', code }));
   }
 
@@ -300,7 +301,11 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
     try {
       // A room still loading may have read the file before the change.
       document = server.hocuspocus.documents.get(room) ?? await server.hocuspocus.loadingDocuments.get(room);
-      if (document && !deleted.has(document)) await requestTake(document);
+      if (document && !deleted.has(document)) {
+        await requestTake(document);
+        // A room holding nothing unsaved reads as its file once it takes it.
+        if (!dirty.has(document)) showSaveRefusal(document, null);
+      }
     } catch (error) {
       if (document && error instanceof DocumentDeleted) retire(document);
       else if (document && error instanceof FileRefused) showSaveRefusal(document, error.code);
@@ -432,8 +437,8 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
     },
     // A client that missed the save changing it, such as one reconnecting, still learns the state.
     async connected({ connection }) {
-      if (saveRefusals.has(connection.document)) {
-        const code = saveRefusals.get(connection.document)!;
+      if (workspaceOf(connection.document.name) !== null) {
+        const code = saveRefusals.get(connection.document.name) ?? null;
         connection.sendStateless(encodePersistenceMessage({ type: 'save-refused', code }));
       }
     },

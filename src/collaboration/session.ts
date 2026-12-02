@@ -138,6 +138,8 @@ export class CollabSession {
         hasLocalChanges: false,
         synced: false,
         localCacheHydrated: false,
+        saveRefusal: null,
+        denial: null,
         connectionStatus: 'error',
       };
       this.notify();
