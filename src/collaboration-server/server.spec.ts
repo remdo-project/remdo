@@ -851,6 +851,24 @@ async function notifyDocumentListChanged(userIds: string[], headers = { [INTERNA
   return response.status;
 }
 
+it('warns once when a room\'s state holds more than 5000 client IDs', async () => {
+  const provider = connect('workspace:ws');
+  await expect.poll(() => provider.synced).toBe(true);
+  const clients = Array.from({ length: 5001 }, (_, index) => {
+    const doc = new Y.Doc();
+    doc.clientID = index + 1;
+    doc.getText('text').insert(0, 'x');
+    return Y.encodeStateAsUpdate(doc);
+  });
+  Y.applyUpdate(provider.document, Y.mergeUpdates(clients));
+  expect(await persist(provider)).toBe('persisted');
+  provider.document.getText('text').insert(0, 'more');
+  expect(await persist(provider)).toBe('persisted');
+
+  expect(vi.mocked(console.warn).mock.calls).toEqual([['collaboration.many-client-ids', 'workspace:ws', 5001]]);
+  vi.mocked(console.warn).mockClear();
+});
+
 it('relays a document-list notice only to the notified account\'s signed-in sockets', async () => {
   const alice = await openDocumentListSocket({ Cookie: 'user=alice', Origin: 'http://remdo.test' });
   const bob = await openDocumentListSocket({ Cookie: 'user=bob', Origin: 'http://remdo.test' });

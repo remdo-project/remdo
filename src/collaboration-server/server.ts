@@ -31,6 +31,10 @@ interface WorkspaceContent { version: string | null; state?: string | null; tree
 // A file taken into a room is already in its row, so taking it schedules no save.
 const TAKEN = { source: 'local', skipStoreHooks: true } as const;
 
+// Every Yjs client ID stays in the state each load and save carries; 5000 cost about 115 KB and
+// 13 ms per save, well before either slows a room.
+const MANY_CLIENT_IDS = 5000;
+
 interface ServerOptions {
   port: number;
   apiOrigin: string;
@@ -77,6 +81,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
   // A loaded workspace room's file version, which its Yjs state holds.
   const workspaceVersions = new WeakMap<Document, string | null>();
   const queuedTakes = new Map<Document, Promise<void>>();
+  const warnedClientIds = new WeakSet<Document>();
   let revision = 0;
   let stopping = false;
   let server: Server;
@@ -205,6 +210,10 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
 
   async function writeState(document: Document) {
     if (deleted.has(document)) throw new DocumentDeleted();
+    if (document.store.clients.size > MANY_CLIENT_IDS && !warnedClientIds.has(document)) {
+      warnedClientIds.add(document);
+      console.warn('collaboration.many-client-ids', document.name, document.store.clients.size);
+    }
     const savedRevision = dirty.get(document);
     try {
       const response = workspaceOf(document.name) === null
