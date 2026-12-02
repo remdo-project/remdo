@@ -223,7 +223,8 @@ export class CollabSession {
             to: nextStatus,
           });
         }
-        recomputeState({ connectionStatus: nextStatus });
+        const reconnecting = nextStatus === 'connecting' || nextStatus === 'connected';
+        recomputeState({ connectionStatus: nextStatus, ...(reconnecting && { denial: null }) });
       };
 
       const handleConnectionError = (payload: unknown) => {

@@ -83,4 +83,19 @@ describe('collaboration session hydration', () => {
       localPersistenceStatus: 'error', connectionStatus: 'connected', hydrated: true, synced: true,
     });
   });
+
+  it('forgets a denial once the provider connects again', () => {
+    const { mock, session } = createSession();
+    mock.status = 'error';
+    mock.emit('connection-error', { reason: 'refused', denial: 'load-refused' });
+    expect(session.snapshot()).toMatchObject({ connectionStatus: 'error', denial: 'load-refused' });
+
+    mock.status = 'offline';
+    mock.emit('connection-status', 'offline');
+    expect(session.snapshot()).toMatchObject({ connectionStatus: 'disconnected', denial: 'load-refused' });
+
+    mock.status = 'connected';
+    mock.emit('connection-status', 'connected');
+    expect(session.snapshot()).toMatchObject({ connectionStatus: 'connected', denial: null });
+  });
 });

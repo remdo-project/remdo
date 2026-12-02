@@ -117,7 +117,7 @@ describe('collaboration indicator refusals', () => {
 
   it('says a document whose file can\'t load can\'t open', () => {
     expect(buildCollaborationIndicator({ ...snapshot, connectionStatus: 'error', saveRefusal: null, denial: 'load-refused' }).text)
-      .toBe('Can\'t open · its file can\'t be read');
+      .toBe('Can\'t open · its file can\'t be loaded');
   });
 
   it('says nothing of a refusal once a save succeeds', () => {

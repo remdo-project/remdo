@@ -84,7 +84,7 @@ export default function Editor({
 }
 
 const UNAVAILABLE: Record<DocumentUnavailable, { title: string; lines: string[] }> = {
-  'load-refused': { title: 'Can\'t open this document', lines: ['Its file can\'t be read as text.'] },
+  'load-refused': { title: 'Can\'t open this document', lines: ['RemDo can\'t load its file.'] },
   offline: {
     title: 'Connection unavailable',
     lines: ['This document isn\'t available offline yet.', 'It will load once the RemDo server can be reached.'],

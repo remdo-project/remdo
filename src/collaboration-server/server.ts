@@ -89,7 +89,9 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
   const workspaceVersions = new WeakMap<Document, string | null>();
   const queuedTakes = new Map<Document, Promise<void>>();
   const warnedClientIds = new WeakSet<Document>();
-  const saveRefusals = new WeakMap<Document, string>();
+  // A room's last save outcome, a refusal code or null, once it has one: a client reconnecting to a
+  // room reloaded since keeps what it last heard until the room saves.
+  const saveRefusals = new WeakMap<Document, string | null>();
   let revision = 0;
   let stopping = false;
   let server: Server;
@@ -254,9 +256,8 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
   }
 
   function showSaveRefusal(document: Document, code: string | null) {
-    if ((saveRefusals.get(document) ?? null) === code) return;
-    if (code === null) saveRefusals.delete(document);
-    else saveRefusals.set(document, code);
+    if (saveRefusals.has(document) && saveRefusals.get(document) === code) return;
+    saveRefusals.set(document, code);
     document.broadcastStateless(encodePersistenceMessage({ type: 'save-refused', code }));
   }
 
@@ -431,8 +432,8 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
     },
     // A client that missed the save changing it, such as one reconnecting, still learns the state.
     async connected({ connection }) {
-      if (workspaceOf(connection.document.name) !== null) {
-        const code = saveRefusals.get(connection.document) ?? null;
+      if (saveRefusals.has(connection.document)) {
+        const code = saveRefusals.get(connection.document)!;
         connection.sendStateless(encodePersistenceMessage({ type: 'save-refused', code }));
       }
     },

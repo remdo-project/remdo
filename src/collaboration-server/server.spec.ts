@@ -746,6 +746,23 @@ it('tells a workspace room\'s clients why its save was refused until a save succ
   await expect.poll(() => [typist.session.snapshot().saveRefusal, joining.session.snapshot().saveRefusal]).toEqual([null, null]);
 });
 
+it('keeps a refused save shown to a client reconnecting to its reloaded room until the room saves', async () => {
+  const { session, provider, doc } = workspaceClient();
+  await expect.poll(() => provider.synced).toBe(true);
+  workspaceReplies = Array.from({ length: 10 }, () => ({ status: 422, body: { code: 'TOO_LARGE' } }));
+  doc.getText('text').insert(0, 'typed');
+  expect(await persist(provider)).toBe('failed');
+  provider.disconnect();
+  await expect.poll(() => runtime.server.hocuspocus.documents.size).toBe(0);
+
+  void provider.connect();
+  await expect.poll(() => provider.synced).toBe(true);
+  expect(session.snapshot().saveRefusal).toBe('TOO_LARGE');
+  workspaceReplies = [];
+  expect(await persist(provider)).toBe('persisted');
+  await expect.poll(() => session.snapshot().saveRefusal).toBeNull();
+});
+
 it('stops a client reconnecting to a workspace room whose file Django refuses to load', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout'] });
   workspaceLoads = Array.from({ length: 10 }, () => ({ status: 422, body: { code: 'UNREADABLE' } }));
