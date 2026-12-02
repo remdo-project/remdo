@@ -323,6 +323,14 @@ class OpenHeadTests(TestCase):
                 self.assertFalse(history[1].open)
                 self.assertEqual(store.files_at(self.workspace, opened), {"a.md": b"open\n"})
 
+    def test_an_author_renamed_between_saves_keeps_their_head_open(self):
+        self.save(b"1\n")
+        self.owner.first_name = "Renamed"
+        head = self.save(b"2\n", after=timedelta(seconds=10))
+
+        [revision] = store.history(self.workspace)
+        self.assertEqual((revision.id, revision.author), (head, store.ident(self.owner)))
+
     def test_a_head_open_ten_minutes_seals_even_while_saves_continue(self):
         self.save(b"0\n")
         for minute in range(1, 11):

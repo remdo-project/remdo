@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 
 from django.db import transaction
+from django.db.models import OuterRef, Subquery
 from django.utils import timezone
 from dulwich.index import commit_tree
 from dulwich.object_store import MemoryObjectStore
@@ -140,10 +141,16 @@ def version(workspace, path):
 
 def read(workspace, path):
     path = normalize_path(path)
-    blob = version(workspace, path)
-    if blob is None:
+    # One query, so a continuing commit can't drop the content between reading its ID and it.
+    content = GitObject.objects.filter(workspace=workspace, oid=OuterRef("blob")).values("data")
+    row = (
+        WorkspaceFile.objects.filter(workspace=workspace, path=path)
+        .values_list("blob", Subquery(content))
+        .first()
+    )
+    if row is None:
         return File(path, None, None)
-    return File(path, contents(workspace, [blob])[blob], blob)
+    return File(path, bytes(row[1]), row[0])
 
 
 def contents(workspace, hashes):
@@ -309,13 +316,17 @@ def ident(user):
     """A user's Git identity: their name, and an address that names the account but discloses no
     email, since history can leave RemDo through clones and pushes."""
     name = user.get_full_name().translate(IDENT_FORBIDDEN).strip() or "RemDo user"
-    return f"{name} <{user.pk}@users.remdo.invalid>".encode()
+    return f"{name} {_address(user)}".encode()
+
+
+def _address(user):
+    return f"<{user.pk}@users.remdo.invalid>"
 
 
 def _takes_more(head, author, now):
     """Whether an open head takes a continuing commit's changes instead of being sealed."""
     return (
-        head.author == ident(author)
+        head.author.endswith(f" {_address(author)}".encode())
         and head.commit_time > (now - CONTINUE_WITHIN).timestamp()
         and head.author_time > (now - OPEN_AT_MOST).timestamp()
     )
