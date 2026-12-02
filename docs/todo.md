@@ -133,7 +133,7 @@ Steps, in order, one pull request in review at a time:
    and notes, and [search](specs/outliner/search.md#future) across the account's workspaces.
 4. **Sharing.** [Workspace members](specs/access/access-control.md#future), shared on Home as editor documents are.
 5. **Live safety.**
-   [Note operations on open rooms and stale clients](architecture.md#workspace-document-state).
+   [Note operations on open rooms and cached copies](architecture.md#workspace-document-state).
 6. **Migration.** A data migration runs the exporter on every editor document
    and makes a workspace with the same ID, the exported text as `README.md`,
    one import revision, and the document's owner and grants as members. It
@@ -190,9 +190,8 @@ Gaps:
 - **Link targets without a scheme.** A bare target such as `notes.md` opens as
   `https://notes.md`, and a relative target resolves against the app's address
   rather than its document's file, until the note layer.
-- **Workspace document view.** A workspace's document keeps no local cache, so
-  edits made offline are lost on reload until live safety handles a cache from
-  an older room, and it has no search box or keyboard reference yet.
+- **Workspace document view.** A workspace's document has no search box or
+  keyboard reference yet.
 - **Partial room saves.** Outside development and tests, the editor's
   configuration only reports a load error, so a workspace room whose state
   doesn't load whole reads, and saves to its file, as what loaded.

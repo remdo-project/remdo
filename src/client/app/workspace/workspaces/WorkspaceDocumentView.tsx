@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useUserDataRuntime } from '#client/app/user-data/user-data';
 import Editor from '#client/editor/shell/Editor';
 import { EditorViewProvider, useEditorViewActions, useOpenDocument, useZoomPath } from '#client/editor/view/EditorViewProvider';
 import { APP_TITLE, formatNavigationLabel } from '#client/ui/navigation-label';
@@ -33,6 +34,7 @@ function WorkspaceDocument({ workspace, zoomed, onClose }: { workspace: Workspac
   const [statusHost, setStatusHost] = useState<HTMLDivElement | null>(null);
   const [editingToolbarHost, setEditingToolbarHost] = useState<HTMLDivElement | null>(null);
   const { requestZoomNoteId } = useEditorViewActions();
+  const { userId } = useUserDataRuntime();
   const zoomPath = useZoomPath();
   const openDocument = useOpenDocument();
   const { documentDialog, openDelete, openRename, openShare } = useDocumentDialogs(headingRef, onClose);
@@ -89,6 +91,7 @@ function WorkspaceDocument({ workspace, zoomed, onClose }: { workspace: Workspac
           key={id}
           docId={id}
           room={workspaceRoom(id)}
+          accountId={userId}
           onSelectHome={onClose}
           statusPortalRoot={statusHost}
           editingToolbarPortalRoot={editingToolbarHost}

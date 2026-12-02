@@ -90,3 +90,36 @@ test('a workspace document opens as an editable outline of its Markdown', async 
   await expect(note('Book flights')).toHaveAttribute('data-note-checked', 'true');
   await expect(note('Book flights')).toHaveAttribute('aria-checked', 'true');
 });
+
+test('a workspace document keeps what was typed while its room was unreachable and saves it once reachable', async ({ page }) => {
+  const created = await call(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'Offline', content: '- a\n' }]);
+  const workspace = String(created.results[0]!.ref);
+  let reachable = true;
+  const sockets: Array<{ close: () => Promise<void> }> = [];
+  await page.routeWebSocket('**/collaboration', (socket) => {
+    if (!reachable) {
+      void socket.close({ code: 1006, reason: 'unreachable' });
+      return;
+    }
+    socket.connectToServer();
+    sockets.push(socket);
+  });
+  await page.goto('/');
+  const currentServer = page.getByRole('group', { name: 'Current Server', exact: true });
+  const outline = page.getByRole('textbox', { name: 'Outline' });
+  await currentServer.getByRole('button', { name: 'Offline', exact: true }).click();
+  await expect(outline.locator('li.list-item').filter({ hasText: 'a' })).toHaveCount(1);
+  await ensureReady(page);
+
+  reachable = false;
+  for (const socket of sockets.splice(0)) await socket.close();
+  await outline.locator('li.list-item').filter({ hasText: 'a' }).click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' typed offline');
+  await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('button', { name: 'Home' }).click();
+  await currentServer.getByRole('button', { name: 'Offline', exact: true }).click();
+  await expect(outline.locator('li.list-item').filter({ hasText: 'a typed offline' })).toHaveCount(1);
+
+  reachable = true;
+  await expect.poll(() => readme(page, workspace), { timeout: 30_000 }).toBe('- a typed offline\n');
+});
