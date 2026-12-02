@@ -5,6 +5,7 @@ import { createLocalPersistence } from './local-persistence';
 import type { LocalPersistence } from './local-persistence';
 import { AuthorizationError, COLLABORATION_AUTHORIZATION_REJECTED } from '#platform/net/authorization-error';
 import { CollaborationUnavailableError, DocumentAccessDeniedError } from '#platform/net/collaboration-errors';
+import { decodeSaveRefusal, LOAD_REFUSED } from '#platform/net/room-refusal';
 import * as Y from 'yjs';
 
 export type CollaborationProviderInstance = Provider & { destroy: () => void };
@@ -28,11 +29,15 @@ export interface MinimalProviderEvents {
 
 export type LocalPersistenceStatus = 'disabled' | 'loading' | 'enabled' | 'error';
 
+/** Why a workspace room's file holds none of its edits: `load` when it can't open, else the save's refusal code. */
+export type RoomRefusal = string;
+
 export interface CollaborationSessionProvider extends CollaborationProviderInstance {
   synced?: boolean;
   hasLocalChanges?: boolean;
   status: CollaborationProviderConnectionStatus;
   localPersistenceStatus?: LocalPersistenceStatus;
+  refusal?: RoomRefusal | null;
 }
 
 export type CollaborationProviderEventsView = CollaborationSessionProvider & MinimalProviderEvents;
@@ -212,6 +217,7 @@ export function createProviderFactory({ visibleOrigin, accountId, WebSocketPolyf
     const network = new LexicalNetworkProvider({ name: id, document: doc, websocketProvider: websocket });
     let status: CollaborationProviderConnectionStatus = 'offline';
     let localPersistenceStatus: LocalPersistenceStatus = accountId ? 'loading' : 'disabled';
+    let refusal: RoomRefusal | null = null;
     let destroyed = false;
     const isDestroyed = () => destroyed;
     let active = false;
@@ -276,6 +282,7 @@ export function createProviderFactory({ visibleOrigin, accountId, WebSocketPolyf
     Object.defineProperties(provider, {
       status: { get: () => status },
       localPersistenceStatus: { get: () => localPersistenceStatus },
+      refusal: { get: () => refusal },
       hasLocalChanges: { get: () => network.hasUnsyncedChanges },
     });
     network.on('synced', ({ state }: { state: boolean }) => network.notify('sync', state));
@@ -285,6 +292,12 @@ export function createProviderFactory({ visibleOrigin, accountId, WebSocketPolyf
       network.notify('connection-status', status);
     });
     network.on('close', (event: unknown) => network.notify('connection-close', event));
+    network.on('stateless', ({ payload }: { payload: string }) => {
+      const code = decodeSaveRefusal(payload);
+      if (code === undefined) return;
+      refusal = code;
+      network.notify('refusal', refusal);
+    });
     network.on('authenticationFailed', ({ reason }: { reason: string }) => {
       if (reason === 'collaboration.service-unavailable') {
         // Keep the native reconnect policy active for temporary Django outages.
@@ -293,6 +306,12 @@ export function createProviderFactory({ visibleOrigin, accountId, WebSocketPolyf
       }
       websocket.disconnect();
       status = 'error';
+      if (reason === LOAD_REFUSED) {
+        refusal = 'load';
+        network.notify('refusal', refusal);
+        network.notify('connection-error', { reason: 'The document\'s file can\'t be opened.' });
+        return;
+      }
       const denial = reason === COLLABORATION_AUTHORIZATION_REJECTED ? 'authorization' : 'access';
       network.notify('connection-error', {
         reason: denial === 'authorization'

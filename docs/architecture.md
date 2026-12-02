@@ -316,7 +316,10 @@ unchanged.
   malformed, or a load or save of a file that isn't UTF-8 text, writes nothing
   and is [reported](specs/runtime/configuration.md#error-reporting). The room
   tries again only after its next edit, and may unload with the edits left to
-  its clients. **Deterministic.**
+  its clients. Until a save succeeds, its clients, including ones joining
+  later, show that the file holds none of their edits since, and why; a client
+  whose load is refused shows that the document can't open, and stops
+  reconnecting. **Deterministic.**
 
 One active instance owns collaboration writes. Its SQLite database when
 selected uses its persistent storage root; its

@@ -193,11 +193,6 @@ Gaps:
 - **Workspace document view.** A workspace's document keeps no local cache, so
   edits made offline are lost on reload until live safety handles a cache from
   an older room, and it has no search box or keyboard reference yet.
-- **Refused workspace saves out of sight.** A workspace room whose save is
-  [refused](architecture.md#workspace-document-state) tells none of its
-  clients, and a refused load leaves the client reconnecting, reported again
-  each time, as does a room whose stale save takes a file Django refuses to
-  load. The editor shows neither; live safety shows both.
 - **Partial room saves.** Outside development and tests, the editor's
   configuration only reports a load error, so a workspace room whose state
   doesn't load whole reads, and saves to its file, as what loaded.

@@ -707,6 +707,70 @@ it('tries a refused workspace save again only after another edit', async () => {
   expect(await persist(provider)).toBe('persisted');
 });
 
+function workspaceClient() {
+  class OperatorSocket extends WebSocket {
+    constructor(url: string) { super(url, { headers: { [INTERNAL_SECRET_HEADER]: secret } }); }
+  }
+  const session = new CollabSession({
+    enabled: true,
+    docId: 'workspace:ws',
+    providerFactory: createProviderFactory({
+      visibleOrigin: origin,
+      WebSocketPolyfill: OperatorSocket as unknown as typeof globalThis.WebSocket,
+    }),
+  });
+  const docs = new Map<string, Y.Doc>();
+  session.attach(docs);
+  const provider = session.getProvider() as unknown as HocuspocusProvider & { connect: () => Promise<void> };
+  runtimeCleanup.push(() => { session.destroy(); docs.get('workspace:ws')!.destroy(); });
+  void provider.connect();
+  return { session, provider, doc: docs.get('workspace:ws')! };
+}
+
+it('tells a workspace room\'s clients why its save was refused until a save succeeds', async () => {
+  const typist = workspaceClient();
+  await expect.poll(() => typist.provider.synced).toBe(true);
+  expect(typist.session.snapshot().refusal).toBeNull();
+  workspaceReplies = Array.from({ length: 10 }, () => ({ status: 422, body: { code: 'TOO_LARGE' } }));
+  typist.doc.getText('text').insert(0, 'typed');
+  expect(await persist(typist.provider)).toBe('failed');
+  expect(typist.session.snapshot().refusal).toBe('TOO_LARGE');
+
+  const joining = workspaceClient();
+  await expect.poll(() => joining.session.snapshot().refusal).toBe('TOO_LARGE');
+
+  workspaceReplies = [];
+  typist.doc.getText('text').insert(0, 'more ');
+  expect(await persist(typist.provider)).toBe('persisted');
+  await expect.poll(() => [typist.session.snapshot().refusal, joining.session.snapshot().refusal]).toEqual([null, null]);
+});
+
+it('stops a client reconnecting to a workspace room whose file Django refuses to load', async () => {
+  workspaceLoads = Array.from({ length: 10 }, () => ({ status: 422, body: { code: 'UNREADABLE' } }));
+  const { session } = workspaceClient();
+
+  await expect.poll(() => session.snapshot().refusal).toBe('load');
+  expect(session.snapshot().connectionStatus).toBe('error');
+  await new Promise(resolve => setTimeout(resolve, 3000));
+  expect(workspaceLoadCount).toBe(1);
+  expectDiagnostics(['[onLoadDocument]']);
+});
+
+it('refuses a stale save whose file Django refuses to load, trying again only after another edit', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout'] });
+  const { session, provider, doc } = workspaceClient();
+  await vi.waitFor(() => expect(provider.synced).toBe(true));
+  workspaceReplies = [{ status: 409, body: { version: 'v2' } }];
+  workspaceLoads = Array.from({ length: 10 }, () => ({ status: 422, body: { code: 'UNREADABLE' } }));
+  doc.getText('text').insert(0, 'typed');
+
+  expect(await persist(provider)).toBe('failed');
+  expect(session.snapshot().refusal).toBe('UNREADABLE');
+  const loads = workspaceLoadCount;
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(workspaceLoadCount).toBe(loads);
+});
+
 it('keeps the file version a workspace room applied when the save after it fails', async () => {
   const provider = connect('workspace:ws');
   await expect.poll(() => provider.synced).toBe(true);

@@ -16,6 +16,7 @@ import type {
   MinimalProviderEvents,
   LocalPersistenceStatus,
   ProviderFactory,
+  RoomRefusal,
 } from './runtime';
 
 interface CollabSnapshot {
@@ -30,6 +31,7 @@ interface CollabSnapshot {
   hasLocalChanges: boolean;
   localCacheHydrated: boolean;
   localPersistenceStatus: LocalPersistenceStatus;
+  refusal: RoomRefusal | null;
   connectionStatus: CollaborationConnectionStatus;
   docEpoch: number;
   enabled: boolean;
@@ -90,6 +92,7 @@ export class CollabSession {
       synced: !enabled,
       localCacheHydrated: !enabled,
       localPersistenceStatus: 'disabled',
+      refusal: null,
       connectionStatus: enabled ? 'connecting' : 'disconnected',
       docEpoch: 0,
       enabled,
@@ -165,6 +168,7 @@ export class CollabSession {
         const nextState: CollabSnapshot = {
           ...base, hasLocalChanges, hydrated, synced,
           localPersistenceStatus: events.localPersistenceStatus ?? 'disabled',
+          refusal: events.refusal ?? null,
         };
         if (
           nextState.docId === this.state.docId &&
@@ -173,6 +177,7 @@ export class CollabSession {
           nextState.hasLocalChanges === this.state.hasLocalChanges &&
           nextState.localCacheHydrated === this.state.localCacheHydrated &&
           nextState.localPersistenceStatus === this.state.localPersistenceStatus &&
+          nextState.refusal === this.state.refusal &&
           nextState.connectionStatus === this.state.connectionStatus &&
           nextState.docEpoch === this.state.docEpoch &&
           nextState.enabled === this.state.enabled
@@ -231,6 +236,7 @@ export class CollabSession {
       events.on('sync', updateFromProvider);
       events.on('local-changes', updateFromProvider);
       events.on('local-persistence-status', updateFromProvider);
+      events.on('refusal', updateFromProvider);
       events.on('connection-status', handleConnectionStatus);
       events.on('connection-close', handleConnectionClose);
       events.on('connection-error', handleConnectionError);
@@ -240,6 +246,7 @@ export class CollabSession {
         events.off('sync', updateFromProvider);
         events.off('local-changes', updateFromProvider);
         events.off('local-persistence-status', updateFromProvider);
+        events.off('refusal', updateFromProvider);
         events.off('connection-status', handleConnectionStatus);
         events.off('connection-close', handleConnectionClose);
         events.off('connection-error', handleConnectionError);
@@ -268,6 +275,7 @@ export class CollabSession {
       synced: false,
       localCacheHydrated: false,
       localPersistenceStatus: 'disabled',
+      refusal: null,
       connectionStatus: 'disconnected',
     };
     this.notify();

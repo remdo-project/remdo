@@ -1,9 +1,12 @@
 import assert from 'node:assert';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { HocuspocusProvider } from '@hocuspocus/provider';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { config } from '#config';
 import { requestPersistence } from '#collaboration/persistence-barrier';
 import { asCollaborationProviderEvents, createProviderFactory, waitForSync } from '#collaboration/runtime';
+import { CollabSession } from '#collaboration/session';
 import type { components } from '#platform/http/api-schema';
 import { resolveApiServerOrigin, resolveCollabServerOrigin } from '#platform/net/origins';
 import { workspaceRoom } from '#platform/net/workspace-room';
@@ -13,6 +16,19 @@ import { createTestAuthAccount } from '#tests-common/auth-account';
 import { installAuthenticatedApiFetch } from './_support/auth';
 import { call, createWorkspace, readme } from './_support/workspaces';
 import { COLLAB_LONG_TIMEOUT_MS } from './_support/timeouts';
+
+const execute = promisify(execFile);
+
+// Note operations write only text, so a file that isn't UTF-8 comes in as git would bring it.
+async function writeLatin1(workspace: string) {
+  await execute('./tools/django.sh', ['shell', '--no-imports', '-c', [
+    'from workspaces import store',
+    'from workspaces.models import Workspace',
+    `workspace = Workspace.objects.get(pk=${JSON.stringify(workspace)})`,
+    'version = store.version(workspace, "README.md")',
+    'store.commit(workspace, workspace.owner, "", {"README.md": (version, b"- caf\\xe9\\n")})',
+  ].join('\n')]);
+}
 
 async function readNotes(workspace: string) {
   const response = await fetch(`${resolveApiServerOrigin()}/api/notes/${workspace}/README.md?depth=1`);
@@ -237,6 +253,26 @@ describe('workspace rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
       expect((await readme(workspace)).content).toBe('- a typed\n- b\n- agent\n');
     } finally {
       room.close();
+    }
+  });
+
+  it('stop a client opening a document whose file isn\'t UTF-8, saying it can\'t open', async () => {
+    const workspace = await createWorkspace('- a\n');
+    await writeLatin1(workspace);
+    const session = new CollabSession({
+      enabled: true,
+      docId: workspaceRoom(workspace),
+      providerFactory: createProviderFactory({ visibleOrigin: resolveCollabServerOrigin() }),
+    });
+    const docs = new Map();
+    session.attach(docs);
+    try {
+      void (session.getProvider() as unknown as { connect: () => Promise<void> }).connect();
+
+      await expect.poll(() => session.snapshot().refusal).toBe('load');
+      expect(session.snapshot().connectionStatus).toBe('error');
+    } finally {
+      session.destroy();
     }
   });
 });
