@@ -20,9 +20,20 @@ import {
   DOCUMENT_LIST_KEEPALIVE_INTERVAL_MS,
   DOCUMENT_LIST_PATH,
 } from '#platform/net/document-list-socket';
-import { workspaceOfRoom as workspaceOf } from '#platform/net/workspace-room';
+import { workspaceRoom, workspaceOfRoom as workspaceOf } from '#platform/net/workspace-room';
 
 export const INTERNAL_SECRET_HEADER = 'X-Remdo-Collaboration-Secret';
+
+const WORKSPACE_NOTICE = /^\/internal\/workspaces\/([^/]+)\/changed$/u;
+
+interface WorkspaceContent { version: string | null; state?: string | null; tree?: OutlineDocument }
+
+// A file taken into a room is already in its row, so taking it schedules no save.
+const TAKEN = { source: 'local', skipStoreHooks: true } as const;
+
+// Every Yjs client ID stays in the state each load and save carries; 5000 cost about 115 KB and
+// 13 ms per save, well before either slows a room.
+const MANY_CLIENT_IDS = 5000;
 
 interface ServerOptions {
   port: number;
@@ -69,6 +80,8 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
   const queuedSaves = new Map<Document, Promise<void>>();
   // A loaded workspace room's file version, which its Yjs state holds.
   const workspaceVersions = new WeakMap<Document, string | null>();
+  const queuedTakes = new Map<Document, Promise<void>>();
+  const warnedClientIds = new WeakSet<Document>();
   let revision = 0;
   let stopping = false;
   let server: Server;
@@ -141,33 +154,66 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
     response.writeHead(204).end();
   }
 
+  function putWorkspace(name: string, doc: Y.Doc, version: string | null, load: boolean) {
+    const { tree, state } = saveTree(doc);
+    return requestDjango(endpoint(name, 'content'), {
+      method: 'PUT',
+      headers: { ...internalHeaders, 'Content-Type': 'application/json' },
+      body: Buffer.from(JSON.stringify({ state: Buffer.from(state).toString('base64'), tree, version, load })),
+      signal: AbortSignal.timeout(DJANGO_REQUEST_TIMEOUT_MS),
+    });
+  }
+
   /**
-   * Save a workspace room's tree as its file, with its state. A file changed
-   * since the state's version is applied to the state, which then saves again; each version the
-   * state comes to hold is recorded at once, so a later failure can't make a save apply it twice.
+   * Save a workspace room's tree as its file, with its state. A file changed since the state's
+   * version is first taken into the room, and the save tried again.
    */
-  async function saveWorkspaceRoom(document: Document, doc: Y.Doc = document, load = false) {
+  async function saveWorkspaceRoom(document: Document) {
     for (;;) {
-      const { tree, state } = saveTree(doc);
-      const version = workspaceVersions.get(document) ?? null;
-      const response = await requestDjango(endpoint(document.name, 'content'), {
-        method: 'PUT',
-        headers: { ...internalHeaders, 'Content-Type': 'application/json' },
-        body: Buffer.from(JSON.stringify({ state: Buffer.from(state).toString('base64'), tree, version, load })),
-        signal: AbortSignal.timeout(DJANGO_REQUEST_TIMEOUT_MS),
-      });
+      const response = await putWorkspace(document.name, document, workspaceVersions.get(document) ?? null, false);
       if (response.status !== 409) {
-        if (response.ok) workspaceVersions.set(document, (JSON.parse(response.body.toString()) as { version: string | null }).version);
+        if (response.ok) workspaceVersions.set(document, (JSON.parse(response.body.toString()) as WorkspaceContent).version);
         return response;
       }
-      const current = JSON.parse(response.body.toString()) as { version: string | null; tree: OutlineDocument };
-      applyTree(doc, current.tree);
-      workspaceVersions.set(document, current.version);
+      await takeFile(document);
     }
+  }
+
+  /**
+   * Merge the file into an open room as a Yjs update: its row's state, which the room holds,
+   * with the file applied and saved. Concurrent typing merges as another client's would.
+   */
+  async function takeFile(document: Document) {
+    const { state, version } = await loadWorkspaceState(document.name, Y.encodeStateVector(document));
+    Y.applyUpdate(document, state, TAKEN);
+    workspaceVersions.set(document, version);
+  }
+
+  // As with saves, a take not yet started covers every change before it starts.
+  function requestTake(document: Document) {
+    const queued = queuedTakes.get(document);
+    if (queued) return queued;
+    const next = document.saveMutex.runExclusive(() => {
+      queuedTakes.delete(document);
+      return takeFile(document);
+    });
+    queuedTakes.set(document, next);
+    return next;
+  }
+
+  function retire(document: Document) {
+    deleted.add(document);
+    dirty.delete(document);
+    forgetRetry(document);
+    server.hocuspocus.closeConnections(document.name);
   }
 
   async function writeState(document: Document) {
     if (deleted.has(document)) throw new DocumentDeleted();
+    if (document.store.clients.size > MANY_CLIENT_IDS && !warnedClientIds.has(document)) {
+      warnedClientIds.add(document);
+      console.warn('collaboration.many-client-ids', document.name, document.store.clients.size);
+    }
     const savedRevision = dirty.get(document);
     try {
       const response = workspaceOf(document.name) === null
@@ -178,13 +224,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
           signal: AbortSignal.timeout(DJANGO_REQUEST_TIMEOUT_MS),
         })
         : await saveWorkspaceRoom(document);
-      if (response.status === 404) {
-        deleted.add(document);
-        dirty.delete(document);
-        forgetRetry(document);
-        server.hocuspocus.closeConnections(document.name);
-        throw new DocumentDeleted();
-      }
+      if (response.status === 404) throw new DocumentDeleted();
       // The refused edits stay with the room's clients; the next edit tries again.
       if (response.status === 422) {
         if (dirty.get(document) === savedRevision) dirty.delete(document);
@@ -195,6 +235,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
       if (dirty.get(document) === savedRevision) dirty.delete(document);
       forgetRetry(document);
     } catch (error) {
+      if (error instanceof DocumentDeleted) retire(document);
       if (error instanceof DocumentDeleted || error instanceof SaveRefused) throw error;
       scheduleRetry(document);
       // Hocuspocus logs hook failures: never attach the request, content, or original error.
@@ -203,24 +244,51 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
   }
 
   /**
-   * A workspace room's state. When it doesn't hold the current file, the file's tree is applied
-   * and saved before any client syncs, so every load after one change gives the same state.
+   * A workspace room's state, as its row holds it, with the current file applied and saved when the
+   * row doesn't hold it, so every load or take after one change gives the same state.
    */
-  async function loadWorkspaceRoom(document: Document) {
-    const loaded = JSON.parse((await loadContent(endpoint(document.name, 'content'))).toString()) as {
-      version: string | null; state: string | null; tree?: OutlineDocument;
-    };
-    workspaceVersions.set(document, loaded.version);
+  async function loadWorkspaceState(name: string, known?: Uint8Array) {
+    const loaded = JSON.parse((await loadContent(endpoint(name, 'content'))).toString()) as WorkspaceContent;
     const doc = new Y.Doc();
     if (loaded.state) Y.applyUpdate(doc, Buffer.from(loaded.state, 'base64'));
-    if (loaded.tree) {
-      applyTree(doc, loaded.tree);
-      const saved = await saveWorkspaceRoom(document, doc, true).catch(() => null);
-      if (!saved?.ok) throw new CollaborationUnavailable('collaboration.load-failed');
+    let { version, tree } = loaded;
+    while (tree) {
+      applyTree(doc, tree);
+      const response = await putWorkspace(name, doc, version, true).catch(() => null);
+      if (!response || (!response.ok && response.status !== 409)) throw new CollaborationUnavailable('collaboration.load-failed');
+      ({ version, tree } = JSON.parse(response.body.toString()) as WorkspaceContent);
     }
-    const state = Y.encodeStateAsUpdate(doc);
+    const state = Y.encodeStateAsUpdate(doc, known);
     doc.destroy();
+    return { state, version };
+  }
+
+  async function loadWorkspaceRoom(document: Document) {
+    const { state, version } = await loadWorkspaceState(document.name);
+    workspaceVersions.set(document, version);
     return state;
+  }
+
+  async function takeNotice(request: IncomingMessage, response: ServerResponse, workspace: string) {
+    if (!authorizedOperator(request.headers[INTERNAL_SECRET_HEADER.toLowerCase()] as string | undefined)) {
+      response.writeHead(403).end();
+      return;
+    }
+    request.resume();
+    response.writeHead(202).end();
+    const room = workspaceRoom(workspace);
+    let document: Document | undefined;
+    try {
+      // A room still loading may have read the file before the change.
+      document = server.hocuspocus.documents.get(room) ?? await server.hocuspocus.loadingDocuments.get(room);
+      if (document && !deleted.has(document)) await requestTake(document);
+    } catch (error) {
+      if (document && error instanceof DocumentDeleted) retire(document);
+      // A failed take leaves the room behind its row, so a retried save is stale and takes the file.
+      else if (document) scheduleRetry(document);
+    }
+    // Clients that left during the take found the room busy and left it loaded.
+    if (document) await server.hocuspocus.unloadDocument(document);
   }
 
   async function loadContent(url: URL) {
@@ -351,8 +419,8 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
         connection.sendStateless(encodePersistenceMessage({ type: 'persist-failed', id: message.id }));
       }
     },
-    async onChange({ document }) {
-      if (deleted.has(document)) return;
+    async onChange({ document, transactionOrigin }) {
+      if (deleted.has(document) || transactionOrigin === TAKEN) return;
       dirty.set(document, ++revision);
     },
     async beforeUnloadDocument({ document }) {
@@ -362,10 +430,13 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
       }
     },
     async onRequest({ request, response }) {
+      const notice = WORKSPACE_NOTICE.exec(request.url ?? '');
       if (request.url === '/ready' && request.method === 'GET') {
         response.writeHead(stopping ? 503 : 200).end();
       } else if (request.url === '/internal/document-list-changed' && request.method === 'POST') {
         await relayDocumentListNotice(request, response);
+      } else if (notice && request.method === 'POST') {
+        await takeNotice(request, response, notice[1]!);
       } else if (request.url === '/internal/editor' && request.method === 'POST') {
         if (stopping) response.writeHead(503).end();
         else if (!authorizedOperator(request.headers[INTERNAL_SECRET_HEADER.toLowerCase()] as string | undefined)

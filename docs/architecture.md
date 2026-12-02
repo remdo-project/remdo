@@ -170,6 +170,16 @@ and the Markdown between them as written. Fold state stays out of it.
   hold, writing that tree as text and reading the text back gives the same
   tree, cache IDs aside. **Deterministic.**
 - **Save** returns the tree together with the Yjs state it was read from.
+- **Track** gives a tree read from an edit of a document's text the cache IDs
+  of the notes it continues in the tree the text was written from. Taking notes
+  in document order, a note continues one with the same written ID, or else
+  with the same kind, name and text, wherever either sits, pairing notes of the
+  same content in order; where as many notes of a kind replace as many between
+  continued ones, a note continues the one in its place, so a note rewritten in
+  place keeps its ID. Unlike Apply, Track has the edit's own base, which makes
+  that place meaningful. When too many notes lie between an edit's first and
+  last change to compare them all, only notes with unchanged content keep
+  their IDs. **Deterministic.**
 - **Apply** changes a document's Yjs state to hold a given tree. A tree note
   holding a cache ID updates the note holding it. A tree note no ID matches, as
   in a tree read from a file, updates an unclaimed sibling with the same kind,
@@ -246,8 +256,8 @@ the cookie and browser origin, or the token, to Django before loading each
 requested document. Reconnecting repeats authorization; an established
 connection retains its authorization until disconnect.
 
-Private authorization, binary content load/store, and registry change notices
-are loopback-only and require the internal collaboration secret.
+Private authorization, binary content load/store, and registry and workspace
+change notices are loopback-only and require the internal collaboration secret.
 Public gateways block internal routes and remove internal credential headers
 from browser traffic. Operator tools use the internal credential without a
 browser session, and may open only registered documents.
@@ -288,12 +298,16 @@ unchanged.
   unchanged updates only the row, and one whose kept lines would put the file
   over its limit writes it in canonical spelling. **Deterministic.**
 - **Stale save:** when the file changed since the room's state, a save writes
-  nothing, and the room merges the current tree into its state, keeping what
-  was typed since its last save, before trying again. **Deterministic.**
+  nothing. The room takes the file as a load does, applying it to the row's
+  state and saving that, then merges the result into its own state as Yjs
+  merges a client's update, keeping what was typed since its last save,
+  before trying again. **Deterministic.**
 - **Note operations:** a note operation changes the current tree and, in one
   transaction, writes it as the document's file in its own commit and keeps
   it, cache IDs included, as the row's tree. A room open on the document then
-  takes the change as on a stale save, so its clients lose no unsaved edits.
+  takes the change at once, as on a stale save, so its clients see it and
+  lose no unsaved edits; a room the hub doesn't reach takes it at its next
+  save.
 - **Stale client:** loading a file's tree into an empty state starts a new
   lineage of the document's Yjs state. A client holding state from an earlier
   lineage never syncs it; what it changed since its last synced text merges

@@ -40,6 +40,9 @@ let holdStore: Promise<void> | undefined;
 let releaseStore: (() => void) | undefined;
 let workspaceSaves: Array<string | null>;
 let workspaceReplies: Array<{ status: number; body: unknown } | 'dropped'>;
+let workspaceLoads: Array<{ status: number; body: unknown }>;
+let workspaceLoadCount: number;
+let holdWorkspaceLoad: Promise<void> | undefined;
 let origin: string;
 const clients: HocuspocusProvider[] = [];
 let runtime: ReturnType<typeof createCollaborationServer>;
@@ -101,7 +104,10 @@ async function answerWorkspace(request: IncomingMessage, response: ServerRespons
     return;
   }
   if (request.method === 'GET') {
-    response.writeHead(200).end(JSON.stringify({ version: 'v1', state: null }));
+    workspaceLoadCount++;
+    await holdWorkspaceLoad;
+    const load = workspaceLoads.shift() ?? { status: 200, body: { version: 'v1', state: null } };
+    response.writeHead(load.status).end(JSON.stringify(load.body));
     return;
   }
   const chunks: Buffer[] = [];
@@ -134,6 +140,9 @@ beforeEach(async () => {
   releaseStore = undefined;
   workspaceSaves = [];
   workspaceReplies = [];
+  workspaceLoads = [];
+  workspaceLoadCount = 0;
+  holdWorkspaceLoad = undefined;
   backend.listen(0, '127.0.0.1');
   await once(backend, 'listening');
   runtime = createCollaborationServer({
@@ -704,10 +713,124 @@ it('keeps the file version a workspace room applied when the save after it fails
   provider.document.getText('text').insert(0, 'typed');
   await expect.poll(() => provider.unsyncedChanges).toBe(0);
   workspaceReplies = [{ status: 409, body: { version: 'v2', tree: { id: null, children: [] } } }, 'dropped'];
+  workspaceLoads = [{ status: 200, body: { version: 'v2', state: null } }];
   expect(await persist(provider)).toBe('failed');
 
   expect(await persist(provider)).toBe('persisted');
   expect(workspaceSaves.slice(0, 3)).toEqual(['v1', 'v2', 'v2']);
+});
+
+function noticeWorkspace(workspace: string, headers: Record<string, string> = { [INTERNAL_SECRET_HEADER]: secret }) {
+  return fetch(`${origin}/internal/workspaces/${workspace}/changed`, { method: 'POST', headers, body: '{}' });
+}
+
+function stateWith(value: string) {
+  const doc = new Y.Doc();
+  doc.getText('file').insert(0, value);
+  return Buffer.from(Y.encodeStateAsUpdate(doc)).toString('base64');
+}
+
+it('merges a changed file into an open workspace room at once, keeping what its clients typed', async () => {
+  const provider = connect('workspace:ws');
+  await expect.poll(() => provider.synced).toBe(true);
+  provider.document.getText('text').insert(0, 'typed');
+  await expect.poll(() => provider.unsyncedChanges).toBe(0);
+  workspaceLoads = [{ status: 200, body: { version: 'v2', state: stateWith('from file') } }];
+
+  expect((await noticeWorkspace('ws')).status).toBe(202);
+
+  await expect.poll(() => provider.document.getText('file').toString()).toBe('from file');
+  expect(provider.document.getText('text').toString()).toBe('typed');
+  expect(await persist(provider)).toBe('persisted');
+  expect(workspaceSaves.at(-1)).toBe('v2');
+});
+
+it('refuses a workspace notice without the internal secret and ignores one for a closed room', async () => {
+  expect((await noticeWorkspace('ws', {})).status).toBe(403);
+  expect((await noticeWorkspace('ws')).status).toBe(202);
+  expect(workspaceLoadCount).toBe(0);
+});
+
+it('merges a file changed while its workspace room was still loading', async () => {
+  const held = createDeferred();
+  holdWorkspaceLoad = held.promise;
+  const provider = connect('workspace:ws');
+  await expect.poll(() => workspaceLoadCount).toBe(1);
+  workspaceLoads = [{ status: 200, body: { version: 'v1', state: null } }, { status: 200, body: { version: 'v2', state: stateWith('from file') } }];
+
+  expect((await noticeWorkspace('ws')).status).toBe(202);
+  holdWorkspaceLoad = undefined;
+  held.resolve();
+
+  await expect.poll(() => provider.document.getText('file').toString()).toBe('from file');
+});
+
+it('unloads a workspace room whose clients leave while it takes a changed file', async () => {
+  const provider = connect('workspace:ws');
+  await expect.poll(() => provider.synced).toBe(true);
+  const held = createDeferred();
+  holdWorkspaceLoad = held.promise;
+  workspaceLoads = [{ status: 200, body: { version: 'v2', state: stateWith('from file') } }];
+  expect((await noticeWorkspace('ws')).status).toBe(202);
+  await expect.poll(() => workspaceLoadCount).toBe(2);
+
+  provider.destroy();
+  await expect.poll(() => runtime.server.hocuspocus.getConnectionsCount()).toBe(0);
+  held.resolve();
+
+  await expect.poll(() => runtime.server.hocuspocus.documents.size).toBe(0);
+});
+
+it('closes a workspace room deleted while its stale save takes the file', async () => {
+  const provider = connect('workspace:ws');
+  await expect.poll(() => provider.synced).toBe(true);
+  provider.document.getText('text').insert(0, 'typed');
+  await expect.poll(() => provider.unsyncedChanges).toBe(0);
+  workspaceReplies = [{ status: 409, body: { version: 'v2' } }];
+  workspaceLoads = [{ status: 404, body: {} }];
+  const disconnected = new Promise<void>(resolve => provider.on('close', () => resolve()));
+
+  expect(await persist(provider)).toBe('failed');
+  await disconnected;
+  provider.configuration.websocketProvider.disconnect();
+  await expect.poll(() => runtime.server.hocuspocus.documents.size).toBe(0);
+});
+
+it('retries a failed take, so idle clients see the file', async () => {
+  const provider = connect('workspace:ws');
+  await expect.poll(() => provider.synced).toBe(true);
+  workspaceLoads = [{ status: 503, body: {} }, { status: 200, body: { version: 'v2', state: stateWith('from file') } }];
+  workspaceReplies = [{ status: 409, body: { version: 'v2' } }];
+
+  expect((await noticeWorkspace('ws')).status).toBe(202);
+
+  await expect.poll(() => provider.document.getText('file').toString(), { timeout: 5000 }).toBe('from file');
+});
+
+it('closes a workspace room a notice finds deleted', async () => {
+  const provider = connect('workspace:ws');
+  await expect.poll(() => provider.synced).toBe(true);
+  workspaceLoads = [{ status: 404, body: {} }];
+  const disconnected = new Promise<void>(resolve => provider.on('close', () => resolve()));
+
+  expect((await noticeWorkspace('ws')).status).toBe(202);
+
+  await disconnected;
+});
+
+it('takes a file whose notice it failed to take when its next save is stale', async () => {
+  const provider = connect('workspace:ws');
+  await expect.poll(() => provider.synced).toBe(true);
+  workspaceLoads = [{ status: 503, body: {} }, { status: 200, body: { version: 'v2', state: stateWith('from file') } }];
+  expect((await noticeWorkspace('ws')).status).toBe(202);
+  await expect.poll(() => workspaceLoadCount).toBe(2);
+
+  workspaceReplies = [{ status: 409, body: { version: 'v2' } }];
+  provider.document.getText('text').insert(0, 'typed');
+  expect(await persist(provider)).toBe('persisted');
+
+  expect(provider.document.getText('file').toString()).toBe('from file');
+  expect(workspaceSaves.at(-1)).toBe('v2');
 });
 
 function openDocumentListSocket(headers: Record<string, string>) {
@@ -727,6 +850,24 @@ async function notifyDocumentListChanged(userIds: string[], headers = { [INTERNA
   });
   return response.status;
 }
+
+it('warns once when a room\'s state holds more than 5000 client IDs', async () => {
+  const provider = connect('workspace:ws');
+  await expect.poll(() => provider.synced).toBe(true);
+  const clients = Array.from({ length: 5001 }, (_, index) => {
+    const doc = new Y.Doc();
+    doc.clientID = index + 1;
+    doc.getText('text').insert(0, 'x');
+    return Y.encodeStateAsUpdate(doc);
+  });
+  Y.applyUpdate(provider.document, Y.mergeUpdates(clients));
+  expect(await persist(provider)).toBe('persisted');
+  provider.document.getText('text').insert(0, 'more');
+  expect(await persist(provider)).toBe('persisted');
+
+  expect(vi.mocked(console.warn).mock.calls).toEqual([['collaboration.many-client-ids', 'workspace:ws', 5001]]);
+  vi.mocked(console.warn).mockClear();
+});
 
 it('relays a document-list notice only to the notified account\'s signed-in sockets', async () => {
   const alice = await openDocumentListSocket({ Cookie: 'user=alice', Origin: 'http://remdo.test' });
