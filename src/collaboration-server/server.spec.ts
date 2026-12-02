@@ -758,12 +758,42 @@ it('merges a file changed while its workspace room was still loading', async () 
   await expect.poll(() => workspaceLoadCount).toBe(1);
   workspaceLoads = [{ status: 200, body: { version: 'v1', state: null } }, { status: 200, body: { version: 'v2', state: stateWith('from file') } }];
 
-  const notice = noticeWorkspace('ws');
+  expect((await noticeWorkspace('ws')).status).toBe(202);
   holdWorkspaceLoad = undefined;
   held.resolve();
 
-  expect((await notice).status).toBe(202);
   await expect.poll(() => provider.document.getText('file').toString()).toBe('from file');
+});
+
+it('unloads a workspace room whose clients leave while it takes a changed file', async () => {
+  const provider = connect('workspace:ws');
+  await expect.poll(() => provider.synced).toBe(true);
+  const held = createDeferred();
+  holdWorkspaceLoad = held.promise;
+  workspaceLoads = [{ status: 200, body: { version: 'v2', state: stateWith('from file') } }];
+  expect((await noticeWorkspace('ws')).status).toBe(202);
+  await expect.poll(() => workspaceLoadCount).toBe(2);
+
+  provider.destroy();
+  await expect.poll(() => runtime.server.hocuspocus.getConnectionsCount()).toBe(0);
+  held.resolve();
+
+  await expect.poll(() => runtime.server.hocuspocus.documents.size).toBe(0);
+});
+
+it('closes a workspace room deleted while its stale save takes the file', async () => {
+  const provider = connect('workspace:ws');
+  await expect.poll(() => provider.synced).toBe(true);
+  provider.document.getText('text').insert(0, 'typed');
+  await expect.poll(() => provider.unsyncedChanges).toBe(0);
+  workspaceReplies = [{ status: 409, body: { version: 'v2' } }];
+  workspaceLoads = [{ status: 404, body: {} }];
+  const disconnected = new Promise<void>(resolve => provider.on('close', () => resolve()));
+
+  expect(await persist(provider)).toBe('failed');
+  await disconnected;
+  provider.configuration.websocketProvider.disconnect();
+  await expect.poll(() => runtime.server.hocuspocus.documents.size).toBe(0);
 });
 
 it('takes a file whose notice it failed to take when its next save is stale', async () => {

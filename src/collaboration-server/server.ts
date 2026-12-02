@@ -208,13 +208,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
           signal: AbortSignal.timeout(DJANGO_REQUEST_TIMEOUT_MS),
         })
         : await saveWorkspaceRoom(document);
-      if (response.status === 404) {
-        deleted.add(document);
-        dirty.delete(document);
-        forgetRetry(document);
-        server.hocuspocus.closeConnections(document.name);
-        throw new DocumentDeleted();
-      }
+      if (response.status === 404) throw new DocumentDeleted();
       // The refused edits stay with the room's clients; the next edit tries again.
       if (response.status === 422) {
         if (dirty.get(document) === savedRevision) dirty.delete(document);
@@ -225,6 +219,12 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
       if (dirty.get(document) === savedRevision) dirty.delete(document);
       forgetRetry(document);
     } catch (error) {
+      if (error instanceof DocumentDeleted) {
+        deleted.add(document);
+        dirty.delete(document);
+        forgetRetry(document);
+        server.hocuspocus.closeConnections(document.name);
+      }
       if (error instanceof DocumentDeleted || error instanceof SaveRefused) throw error;
       scheduleRetry(document);
       // Hocuspocus logs hook failures: never attach the request, content, or original error.
@@ -267,13 +267,16 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
     request.resume();
     response.writeHead(202).end();
     const room = workspaceRoom(workspace);
+    let document: Document | undefined;
     try {
       // A room still loading may have read the file before the change.
-      const document = server.hocuspocus.documents.get(room) ?? await server.hocuspocus.loadingDocuments.get(room);
+      document = server.hocuspocus.documents.get(room) ?? await server.hocuspocus.loadingDocuments.get(room);
       if (document && !deleted.has(document)) await requestTake(document);
     } catch {
       // A failed take leaves the room behind its row, so its next save is stale and takes the file.
     }
+    // Clients that left during the take found the room busy and left it loaded.
+    if (document) await server.hocuspocus.unloadDocument(document);
   }
 
   async function loadContent(url: URL) {

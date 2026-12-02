@@ -184,6 +184,10 @@ Gaps:
 - **Emptied workspace documents.** When a peer empties the document,
   Lexical's Yjs binding adds an empty root paragraph to the room, which
   reading the tree skips, so the room holds a node no file line gives.
+- **Operations on notes that typing deleted.** A note operation on a note that
+  an open room's unsaved typing deleted commits, but the room's merge keeps
+  the deletion, so its next save drops the operation's change to that note.
+  Which side should win is undecided.
 - **`@` links in workspace documents.** An `@` note link in a workspace's
   document saves as an editor-document route rather than a `note:` link, until
   the note layer.
@@ -196,7 +200,8 @@ Gaps:
 - **Refused workspace saves out of sight.** A workspace room whose save is
   [refused](architecture.md#workspace-document-state) tells none of its
   clients, and a refused load leaves the client reconnecting, reported again
-  each time. The editor shows neither; live safety shows both.
+  each time, as does a room whose stale save takes a file Django refuses to
+  load. The editor shows neither; live safety shows both.
 - **Partial room saves.** Outside development and tests, the editor's
   configuration only reports a load error, so a workspace room whose state
   doesn't load whole reads, and saves to its file, as what loaded.
