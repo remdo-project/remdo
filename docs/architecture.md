@@ -308,10 +308,8 @@ unchanged.
   takes the change at once, as on a stale save, so its clients see it and
   lose no unsaved edits; a room the hub doesn't reach takes it at its next
   save.
-- **Cached copies:** a client's cached copy of the document syncs with the
-  room as Yjs merges a client's update, so what it changed offline joins the
-  document. The row's state is one lineage of Yjs state for the workspace's
-  life, started when a room first opens on an empty state.
+- **Cached copies:** the row's state stays one lineage of Yjs state, so a
+  client's [cached copy](#offline-application-behavior) syncs with the room.
 - **Refusal:** a save whose text is over the file limit or whose tree is
   malformed, or a load or save of a file that isn't UTF-8 text, writes nothing
   and is [reported](specs/runtime/configuration.md#error-reporting). The room

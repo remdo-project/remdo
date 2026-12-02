@@ -133,7 +133,7 @@ Steps, in order, one pull request in review at a time:
    and notes, and [search](specs/outliner/search.md#future) across the account's workspaces.
 4. **Sharing.** [Workspace members](specs/access/access-control.md#future), shared on Home as editor documents are.
 5. **Live safety.**
-   [Note operations on open rooms and cached copies](architecture.md#workspace-document-state).
+   [Note operations on open rooms](architecture.md#workspace-document-state).
 6. **Migration.** A data migration runs the exporter on every editor document
    and makes a workspace with the same ID, the exported text as `README.md`,
    one import revision, and the document's owner and grants as members. It

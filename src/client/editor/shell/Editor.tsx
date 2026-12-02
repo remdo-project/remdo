@@ -47,7 +47,7 @@ interface EditorProps {
   /** The collaboration room holding the document; `docId` by default. */
   room?: string;
   metadataNote?: DocumentNote;
-  accountId?: string;
+  accountId: string | undefined;
   onSelectHome: () => void;
   statusPortalRoot: HTMLElement | null;
   editingToolbarPortalRoot?: HTMLElement | null;
@@ -98,7 +98,7 @@ function EditorRuntime({
   editingToolbarPortalRoot = null,
   onPendingDocumentImportError,
   onSelectHome,
-}: EditorProps) {
+}: Omit<EditorProps, 'room' | 'accountId'>) {
   const [editor] = useLexicalComposerContext();
   const coarse = useCoarsePointer();
   const [schemaReady, setSchemaReady] = useState(false);
