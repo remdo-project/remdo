@@ -189,8 +189,10 @@ REF = {
 EXPECTED = {
     "type": "object",
     "description": "The versions read_note returned, by reference, for the document this "
-    "operation changes; null for a document read before it was first saved. A document "
-    "changed since is refused; read it again.",
+    "operation changes; null for a document read before it was first saved. A call is "
+    "refused when what it changes changed since: the note for set_note_text and "
+    "ensure_note_id, given a version read_note returned with notes, or a change returned, in "
+    "the last 7 days; the document otherwise. Then read it again.",
     "additionalProperties": {"type": ["string", "null"]},
 }
 DRY_RUN = {"type": "boolean", "description": "Describe the change, with diffs, without making it."}
