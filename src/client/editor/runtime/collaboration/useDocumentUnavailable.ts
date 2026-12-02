@@ -9,7 +9,7 @@ interface DocumentUnavailableSnapshot {
   denial: ConnectionDenial | null;
 }
 
-/** Why a document has nothing to show: its file refused to load, or no server or local copy is reachable. */
+/** Why a document can't be shown: its file refused to load, even over a local copy, or no server or local copy is reachable. */
 export type DocumentUnavailable = 'load-refused' | 'offline';
 
 // An unreachable RemDo server produces the same unusable state as a dead device
@@ -18,9 +18,10 @@ export type DocumentUnavailable = 'load-refused' | 'offline';
 export function resolveDocumentUnavailable(
   snapshot: DocumentUnavailableSnapshot,
 ): DocumentUnavailable | null {
+  if (!snapshot.enabled) return null;
+  if (snapshot.denial === 'load-refused') return 'load-refused';
   const disconnected = snapshot.connectionStatus === 'disconnected' || snapshot.connectionStatus === 'error';
-  if (!snapshot.enabled || snapshot.hydrated || snapshot.localCacheHydrated || !disconnected) return null;
-  return snapshot.denial === 'load-refused' ? 'load-refused' : 'offline';
+  return snapshot.hydrated || snapshot.localCacheHydrated || !disconnected ? null : 'offline';
 }
 
 export function useDocumentUnavailable(): DocumentUnavailable | null {

@@ -38,5 +38,9 @@ describe('document unavailable resolution', () => {
 
   it('reports a document whose file the hub refused to load', () => {
     expect(resolveDocumentUnavailable({ ...base, connectionStatus: 'error', denial: 'load-refused' })).toBe('load-refused');
+    expect(resolveDocumentUnavailable({ ...base, localCacheHydrated: true, connectionStatus: 'error', denial: 'load-refused' }))
+      .toBe('load-refused');
+    expect(resolveDocumentUnavailable({ ...base, hydrated: true, connectionStatus: 'error', denial: 'load-refused' }))
+      .toBe('load-refused');
   });
 });
