@@ -616,14 +616,19 @@ class Document(File):
             return owner.id
         return None
 
-    def change(self, tree, code, reason):
+    def change(self, tree, code, reason, body=None):
         """Write `tree`, its current tree with an operation's change, as an edit of its file,
-        refusing with `code` and `reason` when the text written wouldn't read as the tree."""
+        refusing with `code` and `reason` when the text written wouldn't read as the tree. A
+        `body`, a node of `tree` and its lines, is written as those lines."""
         try:
             source = self.content.decode()
         except UnicodeDecodeError:
             self.call.refuse("INVALID_ARGUMENT", "target: its document isn't UTF-8 text.")
         target = text_format.from_json(outline_tree.stripped(tree))
+        if body is not None:
+            node, lines = body
+            at = [id(each) for each in outline_tree.in_order(tree["children"])].index(id(node))
+            list(text_format.in_document_order(target.children))[at].source = lines
         content, written = text_format.edit(target, source, self.parsed)
         if not outline_tree.same(tree, text_format.to_json(written)):
             self.call.refuse(code, reason)
@@ -696,11 +701,13 @@ class TextNote(Note):
         ref = self.ref()
         tree, node = _edited(self.document.outline, self.cache_id)
         before = dict(node)
+        lines = None
         if self.kind == "body":
-            node["source"] = text_format.lines_of(text) if text else []
+            lines = text_format.lines_of(text) if text else []
             # A body keeps its text as given, which its lines must spell exactly.
-            if "\n".join(node["source"]) != text:
+            if "\n".join(lines) != text:
                 self.call.refuse("INVALID_ARGUMENT", "text: it wouldn't read back as given.")
+            node["blocks"] = text_format.blocks_json(lines)
         else:
             read = text_format.to_json(text_format.read(text))
             [new] = read["children"] if len(read["children"]) == 1 else [None]
@@ -723,7 +730,9 @@ class TextNote(Note):
             )
         if node == before:
             self.call.refuse("INVALID_ARGUMENT", "The text is unchanged.")
-        self.document.change(tree, "INVALID_ARGUMENT", f"text: {CHANGES_OTHERS}")
+        self.document.change(
+            tree, "INVALID_ARGUMENT", f"text: {CHANGES_OTHERS}", (node, lines) if lines else None
+        )
         return {"ref": ref}
 
     def ensure_id(self, operation):

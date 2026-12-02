@@ -6,6 +6,7 @@ import { ensureNoteMarkerStateConfig } from '#client/editor/features/list-types/
 import { ensureFoldStateConfig } from '#client/editor/outline/fold-state';
 import { DateNode } from '../features/date/date-node';
 import { NoteLinkNode } from '#client/editor/features/links/note-link-node';
+import { BodySourceNode } from '#client/editor/outline/body-source-node';
 import { ensureNoteIdStateConfig } from './note-ids/note-id-state';
 import { ensureTextIdStateConfig } from './note-ids/text-id-state';
 
@@ -21,4 +22,5 @@ export const editorNodes: CreateEditorArgs['nodes'] = [
   AutoLinkNode,
   NoteLinkNode,
   DateNode,
+  BodySourceNode,
 ];

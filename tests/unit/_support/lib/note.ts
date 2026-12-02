@@ -1,11 +1,13 @@
 import type { ListItemNode } from '@lexical/list';
-import { $setNoteCheckedRaw } from '#client/editor/outline/note-state';
-import { $isListItemNode, $isListNode } from '@lexical/list';
+import { $setNoteCheckedRaw, $setNoteMarker } from '#client/editor/outline/note-state';
+import { getNodesForNote } from '#client/editor/outline/list-structure';
+import { $createListItemNode, $isListItemNode, $isListNode } from '@lexical/list';
 import type { RemdoTestApi } from '#client/editor/dev';
 import { waitFor } from '@testing-library/react';
-import type { TextNode } from 'lexical';
+import type { LexicalNode, TextNode } from 'lexical';
 import {
   $createRangeSelection,
+  $createTextNode,
   $getNodeByKey,
   $getRoot,
   $getSelection,
@@ -99,6 +101,14 @@ function focusEditorRootElement(remdo: RemdoTestApi): void {
 /** The one note whose own text is `text`; throws when none or several match. */
 export function $getNoteByText(text: string): ListItemNode {
   return $getNote(text);
+}
+
+/** Insert a body after `item` and its children, holding `content`. */
+export function $insertBodyAfter(item: ListItemNode, content: string | LexicalNode[]): ListItemNode {
+  const body = $createListItemNode();
+  $setNoteMarker(body, 'block');
+  getNodesForNote(item).at(-1)!.insertAfter(body.append(...(typeof content === 'string' ? [$createTextNode(content)] : content)));
+  return body;
 }
 
 /** The one note with this ID; throws when none or several match. */

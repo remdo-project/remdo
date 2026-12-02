@@ -8,7 +8,7 @@ import { normalizeNoteId } from '#domain/notes/ids';
 import { parseDocumentRef } from '#document-routes';
 import { restoreEditorStateDefaults } from '#tools/editor-state-defaults';
 import type { MarkdownItem, MarkdownNote } from './markdown-outline';
-import { readMarkdownOutline } from './markdown-outline';
+import { readBodyBlocks, readMarkdownOutline } from './markdown-outline';
 import { assignIds } from './outline';
 
 /** A node as the builder writes it, before restoreEditorStateDefaults fills in Lexical's defaults. */
@@ -50,9 +50,9 @@ export function buildFixtureState(source: string): SerializedEditorState {
             value: 1,
             indent: depth + 1,
             marker: 'block',
-            children: item.bodySource.flatMap((line, index) => [
-              ...(index > 0 ? [{ type: 'linebreak' }] : []),
-              ...(line ? [{ type: 'text', text: line }] : []),
+            children: readBodyBlocks(item.bodySource).flatMap((block, index) => [
+              ...(index > 0 ? [{ type: 'linebreak' }, { type: 'linebreak' }] : []),
+              ...('verbatim' in block ? sourceNodes(block.verbatim) : inlineNodes(block.inline)),
             ]),
           });
         }
@@ -100,6 +100,10 @@ function inlineNodes(tokens: Token[]): UnfilledNode[] {
       pushText(token.content, IS_CODE);
     } else if (token.type === 'text') {
       pushText(token.content);
+    } else if (token.type === 'softbreak') {
+      pushText(' ');
+    } else if (token.type === 'hardbreak') {
+      target.push({ type: 'linebreak' });
     } else if (token.type === 'link_open') {
       const link = linkNode(String(token.attrGet('href') ?? ''));
       top.push(link);
@@ -113,6 +117,10 @@ function inlineNodes(tokens: Token[]): UnfilledNode[] {
   }
   if (marks.includes(IS_UNDERLINE)) throw new Error('Fixture note text opens <u> without closing it.');
   return top;
+}
+
+function sourceNodes(text: string): UnfilledNode[] {
+  return text.split('\n').flatMap((line, index) => [...(index > 0 ? [{ type: 'linebreak' }] : []), ...(line ? [{ type: 'body-source', text: line }] : [])]);
 }
 
 function linkNode(href: string): UnfilledNode {

@@ -14,8 +14,11 @@ navigation, lifecycle, and merge behavior.
    content and leaves that content text unchanged.
 2. **Ownership.** A body belongs to one note, which may hold several, each
    shown in its place among the note's children; the add gesture continues the
-   first. Bodies travel with their note through indent/outdent, reorder,
-   structural delete, and [clipboard](./clipboard.md) copy/cut/paste. A middle
+   first. Bodies that come to sit next to each other join into the first: each
+   later text follows as a new paragraph, and an empty body adds nothing. A
+   document's front matter stays a body of its own.
+   Bodies travel with their note through indent/outdent, reorder, structural
+   delete, and [clipboard](./clipboard.md) copy/cut/paste. A middle
    [split](./insertion.md#default-behavior-caret-selection) transfers them
    to the fresh note holding the trailing text.
 3. **Visually distinct.** A body renders set apart from the note's content. If
@@ -25,11 +28,11 @@ navigation, lifecycle, and merge behavior.
    descendant's body hides with it, while the folded note keeps its own body.
    A body outside the current [zoom boundary](./zoom.md#definitions) is hidden
    with its note. A body is never independently collapsed.
-5. **Inline content.** Body text supports the same inline content as
+5. **Inline content.** A body's paragraphs support the same inline content as
    note content — [inline formatting](./inline-formatting.md) and `@` note
-   links (see [Links](./links.md)). In a workspace's Document, body text is its Markdown
-   source, shown as written, and inline formatting and `@` note links do not
-   apply to it.
+   links (see [Links](./links.md)). The Markdown between its paragraphs, such
+   as tables and code fences, is source shown as written, which inline
+   formatting does not apply to.
 
 ## Selection and structural targeting
 
@@ -101,6 +104,6 @@ When two notes merge into one (see [Deletion](./deletion.md) for when a
 2. **Exactly one has bodies.** The merge proceeds and the surviving note ends up
    with those bodies.
 3. **Both have bodies.** The merge proceeds and the surviving note's first body
-   keeps all their texts in document order, joined by line breaks. An empty
-   body contributes no text and no separator. A merge never silently discards
-   body text, and undo restores both notes and their bodies as a single step.
+   joins all their texts in document order, as bodies that meet join. A merge
+   never silently discards body text, and undo restores both notes and their
+   bodies as a single step.
