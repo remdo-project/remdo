@@ -107,6 +107,7 @@ export default defineConfig({
     exclude: [
       ...configDefaults.exclude,
       '**/.agent/**',
+      '**/.claude/worktrees/**',
       '**/.pnpm-store/**',
       '**/data/**',
       ...(directlyRunsSkillTests ? [] : [
