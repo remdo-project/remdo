@@ -172,3 +172,43 @@ test('the Markdown source pane edits a document with bodies', async ({ page }) =
   await expect(note('Taxi')).toHaveCount(1);
   await expect(note('Four days')).toHaveAttribute('data-marker', 'block');
 });
+
+test('the Markdown source pane keeps a collaborator\'s structural change', async ({ page }) => {
+  await call(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'Shared', content: '- One\n- Two\n- Three\n' }]);
+  const open = async (tab: Page) => {
+    await tab.goto('/');
+    await tab.getByRole('group', { name: 'Current Server', exact: true }).getByRole('button', { name: 'Shared', exact: true }).click();
+    await expect(tab.getByRole('textbox', { name: 'Outline' })).toHaveAttribute('contenteditable', 'true');
+    await ensureReady(tab);
+  };
+  await open(page);
+  await page.getByRole('button', { name: 'Markdown source', exact: true }).click();
+  const source = page.getByRole('textbox', { name: 'Markdown' });
+  const sourceLines = () => page.locator('.markdown-source .cm-line').allTextContents();
+  await expect.poll(sourceLines).toEqual(['- One', '- Two', '- Three', '']);
+  const collaborator = await page.context().newPage();
+  await open(collaborator);
+
+  // The source's apply waits until the collaborator's change has reached this tab.
+  let release!: () => void;
+  const released = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/api/text-format/read', async (route) => {
+    await released;
+    await route.continue();
+  });
+  await source.click();
+  await page.keyboard.press('ControlOrMeta+Home');
+  await page.keyboard.press('End');
+  await page.keyboard.insertText(' edited');
+  await collaborator.getByRole('textbox', { name: 'Outline' }).locator('li.list-item').filter({ hasText: 'Three' }).click();
+  await collaborator.keyboard.press('Tab');
+  const outline = page.getByRole('textbox', { name: 'Outline' });
+  const nestedThree = outline.locator('li.list-nested-item li.list-item').filter({ hasText: 'Three' });
+  await expect(nestedThree).toHaveCount(1);
+  release();
+
+  await expect(outline.locator('li.list-item').filter({ hasText: 'One edited' })).toHaveCount(1);
+  await expect(nestedThree).toHaveCount(1);
+  await expect(source).toBeFocused();
+  await expect.poll(sourceLines).toEqual(['- One edited', '- Two', '    - Three', '']);
+});

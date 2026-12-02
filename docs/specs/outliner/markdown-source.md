@@ -33,12 +33,12 @@ note, [bodies](./body.md) included, stays fully editable in the outline without 
 
 1. After a pause in typing, the outline takes the notes the source reads as,
    and the document's room saves them to the file. **Deterministic.**
-2. A note whose first line is unchanged, edited in place, or moved unchanged
-   remains the same outline note rather than being recreated, so it keeps its
-   fold state. **Deterministic.**
-3. Applying the source keeps outline changes others made since the pane last
-   followed the outline, in notes whose source lines the edit left alone.
-   **Deterministic.**
+2. A note the edited source continues, as [Track](../../architecture.md#outline-tree)
+   defines, remains the same outline note rather than being recreated, so it
+   keeps its fold state. **Deterministic.**
+3. Applying the source merges it with outline changes others made since the
+   pane last followed the outline, as two editors' concurrent edits merge, so
+   their edits, moves, inserts and deletes are kept. **Deterministic.**
 4. An edit that removes a written [note ID](./note-ids.md) isn't applied: the
    pane names the ID and waits until the ID is restored in the source or the
    note is deleted in the outline. **Deterministic.**

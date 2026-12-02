@@ -66,6 +66,7 @@ export class CollabSession {
 
   private providerFactory: ProviderFactory;
   private provider: ManagedProvider = null;
+  private doc: Y.Doc | null = null;
   private listeners = new Set<Listener>();
   private awaitController: AbortController | null = null;
   private cleanup: (() => void) | null = null;
@@ -102,6 +103,10 @@ export class CollabSession {
 
   getProvider(): CollaborationProviderInstance | null {
     return this.provider;
+  }
+
+  getDoc(): Y.Doc | null {
+    return this.doc;
   }
 
   subscribe(listener: Listener): () => void {
@@ -141,6 +146,7 @@ export class CollabSession {
       const { provider, doc } = this.providerFactory(room, docMap);
       const events = asCollaborationProviderEvents(provider);
       this.provider = events;
+      this.doc = doc;
       this.awaitController = new AbortController();
 
       const recomputeState = (
@@ -324,6 +330,7 @@ export class CollabSession {
     if (this.provider) {
       this.provider.destroy();
       this.provider = null;
+      this.doc = null;
     }
   }
 

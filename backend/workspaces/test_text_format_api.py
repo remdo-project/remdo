@@ -36,7 +36,7 @@ class TextFormatApiTests(TestCase):
             self.post("write", {"tree": {"id": None, "children": []}}).status_code, 403
         )
 
-    def test_read_gives_the_tree_and_each_notes_first_line_in_document_order(self):
+    def test_read_gives_the_tree(self):
         result = self.post("read", {"text": SOURCE}).json()
 
         heading = result["tree"]["children"][0]
@@ -48,8 +48,6 @@ class TextFormatApiTests(TestCase):
             [[{"kind": "text", "text": "Seats 14A.", "marks": []}]],
         )
         self.assertEqual(hotel["runs"], [{"kind": "text", "text": "Hotel", "marks": []}])
-        # Trip, Book flights, its body, Hotel.
-        self.assertEqual(result["lines"], [0, 2, 4, 5])
 
     def test_write_keeps_the_sources_spelling_for_notes_it_leaves_alone(self):
         tree = self.post("read", {"text": SOURCE}).json()["tree"]
@@ -58,7 +56,6 @@ class TextFormatApiTests(TestCase):
         result = self.post("write", {"tree": tree, "source": SOURCE}).json()
 
         self.assertEqual(result["text"], SOURCE.replace("- Hotel", "- Hotel in Alfama"))
-        self.assertEqual(result["lines"], [0, 2, 4, 5])
 
     def test_write_without_a_source_gives_canonical_spelling(self):
         tree = self.post("read", {"text": SOURCE}).json()["tree"]
@@ -94,9 +91,6 @@ class TextFormatApiTests(TestCase):
         runs = [{"kind": "text", "text": 5, "marks": []}]
         tree = {"id": None, "children": [{**outline(), "runs": runs}]}
         self.assertEqual(self.post("write", {"tree": tree}).status_code, 400)
-
-    def test_read_gives_a_note_starting_on_its_parents_line_no_first_line_of_its_own(self):
-        self.assertEqual(self.post("read", {"text": "- - x\n- y\n"}).json()["lines"], [0, None, 1])
 
     def test_write_refuses_a_tree_whose_indentation_passes_the_file_limit(self):
         tree, deepest = chain(198)

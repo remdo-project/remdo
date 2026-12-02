@@ -19,34 +19,13 @@ class WriteRequestSerializer(serializers.Serializer):
     source = serializers.CharField(allow_blank=True, trim_whitespace=False, required=False)
 
 
-class LinesSerializer(serializers.Serializer):
-    lines = serializers.ListField(child=serializers.IntegerField(allow_null=True))
-
-
-class ReadingSerializer(LinesSerializer):
+class ReadingSerializer(serializers.Serializer):
     tree = serializers.JSONField()
 
 
-class WritingSerializer(LinesSerializer):
+class WritingSerializer(serializers.Serializer):
     text = serializers.CharField(allow_blank=True, trim_whitespace=False)
     faithful = serializers.BooleanField(help_text="Whether the text reads back as the tree.")
-
-
-def first_lines(document):
-    """Each note's first line, in document order, or None for a note starting on an earlier
-    note's line, as a child or body on its parent's marker line does."""
-    result = []
-    seen = set()
-
-    def walk(notes):
-        for note in notes:
-            line = note.line if note.line is not None else note.span and note.span[0]
-            result.append(None if line in seen else line)
-            seen.add(line)
-            walk(note.children)
-
-    walk(document.children)
-    return result
 
 
 def too_large(text):
@@ -108,7 +87,7 @@ class ReadView(NotesView):
         if too_large(text):
             raise serializers.ValidationError({"text": "Over the file limit."})
         document = text_format.read(text)
-        return Response({"tree": text_format.to_json(document), "lines": first_lines(document)})
+        return Response({"tree": text_format.to_json(document)})
 
 
 class WriteView(NotesView):
@@ -135,4 +114,4 @@ class WriteView(NotesView):
             raise serializers.ValidationError({"tree": "Over the file limit."})
         reading = text_format.read(text)
         faithful = without_cache_ids(text_format.to_json(reading)) == without_cache_ids(tree)
-        return Response({"text": text, "lines": first_lines(reading), "faithful": faithful})
+        return Response({"text": text, "faithful": faithful})

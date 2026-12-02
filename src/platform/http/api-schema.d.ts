@@ -291,7 +291,6 @@ export interface components {
             text: string;
         };
         Reading: {
-            lines: (number | null)[];
             tree: unknown;
         };
         Refusal: {
@@ -325,7 +324,6 @@ export interface components {
             source?: string;
         };
         Writing: {
-            lines: (number | null)[];
             text: string;
             /** @description Whether the text reads back as the tree. */
             faithful: boolean;

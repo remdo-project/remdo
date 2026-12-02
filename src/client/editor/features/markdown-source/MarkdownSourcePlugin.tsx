@@ -2,11 +2,15 @@ import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext
 import { SKIP_DOM_SELECTION_TAG } from 'lexical';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { applyUpdate, Doc, encodeStateAsUpdate, encodeStateVector } from 'yjs';
+import { useCollaborationStatus } from '#client/editor/runtime/collaboration';
 import { $applyTree } from '../../../../headless/outline-tree/apply';
 import { $readTree } from '../../../../headless/outline-tree/read';
-import type { Reading } from './carry-identity';
+import { trackCacheIds } from '../../../../headless/outline-tree/track';
+import type { Document } from '../../../../headless/outline-tree/tree';
+import { applyTree, readTree } from '../../../../headless/outline-tree/yjs';
 import type { SourceHandle } from './source-editor';
-import { carryIdentity, droppedIds } from './carry-identity';
+import { droppedIds } from './dropped-ids';
 import { readText, writeTree } from './text-format-api';
 import './markdown-source.css';
 
@@ -16,6 +20,20 @@ const OUTLINE_PAUSE_MS = 250;
 const SOURCE_PAUSE_MS = 350;
 
 const describe = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/** The text both sides last agreed on, the tree it was written from, and that tree's Yjs state. */
+interface Agreed {
+  text: string;
+  tree: Document;
+  state: Uint8Array | null;
+}
+
+function fork(state: Uint8Array, clientID: number): Doc {
+  const doc = new Doc();
+  doc.clientID = clientID;
+  applyUpdate(doc, state);
+  return doc;
+}
 
 export interface MarkdownSourcePane {
   /** The saved text of the document the editor holds. */
@@ -30,11 +48,13 @@ export interface MarkdownSourcePane {
  */
 export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourcePane) {
   const [editor] = useLexicalComposerContext();
+  const { session } = useCollaborationStatus();
+  // One Yjs client for all of this pane's applies: each fork starts from a state holding its earlier ones.
+  const [clientID] = useState(() => new Doc().clientID);
   const hostRef = useRef<HTMLDivElement | null>(null);
   const [loaded, setLoaded] = useState<'loading' | 'ready' | 'failed'>('loading');
   const sourceRef = useRef<SourceHandle | null>(null);
-  // The text both sides last agreed on, with the editor's tree, cache IDs included.
-  const baseRef = useRef<Reading | null>(null);
+  const baseRef = useRef<Agreed | null>(null);
   // The saved text, whose spelling the pane keeps until both sides first agree.
   const savedRef = useRef<string | null>(null);
   const [following, setFollowing] = useState(false);
@@ -53,9 +73,18 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
   const [status, setStatus] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
 
+  // The tree is read from the very state it's paired with, so an apply forked from it can't undo
+  // a change the tree hadn't shown.
+  const agreeable = (): Omit<Agreed, 'text'> => {
+    const doc = session.getDoc();
+    if (!doc) return { tree: editor.getEditorState().read($readTree), state: null };
+    const state = encodeStateAsUpdate(doc);
+    return { tree: readTree(fork(state, clientID)), state };
+  };
+
   const fromOutline = useEffectEvent(async (source: string) => {
     const ticket = ++sequenceRef.current;
-    const tree = editor.getEditorState().read($readTree);
+    const { tree, state } = agreeable();
     let written: Awaited<ReturnType<typeof writeTree>>;
     try {
       written = await writeTree(tree, source);
@@ -73,7 +102,7 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
       return;
     }
     missedRef.current = false;
-    baseRef.current = { text: written.text, tree, lines: written.lines };
+    baseRef.current = { text: written.text, tree, state };
     faithfulRef.current = written.faithful;
     setFaithful(written.faithful);
     sourceRef.current?.setEditable(written.faithful);
@@ -89,9 +118,9 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
     if (text === undefined || !agreed || !faithfulRef.current) return;
     const ticket = ++sequenceRef.current;
     sourceTicketRef.current = ticket;
-    let reading: Reading;
+    let next: Document;
     try {
-      reading = await readText(text);
+      next = await readText(text);
     } catch (error) {
       // The text stays unapplied and unreplaced; the next pause in typing retries.
       if (ticket === sequenceRef.current) setStatus(`Not applied: ${describe(error)}`);
@@ -100,18 +129,29 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
     if (ticket !== sequenceRef.current || (closing === undefined && sourceRef.current?.text() !== text)) return;
     const live = editor.getEditorState().read($readTree);
     const deletedInOutline = new Set(droppedIds(agreed.tree, live));
-    const dropped = droppedIds(agreed.tree, reading.tree).filter((id) => !deletedInOutline.has(id));
+    const dropped = droppedIds(agreed.tree, next).filter((id) => !deletedInOutline.has(id));
     if (dropped.length > 0) {
       setWarning(`Not applied: this removes id:: ${dropped.join(', ')}, which links may point to. Restore it or delete the note in the outline.`);
       return;
     }
     setWarning(null);
-    const merged = carryIdentity(agreed, reading, live);
-    // The caret stays in the source while the outline changes under it. A closing pane's apply
-    // is left untagged, so a pane reopened meanwhile follows it.
-    const tag = closing === undefined ? [MARKDOWN_SOURCE_TAG, SKIP_DOM_SELECTION_TAG] : [SKIP_DOM_SELECTION_TAG];
-    editor.update(() => $applyTree(merged), { tag, discrete: true });
-    baseRef.current = { text, tree: editor.getEditorState().read($readTree), lines: reading.lines };
+    const tracked = trackCacheIds(agreed.tree, next);
+    const doc = session.getDoc();
+    if (doc && agreed.state) {
+      // Applied to the state the source was written from and merged in, so Yjs keeps what others
+      // changed since, as between two editors.
+      const shadow = fork(agreed.state, clientID);
+      const before = encodeStateVector(shadow);
+      applyTree(shadow, tracked);
+      applyUpdate(doc, encodeStateAsUpdate(shadow, before), MARKDOWN_SOURCE_TAG);
+      baseRef.current = { text, tree: readTree(shadow), state: encodeStateAsUpdate(shadow) };
+    } else {
+      // The caret stays in the source while the outline changes under it. A closing pane's apply
+      // is left untagged, so a pane reopened meanwhile follows it.
+      const tag = closing === undefined ? [MARKDOWN_SOURCE_TAG, SKIP_DOM_SELECTION_TAG] : [SKIP_DOM_SELECTION_TAG];
+      editor.update(() => $applyTree(tracked), { tag, discrete: true });
+      baseRef.current = { text, tree: editor.getEditorState().read($readTree), state: null };
+    }
     typingRef.current = false;
     setStatus(null);
     if (missedRef.current) void fromOutline(text);
