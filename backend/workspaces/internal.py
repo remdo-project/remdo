@@ -119,10 +119,9 @@ def _write(workspace, base, state, tree, canonical, loading):
     reading = text_format.to_json(document)
     locked = Workspace.objects.select_for_update().get(pk=workspace.pk)
     version = store.version(locked, README)
-    row = DocumentState.objects.filter(workspace=locked).only("version").first()
-    # Only the room writes its row's state and version, so a row on the current file means the
-    # room's last write landed even if its reply was lost.
-    if version != base and not (row and row.version == version):
+    # A save whose reply was lost is stale on its retry, and the room's merge of its own state
+    # changes nothing.
+    if version != base:
         current = outline_tree.kept(locked, _reading(version), version)
         return JsonResponse({"version": version, "tree": current}, status=409)
     # A save that reads as the file leaves it alone, and opening a room writes no file even when

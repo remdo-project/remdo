@@ -21,7 +21,6 @@ def notify_document_list_changed(user_ids):
 
 
 def relay(path, payload):
-    """POST `payload` to the collaboration hub's internal `path` once the transaction commits."""
     body = json.dumps(payload).encode()
 
     def send():

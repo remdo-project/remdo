@@ -737,7 +737,7 @@ it('merges a changed file into an open workspace room at once, keeping what its 
   await expect.poll(() => provider.unsyncedChanges).toBe(0);
   workspaceLoads = [{ status: 200, body: { version: 'v2', state: stateWith('from file') } }];
 
-  expect((await noticeWorkspace('ws')).status).toBe(204);
+  expect((await noticeWorkspace('ws')).status).toBe(202);
 
   await expect.poll(() => provider.document.getText('file').toString()).toBe('from file');
   expect(provider.document.getText('text').toString()).toBe('typed');
@@ -747,7 +747,7 @@ it('merges a changed file into an open workspace room at once, keeping what its 
 
 it('refuses a workspace notice without the internal secret and ignores one for a closed room', async () => {
   expect((await noticeWorkspace('ws', {})).status).toBe(403);
-  expect((await noticeWorkspace('ws')).status).toBe(204);
+  expect((await noticeWorkspace('ws')).status).toBe(202);
   expect(workspaceLoadCount).toBe(0);
 });
 
@@ -762,16 +762,18 @@ it('merges a file changed while its workspace room was still loading', async () 
   holdWorkspaceLoad = undefined;
   held.resolve();
 
-  expect((await notice).status).toBe(204);
+  expect((await notice).status).toBe(202);
   await expect.poll(() => provider.document.getText('file').toString()).toBe('from file');
 });
 
-it('takes a file it failed to take before saving over it', async () => {
+it('takes a file whose notice it failed to take when its next save is stale', async () => {
   const provider = connect('workspace:ws');
   await expect.poll(() => provider.synced).toBe(true);
   workspaceLoads = [{ status: 503, body: {} }, { status: 200, body: { version: 'v2', state: stateWith('from file') } }];
-  expect((await noticeWorkspace('ws')).status).toBe(503);
+  expect((await noticeWorkspace('ws')).status).toBe(202);
+  await expect.poll(() => workspaceLoadCount).toBe(2);
 
+  workspaceReplies = [{ status: 409, body: { version: 'v2' } }];
   provider.document.getText('text').insert(0, 'typed');
   expect(await persist(provider)).toBe('persisted');
 
