@@ -54,14 +54,14 @@ READINGS_KEPT = 16
 _readings = {}
 
 
-def _reading(blob_hash):
+def _reading(workspace, blob_hash):
     if blob_hash not in _readings:
-        _remember(blob_hash, tree_of(_file(blob_hash)))
+        _remember(blob_hash, tree_of(_file(workspace, blob_hash)))
     return _readings[blob_hash]
 
 
-def _file(blob_hash):
-    return store.contents([blob_hash])[blob_hash] if blob_hash else b""
+def _file(workspace, blob_hash):
+    return store.contents(workspace, [blob_hash])[blob_hash] if blob_hash else b""
 
 
 def _remember(blob_hash, reading):
@@ -94,7 +94,7 @@ def _load(workspace):
         "state": base64.b64encode(bytes(row.state)).decode() if row else None,
     }
     if row is None or row.version != version:
-        body["tree"] = outline_tree.kept(locked, _reading(version), version)
+        body["tree"] = outline_tree.kept(locked, _reading(locked, version), version)
     return JsonResponse(body)
 
 
@@ -122,12 +122,12 @@ def _write(workspace, base, state, tree, canonical, loading):
     # A save whose reply was lost is stale on its retry, and the room's merge of its own state
     # changes nothing.
     if version != base:
-        current = outline_tree.kept(locked, _reading(version), version)
+        current = outline_tree.kept(locked, _reading(locked, version), version)
         return JsonResponse({"version": version, "tree": current}, status=409)
     # A save that reads as the file leaves it alone, and opening a room writes no file even when
     # applying the file doesn't read back the same.
-    if not loading and reading != _reading(version):
-        source = _file(version).decode()
+    if not loading and reading != _reading(locked, version):
+        source = _file(locked, version).decode()
         content = text_format.edit(document, source, text_format.read(source), canonical)
         content = content[0].encode()
         if len(content) > FILE_MAX_BYTES:
@@ -143,7 +143,7 @@ def _write(workspace, base, state, tree, canonical, loading):
     fields = {
         "state": state,
         "version": version,
-        "tree": outline_tree.current(tree, _reading(version)),
+        "tree": outline_tree.current(tree, _reading(locked, version)),
     }
     if not DocumentState.objects.filter(workspace=locked).update(**fields):
         DocumentState.objects.create(workspace=locked, **fields)

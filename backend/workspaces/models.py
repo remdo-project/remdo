@@ -3,10 +3,6 @@ import string
 
 from django.conf import settings
 from django.db import models
-from django.db.models import Exists, OuterRef
-from django.db.models.signals import post_delete, pre_delete
-from django.dispatch import receiver
-from django.utils import timezone
 
 WORKSPACE_NAME_MAX_LENGTH = 200
 PATH_MAX_LENGTH = 200
@@ -27,59 +23,41 @@ class Workspace(models.Model):
     name = models.CharField(max_length=WORKSPACE_NAME_MAX_LENGTH)
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     created_at = models.DateTimeField(auto_now_add=True)
-    head = models.ForeignKey(
-        "Revision", null=True, blank=True, on_delete=models.RESTRICT, related_name="+"
-    )
+    # The commit ID of the latest revision: the workspace repository's only branch.
+    head = models.CharField(max_length=40, null=True, blank=True)
+    # Only the head can be open, taking a live document's further saves until it is sealed.
+    head_open = models.BooleanField(default=False)
 
     class Meta:
         ordering = ["created_at", "id"]
         permissions = [("use_workspaces", "Can use workspaces")]
 
 
-class Blob(models.Model):
-    hash = models.CharField(primary_key=True, max_length=64)
-    content = models.BinaryField()
+class GitObject(models.Model):
+    """A blob, tree or commit of a workspace's Git repository, keyed by its object ID."""
 
-    class Meta:
-        default_permissions = ()
-
-
-class Revision(models.Model):
-    workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE, related_name="revisions")
-    # RESTRICT keeps history intact while still letting a workspace delete cascade through it.
-    parent = models.ForeignKey("self", null=True, blank=True, on_delete=models.RESTRICT)
-    author = models.ForeignKey(
-        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL
-    )
-    created_at = models.DateTimeField(auto_now_add=True)
-    changed_at = models.DateTimeField(default=timezone.now)
-    # Only the head can be open, taking a live document's further saves until it is sealed.
-    sealed = models.BooleanField(default=True)
-    message = models.TextField(blank=True)
-
-    class Meta:
-        default_permissions = ()
-
-
-class RevisionChange(models.Model):
-    revision = models.ForeignKey(Revision, on_delete=models.CASCADE, related_name="changes")
-    path = models.CharField(max_length=PATH_MAX_LENGTH)
-    # A null blob records a deletion.
-    blob = models.ForeignKey(Blob, null=True, on_delete=models.PROTECT)
+    workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE, related_name="+")
+    oid = models.CharField(max_length=40)
+    type = models.PositiveSmallIntegerField()
+    data = models.BinaryField()
+    # Written by the open head, so a later save it takes can drop it again.
+    provisional = models.BooleanField(default=False)
 
     class Meta:
         default_permissions = ()
         constraints = [
             models.UniqueConstraint(
-                fields=["revision", "path"], name="one_change_per_revision_path"
+                fields=["workspace", "oid"], name="one_object_per_workspace_oid"
             )
         ]
 
 
 class WorkspaceFile(models.Model):
+    """A file of the head revision and its blob's object ID, indexed for reads."""
+
     workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE, related_name="files")
     path = models.CharField(max_length=PATH_MAX_LENGTH)
-    blob = models.ForeignKey(Blob, on_delete=models.PROTECT)
+    blob = models.CharField(max_length=40)
 
     class Meta:
         default_permissions = ()
@@ -97,7 +75,7 @@ class DocumentState(models.Model):
         Workspace, primary_key=True, on_delete=models.CASCADE, related_name="+"
     )
     state = models.BinaryField()
-    # The blob hash of the README version the state builds on; null when it builds on a missing
+    # The blob ID of the README version the state builds on; null when it builds on a missing
     # file. Not a reference, so replaced content can be dropped while the row still names it.
     version = models.CharField(max_length=64, null=True, blank=True)
     # The document's outline tree, with the cache IDs its text omits: the tree a save wrote, or
@@ -122,28 +100,3 @@ class DocumentBase(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["workspace", "version"], name="one_base_per_version"),
         ]
-
-
-@receiver(pre_delete, sender=Workspace)
-def _remember_workspace_blobs(sender, instance, **kwargs):
-    instance._blob_hashes = set(
-        RevisionChange.objects.filter(revision__workspace=instance)
-        .exclude(blob=None)
-        .values_list("blob_id", flat=True)
-    )
-
-
-@receiver(post_delete, sender=Workspace)
-def _delete_orphaned_blobs(sender, instance, **kwargs):
-    """Delete the content a deleted workspace held that no other workspace references.
-
-    Blobs are shared across workspaces, so deleting a workspace's rows alone leaves its
-    content behind. Its revisions and files are already gone when this runs.
-    """
-    delete_unreferenced_blobs(getattr(instance, "_blob_hashes", ()))
-
-
-def delete_unreferenced_blobs(hashes):
-    Blob.objects.filter(hash__in=hashes).only("hash").exclude(
-        Exists(RevisionChange.objects.filter(blob=OuterRef("pk")))
-    ).exclude(Exists(WorkspaceFile.objects.filter(blob=OuterRef("pk")))).delete()

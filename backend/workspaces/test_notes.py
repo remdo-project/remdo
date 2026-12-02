@@ -9,7 +9,7 @@ from django.utils import timezone
 from notes import service as notes
 
 from . import source, store
-from .models import Blob, DocumentBase, DocumentState, Workspace
+from .models import DocumentBase, DocumentState, GitObject, Workspace
 
 DOC = "# Plan\n\n- step\n    - id:: k3x9\n"
 OTHER = "- other\n  - id:: p7q2\n"
@@ -342,11 +342,11 @@ class MultiFileNoteOperationTests(TestCase):
         self.assertEqual(result["results"], [{"ref": ref, "kind": "document"}])
         self.assertEqual(result["changes"], [{"ref": ref, "change": "added", "version": version}])
         self.workspace.refresh_from_db()
-        self.assertEqual(result["revision"], self.workspace.head_id)
+        self.assertEqual(result["revision"], self.workspace.head)
 
     def test_dry_run_describes_the_change_and_changes_nothing(self):
         self.write({"a.md": "- a\n"})
-        head = self.workspace.head_id
+        head = self.workspace.head
 
         result = self.change(
             [{"op": "setContent", "target": "a.md", "content": "- b\n"}],
@@ -355,13 +355,13 @@ class MultiFileNoteOperationTests(TestCase):
         )
 
         self.assertEqual(self.files(), {"a.md": "- a\n"})
-        self.assertEqual(self.workspace.head_id, head)
+        self.assertEqual(self.workspace.head, head)
         self.assertIsNone(result["revision"])
         self.assertIn("-- a\n+- b\n", result["changes"][0]["diff"])
 
     def test_a_call_that_changes_nothing_makes_no_revision(self):
         self.write({"a.md": "a\n"})
-        head = self.workspace.head_id
+        head = self.workspace.head
 
         result = self.change(
             [{"op": "move", "target": "a.md", "parent": ""}],
@@ -369,7 +369,7 @@ class MultiFileNoteOperationTests(TestCase):
         )
 
         self.assertEqual(result["changes"], [])
-        self.assertEqual(Workspace.objects.get(pk=self.workspace.pk).head_id, head)
+        self.assertEqual(Workspace.objects.get(pk=self.workspace.pk).head, head)
 
     def test_renaming_the_workspace_changes_no_files(self):
         rename = [{"op": "setText", "target": "", "text": "Work"}]
@@ -383,7 +383,7 @@ class MultiFileNoteOperationTests(TestCase):
         result = self.change(rename)
         self.assertEqual(result["changes"], renamed)
         self.assertEqual(Workspace.objects.get(pk=self.workspace.pk).name, "Work")
-        self.assertIsNone(self.workspace.head_id)
+        self.assertIsNone(self.workspace.head)
 
     def test_a_taken_path_refusal_returns_what_occupies_it(self):
         self.write({"Plan.md": "- a\n", "notes/x.md": "x\n"})
@@ -1029,4 +1029,4 @@ class SingleFileWorkspaceTests(TestCase):
         self.assertEqual(result["results"], [{"ref": self.workspace.pk}])
         self.assertEqual(result["changes"], [{"ref": self.workspace.pk, "change": "deleted"}])
         self.assertFalse(Workspace.objects.filter(pk=self.workspace.pk).exists())
-        self.assertFalse(Blob.objects.exists())
+        self.assertFalse(GitObject.objects.exists())

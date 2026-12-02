@@ -270,7 +270,7 @@ Each editor document's content is stored separately from metadata queries and is
 deleted with its registry entry. An existing editor document without saved content
 starts empty; missing registry entries and database failures do not become empty
 documents. [Workspace](specs/workspaces/store.md) files and their history live in
-the same database.
+the same database, as Git objects.
 
 ### Workspace document state
 
