@@ -4,10 +4,9 @@
     "config:recommended",
     "group:allNonMajor",
     "schedule:weekly",
-    ":maintainLockFilesWeekly",
+    // Three days, above the lock floors (CONTRIBUTING.md#dependency-updates).
     "security:minimumReleaseAgeNpm",
     "security:minimumReleaseAgePypi",
-    ":approveMajorUpdates",
     ":rebaseStalePrs",
   ],
   // Dependabot security updates raise every fix this would, including transitive ones.
@@ -63,11 +62,10 @@
       "groupName": "uv",
     },
     {
-      // TODO(deps): drop with the @lexical/yjs patch in pnpm-workspace.yaml; Renovate cannot regenerate it, so a bump needs a manual patch pass.
+      // TODO(deps): drop with the @lexical/yjs patch in pnpm-workspace.yaml; Renovate cannot regenerate it, so a bump needs its own pull request with a manual patch pass.
       // Probe: remove the patch and this rule, then run the regression named beside it.
       "matchPackageNames": ["lexical", "@lexical/*"],
       "groupName": "lexical",
-      "dependencyDashboardApproval": true,
     },
     {
       "description": "A Python minor moves requires-python, .python-version, both Dockerfile stages and CI together.",

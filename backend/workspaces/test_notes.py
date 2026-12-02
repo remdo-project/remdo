@@ -2,6 +2,7 @@ import re
 from unittest import mock
 
 from accounts.models import User
+from django.conf import settings
 from django.test import TestCase
 from notes import service as notes
 
@@ -549,6 +550,22 @@ class SingleFileWorkspaceTests(TestCase):
         self.assertEqual((bytes(row.state), row.version), (b"", None))
         self.assertEqual(row.tree["children"][0]["cacheId"], child["ref"].rsplit("/", 1)[1])
         self.assertEqual(row.tree["children"][0]["runs"][0]["text"], "a2")
+
+    def test_a_change_to_the_document_tells_its_room_once_it_commits(self):
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n")})
+        version = store.read(self.workspace, "README.md").blob_hash
+        notice = f"{settings.COLLAB_SERVER_ORIGIN}/internal/workspaces/{self.workspace.pk}/changed"
+        content = [{"op": "setContent", "target": self.readme, "content": "- b\n"}]
+
+        with mock.patch("documents.notices.urlopen") as urlopen:
+            with self.captureOnCommitCallbacks(execute=True):
+                notes.call(self.owner, content, {self.readme: version}, dry_run=True)
+            self.assertEqual(urlopen.call_count, 0)
+
+            with self.captureOnCommitCallbacks(execute=True):
+                self.set_content("- b\n", version)
+
+        self.assertIn(notice, [call.args[0].full_url for call in urlopen.call_args_list])
 
     def test_listing_workspaces_reads_no_document(self):
         store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- id:: doc\n")})
