@@ -777,6 +777,21 @@ it('shows a refused take of a changed file until a take holds the file again', a
   expect(provider.document.getText('file').toString()).toBe('fixed');
 });
 
+it('keeps a refused save shown when a take of a changed file leaves the refused edits in the room', async () => {
+  const { session, provider, doc } = workspaceClient();
+  await expect.poll(() => provider.synced).toBe(true);
+  workspaceReplies = Array.from({ length: 2 }, () => ({ status: 422, body: { code: 'TOO_LARGE' } }));
+  doc.getText('text').insert(0, 'typed');
+  expect(await persist(provider)).toBe('failed');
+  const refusedSaves = workspaceSaves.length;
+
+  workspaceLoads = [{ status: 200, body: { version: 'v3', state: stateWith('changed') } }];
+  expect((await noticeWorkspace('ws')).status).toBe(202);
+  await expect.poll(() => workspaceSaves.length).toBe(refusedSaves + 1);
+  expect(doc.getText('file').toString()).toBe('changed');
+  expect(session.snapshot().saveRefusal).toBe('TOO_LARGE');
+});
+
 it('stops a client reconnecting to a workspace room whose file Django refuses to load', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout'] });
   workspaceLoads = Array.from({ length: 10 }, () => ({ status: 422, body: { code: 'UNREADABLE' } }));

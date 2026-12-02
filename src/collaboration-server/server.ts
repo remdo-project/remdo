@@ -303,8 +303,8 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
       document = server.hocuspocus.documents.get(room) ?? await server.hocuspocus.loadingDocuments.get(room);
       if (document && !deleted.has(document)) {
         await requestTake(document);
-        // A room holding nothing unsaved reads as its file once it takes it.
-        if (!dirty.has(document)) showSaveRefusal(document, null);
+        // The refused edits may still be in the room, so only a save settles whether the refusal holds.
+        if (saveRefusals.has(document.name)) await requestSave(document).catch(() => {});
       }
     } catch (error) {
       if (document && error instanceof DocumentDeleted) retire(document);
