@@ -170,13 +170,19 @@ and the Markdown between them as written. Fold state stays out of it.
   hold, writing that tree as text and reading the text back gives the same
   tree, cache IDs aside. **Deterministic.**
 - **Save** returns the tree together with the Yjs state it was read from.
+- **Carry** gives a tree read from an edit of a document's text the cache IDs
+  of the notes it continues, from the tree and text before the edit. Lines are
+  compared without their indentation. A note whose first line is unchanged,
+  moved, or between unchanged lines where as many lines were removed as added
+  takes the cache ID of the note that line began, if that note is of the same
+  kind; a line rewritten in place therefore keeps its note's ID. Each cache ID
+  goes to one note at most. **Deterministic.**
 - **Apply** changes a document's Yjs state to hold a given tree. A tree note
   holding a cache ID updates the note holding it. A tree note no ID matches, as
   in a tree read from a file, updates an unclaimed sibling with the same kind,
-  name and text, in order, and is otherwise created with a fresh cache ID; a
-  note is never matched by its position alone, so a note replaced in place
-  never inherits another's ID. A note no tree note holds is deleted. Updated
-  notes keep their fold state. **Deterministic.**
+  name and text, in order, and is otherwise created with a fresh cache ID;
+  Apply never matches a note by its position alone. A note no tree note holds
+  is deleted. Updated notes keep their fold state. **Deterministic.**
   - A tree note with an ID updates the note whose written ID it is, wherever
     the tree moves it. A note holding that value only as its cache ID gets a
     fresh one, since a written ID claims its value; of two tree notes giving
