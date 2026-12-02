@@ -12,6 +12,15 @@ async function readme(page: Page, workspace: string): Promise<string> {
   return read.content ?? '';
 }
 
+async function openWorkspace(page: Page, name: string) {
+  await page.goto('/');
+  await page.getByRole('group', { name: 'Current Server', exact: true }).getByRole('button', { name, exact: true }).click();
+  const outline = page.getByRole('textbox', { name: 'Outline' });
+  await expect(outline).toHaveAttribute('contenteditable', 'true');
+  await ensureReady(page);
+  return outline;
+}
+
 async function call(
   page: Page,
   operations: Array<components['schemas']['OperationRequest']>,
@@ -94,11 +103,7 @@ test('a workspace document opens as an editable outline of its Markdown', async 
 test('the Markdown source pane follows the outline and edits it', async ({ page }) => {
   await call(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'Source', content: '- Flights\n' }]);
   const workspace = (await accountWorkspaces(page))[0]!.ref;
-  await page.goto('/');
-  await page.getByRole('group', { name: 'Current Server', exact: true }).getByRole('button', { name: 'Source', exact: true }).click();
-  const outline = page.getByRole('textbox', { name: 'Outline' });
-  await expect(outline).toHaveAttribute('contenteditable', 'true');
-  await ensureReady(page);
+  const outline = await openWorkspace(page, 'Source');
 
   await page.getByRole('button', { name: 'Markdown source', exact: true }).click();
   const source = page.getByRole('textbox', { name: 'Markdown' });
@@ -120,11 +125,7 @@ test('the Markdown source pane follows the outline and edits it', async ({ page 
 test('the Markdown source pane keeps written IDs and applies typing when closed', async ({ page }) => {
   await call(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'IDs', content: '- Flights\n- Hotel\n' }]);
   const workspace = (await accountWorkspaces(page))[0]!.ref;
-  await page.goto('/');
-  await page.getByRole('group', { name: 'Current Server', exact: true }).getByRole('button', { name: 'IDs', exact: true }).click();
-  const outline = page.getByRole('textbox', { name: 'Outline' });
-  await expect(outline).toHaveAttribute('contenteditable', 'true');
-  await ensureReady(page);
+  const outline = await openWorkspace(page, 'IDs');
   const toggle = page.getByRole('button', { name: 'Markdown source', exact: true });
   await toggle.click();
   const source = page.getByRole('textbox', { name: 'Markdown' });
@@ -153,11 +154,7 @@ test('the Markdown source pane edits a document with bodies', async ({ page }) =
     op: 'insert', parent: 'me', kind: 'workspace', text: 'Bodies',
     content: '# Trip\n\nFour **days**, see [map](https://example.com).\n\n1. Alfama\n2. Belém\n- [x] Book flights\n',
   }]);
-  await page.goto('/');
-  await page.getByRole('group', { name: 'Current Server', exact: true }).getByRole('button', { name: 'Bodies', exact: true }).click();
-  const outline = page.getByRole('textbox', { name: 'Outline' });
-  await expect(outline).toHaveAttribute('contenteditable', 'true');
-  await ensureReady(page);
+  const outline = await openWorkspace(page, 'Bodies');
 
   await page.getByRole('button', { name: 'Markdown source', exact: true }).click();
   const source = page.getByRole('textbox', { name: 'Markdown' });
@@ -175,19 +172,13 @@ test('the Markdown source pane edits a document with bodies', async ({ page }) =
 
 test('the Markdown source pane keeps a collaborator\'s structural change', async ({ page }) => {
   await call(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'Shared', content: '- One\n- Two\n- Three\n' }]);
-  const open = async (tab: Page) => {
-    await tab.goto('/');
-    await tab.getByRole('group', { name: 'Current Server', exact: true }).getByRole('button', { name: 'Shared', exact: true }).click();
-    await expect(tab.getByRole('textbox', { name: 'Outline' })).toHaveAttribute('contenteditable', 'true');
-    await ensureReady(tab);
-  };
-  await open(page);
+  const outline = await openWorkspace(page, 'Shared');
   await page.getByRole('button', { name: 'Markdown source', exact: true }).click();
   const source = page.getByRole('textbox', { name: 'Markdown' });
   const sourceLines = () => page.locator('.markdown-source .cm-line').allTextContents();
   await expect.poll(sourceLines).toEqual(['- One', '- Two', '- Three', '']);
   const collaborator = await page.context().newPage();
-  await open(collaborator);
+  const collaboratorOutline = await openWorkspace(collaborator, 'Shared');
 
   // The source's apply waits until the collaborator's change has reached this tab.
   let release!: () => void;
@@ -200,9 +191,8 @@ test('the Markdown source pane keeps a collaborator\'s structural change', async
   await page.keyboard.press('ControlOrMeta+Home');
   await page.keyboard.press('End');
   await page.keyboard.insertText(' edited');
-  await collaborator.getByRole('textbox', { name: 'Outline' }).locator('li.list-item').filter({ hasText: 'Three' }).click();
+  await collaboratorOutline.locator('li.list-item').filter({ hasText: 'Three' }).click();
   await collaborator.keyboard.press('Tab');
-  const outline = page.getByRole('textbox', { name: 'Outline' });
   const nestedThree = outline.locator('li.list-nested-item li.list-item').filter({ hasText: 'Three' });
   await expect(nestedThree).toHaveCount(1);
   release();

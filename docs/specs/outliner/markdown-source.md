@@ -2,8 +2,8 @@
 
 The Markdown source pane shows a workspace's document as its file in the
 [RemDo text format](../../format.md), beside the outline, and keeps the two in
-step both ways. It is an optional view for people who prefer the source; every
-note, [bodies](./body.md) included, stays fully editable in the outline without it.
+step both ways. Every note, [bodies](./body.md) included, stays fully editable
+in the outline without it.
 
 ## Opening
 
@@ -13,17 +13,16 @@ note, [bodies](./body.md) included, stays fully editable in the outline without 
    documents have no pane.
 2. The pane holds the whole document. [Zooming](./zoom.md) into a note hides
    it until the view returns to the document.
-3. The source editor loads with the pane. Until it loads, the pane says so; if
-   it fails to load, the pane says so and asks for a page reload.
+3. Until the source editor is ready, the pane says so; if it fails to load,
+   the pane says so and asks for a page reload.
 4. Closing the pane applies source typed since the last apply, unless that
    apply is refused or fails.
 
 ## Following the outline
 
-1. After a pause in outline edits, the pane shows the outline written in the
-   text format. Lines of notes the outline left unchanged keep the spelling
-   the pane shows; changed notes take the [canonical spelling](../../format.md#canonical-spelling).
-   **Deterministic.**
+1. After a pause in outline edits, the pane shows the outline
+   [written](../../architecture.md#outline-tree) as an edit of the text it
+   shows. **Deterministic.**
 2. Source typed since the last apply stays in the pane until it applies; an
    outline edit doesn't overwrite it, and the pane shows it after the apply.
 3. While the written text doesn't read back as the outline, as with a note

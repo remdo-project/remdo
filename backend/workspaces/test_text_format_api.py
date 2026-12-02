@@ -28,6 +28,13 @@ class TextFormatApiTests(TestCase):
     def post(self, kind, body):
         return self.client.post(f"/api/text-format/{kind}", body, content_type="application/json")
 
+    def refused(self, tree):
+        """The reply to writing `tree`, which mustn't reach the writer."""
+        with mock.patch.object(text_format, "write", side_effect=AssertionError("wrote")) as write:
+            response = self.post("write", {"tree": tree})
+        write.assert_not_called()
+        return response
+
     def test_only_users_with_the_permission_reach_the_format(self):
         self.client.force_login(User.objects.create_user("other@example.test", "Other-pass-123"))
 
@@ -96,11 +103,7 @@ class TextFormatApiTests(TestCase):
         tree, deepest = chain(198)
         deepest.extend(outline() for _ in range(15_000))
 
-        with mock.patch.object(text_format, "write", side_effect=AssertionError("wrote")) as write:
-            response = self.post("write", {"tree": tree})
-
-        self.assertEqual(response.json(), {"tree": "Over the file limit."})
-        write.assert_not_called()
+        self.assertEqual(self.refused(tree).json(), {"tree": "Over the file limit."})
 
     def test_write_counts_each_line_break_in_a_notes_strings_toward_the_file_limit(self):
         breaks = "x\n" * 15_000
@@ -110,13 +113,8 @@ class TextFormatApiTests(TestCase):
             tree, deepest = chain(198)
             deepest.append({**outline(), "runs": runs})
 
-            with mock.patch.object(
-                text_format, "write", side_effect=AssertionError("wrote")
-            ) as write:
-                response = self.post("write", {"tree": tree})
-
+            response = self.refused(tree)
             self.assertEqual(response.json(), {"tree": "Over the file limit."}, runs[0]["kind"])
-            write.assert_not_called()
 
     def test_write_counts_list_numbers_toward_the_file_limit(self):
         start = int("9" * 2000)
@@ -124,11 +122,7 @@ class TextFormatApiTests(TestCase):
         continued = {**outline(), "marker": {"kind": "number", "start": None}}
         tree = {"id": None, "children": [numbered, *(continued for _ in range(6000))]}
 
-        with mock.patch.object(text_format, "write", side_effect=AssertionError("wrote")) as write:
-            response = self.post("write", {"tree": tree})
-
-        self.assertEqual(response.json(), {"tree": "Over the file limit."})
-        write.assert_not_called()
+        self.assertEqual(self.refused(tree).json(), {"tree": "Over the file limit."})
 
     def test_write_refuses_a_marker_number_that_isnt_one(self):
         for marker in (
@@ -138,13 +132,7 @@ class TextFormatApiTests(TestCase):
             {"kind": "number", "start": "5"},
         ):
             tree = {"id": None, "children": [{**outline(), "marker": marker}]}
-            with mock.patch.object(
-                text_format, "write", side_effect=AssertionError("wrote")
-            ) as write:
-                response = self.post("write", {"tree": tree})
-
-            self.assertEqual(response.status_code, 400, marker)
-            write.assert_not_called()
+            self.assertEqual(self.refused(tree).status_code, 400, marker)
 
 
 def outline():

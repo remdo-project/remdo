@@ -1,21 +1,17 @@
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { SKIP_DOM_SELECTION_TAG } from 'lexical';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { applyUpdate, Doc, encodeStateAsUpdate, encodeStateVector } from 'yjs';
 import { useCollaborationStatus } from '#client/editor/runtime/collaboration';
-import { $applyTree } from '../../../../headless/outline-tree/apply';
+import { sameJson } from '../../../../headless/outline-tree/apply';
 import { $readTree } from '../../../../headless/outline-tree/read';
-import { trackCacheIds } from '../../../../headless/outline-tree/track';
+import { droppedIds, trackCacheIds } from '../../../../headless/outline-tree/track';
 import type { Document } from '../../../../headless/outline-tree/tree';
-import { applyTree, readTree } from '../../../../headless/outline-tree/yjs';
+import { applyTree, readTree, saveTree } from '../../../../headless/outline-tree/yjs';
 import type { SourceHandle } from './source-editor';
-import { droppedIds } from './dropped-ids';
 import { readText, writeTree } from './text-format-api';
 import './markdown-source.css';
 
-/** Marks the editor updates this pane makes, so it doesn't write them back into itself. */
-const MARKDOWN_SOURCE_TAG = 'markdown-source';
 const OUTLINE_PAUSE_MS = 250;
 const SOURCE_PAUSE_MS = 350;
 
@@ -25,7 +21,7 @@ const describe = (error: unknown) => (error instanceof Error ? error.message : S
 interface Agreed {
   text: string;
   tree: Document;
-  state: Uint8Array | null;
+  state: Uint8Array;
 }
 
 function fork(state: Uint8Array, clientID: number): Doc {
@@ -43,8 +39,8 @@ export interface MarkdownSourcePane {
 
 /**
  * The open document's Markdown, kept in step with the outline both ways: outline changes are
- * written through the text format's writer, and source edits are read by its reader and applied
- * to the editor, whose room saves them to the file.
+ * written through the text format's writer, and source edits are read by its reader and merged
+ * into the document's room, which saves them to the file.
  */
 export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourcePane) {
   const [editor] = useLexicalComposerContext();
@@ -60,52 +56,38 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
   const [following, setFollowing] = useState(false);
   // Source typed since the last apply, which outline changes mustn't overwrite.
   const typingRef = useRef(false);
-  // An outline change the pane hasn't shown yet, which it follows after the next apply.
-  const missedRef = useRef(false);
   const sourceTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   // Only the latest request's reply is used.
   const sequenceRef = useRef(0);
-  // The latest source request's ticket.
-  const sourceTicketRef = useRef(0);
   // Source edits apply only while the outline reads back the same from its Markdown.
   const [faithful, setFaithful] = useState(true);
-  const faithfulRef = useRef(true);
   const [status, setStatus] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
 
-  // The tree is read from the very state it's paired with, so an apply forked from it can't undo
-  // a change the tree hadn't shown.
-  const agreeable = (): Omit<Agreed, 'text'> => {
-    const doc = session.getDoc();
-    if (!doc) return { tree: editor.getEditorState().read($readTree), state: null };
-    const state = encodeStateAsUpdate(doc);
-    return { tree: readTree(fork(state, clientID)), state };
-  };
-
   const fromOutline = useEffectEvent(async (source: string) => {
+    const doc = session.getDoc();
+    if (!doc) return;
     const ticket = ++sequenceRef.current;
-    const { tree, state } = agreeable();
+    const state = encodeStateAsUpdate(doc);
+    // The tree is read from the very state it's paired with, so an apply forked from it can't undo
+    // a change the tree hadn't shown.
+    const tree = readTree(fork(state, clientID));
+    const agreed = baseRef.current;
+    // The pane's own applies come back here as outline changes.
+    if (agreed && sameJson(agreed.tree, tree)) {
+      baseRef.current = { ...agreed, state };
+      return;
+    }
     let written: Awaited<ReturnType<typeof writeTree>>;
     try {
       written = await writeTree(tree, source);
     } catch (error) {
-      if (ticket === sequenceRef.current) {
-        missedRef.current = true;
-        setStatus(`Not following the outline: ${describe(error)}`);
-      } else if (sourceTicketRef.current > ticket) {
-        missedRef.current = true;
-      }
+      if (ticket === sequenceRef.current) setStatus(`Not following the outline: ${describe(error)}`);
       return;
     }
-    if (ticket !== sequenceRef.current || typingRef.current) {
-      if (typingRef.current || sourceTicketRef.current > ticket) missedRef.current = true;
-      return;
-    }
-    missedRef.current = false;
+    if (ticket !== sequenceRef.current || typingRef.current) return;
     baseRef.current = { text: written.text, tree, state };
-    faithfulRef.current = written.faithful;
     setFaithful(written.faithful);
-    sourceRef.current?.setEditable(written.faithful);
     sourceRef.current?.replace(written.text);
     setFollowing(true);
     setStatus(null);
@@ -115,9 +97,9 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
   const fromSource = useEffectEvent(async (closing?: string) => {
     const text = closing ?? sourceRef.current?.text();
     const agreed = baseRef.current;
-    if (text === undefined || !agreed || !faithfulRef.current) return;
+    const doc = session.getDoc();
+    if (text === undefined || !agreed || !doc) return;
     const ticket = ++sequenceRef.current;
-    sourceTicketRef.current = ticket;
     let next: Document;
     try {
       next = await readText(text);
@@ -127,34 +109,27 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
       return;
     }
     if (ticket !== sequenceRef.current || (closing === undefined && sourceRef.current?.text() !== text)) return;
-    const live = editor.getEditorState().read($readTree);
-    const deletedInOutline = new Set(droppedIds(agreed.tree, live));
-    const dropped = droppedIds(agreed.tree, next).filter((id) => !deletedInOutline.has(id));
+    let dropped = droppedIds(agreed.tree, next);
+    if (dropped.length > 0) {
+      const deletedInOutline = new Set(droppedIds(agreed.tree, editor.getEditorState().read($readTree)));
+      dropped = dropped.filter((id) => !deletedInOutline.has(id));
+    }
     if (dropped.length > 0) {
       setWarning(`Not applied: this removes id:: ${dropped.join(', ')}, which links may point to. Restore it or delete the note in the outline.`);
       return;
     }
     setWarning(null);
-    const tracked = trackCacheIds(agreed.tree, next);
-    const doc = session.getDoc();
-    if (doc && agreed.state) {
-      // Applied to the state the source was written from and merged in, so Yjs keeps what others
-      // changed since, as between two editors.
-      const shadow = fork(agreed.state, clientID);
-      const before = encodeStateVector(shadow);
-      applyTree(shadow, tracked);
-      applyUpdate(doc, encodeStateAsUpdate(shadow, before), MARKDOWN_SOURCE_TAG);
-      baseRef.current = { text, tree: readTree(shadow), state: encodeStateAsUpdate(shadow) };
-    } else {
-      // The caret stays in the source while the outline changes under it. A closing pane's apply
-      // is left untagged, so a pane reopened meanwhile follows it.
-      const tag = closing === undefined ? [MARKDOWN_SOURCE_TAG, SKIP_DOM_SELECTION_TAG] : [SKIP_DOM_SELECTION_TAG];
-      editor.update(() => $applyTree(tracked), { tag, discrete: true });
-      baseRef.current = { text, tree: editor.getEditorState().read($readTree), state: null };
-    }
+    // Applied to the state the source was written from and merged in, so Yjs keeps what others
+    // changed since, as between two editors.
+    const shadow = fork(agreed.state, clientID);
+    const before = encodeStateVector(shadow);
+    applyTree(shadow, trackCacheIds(agreed.tree, next));
+    applyUpdate(doc, encodeStateAsUpdate(shadow, before));
+    baseRef.current = { text, ...saveTree(shadow) };
     typingRef.current = false;
     setStatus(null);
-    if (missedRef.current) void fromOutline(text);
+    // Outline changes made while typing.
+    void fromOutline(text);
   });
 
   const load = useEffectEvent(loadSource);
@@ -172,7 +147,6 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
       void fromOutline(source);
       return;
     }
-    missedRef.current = true;
     // Deleting the note in the outline may resolve the warning.
     if (warning) edited();
   });
@@ -185,7 +159,6 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
       if (!current || !hostRef.current) return;
       handle = createSourceEditor(hostRef.current, edited);
       handle.replace(baseRef.current?.text ?? '');
-      handle.setEditable(faithfulRef.current);
       sourceRef.current = handle;
       setLoaded('ready');
     }, () => {
@@ -200,6 +173,10 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
   }, [portalRoot]);
 
   useEffect(() => {
+    sourceRef.current?.setEditable(faithful);
+  }, [faithful, loaded]);
+
+  useEffect(() => {
     const controller = new AbortController();
     let outlineTimer: ReturnType<typeof setTimeout> | undefined;
     load(controller.signal).then((saved) => {
@@ -208,8 +185,8 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
     }).catch((error: unknown) => {
       if (!controller.signal.aborted) setStatus(`Could not load: ${describe(error)}`);
     });
-    const unregister = editor.registerUpdateListener(({ tags, dirtyElements, dirtyLeaves }) => {
-      if (tags.has(MARKDOWN_SOURCE_TAG) || (dirtyElements.size === 0 && dirtyLeaves.size === 0)) return;
+    const unregister = editor.registerUpdateListener(({ dirtyElements, dirtyLeaves }) => {
+      if (dirtyElements.size === 0 && dirtyLeaves.size === 0) return;
       clearTimeout(outlineTimer);
       outlineTimer = setTimeout(outlineChanged, OUTLINE_PAUSE_MS);
     });

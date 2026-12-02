@@ -6,7 +6,7 @@ from notes.views import NotesView
 from rest_framework import serializers
 from rest_framework.response import Response
 
-from . import text_format
+from . import outline_tree, text_format
 from .models import FILE_MAX_BYTES
 
 
@@ -70,14 +70,6 @@ def markup(document):
     return levels * max(4, widest + 2)
 
 
-def without_cache_ids(value):
-    if isinstance(value, dict):
-        return {key: without_cache_ids(item) for key, item in value.items() if key != "cacheId"}
-    if isinstance(value, list):
-        return [without_cache_ids(item) for item in value]
-    return value
-
-
 class ReadView(NotesView):
     @extend_schema(request=ReadRequestSerializer, responses={200: ReadingSerializer})
     def post(self, request):
@@ -112,6 +104,5 @@ class WriteView(NotesView):
             raise serializers.ValidationError({"tree": "Nested too deep to write."}) from error
         if too_large(text):
             raise serializers.ValidationError({"tree": "Over the file limit."})
-        reading = text_format.read(text)
-        faithful = without_cache_ids(text_format.to_json(reading)) == without_cache_ids(tree)
+        faithful = outline_tree.same(text_format.to_json(text_format.read(text)), tree)
         return Response({"text": text, "faithful": faithful})

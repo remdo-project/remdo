@@ -226,7 +226,7 @@ function $place(list: ListNode, previous: ListItemNode | null, nodes: LexicalNod
   else list.append(...nodes);
 }
 
-function sameJson(a: unknown, b: unknown): boolean {
+export function sameJson(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
   if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
   if (Array.isArray(a) !== Array.isArray(b)) return false;
