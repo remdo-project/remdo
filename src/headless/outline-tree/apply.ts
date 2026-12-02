@@ -143,7 +143,7 @@ function $applyChildren(list: ListNode, notes: readonly TreeNote[], matching: Ma
 }
 
 /** What a note says: its kind, name and text, not its marker, checkbox or ID. */
-const contentKey = (note: TreeNote) =>
+export const contentKey = (note: TreeNote) =>
   JSON.stringify(note.kind === 'body' ? ['body', note.blocks.map((block) => block.map(runKey))] : ['outline', note.name, note.runs.map(runKey)]);
 
 // Fields in a fixed order, so trees built by Python and TypeScript compare alike.
