@@ -255,8 +255,10 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
       return;
     }
     request.resume();
-    const document = server.hocuspocus.documents.get(workspaceRoom(workspace));
+    const room = workspaceRoom(workspace);
     try {
+      // A room still loading may have read the file before the change.
+      const document = server.hocuspocus.documents.get(room) ?? await server.hocuspocus.loadingDocuments.get(room);
       if (document && !deleted.has(document)) await document.saveMutex.runExclusive(() => takeFile(document));
       response.writeHead(204).end();
     } catch {

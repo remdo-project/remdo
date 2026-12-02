@@ -42,6 +42,7 @@ let workspaceSaves: Array<string | null>;
 let workspaceReplies: Array<{ status: number; body: unknown } | 'dropped'>;
 let workspaceLoads: Array<{ status: number; body: unknown }>;
 let workspaceLoadCount: number;
+let holdWorkspaceLoad: Promise<void> | undefined;
 let origin: string;
 const clients: HocuspocusProvider[] = [];
 let runtime: ReturnType<typeof createCollaborationServer>;
@@ -104,6 +105,7 @@ async function answerWorkspace(request: IncomingMessage, response: ServerRespons
   }
   if (request.method === 'GET') {
     workspaceLoadCount++;
+    await holdWorkspaceLoad;
     const load = workspaceLoads.shift() ?? { status: 200, body: { version: 'v1', state: null } };
     response.writeHead(load.status).end(JSON.stringify(load.body));
     return;
@@ -140,6 +142,7 @@ beforeEach(async () => {
   workspaceReplies = [];
   workspaceLoads = [];
   workspaceLoadCount = 0;
+  holdWorkspaceLoad = undefined;
   backend.listen(0, '127.0.0.1');
   await once(backend, 'listening');
   runtime = createCollaborationServer({
@@ -746,6 +749,21 @@ it('refuses a workspace notice without the internal secret and ignores one for a
   expect((await noticeWorkspace('ws', {})).status).toBe(403);
   expect((await noticeWorkspace('ws')).status).toBe(204);
   expect(workspaceLoadCount).toBe(0);
+});
+
+it('merges a file changed while its workspace room was still loading', async () => {
+  const held = createDeferred();
+  holdWorkspaceLoad = held.promise;
+  const provider = connect('workspace:ws');
+  await expect.poll(() => workspaceLoadCount).toBe(1);
+  workspaceLoads = [{ status: 200, body: { version: 'v1', state: null } }, { status: 200, body: { version: 'v2', state: stateWith('from file') } }];
+
+  const notice = noticeWorkspace('ws');
+  holdWorkspaceLoad = undefined;
+  held.resolve();
+
+  expect((await notice).status).toBe(204);
+  await expect.poll(() => provider.document.getText('file').toString()).toBe('from file');
 });
 
 it('takes a file it failed to take before saving over it', async () => {
