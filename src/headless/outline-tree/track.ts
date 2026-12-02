@@ -84,16 +84,16 @@ function pair(before: readonly TreeNote[], after: readonly TreeNote[]): Map<numb
 
 /**
  * `next`, read from an edit of the text `base` was written as, with the cache IDs of the notes it
- * continues, as Carry in the architecture's outline tree defines.
+ * continues, as Track in the architecture's outline tree defines.
  */
-export function carryCacheIds(base: Document, next: Document): Document {
+export function trackCacheIds(base: Document, next: Document): Document {
   const baseNotes = inOrder(base.children);
   const pairs = pair(baseNotes, inOrder(next.children));
   let index = 0;
-  const carry = (note: TreeNote): TreeNote => {
+  const track = (note: TreeNote): TreeNote => {
     const from = pairs.get(index++);
     const cacheId = from === undefined ? null : baseNotes[from]!.cacheId;
-    return note.kind === 'outline' ? { ...note, cacheId, children: note.children.map(carry) } : { ...note, cacheId };
+    return note.kind === 'outline' ? { ...note, cacheId, children: note.children.map(track) } : { ...note, cacheId };
   };
-  return { ...next, children: next.children.map(carry) };
+  return { ...next, children: next.children.map(track) };
 }
