@@ -96,9 +96,7 @@ def _keep_base(workspace, version, tree):
         workspace=workspace, version=version, defaults={"tree": tree}
     )
     if created:
-        models.DocumentBase.objects.filter(
-            workspace=workspace, given_at__lt=_oldest_kept()
-        ).delete()
+        models.DocumentBase.objects.filter(given_at__lt=_oldest_kept()).delete()
 
 
 def _oldest_kept():

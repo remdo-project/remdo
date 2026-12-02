@@ -768,6 +768,9 @@ class SingleFileWorkspaceTests(TestCase):
         self.assertEqual(refusal.exception.code, "FAILED_PRECONDITION")
 
     def test_a_version_given_more_than_a_week_ago_is_stale(self):
+        idle = Workspace.objects.create(name="Idle", owner=self.owner)
+        store.commit(idle, self.owner, "", {"README.md": (None, b"- idle\n")})
+        notes.read(self.owner, f"{idle.pk}/README.md", depth=1)
         (a, b), read = self.saved_over()
         later = timezone.now() + timedelta(days=7, minutes=1)
 
