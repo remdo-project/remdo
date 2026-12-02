@@ -177,8 +177,9 @@ and the Markdown between them as written. Fold state stays out of it.
   same content in order; where as many notes of a kind replace as many between
   continued ones, a note continues the one in its place, so a note rewritten in
   place keeps its ID. Unlike Apply, Track has the edit's own base, which makes
-  that place meaningful. An edit too large to compare keeps only unchanged
-  notes. **Deterministic.**
+  that place meaningful. When too many notes lie between an edit's first and
+  last change to compare them all, only notes with unchanged content keep
+  their IDs. **Deterministic.**
 - **Apply** changes a document's Yjs state to hold a given tree. A tree note
   holding a cache ID updates the note holding it. A tree note no ID matches, as
   in a tree read from a file, updates an unclaimed sibling with the same kind,
