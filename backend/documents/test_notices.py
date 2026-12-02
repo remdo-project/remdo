@@ -88,6 +88,9 @@ class DocumentListNoticeTests(TestCase):
         self.hub.server_close()
         with self.assertLogs("documents.notices", "WARNING") as logs:
             self.notified("put", f"/api/documents/{self.document.pk}", {"title": "Renamed"})
-        self.assertEqual(logs.output, ["WARNING:documents.notices:document-list notice failed"])
+        self.assertEqual(
+            logs.output,
+            ["WARNING:documents.notices:hub notice failed: /internal/document-list-changed"],
+        )
         self.document.refresh_from_db()
         self.assertEqual(self.document.title, "Renamed")

@@ -1,4 +1,4 @@
-"""Document-list change notices relayed to connected sessions by the collaboration hub."""
+"""Change notices sent to the collaboration hub, which relays them to connected sessions."""
 
 import json
 import logging
@@ -15,11 +15,18 @@ def document_audience(document):
 
 
 def notify_document_list_changed(user_ids):
-    body = json.dumps({"userIds": [str(user_id) for user_id in user_ids]}).encode()
+    # Connected sessions reread their list when their stream reconnects, so a
+    # lost notice delays an update without failing the committed change.
+    relay("/internal/document-list-changed", {"userIds": [str(user_id) for user_id in user_ids]})
+
+
+def relay(path, payload):
+    """POST `payload` to the collaboration hub's internal `path` once the transaction commits."""
+    body = json.dumps(payload).encode()
 
     def send():
         request = Request(
-            f"{settings.COLLAB_SERVER_ORIGIN}/internal/document-list-changed",
+            f"{settings.COLLAB_SERVER_ORIGIN}{path}",
             data=body,
             method="POST",
             headers={
@@ -30,9 +37,7 @@ def notify_document_list_changed(user_ids):
         try:
             with urlopen(request, timeout=1):
                 pass
-        # Connected sessions reread their list when their stream reconnects, so a
-        # lost notice delays an update without failing the committed change.
         except OSError:
-            logger.warning("document-list notice failed")
+            logger.warning("hub notice failed: %s", path)
 
     transaction.on_commit(send)

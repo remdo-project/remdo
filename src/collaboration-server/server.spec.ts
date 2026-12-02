@@ -40,6 +40,8 @@ let holdStore: Promise<void> | undefined;
 let releaseStore: (() => void) | undefined;
 let workspaceSaves: Array<string | null>;
 let workspaceReplies: Array<{ status: number; body: unknown } | 'dropped'>;
+let workspaceLoads: Array<{ status: number; body: unknown }>;
+let workspaceLoadCount: number;
 let origin: string;
 const clients: HocuspocusProvider[] = [];
 let runtime: ReturnType<typeof createCollaborationServer>;
@@ -101,7 +103,9 @@ async function answerWorkspace(request: IncomingMessage, response: ServerRespons
     return;
   }
   if (request.method === 'GET') {
-    response.writeHead(200).end(JSON.stringify({ version: 'v1', state: null }));
+    workspaceLoadCount++;
+    const load = workspaceLoads.shift() ?? { status: 200, body: { version: 'v1', state: null } };
+    response.writeHead(load.status).end(JSON.stringify(load.body));
     return;
   }
   const chunks: Buffer[] = [];
@@ -134,6 +138,8 @@ beforeEach(async () => {
   releaseStore = undefined;
   workspaceSaves = [];
   workspaceReplies = [];
+  workspaceLoads = [];
+  workspaceLoadCount = 0;
   backend.listen(0, '127.0.0.1');
   await once(backend, 'listening');
   runtime = createCollaborationServer({
@@ -704,10 +710,55 @@ it('keeps the file version a workspace room applied when the save after it fails
   provider.document.getText('text').insert(0, 'typed');
   await expect.poll(() => provider.unsyncedChanges).toBe(0);
   workspaceReplies = [{ status: 409, body: { version: 'v2', tree: { id: null, children: [] } } }, 'dropped'];
+  workspaceLoads = [{ status: 200, body: { version: 'v2', state: null } }];
   expect(await persist(provider)).toBe('failed');
 
   expect(await persist(provider)).toBe('persisted');
   expect(workspaceSaves.slice(0, 3)).toEqual(['v1', 'v2', 'v2']);
+});
+
+function noticeWorkspace(workspace: string, headers: Record<string, string> = { [INTERNAL_SECRET_HEADER]: secret }) {
+  return fetch(`${origin}/internal/workspaces/${workspace}/changed`, { method: 'POST', headers, body: '{}' });
+}
+
+function stateWith(value: string) {
+  const doc = new Y.Doc();
+  doc.getText('file').insert(0, value);
+  return Buffer.from(Y.encodeStateAsUpdate(doc)).toString('base64');
+}
+
+it('merges a changed file into an open workspace room at once, keeping what its clients typed', async () => {
+  const provider = connect('workspace:ws');
+  await expect.poll(() => provider.synced).toBe(true);
+  provider.document.getText('text').insert(0, 'typed');
+  await expect.poll(() => provider.unsyncedChanges).toBe(0);
+  workspaceLoads = [{ status: 200, body: { version: 'v2', state: stateWith('from file') } }];
+
+  expect((await noticeWorkspace('ws')).status).toBe(204);
+
+  await expect.poll(() => provider.document.getText('file').toString()).toBe('from file');
+  expect(provider.document.getText('text').toString()).toBe('typed');
+  expect(await persist(provider)).toBe('persisted');
+  expect(workspaceSaves.at(-1)).toBe('v2');
+});
+
+it('refuses a workspace notice without the internal secret and ignores one for a closed room', async () => {
+  expect((await noticeWorkspace('ws', {})).status).toBe(403);
+  expect((await noticeWorkspace('ws')).status).toBe(204);
+  expect(workspaceLoadCount).toBe(0);
+});
+
+it('takes a file it failed to take before saving over it', async () => {
+  const provider = connect('workspace:ws');
+  await expect.poll(() => provider.synced).toBe(true);
+  workspaceLoads = [{ status: 503, body: {} }, { status: 200, body: { version: 'v2', state: stateWith('from file') } }];
+  expect((await noticeWorkspace('ws')).status).toBe(503);
+
+  provider.document.getText('text').insert(0, 'typed');
+  expect(await persist(provider)).toBe('persisted');
+
+  expect(provider.document.getText('file').toString()).toBe('from file');
+  expect(workspaceSaves.at(-1)).toBe('v2');
 });
 
 function openDocumentListSocket(headers: Record<string, string>) {

@@ -186,18 +186,55 @@ describe('workspace rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
     }
   });
 
-  it('take a file changed behind an open room instead of overwriting it', async () => {
-    const workspace = await createWorkspace('- a\n');
+  it('merge a note operation into an open room at once, keeping what its clients typed', async () => {
+    const workspace = await createWorkspace('- a\n- b\n- c\n');
+    const first = await open(workspace);
+    const second = await open(workspace);
+    try {
+      const { version, refs } = await readNotes(workspace);
+      applyTree(first.doc, retext(readTree(first.doc), 'a', 'a by first'));
+      applyTree(second.doc, retext(readTree(second.doc), 'c', 'c by second'));
+
+      await call([{ op: 'setText', target: refs.get('- b')!, text: '- b by agent' }], { [`${workspace}/README.md`]: version });
+
+      const merged = ['a by first', 'b by agent', 'c by second'];
+      await expect.poll(() => texts(readTree(first.doc))).toEqual(merged);
+      await expect.poll(() => texts(readTree(second.doc))).toEqual(merged);
+      await first.persisted();
+      await second.persisted();
+      expect((await readme(workspace)).content).toBe('- a by first\n- b by agent\n- c by second\n');
+    } finally {
+      first.close();
+      second.close();
+    }
+  });
+
+  it('keep the cache ID of a note an operation edits in an open room', async () => {
+    const workspace = await createWorkspace('- a\n- b\n');
     const room = await open(workspace);
     try {
-      const path = `${workspace}/README.md`;
-      await call([{ op: 'setContent', target: path, content: '- agent\n' }], { [path]: (await readme(workspace)).version ?? null });
+      const before = cacheIds(readTree(room.doc));
+      const { version, refs } = await readNotes(workspace);
+      await call([{ op: 'setText', target: refs.get('- b')!, text: '- b by agent' }], { [`${workspace}/README.md`]: version });
 
+      await expect.poll(() => texts(readTree(room.doc))).toEqual(['a', 'b by agent']);
+      expect(cacheIds(readTree(room.doc))).toEqual(before);
+    } finally {
+      room.close();
+    }
+  });
+
+  it('take Set content behind an open room, keeping what was typed in notes it leaves alone', async () => {
+    const workspace = await createWorkspace('- a\n- b\n');
+    const room = await open(workspace);
+    try {
       applyTree(room.doc, retext(readTree(room.doc), 'a', 'a typed'));
-      await room.persisted();
+      const path = `${workspace}/README.md`;
+      await call([{ op: 'setContent', target: path, content: '- a\n- b\n- agent\n' }], { [path]: (await readme(workspace)).version ?? null });
 
-      expect((await readme(workspace)).content).toBe('- agent\n');
-      await expect.poll(() => texts(readTree(room.doc))).toEqual(['agent']);
+      await expect.poll(() => texts(readTree(room.doc))).toEqual(['a typed', 'b', 'agent']);
+      await room.persisted();
+      expect((await readme(workspace)).content).toBe('- a typed\n- b\n- agent\n');
     } finally {
       room.close();
     }

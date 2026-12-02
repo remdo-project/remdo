@@ -20,7 +20,7 @@ import {
   DOCUMENT_LIST_KEEPALIVE_INTERVAL_MS,
   DOCUMENT_LIST_PATH,
 } from '#platform/net/document-list-socket';
-import { workspaceOfRoom as workspaceOf } from '#platform/net/workspace-room';
+import { workspaceRoom, workspaceOfRoom as workspaceOf } from '#platform/net/workspace-room';
 
 export const INTERNAL_SECRET_HEADER = 'X-Remdo-Collaboration-Secret';
 
@@ -46,6 +46,8 @@ class DocumentDeleted extends Error {
   constructor() { super('collaboration.document-deleted'); }
 }
 
+const WORKSPACE_NOTICE = /^\/internal\/workspaces\/([^/]+)\/changed$/u;
+
 // Django refused a workspace room's save for good; another try succeeds only after an edit.
 class SaveRefused extends Error {
   constructor() { super('collaboration.save-refused'); }
@@ -69,6 +71,9 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
   const queuedSaves = new Map<Document, Promise<void>>();
   // A loaded workspace room's file version, which its Yjs state holds.
   const workspaceVersions = new WeakMap<Document, string | null>();
+  // Rooms whose row may hold a file they haven't taken: a room's save over it would undo it, since
+  // Django takes a row on the current file as the room's own last save.
+  const untaken = new WeakSet<Document>();
   let revision = 0;
   let stopping = false;
   let server: Server;
@@ -141,29 +146,42 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
     response.writeHead(204).end();
   }
 
+  function putWorkspace(name: string, doc: Y.Doc, version: string | null, load: boolean) {
+    const { tree, state } = saveTree(doc);
+    return requestDjango(endpoint(name, 'content'), {
+      method: 'PUT',
+      headers: { ...internalHeaders, 'Content-Type': 'application/json' },
+      body: Buffer.from(JSON.stringify({ state: Buffer.from(state).toString('base64'), tree, version, load })),
+      signal: AbortSignal.timeout(DJANGO_REQUEST_TIMEOUT_MS),
+    });
+  }
+
   /**
-   * Save a workspace room's tree as its file, with its state. A file changed
-   * since the state's version is applied to the state, which then saves again; each version the
-   * state comes to hold is recorded at once, so a later failure can't make a save apply it twice.
+   * Save a workspace room's tree as its file, with its state. A file changed since the state's
+   * version is first taken into the room, and the save tried again.
    */
-  async function saveWorkspaceRoom(document: Document, doc: Y.Doc = document, load = false) {
+  async function saveWorkspaceRoom(document: Document) {
+    if (untaken.has(document)) await takeFile(document);
     for (;;) {
-      const { tree, state } = saveTree(doc);
-      const version = workspaceVersions.get(document) ?? null;
-      const response = await requestDjango(endpoint(document.name, 'content'), {
-        method: 'PUT',
-        headers: { ...internalHeaders, 'Content-Type': 'application/json' },
-        body: Buffer.from(JSON.stringify({ state: Buffer.from(state).toString('base64'), tree, version, load })),
-        signal: AbortSignal.timeout(DJANGO_REQUEST_TIMEOUT_MS),
-      });
+      const response = await putWorkspace(document.name, document, workspaceVersions.get(document) ?? null, false);
       if (response.status !== 409) {
         if (response.ok) workspaceVersions.set(document, (JSON.parse(response.body.toString()) as { version: string | null }).version);
         return response;
       }
-      const current = JSON.parse(response.body.toString()) as { version: string | null; tree: OutlineDocument };
-      applyTree(doc, current.tree);
-      workspaceVersions.set(document, current.version);
+      await takeFile(document);
     }
+  }
+
+  /**
+   * Merge the file into an open room as a Yjs update: its row's state, which the room holds,
+   * with the file applied and saved. Concurrent typing merges as another client's would.
+   */
+  async function takeFile(document: Document) {
+    untaken.add(document);
+    const { state, version } = await loadWorkspaceState(document.name);
+    Y.applyUpdate(document, state);
+    workspaceVersions.set(document, version);
+    untaken.delete(document);
   }
 
   async function writeState(document: Document) {
@@ -203,24 +221,48 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
   }
 
   /**
-   * A workspace room's state. When it doesn't hold the current file, the file's tree is applied
-   * and saved before any client syncs, so every load after one change gives the same state.
+   * A workspace room's state, as its row holds it. When that doesn't hold the current file, the
+   * file's tree is applied and saved before any client syncs, so every load after one change gives
+   * the same state.
    */
-  async function loadWorkspaceRoom(document: Document) {
-    const loaded = JSON.parse((await loadContent(endpoint(document.name, 'content'))).toString()) as {
+  async function loadWorkspaceState(name: string) {
+    const loaded = JSON.parse((await loadContent(endpoint(name, 'content'))).toString()) as {
       version: string | null; state: string | null; tree?: OutlineDocument;
     };
-    workspaceVersions.set(document, loaded.version);
     const doc = new Y.Doc();
     if (loaded.state) Y.applyUpdate(doc, Buffer.from(loaded.state, 'base64'));
-    if (loaded.tree) {
-      applyTree(doc, loaded.tree);
-      const saved = await saveWorkspaceRoom(document, doc, true).catch(() => null);
-      if (!saved?.ok) throw new CollaborationUnavailable('collaboration.load-failed');
+    let { version, tree } = loaded;
+    while (tree) {
+      applyTree(doc, tree);
+      const response = await putWorkspace(name, doc, version, true).catch(() => null);
+      if (!response || (!response.ok && response.status !== 409)) throw new CollaborationUnavailable('collaboration.load-failed');
+      ({ version, tree } = JSON.parse(response.body.toString()) as { version: string | null; tree?: OutlineDocument });
     }
     const state = Y.encodeStateAsUpdate(doc);
     doc.destroy();
+    return { state, version };
+  }
+
+  async function loadWorkspaceRoom(document: Document) {
+    const { state, version } = await loadWorkspaceState(document.name);
+    workspaceVersions.set(document, version);
     return state;
+  }
+
+  async function takeNotice(request: IncomingMessage, response: ServerResponse, workspace: string) {
+    if (!authorizedOperator(request.headers[INTERNAL_SECRET_HEADER.toLowerCase()] as string | undefined)) {
+      response.writeHead(403).end();
+      return;
+    }
+    request.resume();
+    const document = server.hocuspocus.documents.get(workspaceRoom(workspace));
+    try {
+      if (document && !deleted.has(document)) await document.saveMutex.runExclusive(() => takeFile(document));
+      response.writeHead(204).end();
+    } catch {
+      // The room takes the file at its next save instead.
+      response.writeHead(503).end();
+    }
   }
 
   async function loadContent(url: URL) {
@@ -366,6 +408,8 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
         response.writeHead(stopping ? 503 : 200).end();
       } else if (request.url === '/internal/document-list-changed' && request.method === 'POST') {
         await relayDocumentListNotice(request, response);
+      } else if (WORKSPACE_NOTICE.test(request.url ?? '') && request.method === 'POST') {
+        await takeNotice(request, response, WORKSPACE_NOTICE.exec(request.url!)![1]!);
       } else if (request.url === '/internal/editor' && request.method === 'POST') {
         if (stopping) response.writeHead(503).end();
         else if (!authorizedOperator(request.headers[INTERNAL_SECRET_HEADER.toLowerCase()] as string | undefined)
