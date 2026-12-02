@@ -58,9 +58,10 @@ content, and deletes the workspace's history with it.
 2. A call states the expected content of every file it changes, as the store
    requires. Set text and Ensure ID on a note of a workspace's document may
    instead state an earlier version of the document that a Read of its notes,
-   or a call changing it, returned: the operation then applies to the document
-   as it is when the note itself, apart from its children, reads as it did in
-   that version, and is otherwise refused. **Deterministic.**
+   or a call changing it, returned in the last 7 days: the operation then
+   applies to the document as it is when the note itself, apart from its
+   children, reads as it did in that version, and is otherwise refused.
+   **Deterministic.**
 3. An operation is refused when its target path is taken, or when it would put
    a note somewhere the [text format](../../format.md) can't hold it, such as a
    heading under a deeper heading. **Deterministic.**

@@ -115,6 +115,7 @@ class DocumentBase(models.Model):
     workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE, related_name="+")
     version = models.CharField(max_length=64)
     tree = models.JSONField()
+    given_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         default_permissions = ()

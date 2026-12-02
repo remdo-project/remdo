@@ -299,9 +299,9 @@ unchanged.
   lose no unsaved edits; a room the hub doesn't reach takes it at its next
   save.
 - **Bases:** the tree, cache IDs included, of each version of the document
-  that a note operation returned with its notes is kept until the workspace
-  is deleted, so an operation stating an earlier version can tell which notes
-  changed since.
+  that a note operation returned with its notes is kept for 7 days after it
+  was last returned, so an operation stating an earlier version can tell which
+  notes changed since.
 - **Stale client:** loading a file's tree into an empty state starts a new
   lineage of the document's Yjs state. A client holding state from an earlier
   lineage never syncs it; what it changed since its last synced text merges

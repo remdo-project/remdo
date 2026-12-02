@@ -1,13 +1,15 @@
 import re
+from datetime import timedelta
 from unittest import mock
 
 from accounts.models import User
 from django.conf import settings
 from django.test import TestCase
+from django.utils import timezone
 from notes import service as notes
 
 from . import source, store
-from .models import Blob, DocumentState, Workspace
+from .models import Blob, DocumentBase, DocumentState, Workspace
 
 DOC = "# Plan\n\n- step\n    - id:: k3x9\n"
 OTHER = "- other\n  - id:: p7q2\n"
@@ -698,6 +700,29 @@ class SingleFileWorkspaceTests(TestCase):
             )
 
         self.assertEqual(refusal.exception.code, "FAILED_PRECONDITION")
+
+    def test_a_version_given_more_than_a_week_ago_is_stale(self):
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n- b\n")})
+        (a, b), read = self.read_notes()
+        notes.call(
+            self.owner, [{"op": "setText", "target": b, "text": "- b2"}], {self.readme: read}
+        )
+        later = timezone.now() + timedelta(days=7, minutes=1)
+
+        with mock.patch("django.utils.timezone.now", return_value=later):
+            with self.assertRaises(notes.Refusal) as refusal:
+                notes.call(
+                    self.owner,
+                    [{"op": "setText", "target": a, "text": "- a2"}],
+                    {self.readme: read},
+                )
+            self.read_notes()
+
+        self.assertEqual(refusal.exception.code, "FAILED_PRECONDITION")
+        self.assertEqual(
+            list(DocumentBase.objects.values_list("version", flat=True)),
+            [store.read(self.workspace, "README.md").blob_hash],
+        )
 
     def test_set_content_from_an_earlier_version_is_refused(self):
         store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n- b\n")})

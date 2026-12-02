@@ -3,8 +3,10 @@ state): the cache IDs Apply gives a tree's notes, and a document's current tree.
 
 import copy
 import json
+from datetime import timedelta
 
 from django.db import transaction
+from django.utils import timezone
 
 from . import models, store
 
@@ -62,10 +64,15 @@ def keep(workspace, tree, version):
         _keep_base(workspace, version, tree)
 
 
+BASE_KEPT = timedelta(days=7)
+
+
 def base(workspace, version):
-    """The tree a caller was given with `version` of `workspace`'s document, if kept."""
+    """The tree a caller was given with `version` of `workspace`'s document, if given recently."""
     return (
-        models.DocumentBase.objects.filter(workspace=workspace, version=version)
+        models.DocumentBase.objects.filter(
+            workspace=workspace, version=version, given_at__gte=_oldest_kept()
+        )
         .values_list("tree", flat=True)
         .first()
     )
@@ -85,9 +92,14 @@ def _own(tree, cache_id):
 
 
 def _keep_base(workspace, version, tree):
+    models.DocumentBase.objects.filter(workspace=workspace, given_at__lt=_oldest_kept()).delete()
     models.DocumentBase.objects.update_or_create(
         workspace=workspace, version=version, defaults={"tree": tree}
     )
+
+
+def _oldest_kept():
+    return timezone.now() - BASE_KEPT
 
 
 def _locked(workspace):
