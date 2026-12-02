@@ -7,6 +7,8 @@ const inOrder = (notes: readonly TreeNote[]): TreeNote[] =>
 // Past this many cells, comparing the changed middle would cost too much memory per edit.
 const MAX_DIFF_CELLS = 4_000_000;
 
+const range = (start: number, end: number) => Array.from({ length: end - start }, (_, k) => start + k);
+
 function uniqueUnpaired(keys: readonly string[], paired: (index: number) => boolean): Map<string, number | null> {
   const unique = new Map<string, number | null>();
   keys.forEach((key, index) => {
@@ -16,24 +18,27 @@ function uniqueUnpaired(keys: readonly string[], paired: (index: number) => bool
 }
 
 /** For each new note, by position in document order, the old note it continues. */
-function pair(before: readonly string[], after: readonly string[]): Map<number, number> {
+function pair(before: readonly TreeNote[], after: readonly TreeNote[]): Map<number, number> {
+  const oldKeys = before.map(contentKey);
+  const newKeys = after.map(contentKey);
   const map = new Map<number, number>();
   let head = 0;
-  while (head < before.length && head < after.length && before[head] === after[head]) {
+  while (head < oldKeys.length && head < newKeys.length && oldKeys[head] === newKeys[head]) {
     map.set(head, head);
     head++;
   }
   let tail = 0;
   while (
-    tail < before.length - head && tail < after.length - head
-    && before[before.length - 1 - tail] === after[after.length - 1 - tail]
+    tail < oldKeys.length - head && tail < newKeys.length - head
+    && oldKeys[oldKeys.length - 1 - tail] === newKeys[newKeys.length - 1 - tail]
   ) {
-    map.set(after.length - 1 - tail, before.length - 1 - tail);
+    map.set(newKeys.length - 1 - tail, oldKeys.length - 1 - tail);
     tail++;
   }
-  const old = before.slice(head, before.length - tail);
-  const cur = after.slice(head, after.length - tail);
-  if (old.length * cur.length <= MAX_DIFF_CELLS) {
+  const old = oldKeys.slice(head, oldKeys.length - tail);
+  const cur = newKeys.slice(head, newKeys.length - tail);
+  const gaps: [oldStart: number, oldEnd: number, newStart: number, newEnd: number][] = [];
+  if (old.length > 0 && cur.length > 0 && old.length * cur.length <= MAX_DIFF_CELLS) {
     const lcs = Array.from({ length: old.length + 1 }, () => new Uint32Array(cur.length + 1));
     for (let i = old.length - 1; i >= 0; i--) {
       for (let j = cur.length - 1; j >= 0; j--) {
@@ -48,20 +53,27 @@ function pair(before: readonly string[], after: readonly string[]): Map<number, 
     }
     let previous: [number, number] = [-1, -1];
     for (const anchor of [...anchors, [old.length, cur.length] as [number, number]]) {
-      const removed = anchor[0] - previous[0] - 1;
-      const added = anchor[1] - previous[1] - 1;
-      if (removed === added) {
-        for (let k = 1; k <= added; k++) map.set(head + previous[1] + k, head + previous[0] + k);
-      }
+      gaps.push([head + previous[0] + 1, head + anchor[0], head + previous[1] + 1, head + anchor[1]]);
       if (anchor[0] < old.length) map.set(head + anchor[1], head + anchor[0]);
       previous = anchor;
     }
   }
-  const paired = new Set(map.values());
-  const unpairedOld = uniqueUnpaired(before, (index) => paired.has(index));
-  for (const [key, index] of uniqueUnpaired(after, (index) => map.has(index))) {
+  const pairedOld = new Set(map.values());
+  const unpairedOld = uniqueUnpaired(oldKeys, (index) => pairedOld.has(index));
+  for (const [key, index] of uniqueUnpaired(newKeys, (index) => map.has(index))) {
     const from = unpairedOld.get(key);
-    if (index !== null && from !== undefined && from !== null) map.set(index, from);
+    if (index !== null && from !== undefined && from !== null) {
+      map.set(index, from);
+      pairedOld.add(from);
+    }
+  }
+  // Content matches come first, so a moved note is never displaced by one rewritten in its old place.
+  for (const [oldStart, oldEnd, newStart, newEnd] of gaps) {
+    for (const kind of ['outline', 'body'] as const) {
+      const removed = range(oldStart, oldEnd).filter((i) => !pairedOld.has(i) && before[i]!.kind === kind);
+      const added = range(newStart, newEnd).filter((j) => !map.has(j) && after[j]!.kind === kind);
+      if (removed.length === added.length) added.forEach((j, k) => map.set(j, removed[k]!));
+    }
   }
   return map;
 }
@@ -72,12 +84,11 @@ function pair(before: readonly string[], after: readonly string[]): Map<number, 
  */
 export function carryCacheIds(base: Document, next: Document): Document {
   const baseNotes = inOrder(base.children);
-  const pairs = pair(baseNotes.map(contentKey), inOrder(next.children).map(contentKey));
+  const pairs = pair(baseNotes, inOrder(next.children));
   let index = 0;
   const carry = (note: TreeNote): TreeNote => {
     const from = pairs.get(index++);
-    const old = from === undefined ? undefined : baseNotes[from];
-    const cacheId = old?.kind === note.kind && old.cacheId !== null ? old.cacheId : note.cacheId;
+    const cacheId = (from === undefined ? null : baseNotes[from]!.cacheId) ?? note.cacheId;
     return note.kind === 'outline' ? { ...note, cacheId, children: note.children.map(carry) } : { ...note, cacheId };
   };
   return { ...next, children: next.children.map(carry) };

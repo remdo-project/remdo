@@ -54,6 +54,27 @@ describe('carryCacheIds', () => {
     expect(cacheIds(carryCacheIds(base, doc(note('Two'), note('Three'), note('One'))))).toEqual(['c2', 'c3', 'c1']);
   });
 
+  it('keeps the cache IDs of notes swapped unchanged', () => {
+    const before = doc(note('A', 'c1'), note('B', 'c2'), note('C', 'c3'), note('D', 'c4'));
+    const next = doc(note('D'), note('B'), note('C'), note('A'));
+
+    expect(cacheIds(carryCacheIds(before, next))).toEqual(['c4', 'c2', 'c3', 'c1']);
+  });
+
+  it('gives a moved note its own cache ID rather than to a note inserted in its place', () => {
+    const before = doc(note('One', 'c1'), note('Two', 'c2'), note('Three', 'c3'), note('Four', 'c4'));
+    const next = doc(note('One'), note('New'), note('Three'), note('Four'), note('Two'));
+
+    expect(cacheIds(carryCacheIds(before, next))).toEqual(['c1', null, 'c3', 'c4', 'c2']);
+  });
+
+  it('pairs notes rewritten in place by kind', () => {
+    const before = doc(note('One', 'c1', [note('Two', 'c2'), body('Details', 'c3')]), note('Four', 'c4'));
+    const next = doc(note('One', null, [body('Details, edited'), note('Two, edited')]), note('Four'));
+
+    expect(cacheIds(carryCacheIds(before, next))).toEqual(['c1', 'c3', 'c2', 'c4']);
+  });
+
   it('keeps cache IDs of a note indented under its sibling, and of its children', () => {
     const before = doc(note('One', 'c1'), note('Two', 'c2', [note('Child', 'c3')]));
     const next = doc(note('One', null, [note('New'), note('Two', null, [note('Child')])]));
