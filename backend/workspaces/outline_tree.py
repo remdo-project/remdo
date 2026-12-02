@@ -38,23 +38,56 @@ def current(tree, reading):
     return tree if tree is not None and same(tree, reading) else match(reading, tree)
 
 
-def kept(workspace, reading, version):
+def kept(workspace, reading, version, given=False):
     """The current tree of `workspace`'s document, whose file at `version` reads as `reading`,
-    which its cache row then holds while that version is still the file's."""
+    which its cache row then holds while that version is still the file's, and, when `given` to a
+    caller, the version's base."""
     with transaction.atomic():
         rows = _locked(workspace)
         tree = rows.values_list("tree", flat=True).first()
         result = current(tree, reading)
-        if result is not tree and store.version(workspace, store.README) == version:
-            _store(workspace, rows, result)
+        if store.version(workspace, store.README) == version:
+            if result is not tree:
+                _store(workspace, rows, result)
+            if given and version is not None:
+                _keep_base(workspace, version, result)
     return result
 
 
-def keep(workspace, tree):
-    """Keep `tree` on `workspace`'s cache row, leaving the row's state and the version it builds on
-    to the room."""
+def keep(workspace, tree, version):
+    """Keep `tree`, the document's at `version`, on `workspace`'s cache row and as that version's
+    base, leaving the row's state and the version it builds on to the room."""
     with transaction.atomic():
         _store(workspace, _locked(workspace), tree)
+        _keep_base(workspace, version, tree)
+
+
+def base(workspace, version):
+    """The tree a caller was given with `version` of `workspace`'s document, if kept."""
+    return (
+        models.DocumentBase.objects.filter(workspace=workspace, version=version)
+        .values_list("tree", flat=True)
+        .first()
+    )
+
+
+def unchanged(base, tree, cache_id):
+    """Whether the note holding `cache_id` reads alike in `base` and `tree`, its children aside."""
+    before, after = _own(base, cache_id), _own(tree, cache_id)
+    return before is not None and before == after
+
+
+def _own(tree, cache_id):
+    for note in in_order(tree["children"]):
+        if note["cacheId"] == cache_id:
+            return {key: value for key, value in note.items() if key != "children"}
+    return None
+
+
+def _keep_base(workspace, version, tree):
+    models.DocumentBase.objects.update_or_create(
+        workspace=workspace, version=version, defaults={"tree": tree}
+    )
 
 
 def _locked(workspace):

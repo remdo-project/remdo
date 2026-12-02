@@ -219,11 +219,9 @@ class Expectations:
         if note.listing and any(store.under(file, note.path) for file in self.tree.initial):
             self._check_listing(note.path, True, index)
         for file in note.files():
-            if file in self.first_use:
-                continue
             if file in self.files:
                 current = self.tree.initial.get(file)
-                if self.files[file] != current:
+                if self.files[file] != current and not note.unchanged_since(self.files[file]):
                     raise Refusal(
                         "FAILED_PRECONDITION",
                         f"{file!r} changed since it was read.",
@@ -232,7 +230,8 @@ class Expectations:
                     )
                 self.first_use.setdefault(file, index)
                 continue
-            self._check_listing(file, False, index)
+            if file not in self.first_use:
+                self._check_listing(file, False, index)
 
     def _check_listing(self, path, listing, index):
         folder = max(
@@ -314,6 +313,10 @@ class Note:
 
     def read_ref(self, depth, content):
         return self.ref()
+
+    def unchanged_since(self, version):
+        """Whether an operation on it may build on `version` of its file, an earlier one."""
+        return False
 
     def read(self, depth, content=False):
         return {
@@ -678,6 +681,13 @@ class TextNote(Note):
     def files(self):
         return [self.path]
 
+    def unchanged_since(self, version):
+        """A note of the README unchanged since `version`, as the call found the document."""
+        if not self.call.is_readme(self.path) or self.call.kept is None:
+            return False
+        base = outline_tree.base(self.call.workspace, version)
+        return base is not None and outline_tree.unchanged(base, self.call.kept, self.cache_id)
+
     @property
     def text(self):
         return self.note.text
@@ -876,7 +886,9 @@ class WorkspaceCall(Call):
                 tree = outline_tree.current(outline.tree, reading)
             elif self.is_readme(path):
                 try:
-                    tree = self.kept = outline_tree.kept(self.workspace, reading, version)
+                    tree = self.kept = outline_tree.kept(
+                        self.workspace, reading, version, given=True
+                    )
                 except models.Workspace.DoesNotExist as error:
                     raise Refusal("NOT_FOUND", MISSING_WORKSPACE) from error
             else:
@@ -944,7 +956,7 @@ class WorkspaceCall(Call):
         if self.is_readme(README) and README in changes and self.tree.files.get(README) is not None:
             tree = self.outline(README).tree
             if tree is not self.kept:
-                outline_tree.keep(self.workspace, tree)
+                outline_tree.keep(self.workspace, tree, self.tree.files[README])
         revision = None
         if changes:
             try:

@@ -108,6 +108,21 @@ class DocumentState(models.Model):
         default_permissions = ()
 
 
+class DocumentBase(models.Model):
+    """The tree, with cache IDs, of a version of a workspace's document that a caller was given,
+    so an operation stating that version can tell which notes changed since."""
+
+    workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE, related_name="+")
+    version = models.CharField(max_length=64)
+    tree = models.JSONField()
+
+    class Meta:
+        default_permissions = ()
+        constraints = [
+            models.UniqueConstraint(fields=["workspace", "version"], name="one_base_per_version"),
+        ]
+
+
 @receiver(pre_delete, sender=Workspace)
 def _remember_workspace_blobs(sender, instance, **kwargs):
     instance._blob_hashes = set(
