@@ -46,13 +46,15 @@ def line_breaks(value):
     raise TypeError(f"{value!r} isn't text")
 
 
-def markup(document):
+def markup(document, kept_lines=0):
     """A generous bound on the indentation and list markers writing `document` adds to its text,
     which grows with the square of its depth and with the width of its list numbers, so a small
     tree can't make a huge text: each line's marker, and each level of its indent, as wide as the
-    widest marker the tree's numbers could take."""
+    widest marker the tree's numbers could take. `kept_lines`, the lines of a source whose spelling
+    the writer keeps, each count as indented to the deepest note, so a small source can't either."""
     levels = 0
     widest = 1
+    deepest = 0
     stack = [(note, 0, len(document.children)) for note in document.children]
     while stack:
         note, depth, siblings = stack.pop()
@@ -66,8 +68,9 @@ def markup(document):
             widest = max(widest, len(str((value or 0) + siblings)))
         lines = 1 + len(note.source) + line_breaks([note.name, note.id, note.source, note.runs])
         levels += (depth + 1) * lines
+        deepest = max(deepest, depth)
         stack.extend((child, depth + 1, len(note.children)) for child in note.children)
-    return levels * max(4, widest + 2)
+    return (levels + kept_lines * (deepest + 1)) * max(4, widest + 2)
 
 
 class ReadView(NotesView):
@@ -93,7 +96,7 @@ class WriteView(NotesView):
         tree = data.validated_data["tree"]
         try:
             document = text_format.from_json(tree)
-            added = markup(document)
+            added = markup(document, 0 if source is None else source.count("\n") + 1)
         except (KeyError, TypeError, ValueError, AttributeError, RecursionError) as error:
             raise serializers.ValidationError({"tree": "Not an outline tree."}) from error
         if added > FILE_MAX_BYTES:
@@ -102,6 +105,8 @@ class WriteView(NotesView):
             text = text_format.write(document, source)
         except RecursionError as error:
             raise serializers.ValidationError({"tree": "Nested too deep to write."}) from error
+        except TypeError as error:
+            raise serializers.ValidationError({"tree": "Not an outline tree."}) from error
         if too_large(text):
             raise serializers.ValidationError({"tree": "Over the file limit."})
         faithful = outline_tree.same(text_format.to_json(text_format.read(text)), tree)

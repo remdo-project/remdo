@@ -2,6 +2,8 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '#e2e/fixtures';
 import type { components } from '#platform/http/api-schema';
 import { ensureReady } from '../editor/_support/bridge';
+import { setCaretAtText } from '../editor/_support/locators';
+import { openNoteMenu } from '../editor/_support/menu';
 
 async function accountWorkspaces(page: Page): Promise<Array<{ ref: string }>> {
   return ((await (await page.request.get('/api/notes/me')).json()) as { children: Array<{ ref: string }> }).children;
@@ -201,4 +203,25 @@ test('the Markdown source pane keeps a collaborator\'s structural change', async
   await expect(nestedThree).toHaveCount(1);
   await expect(source).toBeFocused();
   await expect.poll(sourceLines).toEqual(['- One edited', '- Two', '    - Three', '']);
+});
+
+test('the Markdown source pane keeps a note it edits folded', async ({ page }) => {
+  await call(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'Folds', content: '- Trip\n    - Day one\n- Flights\n' }]);
+  const outline = await openWorkspace(page, 'Folds');
+  await setCaretAtText(page, 'Trip', 0);
+  const menu = await openNoteMenu(page, 'Trip', { anchor: 'caret', openMethod: 'shortcut' });
+  await menu.pressShortcut('f');
+  await menu.expectClosed();
+  const trip = outline.locator('li.list-item:not(.list-nested-item)').filter({ hasText: 'Trip' }).first();
+  await expect(trip).toHaveAttribute('data-folded', 'true');
+
+  await page.getByRole('button', { name: 'Markdown source', exact: true }).click();
+  const source = page.getByRole('textbox', { name: 'Markdown' });
+  await expect(source).toContainText('- Flights');
+  await source.click();
+  await page.keyboard.press('ControlOrMeta+Home');
+  await page.keyboard.press('End');
+  await page.keyboard.insertText(' to Lisbon');
+  await expect(trip).toContainText('Trip to Lisbon');
+  await expect(trip).toHaveAttribute('data-folded', 'true');
 });

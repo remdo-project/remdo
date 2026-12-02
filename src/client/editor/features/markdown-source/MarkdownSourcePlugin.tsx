@@ -26,8 +26,9 @@ interface Agreed {
 
 function fork(state: Uint8Array, clientID: number): Doc {
   const doc = new Doc();
-  doc.clientID = clientID;
   applyUpdate(doc, state);
+  // Set after loading: Yjs gives a doc a new client ID when a remote update holds its own client's items.
+  doc.clientID = clientID;
   return doc;
 }
 

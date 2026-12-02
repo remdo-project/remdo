@@ -28,10 +28,10 @@ class TextFormatApiTests(TestCase):
     def post(self, kind, body):
         return self.client.post(f"/api/text-format/{kind}", body, content_type="application/json")
 
-    def refused(self, tree):
+    def refused(self, tree, **body):
         """The reply to writing `tree`, which mustn't reach the writer."""
         with mock.patch.object(text_format, "write", side_effect=AssertionError("wrote")) as write:
-            response = self.post("write", {"tree": tree})
+            response = self.post("write", {"tree": tree, **body})
         write.assert_not_called()
         return response
 
@@ -95,9 +95,10 @@ class TextFormatApiTests(TestCase):
         self.assertEqual(self.post("write", {"tree": chain(5000)[0]}).status_code, 400)
 
     def test_write_refuses_text_of_the_wrong_type(self):
-        runs = [{"kind": "text", "text": 5, "marks": []}]
-        tree = {"id": None, "children": [{**outline(), "runs": runs}]}
-        self.assertEqual(self.post("write", {"tree": tree}).status_code, 400)
+        for text in (5, None):
+            runs = [{"kind": "text", "text": text, "marks": []}]
+            tree = {"id": None, "children": [{**outline(), "runs": runs}]}
+            self.assertEqual(self.post("write", {"tree": tree}).status_code, 400, text)
 
     def test_write_refuses_a_tree_whose_indentation_passes_the_file_limit(self):
         tree, deepest = chain(198)
@@ -115,6 +116,15 @@ class TextFormatApiTests(TestCase):
 
             response = self.refused(tree)
             self.assertEqual(response.json(), {"tree": "Over the file limit."}, runs[0]["kind"])
+
+    def test_write_counts_the_sources_kept_lines_toward_the_file_limit(self):
+        # One note spelled over many lines, which the writer would keep indented to its new depth.
+        source = "- " + "\n  ".join(["a"] * 15_000) + "\n"
+        tree, deepest = chain(198)
+        deepest.extend(self.post("read", {"text": source}).json()["tree"]["children"])
+
+        response = self.refused(tree, source=source)
+        self.assertEqual(response.json(), {"tree": "Over the file limit."})
 
     def test_write_counts_list_numbers_toward_the_file_limit(self):
         start = int("9" * 2000)
