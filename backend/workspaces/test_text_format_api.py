@@ -91,6 +91,19 @@ class TextFormatApiTests(TestCase):
         unnumbered = {**outline(), "marker": {"kind": "number", "start": None}}
         self.assertFalse(faithful({"id": None, "children": [numbered, unnumbered]}))
 
+    def test_write_counts_text_the_format_spells_its_own_way_as_read_back(self):
+        def faithful(*runs):
+            tree = {"id": None, "children": [{**outline(), "runs": list(runs)}, outline()]}
+            return self.post("write", {"tree": tree}).json()["faithful"]
+
+        def text(value, *marks):
+            return {"kind": "text", "text": value, "marks": list(marks)}
+
+        self.assertTrue(faithful(text("Flights ")))
+        self.assertTrue(faithful(text("Flights\u00a0")))
+        self.assertTrue(faithful(text("a"), {"kind": "break"}))
+        self.assertTrue(faithful(text("a ", "bold"), text("b")))
+
     def test_write_refuses_a_tree_nested_past_what_it_can_hold(self):
         self.assertEqual(self.post("write", {"tree": chain(5000)[0]}).status_code, 400)
 

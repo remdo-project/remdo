@@ -73,6 +73,52 @@ def markup(document, kept_lines=0):
     return (levels + kept_lines * (deepest + 1)) * max(4, widest + 2)
 
 
+def outline_notes(notes):
+    for note in notes:
+        if note["kind"] == "outline":
+            yield note
+            yield from outline_notes(note["children"])
+
+
+def respelled(tree):
+    """`tree` with each note's text as the format reads it back, so text it can't spell exactly,
+    such as a trailing space, still reads as the note's, or None if the text doesn't read back as
+    one note each."""
+    notes = list(outline_notes(tree["children"]))
+    flat = {
+        "id": None,
+        "children": [
+            {
+                **note,
+                "marker": {"kind": "bullet"},
+                "checkbox": None,
+                "name": None,
+                "id": None,
+                "children": [],
+            }
+            for note in notes
+        ],
+    }
+    back = text_format.to_json(text_format.read(text_format.write(text_format.from_json(flat))))
+    if len(back["children"]) != len(notes) or any(
+        note["kind"] != "outline" for note in back["children"]
+    ):
+        return None
+    reads = iter(back["children"])
+
+    def copy(note):
+        if note["kind"] != "outline":
+            return note
+        # In document order, as outline_notes lists them: a note's text before its children's.
+        return {
+            **note,
+            "runs": next(reads)["runs"],
+            "children": [copy(c) for c in note["children"]],
+        }
+
+    return {**tree, "children": [copy(note) for note in tree["children"]]}
+
+
 class ReadView(NotesView):
     @extend_schema(request=ReadRequestSerializer, responses={200: ReadingSerializer})
     def post(self, request):
@@ -109,5 +155,6 @@ class WriteView(NotesView):
             raise serializers.ValidationError({"tree": "Not an outline tree."}) from error
         if too_large(text):
             raise serializers.ValidationError({"tree": "Over the file limit."})
-        faithful = outline_tree.same(text_format.to_json(text_format.read(text)), tree)
+        back = text_format.to_json(text_format.read(text))
+        faithful = outline_tree.same(back, tree) or outline_tree.same(back, respelled(tree))
         return Response({"text": text, "faithful": faithful})

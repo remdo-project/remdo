@@ -27,6 +27,10 @@ in the outline without it.
    outline edit doesn't overwrite it, and the pane shows it after the apply.
 3. While the written text doesn't read back as the outline, as with a note
    nested past the depth the format reads, the pane is read-only and says so.
+   A note's text the format spells its own way, such as a trailing space,
+   reads back as that note's. **Deterministic.**
+4. If the file can't be loaded, the pane says so, and the next pause in
+   outline edits retries.
 
 ## Editing the source
 

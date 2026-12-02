@@ -133,7 +133,16 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
     void fromOutline(text);
   });
 
-  const load = useEffectEvent(loadSource);
+  const loadingRef = useRef<Promise<void> | null>(null);
+  const load = useEffectEvent((signal: AbortSignal) => {
+    loadingRef.current ??= loadSource(signal).then((saved) => {
+      savedRef.current = saved;
+      return fromOutline(saved);
+    }, (error: unknown) => {
+      loadingRef.current = null;
+      if (!signal.aborted) setStatus(`Could not load: ${describe(error)}`);
+    });
+  });
 
   const edited = useEffectEvent(() => {
     typingRef.current = true;
@@ -141,9 +150,12 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
     sourceTimerRef.current = setTimeout(() => { void fromSource(); }, SOURCE_PAUSE_MS);
   });
 
-  const outlineChanged = useEffectEvent(() => {
+  const outlineChanged = useEffectEvent((signal: AbortSignal) => {
     const source = baseRef.current?.text ?? savedRef.current;
-    if (source === null) return;
+    if (source === null) {
+      load(signal);
+      return;
+    }
     if (!typingRef.current) {
       void fromOutline(source);
       return;
@@ -180,16 +192,11 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
   useEffect(() => {
     const controller = new AbortController();
     let outlineTimer: ReturnType<typeof setTimeout> | undefined;
-    load(controller.signal).then((saved) => {
-      savedRef.current = saved;
-      return fromOutline(saved);
-    }).catch((error: unknown) => {
-      if (!controller.signal.aborted) setStatus(`Could not load: ${describe(error)}`);
-    });
+    load(controller.signal);
     const unregister = editor.registerUpdateListener(({ dirtyElements, dirtyLeaves }) => {
       if (dirtyElements.size === 0 && dirtyLeaves.size === 0) return;
       clearTimeout(outlineTimer);
-      outlineTimer = setTimeout(outlineChanged, OUTLINE_PAUSE_MS);
+      outlineTimer = setTimeout(() => { outlineChanged(controller.signal); }, OUTLINE_PAUSE_MS);
     });
     return () => {
       controller.abort();

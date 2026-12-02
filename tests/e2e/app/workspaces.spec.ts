@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from '#e2e/fixtures';
+import { expect, setExpectedConsoleIssues, test } from '#e2e/fixtures';
 import type { components } from '#platform/http/api-schema';
 import { ensureReady } from '../editor/_support/bridge';
 import { setCaretAtText } from '../editor/_support/locators';
@@ -224,4 +224,18 @@ test('the Markdown source pane keeps a note it edits folded', async ({ page }) =
   await page.keyboard.insertText(' to Lisbon');
   await expect(trip).toContainText('Trip to Lisbon');
   await expect(trip).toHaveAttribute('data-folded', 'true');
+});
+
+test('the Markdown source pane retries loading the file at the next outline edit', async ({ page }) => {
+  await call(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'Retry', content: '- Flights\n' }]);
+  const outline = await openWorkspace(page, 'Retry');
+  await page.route(/README\.md/, (route) => route.abort(), { times: 1 });
+  setExpectedConsoleIssues(page, ['net::ERR_FAILED'], { mode: 'contains' });
+  await page.getByRole('button', { name: 'Markdown source', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Markdown source' }).getByRole('status')).toContainText('Could not load');
+
+  await outline.locator('li.list-item').filter({ hasText: 'Flights' }).click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' to Lisbon');
+  await expect(page.getByRole('textbox', { name: 'Markdown' })).toHaveText('- Flights to Lisbon');
 });
