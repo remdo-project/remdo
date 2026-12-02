@@ -227,7 +227,8 @@ Gaps:
   or moves to another parent is recreated, losing its fold state and its cache
   ID, which its zoom URL holds when it has no `id::`. A spike measured 29% of
   cache IDs lost after 20 edits. [Carry](architecture.md#outline-tree) keeps
-  them, but Set content and loading a changed file don't use it yet.
+  them except notes both moved and edited, or edited beside an inserted or
+  deleted note, but Set content and loading a changed file don't use it yet.
 - **No Move tool.** The [MCP server](specs/integrations/mcp.md) offers one
   tool per note operation, but Move has none: add `move_note` beside the other
   note tools when they replace the submitted ones at cutover.

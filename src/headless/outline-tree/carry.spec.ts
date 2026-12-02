@@ -89,6 +89,13 @@ describe('carryCacheIds', () => {
     expect(cacheIds(carryCacheIds(before, next))).toEqual(['c1', 'c3', 'c2']);
   });
 
+  it('pairs notes by written ID whatever their content', () => {
+    const before = doc(note('P', 'p'), { ...note('A', 'foo'), id: 'foo' }, note('B', 'bar'), note('Q', 'q'));
+    const next = doc(note('P'), note('B, edited'), { ...note('A, edited'), id: 'foo' }, note('Q'));
+
+    expect(cacheIds(carryCacheIds(before, next))).toEqual(['p', null, 'foo', 'q']);
+  });
+
   it('carries a cache ID only to a note of the same kind', () => {
     const before = doc(note('One', 'c1', [body('Details', 'c2')]));
     const next = doc(note('One', null, [note('Details')]));
@@ -105,8 +112,10 @@ describe('carryCacheIds', () => {
 
   it('keeps unchanged notes\' cache IDs between edits too far apart to compare', () => {
     const count = 2100;
-    const before = doc(...Array.from({ length: count }, (_, i) => note(`n${i}`, `c${i}`)));
-    const next = doc(note('first, edited'), ...Array.from({ length: count - 2 }, (_, i) => note(`n${i + 1}`)), note('last, edited'));
+    // Every tenth note is empty, so unchanged notes share content too.
+    const text = (i: number) => (i % 10 === 5 ? '' : `n${i}`);
+    const before = doc(...Array.from({ length: count }, (_, i) => note(text(i), `c${i}`)));
+    const next = doc(note('first, edited'), ...Array.from({ length: count - 2 }, (_, i) => note(text(i + 1))), note('last, edited'));
 
     expect(cacheIds(carryCacheIds(before, next)).slice(1, -1)).toEqual(Array.from({ length: count - 2 }, (_, i) => `c${i + 1}`));
   });

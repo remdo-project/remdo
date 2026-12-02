@@ -172,13 +172,13 @@ and the Markdown between them as written. Fold state stays out of it.
 - **Save** returns the tree together with the Yjs state it was read from.
 - **Carry** gives a tree read from an edit of a document's text the cache IDs
   of the notes it continues in the tree the text was written from. Taking notes
-  in document order, a note continues one with the same kind, name and text,
-  wherever either sits, or, where as many notes of a kind replace as many
-  between continued ones, the note in its place; a note rewritten in place
-  therefore keeps its ID. Unlike Apply, Carry has the edit's own base, which
-  makes that place meaningful. A moved note continues another only when their
-  content is unique among the notes left unpaired. An edit too large to compare
-  keeps only unchanged notes. **Deterministic.**
+  in document order, a note continues one with the same written ID, or else
+  with the same kind, name and text, wherever either sits, pairing notes of the
+  same content in order; where as many notes of a kind replace as many between
+  continued ones, a note continues the one in its place, so a note rewritten in
+  place keeps its ID. Unlike Apply, Carry has the edit's own base, which makes
+  that place meaningful. An edit too large to compare keeps only unchanged
+  notes. **Deterministic.**
 - **Apply** changes a document's Yjs state to hold a given tree. A tree note
   holding a cache ID updates the note holding it. A tree note no ID matches, as
   in a tree read from a file, updates an unclaimed sibling with the same kind,
