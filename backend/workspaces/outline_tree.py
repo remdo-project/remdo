@@ -78,24 +78,27 @@ def base(workspace, version):
     )
 
 
-def unchanged(base, tree, cache_id):
-    """Whether the note holding `cache_id` reads alike in `base` and `tree`, its children aside."""
-    before, after = _own(base, cache_id), _own(tree, cache_id)
-    return before is not None and before == after
+def unchanged(base, tree):
+    """The cache IDs of the notes that read alike in `base` and `tree`, their children aside."""
+    after = _own_notes(tree)
+    return {cache_id for cache_id, note in _own_notes(base).items() if after.get(cache_id) == note}
 
 
-def _own(tree, cache_id):
-    for note in in_order(tree["children"]):
-        if note["cacheId"] == cache_id:
-            return {key: value for key, value in note.items() if key != "children"}
-    return None
+def _own_notes(tree):
+    return {
+        note["cacheId"]: {key: value for key, value in note.items() if key != "children"}
+        for note in in_order(tree["children"])
+    }
 
 
 def _keep_base(workspace, version, tree):
-    models.DocumentBase.objects.filter(workspace=workspace, given_at__lt=_oldest_kept()).delete()
-    models.DocumentBase.objects.update_or_create(
+    _, created = models.DocumentBase.objects.update_or_create(
         workspace=workspace, version=version, defaults={"tree": tree}
     )
+    if created:
+        models.DocumentBase.objects.filter(
+            workspace=workspace, given_at__lt=_oldest_kept()
+        ).delete()
 
 
 def _oldest_kept():

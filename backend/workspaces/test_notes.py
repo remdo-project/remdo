@@ -630,14 +630,20 @@ class SingleFileWorkspaceTests(TestCase):
         document = notes.read(self.owner, self.readme, depth=1)
         return [child["ref"] for child in document["children"]], document["version"]
 
+    def saved_over(self, content=b"- a\n- b\n"):
+        """The references of a document's notes and the version they were read at, which a call
+        setting the second note's text to `b2` has since replaced."""
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, content)})
+        refs, read = self.read_notes()
+        notes.call(
+            self.owner, [{"op": "setText", "target": refs[1], "text": "- b2"}], {self.readme: read}
+        )
+        return refs, read
+
     def test_an_operation_on_a_note_unchanged_since_an_earlier_version_applies_to_the_current(
         self,
     ):
-        store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n- b\n- c\n")})
-        (a, b, c), read = self.read_notes()
-        notes.call(
-            self.owner, [{"op": "setText", "target": b, "text": "- b2"}], {self.readme: read}
-        )
+        (a, b, c), read = self.saved_over(b"- a\n- b\n- c\n")
 
         result = notes.call(
             self.owner,
@@ -657,11 +663,7 @@ class SingleFileWorkspaceTests(TestCase):
         self.assertEqual(self.read_notes()[0][:2], [a, b])
 
     def test_an_operation_on_a_note_changed_since_the_version_read_is_refused(self):
-        store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n- b\n")})
-        (a, b), read = self.read_notes()
-        notes.call(
-            self.owner, [{"op": "setText", "target": b, "text": "- b2"}], {self.readme: read}
-        )
+        (a, b), read = self.saved_over()
         current = store.read(self.workspace, "README.md").blob_hash
 
         with self.assertRaises(notes.Refusal) as refusal:
@@ -679,6 +681,30 @@ class SingleFileWorkspaceTests(TestCase):
             ("FAILED_PRECONDITION", 1, {self.readme: current}),
         )
         self.assertEqual(store.read(self.workspace, "README.md").content, b"- a\n- b2\n")
+
+    def test_the_version_a_call_returns_holds_for_a_note_named_by_its_id(self):
+        store.commit(
+            self.workspace, self.owner, "", {"README.md": (None, b"- a\n    - id:: k3x9\n- b\n")}
+        )
+        listed = notes.read(self.owner, self.readme, depth=0)["version"]
+        [change] = self.set_content("- a\n    - id:: k3x9\n- b\n- c\n", listed)["changes"]
+        store.commit(
+            self.workspace,
+            self.owner,
+            "",
+            {"README.md": (change["version"], b"- a\n    - id:: k3x9\n- b2\n- c\n")},
+        )
+
+        notes.call(
+            self.owner,
+            [{"op": "setText", "target": f"{self.workspace.pk}_k3x9", "text": "- a2"}],
+            {self.readme: change["version"]},
+        )
+
+        self.assertEqual(
+            store.read(self.workspace, "README.md").content,
+            b"- a2\n    - id:: k3x9\n- b2\n- c\n",
+        )
 
     def test_an_earlier_version_given_without_its_notes_is_stale(self):
         store.commit(
@@ -702,11 +728,7 @@ class SingleFileWorkspaceTests(TestCase):
         self.assertEqual(refusal.exception.code, "FAILED_PRECONDITION")
 
     def test_a_version_given_more_than_a_week_ago_is_stale(self):
-        store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n- b\n")})
-        (a, b), read = self.read_notes()
-        notes.call(
-            self.owner, [{"op": "setText", "target": b, "text": "- b2"}], {self.readme: read}
-        )
+        (a, b), read = self.saved_over()
         later = timezone.now() + timedelta(days=7, minutes=1)
 
         with mock.patch("django.utils.timezone.now", return_value=later):
@@ -716,20 +738,20 @@ class SingleFileWorkspaceTests(TestCase):
                     [{"op": "setText", "target": a, "text": "- a2"}],
                     {self.readme: read},
                 )
-            self.read_notes()
+            current = store.read(self.workspace, "README.md").blob_hash
+            [change] = notes.call(
+                self.owner,
+                [{"op": "setText", "target": a, "text": "- a2"}],
+                {self.readme: current},
+            )["changes"]
 
         self.assertEqual(refusal.exception.code, "FAILED_PRECONDITION")
         self.assertEqual(
-            list(DocumentBase.objects.values_list("version", flat=True)),
-            [store.read(self.workspace, "README.md").blob_hash],
+            list(DocumentBase.objects.values_list("version", flat=True)), [change["version"]]
         )
 
     def test_set_content_from_an_earlier_version_is_refused(self):
-        store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n- b\n")})
-        (_, b), read = self.read_notes()
-        notes.call(
-            self.owner, [{"op": "setText", "target": b, "text": "- b2"}], {self.readme: read}
-        )
+        _, read = self.saved_over()
 
         with self.assertRaises(notes.Refusal) as refusal:
             self.set_content("- a2\n- b2\n", read)

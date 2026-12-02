@@ -203,25 +203,32 @@ class Tree:
 class Expectations:
     """The versions a call's caller read, and which of them the call relies on."""
 
-    def __init__(self, tree, versions, ref):
-        """`versions` maps each path the caller read to its version; `ref` names a path."""
+    def __init__(self, tree, versions, ref, unchanged):
+        """`versions` maps each path the caller read to its version; `ref` names a path;
+        `unchanged(path, version)` gives the cache IDs of the notes of a file unchanged since an
+        earlier version."""
         self.tree = tree
         self.ref = ref
+        self.unchanged = unchanged
         # A null version records a file read as missing, such as a README not yet saved.
         self.files = {path: v for path, v in versions.items() if path in tree.initial or v is None}
         self.folders = {path: v for path, v in versions.items() if path not in self.files}
         self.first_use = {}
         self.folder_first_use = {}
 
-    def check(self, note, index):
-        """Check the caller read what an operation on `note` changes, as it is now."""
+    def check(self, note, index, cache_id=None):
+        """Check the caller read what an operation on `note` changes, as it is now, or, for an
+        operation changing only the note holding `cache_id`, that note as it is now."""
         # A folder's listing version, not its files' versions, catches a file added under it.
         if note.listing and any(store.under(file, note.path) for file in self.tree.initial):
             self._check_listing(note.path, True, index)
         for file in note.files():
             if file in self.files:
                 current = self.tree.initial.get(file)
-                if self.files[file] != current and not note.unchanged_since(self.files[file]):
+                version = self.files[file]
+                if version != current and (
+                    cache_id is None or cache_id not in self.unchanged(file, version)
+                ):
                     raise Refusal(
                         "FAILED_PRECONDITION",
                         f"{file!r} changed since it was read.",
@@ -313,10 +320,6 @@ class Note:
 
     def read_ref(self, depth, content):
         return self.ref()
-
-    def unchanged_since(self, version):
-        """Whether an operation on it may build on `version` of its file, an earlier one."""
-        return False
 
     def read(self, depth, content=False):
         return {
@@ -681,13 +684,6 @@ class TextNote(Note):
     def files(self):
         return [self.path]
 
-    def unchanged_since(self, version):
-        """A note of the README unchanged since `version`, as the call found the document."""
-        if not self.call.is_readme(self.path) or self.call.kept is None:
-            return False
-        base = outline_tree.base(self.call.workspace, version)
-        return base is not None and outline_tree.unchanged(base, self.call.kept, self.cache_id)
-
     @property
     def text(self):
         return self.note.text
@@ -706,7 +702,7 @@ class TextNote(Note):
         return with_children(super().read(depth), self.children(), depth)
 
     def set_text(self, operation):
-        self.call.check(self)
+        self.call.check(self, self.cache_id)
         text = self.call.changed_text(self.text, operation)
         self.call.encoded(text, "text")
         ref = self.ref()
@@ -749,8 +745,8 @@ class TextNote(Note):
     def ensure_id(self, operation):
         note_id = self.document.own_id(self.note)
         if note_id is None:
-            self.call.check(self)
             cache_id = self.cache_id
+            self.call.check(self, cache_id)
             note_id = cache_id if not self.call.holders(cache_id) else self.call.new_id()
             tree, node = _edited(self.document.outline, cache_id)
             node["id"] = node["cacheId"] = note_id
@@ -773,12 +769,13 @@ def workspace_notes(user):
     return [WorkspaceCall(user, workspace).note_at("") for workspace in workspaces]
 
 
-def open_call(user, workspace_id, expected=None):
-    """A call on one of the user's workspaces; other users' are refused as missing."""
+def open_call(user, workspace_id, expected=None, reads=False):
+    """A call on one of the user's workspaces; other users' are refused as missing. A Read `reads`,
+    giving the version of the README it reads with its notes."""
     workspace = models.Workspace.objects.filter(owner=user, pk=workspace_id).first()
     if workspace is None:
         raise Refusal("NOT_FOUND", MISSING_WORKSPACE)
-    return WorkspaceCall(user, workspace, expected)
+    return WorkspaceCall(user, workspace, expected, reads)
 
 
 def create_workspace(call, name, content):
@@ -803,8 +800,10 @@ class WorkspaceCall(Call):
     # tests turn this off to keep the folder and plain-file kinds working.
     single_file = True
 
-    def __init__(self, user, workspace, expected=None):
+    def __init__(self, user, workspace, expected=None, reads=False):
         super().__init__(user)
+        self.reads = reads
+        self._unchanged = {}
         self.workspace = workspace
         self.tree = Tree(workspace)
         self.name = workspace.name
@@ -813,7 +812,9 @@ class WorkspaceCall(Call):
         self._holders_of = None
         self.outlines = {}
         self.kept = None  # the README's tree as its cache row holds it
-        self.expectations = Expectations(self.tree, self.expected_paths(expected or {}), self.ref)
+        self.expectations = Expectations(
+            self.tree, self.expected_paths(expected or {}), self.ref, self.unchanged
+        )
 
     def apply(self, operation):
         if self.deleted:
@@ -843,7 +844,7 @@ class WorkspaceCall(Call):
         which the caller must have read as it was."""
         note = self.find(ref, field)
         if note.temporary:
-            self.check(note)
+            self.check(note, note.cache_id)
         return note
 
     def find(self, ref, field):
@@ -887,7 +888,7 @@ class WorkspaceCall(Call):
             elif self.is_readme(path):
                 try:
                     tree = self.kept = outline_tree.kept(
-                        self.workspace, reading, version, given=True
+                        self.workspace, reading, version, given=self.reads
                     )
                 except models.Workspace.DoesNotExist as error:
                     raise Refusal("NOT_FOUND", MISSING_WORKSPACE) from error
@@ -954,9 +955,7 @@ class WorkspaceCall(Call):
             described.append({"ref": self.ref(""), "change": "renamed", "text": self.name})
         changes = self.tree.changes()
         if self.is_readme(README) and README in changes and self.tree.files.get(README) is not None:
-            tree = self.outline(README).tree
-            if tree is not self.kept:
-                outline_tree.keep(self.workspace, tree, self.tree.files[README])
+            outline_tree.keep(self.workspace, self.outline(README).tree, self.tree.files[README])
         revision = None
         if changes:
             try:
@@ -995,8 +994,19 @@ class WorkspaceCall(Call):
     def ref(self, path):
         return f"{self.workspace.pk}/{path}" if path else self.workspace.pk
 
-    def check(self, note):
-        self.expectations.check(note, self.index)
+    def check(self, note, cache_id=None):
+        self.expectations.check(note, self.index, cache_id)
+
+    def unchanged(self, path, version):
+        """The cache IDs of the README's notes unchanged from `version` to the call's start."""
+        if not self.is_readme(path):
+            return set()
+        if version not in self._unchanged:
+            base = outline_tree.base(self.workspace, version)
+            self._unchanged[version] = (
+                set() if base is None else outline_tree.unchanged(base, self.kept)
+            )
+        return self._unchanged[version]
 
     def path(self, path, field):
         try:
