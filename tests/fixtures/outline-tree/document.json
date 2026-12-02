@@ -3,11 +3,29 @@
   "children": [
     {
       "kind": "body",
-      "source": [
-        "Intro paragraph",
-        "soft-wrapped across lines.",
-        "",
-        "A second body."
+      "blocks": [
+        [
+          {
+            "kind": "text",
+            "text": "Intro paragraph",
+            "marks": []
+          },
+          {
+            "kind": "break"
+          },
+          {
+            "kind": "text",
+            "text": "with a hard break.",
+            "marks": []
+          }
+        ],
+        [
+          {
+            "kind": "text",
+            "text": "A second body.",
+            "marks": []
+          }
+        ]
       ],
       "cacheId": null
     },
@@ -180,10 +198,21 @@
           "children": [
             {
               "kind": "body",
-              "source": [
-                "A body under its note.",
-                "",
-                "Its second paragraph."
+              "blocks": [
+                [
+                  {
+                    "kind": "text",
+                    "text": "A body under its note.",
+                    "marks": []
+                  }
+                ],
+                [
+                  {
+                    "kind": "text",
+                    "text": "Its second paragraph.",
+                    "marks": []
+                  }
+                ]
               ],
               "cacheId": null
             },

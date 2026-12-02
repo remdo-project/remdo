@@ -1,7 +1,7 @@
 """The RemDo text format (docs/format.md): Markdown read into a tree of notes, and written back.
 
 The tree holds a document, outline notes (headings included) and bodies, each note with its own
-lines as written. A body holds any other Markdown verbatim.
+lines as written. A body's paragraphs read as text with breaks; its other blocks read verbatim.
 """
 
 import dataclasses
@@ -30,7 +30,7 @@ DATE = re.compile(r"^date:(\d{4})-(\d{2})-(\d{2})$")
 NOTE_ID = re.compile(r"[A-Za-z0-9]{1,20}")
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
-_markdown = MarkdownIt("commonmark", {"maxNesting": MAX_NESTING}).enable("strikethrough")
+_markdown = MarkdownIt("commonmark", {"maxNesting": MAX_NESTING}).enable(["strikethrough", "table"])
 # Reading keeps every link target as written: markdown-it's checks and encoding exist for rendering
 # HTML, and would turn `file:` links into text and `café.md` into `caf%C3%A9.md`.
 _markdown.validateLink = lambda url: True
@@ -40,7 +40,7 @@ _markdown.normalizeLinkText = lambda url: url
 
 @dataclass
 class Run:
-    kind: str  # text, link, date or verbatim
+    kind: str  # text, link, date, break or verbatim
     text: str = ""
     marks: tuple = ()
     href: str = ""
@@ -66,6 +66,7 @@ class Note:
     prefix: str = field(default="", compare=False, repr=False)
     id_line: int | None = field(default=None, compare=False, repr=False)
     line: int | None = field(default=None, compare=False, repr=False)  # a list item's marker line
+    blocks_text: tuple | None = field(default=None, compare=False, repr=False)
 
     @property
     def text(self):
@@ -297,17 +298,20 @@ class _Reader:
         note.runs = _runs(tokens, content)
 
 
-def _runs(tokens, content):
-    unmodelled = next(
-        (
-            token
-            for token in tokens
-            if token.type in ("image", "hardbreak")
+def _runs(tokens, content, breaks=False):
+    """A text's runs; a body paragraph's hard breaks are `breaks`, where a note's keep it verbatim."""
+    in_link = False
+    unmodelled = None
+    for token in tokens:
+        in_link = token.type == "link_open" or (in_link and token.type != "link_close")
+        if (
+            token.type == "image"
+            or (token.type == "hardbreak" and (not breaks or in_link))
             or (token.type == "html_inline" and not re.fullmatch(r"</?u>", token.content))
             or (token.type == "link_open" and token.markup == "autolink")
-        ),
-        None,
-    )
+        ):
+            unmodelled = token
+            break
     if unmodelled:
         # A hard break keeps the text on its lines; other continuation lines join into one.
         if unmodelled.type == "hardbreak":
@@ -348,6 +352,14 @@ def _runs(tokens, content):
             push(token.content)
         elif token.type == "softbreak":
             push(" ")
+        elif token.type == "hardbreak":
+            # An empty line can't sit inside a paragraph in the editor, so breaks in a row are one.
+            while len(top) > 1 and top[-1].kind == "text" and not top[-1].text.strip():
+                if top[-2].kind != "break":
+                    break
+                top.pop()
+            if not (top and top[-1].kind == "break"):
+                top.append(Run("break"))
         elif token.type == "code_inline":
             push(token.content, ("code",))
         elif token.type == "link_open":
@@ -364,6 +376,50 @@ def _runs(tokens, content):
         elif token.type == "link_close":
             target = top
     return _trim(_normalize(top))
+
+
+def body_blocks(lines):
+    """A body's blocks, each a list of runs: a paragraph's text with breaks, or the Markdown
+    between paragraphs, front matter included, as one verbatim run of its lines as written."""
+    if _is_front_matter(lines):
+        return [[Run("verbatim", "\n".join(lines))]]
+    tokens = _markdown.parse("\n".join(lines))
+    blocks = []
+    source_first = 0
+
+    def verbatim(stop):
+        text = "\n".join(lines[source_first:stop]).strip("\n")
+        if text.strip():
+            blocks.append([Run("verbatim", text)])
+
+    index = 0
+    while index < len(tokens):
+        token = tokens[index]
+        close = _close_of(tokens, index) if token.nesting == 1 else index
+        first, stop = token.map
+        runs = (
+            _runs(tokens[index + 1].children or [], tokens[index + 1].content, breaks=True)
+            if token.type == "paragraph_open"
+            else None
+        )
+        # Lines no token covers, such as link reference definitions, are source too.
+        if runs and not (len(runs) == 1 and runs[0].kind == "verbatim"):
+            verbatim(first)
+            blocks.append(runs)
+            source_first = stop
+        index = close + 1
+    verbatim(len(lines))
+    return blocks
+
+
+def body_source(blocks):
+    """The lines tools write for a body's blocks, a blank line between them."""
+    lines = []
+    for block in blocks:
+        if lines:
+            lines.append("")
+        lines.extend(write_runs(block, line_start=True).split("\n"))
+    return lines
 
 
 def _normalize(runs):
@@ -502,7 +558,7 @@ def to_json(document):
 
 def _note_json(note):
     if note.kind == "body":
-        return {"kind": "body", "source": list(note.source), "cacheId": note.cache_id}
+        return {"kind": "body", "blocks": json.loads(_blocks_text(note)), "cacheId": note.cache_id}
     kind, *value = note.marker
     marker = {"kind": kind}
     if kind in MARKER_FIELDS:
@@ -519,6 +575,20 @@ def _note_json(note):
     }
 
 
+def blocks_json(lines):
+    """The tree's blocks for a body's lines."""
+    return [[_run_json(run) for run in block] for block in body_blocks(lines)]
+
+
+def _blocks_text(note):
+    """A body's blocks as JSON text, read once for its lines: edits key, write and read each body
+    several times, and a parse is what costs."""
+    lines = tuple(note.source)
+    if note.blocks_text is None or note.blocks_text[0] != lines:
+        note.blocks_text = (lines, json.dumps(blocks_json(note.source)))
+    return note.blocks_text[1]
+
+
 def _run_json(run):
     if run.kind == "text":
         return {"kind": "text", "text": run.text, "marks": sorted(run.marks)}
@@ -526,6 +596,8 @@ def _run_json(run):
         return {"kind": "link", "href": run.href, "runs": [_run_json(inner) for inner in run.runs]}
     if run.kind == "date":
         return {"kind": "date", "date": run.href}
+    if run.kind == "break":
+        return {"kind": "break"}
     return {"kind": "verbatim", "text": run.text}
 
 
@@ -536,7 +608,8 @@ def from_json(data):
 
 def _note_from_json(data):
     if data["kind"] == "body":
-        return Note("body", list(data["source"]), cache_id=data["cacheId"])
+        blocks = [[_run_from_json(run) for run in block] for block in data["blocks"]]
+        return Note("body", body_source(blocks), cache_id=data["cacheId"])
     marker = data["marker"]
     kind = marker["kind"]
     return Note(
@@ -559,6 +632,8 @@ def _run_from_json(data):
         return Run("link", href=data["href"], runs=[_run_from_json(run) for run in data["runs"]])
     if kind == "date":
         return Run("date", _date_label(_date(f"date:{data['date']}")), href=data["date"])
+    if kind == "break":
+        return Run("break")
     return Run("verbatim", data["text"])
 
 
@@ -628,9 +703,7 @@ class _Spellings:
                 gather(note.children, note if note.kind == "outline" else None)
 
         gather(parsed.children, None)
-        starts = sorted(
-            {_first_line(note) for note in _in_document_order(parsed.children)} - {None}
-        )
+        starts = sorted({_first_line(note) for note in in_document_order(parsed.children)} - {None})
         self.ends = {}
         for queue in self.subtrees.values():
             for note in queue:
@@ -639,8 +712,8 @@ class _Spellings:
     def _subtree_end(self, note, starts):
         """Where a note's lines and its children's end: before the next note after them, or a
         property line that isn't theirs."""
-        inside = {_first_line(n) for n in _in_document_order([note])} - {None}
-        own_ids = {n.id_line for n in _in_document_order([note]) if n.kind == "outline"}
+        inside = {_first_line(n) for n in in_document_order([note])} - {None}
+        own_ids = {n.id_line for n in in_document_order([note]) if n.kind == "outline"}
         last = max(inside)
         end = next((start for start in starts if start > last), len(self.lines))
         for index in range(note.line, end):
@@ -704,10 +777,10 @@ def _fits(offset, width):
     return offset is not None and width <= len(offset.expandtabs(4)) < width + 4
 
 
-def _in_document_order(notes):
+def in_document_order(notes):
     for note in notes:
         yield note
-        yield from _in_document_order(note.children)
+        yield from in_document_order(note.children)
 
 
 def _first_line(note):
@@ -717,7 +790,7 @@ def _first_line(note):
 def _reads_as(note, under_item):
     if note.kind == "body":
         # A body's lines read as written only where they were: under a list item they lose quoting.
-        return ("body", under_item, tuple(note.source))
+        return ("body", under_item, _blocks_text(note))
     runs = json.dumps([_run_json(run) for run in note.runs])
     return ("outline", note.marker, note.checkbox, note.name, runs)
 
@@ -1043,6 +1116,7 @@ def write_runs(runs, line_start=False):
     out = []
     open_marks = []
     at_start = line_start
+    after_break = False
 
     def retarget(wanted):
         while any(mark not in wanted for mark in open_marks):
@@ -1067,13 +1141,21 @@ def write_runs(runs, line_start=False):
             out.append(f"[{write_runs(label)}]({href})")
         elif run.kind == "text":
             retarget(set(run.marks))
-            out.append(_code(run.text) if "code" in run.marks else _escape(run.text, at_start))
+            out.append(
+                _code(run.text) if "code" in run.marks else _escape(run.text, at_start, after_break)
+            )
+        elif run.kind == "break":
+            # A mark can't close at a line's start, so it closes before the break.
+            retarget(set())
+            out.append("\\\n")
+            at_start = after_break = True
+            continue
         else:
             retarget(set())
             out.append(
                 run.text if run.kind == "verbatim" else f"[{_escape(run.text)}](date:{run.href})"
             )
-        at_start = False
+        at_start = after_break = False
     retarget(set())
     return "".join(out)
 
@@ -1090,9 +1172,12 @@ def _code(text):
     return f"{fence} {text} {fence}" if padded else f"`{text}`"
 
 
-def _escape(text, at_line_start=False):
+def _escape(text, at_line_start=False, after_break=False):
     escaped = re.sub(r"([\\`*_\[\]<&~])", r"\\\1", text)
     if at_line_start:
         escaped = re.sub(r"^([#>+-])", r"\\\1", escaped)
         escaped = re.sub(r"^(\d+)([.)])", r"\1\\\2", escaped)
+    if after_break:
+        # Under a paragraph's line, these would start a setext underline or a table's delimiter row.
+        escaped = re.sub(r"^([=|:])", r"\\\1", escaped)
     return escaped

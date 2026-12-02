@@ -22,3 +22,9 @@
 - not a date: [zero](date:0000-01-01)
 - [as written](café.md) and [a file](file:x)
 - **a </u> b**
+- front matter as a body
+    > ---
+    > **x**
+    >
+    > y
+    > ---

@@ -50,7 +50,7 @@ export interface MarkdownOutline {
   selection: MarkdownSelection | null;
 }
 
-const markdown = new MarkdownIt('commonmark').enable('strikethrough');
+const markdown = new MarkdownIt('commonmark').enable(['strikethrough', 'table']);
 // As in Python's reader, link targets are kept as written.
 markdown.validateLink = () => true;
 markdown.normalizeLink = (url) => url;
@@ -307,4 +307,44 @@ function readSelection(
     return { state: 'inline', start: point(first!), end: point(second!) };
   }
   throw new Error('Mark a caret with <selection />, a range within one note with <selection>…</selection>, or whole notes with tags on their own lines.');
+}
+
+/**
+ * A body's blocks as Python's reader divides them (`body_blocks` in text_format.py): a paragraph's
+ * inline tokens, or the lines between paragraphs as written, which a paragraph holding text the
+ * tree doesn't model is part of.
+ */
+export function readBodyBlocks(lines: string[]): Array<{ inline: Token[] } | { verbatim: string }> {
+  // Front matter, as Python's `_is_front_matter` tells it.
+  if (lines.length > 1 && lines[0] === '---' && lines.at(-1) === '---') return [{ verbatim: lines.join('\n') }];
+  const tokens = markdown.parse(lines.join('\n'), {});
+  const blocks: Array<{ inline: Token[] } | { verbatim: string }> = [];
+  let sourceFirst = 0;
+  const verbatim = (stop: number) => {
+    const text = lines.slice(sourceFirst, stop).join('\n').replace(/^\n+|\n+$/g, '');
+    if (text.trim()) blocks.push({ verbatim: text });
+  };
+  for (let index = 0; index < tokens.length;) {
+    const token = tokens[index]!;
+    const close = token.nesting === 1 ? closeOf(tokens, index) : index;
+    const inline = token.type === 'paragraph_open' ? tokens[index + 1]!.children ?? [] : null;
+    // A paragraph reading as no text is source, as Python's reader keeps it.
+    if (inline && !inline.some(isUnmodelledInBody) && inline.some((each) => (each.type === 'text' || each.type === 'code_inline') && each.content.trim())) {
+      const [first, stop] = token.map!;
+      verbatim(first);
+      blocks.push({ inline });
+      sourceFirst = stop;
+    }
+    index = close + 1;
+  }
+  verbatim(lines.length);
+  return blocks;
+}
+
+function isUnmodelledInBody(token: Token, index: number, tokens: Token[]): boolean {
+  const inLink = tokens.slice(0, index).findLast((each) => each.type === 'link_open' || each.type === 'link_close')?.type === 'link_open';
+  return token.type === 'image'
+    || (token.type === 'hardbreak' && inLink)
+    || (token.type === 'html_inline' && !UNDERLINE_TAG.test(token.content))
+    || (token.type === 'link_open' && token.markup === 'autolink');
 }

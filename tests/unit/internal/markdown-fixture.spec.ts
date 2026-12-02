@@ -150,7 +150,7 @@ describe('building fixture state from a test document', () => {
             indent: 1,
             marker: 'block',
             children: [
-              { type: 'text', text: '**body**' },
+              { type: 'text', text: 'body', format: 1 },
               { type: 'linebreak' },
               { type: 'linebreak' },
               { type: 'text', text: 'last' },

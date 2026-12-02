@@ -198,7 +198,7 @@ def in_order(notes):
 def _content(note):
     """What a note says: its kind, name and text, not its marker, checkbox or ID."""
     if note["kind"] == "body":
-        return json.dumps(["body", note["source"]])
+        return json.dumps(["body", [[_run(run) for run in block] for block in note["blocks"]]])
     return json.dumps(["outline", note["name"], [_run(run) for run in note["runs"]]])
 
 
@@ -210,4 +210,6 @@ def _run(run):
         return ["link", run["href"], [_run(inner) for inner in run["runs"]]]
     if kind == "date":
         return ["date", run["date"]]
+    if kind == "break":
+        return ["break"]
     return ["verbatim", run["text"]]

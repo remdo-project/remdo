@@ -13,7 +13,7 @@ import { $isDateNode } from '#client/editor/features/date/date-node';
 import { $isNoteLinkNode } from '#client/editor/features/links/note-link-node';
 import { $isNoteBodyNode, BodyWrapperNode, isBodyWrapper, NoteBodyNode } from './editor-document-nodes';
 import { $getDocumentTextId } from '#client/editor/runtime/note-ids/text-id-state';
-import { $readNote, FORMAT_MARKS, isNumbered } from './outline-tree/read';
+import { $bodyBlocks, $readNote, FORMAT_MARKS, isNumbered } from './outline-tree/read';
 import type { Document, TreeNote } from './outline-tree/tree';
 import { readDoc } from './outline-tree/yjs';
 
@@ -103,10 +103,11 @@ class Reader {
     if ($getState(item, markerState) === undefined) {
       note.marker = listType === 'number' ? { kind: 'number', start: null } : { kind: 'bullet' };
     }
-    const body = getNoteBody(item)?.getTextContent();
-    if (body) {
+    // An editor document's body is plain text, its lines hard breaks and blank lines paragraphs.
+    const blocks = $bodyBlocks(getNoteBody(item)?.getChildren() ?? []);
+    if (blocks.length > 0) {
       this.bodiesRead += 1;
-      note.children.push({ kind: 'body', source: body.split('\n'), cacheId: null });
+      note.children.push({ kind: 'body', blocks, cacheId: null });
     }
     const nested = getNestedList(item);
     if (nested) note.children.push(...this.read(nested));
@@ -139,7 +140,7 @@ class Reader {
     for (const child of body.getChildren()) {
       if (!$isLineBreakNode(child) && !($isTextNode(child) && child.getFormat() === 0 && !child.getStyle())) unsupported(child);
     }
-    if (body.getTextContent()) this.bodies += 1;
+    if ($bodyBlocks(body.getChildren()).length > 0) this.bodies += 1;
   }
 
   checkText(node: LexicalNode) {

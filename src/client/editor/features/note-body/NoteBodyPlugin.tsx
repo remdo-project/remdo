@@ -1,10 +1,11 @@
-import type { ListItemNode } from '@lexical/list';
+import { ListItemNode } from '@lexical/list';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { isAnyPopupActive } from '#client/editor/triggers/active-popup';
 import {
   $getSelection,
   $isLineBreakNode,
   $isRangeSelection,
+  $isRootNode,
   COMMAND_PRIORITY_CRITICAL,
   COMMAND_PRIORITY_HIGH,
   KEY_ARROW_DOWN_COMMAND,
@@ -16,16 +17,20 @@ import {
   KEY_ENTER_COMMAND,
   KEY_ESCAPE_COMMAND,
   SELECT_ALL_COMMAND,
+  TextNode,
   mergeRegister,
 } from 'lexical';
 import type { LexicalEditor, Point } from 'lexical';
 import { useEffect } from 'react';
 
+import { $createBodySourceNode, linesOf, sourceLines } from '#client/editor/outline/body-source-node';
+import { isBodyItem } from '#client/editor/outline/list-structure';
 import { resolveContentItemFromNode } from '#client/editor/outline/schema';
 import { stopKeyboardEvent } from '#client/editor/foundation/keyboard-event';
 import { $resolveViewRoot } from '#client/editor/outline/view-root';
 import {
   $addNoteBody,
+  $joinBodies,
   $removeNoteBody,
   $skipBodyForNav,
   isNoteBodyEmpty,
@@ -150,6 +155,35 @@ function $handleBodyShiftArrow(editor: LexicalEditor, direction: ArrowDirection,
   return true;
 }
 
+// Text typed on a source line, as inside a code fence, is that source's text.
+function $keepSourceLineText(node: TextNode): void {
+  const body = node.getParent();
+  if (node.getType() !== 'text' || !isBodyItem(body)) {
+    return;
+  }
+  const lines = linesOf(body.getChildren());
+  if (!sourceLines(lines)[lines.findIndex((line) => line.includes(node))]) {
+    return;
+  }
+  const source = $createBodySourceNode(node.getTextContent());
+  const selection = $getSelection();
+  const points = $isRangeSelection(selection) ? [selection.anchor, selection.focus].filter((point) => point.key === node.getKey()) : [];
+  node.replace(source);
+  for (const point of points) point.set(source.getKey(), point.offset, 'text');
+}
+
+// A file reads the Markdown between notes as one body, except a document's front matter.
+function $joinNextBody(item: ListItemNode): void {
+  if (!isBodyItem(item)) return;
+  const next = item.getNextSibling();
+  if (isBodyItem(next) && !$isFrontMatter(item)) $joinBodies(item, [item, next]);
+}
+
+function $isFrontMatter(body: ListItemNode): boolean {
+  const lines = body.getTextContent().split('\n');
+  return $isRootNode(body.getParent()?.getParent()) && body.getPreviousSibling() === null && lines.length > 1 && lines[0] === '---' && lines.at(-1) === '---';
+}
+
 /** The note body containing the current caret/selection, or null. */
 function $getActiveNoteBody(): ListItemNode | null {
   const selection = $getSelection();
@@ -189,6 +223,8 @@ export function NoteBodyPlugin() {
     };
 
     return mergeRegister(
+      editor.registerNodeTransform(TextNode, $keepSourceLineText),
+      editor.registerNodeTransform(ListItemNode, $joinNextBody),
       editor.registerCommand(
         KEY_ARROW_UP_COMMAND,
         (event) => $onArrow('up', event),

@@ -124,10 +124,8 @@ deploys to production:
 
 Steps, in order, one pull request in review at a time:
 
-1. **Blocks and bodies.** A body's paragraphs hold rich text as a note's text
-   does, escaped on write, and its other blocks, such as tables, code fences,
-   quotes and HTML, keep their source as written and show it. A note's name
-   stays in its text, escaped when it shouldn't read as one.
+1. **Blocks and bodies.** A note's name stays in its text, escaped when it
+   shouldn't read as one.
 2. **Editor actions as note operations.** The open document's semantic
    operations move into [note operations](specs/outliner/note-operations.md), with cases written once as
    text before, operations, and text after or the refusal.
@@ -188,8 +186,6 @@ Gaps:
   live safety closes this. When a peer empties the document, Lexical's Yjs
   binding adds an empty root paragraph to the room, which reading the tree
   skips, so the room holds a node no file line gives.
-- **Formatting in bodies.** Formatting and `@` note links typed in a body are
-  saved as its plain text until the blocks step.
 - **`@` links in workspace documents.** An `@` note link in a workspace's
   document saves as an editor-document route rather than a `note:` link, until
   the note layer.
@@ -206,11 +202,6 @@ Gaps:
 - **Partial room saves.** Outside development and tests, the editor's
   configuration only reports a load error, so a workspace room whose state
   doesn't load whole reads, and saves to its file, as what loaded.
-- **Body text that reads as structure.** A body is written as stored, so body
-  text that would read as structure where it sits becomes structure on the next
-  read: a line `- x`, a `---` under a paragraph, or an indented first line
-  after a list item. Python's reader never produces such a body; the editor
-  and tools can. The blocks step escapes it in paragraphs.
 - **Rendering source blocks.** A body's tables, code fences and quotes could
   later render through Lexical's own nodes, one kind at a time, each reading
   back as written. Rendered blocks were spiked only in Chromium on a small
