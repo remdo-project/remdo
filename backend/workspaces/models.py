@@ -50,6 +50,14 @@ class GitObject(models.Model):
                 fields=["workspace", "oid"], name="one_object_per_workspace_oid"
             )
         ]
+        # Every save looks these up, and they are the open head's few rows among all of history.
+        indexes = [
+            models.Index(
+                fields=["workspace"],
+                condition=models.Q(provisional=True),
+                name="provisional_objects",
+            )
+        ]
 
 
 class WorkspaceFile(models.Model):

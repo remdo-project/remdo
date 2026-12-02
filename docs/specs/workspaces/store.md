@@ -56,8 +56,7 @@ callers.
 6. A commit is refused when it would change nothing, or when it deletes a
    missing file. **Deterministic.**
 7. A revision can't be deleted on its own. Deleting a workspace deletes its
-   whole history, including content no other workspace holds.
-   **Deterministic.**
+   whole history. **Deterministic.**
 8. A sealed revision never changes; an open head's commit ID changes with each
    commit it takes. **Deterministic.**
 9. Content that no revision or file holds is not kept, including what a
