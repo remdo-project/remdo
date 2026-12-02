@@ -2,7 +2,7 @@ import { IconCloudCheck, IconCloudX } from '@tabler/icons-react';
 import type { IconComponent } from '#client/ui/Icon';
 import type { StatusDescriptor } from '#client/editor/foundation/status-descriptor';
 import { useCollaborationStatus } from './CollaborationProvider';
-import type { CollaborationConnectionStatus, LocalPersistenceStatus, RoomRefusal } from '#collaboration/runtime';
+import type { CollaborationConnectionStatus, ConnectionDenial, LocalPersistenceStatus } from '#collaboration/runtime';
 
 type StatusKey = 'healthy' | 'degraded';
 type ServerState = 'connected' | 'connecting' | 'disconnected' | 'disabled';
@@ -14,7 +14,8 @@ interface IndicatorViewModel {
   unsaved: boolean;
   /** Those edits cannot reach the server until it is reachable again. */
   unsavedOffline: boolean;
-  refusal: RoomRefusal | null;
+  /** Why the file holds none of the edits: a refused load or save. */
+  refusal: string | null;
 }
 
 interface CollaborationStatusSnapshot {
@@ -23,11 +24,11 @@ interface CollaborationStatusSnapshot {
   connectionStatus: CollaborationConnectionStatus;
   /** Edits the server has not acknowledged; a disconnect alone does not set it. */
   hasLocalChanges: boolean;
-  refusal: RoomRefusal | null;
+  saveRefusal: string | null;
+  denial: ConnectionDenial | null;
 }
 
-const REFUSALS: Record<RoomRefusal, string> = {
-  load: 'Can\'t open · its file can\'t be read',
+const SAVE_REFUSALS: Partial<Record<string, string>> = {
   TOO_LARGE: 'Not saved · too large for its file',
   MALFORMED: 'Not saved · its file can\'t hold this outline',
   UNREADABLE: 'Not saved · its file can\'t be read',
@@ -63,17 +64,15 @@ export function buildCollaborationIndicatorViewModel(snapshot: CollaborationStat
     status: localPersistence === 'enabled' && server === 'connected' ? 'healthy' : 'degraded',
     unsaved,
     unsavedOffline: unsaved && server === 'disconnected',
-    refusal: snapshot.enabled ? snapshot.refusal : null,
+    refusal: snapshot.denial === 'load-refused'
+      ? 'Can\'t open · its file can\'t be read'
+      : snapshot.saveRefusal === null ? null : (SAVE_REFUSALS[snapshot.saveRefusal] ?? 'Not saved'),
   };
-}
-
-function describeRefusal(refusal: RoomRefusal): string {
-  return REFUSALS[refusal] ?? 'Not saved';
 }
 
 function describeSaveState(view: IndicatorViewModel): string {
   if (view.refusal !== null) {
-    return describeRefusal(view.refusal);
+    return view.refusal;
   }
   if (view.unsavedOffline) {
     return 'Unsaved changes, waiting to reconnect';
@@ -89,13 +88,24 @@ function buildAriaLabel(view: IndicatorViewModel): string {
   return `Status. ${describeSaveState(view)}. Local persistence ${view.localPersistence}. Server ${view.server}.`;
 }
 
+function describeInterruption(view: IndicatorViewModel): string | undefined {
+  if (view.refusal !== null) {
+    return view.refusal;
+  }
+  if (view.localPersistence === 'error') {
+    return view.unsavedOffline ? 'Unsaved · offline copy unavailable' : 'Offline copy unavailable';
+  }
+  return view.unsavedOffline ? 'Unsaved · syncs when reconnected' : undefined;
+}
+
 export function buildCollaborationIndicator(snapshot: CollaborationStatusSnapshot): StatusDescriptor {
   const view = buildCollaborationIndicatorViewModel(snapshot);
   const { icon } = STATUS_CONFIG[view.status];
+  const text = describeInterruption(view);
   const classNames = [
     'collab-status',
     `collab-status--${view.status}`,
-    (view.refusal !== null || view.unsavedOffline || view.localPersistence === 'error') && 'collab-status--interrupted',
+    text !== undefined && 'collab-status--interrupted',
   ].filter(Boolean).join(' ');
 
   return {
@@ -104,16 +114,12 @@ export function buildCollaborationIndicator(snapshot: CollaborationStatusSnapsho
     icon,
     ariaLabel: buildAriaLabel(view),
     title: buildStatusTitle(view),
-    text: view.refusal !== null
-      ? describeRefusal(view.refusal)
-      : view.localPersistence === 'error'
-        ? (view.unsavedOffline ? 'Unsaved · offline copy unavailable' : 'Offline copy unavailable')
-        : (view.unsavedOffline ? 'Unsaved · syncs when reconnected' : undefined),
+    text,
     className: classNames,
   };
 }
 
 export function useCollaborationIndicator(): StatusDescriptor {
-  const { enabled, connectionStatus, hasLocalChanges, localPersistenceStatus, refusal } = useCollaborationStatus();
-  return buildCollaborationIndicator({ enabled, localPersistenceStatus, connectionStatus, hasLocalChanges, refusal });
+  const { enabled, connectionStatus, hasLocalChanges, localPersistenceStatus, saveRefusal, denial } = useCollaborationStatus();
+  return buildCollaborationIndicator({ enabled, localPersistenceStatus, connectionStatus, hasLocalChanges, saveRefusal, denial });
 }

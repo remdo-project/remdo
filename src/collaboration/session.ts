@@ -16,7 +16,7 @@ import type {
   MinimalProviderEvents,
   LocalPersistenceStatus,
   ProviderFactory,
-  RoomRefusal,
+  ConnectionDenial,
 } from './runtime';
 
 interface CollabSnapshot {
@@ -31,7 +31,9 @@ interface CollabSnapshot {
   hasLocalChanges: boolean;
   localCacheHydrated: boolean;
   localPersistenceStatus: LocalPersistenceStatus;
-  refusal: RoomRefusal | null;
+  saveRefusal: string | null;
+  /** Why the hub refused the connection for good, while `connectionStatus` is `error`. */
+  denial: ConnectionDenial | null;
   connectionStatus: CollaborationConnectionStatus;
   docEpoch: number;
   enabled: boolean;
@@ -92,7 +94,8 @@ export class CollabSession {
       synced: !enabled,
       localCacheHydrated: !enabled,
       localPersistenceStatus: 'disabled',
-      refusal: null,
+      saveRefusal: null,
+      denial: null,
       connectionStatus: enabled ? 'connecting' : 'disconnected',
       docEpoch: 0,
       enabled,
@@ -168,7 +171,7 @@ export class CollabSession {
         const nextState: CollabSnapshot = {
           ...base, hasLocalChanges, hydrated, synced,
           localPersistenceStatus: events.localPersistenceStatus ?? 'disabled',
-          refusal: events.refusal ?? null,
+          saveRefusal: events.saveRefusal ?? null,
         };
         if (
           nextState.docId === this.state.docId &&
@@ -177,7 +180,8 @@ export class CollabSession {
           nextState.hasLocalChanges === this.state.hasLocalChanges &&
           nextState.localCacheHydrated === this.state.localCacheHydrated &&
           nextState.localPersistenceStatus === this.state.localPersistenceStatus &&
-          nextState.refusal === this.state.refusal &&
+          nextState.saveRefusal === this.state.saveRefusal &&
+          nextState.denial === this.state.denial &&
           nextState.connectionStatus === this.state.connectionStatus &&
           nextState.docEpoch === this.state.docEpoch &&
           nextState.enabled === this.state.enabled
@@ -222,9 +226,10 @@ export class CollabSession {
         recomputeState({ connectionStatus: nextStatus });
       };
 
-      const handleConnectionError = () => {
+      const handleConnectionError = (payload: unknown) => {
         trace('collab', 'connection error', { docId: this.state.docId });
-        recomputeState({ connectionStatus: 'error' }, { forceUnsynced: true });
+        const denial = (payload as { denial?: ConnectionDenial } | undefined)?.denial ?? null;
+        recomputeState({ connectionStatus: 'error', denial }, { forceUnsynced: true });
       };
 
       const handleConnectionClose = () => {
@@ -236,7 +241,7 @@ export class CollabSession {
       events.on('sync', updateFromProvider);
       events.on('local-changes', updateFromProvider);
       events.on('local-persistence-status', updateFromProvider);
-      events.on('refusal', updateFromProvider);
+      events.on('save-refusal', updateFromProvider);
       events.on('connection-status', handleConnectionStatus);
       events.on('connection-close', handleConnectionClose);
       events.on('connection-error', handleConnectionError);
@@ -246,7 +251,7 @@ export class CollabSession {
         events.off('sync', updateFromProvider);
         events.off('local-changes', updateFromProvider);
         events.off('local-persistence-status', updateFromProvider);
-        events.off('refusal', updateFromProvider);
+        events.off('save-refusal', updateFromProvider);
         events.off('connection-status', handleConnectionStatus);
         events.off('connection-close', handleConnectionClose);
         events.off('connection-error', handleConnectionError);
@@ -257,6 +262,7 @@ export class CollabSession {
         hasLocalChanges: false,
         synced: false,
         localCacheHydrated: isLocalCacheHydratedDoc(doc),
+        denial: null,
         connectionStatus: toCollaborationConnectionStatus(provider.status),
         docEpoch: this.state.docEpoch + 1,
       });
@@ -275,7 +281,8 @@ export class CollabSession {
       synced: false,
       localCacheHydrated: false,
       localPersistenceStatus: 'disabled',
-      refusal: null,
+      saveRefusal: null,
+      denial: null,
       connectionStatus: 'disconnected',
     };
     this.notify();

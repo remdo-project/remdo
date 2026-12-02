@@ -19,15 +19,12 @@ import { COLLAB_LONG_TIMEOUT_MS } from './_support/timeouts';
 
 const execute = promisify(execFile);
 
-// Note operations write only text, so a file that isn't UTF-8 comes in as git would bring it.
+// Note operations write only text.
 async function writeLatin1(workspace: string) {
-  await execute('./tools/django.sh', ['shell', '--no-imports', '-c', [
-    'from workspaces import store',
-    'from workspaces.models import Workspace',
-    `workspace = Workspace.objects.get(pk=${JSON.stringify(workspace)})`,
-    'version = store.version(workspace, "README.md")',
-    'store.commit(workspace, workspace.owner, "", {"README.md": (version, b"- caf\\xe9\\n")})',
-  ].join('\n')]);
+  await execute('./tools/django.sh', [
+    'shell', '--no-imports', '-c',
+    `import runpy; runpy.run_path("tests/unit/collab/_support/latin1-readme.py", {"workspace_id": ${JSON.stringify(workspace)}})`,
+  ]);
 }
 
 async function readNotes(workspace: string) {
@@ -269,7 +266,7 @@ describe('workspace rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
     try {
       void (session.getProvider() as unknown as { connect: () => Promise<void> }).connect();
 
-      await expect.poll(() => session.snapshot().refusal).toBe('load');
+      await expect.poll(() => session.snapshot().denial).toBe('load-refused');
       expect(session.snapshot().connectionStatus).toBe('error');
     } finally {
       session.destroy();

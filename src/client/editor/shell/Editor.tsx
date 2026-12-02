@@ -7,7 +7,8 @@ import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
 import { useCallback, useEffect, useState } from 'react';
 import type { DocumentNote } from '#note-sdk';
 import { editorExtension } from '#client/editor/runtime/config';
-import { CollaborationPlugin, useCollaborationStatus, useOfflineDocumentUnavailable } from '#client/editor/runtime/collaboration';
+import { CollaborationPlugin, useDocumentUnavailable } from '#client/editor/runtime/collaboration';
+import type { DocumentUnavailable } from '#client/editor/runtime/collaboration';
 import { CheckListPlugin } from '#client/editor/features/list-types/CheckListPlugin';
 import { NoteCheckedDisplayPlugin } from '#client/editor/features/list-types/NoteCheckedDisplayPlugin';
 import { NoteMarkerPlugin } from '#client/editor/features/list-types/NoteMarkerPlugin';
@@ -82,6 +83,14 @@ export default function Editor({
   );
 }
 
+const UNAVAILABLE: Record<DocumentUnavailable, { title: string; lines: string[] }> = {
+  'load-refused': { title: 'Can\'t open this document', lines: ['Its file can\'t be read as text.'] },
+  offline: {
+    title: 'Connection unavailable',
+    lines: ['This document isn\'t available offline yet.', 'It will load once the RemDo server can be reached.'],
+  },
+};
+
 function EditorRuntime({
   docId,
   metadataNote,
@@ -95,8 +104,7 @@ function EditorRuntime({
   const [schemaReady, setSchemaReady] = useState(false);
   const openDocument = useLexicalOpenDocument({ editor, docId, metadataNote, ready: schemaReady });
   const registerOpenDocument = useRegisterOpenDocument();
-  const offlineDocumentUnavailable = useOfflineDocumentUnavailable();
-  const loadRefused = useCollaborationStatus().refusal === 'load';
+  const unavailable = useDocumentUnavailable();
   const handleSchemaReadyChange = useCallback((ready: boolean) => {
     setSchemaReady(ready);
   }, []);
@@ -111,16 +119,10 @@ function EditorRuntime({
   return (
     <>
       <StatusIndicators portalRoot={statusPortalRoot} />
-      {loadRefused ? (
+      {unavailable ? (
         <section className="editor-offline-empty-state" role="status" aria-live="polite">
-          <h2>Can&apos;t open this document</h2>
-          <p>Its file can&apos;t be read as text.</p>
-        </section>
-      ) : offlineDocumentUnavailable ? (
-        <section className="editor-offline-empty-state" role="status" aria-live="polite">
-          <h2>Connection unavailable</h2>
-          <p>This document isn&apos;t available offline yet.</p>
-          <p>It will load once the RemDo server can be reached.</p>
+          <h2>{UNAVAILABLE[unavailable].title}</h2>
+          {UNAVAILABLE[unavailable].lines.map(line => <p key={line}>{line}</p>)}
         </section>
       ) : (
         <>

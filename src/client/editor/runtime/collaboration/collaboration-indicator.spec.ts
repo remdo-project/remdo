@@ -22,7 +22,8 @@ function resolveView({
     localPersistenceStatus,
     connectionStatus,
     hasLocalChanges,
-    refusal: null,
+    saveRefusal: null,
+    denial: null,
   });
 }
 
@@ -98,6 +99,7 @@ describe('collaboration indicator refusals', () => {
     localPersistenceStatus: 'disabled',
     connectionStatus: 'connected',
     hasLocalChanges: false,
+    denial: null,
   } as const;
 
   it.each([
@@ -106,7 +108,7 @@ describe('collaboration indicator refusals', () => {
     ['UNREADABLE', 'Not saved · its file can\'t be read'],
     ['SOMETHING_NEW', 'Not saved'],
   ])('says a save refused as %s left the edits out of the file', (refusal, text) => {
-    const indicator = buildCollaborationIndicator({ ...snapshot, refusal });
+    const indicator = buildCollaborationIndicator({ ...snapshot, saveRefusal: refusal });
 
     expect(indicator.text).toBe(text);
     expect(indicator.ariaLabel).toContain(text);
@@ -114,12 +116,12 @@ describe('collaboration indicator refusals', () => {
   });
 
   it('says a document whose file can\'t load can\'t open', () => {
-    expect(buildCollaborationIndicator({ ...snapshot, connectionStatus: 'error', refusal: 'load' }).text)
+    expect(buildCollaborationIndicator({ ...snapshot, connectionStatus: 'error', saveRefusal: null, denial: 'load-refused' }).text)
       .toBe('Can\'t open · its file can\'t be read');
   });
 
   it('says nothing of a refusal once a save succeeds', () => {
-    const indicator = buildCollaborationIndicator({ ...snapshot, refusal: null });
+    const indicator = buildCollaborationIndicator({ ...snapshot, saveRefusal: null });
 
     expect(indicator.text).toBeUndefined();
     expect(indicator.ariaLabel).toContain('Saved to server');

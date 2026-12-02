@@ -4,8 +4,8 @@ import { trace } from '#platform/log';
 import { createLocalPersistence } from './local-persistence';
 import type { LocalPersistence } from './local-persistence';
 import { AuthorizationError, COLLABORATION_AUTHORIZATION_REJECTED } from '#platform/net/authorization-error';
-import { CollaborationUnavailableError, DocumentAccessDeniedError } from '#platform/net/collaboration-errors';
-import { decodeSaveRefusal, LOAD_REFUSED } from '#platform/net/room-refusal';
+import { CollaborationUnavailableError, DocumentAccessDeniedError, LOAD_REFUSED } from '#platform/net/collaboration-errors';
+import { decodePersistenceMessage } from '#platform/net/persistence-barrier';
 import * as Y from 'yjs';
 
 export type CollaborationProviderInstance = Provider & { destroy: () => void };
@@ -29,15 +29,16 @@ export interface MinimalProviderEvents {
 
 export type LocalPersistenceStatus = 'disabled' | 'loading' | 'enabled' | 'error';
 
-/** Why a workspace room's file holds none of its edits: `load` when it can't open, else the save's refusal code. */
-export type RoomRefusal = string;
+/** Why the hub refused a connection for good: `load-refused` when it can't load a workspace room's file. */
+export type ConnectionDenial = 'authorization' | 'access' | 'load-refused';
 
 export interface CollaborationSessionProvider extends CollaborationProviderInstance {
   synced?: boolean;
   hasLocalChanges?: boolean;
   status: CollaborationProviderConnectionStatus;
   localPersistenceStatus?: LocalPersistenceStatus;
-  refusal?: RoomRefusal | null;
+  /** Django's code for why a workspace room's file holds none of its edits since its last save. */
+  saveRefusal?: string | null;
 }
 
 export type CollaborationProviderEventsView = CollaborationSessionProvider & MinimalProviderEvents;
@@ -161,6 +162,12 @@ interface CollaborationEndpointOptions {
   WebSocketPolyfill?: typeof WebSocket;
 }
 
+const DENIALS: Record<ConnectionDenial, string> = {
+  authorization: 'RemDo no longer accepts this authorization. Reconnect RemDo.',
+  access: 'Document access denied.',
+  'load-refused': 'The document\'s file can\'t be opened.',
+};
+
 class LexicalNetworkProvider extends HocuspocusProvider {
   notify(event: string, payload: unknown) {
     this.emit(event, payload);
@@ -217,7 +224,7 @@ export function createProviderFactory({ visibleOrigin, accountId, WebSocketPolyf
     const network = new LexicalNetworkProvider({ name: id, document: doc, websocketProvider: websocket });
     let status: CollaborationProviderConnectionStatus = 'offline';
     let localPersistenceStatus: LocalPersistenceStatus = accountId ? 'loading' : 'disabled';
-    let refusal: RoomRefusal | null = null;
+    let saveRefusal: string | null = null;
     let destroyed = false;
     const isDestroyed = () => destroyed;
     let active = false;
@@ -282,7 +289,7 @@ export function createProviderFactory({ visibleOrigin, accountId, WebSocketPolyf
     Object.defineProperties(provider, {
       status: { get: () => status },
       localPersistenceStatus: { get: () => localPersistenceStatus },
-      refusal: { get: () => refusal },
+      saveRefusal: { get: () => saveRefusal },
       hasLocalChanges: { get: () => network.hasUnsyncedChanges },
     });
     network.on('synced', ({ state }: { state: boolean }) => network.notify('sync', state));
@@ -293,10 +300,10 @@ export function createProviderFactory({ visibleOrigin, accountId, WebSocketPolyf
     });
     network.on('close', (event: unknown) => network.notify('connection-close', event));
     network.on('stateless', ({ payload }: { payload: string }) => {
-      const code = decodeSaveRefusal(payload);
-      if (code === undefined) return;
-      refusal = code;
-      network.notify('refusal', refusal);
+      const message = decodePersistenceMessage(payload);
+      if (message?.type !== 'save-refused') return;
+      saveRefusal = message.code;
+      network.notify('save-refusal', saveRefusal);
     });
     network.on('authenticationFailed', ({ reason }: { reason: string }) => {
       if (reason === 'collaboration.service-unavailable') {
@@ -306,19 +313,10 @@ export function createProviderFactory({ visibleOrigin, accountId, WebSocketPolyf
       }
       websocket.disconnect();
       status = 'error';
-      if (reason === LOAD_REFUSED) {
-        refusal = 'load';
-        network.notify('refusal', refusal);
-        network.notify('connection-error', { reason: 'The document\'s file can\'t be opened.' });
-        return;
-      }
-      const denial = reason === COLLABORATION_AUTHORIZATION_REJECTED ? 'authorization' : 'access';
-      network.notify('connection-error', {
-        reason: denial === 'authorization'
-          ? 'RemDo no longer accepts this authorization. Reconnect RemDo.'
-          : 'Document access denied.',
-        denial,
-      });
+      const denial: ConnectionDenial = reason === COLLABORATION_AUTHORIZATION_REJECTED
+        ? 'authorization'
+        : reason === LOAD_REFUSED ? 'load-refused' : 'access';
+      network.notify('connection-error', { reason: DENIALS[denial], denial });
     });
     function pageHide() {
       restore = active;
@@ -524,7 +522,7 @@ function createConnectionError(payload: unknown): Error {
     if (typeof reason === 'string' && reason.length > 0) {
       const message = `Failed to connect to collaboration server: ${reason}`;
       if (denial === 'authorization') return new AuthorizationError(message);
-      if (denial === 'access') return new DocumentAccessDeniedError(message);
+      if (denial === 'access' || denial === 'load-refused') return new DocumentAccessDeniedError(message);
       return new CollaborationUnavailableError(message);
     }
   }

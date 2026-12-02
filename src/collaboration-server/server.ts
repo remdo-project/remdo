@@ -14,7 +14,7 @@ import type { Document as OutlineDocument } from '../headless/outline-tree/tree'
 import { DJANGO_REQUEST_TIMEOUT_MS, isBearer, requestDjango } from '#platform/net/django-request';
 import { decodePersistenceMessage, encodePersistenceMessage } from '#platform/net/persistence-barrier';
 import { COLLABORATION_AUTHORIZATION_REJECTED } from '#platform/net/authorization-error';
-import { encodeSaveRefusal, LOAD_REFUSED } from '#platform/net/room-refusal';
+import { LOAD_REFUSED } from '#platform/net/collaboration-errors';
 import {
   DOCUMENT_LIST_CHANGED,
   DOCUMENT_LIST_KEEPALIVE,
@@ -58,18 +58,16 @@ class DocumentDeleted extends Error {
   constructor() { super('collaboration.document-deleted'); }
 }
 
-// Django refused a workspace room's save for good; another try succeeds only after an edit.
-class SaveRefused extends Error {
-  constructor(readonly code: string) { super('collaboration.save-refused'); }
-}
-
-// Django refused to load a workspace room's file; its clients stop reconnecting.
-class LoadRefused extends Error {
+// Django refused a workspace room's file for good: a save, retried only after another edit, or a
+// load, whose `reason` stops its clients reconnecting.
+class FileRefused extends Error {
   readonly reason = LOAD_REFUSED;
-  constructor(readonly code: string) { super(LOAD_REFUSED); }
+  readonly code: string;
+  constructor(body: Buffer) {
+    super('collaboration.file-refused');
+    this.code = (JSON.parse(body.toString()) as { code: string }).code;
+  }
 }
-
-const refusalCode = (body: Buffer) => (JSON.parse(body.toString()) as { code: string }).code;
 
 export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, documentSlots = 1 }: ServerOptions) {
   if (!secret) throw new Error('COLLAB_INTERNAL_SECRET is required.');
@@ -235,22 +233,20 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
         })
         : await saveWorkspaceRoom(document);
       if (response.status === 404) throw new DocumentDeleted();
-      if (response.status === 422) throw new SaveRefused(refusalCode(response.body));
+      if (response.status === 422) throw new FileRefused(response.body);
       if (!response.ok) throw new Error('collaboration.store-failed');
       if (dirty.get(document) === savedRevision) dirty.delete(document);
       forgetRetry(document);
       showSaveRefusal(document, null);
-    } catch (caught) {
-      // A stale save takes the file first, so a refused load refuses the save.
-      const error = caught instanceof LoadRefused ? new SaveRefused(caught.code) : caught;
+    } catch (error) {
       if (error instanceof DocumentDeleted) retire(document);
-      if (error instanceof SaveRefused) {
+      if (error instanceof FileRefused) {
         // The refused edits stay with the room's clients; the next edit tries again.
         if (dirty.get(document) === savedRevision) dirty.delete(document);
         forgetRetry(document);
         showSaveRefusal(document, error.code);
       }
-      if (error instanceof DocumentDeleted || error instanceof SaveRefused) throw error;
+      if (error instanceof DocumentDeleted || error instanceof FileRefused) throw error;
       scheduleRetry(document);
       // Hocuspocus logs hook failures: never attach the request, content, or original error.
       throw new Error('collaboration.store-failed');
@@ -261,7 +257,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
     if ((saveRefusals.get(document) ?? null) === code) return;
     if (code === null) saveRefusals.delete(document);
     else saveRefusals.set(document, code);
-    document.broadcastStateless(encodeSaveRefusal(code));
+    document.broadcastStateless(encodePersistenceMessage({ type: 'save-refused', code }));
   }
 
   /**
@@ -276,7 +272,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
     while (tree) {
       applyTree(doc, tree);
       const response = await putWorkspace(name, doc, version, true).catch(() => null);
-      if (response?.status === 422) throw new LoadRefused(refusalCode(response.body));
+      if (response?.status === 422) throw new FileRefused(response.body);
       if (!response || (!response.ok && response.status !== 409)) throw new CollaborationUnavailable('collaboration.load-failed');
       ({ version, tree } = JSON.parse(response.body.toString()) as WorkspaceContent);
     }
@@ -306,6 +302,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
       if (document && !deleted.has(document)) await requestTake(document);
     } catch (error) {
       if (document && error instanceof DocumentDeleted) retire(document);
+      else if (document && error instanceof FileRefused) showSaveRefusal(document, error.code);
       // A failed take leaves the room behind its row, so a retried save is stale and takes the file.
       else if (document) scheduleRetry(document);
     }
@@ -321,7 +318,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
       throw new CollaborationUnavailable('collaboration.load-failed');
     }
     if (response.status === 404) throw new DocumentDeleted();
-    if (response.status === 422) throw new LoadRefused(refusalCode(response.body));
+    if (response.status === 422) throw new FileRefused(response.body);
     if (!response.ok) throw new CollaborationUnavailable('collaboration.load-failed');
     return response.body;
   }
@@ -386,7 +383,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
         } catch (error) {
           // A deleted registry row or a refused save is terminal. Let Hocuspocus finish
           // unloading; persistence requests still fail rather than acknowledge a SQL commit.
-          if (!(error instanceof DocumentDeleted || error instanceof SaveRefused)) throw error;
+          if (!(error instanceof DocumentDeleted || error instanceof FileRefused)) throw error;
         }
       },
     })],
@@ -435,7 +432,8 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
     // A client that missed the save changing it, such as one reconnecting, still learns the state.
     async connected({ connection }) {
       if (workspaceOf(connection.document.name) !== null) {
-        connection.sendStateless(encodeSaveRefusal(saveRefusals.get(connection.document) ?? null));
+        const code = saveRefusals.get(connection.document) ?? null;
+        connection.sendStateless(encodePersistenceMessage({ type: 'save-refused', code }));
       }
     },
     async onStateless({ connection, document, payload }) {
