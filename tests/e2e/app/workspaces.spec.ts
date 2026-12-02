@@ -96,14 +96,13 @@ test('a workspace document keeps what was typed while its room was unreachable a
   const created = await call(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'Offline', content: '- a\n' }]);
   const workspace = String(created.results[0]!.ref);
   let reachable = true;
-  const sockets: Array<{ close: () => Promise<void> }> = [];
+  const connections: Array<{ close: () => Promise<void> }> = [];
   await page.routeWebSocket('**/collaboration', (socket) => {
     if (!reachable) {
-      void socket.close({ code: 1006, reason: 'unreachable' });
+      void socket.close({ code: 1000, reason: 'unreachable' });
       return;
     }
-    socket.connectToServer();
-    sockets.push(socket);
+    connections.push(socket, socket.connectToServer());
   });
   await page.goto('/');
   const currentServer = page.getByRole('group', { name: 'Current Server', exact: true });
@@ -112,7 +111,7 @@ test('a workspace document keeps what was typed while its room was unreachable a
   await ensureReady(page);
 
   reachable = false;
-  for (const socket of sockets.splice(0)) await socket.close();
+  for (const connection of connections.splice(0)) await connection.close();
   await setCaretAtText(page, 'a', Number.POSITIVE_INFINITY);
   await page.keyboard.type(' typed offline');
   await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('button', { name: 'Home' }).click();
@@ -120,5 +119,6 @@ test('a workspace document keeps what was typed while its room was unreachable a
   await expect(noteRow(page, 'a typed offline')).toHaveCount(1);
 
   reachable = true;
+  await page.evaluate(() => globalThis.dispatchEvent(new Event('online')));
   await expect.poll(() => readme(page, workspace), { timeout: 30_000 }).toBe('- a typed offline\n');
 });
