@@ -706,6 +706,46 @@ class SingleFileWorkspaceTests(TestCase):
             b"- a2\n    - id:: k3x9\n- b2\n- c\n",
         )
 
+    def test_a_version_read_with_notes_named_by_their_ids_holds_for_them(self):
+        before = b"- a\n    - id:: k3x9\n- b\n    - id:: m4n5\n"
+        after = b"- a\n    - id:: k3x9\n- b2\n    - id:: m4n5\n"
+        reads = {
+            "document": lambda workspace: notes.read(self.owner, f"{workspace.pk}/README.md"),
+            "note": lambda workspace: notes.read(self.owner, f"{workspace.pk}_k3x9"),
+            "account": self.read_from_account,
+        }
+        for name, read in reads.items():
+            with self.subTest(name):
+                workspace = Workspace.objects.create(name=name, owner=self.owner)
+                store.commit(workspace, self.owner, "", {"README.md": (None, before)})
+                version = read(workspace)["version"]
+                store.commit(workspace, self.owner, "", {"README.md": (version, after)})
+
+                notes.call(
+                    self.owner,
+                    [{"op": "setText", "target": f"{workspace.pk}_k3x9", "text": "- a2"}],
+                    {f"{workspace.pk}/README.md": version},
+                )
+
+                self.assertEqual(
+                    store.read(workspace, "README.md").content,
+                    b"- a2\n    - id:: k3x9\n- b2\n    - id:: m4n5\n",
+                )
+
+    def read_from_account(self, workspace):
+        listed = notes.read(self.owner, None, depth=3)["children"]
+        [document] = next(each for each in listed if each["ref"] == workspace.pk)["children"]
+        return document
+
+    def test_ensure_id_on_a_note_changed_since_the_version_read_is_refused(self):
+        (_, b), read = self.saved_over()
+
+        with self.assertRaises(notes.Refusal) as refusal:
+            notes.call(self.owner, [{"op": "ensureId", "target": b}], {self.readme: read})
+
+        self.assertEqual(refusal.exception.code, "FAILED_PRECONDITION")
+        self.assertEqual(store.read(self.workspace, "README.md").content, b"- a\n- b2\n")
+
     def test_an_earlier_version_given_without_its_notes_is_stale(self):
         store.commit(
             self.workspace, self.owner, "", {"README.md": (None, b"- a\n    - id:: k3x9\n- b\n")}

@@ -699,6 +699,10 @@ class TextNote(Note):
         return [TextNote(self.document, child) for child in self.note.children]
 
     def read(self, depth, content=False):
+        if self.call.reads:
+            # Loading the outline keeps the base of the version this Read gives, which notes read
+            # only by their IDs wouldn't load.
+            self.call.outline(self.path)
         return with_children(super().read(depth), self.children(), depth)
 
     def set_text(self, operation):
@@ -766,7 +770,7 @@ NOTE_KINDS = [*Note.registry, *TextNote.kinds]
 def workspace_notes(user):
     """The user's workspaces as notes by name, for the account root to list."""
     workspaces = models.Workspace.objects.filter(owner=user).order_by("name", "id")
-    return [WorkspaceCall(user, workspace).note_at("") for workspace in workspaces]
+    return [WorkspaceCall(user, workspace, reads=True).note_at("") for workspace in workspaces]
 
 
 def open_call(user, workspace_id, expected=None, reads=False):
@@ -841,7 +845,7 @@ class WorkspaceCall(Call):
 
     def note(self, ref, field="target"):
         """The note an operation names. A temporary reference resolves in the document as it is,
-        which the caller must have read as it was."""
+        where the note must read as the caller read it."""
         note = self.find(ref, field)
         if note.temporary:
             self.check(note, note.cache_id)
