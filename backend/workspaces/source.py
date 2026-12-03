@@ -62,24 +62,78 @@ def ids_in(content):
     return [note.id for note in _identified(parsed_document(content))]
 
 
-def _edited(tree, cache_id=None):
-    """A copy of `tree` to change, sharing all but the path to its note holding `cache_id`, and
-    that note's own copy; the document's when no cache ID is given."""
+def _path(notes, cache_id):
+    """The indexes leading to the note holding `cache_id` among `notes` and their children."""
+    for index, note in enumerate(notes):
+        if note["cacheId"] == cache_id:
+            return [index]
+        below = _path(note.get("children", []), cache_id)
+        if below is not None:
+            return [index, *below]
+    return None
 
-    def path(notes):
-        for index, note in enumerate(notes):
-            if note["cacheId"] == cache_id:
-                return [index]
-            below = path(note.get("children", []))
-            if below is not None:
-                return [index, *below]
-        return None
 
+def _copied(tree, path):
+    """A copy of `tree` sharing all but the notes along `path`, and the last of them."""
     copied = holder = dict(tree)
-    for index in path(tree["children"]) if cache_id is not None else []:
+    for index in path:
         holder["children"] = list(holder["children"])
         holder["children"][index] = holder = dict(holder["children"][index])
     return copied, holder
+
+
+def _edited(tree, cache_id=None):
+    """A copy of `tree` to change, sharing all but the path to its note holding `cache_id`, and
+    that note's own copy; the document's when no cache ID is given."""
+    return _copied(tree, _path(tree["children"], cache_id) if cache_id is not None else [])
+
+
+def _detached(tree, cache_id):
+    """A copy of `tree` without its note holding `cache_id`, and that note; a numbered list it
+    started keeps its start."""
+    *above, at = _path(tree["children"], cache_id)
+    copied, parent = _copied(tree, above)
+    rest = parent["children"] = list(parent["children"])
+    node = rest.pop(at)
+    if (
+        _start(node) is not None
+        and at < len(rest)
+        and _numbered(rest[at])
+        and _start(rest[at]) is None
+    ):
+        rest[at] = _starting(rest[at], _start(node))
+    return copied, node
+
+
+def _numbered(note):
+    return note["kind"] == "outline" and note["marker"]["kind"] == "number"
+
+
+def _start(note):
+    return note["marker"]["start"] if _numbered(note) else None
+
+
+def _starting(note, start):
+    return {**note, "marker": {**note["marker"], "start": start}}
+
+
+def _landed(children, first, end):
+    """`children` with the notes landed at [first, end) numbered as part of a numbered list they
+    join, without a start of their own (docs/specs/outliner/list-types.md, under Placement)."""
+    joined = first and _numbered(children[first - 1]) and _numbered(children[first])
+    if joined:
+        children[first] = _starting(children[first], None)
+    run = end
+    while run > first and _numbered(children[run - 1]):
+        run -= 1
+    if (
+        run < end < len(children)
+        and _start(children[end]) is not None
+        and not (joined and run == first)
+    ):
+        children[run] = _starting(children[run], _start(children[end]))
+        children[end] = _starting(children[end], None)
+    return children
 
 
 class _Outline:
@@ -353,7 +407,8 @@ class Container(Note):
         return with_children(super().read(depth), self.children(), depth)
 
     def insert(self, operation):
-        new = self.call.new_kind(self, operation["kind"])
+        new = self.call.new_kind(self, operation.get("kind"))
+        self.call.unordered(self, operation)
         path = self.call.path(_join(self.path, new.name_for(self.call, operation["text"])), "text")
         content = self.call.content(operation)
         new.check_new(self.call, content)
@@ -416,6 +471,7 @@ class Movable(Note):
         parent = self.call.note(operation["parent"], "parent")
         if not isinstance(parent, Container):
             self.call.refuse("INVALID_ARGUMENT", "parent: only a workspace or folder holds notes.")
+        self.call.unordered(parent, operation)
         if parent.path == self.path or (parent.path and store.under(parent.path, self.path)):
             self.call.refuse("INVALID_ARGUMENT", "parent: a folder can't move into itself.")
         new_path = _join(parent.path, _name(self.path))
@@ -530,8 +586,8 @@ class Document(File):
     @property
     def operations(self):
         if self.call.single_file:
-            return ("read", "setContent", "ensureId")
-        return (*super().operations, "ensureId")
+            return ("read", "insert", "setContent", "ensureId")
+        return (*super().operations, "insert", "ensureId")
 
     @classmethod
     def name_for(cls, call, text):
@@ -597,6 +653,69 @@ class Document(File):
             for note in _identified(self.parsed)
         ]
 
+    def insert(self, operation):
+        return self.insert_under(None, operation)
+
+    def insert_under(self, cache_id, operation):
+        """Insert the notes of the operation's Markdown fragment under the note holding
+        `cache_id`, or the document when it is None."""
+        for field in ("kind", "content"):
+            if field in operation:
+                self.call.refuse(
+                    "INVALID_ARGUMENT", f"{field}: notes in a document take theirs from text."
+                )
+        text = operation["text"]
+        self.call.encoded(text, "text")
+        fragment = text_format.read(text)
+        if not fragment.children:
+            self.call.refuse("INVALID_ARGUMENT", "text: it holds no note.")
+        if any(_identified(fragment)):
+            self.call.refuse("INVALID_ARGUMENT", "text: an inserted note can't carry an ID.")
+        nodes = text_format.to_json(fragment)["children"]
+        tree, parent = _edited(self.outline, cache_id)
+        live = {note["cacheId"] for note in outline_tree.in_order(tree["children"])}
+        for node in outline_tree.in_order(nodes):
+            while (new := models.workspace_id()) in live:
+                pass
+            live.add(new)
+            node["cacheId"] = new
+        parent["children"] = self.placed(parent["children"], nodes, operation)
+        bodies = [
+            (node, note.source)
+            for note, node in _pairs(fragment.children, nodes)
+            if note.kind == "body"
+        ]
+        self.change(tree, "INVALID_ARGUMENT", f"text: {CANT_HOLD}", bodies)
+        return {
+            "refs": [
+                self.call.ref(f"{self.path}/{node['cacheId']}")
+                for node in outline_tree.in_order(nodes)
+            ]
+        }
+
+    def placed(self, children, nodes, operation):
+        """`children` with `nodes` at the operation's position among them."""
+        position = operation.get("position", "last")
+        sibling = operation.get("sibling")
+        if (sibling is None) != (position in ("first", "last")):
+            self.call.refuse(
+                "INVALID_ARGUMENT", "sibling: give one for position before or after, and only then."
+            )
+        if position in ("first", "last"):
+            at = 0 if position == "first" else len(children)
+        else:
+            note = self.call.note(sibling, "sibling")
+            cache_id = (
+                note.cache_id if isinstance(note, TextNote) and note.path == self.path else None
+            )
+            at = next(
+                (at for at, child in enumerate(children) if child["cacheId"] == cache_id), None
+            )
+            if at is None:
+                self.call.refuse("INVALID_ARGUMENT", "sibling: it isn't another child of parent.")
+            at += position == "after"
+        return _landed([*children[:at], *nodes, *children[at:]], at, at + len(nodes))
+
     def note_with_cache_id(self, cache_id):
         note = self.call.outline(self.path).pair(self.parsed).notes.get(cache_id)
         return None if note is None else TextNote(self, note)
@@ -621,19 +740,22 @@ class Document(File):
             return owner.id
         return None
 
-    def change(self, tree, code, reason, body=None):
+    def change(self, tree, code, reason, bodies=()):
         """Write `tree`, its current tree with an operation's change, as an edit of its file,
-        refusing with `code` and `reason` when the text written wouldn't read as the tree. A
-        `body`, a node of `tree` and its lines, is written as those lines."""
+        refusing with `code` and `reason` when the text written wouldn't read as the tree.
+        `bodies`, nodes of `tree` with their lines, are written as those lines."""
         try:
             source = self.content.decode()
         except UnicodeDecodeError:
-            self.call.refuse("INVALID_ARGUMENT", "target: its document isn't UTF-8 text.")
+            self.call.refuse("INVALID_ARGUMENT", "The document isn't UTF-8 text.")
         target = text_format.from_json(outline_tree.stripped(tree))
-        if body is not None:
-            node, lines = body
-            at = [id(each) for each in outline_tree.in_order(tree["children"])].index(id(node))
-            list(text_format.in_document_order(target.children))[at].source = lines
+        if bodies:
+            order = {
+                id(each): at for at, each in enumerate(outline_tree.in_order(tree["children"]))
+            }
+            notes = list(text_format.in_document_order(target.children))
+            for node, lines in bodies:
+                notes[order[id(node)]].source = lines
         content, written = text_format.edit(target, source, self.parsed)
         if not outline_tree.same(tree, text_format.to_json(written)):
             self.call.refuse(code, reason)
@@ -669,8 +791,8 @@ class TextNote(Note):
     @property
     def operations(self):
         if self.kind == "body":
-            return ("read", "setText")
-        return ("read", "setText", "ensureId")
+            return ("read", "move", "delete", "setText")
+        return ("read", "insert", "move", "delete", "setText", "ensureId")
 
     @property
     def cache_id(self):
@@ -735,8 +857,46 @@ class TextNote(Note):
         if node == before:
             self.call.refuse("INVALID_ARGUMENT", "The text is unchanged.")
         self.document.change(
-            tree, "INVALID_ARGUMENT", f"text: {CHANGES_OTHERS}", (node, lines) if lines else None
+            tree, "INVALID_ARGUMENT", f"text: {CHANGES_OTHERS}", [(node, lines)] if lines else ()
         )
+        return {"ref": ref}
+
+    def insert(self, operation):
+        return self.document.insert_under(self.cache_id, operation)
+
+    def move(self, operation):
+        parent = self.call.note(operation["parent"], "parent")
+        if parent.path != self.path or not (
+            isinstance(parent, Document)
+            or (isinstance(parent, TextNote) and parent.kind == "outlineNote")
+        ):
+            self.call.refuse(
+                "INVALID_ARGUMENT",
+                "parent: a note moves under its document or one of the document's outline notes.",
+            )
+        new_parent = parent.cache_id if isinstance(parent, TextNote) else None
+        ref = self.ref()
+        tree, node = _detached(self.document.outline, self.cache_id)
+        if new_parent in {note["cacheId"] for note in outline_tree.in_order([node])}:
+            self.call.refuse("INVALID_ARGUMENT", "parent: a note can't move under itself.")
+        tree, new = _edited(tree, new_parent)
+        new["children"] = self.document.placed(new["children"], [node], operation)
+        # A body read under a list item loses its quoting, so moved across that line it keeps
+        # its lines only when given them.
+        bodies = [
+            (each, note.source) for note, each in _pairs([self.note], [node]) if note.kind == "body"
+        ]
+        self.document.change(tree, "INVALID_ARGUMENT", f"parent: {CANT_HOLD}", bodies)
+        return {"ref": ref}
+
+    def delete(self, operation):
+        if self.note.children and not operation.get("withChildren"):
+            self.call.refuse(
+                "INVALID_ARGUMENT", "target: it has children; set withChildren to delete them too."
+            )
+        ref = self.ref()
+        tree, _ = _detached(self.document.outline, self.cache_id)
+        self.document.change(tree, "INVALID_ARGUMENT", f"target: {CANT_HOLD}")
         return {"ref": ref}
 
     def ensure_id(self, operation):
@@ -751,6 +911,10 @@ class TextNote(Note):
 
 
 NO_ID_PLACE = "target: its text has no place for an ID."
+CANT_HOLD = (
+    "the text format can't hold the notes that way, such as a heading under a list item, or two "
+    "bodies side by side."
+)
 CHANGES_OTHERS = (
     "it would also add, remove or move notes, or change their kinds, texts or IDs; Set text "
     "changes only this note's own text."

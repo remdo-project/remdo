@@ -39,7 +39,8 @@ class AccountRoot:
         return with_children(node, workspaces.workspace_notes(self.user), depth)
 
     def insert(self, operation):
-        new = self.call.new_kind(self, operation["kind"])
+        new = self.call.new_kind(self, operation.get("kind"))
+        self.call.unordered(self, operation)
         name = new.name_for(self.call, operation["text"])
         ref, files = workspaces.create_workspace(self.call, name, self.call.content(operation))
         self.call.created.append((ref, files))
@@ -83,10 +84,13 @@ def call(user, operations, expected=None, dry_run=False):
         refs = [operation[field] for field in ("target", "parent") if field in operation]
         try:
             sources = {parse_ref(ref)[0] for ref in refs or [ACCOUNT_ROOT]}
+            sibling = {parse_ref(operation["sibling"])[0]} if "sibling" in operation else sources
         except ValueError as error:
             raise Refusal("INVALID_ARGUMENT", str(error), index) from error
         if len(sources) > 1:
             raise Refusal("INVALID_ARGUMENT", "A note can't move between sources.", index)
+        if sibling != sources:
+            raise Refusal("INVALID_ARGUMENT", "sibling: it isn't a child of parent.", index)
         scopes |= sources
     if len(scopes) > 1:
         raise Refusal("INVALID_ARGUMENT", "A call changes the notes of one source.")

@@ -6,7 +6,7 @@ from django.db import DatabaseError, transaction
 
 ACCOUNT_ROOT = "me"
 OPERATIONS = {
-    "insert": ("insert", ("kind", "text")),
+    "insert": ("insert", ("text",)),
     "move": ("move", ("target", "parent")),
     "delete": ("delete", ("target",)),
     "setText": ("set_text", ("target",)),
@@ -128,6 +128,14 @@ class Call:
             held = " and ".join(f"{name}s" for name in parent.holds)
             self.refuse("INVALID_ARGUMENT", f"kind: {_a(parent.kind)} holds {held}.")
         return new
+
+    def unordered(self, parent, operation):
+        """Refuse a position among `parent`'s children, which it lists by name."""
+        for field in ("position", "sibling"):
+            if field in operation:
+                self.refuse(
+                    "INVALID_ARGUMENT", f"{field}: {_a(parent.kind)} lists its children by name."
+                )
 
     def content(self, operation):
         if "content" not in operation:

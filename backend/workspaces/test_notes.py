@@ -220,6 +220,18 @@ CASES = {
         ],
         after={"archive/old.md": "old\n", "archive/Plan.md": "- b\n"},
     ),
+    "insert a document at a position": dict(
+        ops=[
+            {"op": "insert", "parent": "", "kind": "document", "text": "Plan", "position": "first"}
+        ],
+        refused=("INVALID_ARGUMENT", 0),
+    ),
+    "move a document to a position": dict(
+        before={"plan.md": "a\n", "archive/old.md": "old\n"},
+        read=["plan.md"],
+        ops=[{"op": "move", "target": "plan.md", "parent": "archive", "position": "first"}],
+        refused=("INVALID_ARGUMENT", 0),
+    ),
     "a refused operation undoes the whole call": dict(
         before={"a.md": "a\n"},
         read=["a.md"],
@@ -483,7 +495,7 @@ class MultiFileNoteOperationTests(TestCase):
         )
         self.assertEqual(
             node["children"][1]["operations"],
-            ["read", "move", "delete", "setText", "setContent", "ensureId"],
+            ["read", "move", "delete", "setText", "setContent", "insert", "ensureId"],
         )
 
     def test_read_returns_content_when_asked(self):
@@ -704,6 +716,46 @@ class SingleFileWorkspaceTests(TestCase):
             ),
         )
 
+    def test_inserted_notes_take_further_operations_by_the_references_returned(self):
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n")})
+        inserted = notes.call(
+            self.owner, [{"op": "insert", "parent": self.readme, "text": "- b\n- c\n"}]
+        )
+        [b, c] = inserted["results"][0]["refs"]
+
+        notes.call(
+            self.owner,
+            [
+                {"op": "move", "target": c, "parent": self.readme, "position": "first"},
+                {"op": "delete", "target": b},
+            ],
+        )
+        unchanged = notes.call(
+            self.owner, [{"op": "move", "target": c, "parent": self.readme, "position": "first"}]
+        )
+
+        self.assertEqual(store.read(self.workspace, "README.md").content, b"- c\n- a\n")
+        self.assertEqual((unchanged["changes"], unchanged["revision"]), ([], None))
+
+    def test_a_sibling_outside_the_parents_source_or_an_account_position_is_refused(self):
+        other = Workspace.objects.create(name="Other", owner=self.owner)
+        sibling = {"position": "after", "sibling": f"{other.pk}/README.md/x"}
+        for operation, field in (
+            ({"parent": self.readme, **sibling, "text": "- b\n"}, "sibling"),
+            ({**sibling, "text": "- b\n"}, "sibling"),
+            ({"kind": "workspace", "text": "Plan", "position": "first"}, "position"),
+        ):
+            with self.subTest(operation=operation), self.assertRaises(notes.Refusal) as refusal:
+                notes.call(self.owner, [{"op": "insert", **operation}])
+            self.assertEqual(
+                (
+                    refusal.exception.code,
+                    refusal.exception.index,
+                    str(refusal.exception)[: len(field)],
+                ),
+                ("INVALID_ARGUMENT", 0, field),
+            )
+
     def test_a_read_of_a_version_changed_meanwhile_keeps_no_tree(self):
         store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n")})
         document = notes.read(self.owner, self.readme, depth=1)
@@ -726,7 +778,7 @@ class SingleFileWorkspaceTests(TestCase):
             (document["ref"], document["kind"], document["text"], document["version"]),
             (self.readme, "document", "README", None),
         )
-        self.assertEqual(document["operations"], ["read", "setContent", "ensureId"])
+        self.assertEqual(document["operations"], ["read", "insert", "setContent", "ensureId"])
         self.assertEqual(notes.read(self.owner, self.readme, content=True)["content"], "")
 
     def test_the_first_save_creates_the_readme_and_a_stale_one_is_refused(self):
@@ -841,7 +893,8 @@ class SingleFileWorkspaceTests(TestCase):
             with self.subTest(ref=ref):
                 node = notes.read(self.owner, ref, depth=0)
                 self.assertEqual(
-                    (node["text"], node["operations"]), (text, ["read", "setText", "ensureId"])
+                    (node["text"], node["operations"]),
+                    (text, ["read", "insert", "move", "delete", "setText", "ensureId"]),
                 )
                 self.assertEqual(node["version"], store.read(self.workspace, "README.md").blob_hash)
 
