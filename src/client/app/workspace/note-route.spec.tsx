@@ -9,16 +9,18 @@ import NoteRoute from './NoteRoute';
 
 // The views behind the route join live rooms, which this test of the choice between them doesn't run.
 vi.mock('./workspaces/WorkspaceDocumentView', () => ({
-  WorkspaceDocumentView: ({ workspace, zoomNoteId, onZoomNoteIdChange, onClose }: {
+  WorkspaceDocumentView: ({ workspace, zoomNoteId, onZoomNoteIdChange, onClose, onDeleted }: {
     workspace: { getId: () => string };
     zoomNoteId: string | null;
     onZoomNoteIdChange: (noteId: string | null, zoomRequestId: number) => void;
     onClose: () => void;
+    onDeleted: () => void;
   }) => (
     <>
       <p>{`workspace ${workspace.getId()} zoomed to ${zoomNoteId}`}</p>
       <button onClick={() => onZoomNoteIdChange('note1', 1)} type="button">Zoom</button>
       <button onClick={onClose} type="button">Close</button>
+      <button onClick={onDeleted} type="button">Deleted</button>
     </>
   ),
 }));
@@ -113,16 +115,30 @@ it('returns Home with a notice when the open workspace leaves the list', async (
   expect(await screen.findByText('Home {"workspaceUnavailable":true}')).toBeInTheDocument();
 });
 
-it('returns Home without a notice when the view closes, even if its workspace left the list first', async () => {
+it('returns Home without a notice, in place of its entry, after the view deletes its workspace', async () => {
   const { server } = serveWorkspaces([{ id: 'trip', text: 'Trip', sharedBy: null, members: [] }]);
-  renderRoute('/n/trip');
-  const close = await screen.findByRole('button', { name: 'Close' });
+  const router = renderRoute('/n/trip');
+  const deleted = await screen.findByRole('button', { name: 'Deleted' });
 
   server.workspaces = [];
   await act(async () => {
     await client.refetchQueries({ queryKey: NOTES_QUERY_KEY });
-    fireEvent.click(close);
+    fireEvent.click(deleted);
   });
 
   expect(await screen.findByText('Home null')).toBeInTheDocument();
+  expect(router.state.historyAction).toBe('REPLACE');
+});
+
+it('still reports the workspace leaving after another navigation supersedes deleting it', async () => {
+  const { server } = serveWorkspaces([{ id: 'trip', text: 'Trip', sharedBy: null, members: [] }]);
+  const router = renderRoute('/n/trip');
+  fireEvent.click(await screen.findByRole('button', { name: 'Deleted' }));
+  await act(() => router.navigate('/n/trip_note1'));
+  await screen.findByText('workspace trip zoomed to note1');
+
+  server.workspaces = [];
+  await act(() => client.invalidateQueries({ queryKey: NOTES_QUERY_KEY }));
+
+  expect(await screen.findByText('Home {"workspaceUnavailable":true}')).toBeInTheDocument();
 });

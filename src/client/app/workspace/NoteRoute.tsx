@@ -1,6 +1,6 @@
 import { Container } from '@mantine/core';
 import { useEffect, useRef, useState } from 'react';
-import { useLoaderData, useNavigate } from 'react-router-dom';
+import { useLoaderData, useLocation, useNavigate } from 'react-router-dom';
 import type { ParsedDocumentRef } from '#document-routes';
 import DocumentRoute from './DocumentRoute';
 import { useNoteRouteNavigation, useZoomRequestId } from './note-route-navigation';
@@ -20,16 +20,20 @@ export default function NoteRoute() {
   const zoomRequestId = useZoomRequestId();
   const { navigateHome, navigateToZoomNote } = useNoteRouteNavigation(docId);
   const navigate = useNavigate();
+  const location = useLocation();
   const [openedId, setOpenedId] = useState<string | null>(null);
   if (workspace && openedId !== docId) setOpenedId(docId);
-  // Delete refreshes the list before the view closes, which isn't the workspace leaving. The flag
-  // is set first because the list's observers hear of the refresh only on a later task.
-  const closingRef = useRef(false);
+  // Delete refreshes the list before the view closes, which isn't the workspace leaving. The key
+  // is kept first because the list's observers hear of the refresh only on a later task, and
+  // stops matching once another navigation supersedes the close.
+  const deletedAtKeyRef = useRef<string | null>(null);
   const gone = openedId === docId && !workspace && workspaces.listed;
 
   useEffect(() => {
-    if (gone && !closingRef.current) void navigate('/', { replace: true, state: WORKSPACE_UNAVAILABLE_STATE });
-  }, [gone, navigate]);
+    if (gone && deletedAtKeyRef.current !== location.key) {
+      void navigate('/', { replace: true, state: WORKSPACE_UNAVAILABLE_STATE });
+    }
+  }, [gone, location.key, navigate]);
 
   if (!workspace) {
     if (gone) return null;
@@ -43,9 +47,11 @@ export default function NoteRoute() {
       {workspace && (
         <WorkspaceDocumentView
           key={docId}
-          onClose={() => {
-            closingRef.current = true;
-            navigateHome();
+          onClose={navigateHome}
+          onDeleted={() => {
+            deletedAtKeyRef.current = location.key;
+            // Its entry leaves history, so Back doesn't return to a workspace that's gone.
+            void navigate('/', { replace: true });
           }}
           onZoomNoteIdChange={navigateToZoomNote}
           workspace={workspace}

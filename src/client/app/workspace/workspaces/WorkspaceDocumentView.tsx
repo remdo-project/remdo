@@ -22,21 +22,28 @@ export function WorkspaceDocumentView({
   zoomRequestId,
   onZoomNoteIdChange,
   onClose,
+  onDeleted,
 }: {
   workspace: WorkspaceEntry;
   zoomNoteId: string | null;
   zoomRequestId?: number;
   onZoomNoteIdChange: (noteId: string | null, zoomRequestId: number) => void;
   onClose: () => void;
+  onDeleted: () => void;
 }) {
   return (
     <EditorViewProvider docId={workspace.getId()} onZoomNoteIdChange={onZoomNoteIdChange} zoomNoteId={zoomNoteId} zoomRequestId={zoomRequestId}>
-      <WorkspaceDocument onClose={onClose} workspace={workspace} zoomed={zoomNoteId !== null} />
+      <WorkspaceDocument onClose={onClose} onDeleted={onDeleted} workspace={workspace} zoomed={zoomNoteId !== null} />
     </EditorViewProvider>
   );
 }
 
-function WorkspaceDocument({ workspace, zoomed, onClose }: { workspace: WorkspaceEntry; zoomed: boolean; onClose: () => void }) {
+function WorkspaceDocument({ workspace, zoomed, onClose, onDeleted }: {
+  workspace: WorkspaceEntry;
+  zoomed: boolean;
+  onClose: () => void;
+  onDeleted: () => void;
+}) {
   const shellRef = useRef<HTMLDivElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const shareTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -49,7 +56,7 @@ function WorkspaceDocument({ workspace, zoomed, onClose }: { workspace: Workspac
   const { userId } = useUserDataRuntime();
   const zoomPath = useZoomPath();
   const openDocument = useOpenDocument();
-  const { documentDialog, openDelete, openRename, openShare } = useDocumentDialogs(headingRef, onClose);
+  const { documentDialog, openDelete, openRename, openShare } = useDocumentDialogs(headingRef, onDeleted);
   const id = workspace.getId();
   const readReadme = async (signal: AbortSignal) => {
     const readme = await readNote(`${id}/README.md`, { depth: 0, content: true }, signal);
