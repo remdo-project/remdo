@@ -672,6 +672,38 @@ class SingleFileWorkspaceTests(TestCase):
         self.assertEqual(refusal.exception.code, "FAILED_PRECONDITION")
         self.assertEqual(store.read(self.workspace, "README.md").content, b"- a2\n- b2\n")
 
+    def test_a_note_set_content_removed_keeps_its_reference_gone_when_its_text_returns(self):
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n- b\n")})
+        (_, b), read = self.read_notes()
+        [change] = self.set_content("- a\n", read)["changes"]
+        self.set_content("- a\n- b\n", change["version"])
+
+        self.assertNotIn(b, self.read_notes()[0])
+
+    def test_a_save_landing_during_an_unversioned_operation_refuses_it(self):
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n")})
+        ([a], read) = self.read_notes()
+        call = source.open_call(self.owner, self.workspace.pk)
+        store.commit(self.workspace, self.owner, "", {"README.md": (read, b"- a\n- b\n")})
+
+        with self.assertRaises(notes.Refusal) as refusal:
+            call.run(
+                [
+                    {"op": "setText", "target": self.workspace.pk, "text": "Renamed"},
+                    {"op": "setText", "target": a, "text": "- a2"},
+                ],
+                False,
+            )
+
+        self.assertEqual(
+            (refusal.exception.code, refusal.exception.index, refusal.exception.versions),
+            (
+                "FAILED_PRECONDITION",
+                1,
+                {self.readme: store.read(self.workspace, "README.md").blob_hash},
+            ),
+        )
+
     def test_a_read_of_a_version_changed_meanwhile_keeps_no_tree(self):
         store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n")})
         document = notes.read(self.owner, self.readme, depth=1)

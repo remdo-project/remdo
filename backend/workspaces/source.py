@@ -804,7 +804,6 @@ class WorkspaceCall(Call):
         self._holders = {}
         self._holders_of = None
         self.outlines = {}
-        self.kept = None  # the README's tree as its cache row holds it
         self.expectations = Expectations(self.tree, self.expected_paths(expected or {}), self.ref)
 
     def apply(self, operation):
@@ -869,7 +868,7 @@ class WorkspaceCall(Call):
                 tree = outline_tree.current(outline.tree, reading)
             elif self.is_readme(path):
                 try:
-                    tree = self.kept = outline_tree.kept(self.workspace, reading, version)
+                    tree = outline_tree.kept(self.workspace, reading, version)
                 except models.Workspace.DoesNotExist as error:
                     raise Refusal("NOT_FOUND", MISSING_WORKSPACE) from error
             else:
@@ -935,9 +934,7 @@ class WorkspaceCall(Call):
             described.append({"ref": self.ref(""), "change": "renamed", "text": self.name})
         changes = self.tree.changes()
         if self.is_readme(README) and README in changes and self.tree.files.get(README) is not None:
-            tree = self.outline(README).tree
-            if tree is not self.kept:
-                outline_tree.keep(self.workspace, tree)
+            outline_tree.keep(self.workspace, self.outline(README).tree)
         revision = None
         if changes:
             try:
