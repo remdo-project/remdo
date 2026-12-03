@@ -352,7 +352,7 @@ RemDo document, minimal but useful for real work.
   and delete a note, which first need [open document](specs/outliner/open-document.md)
   operations addressing a note. Appending cannot add a body, although reading
   returns bodies. For documents in workspaces, [note operations](specs/outliner/note-operations.md)
-  cover setting text, and the [text format migration](#text-format-migration)'s editor actions step adds Delete.
+  cover setting text and deleting a note.
 - Expose [cross-document search](#cross-source-discovery) once server-side search spans a user's documents;
   searching a single document adds little over reading it whole.
 - **Oversized upload regression coverage.** Django closing the connection before

@@ -62,34 +62,38 @@ def ids_in(content):
     return [note.id for note in _identified(parsed_document(content))]
 
 
-def _edited(tree, *cache_ids):
-    """A copy of `tree` to change, sharing all but the paths to its notes holding `cache_ids`,
-    with each such note's own copy; a cache ID of None gives the document's."""
+def _path(notes, cache_id):
+    """The indexes leading to the note holding `cache_id` among `notes` and their children."""
+    for index, note in enumerate(notes):
+        if note["cacheId"] == cache_id:
+            return [index]
+        below = _path(note.get("children", []), cache_id)
+        if below is not None:
+            return [index, *below]
+    return None
 
-    def path(notes, cache_id):
-        for index, note in enumerate(notes):
-            if note["cacheId"] == cache_id:
-                return [index]
-            below = path(note.get("children", []), cache_id)
-            if below is not None:
-                return [index, *below]
-        return None
 
-    copied = dict(tree)
-    copies = {id(copied)}
-    holders = []
-    for cache_id in cache_ids:
-        holder = copied
-        for index in path(copied["children"], cache_id) if cache_id is not None else []:
-            if id(holder["children"]) not in copies:
-                holder["children"] = list(holder["children"])
-                copies.add(id(holder["children"]))
-            if id(holder["children"][index]) not in copies:
-                holder["children"][index] = dict(holder["children"][index])
-                copies.add(id(holder["children"][index]))
-            holder = holder["children"][index]
-        holders.append(holder)
-    return copied, *holders
+def _copied(tree, path):
+    """A copy of `tree` sharing all but the notes along `path`, and the last of them."""
+    copied = holder = dict(tree)
+    for index in path:
+        holder["children"] = list(holder["children"])
+        holder["children"][index] = holder = dict(holder["children"][index])
+    return copied, holder
+
+
+def _edited(tree, cache_id=None):
+    """A copy of `tree` to change, sharing all but the path to its note holding `cache_id`, and
+    that note's own copy; the document's when no cache ID is given."""
+    return _copied(tree, _path(tree["children"], cache_id) if cache_id is not None else [])
+
+
+def _detached(tree, cache_id):
+    """A copy of `tree` without its note holding `cache_id`, and that note."""
+    *above, at = _path(tree["children"], cache_id)
+    copied, parent = _copied(tree, above)
+    parent["children"] = list(parent["children"])
+    return copied, parent["children"].pop(at)
 
 
 class _Outline:
@@ -607,15 +611,6 @@ class Document(File):
             for note in _identified(self.parsed)
         ]
 
-    def parent_of(self, cache_id):
-        """The cache ID of the outline note holding the note with `cache_id`; None for the
-        document."""
-        outline = self.outline
-        for parent in [outline, *outline_tree.in_order(outline["children"])]:
-            if any(child["cacheId"] == cache_id for child in parent.get("children", [])):
-                return parent.get("cacheId")
-        raise LookupError(cache_id)
-
     def insert(self, operation):
         return self.insert_under(None, operation)
 
@@ -633,7 +628,7 @@ class Document(File):
         tree, parent = _edited(self.outline, cache_id)
         live = {note["cacheId"] for note in outline_tree.in_order(tree["children"])}
         for node in outline_tree.in_order(nodes):
-            while (new := self.call.new_id()) in live:
+            while (new := models.workspace_id()) in live:
                 pass
             live.add(new)
             node["cacheId"] = new
@@ -679,7 +674,7 @@ class Document(File):
         note_id = self.own_id(self.parsed)
         if note_id is None:
             note_id = self.call.new_id()
-            tree, _ = _edited(self.outline, None)
+            tree, _ = _edited(self.outline)
             tree["id"] = note_id
             self.change(tree, "FAILED_PRECONDITION", NO_ID_PLACE)
         return {"ref": self.call.id_ref(note_id), "id": note_id}
@@ -824,18 +819,14 @@ class TextNote(Note):
                 "INVALID_ARGUMENT",
                 "parent: a note moves under its document or one of the document's outline notes.",
             )
-        cache_id = self.cache_id
         new_parent = parent.cache_id if isinstance(parent, TextNote) else None
-        moving = outline_tree.in_order([self.document.node_of(self.note)])
-        if new_parent in {note["cacheId"] for note in moving}:
-            self.call.refuse("INVALID_ARGUMENT", "parent: a note can't move under itself.")
         ref = self.ref()
-        document = self.document
-        tree, old, new = _edited(document.outline, document.parent_of(cache_id), new_parent)
-        [node] = [child for child in old["children"] if child["cacheId"] == cache_id]
-        old["children"] = [child for child in old["children"] if child is not node]
-        new["children"] = document.placed(new["children"], [node], operation)
-        document.change(tree, "INVALID_ARGUMENT", f"parent: {CANT_HOLD}")
+        tree, node = _detached(self.document.outline, self.cache_id)
+        if new_parent in {note["cacheId"] for note in outline_tree.in_order([node])}:
+            self.call.refuse("INVALID_ARGUMENT", "parent: a note can't move under itself.")
+        tree, new = _edited(tree, new_parent)
+        new["children"] = self.document.placed(new["children"], [node], operation)
+        self.document.change(tree, "INVALID_ARGUMENT", f"parent: {CANT_HOLD}")
         return {"ref": ref}
 
     def delete(self, operation):
@@ -844,9 +835,7 @@ class TextNote(Note):
                 "INVALID_ARGUMENT", "target: it has children; set withChildren to delete them too."
             )
         ref = self.ref()
-        cache_id = self.cache_id
-        tree, parent = _edited(self.document.outline, self.document.parent_of(cache_id))
-        parent["children"] = [child for child in parent["children"] if child["cacheId"] != cache_id]
+        tree, _ = _detached(self.document.outline, self.cache_id)
         self.document.change(tree, "INVALID_ARGUMENT", f"target: {CANT_HOLD}")
         return {"ref": ref}
 
