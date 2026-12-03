@@ -60,7 +60,7 @@ export default function DocumentWorkspace({
   const zoomPath = useZoomPath();
   const openDocument = useOpenDocument();
   const openDocumentView = openDocument?.view;
-  const { documentDialog, openDelete, openRename, openShare } = useDocumentDialogs(headingRef, onSelectHome);
+  const { documentDialog, openDelete, openRename } = useDocumentDialogs(headingRef, onSelectHome);
   const { userData, data: listedDocument } = useUserDataRead((data) => data.documents.getById(docId));
   const metadataNote = userData.documentRef(docId);
   const { userId } = useUserDataRuntime();
@@ -134,7 +134,6 @@ export default function DocumentWorkspace({
                 note={documentNote}
                 onDelete={openDelete}
                 onRename={openRename}
-                onShare={openShare}
                 view={openDocumentView}
               />
             )}

@@ -31,7 +31,7 @@ export function SharedDocumentsButton({ host }: { host: HTMLElement | null }) {
 
 function SharedDocumentsPanel({ close }: { close: () => void }) {
   const { workspaces, loading, error, retry } = useWorkspaces();
-  const shared = workspaces.filter(workspace => workspace.getSharedBy());
+  const shared = workspaces.filter(workspace => workspace.getSharing() === 'shared-with-you');
   return (
     <>
       <Heading className="shared-documents-title" slot="title">Shared with you</Heading>

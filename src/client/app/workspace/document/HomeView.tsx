@@ -9,6 +9,7 @@ import { formatNavigationLabel } from '#client/ui/navigation-label';
 import { useDocumentSearchShortcut } from '../useDocumentSearchShortcut';
 import { isWorkspaceEntry } from '../workspaces/use-workspaces';
 import type { WorkspaceEntry } from '../workspaces/use-workspaces';
+import { hasDocumentActions } from './document-actions';
 import { DocumentMenu } from './DocumentMenu';
 import { useDocumentDialogs } from './useDocumentDialogs';
 
@@ -74,11 +75,9 @@ function DocumentGroup({
         {documents.map((note) => {
           const id = note.getId();
           const label = formatNavigationLabel(note.getText());
-          const workspace = isWorkspaceEntry(note) ? note : null;
-          const shareable = workspace?.canShareWith() === true;
-          const sharedNote = workspace?.getSharedBy()
-            ? 'Shared with you'
-            : workspace && shareable && workspace.getMembers().length > 0 ? 'Shared by you' : null;
+          const sharing = isWorkspaceEntry(note) ? note.getSharing() : null;
+          const sharedByYou = sharing === 'shared-by-you';
+          const sharedNote = sharedByYou ? 'Shared by you' : sharing === 'shared-with-you' ? 'Shared with you' : null;
           const sharedId = `home-doc-shared-${id}`;
           return (
             <li
@@ -102,12 +101,12 @@ function DocumentGroup({
                 type="button"
               >
                 <span className="home-doc-label">{label}</span>
-                {sharedNote && !shareable && (
+                {sharedNote && !sharedByYou && (
                   <span aria-hidden="true" className="home-doc-shared" title={sharedNote}>Shared</span>
                 )}
               </button>
               {sharedNote && <span hidden id={sharedId}>{sharedNote}</span>}
-              {shareable && sharedNote && (
+              {sharedByYou && sharedNote && (
                 <button
                   aria-label={`${sharedNote}, manage sharing for ${label}`}
                   className="home-doc-shared home-doc-shared-action remdo-interaction-surface"
@@ -167,7 +166,7 @@ export function HomeView({
   const highlightId = chosenInput === null ? hasQuery ? matchIds[0] ?? null : null : activeRowId;
   const highlightInput = chosenInput ?? 'keyboard';
   const menuDocumentIds = visibleDocuments
-    .filter((note) => note.canRename() || (isWorkspaceEntry(note) && note.canShareWith()) || note.canDelete())
+    .filter(hasDocumentActions)
     .map((note) => note.getId());
   const restingId = activeRowId !== null && menuDocumentIds.includes(activeRowId)
     ? activeRowId

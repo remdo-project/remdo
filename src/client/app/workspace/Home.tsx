@@ -27,11 +27,11 @@ export default function Home() {
   const navigate = useNavigate();
   const location = useLocation();
   const requestedWorkspaceId = openWorkspaceIdOf(location.state);
-  const [openedLocationKey, setOpenedLocationKey] = useState<string | null>(null);
-  if (requestedWorkspaceId && openedLocationKey !== location.key) {
-    setOpenedLocationKey(location.key);
-    setOpenWorkspaceId(requestedWorkspaceId);
-  }
+  if (requestedWorkspaceId && requestedWorkspaceId !== openWorkspaceId) setOpenWorkspaceId(requestedWorkspaceId);
+  // Cleared once taken, so returning to this history entry doesn't reopen the workspace.
+  useEffect(() => {
+    if (requestedWorkspaceId) void navigate('.', { replace: true, state: null });
+  }, [navigate, requestedWorkspaceId]);
   // History traversal is a new navigation intent: Back to this entry must not
   // pull focus into the field again.
   const focusSearchRequested = useNavigationType() === 'PUSH' && isFocusDocumentSearchState(location.state);

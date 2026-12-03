@@ -54,14 +54,12 @@ function WorkspaceDocument({ workspace, zoomed, onClose }: { workspace: Workspac
   };
   const sourceShown = sourceOpen && !zoomed;
   const name = workspace.getText();
-  const owned = workspace.canShareWith();
-  const memberCount = workspace.getMembers().length;
-  const shared = !owned || memberCount > 0;
-  const shareAction = owned ? 'Share workspace' : 'View workspace access';
-  const shareAccess = owned
-    ? (memberCount === 0 ? 'Private · Only you have access' : `Shared by you · ${memberCount + 1} people have access`)
-    : 'Shared with you · You can edit';
-  const shareLabel = `${shareAction} — ${shareAccess}`;
+  const sharing = workspace.getSharing();
+  const shareLabel = {
+    private: 'Share workspace — Private · Only you have access',
+    'shared-by-you': `Share workspace — Shared by you · ${workspace.getMembers().length + 1} people have access`,
+    'shared-with-you': 'View workspace access — Shared with you · You can edit',
+  }[sharing ?? 'private'];
   const label = formatNavigationLabel(name);
   const titleItem = zoomPath.at(-1) ?? null;
   const pageTitle = titleItem
@@ -86,16 +84,16 @@ function WorkspaceDocument({ workspace, zoomed, onClose }: { workspace: Workspac
         onStatusHostChange={setStatusHost}
         path={zoomPath}
         searchControl={null}
-        shareControl={(owned || workspace.getSharedBy()) && (
+        shareControl={sharing && (
           <TooltipTrigger>
             <Button
               aria-label={shareLabel}
               className="document-share-button"
-              data-shared={shared}
+              data-shared={sharing !== 'private'}
               onPress={() => openShare(workspace, shareTriggerRef.current)}
               ref={shareTriggerRef}
             >
-              <Icon fill={shared ? 'currentColor' : 'none'} icon={IconShare} size={20} />
+              <Icon fill={sharing === 'private' ? 'none' : 'currentColor'} icon={IconShare} size={20} />
             </Button>
             <Tooltip className="remdo-tooltip document-share-tooltip" placement="bottom">
               {shareLabel}
