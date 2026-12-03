@@ -212,7 +212,7 @@ class Expectations:
         self.folders = {path: v for path, v in versions.items() if path not in self.files}
         self.first_use = {}
         self.folder_first_use = {}
-        self.unchecked_use = {}
+        self.first_write = {}
 
     def check(self, note, index):
         """Check the caller read what an operation on `note` changes, as it is now."""
@@ -220,6 +220,8 @@ class Expectations:
         if note.listing and any(store.under(file, note.path) for file in self.tree.initial):
             self._check_listing(note.path, True, index)
         for file in note.files():
+            if file in self.first_use:
+                continue
             if file in self.files:
                 current = self.tree.initial.get(file)
                 if self.files[file] != current:
@@ -231,8 +233,7 @@ class Expectations:
                     )
                 self.first_use.setdefault(file, index)
                 continue
-            if file not in self.first_use:
-                self._check_listing(file, False, index)
+            self._check_listing(file, False, index)
 
     def _check_listing(self, path, listing, index):
         folder = max(
@@ -263,10 +264,9 @@ class Expectations:
             if store.under(initial, folder):
                 self.first_use.setdefault(initial, index)
 
-    def use_unchecked(self, note, index):
-        """Record the files an operation that states no version changes."""
-        for file in note.files():
-            self.unchecked_use.setdefault(file, index)
+    def wrote(self, path, index):
+        """Record a file an operation writes, which it may have changed without a version."""
+        self.first_write.setdefault(path, index)
 
     def used_folders(self):
         """The listing version of each folder the call relied on, for the store to recheck."""
@@ -286,7 +286,7 @@ class Expectations:
         return Refusal(
             "FAILED_PRECONDITION",
             str(error),
-            first_use.get(error.path, self.unchecked_use.get(error.path)),
+            first_use.get(error.path, self.first_write.get(error.path)),
             {self.ref(error.path): error.current},
         )
 
@@ -499,9 +499,7 @@ class File(Movable):
         return node
 
     def set_content(self, operation):
-        if "replacements" in operation:
-            self.call.use_unchecked(self)
-        else:
+        if "replacements" not in operation:
             self.call.check(self)
         current = self.content
         if "replacements" in operation:
@@ -611,7 +609,6 @@ class Document(File):
     def ensure_id(self, operation):
         note_id = self.own_id(self.parsed)
         if note_id is None:
-            self.call.use_unchecked(self)
             note_id = self.call.new_id()
             tree, _ = _edited(self.outline)
             tree["id"] = note_id
@@ -703,7 +700,6 @@ class TextNote(Note):
         return with_children(super().read(depth), self.children(), depth)
 
     def set_text(self, operation):
-        self.call.use_unchecked(self)
         text = self.call.changed_text(self.text, operation)
         self.call.encoded(text, "text")
         ref = self.ref()
@@ -746,7 +742,6 @@ class TextNote(Note):
     def ensure_id(self, operation):
         note_id = self.document.own_id(self.note)
         if note_id is None:
-            self.call.use_unchecked(self)
             cache_id = self.cache_id
             note_id = cache_id if not self.call.holders(cache_id) else self.call.new_id()
             tree, node = _edited(self.document.outline, cache_id)
@@ -984,9 +979,6 @@ class WorkspaceCall(Call):
     def check(self, note):
         self.expectations.check(note, self.index)
 
-    def use_unchecked(self, note):
-        self.expectations.use_unchecked(note, self.index)
-
     def path(self, path, field):
         try:
             return store.normalize_folder(path)
@@ -1017,6 +1009,7 @@ class WorkspaceCall(Call):
             self.tree.put(path, content, reading)
         except store.InvalidContent as error:
             self.refuse("INVALID_ARGUMENT", f"content: {error}")
+        self.expectations.wrote(path, self.index)
         if tree is not None:
             self.outlines[path] = _Outline(self.tree.files[path], tree)
 

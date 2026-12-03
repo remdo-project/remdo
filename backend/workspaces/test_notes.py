@@ -540,11 +540,7 @@ class SingleFileWorkspaceTests(TestCase):
         document = notes.read(self.owner, self.readme, depth=1)
         [child] = document["children"]
 
-        notes.call(
-            self.owner,
-            [{"op": "setText", "target": child["ref"], "text": "- a2"}],
-            {self.readme: document["version"]},
-        )
+        notes.call(self.owner, [{"op": "setText", "target": child["ref"], "text": "- a2"}])
 
         row = DocumentState.objects.get(workspace=self.workspace)
         self.assertEqual((bytes(row.state), row.version), (b"", None))
@@ -596,7 +592,7 @@ class SingleFileWorkspaceTests(TestCase):
         document = notes.read(self.owner, self.readme, depth=1)
         notes.call(
             self.owner,
-            [{"op": "setText", "target": document["children"][0]["ref"], "text": "- a2"}],
+            [{"op": "setContent", "target": self.readme, "content": "- id:: doc\n\n- a2\n"}],
             {document["ref"]: document["version"]},
         )
 
@@ -633,9 +629,7 @@ class SingleFileWorkspaceTests(TestCase):
         setting the second note's text to `b2` has since replaced."""
         store.commit(self.workspace, self.owner, "", {"README.md": (None, content)})
         refs, read = self.read_notes()
-        notes.call(
-            self.owner, [{"op": "setText", "target": refs[1], "text": "- b2"}], {self.readme: read}
-        )
+        notes.call(self.owner, [{"op": "setText", "target": refs[1], "text": "- b2"}])
         return refs, read
 
     def test_operations_on_notes_apply_to_the_document_as_it_is_whatever_version_was_read(self):
@@ -684,11 +678,7 @@ class SingleFileWorkspaceTests(TestCase):
         [child] = document["children"]
         stale = source.open_call(self.owner, self.workspace.pk)
         stale.tree.reading("README.md")
-        notes.call(
-            self.owner,
-            [{"op": "setText", "target": child["ref"], "text": "- a2"}],
-            {self.readme: document["version"]},
-        )
+        notes.call(self.owner, [{"op": "setText", "target": child["ref"], "text": "- a2"}])
 
         stale.note_at("README.md").read(1)
 
