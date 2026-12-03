@@ -101,7 +101,7 @@ describe('note SDK showcase', () => {
     it('reaches fixed child collections through properties or children', meta({ fixture: 'tree' }), ({ remdo }) => {
       const document = remdo.openDocument.root;
 
-      expect(document.getChildren()).toEqual([document.content, document.access]);
+      expect(document.getChildren()).toEqual([document.content]);
 
       // Content children support the ordinary editor-note API.
       const children = document.content.getChildren();

@@ -27,15 +27,16 @@ A document view's header has a [quick action menu](./menu.md) button. Home actio
 
 A workspace's document view adds the icon-only [Markdown source](./markdown-source.md#opening) toggle.
 
-The document toolbar adds an icon-only **Share** control after [search](./search.md), status,
-and the [keyboard reference](./keyboard-reference.md) when present. It opens the document's [sharing surface](../access/access-control.md#document-sharing)
-at every zoom level. Closing restores focus to its invoking control, or the
-current location heading when the control is gone.
+A workspace's document toolbar adds an icon-only **Share** control after status
+and the [keyboard reference](./keyboard-reference.md) when present. It opens the
+workspace's [sharing surface](../access/access-control.md#workspace-sharing) at every zoom level. Closing restores
+focus to its invoking control, or the current location heading when the
+control is gone.
 
-The Share icon uses outlined connections for private documents and filled,
+The Share icon uses outlined connections for private workspaces and filled,
 accented connections when other people have access. Its tooltip and accessible
 name distinguish **Private**, **Shared by you** with a count of the owner and
-direct grantees, and **Shared with you** with editing access. The location heading
+members, and **Shared with you** with editing access. The location heading
 carries no sharing badge.
 
 ## Document rename

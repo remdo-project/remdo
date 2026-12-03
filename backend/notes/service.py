@@ -12,9 +12,9 @@ __all__ = ["NothingWritten", "Refusal", "call", "can_use_workspaces", "read"]
 def can_use_workspaces(user):
     # TODO: Workspaces stay behind this experimental permission until the text format migration
     # (docs/todo.md) moves every user onto them; other users, including directory
-    # reviewers, keep Home and the submitted MCP surface unchanged. Probe: delete this check and
-    # the use_workspaces permission, then the MCP contract tests list the note tools for every
-    # user and the notes API tests reach every user's notes.
+    # reviewers, keep their documents on Home and the submitted MCP surface unchanged. Probe:
+    # delete this check and the use_workspaces permission, then the MCP contract tests list the
+    # note tools for every user and the notes API tests reach every user's notes.
     return user.has_perm("workspaces.use_workspaces")
 
 
@@ -103,6 +103,11 @@ def call(user, operations, expected=None, dry_run=False):
     except DatabaseError as error:
         raise NothingWritten from error
     result = target.run(operations, dry_run)
-    if result["changes"] and not dry_run:
+    if not dry_run and any(changes_a_list(change["ref"]) for change in result["changes"]):
         notify_document_list_changed(target.audience())
     return result
+
+
+def changes_a_list(ref):
+    # Lists show workspaces, not what they hold, so a change within one notifies nobody.
+    return parse_ref(ref)[1:] == ("", None)

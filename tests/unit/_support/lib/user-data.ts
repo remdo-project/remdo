@@ -5,6 +5,7 @@
  * runtime code while still letting unit tests exercise the real user-data
  * note handles and route hook shape without booting the stored/collab runtime.
  */
+import { queryOptions } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 import { createUniqueNoteId } from '#domain/notes/ids';
 import { createUserDataRootNote } from '#note-sdk';
@@ -67,7 +68,15 @@ function useTestUserData(): UserDataNote {
 
 export function mockUserDataModule() {
   const getUserDataStatus = () => ({ error: null, retry: () => {} });
-  const getUserDataRuntime = () => ({ userId: 'test-user' });
+  const runtime = {
+    userId: 'test-user',
+    lifetime: new AbortController().signal,
+    bootstrapQuery: queryOptions({
+      queryKey: ['test-user', 'current-user'],
+      queryFn: async () => ({ userId: 'test-user', canUseWorkspaces: false }),
+    }),
+  };
+  const getUserDataRuntime = () => runtime;
   return {
     useUserDataStatus: getUserDataStatus,
     useUserData: useTestUserData,

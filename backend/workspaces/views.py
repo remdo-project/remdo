@@ -2,7 +2,7 @@ from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from documents.notices import notify_document_list_changed
 from documents.serializers import ShareDocumentErrorSerializer
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from notes.views import CanUseWorkspaces
 from rest_framework import exceptions, generics, permissions
 from rest_framework.response import Response
@@ -36,7 +36,13 @@ class WorkspaceShareView(WorkspacesView):
     lookup_url_kwarg = "workspace_id"
     serializer_class = ShareWorkspaceSerializer
 
-    @extend_schema(responses={200: WorkspaceMemberSerializer, 400: ShareDocumentErrorSerializer})
+    @extend_schema(
+        responses={
+            200: WorkspaceMemberSerializer,
+            400: ShareDocumentErrorSerializer,
+            429: OpenApiResponse(description="Too many lookups; try again later."),
+        }
+    )
     def post(self, request, *args, **kwargs):
         workspace = self.get_object()
         if workspace.owner_id != request.user.pk:

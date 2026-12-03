@@ -28,6 +28,23 @@ export async function shareUserDocument(page: Page, documentId: string, email: s
   await expect(response).toBeOK();
 }
 
+export async function createUserWorkspace(page: Page, name: string, content = ''): Promise<string> {
+  const response = await page.request.post('/api/notes', {
+    headers: await fetchWriteHeaders(page),
+    data: { operations: [{ op: 'insert', parent: 'me', kind: 'workspace', text: name, content }], expected: {}, dryRun: false },
+  });
+  await expect(response).toBeOK();
+  return String((await response.json() as components['schemas']['CallResult']).results[0]!.ref);
+}
+
+export async function shareUserWorkspace(page: Page, workspaceId: string, email: string): Promise<void> {
+  const response = await page.request.post(`/api/workspaces/${workspaceId}/access`, {
+    headers: await fetchWriteHeaders(page),
+    data: { email },
+  });
+  await expect(response).toBeOK();
+}
+
 export async function expectCollaborationDenied(page: Page, documentId: string): Promise<void> {
   const outcome = await page.evaluate(async (docId) => {
     const runtimePath = '/src/collaboration/runtime.ts';

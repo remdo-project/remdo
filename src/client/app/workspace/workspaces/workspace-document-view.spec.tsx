@@ -23,8 +23,12 @@ const workspace: WorkspaceEntry = {
   canRename: () => true,
   canShareWith: () => false,
   canDelete: () => true,
+  getSharing: () => null,
+  getMembers: () => [],
+  getSharingSuggestions: () => [],
   rename: async () => {},
   delete: async () => {},
+  shareWith: async () => { throw new Error('Not shared in this test.'); },
 };
 
 it('opens the workspace\'s document in the editor, under Home and the workspace\'s name', async () => {

@@ -1,7 +1,6 @@
 import { hashKey, QueryClient, queryOptions } from '@tanstack/react-query';
 import { createUserDataRootNote, NoteUnavailableError } from '#note-sdk';
 import type { CollectionSource, UserDocument } from '#note-sdk';
-import type { DocumentAccessView } from '#domain/documents/access';
 import { DOCUMENT_TITLE_MAX_LENGTH } from '#domain/documents/user-data';
 import { api, requireData } from '#platform/http/api-client';
 import { DOCUMENT_LIST_CHANGED, DOCUMENT_LIST_PATH, DOCUMENT_LIST_SILENCE_LIMIT_MS } from '#platform/net/document-list-socket';
@@ -112,36 +111,7 @@ export function createUserDataRuntime(userId: string, client = new QueryClient()
       void client.invalidateQueries({ queryKey: documentsQuery.queryKey });
     },
   };
-  const shareDocumentOptions = {
-    mutationKey: [globalThis.location.origin, userId, 'share-document'],
-    networkMode: 'always' as const,
-    mutationFn: async ({ documentId, email }: { documentId: string; email: string }): Promise<DocumentAccessView> => {
-      lifetime.signal.throwIfAborted();
-      const result = await api.POST('/api/documents/{document_id}/access', {
-        params: { path: { document_id: documentId } }, body: { email }, signal: lifetime.signal,
-      });
-      lifetime.signal.throwIfAborted();
-      if (result.response.status === 404) {
-        throw new Error('This document is no longer available.');
-      }
-      if (result.response.status === 400) {
-        throw new Error(result.error?.email?.[0] ?? 'That email was rejected. Check the address and try again.');
-      }
-      return requireData(result);
-    },
-    onSuccess: async (access: DocumentAccessView) => {
-      await client.cancelQueries({ queryKey: documentsQuery.queryKey });
-      lifetime.signal.throwIfAborted();
-      client.setQueryData(documentsQuery.queryKey, (items = []) => items.map((document) => (
-        document.id === access.documentId
-          ? { ...document, access: [...(document.access ?? []).filter((grant) => grant.granteeUserId !== access.granteeUserId), access] }
-          : document
-      )));
-      void client.invalidateQueries({ queryKey: documentsQuery.queryKey });
-    },
-  };
   const userData = createUserDataRootNote(documents, {
-    shareDocument: (documentId, email) => client.getMutationCache().build(client, shareDocumentOptions).execute({ documentId, email }),
     createDocument: (title) => client.getMutationCache().build(client, createDocumentOptions).execute(title),
     renameDocument: (documentId, title) => client.getMutationCache().build(client, renameDocumentOptions).execute({ documentId, title }),
     deleteDocument: (documentId) => client.getMutationCache().build(client, deleteDocumentOptions).execute(documentId),
@@ -240,6 +210,8 @@ export function createUserDataRuntime(userId: string, client = new QueryClient()
   return {
     userId,
     client,
+    /** Aborts when the account's session ends, so late writes stay out of the next account's cache. */
+    lifetime: lifetime.signal,
     bootstrapQuery,
     documentsQuery,
     userData,

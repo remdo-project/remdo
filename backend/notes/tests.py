@@ -165,6 +165,13 @@ class WorkspaceMemberTests(TestCase):
                 children = notes.read(user, depth=1)["children"]
                 self.assertEqual([child["text"] for child in children], names)
 
+    def test_a_change_within_the_workspace_notifies_nobody(self):
+        readme = f"{self.workspace.pk}/README.md"
+        edit = {"op": "setContent", "target": readme, "content": "- b\n"}
+        with patch("notes.service.notify_document_list_changed") as notify:
+            notes.call(self.member, [edit], {readme: None})
+        notify.assert_not_called()
+
     def test_a_member_changes_the_workspace_but_only_its_owner_deletes_it(self):
         rename = {"op": "setText", "target": self.workspace.pk, "text": "Crew"}
         delete = {"op": "delete", "target": self.workspace.pk, "withChildren": True}

@@ -51,9 +51,8 @@ Adapters preserve these guarantees whenever they create, import, or export notes
   whitespace. Its body is separate and does not affect this state.
 - **Empty leaf note:** an empty note with no children.
 - **Document root note:** the document itself. Its content text is the document
-  name. An editor document root is not directly selectable and has Content and
-  Access collection notes as children, in that order. Content owns
-  the top-level editor notes; Access owns the document's [direct grants](./user-data.md).
+  name. An editor document root is not directly selectable and has a Content
+  collection note as its child, which owns the top-level editor notes.
   An editor document's account-level parent follows the
   [user-data hierarchy](./user-data.md#hierarchy).
 - **Subtree:** a note and all its descendants. Structural moves preserve

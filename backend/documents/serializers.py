@@ -1,7 +1,8 @@
+from allauth.core import ratelimit
 from django.contrib.auth import get_user_model
 from drf_spectacular.utils import extend_schema_field
 from notes.service import can_use_workspaces
-from rest_framework import serializers
+from rest_framework import exceptions, serializers
 
 from .models import DOCUMENT_TITLE_MAX_LENGTH, Document, DocumentGrant
 
@@ -22,6 +23,9 @@ class ShareDocumentSerializer(serializers.Serializer):
     owned_message = "You already own this document."
 
     def validate_email(self, value):
+        # Each lookup reveals whether an address has an account on this server.
+        if not ratelimit.consume(self.context["request"], action="share_lookup"):
+            raise exceptions.Throttled()
         try:
             user = get_user_model().objects.get(email=value.lower())
         except get_user_model().DoesNotExist:

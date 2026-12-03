@@ -1,100 +1,99 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import { createUserDataRootNote, NoteUnavailableError } from '#note-sdk';
-import type { UserDataNote, UserDocument } from '#note-sdk';
-import { TestMantineProvider } from '#tests';
+import { NOTES_QUERY_KEY } from '#client/app/user-data/stored-user-data';
+import { serveWorkspaces, TestAccountProvider, TestMantineProvider } from '#tests';
+import type { TestWorkspace } from '#tests';
 import { SharedDocumentsButton } from './SharedDocumentsButton';
 
-let userData: UserDataNote;
-let status = { error: null as string | null, loading: false, retry: vi.fn() };
+const OLGA = { userId: 'olga', email: 'olga@example.test', name: 'Olga' };
+const BOB = { workspaceId: 'mineShared', memberUserId: 'bob', email: 'bob@example.test', name: 'Bob' };
+let client: QueryClient;
 let host: HTMLElement;
-
-vi.mock('#client/app/user-data/user-data', () => ({
-  useUserData: () => userData,
-  useUserDataStatus: () => status,
-}));
 
 function Destination() {
   const location = useLocation();
-  return <p data-testid="destination">{location.pathname}</p>;
+  return <p data-testid="destination">{`${location.pathname} ${JSON.stringify(location.state)}`}</p>;
 }
 
-function renderButton(documents: readonly UserDocument[] = []) {
-  userData = createUserDataRootNote(documents, { shareDocument: vi.fn() });
+function renderButton() {
   return render(
-    <TestMantineProvider>
-      <MemoryRouter>
-        <SharedDocumentsButton host={host} />
-        <Destination />
-      </MemoryRouter>
-    </TestMantineProvider>,
+    <TestAccountProvider client={client}>
+      <TestMantineProvider>
+        <MemoryRouter initialEntries={['/elsewhere']}>
+          <SharedDocumentsButton host={host} />
+          <Destination />
+        </MemoryRouter>
+      </TestMantineProvider>
+    </TestAccountProvider>,
   );
 }
 
+async function openPanel() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Shared with you' }));
+  return screen.findByRole('dialog', { name: 'Shared with you' });
+}
+
 beforeEach(() => {
-  status = { error: null, loading: false, retry: vi.fn() };
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   host = document.createElement('span');
   document.body.append(host);
 });
 
-afterEach(() => { host.remove(); });
+afterEach(() => {
+  host.remove();
+  vi.unstubAllGlobals();
+  localStorage.clear();
+});
 
-describe('shared documents bell', () => {
-  it('lists only received documents and opens their document-root view', async () => {
-    renderButton([
-      { id: 'mine', title: 'Private plan', shareable: true },
-      { id: 'mineShared', title: 'My shared plan', shareable: true, access: [{ documentId: 'mineShared', granteeUserId: 'other', email: 'other@example.test', name: 'Other' }] },
-      { id: 'received', title: 'Team notes', shareable: false },
+describe('shared with you bell', () => {
+  it('lists only workspaces owned by others and opens one on Home', async () => {
+    serveWorkspaces([
+      { id: 'mine', text: 'Private plan', sharedBy: null, members: [] },
+      { id: 'mineShared', text: 'My shared plan', sharedBy: null, members: [BOB] },
+      { id: 'received', text: 'Team notes', sharedBy: OLGA, members: [] },
     ]);
-    fireEvent.click(await screen.findByRole('button', { name: 'Shared with you' }));
-    const panel = await screen.findByRole('dialog', { name: 'Shared with you' });
+    renderButton();
+
+    const panel = await openPanel();
+    const link = await within(panel).findByRole('link', { name: /Team notes/u });
     expect(within(panel).queryByText('Private plan')).toBeNull();
     expect(within(panel).queryByText('My shared plan')).toBeNull();
-    const link = within(panel).getByRole('link', { name: /Team notes/u });
-    expect(link).toHaveAttribute('href', '/n/received');
     fireEvent.click(link);
-    await waitFor(() => expect(screen.getByTestId('destination')).toHaveTextContent('/n/received'));
+
+    await waitFor(() => expect(screen.getByTestId('destination')).toHaveTextContent('/ {"openWorkspace":"received"}'));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
-  it('shows an empty received-document list after loading', async () => {
-    renderButton([{ id: 'mine', title: 'Private plan', shareable: true }]);
-    fireEvent.click(await screen.findByRole('button', { name: 'Shared with you' }));
-    expect(await screen.findByText('Nothing shared with you yet.')).toBeInTheDocument();
-  });
-
-  it('distinguishes loading from an empty list', async () => {
-    status.loading = true;
+  it('shows an empty list only after loading', async () => {
+    serveWorkspaces([{ id: 'mine', text: 'Private plan', sharedBy: null, members: [] }]);
     renderButton();
-    vi.spyOn(userData.documents, 'getChildren').mockImplementation(() => { throw new NoteUnavailableError('user-documents'); });
-    fireEvent.click(await screen.findByRole('button', { name: 'Shared with you' }));
-    expect(await screen.findByText('Loading documents…')).toBeInTheDocument();
-    expect(screen.queryByText('Nothing shared with you yet.')).toBeNull();
+    await screen.findByRole('button', { name: 'Shared with you' });
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+
+    const panel = await openPanel();
+
+    expect(within(panel).getByText('Loading workspaces…')).toBeInTheDocument();
+    expect(await within(panel).findByText('Nothing shared with you yet.')).toBeInTheDocument();
   });
 
-  it('reports an unavailable initial listing without claiming it is empty', async () => {
-    status.error = 'The document server is unavailable.';
+  it('reports an unavailable listing, keeps cached entries, and retries on request', async () => {
+    const workspaces: TestWorkspace[] = [{ id: 'received', text: 'Cached shared notes', sharedBy: OLGA, members: [] }];
+    serveWorkspaces(workspaces);
     renderButton();
-    vi.spyOn(userData.documents, 'getChildren').mockImplementation(() => { throw new NoteUnavailableError('user-documents'); });
-    fireEvent.click(await screen.findByRole('button', { name: 'Shared with you' }));
+    const panel = await openPanel();
+    await within(panel).findByRole('link', { name: /Cached shared notes/u });
+    const failing = vi.fn(async () => new Response(null, { status: 503 }));
+    vi.stubGlobal('fetch', failing);
 
-    const panel = await screen.findByRole('dialog', { name: 'Shared with you' });
-    expect(within(panel).getByRole('alert')).toHaveTextContent(status.error);
-    expect(within(panel).queryByText('Nothing shared with you yet.')).toBeNull();
-    fireEvent.click(within(panel).getByRole('button', { name: 'Retry' }));
-    expect(status.retry).toHaveBeenCalledOnce();
-  });
+    await act(() => client.invalidateQueries({ queryKey: NOTES_QUERY_KEY }));
 
-  it('reports an unavailable listing, retains cached entries, and retries on request', async () => {
-    status.error = 'The document server is unavailable.';
-    renderButton([{ id: 'received', title: 'Cached shared notes', shareable: false }]);
-    fireEvent.click(await screen.findByRole('button', { name: 'Shared with you' }));
-    const panel = await screen.findByRole('dialog', { name: 'Shared with you' });
-    expect(within(panel).getByRole('alert')).toHaveTextContent(status.error);
-    expect(within(panel).getByRole('link', { name: /Cached shared notes/u })).toHaveAttribute('href', '/n/received');
-    fireEvent.click(within(panel).getByRole('button', { name: 'Retry' }));
-    expect(status.retry).toHaveBeenCalledOnce();
+    expect(await within(panel).findByRole('alert')).toHaveTextContent('Could not load workspaces.');
+    expect(within(panel).getByRole('link', { name: /Cached shared notes/u })).toBeInTheDocument();
     expect(within(panel).queryByText('Nothing shared with you yet.')).toBeNull();
+    failing.mockClear();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(failing).toHaveBeenCalled());
   });
 });

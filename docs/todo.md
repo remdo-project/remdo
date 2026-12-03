@@ -97,6 +97,17 @@ checked against the viewer's own access, as in Notion and Confluence, cannot.
   through the record rather than the viewer's own access, and
   [public audiences](specs/access/access-control.md#future).
 
+### Sharing invitations
+
+Research inviting an address that has no account on this server: sharing
+records a pending invitation, the response no longer reveals whether the
+address has an account, and an account that later signs in with that verified
+address claims it. Google Docs visitor sharing, Notion guest invites, and
+Outline invitations work this way. Hiding the account's existence there gains
+privacy only if [email sign-in](specs/access/access-control.md#authenticated-app-access)
+stops revealing it too. Until then, [workspace sharing](specs/access/access-control.md#workspace-sharing)
+rejects such addresses and rate limits additions.
+
 ### Text format migration
 
 Goal: every user's notes are documents in the [RemDo text format](format.md), kept in
@@ -124,8 +135,7 @@ deploys to production:
 
 Steps, in order:
 
-1. **Sharing.** [Workspace members](specs/access/access-control.md#sources), shared on Home as editor documents are.
-2. **Cleanup.** Remove editor documents from everything but the migration:
+1. **Cleanup.** Remove editor documents from everything but the migration:
    their models' use, per-call headless editors, old routes, the experimental
    flag, sources and sharing rules, the fixture builder and `legacyFixture`,
    with browser fixtures loading as [test documents](specs/testing/test-documents.md). Give the
@@ -133,7 +143,7 @@ Steps, in order:
    open document to the editor session, update the published OpenAI plugin as
    the MCP change needs, and remove the [format](format.md)'s note on existing
    documents.
-3. **Cutover.** Back up production, stop it, deploy, and check before writes
+2. **Cutover.** Back up production, stop it, deploy, and check before writes
    reopen; until then a problem rolls back by restoring the backup and
    reverting `main`.
    - Edits not synced before cutover are lost.
@@ -142,9 +152,9 @@ Steps, in order:
    - If the [Claude directory review](#claude-mcp-save-a-conversation-to-remdo)
      is still pending, the submitted MCP tools keep their names and schemas,
      acting on workspaces, until it ends.
-4. **Migration removal.** The next release deletes the migration, the
+3. **Migration removal.** The next release deletes the migration, the
    exporter, what it imports and editor documents' tables.
-5. **Tracking cleanup.** Fold into their owners or remove what this migration
+4. **Tracking cleanup.** Fold into their owners or remove what this migration
    made obsolete in this record, the [legacy backlog](legacy-backlog.md) and the format's
    Follow-up, then delete this section.
 
@@ -217,9 +227,9 @@ Code items assume no contract change:
    qualification, the source-local action split, and the workspace source
    lookup. Removing the dead branches is independent of the visible grouping in
    the Current Server decision below.
-3. **Duplicated server contract types.** The hand-written user-document and
-   document-access interfaces mirror serializers that the generated API schema
-   already describes, following the precedent already used for the current-user
+3. **Duplicated server contract types.** The hand-written user-document
+   interface mirrors a serializer that the generated API schema already
+   describes, following the precedent already used for the current-user
    payload. Aligning optionality removes a hand-maintained drift risk.
 4. **Test-only flexibility in product code.** The collection-source input
    normalization exists so tests can pass plain arrays; production always passes

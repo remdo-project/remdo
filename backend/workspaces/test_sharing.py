@@ -2,7 +2,8 @@ from unittest.mock import patch
 
 from accounts.models import User
 from django.contrib.auth.models import Permission
-from django.test import TestCase
+from django.core.cache import cache
+from django.test import TestCase, override_settings
 
 from .models import Workspace, WorkspaceMember
 
@@ -76,6 +77,17 @@ class WorkspaceSharingTests(TestCase):
         self.assertEqual(
             list(self.workspace.members.values_list("user", flat=True)), [self.member.pk]
         )
+
+    @override_settings(ACCOUNT_RATE_LIMITS={"share_lookup": "2/h/user"})
+    def test_additions_are_rate_limited_whether_or_not_the_account_exists(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+        self.share(self.owner, "nobody@example.test")
+        self.share(self.owner, "nobody@example.test")
+        limited = self.share(self.owner, "member@example.test")
+
+        self.assertEqual(limited.status_code, 429)
+        self.assertFalse(self.workspace.members.exists())
 
     def test_users_without_workspaces_cant_list_them(self):
         self.member.user_permissions.clear()

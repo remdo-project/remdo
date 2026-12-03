@@ -8,6 +8,7 @@ import { HomeView } from './document/HomeView';
 import { DocumentCreateDialog } from './document/DocumentCreateDialog';
 import { useDocumentActions } from './document/useDocumentActions';
 import { isFocusDocumentSearchState } from './useDocumentSearchShortcut';
+import { openWorkspaceIdOf } from './workspaces/open-workspace';
 import { useWorkspaces } from './workspaces/use-workspaces';
 import { WorkspaceDocumentView } from './workspaces/WorkspaceDocumentView';
 import './DocumentRoute.css';
@@ -21,13 +22,30 @@ export default function Home() {
   );
   const workspaces = useWorkspaces();
   const [openWorkspaceId, setOpenWorkspaceId] = useState<string | null>(null);
+  const [workspaceUnavailable, setWorkspaceUnavailable] = useState(false);
+  const openWorkspaceById = (id: string) => {
+    setWorkspaceUnavailable(false);
+    setOpenWorkspaceId(id);
+  };
   const [createWorkspaceOpen, setCreateWorkspaceOpen] = useState(false);
   const openWorkspace = workspaces.workspaces.find((workspace) => workspace.getId() === openWorkspaceId);
   const navigate = useNavigate();
   const location = useLocation();
+  const requestedWorkspaceId = openWorkspaceIdOf(location.state);
   // History traversal is a new navigation intent: Back to this entry must not
-  // pull focus into the field again.
-  const focusSearchRequested = useNavigationType() === 'PUSH' && isFocusDocumentSearchState(location.state);
+  // reopen its workspace or pull focus into the field again.
+  const navigationType = useNavigationType();
+  const [takenRequestKey, setTakenRequestKey] = useState<string | null>(null);
+  if (requestedWorkspaceId && navigationType !== 'POP' && location.key !== takenRequestKey) {
+    setTakenRequestKey(location.key);
+    openWorkspaceById(requestedWorkspaceId);
+  }
+  // Chosen from a stale entry, or removed while open.
+  if (openWorkspaceId && !openWorkspace && !workspaces.loading) {
+    setOpenWorkspaceId(null);
+    setWorkspaceUnavailable(true);
+  }
+  const focusSearchRequested = navigationType === 'PUSH' && isFocusDocumentSearchState(location.state);
   const openDocument = useCallback((docId: string) => {
     void navigate(createDocumentPath(docId));
   }, [navigate]);
@@ -40,10 +58,17 @@ export default function Home() {
     return () => { document.title = APP_TITLE; };
   }, [openWorkspace]);
 
+  const workspacesError = workspaces.error && (
+    <Alert color="red" title="Could not load workspaces">
+      <Button onClick={workspaces.retry}>Retry</Button>
+    </Alert>
+  );
+
   if (openWorkspace) {
     return (
       <Container className="document-route-container" component="main" fluid>
-        <WorkspaceDocumentView onClose={() => setOpenWorkspaceId(null)} workspace={openWorkspace} />
+        {workspacesError}
+        <WorkspaceDocumentView key={openWorkspace.getId()} onClose={() => setOpenWorkspaceId(null)} workspace={openWorkspace} />
       </Container>
     );
   }
@@ -58,10 +83,9 @@ export default function Home() {
           </Stack>
         </Alert>
       )}
-      {workspaces.error && (
-        <Alert color="red" title="Could not load workspaces">
-          <Button onClick={workspaces.retry}>Retry</Button>
-        </Alert>
+      {workspacesError}
+      {workspaceUnavailable && (
+        <Alert closeButtonLabel="Dismiss" color="red" onClose={() => setWorkspaceUnavailable(false)} title="This workspace is no longer available." withCloseButton />
       )}
       {actions.createError && (
         <Alert closeButtonLabel="Dismiss" color="red" onClose={actions.dismissCreateError} title="Could not create document" withCloseButton>
@@ -75,7 +99,7 @@ export default function Home() {
         onCreateDocument={() => setCreateDialogOpen(true)}
         onCreateWorkspace={workspaces.enabled ? () => setCreateWorkspaceOpen(true) : undefined}
         onSelectDocument={openDocument}
-        onSelectWorkspace={(workspace) => setOpenWorkspaceId(workspace.getId())}
+        onSelectWorkspace={(workspace) => openWorkspaceById(workspace.getId())}
         onUploadDocument={(file) => { void actions.uploadDocument(file); }}
       />
       {createDialogOpen && (
@@ -90,7 +114,7 @@ export default function Home() {
           existingNames={workspaces.workspaces.map((workspace) => workspace.getText())}
           kind="workspace"
           onClose={() => setCreateWorkspaceOpen(false)}
-          onCreate={async (name) => { setOpenWorkspaceId(await workspaces.create(name)); }}
+          onCreate={async (name) => { openWorkspaceById(await workspaces.create(name)); }}
         />
       )}
     </Container>

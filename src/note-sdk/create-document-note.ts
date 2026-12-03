@@ -1,17 +1,8 @@
-import type { DocumentAccessNote, DocumentNote } from './documents';
+import type { DocumentNote } from './documents';
 import { createCollectionNote, createNote } from './create-note';
 import { NoteUnavailableError } from './note-unavailable-error';
 
-type GrantSource = Pick<DocumentAccessNote, 'getId' | 'getText' | 'getEmail' | 'getName' | 'getGranteeUserId'>;
-type DocumentMetadata = Pick<DocumentNote,
-  'getParent' | 'getText' | 'getSharingSuggestions' | 'canShareWith'
-  | 'canRename' | 'canDelete' | 'delete' | 'subscribe'
-> & {
-  access: {
-    getChildren: () => readonly GrantSource[];
-    getById: (id: string) => GrantSource | null;
-  };
-  shareWith: (email: string) => Promise<Pick<GrantSource, 'getId'>>;
+type DocumentMetadata = Pick<DocumentNote, 'getParent' | 'getText' | 'canRename' | 'canDelete' | 'delete' | 'subscribe'> & {
   rename: (title: string) => Promise<unknown>;
 };
 type DocumentContent = Pick<DocumentNote['content'],
@@ -79,54 +70,13 @@ export function createDocumentNote(
     getChildListType: () => requireSource(sourceContent).getChildListType(),
     appendChildren: async (notes) => requireSource(sourceContent).appendChildren(notes),
   });
-  // The content adapter also signals host start/stop. Access observes those
-  // transitions without publishing unrelated editor-content changes.
-  const hostActivity = sourceContent && {
-    subscribe: (listener: () => void) => {
-      let previous = active();
-      return sourceContent.subscribe(() => {
-        const current = active();
-        if (current === previous) return;
-        previous = current;
-        listener();
-      });
-    },
-  };
-  const grantRef = (id: string): DocumentAccessNote => {
-    const read = () => {
-      const grant = requireSource(metadata).access.getById(id);
-      if (!grant) throw new NoteUnavailableError(id);
-      return grant;
-    };
-    return createNote(id, 'document-access', {
-      read,
-      getText: grant => grant.getText(),
-      getParent: accessCollection,
-      getChildren: () => [],
-    }, {
-      getEmail: () => read().getEmail(),
-      getName: () => read().getName(),
-      getGranteeUserId: () => read().getGranteeUserId(),
-    });
-  };
-  const access: DocumentNote['access'] = createCollectionNote(`${documentId}/access`, {
-    read: requireActive,
-    getText: () => 'Access',
-    getParent: documentParent,
-    getChildren: () => requireSource(metadata).access.getChildren().map(grant => grantRef(grant.getId())),
-    subscribe: observe([metadata, hostActivity]),
-  }, {});
   const handle: DocumentNote = createNote(documentId, 'document', {
     read: requireActive,
     getText: () => requireSource(metadata).getText(),
     getParent: () => requireSource(metadata).getParent(),
-    getChildren: () => [content, access],
+    getChildren: () => [content],
   }, {
     content,
-    access,
-    getSharingSuggestions: () => requireSource(metadata).getSharingSuggestions(),
-    canShareWith: () => active() && (metadata?.canShareWith() ?? false),
-    shareWith: async (email) => grantRef((await requireSource(metadata).shareWith(email)).getId()),
     canRename: () => active() && (metadata?.canRename() ?? false),
     rename: async (title) => {
       await requireSource(metadata).rename(title);
@@ -137,6 +87,5 @@ export function createDocumentNote(
     subscribe: observe([metadata, sourceContent]),
   });
   function documentParent() { return handle; }
-  function accessCollection() { return access; }
   return handle;
 }

@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { Button, Header, Menu, MenuItem, MenuSection, MenuTrigger, Popover } from 'react-aria-components';
-import type { DocumentNote, OpenDocument } from '#note-sdk';
-
-type MenuNote = Pick<DocumentNote, 'canRename' | 'canShareWith' | 'canDelete'>;
+import type { OpenDocument } from '#note-sdk';
+import { hasDocumentActions } from './document-actions';
+import type { MenuNote } from './document-actions';
 
 export function DocumentMenu<Note extends MenuNote>({
   label,
@@ -17,16 +17,16 @@ export function DocumentMenu<Note extends MenuNote>({
   note: Note;
   onDelete: (note: Note, trigger: HTMLButtonElement | null) => void;
   onRename: (note: Note, trigger: HTMLButtonElement | null) => void;
-  onShare: (note: Note, trigger: HTMLButtonElement | null) => void;
+  onShare?: (note: Note, trigger: HTMLButtonElement | null) => void;
   view?: OpenDocument['view'];
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const canRename = note.canRename();
-  const canShare = note.canShareWith();
+  const canShare = note.canShareWith?.() === true;
   const canDelete = note.canDelete();
-  const hasDocumentActions = canRename || canShare || canDelete;
-  if (!hasDocumentActions && !view) return null;
+  const hasActions = hasDocumentActions(note);
+  if (!hasActions && !view) return null;
 
   const handleViewShortcut = (event: KeyboardEvent<HTMLElement>) => {
     if (!view || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -50,7 +50,7 @@ export function DocumentMenu<Note extends MenuNote>({
       <Popover offset={4} placement="bottom start">
         <div onKeyDownCapture={handleViewShortcut}>
           <Menu aria-label="Document actions" className="remdo-menu">
-            {hasDocumentActions && (
+            {hasActions && (
               <MenuSection>
                 <Header>Note</Header>
                 {canRename && (
@@ -59,7 +59,7 @@ export function DocumentMenu<Note extends MenuNote>({
                   </MenuItem>
                 )}
                 {canShare && (
-                  <MenuItem onAction={() => onShare(note, triggerRef.current)}>
+                  <MenuItem onAction={() => onShare?.(note, triggerRef.current)}>
                     Share…
                   </MenuItem>
                 )}

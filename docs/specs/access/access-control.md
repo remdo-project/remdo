@@ -47,7 +47,7 @@ is sent a one-time code and signs in once the code is confirmed. Any other
 address gets an account without a password, which grants no access until its
 code is confirmed. Signup never collects a password. A code never replaces the
 password of a staff or superuser account. The outcomes are distinguishable:
-[sharing](#document-sharing) already reveals whether an address has an account,
+[sharing](#workspace-sharing) already reveals whether an address has an account,
 and the routing also reveals whether it has a password.
 
 Allauth renders sign-in at `/accounts/login/` and validates credentials.
@@ -139,7 +139,8 @@ when that email matches an account on the source's server, and gives that user
 full access. Only the owner receives the recipient list.
 A recipient also receives the owner's email and available display name.
 
-The rest of this section and its subsections apply to editor documents.
+The rest of this section, except [Workspace sharing](#workspace-sharing),
+applies to editor documents.
 
 Users with full document access may [rename the document](../outliner/location-header.md#document-rename). The document's server authorizes
 each submission using the caller's current access; client metadata caches do not
@@ -149,38 +150,37 @@ Django authorizes each [collaboration connection](../../architecture.md#collabor
 Owners and direct grantees receive full document access; other
 users are denied before document content loads.
 
-### Document sharing
+### Workspace sharing
 
-The sharing surface names the document it acts on. Owners see current recipients
-before the controls that change them; other users with document access see
-their own access summary. Each change applies on its own, without a separate
-save step. **Close** dismisses the surface, keeping access already added and
-discarding an address that was not added. Closing while a grant is pending does
-not cancel it; reopening shows the current recipient list.
+The sharing surface names the workspace it acts on. Owners see current members
+before the controls that add them; members see their own access summary. Each
+addition applies on its own, without a separate save step. **Close** dismisses
+the surface, keeping members already added and discarding an address that was
+not added. Closing while an addition is pending does not cancel it; reopening
+shows the current member list.
 
-The owner's recipient list includes **You · Owner** and labels direct grantees
-**Can edit**. The grant form gives **Add access** consistent primary emphasis and
-identifies a typed, unsubmitted address as not yet added. It states that the
-recipient needs an account on this server and no email is sent, and reports
-success or rejection against the submitted address. Success confirms that the
-address has access, including repeated grants. Grants follow
-[user data operations](../outliner/user-data.md#operations) and update the open recipient list on success.
+The owner's member list includes **You · Owner** and labels members **Can edit**,
+in the order they were added. The form gives **Add access** consistent primary
+emphasis and identifies a typed, unsubmitted address as not yet added. It states
+that the recipient needs an account on this server and no email is sent, and
+reports success or rejection against the submitted address. Success confirms
+that the address has access, including repeated additions, once the server
+accepts it, and updates the open member list.
 Pending submission locks the email and action; failure retains the draft.
+Because a rejection reveals whether an address has an account, each user's
+additions are rate limited, whether or not they succeed; a limited addition
+reports that the user should try again later.
 
 The email field shows a green border and a checkmark as a well-formed address is
 typed, requiring a dotted domain except for `localhost`. Format errors appear on
 blur or submission and clear when corrected. Server errors take precedence.
 
-While typing a name or email, the grant form suggests people from current direct
-sharing relationships on this server: recipients of the caller's documents and
-owners of documents shared with the caller. Suggestions are deduplicated and
-exclude the caller and current recipients. Outgoing or mutual connections
-precede incoming-only connections, with each group ordered by display name or
-email. Choosing a suggestion fills the address; **Add access** applies the grant.
-
-**Copy link** copies the document-root URL, including when opened from a zoomed
-view, and states that copying does not change access. Clipboard failure or
-unavailability offers a selectable URL instead of reporting a successful copy.
+While typing a name or email, the form suggests people from current sharing
+relationships on this server: members of the caller's workspaces and owners of
+workspaces shared with the caller. Suggestions are deduplicated and exclude the
+caller and current members. Outgoing or mutual connections precede
+incoming-only connections, with each group ordered by display name or email.
+Choosing a suggestion fills the address; **Add access** adds the member.
 
 ### Document deletion
 

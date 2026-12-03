@@ -4,7 +4,7 @@ import { isWorkspaceEntry, WORKSPACE_NAME_MAX_LENGTH } from '../workspaces/use-w
 import type { WorkspaceEntry } from '../workspaces/use-workspaces';
 import { DocumentDeleteDialog } from './DocumentDeleteDialog';
 import { DocumentRenameDialog } from './DocumentRenameDialog';
-import { DocumentShareDialog } from './DocumentShareDialog';
+import { WorkspaceShareDialog } from '../workspaces/WorkspaceShareDialog';
 
 type DialogKind = 'delete' | 'rename' | 'share';
 interface Target {
@@ -67,8 +67,8 @@ export function useDocumentDialogs(fallbackRef: { current: HTMLElement | null },
           onClose={close}
         />
       ),
-      share: !isWorkspaceEntry(target.note) && (
-        <DocumentShareDialog key={target.note.getId()} note={target.note} onClose={close} />
+      share: isWorkspaceEntry(target.note) && (
+        <WorkspaceShareDialog key={target.note.getId()} onClose={close} workspaceId={target.note.getId()} />
       ),
     }[target.kind],
   };

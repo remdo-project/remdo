@@ -19,6 +19,6 @@ export async function readNote(
   return dataOrRefusal(await api.GET('/api/notes/{ref}', { params: { path: { ref }, query }, signal }));
 }
 
-export async function callNotes(operations: NoteOperation[]): Promise<CallResult> {
-  return dataOrRefusal(await api.POST('/api/notes', { body: { operations, expected: {}, dryRun: false } }));
+export async function callNotes(operations: NoteOperation[], signal?: AbortSignal): Promise<CallResult> {
+  return dataOrRefusal(await api.POST('/api/notes', { body: { operations, expected: {}, dryRun: false }, signal }));
 }
