@@ -111,6 +111,12 @@ test('a workspace document searches its notes, and Cmd/Ctrl+K searches Home', as
   const search = page.getByRole('combobox', { name: 'Search document' });
   await expect(search).toBeFocused();
   await expect(source).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(outline).toBeFocused();
+  await expect(source).toBeVisible();
+
+  await page.keyboard.press('ControlOrMeta+f');
+  await expect(search).toBeFocused();
   await page.keyboard.type('ribeira');
   await expect(page.locator('[data-search-result-item]')).toHaveCount(1);
   await page.keyboard.press('Enter');
