@@ -540,6 +540,11 @@ concrete unmet need.
 
 ### Tooling
 
+- **Change-detector test cleanup.** After the
+  [text format migration](text-format-plan.md), audit the tests against the
+  [coverage policy](dev/testing.md#coverage) and drop or simplify
+  change-detector, duplicate, and setup-revalidating tests. Waiting avoids
+  conflicts with that branch.
 - **Upstream ast-grep project-config validation.** Contribute upstream support
   for rejecting unknown project-config keys or shipping version-matched schemas
   with `@ast-grep/cli`, then replace the repository-owned config validator with
