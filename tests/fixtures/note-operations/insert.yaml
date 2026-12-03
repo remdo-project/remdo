@@ -134,3 +134,26 @@
     3. x
     4. a
     4. b
+
+- name: only the numbered notes landing last take the start of the list they join
+  before: |
+    3. a
+    4. b
+  operations:
+    - {op: insert, parent: README.md, position: first, text: "1. x\n- y\n1. z\n"}
+  after: |
+    1. x
+    - y
+    3. z
+    4. a
+    4. b
+
+- name: numbered notes landing after a bullet take the start of the list they join
+  before: |
+    3. a
+  operations:
+    - {op: insert, parent: README.md, position: first, text: "- y\n1. z\n"}
+  after: |
+    - y
+    3. z
+    4. a

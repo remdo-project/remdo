@@ -120,12 +120,18 @@ def _starting(note, start):
 def _landed(children, first, end):
     """`children` with the notes landed at [first, end) numbered as part of a numbered list they
     join, without a start of their own (docs/specs/outliner/list-types.md, under Placement)."""
-    if not _numbered(children[first]):
-        return children
-    if first and _numbered(children[first - 1]):
+    joined = first and _numbered(children[first - 1]) and _numbered(children[first])
+    if joined:
         children[first] = _starting(children[first], None)
-    elif end < len(children) and _numbered(children[end - 1]) and _start(children[end]) is not None:
-        children[first] = _starting(children[first], _start(children[end]))
+    run = end
+    while run > first and _numbered(children[run - 1]):
+        run -= 1
+    if (
+        run < end < len(children)
+        and _start(children[end]) is not None
+        and not (joined and run == first)
+    ):
+        children[run] = _starting(children[run], _start(children[end]))
         children[end] = _starting(children[end], None)
     return children
 
