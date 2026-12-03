@@ -95,6 +95,10 @@
   background: transparent;
   color: var(--landing-light-text);
 }
+.landing-light .landing-button {
+  background: var(--landing-primary-text);
+  color: var(--landing-page);
+}
 .landing-button:disabled {
   cursor: not-allowed;
   opacity: 0.5;
@@ -103,6 +107,9 @@
   background: #ded8d1;
 }
 .landing-button--outline:not(:disabled):hover {
+  background: #27231f;
+}
+.landing-light .landing-button:not(:disabled):hover {
   background: #27231f;
 }
 /* Google's branding rules allow only its Light, Dark, and Neutral button themes and the standard-colour G. */
