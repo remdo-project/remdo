@@ -69,3 +69,12 @@
     - {op: delete, target: intro}
   after: |
     - a
+
+- name: the first note of a list starting above one, the list keeping its start
+  before: |
+    3. a
+    4. b
+  operations:
+    - {op: delete, target: 3. a}
+  after: |
+    3. b

@@ -119,3 +119,13 @@
 
     - a
     - b
+
+- name: a list starting above one keeps its start when its first note moves last
+  before: |
+    3. a
+    4. b
+  operations:
+    - {op: move, target: 3. a, parent: README.md}
+  after: |
+    3. b
+    4. a

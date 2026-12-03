@@ -114,3 +114,23 @@
   operations:
     - {op: insert, parent: README.md, kind: workspace, text: Plan}
   refused: INVALID_ARGUMENT
+
+- name: a numbered note continues the list it lands in
+  before: |
+    1. a
+  operations:
+    - {op: insert, parent: README.md, text: "2. x\n"}
+  after: |
+    1. a
+    2. x
+
+- name: a numbered note landing first takes the list's start, the rest keeping their lines
+  before: |
+    3. a
+    4. b
+  operations:
+    - {op: insert, parent: README.md, position: first, text: "1. x\n"}
+  after: |
+    3. x
+    4. a
+    4. b

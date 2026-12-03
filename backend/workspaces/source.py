@@ -89,11 +89,45 @@ def _edited(tree, cache_id=None):
 
 
 def _detached(tree, cache_id):
-    """A copy of `tree` without its note holding `cache_id`, and that note."""
+    """A copy of `tree` without its note holding `cache_id`, and that note; a numbered list it
+    started keeps its start."""
     *above, at = _path(tree["children"], cache_id)
     copied, parent = _copied(tree, above)
-    parent["children"] = list(parent["children"])
-    return copied, parent["children"].pop(at)
+    rest = parent["children"] = list(parent["children"])
+    node = rest.pop(at)
+    if (
+        _start(node) is not None
+        and at < len(rest)
+        and _numbered(rest[at])
+        and _start(rest[at]) is None
+    ):
+        rest[at] = _starting(rest[at], _start(node))
+    return copied, node
+
+
+def _numbered(note):
+    return note["kind"] == "outline" and note["marker"]["kind"] == "number"
+
+
+def _start(note):
+    return note["marker"]["start"] if _numbered(note) else None
+
+
+def _starting(note, start):
+    return {**note, "marker": {**note["marker"], "start": start}}
+
+
+def _landed(children, first, end):
+    """`children` with the notes landed at [first, end) numbered as part of a numbered list they
+    join, without a start of their own (docs/specs/outliner/list-types.md, under Placement)."""
+    if not _numbered(children[first]):
+        return children
+    if first and _numbered(children[first - 1]):
+        children[first] = _starting(children[first], None)
+    elif end < len(children) and _numbered(children[end - 1]) and _start(children[end]) is not None:
+        children[first] = _starting(children[first], _start(children[end]))
+        children[end] = _starting(children[end], None)
+    return children
 
 
 class _Outline:
@@ -646,7 +680,12 @@ class Document(File):
             if note.kind == "body"
         ]
         self.change(tree, "INVALID_ARGUMENT", f"text: {CANT_HOLD}", bodies)
-        return {"refs": [self.call.ref(f"{self.path}/{node['cacheId']}") for node in nodes]}
+        return {
+            "refs": [
+                self.call.ref(f"{self.path}/{node['cacheId']}")
+                for node in outline_tree.in_order(nodes)
+            ]
+        }
 
     def placed(self, children, nodes, operation):
         """`children` with `nodes` at the operation's position among them."""
@@ -656,17 +695,20 @@ class Document(File):
             self.call.refuse(
                 "INVALID_ARGUMENT", "sibling: give one for position before or after, and only then."
             )
-        if position == "first":
-            return [*nodes, *children]
-        if position == "last":
-            return [*children, *nodes]
-        note = self.call.note(sibling, "sibling")
-        cache_id = note.cache_id if isinstance(note, TextNote) and note.path == self.path else None
-        at = next((at for at, child in enumerate(children) if child["cacheId"] == cache_id), None)
-        if at is None:
-            self.call.refuse("INVALID_ARGUMENT", "sibling: it isn't another child of parent.")
-        at += position == "after"
-        return [*children[:at], *nodes, *children[at:]]
+        if position in ("first", "last"):
+            at = 0 if position == "first" else len(children)
+        else:
+            note = self.call.note(sibling, "sibling")
+            cache_id = (
+                note.cache_id if isinstance(note, TextNote) and note.path == self.path else None
+            )
+            at = next(
+                (at for at, child in enumerate(children) if child["cacheId"] == cache_id), None
+            )
+            if at is None:
+                self.call.refuse("INVALID_ARGUMENT", "sibling: it isn't another child of parent.")
+            at += position == "after"
+        return _landed([*children[:at], *nodes, *children[at:]], at, at + len(nodes))
 
     def note_with_cache_id(self, cache_id):
         note = self.call.outline(self.path).pair(self.parsed).notes.get(cache_id)
@@ -699,7 +741,7 @@ class Document(File):
         try:
             source = self.content.decode()
         except UnicodeDecodeError:
-            self.call.refuse("INVALID_ARGUMENT", "target: its document isn't UTF-8 text.")
+            self.call.refuse("INVALID_ARGUMENT", "The document isn't UTF-8 text.")
         target = text_format.from_json(outline_tree.stripped(tree))
         if bodies:
             order = {
