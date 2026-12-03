@@ -203,32 +203,26 @@ class Tree:
 class Expectations:
     """The versions a call's caller read, and which of them the call relies on."""
 
-    def __init__(self, tree, versions, ref, unchanged):
-        """`versions` maps each path the caller read to its version; `ref` names a path;
-        `unchanged(path, version)` gives the cache IDs of the notes of a file unchanged since an
-        earlier version."""
+    def __init__(self, tree, versions, ref):
+        """`versions` maps each path the caller read to its version; `ref` names a path."""
         self.tree = tree
         self.ref = ref
-        self.unchanged = unchanged
         # A null version records a file read as missing, such as a README not yet saved.
         self.files = {path: v for path, v in versions.items() if path in tree.initial or v is None}
         self.folders = {path: v for path, v in versions.items() if path not in self.files}
         self.first_use = {}
         self.folder_first_use = {}
+        self.unchecked_use = {}
 
-    def check(self, note, index, cache_id=None):
-        """Check the caller read what an operation on `note` changes, as it is now, or, for an
-        operation changing only the note holding `cache_id`, that note as it is now."""
+    def check(self, note, index):
+        """Check the caller read what an operation on `note` changes, as it is now."""
         # A folder's listing version, not its files' versions, catches a file added under it.
         if note.listing and any(store.under(file, note.path) for file in self.tree.initial):
             self._check_listing(note.path, True, index)
         for file in note.files():
             if file in self.files:
                 current = self.tree.initial.get(file)
-                version = self.files[file]
-                if version != current and (
-                    cache_id is None or cache_id not in self.unchanged(file, version)
-                ):
+                if self.files[file] != current:
                     raise Refusal(
                         "FAILED_PRECONDITION",
                         f"{file!r} changed since it was read.",
@@ -269,6 +263,11 @@ class Expectations:
             if store.under(initial, folder):
                 self.first_use.setdefault(initial, index)
 
+    def use_unchecked(self, note, index):
+        """Record the files an operation that states no version changes."""
+        for file in note.files():
+            self.unchecked_use.setdefault(file, index)
+
     def used_folders(self):
         """The listing version of each folder the call relied on, for the store to recheck."""
         return {folder: self.tree.initial_version(folder) for folder in self.folder_first_use}
@@ -287,7 +286,7 @@ class Expectations:
         return Refusal(
             "FAILED_PRECONDITION",
             str(error),
-            first_use.get(error.path),
+            first_use.get(error.path, self.unchecked_use.get(error.path)),
             {self.ref(error.path): error.current},
         )
 
@@ -298,7 +297,6 @@ class Note:
     kind = None
     operations = ("read",)
     listing = False
-    temporary = False  # named by a temporary reference
     registry = {}
 
     def __init_subclass__(cls, **kwargs):
@@ -501,7 +499,10 @@ class File(Movable):
         return node
 
     def set_content(self, operation):
-        self.call.check(self)
+        if "replacements" in operation:
+            self.call.use_unchecked(self)
+        else:
+            self.call.check(self)
         current = self.content
         if "replacements" in operation:
             try:
@@ -610,7 +611,7 @@ class Document(File):
     def ensure_id(self, operation):
         note_id = self.own_id(self.parsed)
         if note_id is None:
-            self.call.check(self)
+            self.call.use_unchecked(self)
             note_id = self.call.new_id()
             tree, _ = _edited(self.outline)
             tree["id"] = note_id
@@ -699,14 +700,10 @@ class TextNote(Note):
         return [TextNote(self.document, child) for child in self.note.children]
 
     def read(self, depth, content=False):
-        if self.call.reads:
-            # Loading the outline keeps the base of the version this Read gives, which notes read
-            # only by their IDs wouldn't load.
-            self.call.outline(self.path)
         return with_children(super().read(depth), self.children(), depth)
 
     def set_text(self, operation):
-        self.call.check(self, self.cache_id)
+        self.call.use_unchecked(self)
         text = self.call.changed_text(self.text, operation)
         self.call.encoded(text, "text")
         ref = self.ref()
@@ -749,8 +746,8 @@ class TextNote(Note):
     def ensure_id(self, operation):
         note_id = self.document.own_id(self.note)
         if note_id is None:
+            self.call.use_unchecked(self)
             cache_id = self.cache_id
-            self.call.check(self, cache_id)
             note_id = cache_id if not self.call.holders(cache_id) else self.call.new_id()
             tree, node = _edited(self.document.outline, cache_id)
             node["id"] = node["cacheId"] = note_id
@@ -770,16 +767,15 @@ NOTE_KINDS = [*Note.registry, *TextNote.kinds]
 def workspace_notes(user):
     """The user's workspaces as notes by name, for the account root to list."""
     workspaces = models.Workspace.objects.filter(owner=user).order_by("name", "id")
-    return [WorkspaceCall(user, workspace, reads=True).note_at("") for workspace in workspaces]
+    return [WorkspaceCall(user, workspace).note_at("") for workspace in workspaces]
 
 
-def open_call(user, workspace_id, expected=None, reads=False):
-    """A call on one of the user's workspaces; other users' are refused as missing. A Read `reads`,
-    giving the version of the README it reads with its notes."""
+def open_call(user, workspace_id, expected=None):
+    """A call on one of the user's workspaces; other users' are refused as missing."""
     workspace = models.Workspace.objects.filter(owner=user, pk=workspace_id).first()
     if workspace is None:
         raise Refusal("NOT_FOUND", MISSING_WORKSPACE)
-    return WorkspaceCall(user, workspace, expected, reads)
+    return WorkspaceCall(user, workspace, expected)
 
 
 def create_workspace(call, name, content):
@@ -804,10 +800,8 @@ class WorkspaceCall(Call):
     # tests turn this off to keep the folder and plain-file kinds working.
     single_file = True
 
-    def __init__(self, user, workspace, expected=None, reads=False):
+    def __init__(self, user, workspace, expected=None):
         super().__init__(user)
-        self.reads = reads
-        self._unchanged = {}
         self.workspace = workspace
         self.tree = Tree(workspace)
         self.name = workspace.name
@@ -816,9 +810,7 @@ class WorkspaceCall(Call):
         self._holders_of = None
         self.outlines = {}
         self.kept = None  # the README's tree as its cache row holds it
-        self.expectations = Expectations(
-            self.tree, self.expected_paths(expected or {}), self.ref, self.unchanged
-        )
+        self.expectations = Expectations(self.tree, self.expected_paths(expected or {}), self.ref)
 
     def apply(self, operation):
         if self.deleted:
@@ -844,15 +836,7 @@ class WorkspaceCall(Call):
         return paths
 
     def note(self, ref, field="target"):
-        """The note an operation names. A temporary reference resolves in the document as it is,
-        where the note must read as the caller read it."""
-        note = self.find(ref, field)
-        if note.temporary:
-            self.check(note, note.cache_id)
-        return note
-
-    def find(self, ref, field):
-        """The note a reference names, as Read resolves it."""
+        """The note a reference names; a temporary reference resolves in the document as it is."""
         _, path, note_id = self.parsed(ref, field)
         if note_id:
             return self.note_with_id(note_id, field)
@@ -863,7 +847,6 @@ class WorkspaceCall(Call):
                 self.refuse(
                     "NOT_FOUND", f"{field}: no note holds {path!r} now; read the document again."
                 )
-            note.temporary = True
             return note
         path = self.path(path, field)
         if not self.is_readme(path) and self.tree.kind(path) is None:
@@ -891,9 +874,7 @@ class WorkspaceCall(Call):
                 tree = outline_tree.current(outline.tree, reading)
             elif self.is_readme(path):
                 try:
-                    tree = self.kept = outline_tree.kept(
-                        self.workspace, reading, version, given=self.reads
-                    )
+                    tree = self.kept = outline_tree.kept(self.workspace, reading, version)
                 except models.Workspace.DoesNotExist as error:
                     raise Refusal("NOT_FOUND", MISSING_WORKSPACE) from error
             else:
@@ -959,7 +940,9 @@ class WorkspaceCall(Call):
             described.append({"ref": self.ref(""), "change": "renamed", "text": self.name})
         changes = self.tree.changes()
         if self.is_readme(README) and README in changes and self.tree.files.get(README) is not None:
-            outline_tree.keep(self.workspace, self.outline(README).tree, self.tree.files[README])
+            tree = self.outline(README).tree
+            if tree is not self.kept:
+                outline_tree.keep(self.workspace, tree)
         revision = None
         if changes:
             try:
@@ -998,19 +981,11 @@ class WorkspaceCall(Call):
     def ref(self, path):
         return f"{self.workspace.pk}/{path}" if path else self.workspace.pk
 
-    def check(self, note, cache_id=None):
-        self.expectations.check(note, self.index, cache_id)
+    def check(self, note):
+        self.expectations.check(note, self.index)
 
-    def unchanged(self, path, version):
-        """The cache IDs of the README's notes unchanged from `version` to the call's start."""
-        if not self.is_readme(path):
-            return set()
-        if version not in self._unchanged:
-            base = outline_tree.base(self.workspace, version)
-            self._unchanged[version] = (
-                set() if base is None else outline_tree.unchanged(base, self.kept)
-            )
-        return self._unchanged[version]
+    def use_unchecked(self, note):
+        self.expectations.use_unchecked(note, self.index)
 
     def path(self, path, field):
         try:

@@ -209,16 +209,16 @@ describe('workspace rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
     }
   });
 
-  it('apply an operation from a version the room saved over to a note left alone since', async () => {
+  it('apply an operation stating no version to the document a room saved and typed into since its read', async () => {
     const workspace = await createWorkspace('- a\n- b\n- c\n');
     const room = await open(workspace);
     try {
-      const { version, refs } = await readNotes(workspace);
+      const { refs } = await readNotes(workspace);
       applyTree(room.doc, retext(readTree(room.doc), 'a', 'a saved'));
       await room.persisted();
       applyTree(room.doc, retext(readTree(room.doc), 'c', 'c typed'));
 
-      await call([{ op: 'setText', target: refs.get('- b')!, text: '- b by agent' }], { [`${workspace}/README.md`]: version });
+      await call([{ op: 'setText', target: refs.get('- b')!, text: '- b by agent' }]);
 
       await expect.poll(() => texts(readTree(room.doc))).toEqual(['a saved', 'b by agent', 'c typed']);
       await room.persisted();

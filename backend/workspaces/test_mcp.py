@@ -87,20 +87,9 @@ class WorkspaceMcpTests(McpClient, TransactionTestCase):
         document = await self.call_json("read_note", {"ref": f"{workspace['ref']}/README.md"})
         [first, _] = document["children"]
 
-        ensured = await self.call_json(
-            "ensure_note_id",
-            {"target": first["ref"], "expected": {document["ref"]: document["version"]}},
-        )
+        ensured = await self.call_json("ensure_note_id", {"target": first["ref"]})
         [result] = ensured["results"]
-        current = (await sync_to_async(self.read)(workspace["ref"], "README.md")).blob_hash
-        await self.call_json(
-            "set_note_text",
-            {
-                "target": result["ref"],
-                "text": "- a, linked",
-                "expected": {document["ref"]: current},
-            },
-        )
+        await self.call_json("set_note_text", {"target": result["ref"], "text": "- a, linked"})
 
         content = (await sync_to_async(self.read)(workspace["ref"], "README.md")).content
         self.assertEqual(content.decode(), f"- a, linked\n    - id:: {result['id']}\n- b\n")

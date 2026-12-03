@@ -308,10 +308,6 @@ unchanged.
   takes the change at once, as on a stale save, so its clients see it and
   lose no unsaved edits; a room the hub doesn't reach takes it at its next
   save.
-- **Bases:** the tree, cache IDs included, of each version of the document
-  that a Read of its notes, or a call changing it, returned is kept for 7 days
-  after it was last returned, so an operation stating an earlier version can
-  tell which notes changed since.
 - **Stale client:** loading a file's tree into an empty state starts a new
   lineage of the document's Yjs state. A client holding state from an earlier
   lineage never syncs it; what it changed since its last synced text merges
