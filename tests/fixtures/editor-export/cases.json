@@ -371,9 +371,29 @@
     "error": "An editor document's state lacks updates it builds on."
   },
   {
-    "name": "an auto-link fails",
+    "name": "an auto-link exports as a link to its address",
     "state": "AQmev7GICgAHAQdyb290LXYyAwRsaXN0BwCev7GICgADCGxpc3RpdGVtBwCev7GICgEDCGF1dG9saW5rBwCev7GICgIGBACev7GICgMTaHR0cHM6Ly9leGFtcGxlLm9yZygAnr+xiAoCBV9fdXJsAXcTaHR0cHM6Ly9leGFtcGxlLm9yZygAnr+xiAoBCHNfbm90ZUlkAXcCbjEoAJ6/sYgKAAVfX3RhZwF3AnVsKACev7GICgAKX19saXN0VHlwZQF3BmJ1bGxldAA=",
-    "error": "An editor document holds an unsupported autolink node."
+    "tree": {
+      "id": null,
+      "children": [
+        {
+          "kind": "outline",
+          "marker": { "kind": "bullet" },
+          "checkbox": null,
+          "name": null,
+          "runs": [
+            {
+              "kind": "link",
+              "href": "https://example.org",
+              "runs": [{ "kind": "text", "text": "https://example.org", "marks": [] }]
+            }
+          ],
+          "id": null,
+          "cacheId": "n1",
+          "children": []
+        }
+      ]
+    }
   },
   {
     "name": "a body out of place fails",
