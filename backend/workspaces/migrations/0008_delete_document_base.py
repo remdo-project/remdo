@@ -3,7 +3,7 @@ from django.db import migrations
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("workspaces", "0006_document_base"),
+        ("workspaces", "0007_git_objects"),
     ]
 
     operations = [

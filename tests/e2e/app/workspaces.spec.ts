@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, setExpectedConsoleIssues, test } from '#e2e/fixtures';
 import type { components } from '#platform/http/api-schema';
 import { ensureReady } from '../editor/_support/bridge';
-import { setCaretAtText } from '../editor/_support/locators';
+import { noteRow, setCaretAtText } from '../editor/_support/locators';
 import { openNoteMenu } from '../editor/_support/menu';
 
 async function accountWorkspaces(page: Page): Promise<Array<{ ref: string }>> {
@@ -100,6 +100,37 @@ test('a workspace document opens as an editable outline of its Markdown', async 
   await expect(note('Belém')).toHaveAttribute('data-number', '2');
   await expect(note('Book flights')).toHaveAttribute('data-note-checked', 'true');
   await expect(note('Book flights')).toHaveAttribute('aria-checked', 'true');
+});
+
+test('a workspace document keeps what was typed while its room was unreachable and saves it once reachable', async ({ page }) => {
+  const created = await call(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'Offline', content: '- a\n' }]);
+  const workspace = String(created.results[0]!.ref);
+  let reachable = true;
+  const connections: Array<{ close: () => Promise<void> }> = [];
+  await page.routeWebSocket('**/collaboration', (socket) => {
+    if (!reachable) {
+      void socket.close({ code: 1000, reason: 'unreachable' });
+      return;
+    }
+    connections.push(socket, socket.connectToServer());
+  });
+  await page.goto('/');
+  const currentServer = page.getByRole('group', { name: 'Current Server', exact: true });
+  await currentServer.getByRole('button', { name: 'Offline', exact: true }).click();
+  await expect(noteRow(page, 'a')).toHaveCount(1);
+  await ensureReady(page);
+
+  reachable = false;
+  for (const connection of connections.splice(0)) await connection.close();
+  await setCaretAtText(page, 'a', Number.POSITIVE_INFINITY);
+  await page.keyboard.type(' typed offline');
+  await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('button', { name: 'Home' }).click();
+  await currentServer.getByRole('button', { name: 'Offline', exact: true }).click();
+  await expect(noteRow(page, 'a typed offline')).toHaveCount(1);
+
+  reachable = true;
+  await page.evaluate(() => globalThis.dispatchEvent(new Event('online')));
+  await expect.poll(() => readme(page, workspace), { timeout: 30_000 }).toBe('- a typed offline\n');
 });
 
 test('the Markdown source pane follows the outline and edits it', async ({ page }) => {

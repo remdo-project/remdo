@@ -9,7 +9,7 @@ from django.db import DatabaseError
 from django.test import Client, TestCase, override_settings
 
 from . import outline_tree, store, text_format
-from .models import Blob, DocumentState, Revision, Workspace
+from .models import DocumentState, GitObject, Workspace
 
 EMPTY = {"id": None, "children": []}
 
@@ -88,7 +88,7 @@ class WorkspaceRoomTests(TestCase):
         self.assertEqual(self.save(EMPTY, None).json(), {"version": None})
 
         self.assertIsNone(self.readme().blob_hash)
-        self.assertFalse(Revision.objects.filter(workspace=self.workspace).exists())
+        self.assertEqual(store.history(self.workspace), [])
         self.assertEqual(
             self.load(),
             {
@@ -103,7 +103,10 @@ class WorkspaceRoomTests(TestCase):
         file = self.readme()
         self.assertEqual(file.content, b"- one\n- two\n")
         self.assertEqual(response.json(), {"version": file.blob_hash})
-        self.assertEqual(Revision.objects.get(workspace=self.workspace).author, self.owner)
+        self.assertEqual(
+            [revision.author for revision in store.history(self.workspace)],
+            [store.ident(self.owner)],
+        )
         row = DocumentState.objects.get(workspace=self.workspace)
         self.assertEqual((bytes(row.state), row.version), (b"saved", file.blob_hash))
 
@@ -112,15 +115,17 @@ class WorkspaceRoomTests(TestCase):
             version = self.save(tree_of("- one\n"), None).json()["version"]
             self.save(tree_of("- one\n- two\n"), version)
 
-        revision = Revision.objects.get(workspace=self.workspace)
-        self.assertFalse(revision.sealed)
-        self.assertEqual(store.files_at(revision), {"README.md": b"- one\n- two\n"})
+        [revision] = store.history(self.workspace)
+        self.assertTrue(revision.open)
+        self.assertEqual(
+            store.files_at(self.workspace, revision.id), {"README.md": b"- one\n- two\n"}
+        )
         self.assertEqual(notify.call_count, 2)
 
     def test_a_loading_rooms_save_writes_no_file_even_when_its_tree_reads_differently(self):
         changed = store.commit(self.workspace, self.owner, "agent", {"README.md": (None, b"- a\n")})
 
-        response = self.save(tree_of("- a, normalized\n"), changed.changes.get().blob_id, load=True)
+        response = self.save(tree_of("- a, normalized\n"), self.readme().blob_hash, load=True)
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self.readme().content, b"- a\n")
@@ -131,7 +136,7 @@ class WorkspaceRoomTests(TestCase):
 
         self.save(tree_of("- one\n"), version, b"folded")
 
-        self.assertEqual(Revision.objects.filter(workspace=self.workspace).count(), 1)
+        self.assertEqual(len(store.history(self.workspace)), 1)
         self.assertEqual(
             bytes(DocumentState.objects.get(workspace=self.workspace).state), b"folded"
         )
@@ -217,7 +222,7 @@ class WorkspaceRoomTests(TestCase):
         self.workspace.delete()
 
         self.assertFalse(DocumentState.objects.exists())
-        self.assertFalse(Blob.objects.filter(hash=version).exists())
+        self.assertFalse(GitObject.objects.filter(oid=version).exists())
 
     def test_saves_and_loads_that_cant_succeed_are_refused_and_reported(self):
         store.commit(self.workspace, self.owner, "agent", {"README.md": (None, b"- a\n")})
@@ -240,7 +245,7 @@ class WorkspaceRoomTests(TestCase):
             [call.kwargs["tags"] for call in report.call_args_list],
             [{"workspace.refusal": code} for code in ("TOO_LARGE", "MALFORMED", "UNREADABLE")],
         )
-        self.assertEqual(Revision.objects.filter(workspace=self.workspace).count(), 2)
+        self.assertEqual(len(store.history(self.workspace)), 2)
         self.assertFalse(DocumentState.objects.exists())
 
     def test_a_failed_state_write_leaves_no_revision(self):
@@ -251,4 +256,4 @@ class WorkspaceRoomTests(TestCase):
             self.save(tree_of("- one\n"), None)
 
         self.assertIsNone(self.readme().blob_hash)
-        self.assertFalse(Revision.objects.filter(workspace=self.workspace).exists())
+        self.assertEqual(store.history(self.workspace), [])

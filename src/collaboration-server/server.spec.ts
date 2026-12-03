@@ -707,6 +707,118 @@ it('tries a refused workspace save again only after another edit', async () => {
   expect(await persist(provider)).toBe('persisted');
 });
 
+function workspaceClient() {
+  class OperatorSocket extends WebSocket {
+    constructor(url: string) { super(url, { headers: { [INTERNAL_SECRET_HEADER]: secret } }); }
+  }
+  const session = new CollabSession({
+    enabled: true,
+    docId: 'workspace:ws',
+    providerFactory: createProviderFactory({
+      visibleOrigin: origin,
+      WebSocketPolyfill: OperatorSocket as unknown as typeof globalThis.WebSocket,
+    }),
+  });
+  const docs = new Map<string, Y.Doc>();
+  session.attach(docs);
+  const doc = docs.get('workspace:ws')!;
+  const provider = session.getProvider() as unknown as HocuspocusProvider & { connect: () => Promise<void> };
+  runtimeCleanup.push(() => { session.destroy(); doc.destroy(); });
+  void provider.connect();
+  return { session, provider, doc };
+}
+
+it('tells a workspace room\'s clients why its save was refused until a save succeeds', async () => {
+  const typist = workspaceClient();
+  await expect.poll(() => typist.provider.synced).toBe(true);
+  expect(typist.session.snapshot().saveRefusal).toBeNull();
+  workspaceReplies = Array.from({ length: 10 }, () => ({ status: 422, body: { code: 'TOO_LARGE' } }));
+  typist.doc.getText('text').insert(0, 'typed');
+  expect(await persist(typist.provider)).toBe('failed');
+  expect(typist.session.snapshot().saveRefusal).toBe('TOO_LARGE');
+
+  const joining = workspaceClient();
+  await expect.poll(() => joining.session.snapshot().saveRefusal).toBe('TOO_LARGE');
+
+  workspaceReplies = [];
+  typist.doc.getText('text').insert(0, 'more ');
+  expect(await persist(typist.provider)).toBe('persisted');
+  await expect.poll(() => [typist.session.snapshot().saveRefusal, joining.session.snapshot().saveRefusal]).toEqual([null, null]);
+});
+
+it('keeps a refused save shown to a client reconnecting to its reloaded room until the room saves', async () => {
+  const { session, provider, doc } = workspaceClient();
+  await expect.poll(() => provider.synced).toBe(true);
+  workspaceReplies = Array.from({ length: 10 }, () => ({ status: 422, body: { code: 'TOO_LARGE' } }));
+  doc.getText('text').insert(0, 'typed');
+  expect(await persist(provider)).toBe('failed');
+  provider.disconnect();
+  await expect.poll(() => runtime.server.hocuspocus.documents.size).toBe(0);
+
+  void provider.connect();
+  await expect.poll(() => provider.synced).toBe(true);
+  expect(session.snapshot().saveRefusal).toBe('TOO_LARGE');
+  workspaceReplies = [];
+  expect(await persist(provider)).toBe('persisted');
+  await expect.poll(() => session.snapshot().saveRefusal).toBeNull();
+});
+
+it('shows a refused take of a changed file until a take holds the file again', async () => {
+  const { session, provider } = workspaceClient();
+  await expect.poll(() => provider.synced).toBe(true);
+  workspaceLoads = [{ status: 422, body: { code: 'UNREADABLE' } }];
+
+  expect((await noticeWorkspace('ws')).status).toBe(202);
+  await expect.poll(() => session.snapshot().saveRefusal).toBe('UNREADABLE');
+
+  workspaceLoads = [{ status: 200, body: { version: 'v3', state: stateWith('fixed') } }];
+  expect((await noticeWorkspace('ws')).status).toBe(202);
+  await expect.poll(() => session.snapshot().saveRefusal).toBeNull();
+  expect(provider.document.getText('file').toString()).toBe('fixed');
+});
+
+it('keeps a refused save shown when a take of a changed file leaves the refused edits in the room', async () => {
+  const { session, provider, doc } = workspaceClient();
+  await expect.poll(() => provider.synced).toBe(true);
+  workspaceReplies = Array.from({ length: 2 }, () => ({ status: 422, body: { code: 'TOO_LARGE' } }));
+  doc.getText('text').insert(0, 'typed');
+  expect(await persist(provider)).toBe('failed');
+  const refusedSaves = workspaceSaves.length;
+
+  workspaceLoads = [{ status: 200, body: { version: 'v3', state: stateWith('changed') } }];
+  expect((await noticeWorkspace('ws')).status).toBe(202);
+  await expect.poll(() => workspaceSaves.length).toBe(refusedSaves + 1);
+  expect(doc.getText('file').toString()).toBe('changed');
+  expect(session.snapshot().saveRefusal).toBe('TOO_LARGE');
+});
+
+it('stops a client reconnecting to a workspace room whose file Django refuses to load', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout'] });
+  workspaceLoads = Array.from({ length: 10 }, () => ({ status: 422, body: { code: 'UNREADABLE' } }));
+  const { session } = workspaceClient();
+
+  await vi.waitFor(() => expect(session.snapshot().denial).toBe('load-refused'));
+  expect(session.snapshot().connectionStatus).toBe('error');
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(workspaceLoadCount).toBe(1);
+  expectDiagnostics(['[onLoadDocument]']);
+});
+
+it('refuses a stale save whose file Django refuses to load, trying again only after another edit', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout'] });
+  const { session, provider, doc } = workspaceClient();
+  await vi.waitFor(() => expect(provider.synced).toBe(true));
+  workspaceReplies = [{ status: 409, body: { version: 'v2' } }];
+  workspaceLoads = Array.from({ length: 10 }, () => ({ status: 422, body: { code: 'UNREADABLE' } }));
+  doc.getText('text').insert(0, 'typed');
+
+  expect(await persist(provider)).toBe('failed');
+  expect(session.snapshot().saveRefusal).toBe('UNREADABLE');
+  const loads = workspaceLoadCount;
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(workspaceLoadCount).toBe(loads);
+});
+
 it('keeps the file version a workspace room applied when the save after it fails', async () => {
   const provider = connect('workspace:ws');
   await expect.poll(() => provider.synced).toBe(true);

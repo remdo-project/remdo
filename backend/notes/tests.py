@@ -85,7 +85,7 @@ class AccountRootAndReferenceTests(TestCase):
         [created] = result["results"]
         workspace = Workspace.objects.get(pk=created["ref"])
         self.assertEqual(store.read(workspace, "README.md").content, b"- a\n")
-        self.assertEqual(result["revision"], workspace.head_id)
+        self.assertEqual(result["revision"], workspace.head)
         self.assertEqual(
             [(change["ref"], change["change"]) for change in result["changes"]],
             [(workspace.pk, "added"), (f"{workspace.pk}/README.md", "added")],

@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import type { CollaborationConnectionStatus, LocalPersistenceStatus } from '#collaboration/runtime';
-import { buildCollaborationIndicatorViewModel } from '#client/editor/runtime/collaboration/useCollaborationIndicator';
+import {
+  buildCollaborationIndicator,
+  buildCollaborationIndicatorViewModel,
+} from '#client/editor/runtime/collaboration/useCollaborationIndicator';
 
 function resolveView({
   enabled = true,
@@ -19,6 +22,8 @@ function resolveView({
     localPersistenceStatus,
     connectionStatus,
     hasLocalChanges,
+    saveRefusal: null,
+    denial: null,
   });
 }
 
@@ -85,5 +90,40 @@ describe('collaboration indicator save state', () => {
 
   it('reports nothing unsaved when collaboration is disabled', () => {
     expect(resolveView({ enabled: false, hasLocalChanges: true }).unsaved).toBe(false);
+  });
+});
+
+describe('collaboration indicator refusals', () => {
+  const snapshot = {
+    enabled: true,
+    localPersistenceStatus: 'disabled',
+    connectionStatus: 'connected',
+    hasLocalChanges: false,
+    denial: null,
+  } as const;
+
+  it.each([
+    ['TOO_LARGE', 'Not saved · too large for its file'],
+    ['MALFORMED', 'Not saved · its file can\'t hold this outline'],
+    ['UNREADABLE', 'Not saved · its file can\'t be read'],
+    ['SOMETHING_NEW', 'Not saved'],
+  ])('says a save refused as %s left the edits out of the file', (refusal, text) => {
+    const indicator = buildCollaborationIndicator({ ...snapshot, saveRefusal: refusal });
+
+    expect(indicator.text).toBe(text);
+    expect(indicator.ariaLabel).toContain(text);
+    expect(indicator.className).toContain('collab-status--interrupted');
+  });
+
+  it('says a document whose file can\'t load can\'t open', () => {
+    expect(buildCollaborationIndicator({ ...snapshot, connectionStatus: 'error', saveRefusal: null, denial: 'load-refused' }).text)
+      .toBe('Can\'t open · its file can\'t be loaded');
+  });
+
+  it('says nothing of a refusal once a save succeeds', () => {
+    const indicator = buildCollaborationIndicator({ ...snapshot, saveRefusal: null });
+
+    expect(indicator.text).toBeUndefined();
+    expect(indicator.ariaLabel).toContain('Saved to server');
   });
 });

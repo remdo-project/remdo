@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useUserDataRuntime } from '#client/app/user-data/user-data';
 import { IconMarkdown } from '@tabler/icons-react';
 import { ToggleButton } from 'react-aria-components';
 import { ActionTooltip } from '#client/ui/ActionTooltip';
@@ -39,6 +40,7 @@ function WorkspaceDocument({ workspace, zoomed, onClose }: { workspace: Workspac
   const [sourceHost, setSourceHost] = useState<HTMLDivElement | null>(null);
   const [sourceOpen, setSourceOpen] = useState(false);
   const { requestZoomNoteId } = useEditorViewActions();
+  const { userId } = useUserDataRuntime();
   const zoomPath = useZoomPath();
   const openDocument = useOpenDocument();
   const { documentDialog, openDelete, openRename, openShare } = useDocumentDialogs(headingRef, onClose);
@@ -107,6 +109,7 @@ function WorkspaceDocument({ workspace, zoomed, onClose }: { workspace: Workspac
             key={id}
             docId={id}
             room={workspaceRoom(id)}
+            accountId={userId}
             onSelectHome={onClose}
             statusPortalRoot={statusHost}
             editingToolbarPortalRoot={editingToolbarHost}

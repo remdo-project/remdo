@@ -26,7 +26,7 @@ async function renderUpload(contents: string, onError: (error: Error) => void) {
   return render(
     <TestMantineProvider>
       <EditorViewProvider docId={docId} onZoomNoteIdChange={() => {}}>
-        <Editor docId={docId} onSelectHome={() => {}} statusPortalRoot={null} onPendingDocumentImportError={onError} />
+        <Editor docId={docId} accountId={undefined} onSelectHome={() => {}} statusPortalRoot={null} onPendingDocumentImportError={onError} />
       </EditorViewProvider>
     </TestMantineProvider>,
   );

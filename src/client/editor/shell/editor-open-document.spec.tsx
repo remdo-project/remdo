@@ -58,7 +58,7 @@ function EditorWithConsumer({ metadataNote, onOpenDocument }: {
     <TestMantineProvider>
       <EditorViewProvider docId={hydration.docId} onZoomNoteIdChange={() => {}}>
         <ImmediateSearchConsumer onOpenDocument={onOpenDocument} />
-        <Editor docId={hydration.docId} metadataNote={metadataNote} statusPortalRoot={null} onSelectHome={() => {}} />
+        <Editor docId={hydration.docId} accountId={undefined} metadataNote={metadataNote} statusPortalRoot={null} onSelectHome={() => {}} />
       </EditorViewProvider>
     </TestMantineProvider>
   );

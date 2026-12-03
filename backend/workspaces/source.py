@@ -140,7 +140,7 @@ class Tree:
     def load_blobs(self, hashes):
         missing = set(hashes) - self.contents.keys()
         if missing:
-            self.contents.update(store.contents(missing))
+            self.contents.update(store.contents(self.workspace, missing))
         # A live document's save drops the content it replaces, so a version listed before
         # it can be gone by the time its content is read.
         if missing - self.contents.keys():
