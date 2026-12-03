@@ -14,6 +14,7 @@ from .models import Workspace
 NOTE_TOOLS = {
     "read_note",
     "insert_note",
+    "move_note",
     "delete_note",
     "set_note_text",
     "set_note_content",
@@ -94,6 +95,22 @@ class WorkspaceMcpTests(McpClient, TransactionTestCase):
         content = (await sync_to_async(self.read)(workspace["ref"], "README.md")).content
         self.assertEqual(content.decode(), f"- a, linked\n    - id:: {result['id']}\n- b\n")
         self.assertEqual(result["ref"], f"{workspace['ref']}_{result['id']}")
+
+    async def test_an_agent_inserts_moves_and_deletes_notes(self):
+        await sync_to_async(self.allow_workspaces)()
+        inserted = await self.call_json(
+            "insert_note", {"kind": "workspace", "text": "Plan", "content": "- a\n"}
+        )
+        [workspace] = inserted["results"]
+        readme = f"{workspace['ref']}/README.md"
+
+        notes = await self.call_json("insert_note", {"parent": readme, "text": "- b\n- c\n"})
+        [b, c] = notes["results"][0]["refs"]
+        await self.call_json("move_note", {"target": c, "parent": readme, "position": "first"})
+        await self.call_json("delete_note", {"target": b})
+
+        content = (await sync_to_async(self.read)(workspace["ref"], "README.md")).content
+        self.assertEqual(content.decode(), "- c\n- a\n")
 
     async def test_a_tool_runs_only_its_own_operation(self):
         await sync_to_async(self.allow_workspaces)()

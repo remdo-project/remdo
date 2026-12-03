@@ -40,8 +40,11 @@ class OperationCaseTests(TestCase):
         workspace, refs, version = self.seeded(case["before"])
         operations = []
         for operation in case["operations"]:
-            [ref] = refs[operation["target"]]
-            operations.append({**operation, "target": ref})
+            named = {}
+            for field in ("target", "parent", "sibling"):
+                if field in operation:
+                    [named[field]] = refs[operation[field]]
+            operations.append({**operation, **named})
         expected = {f"{workspace.pk}/README.md": version}
 
         if "refused" in case:

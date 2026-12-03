@@ -39,7 +39,7 @@ class AccountRoot:
         return with_children(node, workspaces.workspace_notes(self.user), depth)
 
     def insert(self, operation):
-        new = self.call.new_kind(self, operation["kind"])
+        new = self.call.new_kind(self, operation.get("kind"))
         name = new.name_for(self.call, operation["text"])
         ref, files = workspaces.create_workspace(self.call, name, self.call.content(operation))
         self.call.created.append((ref, files))
@@ -80,7 +80,7 @@ def call(user, operations, expected=None, dry_run=False):
     """Apply `operations` all or none, within one source."""
     scopes = set()
     for index, operation in enumerate(operations):
-        refs = [operation[field] for field in ("target", "parent") if field in operation]
+        refs = [operation[field] for field in ("target", "parent", "sibling") if field in operation]
         try:
             sources = {parse_ref(ref)[0] for ref in refs or [ACCOUNT_ROOT]}
         except ValueError as error:

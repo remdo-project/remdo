@@ -193,6 +193,15 @@ EXPECTED = {
     "is refused when the document changed since; read it again. Replacements need none.",
     "additionalProperties": {"type": ["string", "null"]},
 }
+POSITION = {
+    "position": {
+        "type": "string",
+        "enum": ["first", "last", "before", "after"],
+        "description": "Where among the parent's children. Defaults to last; before and after "
+        "need sibling.",
+    },
+    "sibling": {**REF, "description": "The child of parent to go before or after."},
+}
 DRY_RUN = {"type": "boolean", "description": "Describe the change, with diffs, without making it."}
 REPLACEMENTS = {
     "type": "array",
@@ -269,25 +278,36 @@ NOTE_TOOLS = [
         "insert_note",
         "Insert note",
         "Create a workspace under the account root (`me`, the default parent), optionally with "
-        "its document's Markdown content. Each call creates a new workspace, including retries.",
+        "its document's Markdown content; or insert outline notes and bodies, written as a "
+        "Markdown fragment, under a workspace document or one of its outline notes. Each call "
+        "creates new notes, including retries. Returns the new notes' references.",
         {
             "parent": {
                 **REF,
-                "description": "Where to create the note. Defaults to `me`.",
+                "description": "Where to create the notes. Defaults to `me`.",
             },
-            "kind": {"type": "string", "enum": ["workspace"]},
-            "text": {"type": "string", "description": "The workspace's name."},
+            "kind": {
+                "type": "string",
+                "enum": ["workspace"],
+                "description": "Needed for a workspace; notes in a document take theirs from text.",
+            },
+            "text": {
+                "type": "string",
+                "description": "A workspace's name, or the notes' Markdown, without IDs.",
+            },
             "content": {"type": "string", "description": "The workspace document's content."},
             "contentEncoding": CONTENT_ENCODING,
+            **POSITION,
             "dryRun": DRY_RUN,
         },
-        ["kind", "text"],
+        ["text"],
         destructive=False,
     ),
     declare_note_tool(
         "delete_note",
         "Delete note",
-        "Delete a workspace with its document and history, which needs withChildren.",
+        "Delete a workspace with its document and history, or an outline note or body of a "
+        "workspace document. A note with children needs withChildren.",
         {
             "target": {**REF, "description": "The note to delete."},
             "withChildren": {
@@ -297,6 +317,19 @@ NOTE_TOOLS = [
             "dryRun": DRY_RUN,
         },
         ["target"],
+    ),
+    declare_note_tool(
+        "move_note",
+        "Move note",
+        "Move an outline note, with its children and ID, or a body, under its document or "
+        "another of the document's outline notes.",
+        {
+            "target": {**REF, "description": "The note to move."},
+            "parent": {**REF, "description": "The note to move it under."},
+            **POSITION,
+            "dryRun": DRY_RUN,
+        },
+        ["target", "parent"],
     ),
     declare_note_tool(
         "set_note_text",

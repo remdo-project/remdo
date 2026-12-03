@@ -1,0 +1,109 @@
+# Each case: a workspace document's text before, operations whose targets, parents and siblings name
+# notes by their text (or README.md for the document), then the text after or the refusal's code.
+
+- name: notes go last under the document by default
+  before: |
+    - a
+  operations:
+    - {op: insert, parent: README.md, text: "- b\n- c\n"}
+  after: |
+    - a
+    - b
+    - c
+
+- name: notes go first
+  before: |
+    - a
+  operations:
+    - {op: insert, parent: README.md, position: first, text: "- b\n"}
+  after: |
+    - b
+    - a
+
+- name: a nested fragment goes after a sibling under an outline note
+  before: |
+    - plan
+        - x
+        - z
+  operations:
+    - {op: insert, parent: "- plan", position: after, sibling: "- x", text: "- y\n    - y1\n"}
+  after: |
+    - plan
+        - x
+        - y
+            - y1
+        - z
+
+- name: a note goes before a sibling, other notes keeping their spelling
+  before: |
+    * a
+    * b
+  operations:
+    - {op: insert, parent: README.md, position: before, sibling: "* b", text: "- x\n"}
+  after: |
+    * a
+    - x
+    * b
+
+- name: a body keeps its lines
+  before: |
+    - a
+  operations:
+    - {op: insert, parent: "- a", text: "| x | y |\n|---|---|\n| 1 | 2 |\n"}
+  after: |
+    - a
+        > | x | y |
+        > |---|---|
+        > | 1 | 2 |
+
+- name: a fragment carrying an ID
+  before: |
+    - a
+  operations:
+    - {op: insert, parent: README.md, text: "- b\n    - id:: k3x9\n"}
+  refused: INVALID_ARGUMENT
+
+- name: a fragment holding no note
+  before: |
+    - a
+  operations:
+    - {op: insert, parent: README.md, text: ""}
+  refused: INVALID_ARGUMENT
+
+- name: a heading under a list item
+  before: |
+    - a
+  operations:
+    - {op: insert, parent: "- a", text: "# H\n"}
+  refused: INVALID_ARGUMENT
+
+- name: a list item after a heading at the heading's level
+  before: |
+    # H
+  operations:
+    - {op: insert, parent: README.md, text: "- a\n"}
+  refused: INVALID_ARGUMENT
+
+- name: a sibling under another parent
+  before: |
+    - a
+        - a1
+    - b
+  operations:
+    - {op: insert, parent: README.md, position: after, sibling: "- a1", text: "- x\n"}
+  refused: INVALID_ARGUMENT
+
+- name: before without a sibling
+  before: |
+    - a
+  operations:
+    - {op: insert, parent: README.md, position: before, text: "- x\n"}
+  refused: INVALID_ARGUMENT
+
+- name: a body offers no insert
+  before: |
+    - a
+        > text
+  operations:
+    - {op: insert, parent: text, text: "- x\n"}
+  refused: INVALID_ARGUMENT

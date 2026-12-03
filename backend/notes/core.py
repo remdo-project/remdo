@@ -6,7 +6,7 @@ from django.db import DatabaseError, transaction
 
 ACCOUNT_ROOT = "me"
 OPERATIONS = {
-    "insert": ("insert", ("kind", "text")),
+    "insert": ("insert", ("text",)),
     "move": ("move", ("target", "parent")),
     "delete": ("delete", ("target",)),
     "setText": ("set_text", ("target",)),
