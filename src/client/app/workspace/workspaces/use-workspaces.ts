@@ -75,6 +75,7 @@ async function share(client: QueryClient, workspaceId: string, email: string): P
     params: { path: { workspace_id: workspaceId } }, body: { email },
   });
   if (result.response.status === 404) throw new Error('This workspace is no longer available.');
+  if (result.response.status === 429) throw new Error('Too many attempts. Try again later.');
   if (result.response.status === 400) {
     throw new Error(result.error?.email?.[0] ?? 'That email was rejected. Check the address and try again.');
   }

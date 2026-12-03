@@ -167,6 +167,9 @@ reports success or rejection against the submitted address. Success confirms
 that the address has access, including repeated additions, once the server
 accepts it, and updates the open member list.
 Pending submission locks the email and action; failure retains the draft.
+Because a rejection reveals whether an address has an account, each user's
+additions are rate limited, whether or not they succeed; a limited addition
+reports that the user should try again later.
 
 The email field shows a green border and a checkmark as a well-formed address is
 typed, requiring a dotted domain except for `localhost`. Format errors appear on

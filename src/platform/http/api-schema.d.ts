@@ -771,6 +771,13 @@ export interface operations {
                     "application/json": components["schemas"]["ShareDocumentError"];
                 };
             };
+            /** @description Too many additions; retry after Retry-After. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
 }

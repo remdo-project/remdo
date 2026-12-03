@@ -97,6 +97,17 @@ checked against the viewer's own access, as in Notion and Confluence, cannot.
   through the record rather than the viewer's own access, and
   [public audiences](specs/access/access-control.md#future).
 
+### Sharing invitations
+
+Research inviting an address that has no account on this server: sharing
+records a pending invitation, the response no longer reveals whether the
+address has an account, and an account that later signs in with that verified
+address claims it. Google Docs visitor sharing, Notion guest invites, and
+Outline invitations work this way. Hiding the account's existence there gains
+privacy only if [email sign-in](specs/access/access-control.md#authenticated-app-access)
+stops revealing it too. Until then, [workspace sharing](specs/access/access-control.md#workspace-sharing)
+rejects such addresses and rate limits additions.
+
 ### Text format migration
 
 Goal: every user's notes are documents in the [RemDo text format](format.md), kept in

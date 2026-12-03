@@ -184,6 +184,14 @@ describe('workspace share dialog', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('bob@example.test: This workspace is no longer available.');
   });
 
+  it('reports too many attempts', async () => {
+    await renderDialog(async () => new Response(null, { status: 429 }));
+
+    invite('bob@example.test');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('bob@example.test: Too many attempts. Try again later.');
+  });
+
   it.each([
     ['missing@example.test', 'No account with this email exists on this server.'],
     ['alice@example.test', 'You already own this workspace.'],
