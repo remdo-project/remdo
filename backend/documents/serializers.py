@@ -19,6 +19,7 @@ class DocumentAccessSerializer(serializers.ModelSerializer):
 
 class ShareDocumentSerializer(serializers.Serializer):
     email = serializers.EmailField()
+    owned_message = "You already own this document."
 
     def validate_email(self, value):
         try:
@@ -26,7 +27,7 @@ class ShareDocumentSerializer(serializers.Serializer):
         except get_user_model().DoesNotExist:
             raise serializers.ValidationError("No account with this email exists on this server.")
         if user.pk == self.context["request"].user.pk:
-            raise serializers.ValidationError("You already own this document.")
+            raise serializers.ValidationError(self.owned_message)
         return user
 
 

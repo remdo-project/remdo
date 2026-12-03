@@ -423,8 +423,12 @@ class Workspace(Container):
     @property
     def operations(self):
         if self.call.single_file:
-            return ("read", "delete", "setText")
-        return ("read", "insert", "delete", "setText")
+            operations = ("read", "delete", "setText")
+        else:
+            operations = ("read", "insert", "delete", "setText")
+        if self.call.user.pk != self.call.workspace.owner_id:
+            return tuple(op for op in operations if op != "delete")
+        return operations
 
     @classmethod
     def name_for(cls, call, text):
@@ -924,14 +928,14 @@ NOTE_KINDS = [*Note.registry, *TextNote.kinds]
 
 
 def workspace_notes(user):
-    """The user's workspaces as notes by name, for the account root to list."""
-    workspaces = models.Workspace.objects.filter(owner=user).order_by("name", "id")
+    """The workspaces the user owns or is a member of, as notes by name, for the account root."""
+    workspaces = models.Workspace.objects.accessible_to(user).order_by("name", "id")
     return [WorkspaceCall(user, workspace).note_at("") for workspace in workspaces]
 
 
 def open_call(user, workspace_id, expected=None):
-    """A call on one of the user's workspaces; other users' are refused as missing."""
-    workspace = models.Workspace.objects.filter(owner=user, pk=workspace_id).first()
+    """A call on a workspace the user owns or is a member of; others are refused as missing."""
+    workspace = models.Workspace.objects.accessible_to(user).filter(pk=workspace_id).first()
     if workspace is None:
         raise Refusal("NOT_FOUND", MISSING_WORKSPACE)
     return WorkspaceCall(user, workspace, expected)
@@ -965,6 +969,7 @@ class WorkspaceCall(Call):
         self.tree = Tree(workspace)
         self.name = workspace.name
         self.deleted = False
+        self.deleted_audience = set()
         self._holders = {}
         self._holders_of = None
         self.outlines = {}
@@ -1089,6 +1094,8 @@ class WorkspaceCall(Call):
                 models.Workspace.objects.select_for_update().filter(pk=self.workspace.pk).first()
             )
             if locked is not None:
+                # Taken first: deleting the workspace deletes its members.
+                self.deleted_audience = locked.audience()
                 locked.delete()
             return [{"ref": self.ref(""), "change": "deleted"}], None
         described = []
@@ -1133,6 +1140,9 @@ class WorkspaceCall(Call):
             for path, (before, content) in changes.items()
         ]
         return described, revision
+
+    def audience(self):
+        return self.deleted_audience if self.deleted else self.workspace.audience()
 
     def ref(self, path):
         return f"{self.workspace.pk}/{path}" if path else self.workspace.pk

@@ -124,7 +124,7 @@ deploys to production:
 
 Steps, in order:
 
-1. **Sharing.** [Workspace members](specs/access/access-control.md#future), shared on Home as editor documents are.
+1. **Sharing.** [Workspace members](specs/access/access-control.md#sources), shared on Home as editor documents are.
 2. **Migration.** A data migration runs the exporter on every editor document
    and makes a workspace with the same ID, the exported text as `README.md`,
    one import revision, and the document's owner and grants as members. It

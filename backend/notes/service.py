@@ -58,6 +58,9 @@ class AccountCall(Call):
     def note(self, ref, field="target"):
         return self.root
 
+    def audience(self):
+        return {self.user.pk}
+
     def commit(self, operations, dry_run):
         described, revision = [], None
         for ref, files in self.created:
@@ -100,7 +103,6 @@ def call(user, operations, expected=None, dry_run=False):
     except DatabaseError as error:
         raise NothingWritten from error
     result = target.run(operations, dry_run)
-    # Workspaces have only their owner, whose sessions reread their notes on this notice.
     if result["changes"] and not dry_run:
-        notify_document_list_changed([user.pk])
+        notify_document_list_changed(target.audience())
     return result

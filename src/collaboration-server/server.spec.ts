@@ -39,6 +39,7 @@ let persisted: Uint8Array;
 let holdStore: Promise<void> | undefined;
 let releaseStore: (() => void) | undefined;
 let workspaceSaves: Array<string | null>;
+let workspaceAuthors: Array<string | null>;
 let workspaceReplies: Array<{ status: number; body: unknown } | 'dropped'>;
 let workspaceLoads: Array<{ status: number; body: unknown }>;
 let workspaceLoadCount: number;
@@ -100,7 +101,8 @@ const backend = createServer((request, response) => {
 
 async function answerWorkspace(request: IncomingMessage, response: ServerResponse) {
   if (request.url!.endsWith('/authorize')) {
-    response.writeHead(200).end('{}');
+    const userId = /user=(\w+)/u.exec(request.headers.cookie ?? '')?.[1];
+    response.writeHead(200).end(JSON.stringify(userId ? { userId } : {}));
     return;
   }
   if (request.method === 'GET') {
@@ -112,8 +114,9 @@ async function answerWorkspace(request: IncomingMessage, response: ServerRespons
   }
   const chunks: Buffer[] = [];
   for await (const chunk of request) chunks.push(Buffer.from(chunk));
-  const { version } = JSON.parse(Buffer.concat(chunks).toString()) as { version: string | null };
+  const { version, author } = JSON.parse(Buffer.concat(chunks).toString()) as { version: string | null; author: string | null };
   workspaceSaves.push(version);
+  workspaceAuthors.push(author);
   const reply = workspaceReplies.shift() ?? { status: 200, body: { version } };
   if (reply === 'dropped') request.socket.destroy();
   else response.writeHead(reply.status).end(JSON.stringify(reply.body));
@@ -139,6 +142,7 @@ beforeEach(async () => {
   holdStore = undefined;
   releaseStore = undefined;
   workspaceSaves = [];
+  workspaceAuthors = [];
   workspaceReplies = [];
   workspaceLoads = [];
   workspaceLoadCount = 0;
@@ -705,6 +709,19 @@ it('tries a refused workspace save again only after another edit', async () => {
   workspaceReplies = [];
   provider.document.getText('text').insert(0, 'more ');
   expect(await persist(provider)).toBe('persisted');
+});
+
+it('names the user whose edit a workspace room saves as its author', async () => {
+  const ann = connect('workspace:ws', { cookie: 'user=ann', origin: 'http://remdo.test' });
+  const bob = connect('workspace:ws', { cookie: 'user=bob', origin: 'http://remdo.test' });
+  await expect.poll(() => ann.synced && bob.synced).toBe(true);
+
+  ann.document.getText('text').insert(0, 'ann ');
+  expect(await persist(ann)).toBe('persisted');
+  bob.document.getText('text').insert(0, 'bob ');
+  expect(await persist(bob)).toBe('persisted');
+
+  expect(workspaceAuthors).toEqual(['ann', 'bob']);
 });
 
 function workspaceClient() {

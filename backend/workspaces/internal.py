@@ -4,6 +4,7 @@ import base64
 import json
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404
@@ -20,13 +21,13 @@ SAVE_MESSAGE = "Edit in the editor"
 
 @require_GET
 def authorize(request, workspace_id):
-    """Only the owner's browser sessions open the room; integrations use note operations."""
+    """Owners' and members' browser sessions open the room; integrations use note operations."""
     workspace = get_object_or_404(Workspace, pk=workspace_id)
     user = request.user
     if (
         request.headers.get("Origin") not in settings.CSRF_TRUSTED_ORIGINS
         or not user.is_authenticated
-        or user.pk != workspace.owner_id
+        or user.pk not in workspace.audience()
         or not can_use_workspaces(user)
     ):
         return HttpResponse(status=403)
@@ -109,12 +110,13 @@ def _save(request, workspace):
         return _refuse("MALFORMED")
     if len(canonical.encode()) > FILE_MAX_BYTES:
         return _refuse("TOO_LARGE")
-    return _write(workspace, base, state, data["tree"], canonical, loading=data.get("load") is True)
+    loading = data.get("load") is True
+    return _write(workspace, base, state, data["tree"], canonical, loading, data.get("author"))
 
 
 @transaction.atomic
-def _write(workspace, base, state, tree, canonical, loading):
-    """Save the room's `tree`, whose text is `canonical`."""
+def _write(workspace, base, state, tree, canonical, loading, author):
+    """Save the room's `tree`, whose text is `canonical`, as an edit by the user ID `author`."""
     document = text_format.read(canonical)
     reading = text_format.to_json(document)
     locked = Workspace.objects.select_for_update().get(pk=workspace.pk)
@@ -133,10 +135,16 @@ def _write(workspace, base, state, tree, canonical, loading):
         if len(content) > FILE_MAX_BYTES:
             # Kept spellings can be longer than the canonical text, which fits.
             content = canonical.encode()
+        audience = locked.audience()
+        author_id = {str(user_id): user_id for user_id in audience}.get(author, locked.owner_id)
         store.commit(
-            locked, locked.owner, SAVE_MESSAGE, {README: (version, content)}, continuing=True
+            locked,
+            get_user_model().objects.get(pk=author_id),
+            SAVE_MESSAGE,
+            {README: (version, content)},
+            continuing=True,
         )
-        notify_document_list_changed([locked.owner_id])
+        notify_document_list_changed(audience)
         _readings.pop((locked.pk, version), None)
         version = store.blob_hash(content)
         _remember(locked, version, reading)

@@ -77,6 +77,10 @@ class Call:
         """Save what the operations changed; return its description and any revision."""
         raise NotImplementedError
 
+    def audience(self):
+        """The IDs of the users whose sessions reread their notes after the call changes them."""
+        raise NotImplementedError
+
     def run(self, operations, dry_run):
         committing = False
         try:
