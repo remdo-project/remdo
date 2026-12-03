@@ -69,3 +69,14 @@ unchanged. An operation addresses its document by `docId` whether or not the
 document is listed; the document's server decides its outcome. An unlisted
 target whose server context the host does not know produces the
 unavailable-note error. A document name is at most 500 characters.
+
+## Future
+
+- `useNote(ref)` for UI that reads notes outside the open document, holding
+  reads in TanStack Query keyed by reference: the SDK reads every kind from
+  Django over REST and stays current through the change stream, outline notes
+  as of their last save.
+- The Python account root takes this hierarchy, replacing the SDK's
+  `user-data`, `document-source` and `collection` kinds; the SDK becomes a REST
+  client plus the editor session, and code names for user-data's servers stop
+  saying "source". Decide whether the account root lists workspaces per server.

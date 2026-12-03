@@ -122,26 +122,19 @@ deploys to production:
   Mechanical changes, scripted with the command in the pull request, stay apart
   from logic changes.
 
-Steps, in order, one pull request in review at a time:
+Steps, in order:
 
-1. **Blocks and bodies.** A note's name stays in its text, escaped when it
-   shouldn't read as one.
-2. **Editor actions as note operations.** The open document's semantic
-   operations move into [note operations](specs/outliner/note-operations.md), with cases written once as
-   text before, operations, and text after or the refusal.
-3. **Note layer.** `resolve(uri)` for `note:`, [`/n/` URLs](specs/outliner/note-ids.md#ids-in-workspaces) for workspaces
-   and notes, and [search](specs/outliner/search.md#future) across the account's workspaces.
-4. **Sharing.** [Workspace members](specs/access/access-control.md#future), shared on Home as editor documents are.
-5. **Live safety.**
-   [Note operations on open rooms](architecture.md#workspace-document-state).
-6. **Migration.** A data migration runs the exporter on every editor document
+1. **Editor actions as note operations.** A workspace document's outline notes
+   take Insert, Move and Delete, as the [note operations](specs/outliner/note-operations.md#kinds) list them.
+2. **Sharing.** [Workspace members](specs/access/access-control.md#future), shared on Home as editor documents are.
+3. **Migration.** A data migration runs the exporter on every editor document
    and makes a workspace with the same ID, the exported text as `README.md`,
    one import revision, and the document's owner and grants as members. It
    fails, changing nothing, if a document holds anything the exporter doesn't
    accept or its text doesn't read back. Folds, note-level zoom URLs and undo
    history don't carry over; titles keep their length, and blank ones get a
    name.
-7. **Cleanup.** Remove editor documents from everything but the migration:
+4. **Cleanup.** Remove editor documents from everything but the migration:
    their models' use, per-call headless editors, old routes, the experimental
    flag, sources and sharing rules, the fixture builder and `legacyFixture`,
    with browser fixtures loading as [test documents](specs/testing/test-documents.md). Give the
@@ -149,63 +142,41 @@ Steps, in order, one pull request in review at a time:
    open document to the editor session, update the published OpenAI plugin as
    the MCP change needs, and remove the [format](format.md)'s note on existing
    documents.
-8. **Cutover.** Back up production, stop it, deploy, and check before writes
-    reopen; until then a problem rolls back by restoring the backup and
-    reverting `main`.
-    - Edits not synced before cutover are lost.
-    - If the [Claude directory review](#claude-mcp-save-a-conversation-to-remdo)
-      is still pending, the submitted MCP tools keep their names and schemas,
-      acting on workspaces, until it ends.
-9. **Migration removal.** The next release deletes the migration, the
-    exporter, what it imports and editor documents' tables.
-10. **Tracking cleanup.** Fold into their owners or remove what this migration
-    made obsolete in this record, the [legacy backlog](legacy-backlog.md) and the format's
-    Follow-up, then delete this section.
+5. **Cutover.** Back up production, stop it, deploy, and check before writes
+   reopen; until then a problem rolls back by restoring the backup and
+   reverting `main`.
+   - Edits not synced before cutover are lost.
+   - If the [Claude directory review](#claude-mcp-save-a-conversation-to-remdo)
+     is still pending, the submitted MCP tools keep their names and schemas,
+     acting on workspaces, until it ends. When note tools replace them, add
+     `move_note`, since the [MCP server](specs/integrations/mcp.md) offers one
+     tool per note operation.
+6. **Migration removal.** The next release deletes the migration, the
+   exporter, what it imports and editor documents' tables.
+7. **Tracking cleanup.** Fold into their owners or remove what this migration
+   made obsolete in this record, the [legacy backlog](legacy-backlog.md) and the format's
+   Follow-up, then delete this section.
 
 Gaps:
 
 - **Shapes a workspace file can't hold.** Gestures can still put a heading
-  under a list item, or a note right after a heading at that heading's level,
-  which a workspace's hub then refuses to save.
+  under a list item, or a note right after a heading at that heading's level.
+  The file then saves the nearest shape it holds, a list item or the heading's
+  child, while the editor keeps showing what was typed and the source pane
+  turns read-only.
 - **Outline view markers.** The outline agents read (`src/headless/outline.ts`)
   shows each level with its list type's marker and `[x]` for every checked note,
   where a note's own marker and checkbox can differ; the SDK reads no note's
   own marker.
-- **Tests on editor documents.** Until editor documents go:
-  - `legacyFixture` loads a fixture as an editor document, reading a
-    `note:<workspaceId>_<id>` link as another editor document;
-  - `toMatchOutline` compares text, checked state, stated IDs, bodies and fold
-    state, but not markers or open boxes;
-  - a collaborating editor stores formatted text unlike a fresh one applying
-    the same tree.
-
-  The test-document reader doesn't yet read headings, which no editor test
-  states, or autolinks, which Python's reader keeps as verbatim source.
-- **Emptied workspace documents.** When a peer empties the document,
-  Lexical's Yjs binding adds an empty root paragraph to the room, which
-  reading the tree skips, so the room holds a node no file line gives.
-- **`@` links in workspace documents.** An `@` note link in a workspace's
-  document saves as an editor-document route rather than a `note:` link, until
-  the note layer.
-- **Link targets without a scheme.** A bare target such as `notes.md` opens as
-  `https://notes.md`, and a relative target resolves against the app's address
-  rather than its document's file, until the note layer.
 - **Workspace document view.** A workspace's document has no search box or
   keyboard reference yet.
+- **Slow saves of large documents.** A live save of a 10,000-note document
+  takes about 2 seconds of Python CPU in the hub's write path, mostly the text
+  edit and two reads, and Django's synchronous views run one at a time, so it
+  holds up other users' requests.
 - **Partial room saves.** Outside development and tests, the editor's
   configuration only reports a load error, so a workspace room whose state
   doesn't load whole reads, and saves to its file, as what loaded.
-- **Rendering source blocks.** A body's tables, code fences and quotes could
-  later render through Lexical's own nodes, one kind at a time, each reading
-  back as written. Rendered blocks were spiked only in Chromium on a small
-  page: clicking a table puts the caret at the end of its source,
-  dragging across a block fails, and switching shifts layout. Paste, `Enter`
-  inside a fence or table, IME, find in page, screen readers, Firefox, Safari
-  and mobile are unchecked.
-- **Stale versions refuse agents.** Set content, and Ensure ID on the document
-  itself, are refused whenever someone saved the document since the caller's
-  read; Set content waits to merge a change from an earlier version with
-  Track.
 - **Cache IDs through recovery.** [Workspace document state](architecture.md#workspace-document-state)
   gives a file changed by Set content, or outside RemDo, the cache IDs that
   matching its tree to the cache row's gives, as [Apply](architecture.md#outline-tree) matches. That keeps a
@@ -215,35 +186,15 @@ Gaps:
   cache IDs lost after 20 edits. [Track](architecture.md#outline-tree) keeps
   them except notes both moved and edited, or edited beside an inserted or
   deleted note, but Set content and loading a changed file don't use it yet.
-- **No Move tool.** The [MCP server](specs/integrations/mcp.md) offers one
-  tool per note operation, but Move has none: add `move_note` beside the other
-  note tools when they replace the submitted ones at cutover.
-- **Changes an open head undoes.** A live document's saves that return a file
-  to what the open head's parent holds leave the head with a change that
-  changes nothing, which the [store](specs/workspaces/store.md#commits) would
-  otherwise refuse. Dropping it can leave an empty revision, which the store
-  can't delete on its own.
-- **Moves under concurrent edits.** Under the V2 binding, an edit concurrent
-  with a move can vanish or land on the wrong note. Indent needs `@lexical/y`
-  and reorder its unmerged PR 9449, so don't build a fix on V2.
-- **Delete beats edit.** Yjs lets a delete win silently over a concurrent edit,
-  so it needs detection.
-- **Invalid trees under concurrency.** A few concurrent test runs left invalid
-  trees that normalization didn't repair.
 
 After cutover:
 
+- **Note layer.** `resolve(uri)` for `note:`, [`/n/` URLs](specs/outliner/note-ids.md#ids-in-workspaces) for workspaces
+  and notes, and [search](specs/outliner/search.md#future) across the account's workspaces. Until then an
+  `@` note link in a workspace's document saves as an editor-document route
+  rather than a `note:` link, and a link target without a scheme opens as
+  `https://` plus the target rather than resolving against its document's file.
 - Show same-word and delete-versus-edit conflicts to the user.
-- Agent change review: a note-level diff with per-hunk revert.
-- Backlinks, run on the server.
-- `useNote(ref)` for UI that reads notes outside the open document, holding
-  reads in TanStack Query keyed by reference. The SDK reads every kind from
-  Django over REST and stays current through the change stream, outline notes as
-  of their last save.
-- Give the Python account root the [user-data hierarchy](specs/outliner/user-data.md#hierarchy), replacing the SDK's
-  `user-data`, `document-source` and `collection` kinds; the SDK becomes a REST
-  client plus the editor session, and code names for user-data's servers stop
-  saying "source". Decide whether the account root lists workspaces per server.
 - **Early editor operations.** Revisit the editor's structural operations against
   [note operations](specs/outliner/note-operations.md) and adjust those that
   diverge.
@@ -251,7 +202,9 @@ After cutover:
   its update corruption bug is fixed, `@lexical/y` ships in a Lexical release,
   reorder preservation lands (unmerged PR 9449), Hocuspocus supports Yjs 14 or a
   tested alias covers packaging, Redis and auth, and RemDo's collaboration suite
-  and the randomized test pass.
+  and the randomized test pass. Under the V2 binding, an edit concurrent with a
+  move can vanish or land on the wrong note, and a few concurrent test runs left
+  invalid trees that normalization didn't repair; don't build fixes on V2.
 
 ### Post-Hocuspocus simplification proposals
 
