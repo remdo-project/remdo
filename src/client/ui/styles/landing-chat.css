@@ -90,6 +90,11 @@
 .landing-assistant-reply {
   max-width: 90%;
 }
+@media (forced-colors: active) {
+  .landing-chat-logo {
+    background: LinkText;
+  }
+}
 @media (max-width: 63.99em) {
   .landing-chat-introduction {
     flex-direction: column;
