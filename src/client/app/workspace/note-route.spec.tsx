@@ -96,6 +96,29 @@ it('keeps an open editor document when a later read of the list fails', async ()
   expect(screen.getByText('editor document')).toBe(shown);
 });
 
+it('opens an editor document when the workspace list doesn\'t load', async () => {
+  serveWorkspaces([]);
+  vi.stubGlobal('fetch', vi.fn(async (request: Request) => (new URL(request.url).pathname === '/api/current-user'
+    ? Response.json({ userId: 'alice', canUseWorkspaces: true })
+    : new Response(null, { status: 500 }))));
+  renderRoute('/n/other');
+
+  expect(await screen.findByText('editor document')).toBeInTheDocument();
+});
+
+it('keeps an open editor document when the list later lists its ID', async () => {
+  const { server } = serveWorkspaces([]);
+  renderRoute('/n/trip');
+  const shown = await screen.findByText('editor document');
+
+  server.workspaces = [{ id: 'trip', text: 'Trip', sharedBy: null, members: [] }];
+  await act(() => client.invalidateQueries({ queryKey: NOTES_QUERY_KEY }));
+  await act(() => new Promise((resolve) => { setTimeout(resolve, 0); }));
+
+  expect(screen.getByText('editor document')).toBe(shown);
+  expect(screen.queryByText(/^workspace trip/u)).toBeNull();
+});
+
 it('opens an editor document offline, before the workspace list loads', async () => {
   serveWorkspaces([]);
   vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
