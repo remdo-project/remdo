@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createUserDataRootNote } from '#note-sdk';
@@ -6,7 +6,7 @@ import type { DocumentNote, DocumentSourceNote } from '#note-sdk';
 import { useWorkspaces } from '../workspaces/use-workspaces';
 import { HomeView } from './HomeView';
 import type { HomeViewProps } from './HomeView';
-import { TestMantineProvider, serveWorkspaces, setCoarsePointer } from '#tests';
+import { TestAccountProvider, TestMantineProvider, serveWorkspaces, setCoarsePointer } from '#tests';
 import type { TestWorkspace } from '#tests';
 
 const documentNote = (
@@ -84,11 +84,11 @@ function HomeWithWorkspaces(props: HomeViewProps) {
 async function renderHomeWithWorkspaces(workspaces: TestWorkspace[]) {
   serveWorkspaces(workspaces);
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <TestAccountProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <TestMantineProvider>
         <HomeWithWorkspaces {...baseProps()} />
       </TestMantineProvider>
-    </QueryClientProvider>,
+    </TestAccountProvider>,
   );
   await screen.findByRole('button', { name: workspaces.at(-1)!.text });
   await waitFor(() => expect(screen.getAllByRole('button', { name: /^Actions for/u }).length).toBeGreaterThan(0));

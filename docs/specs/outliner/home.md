@@ -94,7 +94,8 @@ The document list has at most one **active row**, shown tinted. The
 
 The **Shared with you** bell in the [signed-in app header](../../architecture.md#shared-presentation) opens a panel listing the
 current account's workspaces owned by others. Each entry names the
-workspace and opens its document. The panel reports an empty list only
+workspace and opens its document; choosing one that is no longer available
+reports that on Home. The panel reports an empty list only
 after loading, shows listing failures with Retry, and keeps available cached
 entries usable. It has no unread state or notification history.
 

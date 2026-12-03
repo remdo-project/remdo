@@ -1,13 +1,14 @@
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { Link, MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { createUserDataRuntime } from './stored-user-data';
 import { UserDataContext } from './user-data';
 import { useUserDataRead } from './use-user-data-read';
 import { NoteUnavailableError } from '#note-sdk';
 import Home from '#client/app/workspace/Home';
+import { openWorkspaceState } from '#client/app/workspace/workspaces/open-workspace';
 import { TestMantineProvider } from '#tests';
 
 vi.mock('#client/app/session/client', () => ({
@@ -187,4 +188,32 @@ it('propagates unexpected SDK read failures', () => {
   expect(() => renderHook(() => useUserDataRead(() => { throw failure; }), {
     wrapper: wrapperFor(runtime),
   })).toThrow(failure);
+});
+
+it('reports a workspace the bell chose that is no longer listed', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const runtime = createUserDataRuntime('alice', client);
+  vi.stubGlobal('fetch', vi.fn(async (request: Request) => {
+    const path = new URL(request.url).pathname;
+    if (path === '/api/current-user') return Response.json({ userId: 'alice', canUseWorkspaces: true });
+    if (path === '/api/notes/me') return Response.json({ ref: 'me', kind: 'account', text: 'alice@example.test', operations: ['read'], children: [] });
+    return Response.json([]);
+  }));
+  const Wrapper = wrapperFor(runtime);
+  const view = render(
+    <Wrapper>
+      <TestMantineProvider>
+        <MemoryRouter>
+          <Link state={openWorkspaceState('gone')} to="/">Open gone</Link>
+          <Home />
+        </MemoryRouter>
+      </TestMantineProvider>
+    </Wrapper>,
+  );
+  onTestFinished(() => { view.unmount(); runtime.dispose(); });
+
+  fireEvent.click(screen.getByRole('link', { name: 'Open gone' }));
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('This workspace is no longer available.');
+  expect(screen.getByRole('heading', { name: 'Home' })).toBeInTheDocument();
 });

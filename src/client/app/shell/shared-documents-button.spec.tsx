@@ -1,9 +1,9 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { NOTES_QUERY_KEY } from '#client/app/user-data/stored-user-data';
-import { serveWorkspaces, TestMantineProvider } from '#tests';
+import { serveWorkspaces, TestAccountProvider, TestMantineProvider } from '#tests';
 import type { TestWorkspace } from '#tests';
 import { SharedDocumentsButton } from './SharedDocumentsButton';
 
@@ -19,14 +19,14 @@ function Destination() {
 
 function renderButton() {
   return render(
-    <QueryClientProvider client={client}>
+    <TestAccountProvider client={client}>
       <TestMantineProvider>
         <MemoryRouter initialEntries={['/elsewhere']}>
           <SharedDocumentsButton host={host} />
           <Destination />
         </MemoryRouter>
       </TestMantineProvider>
-    </QueryClientProvider>,
+    </TestAccountProvider>,
   );
 }
 

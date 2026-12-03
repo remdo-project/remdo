@@ -210,6 +210,8 @@ export function createUserDataRuntime(userId: string, client = new QueryClient()
   return {
     userId,
     client,
+    /** Aborts when the account's session ends, so late writes stay out of the next account's cache. */
+    lifetime: lifetime.signal,
     bootstrapQuery,
     documentsQuery,
     userData,

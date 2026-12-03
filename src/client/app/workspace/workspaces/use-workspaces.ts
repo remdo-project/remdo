@@ -3,6 +3,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { getCachedCurrentUserBootstrap } from '#client/app/user-data/current-user-bootstrap';
 import { NOTES_QUERY_KEY } from '#client/app/user-data/stored-user-data';
+import { useUserDataRuntime } from '#client/app/user-data/user-data';
 import { api, requireData } from '#platform/http/api-client';
 import type { components } from '#platform/http/api-schema';
 import { callNotes, readNote } from './notes-api';
@@ -43,48 +44,62 @@ export function isWorkspaceEntry(entry: object): entry is WorkspaceEntry {
   return 'kind' in entry && entry.kind === 'workspace';
 }
 
+const ADD_FAILED = 'Could not add access. Try again.';
+
+interface Account {
+  client: QueryClient;
+  lifetime: AbortSignal;
+}
+
 const readAccount = (signal?: AbortSignal) => readNote('me', { depth: 1 }, signal);
 const readSharing = async (signal?: AbortSignal) => requireData(await api.GET('/api/workspaces', { signal }));
 
 // The list is read outside the query, which a notice's reread could cancel and resolve with
 // the old list, so a change resolves only once the list reflects it.
-async function confirm(client: QueryClient, queryKey: readonly unknown[], read: () => Promise<unknown>) {
+async function confirm(
+  { client, lifetime }: Account,
+  queryKey: readonly unknown[],
+  read: (signal: AbortSignal) => Promise<unknown>,
+) {
   await client.cancelQueries({ queryKey });
   const landed = () => client.getQueryState(queryKey)?.dataUpdatedAt;
   const before = landed();
   try {
-    const list = await read();
+    const list = await read(lifetime);
     // A query read landing meanwhile started after the change, so it is at least as new.
-    if (landed() === before) client.setQueryData(queryKey, list);
+    if (landed() === before && !lifetime.aborted) client.setQueryData(queryKey, list);
   } catch {
     // A failed reread must not turn the change's outcome into a failure.
-    void client.invalidateQueries({ queryKey });
+    if (!lifetime.aborted) void client.invalidateQueries({ queryKey });
   }
 }
 
-async function change(client: QueryClient, operation: NoteOperation, alsoSharing = false) {
+async function change(account: Account, operation: NoteOperation, alsoSharing = false) {
   try {
-    return await callNotes([operation]);
+    return await callNotes([operation], account.lifetime);
   } finally {
     await Promise.all([
-      confirm(client, ACCOUNT_QUERY, readAccount),
-      alsoSharing && confirm(client, SHARING_QUERY, readSharing),
+      confirm(account, ACCOUNT_QUERY, readAccount),
+      alsoSharing && confirm(account, SHARING_QUERY, readSharing),
     ]);
   }
 }
 
-async function share(client: QueryClient, workspaceId: string, email: string): Promise<WorkspaceMember> {
+async function share(account: Account, workspaceId: string, email: string): Promise<WorkspaceMember> {
   const result = await api.POST('/api/workspaces/{workspace_id}/access', {
-    params: { path: { workspace_id: workspaceId } }, body: { email },
+    params: { path: { workspace_id: workspaceId } }, body: { email }, signal: account.lifetime,
+  }).catch((error: unknown) => {
+    if (account.lifetime.aborted) throw error;
+    throw new Error(ADD_FAILED);
   });
   if (result.response.status === 404) throw new Error('This workspace is no longer available.');
   if (result.response.status === 429) throw new Error('Too many attempts. Try again later.');
   if (result.response.status === 400) {
     throw new Error(result.error?.email?.[0] ?? 'That email was rejected. Check the address and try again.');
   }
-  const member = requireData(result);
-  await confirm(client, SHARING_QUERY, readSharing);
-  return member;
+  if (!result.data) throw new Error(ADD_FAILED);
+  await confirm(account, SHARING_QUERY, readSharing);
+  return result.data;
 }
 
 /** Members of the user's workspaces, then owners of workspaces shared with them, each by name. */
@@ -117,7 +132,7 @@ function sharingStatus(sharing: WorkspaceSharing | undefined): WorkspaceSharingS
 }
 
 function workspaceEntry(
-  client: QueryClient,
+  account: Account,
   workspace: NoteRead,
   listed: readonly WorkspaceSharing[],
   sharing: WorkspaceSharing | undefined,
@@ -135,9 +150,9 @@ function workspaceEntry(
     getSharing: () => sharingStatus(sharing),
     getMembers: () => sharing?.members ?? [],
     getSharingSuggestions: () => sharing && owned ? suggestions ??= sharingSuggestions(listed, sharing) : [],
-    rename: async (name) => { await change(client, { op: 'setText', target: ref, text: name }); },
-    delete: async () => { await change(client, { op: 'delete', target: ref, withChildren: true }); },
-    shareWith: (email) => share(client, ref, email),
+    rename: async (name) => { await change(account, { op: 'setText', target: ref, text: name }); },
+    delete: async () => { await change(account, { op: 'delete', target: ref, withChildren: true }); },
+    shareWith: (email) => share(account, ref, email),
   };
 }
 
@@ -147,26 +162,37 @@ function workspaceEntry(
  */
 export function useWorkspaces() {
   const client = useQueryClient();
-  // Read each render: the bootstrap that reports access can land after Home mounts.
-  const enabled = getCachedCurrentUserBootstrap()?.canUseWorkspaces === true;
+  const runtime = useUserDataRuntime();
+  const { lifetime, userId } = runtime;
+  const bootstrap = useQuery(runtime.bootstrapQuery);
+  const cached = getCachedCurrentUserBootstrap();
+  const access = bootstrap.data ?? (cached?.userId === userId ? cached : undefined);
+  const enabled = access?.canUseWorkspaces === true;
   const query = useQuery({ queryKey: ACCOUNT_QUERY, enabled, queryFn: ({ signal }) => readAccount(signal) });
   const sharing = useQuery({ queryKey: SHARING_QUERY, enabled, queryFn: ({ signal }) => readSharing(signal) });
   const workspaces = useMemo(() => {
     const listed = sharing.data ?? [];
     const byId = new Map(listed.map((entry) => [entry.id, entry]));
-    return query.data?.children?.map((workspace) => workspaceEntry(client, workspace, listed, byId.get(workspace.ref))) ?? [];
-  }, [client, query.data, sharing.data]);
+    const account = { client, lifetime };
+    return query.data?.children?.map((workspace) => workspaceEntry(account, workspace, listed, byId.get(workspace.ref))) ?? [];
+  }, [client, lifetime, query.data, sharing.data]);
   const create = async (name: string) => {
     // The new workspace's sharing names its owner, who can share it.
-    const result = await change(client, { op: 'insert', parent: 'me', kind: 'workspace', text: name }, true);
+    const result = await change({ client, lifetime }, { op: 'insert', parent: 'me', kind: 'workspace', text: name }, true);
     return String(result.results[0]?.ref);
   };
   return {
     workspaces,
     enabled,
-    loading: enabled && (query.isPending || sharing.isPending),
-    error: query.error ?? sharing.error,
-    retry: () => { void query.refetch(); void sharing.refetch(); },
+    // Access is unknown until the bootstrap reports it, so an empty list isn't final before then.
+    loading: access ? enabled && (query.isPending || sharing.isPending) : bootstrap.isPending,
+    error: query.error ?? sharing.error ?? (access ? null : bootstrap.error),
+    retry: () => {
+      if (!access) void bootstrap.refetch();
+      if (!enabled) return;
+      void query.refetch();
+      void sharing.refetch();
+    },
     create,
   };
 }

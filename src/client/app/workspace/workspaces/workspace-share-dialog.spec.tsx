@@ -1,9 +1,9 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NOTES_QUERY_KEY } from '#client/app/user-data/stored-user-data';
 import type { WorkspaceMember } from './use-workspaces';
-import { serveWorkspaces, TestMantineProvider } from '#tests';
+import { serveWorkspaces, TestAccountProvider, TestMantineProvider } from '#tests';
 import type { TestWorkspace } from '#tests';
 import { WorkspaceShareDialog } from './WorkspaceShareDialog';
 
@@ -29,11 +29,11 @@ async function renderDialog(share: (workspaceId: string, email: string) => Promi
   const { server, added } = serveWorkspaces(listed, share);
   const onClose = vi.fn();
   render(
-    <QueryClientProvider client={client}>
+    <TestAccountProvider client={client}>
       <TestMantineProvider>
         <WorkspaceShareDialog onClose={onClose} workspaceId="w1" />
       </TestMantineProvider>
-    </QueryClientProvider>,
+    </TestAccountProvider>,
   );
   await screen.findByRole('dialog', { name: /Project Roadmap/u });
   return { server, added, onClose };
@@ -200,6 +200,14 @@ describe('workspace share dialog', () => {
     invite('bob@example.test');
 
     expect(await screen.findByRole('alert')).toHaveTextContent('bob@example.test: This workspace is no longer available.');
+  });
+
+  it('reports an unexpected failure in plain words', async () => {
+    await renderDialog(async () => new Response(null, { status: 500 }));
+
+    invite('bob@example.test');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('bob@example.test: Could not add access. Try again.');
   });
 
   it('reports too many attempts', async () => {

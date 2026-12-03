@@ -32,6 +32,7 @@ export function serveWorkspaces(
   vi.stubGlobal('fetch', vi.fn(async (request: Request) => {
     const { pathname } = new URL(request.url);
     if (pathname === '/api/config') return Response.json({ csrfCookieName: 'csrftoken' });
+    if (pathname === '/api/current-user') return Response.json({ userId: 'alice', canUseWorkspaces: true });
     if (pathname === '/api/notes/me') {
       return Response.json({
         ref: 'me', kind: 'account', text: 'alice@example.test', operations: ['read', 'insert'],
