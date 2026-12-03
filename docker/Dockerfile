@@ -35,10 +35,9 @@ RUN attempt=1 \
     attempt=$((attempt + 1)); \
   done
 
-RUN pnpm exec esbuild src/collaboration-server/main.ts --bundle --platform=node --target=node24 --format=esm \
-    --banner:js="const require = process.getBuiltinModule('module').createRequire(import.meta.url);" --outfile=collaboration.mjs
-RUN pnpm exec esbuild src/headless/editor-export-main.ts --bundle --platform=node --target=node24 --format=esm \
-    --banner:js="const require = process.getBuiltinModule('module').createRequire(import.meta.url);" --outfile=editor-export.mjs
+RUN pnpm exec esbuild collaboration=src/collaboration-server/main.ts editor-export=src/headless/editor-export-main.ts \
+    --bundle --platform=node --target=node24 --format=esm --outdir=. --out-extension:.js=.mjs \
+    --banner:js="const require = process.getBuiltinModule('module').createRequire(import.meta.url);"
 
 ARG BUILD_REVISION
 # Declared only: RUN reads them from its environment. Naming the token in RUN
