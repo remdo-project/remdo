@@ -60,22 +60,6 @@ class GitObject(models.Model):
         ]
 
 
-class WorkspaceFile(models.Model):
-    """A file of the head revision and its blob's object ID, indexed for reads."""
-
-    workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE, related_name="files")
-    path = models.CharField(max_length=PATH_MAX_LENGTH)
-    blob = models.CharField(max_length=40)
-
-    class Meta:
-        default_permissions = ()
-        constraints = [
-            models.UniqueConstraint(
-                fields=["workspace", "path"], name="one_file_per_workspace_path"
-            ),
-        ]
-
-
 class DocumentState(models.Model):
     """A workspace document's Yjs state, cached beside the file it was saved as."""
 

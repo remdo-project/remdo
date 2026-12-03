@@ -5,7 +5,7 @@ from django.db import migrations, models
 def drop_files_and_cached_documents(apps, schema_editor):
     """Workspaces keep their names and owners and start without files, since revisions don't
     carry over into Git objects."""
-    for model in ("WorkspaceFile", "DocumentState", "DocumentBase"):
+    for model in ("DocumentState", "DocumentBase"):
         apps.get_model("workspaces", model).objects.all().delete()
 
 
@@ -19,14 +19,8 @@ class Migration(migrations.Migration):
         migrations.DeleteModel(name="RevisionChange"),
         migrations.RemoveField(model_name="workspace", name="head"),
         migrations.DeleteModel(name="Revision"),
-        migrations.RemoveField(model_name="workspacefile", name="blob"),
+        migrations.DeleteModel(name="WorkspaceFile"),
         migrations.DeleteModel(name="Blob"),
-        migrations.AddField(
-            model_name="workspacefile",
-            name="blob",
-            field=models.CharField(max_length=40),
-            preserve_default=False,
-        ),
         migrations.AddField(
             model_name="workspace",
             name="head",

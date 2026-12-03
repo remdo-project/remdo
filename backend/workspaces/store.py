@@ -7,13 +7,12 @@ from dataclasses import dataclass
 from datetime import timedelta
 
 from django.db import transaction
-from django.db.models import OuterRef, Subquery
 from django.utils import timezone
 from dulwich.index import commit_tree
 from dulwich.object_store import MemoryObjectStore
 from dulwich.objects import Blob, Commit, ShaFile
 
-from .models import FILE_MAX_BYTES, PATH_MAX_LENGTH, GitObject, Workspace, WorkspaceFile
+from .models import FILE_MAX_BYTES, PATH_MAX_LENGTH, GitObject, Workspace
 
 # A workspace's one document, until multi-file workspaces return.
 README = "README.md"
@@ -132,25 +131,16 @@ def _blob(content):
 
 def version(workspace, path):
     """The blob ID a file reads as, without its content; None when it doesn't exist."""
-    return (
-        WorkspaceFile.objects.filter(workspace=workspace, path=normalize_path(path))
-        .values_list("blob", flat=True)
-        .first()
-    )
+    return _head_files(workspace).get(normalize_path(path))
 
 
+@transaction.atomic
 def read(workspace, path):
     path = normalize_path(path)
-    # One query, so a continuing commit can't drop the content between reading its ID and it.
-    content = GitObject.objects.filter(workspace=workspace, oid=OuterRef("blob")).values("data")
-    row = (
-        WorkspaceFile.objects.filter(workspace=workspace, path=path)
-        .values_list("blob", Subquery(content))
-        .first()
-    )
-    if row is None:
+    blob = _head_files(workspace).get(path)
+    if blob is None:
         return File(path, None, None)
-    return File(path, bytes(row[1]), row[0])
+    return File(path, contents(workspace, [blob])[blob], blob)
 
 
 def contents(workspace, hashes):
@@ -179,11 +169,8 @@ def under(path, folder):
     return not folder or path.startswith(f"{folder}/")
 
 
-def _files_under(workspace, folder):
-    files = WorkspaceFile.objects.filter(workspace=workspace)
-    if folder:
-        files = files.filter(path__startswith=f"{folder}/")
-    return dict(files.order_by("path").values_list("path", "blob"))
+def _files_under(files, folder):
+    return {path: blob for path, blob in sorted(files.items()) if under(path, folder)}
 
 
 def listing_version(files):
@@ -193,7 +180,7 @@ def listing_version(files):
 
 
 def list_paths(workspace, folder=""):
-    files = _files_under(workspace, normalize_folder(folder))
+    files = _files_under(_head_files(workspace), normalize_folder(folder))
     return Listing(files, listing_version(files))
 
 
@@ -222,8 +209,9 @@ def _apply(workspace, author, message, prepared, folders, continuing):
     # Serializes commits per workspace: a row lock on PostgreSQL, and SQLite's IMMEDIATE
     # transactions already allow one writer at a time.
     locked = Workspace.objects.select_for_update().get(pk=workspace.pk)
+    files = _blobs_at(locked, locked.head) if locked.head else {}
     for folder, expected in folders.items():
-        current = listing_version(_files_under(locked, folder))
+        current = listing_version(_files_under(files, folder))
         if current != expected:
             raise StaleFile(
                 f"The files under {folder!r} changed since they were listed.",
@@ -231,7 +219,6 @@ def _apply(workspace, author, message, prepared, folders, continuing):
                 current,
                 folder=True,
             )
-    files = dict(WorkspaceFile.objects.filter(workspace=locked).values_list("path", "blob"))
     staged = MemoryObjectStore()
     writes, deletes = {}, set()
     for path, (expected, blob) in prepared.items():
@@ -299,13 +286,6 @@ def _apply(workspace, author, message, prepared, folders, continuing):
         kept = {*files.values(), *written}
         GitObject.objects.filter(workspace=locked, provisional=True).exclude(oid__in=kept).delete()
 
-    WorkspaceFile.objects.filter(workspace=locked, path__in=deletes).delete()
-    WorkspaceFile.objects.bulk_create(
-        [WorkspaceFile(workspace=locked, path=path, blob=hash_) for path, hash_ in writes.items()],
-        update_conflicts=True,
-        unique_fields=["workspace", "path"],
-        update_fields=["blob"],
-    )
     locked.head = workspace.head = revision.id.decode()
     locked.head_open = workspace.head_open = continuing
     locked.save(update_fields=["head", "head_open"])
@@ -429,13 +409,40 @@ def _check_namespace(files, added):
         namespace.add(path)
 
 
+@transaction.atomic
 def files_at(workspace, revision):
     """Rebuild the files of the revision whose commit ID is `revision`."""
-    files = {}
+    _lock(workspace)
+    blobs = _blobs_at(workspace, revision)
+    stored = contents(workspace, blobs.values())
+    return {path: stored[blob] for path, blob in blobs.items()}
+
+
+@transaction.atomic
+def _head_files(workspace):
+    """The head's files mapped to their blob IDs."""
+    head = _lock(workspace)
+    return _blobs_at(workspace, head) if head else {}
+
+
+def _lock(workspace):
+    """Lock the workspace row and return its head, so a continuing commit can't drop the open
+    head's trees while the caller reads them."""
+    return (
+        Workspace.objects.select_for_update()
+        .filter(pk=workspace.pk)
+        .values_list("head", flat=True)
+        .first()
+    )
+
+
+def _blobs_at(workspace, revision):
+    """The files of the revision whose commit ID is `revision`, mapped to their blob IDs."""
+    blobs = {}
     level = {"": _object(workspace, revision).tree.decode()}
     while level:
         trees = _objects(workspace, level.values())
-        blobs, below = {}, {}
+        below = {}
         for prefix, oid in level.items():
             for entry in trees[oid].items():
                 path = f"{prefix}{entry.path.decode()}"
@@ -443,10 +450,8 @@ def files_at(workspace, revision):
                     below[f"{path}/"] = entry.sha.decode()
                 else:
                     blobs[path] = entry.sha.decode()
-        stored = contents(workspace, blobs.values())
-        files.update({path: stored[blob] for path, blob in blobs.items()})
         level = below
-    return files
+    return blobs
 
 
 @dataclass(frozen=True)
