@@ -34,7 +34,6 @@ export default function Home() {
   const openDocument = useCallback((docId: string) => {
     void navigate(createDocumentPath(docId));
   }, [navigate]);
-  const openWorkspace = (id: string) => { void navigate(createDocumentPath(id)); };
   const actions = useDocumentActions({ onSelectDocument: openDocument, userData });
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
 
@@ -69,7 +68,7 @@ export default function Home() {
         onCreateDocument={() => setCreateDialogOpen(true)}
         onCreateWorkspace={workspaces.enabled ? () => setCreateWorkspaceOpen(true) : undefined}
         onSelectDocument={openDocument}
-        onSelectWorkspace={(workspace) => openWorkspace(workspace.getId())}
+        onSelectWorkspace={(workspace) => openDocument(workspace.getId())}
         onUploadDocument={(file) => { void actions.uploadDocument(file); }}
       />
       {createDialogOpen && (
@@ -84,7 +83,7 @@ export default function Home() {
           existingNames={workspaces.workspaces.map((workspace) => workspace.getText())}
           kind="workspace"
           onClose={() => setCreateWorkspaceOpen(false)}
-          onCreate={async (name) => { openWorkspace(await workspaces.create(name)); }}
+          onCreate={async (name) => { openDocument(await workspaces.create(name)); }}
         />
       )}
     </Container>

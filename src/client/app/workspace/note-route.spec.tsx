@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router-dom';
 import { NOTES_QUERY_KEY } from '#client/app/user-data/stored-user-data';
@@ -81,6 +81,19 @@ it('opens an ID the account lists no workspace for as an editor document', async
   expect(await screen.findByText('editor document')).toBeInTheDocument();
 });
 
+it('keeps an open editor document when a later read of the list fails', async () => {
+  serveWorkspaces([{ id: 'trip', text: 'Trip', sharedBy: null, members: [] }]);
+  renderRoute('/n/other');
+  const shown = await screen.findByText('editor document');
+
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 500 })));
+  await act(() => client.invalidateQueries({ queryKey: NOTES_QUERY_KEY }));
+  await waitFor(() => expect(client.getQueryState([...NOTES_QUERY_KEY, 'me'])?.status).toBe('error'));
+  await act(() => new Promise((resolve) => { setTimeout(resolve, 0); }));
+
+  expect(screen.getByText('editor document')).toBe(shown);
+});
+
 it('opens an editor document offline, before the workspace list loads', async () => {
   serveWorkspaces([]);
   vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
@@ -106,7 +119,6 @@ it('returns Home without a notice when the view closes, even if its workspace le
   const close = await screen.findByRole('button', { name: 'Close' });
 
   server.workspaces = [];
-  // Delete refreshes the list before the view closes.
   await act(async () => {
     await client.refetchQueries({ queryKey: NOTES_QUERY_KEY });
     fireEvent.click(close);

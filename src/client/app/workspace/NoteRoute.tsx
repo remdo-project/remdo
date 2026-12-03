@@ -22,19 +22,27 @@ export default function NoteRoute() {
   const navigate = useNavigate();
   const [openedId, setOpenedId] = useState<string | null>(null);
   if (workspace && openedId !== docId) setOpenedId(docId);
-  // Delete refreshes the list before the view closes, which isn't the workspace leaving.
+  // Delete refreshes the list before the view closes, which isn't the workspace leaving. The flag
+  // is set first because the list's observers hear of the refresh only on a later task.
   const closingRef = useRef(false);
-  const gone = openedId === docId && !workspace && !workspaces.loading && !workspaces.error;
+  const gone = openedId === docId && !workspace && workspaces.listed;
 
   useEffect(() => {
     if (gone && !closingRef.current) void navigate('/', { replace: true, state: WORKSPACE_UNAVAILABLE_STATE });
   }, [gone, navigate]);
 
-  if (workspace) {
-    return (
-      <Container className="document-route-container" component="main" fluid>
-        {workspaces.error && <WorkspacesError onRetry={workspaces.retry} />}
+  if (!workspace) {
+    if (gone) return null;
+    // Offline, the list may never load; workspaces don't open offline yet.
+    if (workspaces.listed || sessionState.status === 'offline-remembered') return <DocumentRoute />;
+    if (!workspaces.error) return null;
+  }
+  return (
+    <Container className="document-route-container" component="main" fluid>
+      {workspaces.error && <WorkspacesError onRetry={workspaces.retry} />}
+      {workspace && (
         <WorkspaceDocumentView
+          key={docId}
           onClose={() => {
             closingRef.current = true;
             navigateHome();
@@ -44,17 +52,7 @@ export default function NoteRoute() {
           zoomNoteId={noteId}
           zoomRequestId={zoomRequestId}
         />
-      </Container>
-    );
-  }
-  // Offline, the list may never load; workspaces don't open offline yet.
-  if (gone || (sessionState.status !== 'offline-remembered' && workspaces.loading)) return null;
-  if (sessionState.status !== 'offline-remembered' && workspaces.error) {
-    return (
-      <Container className="document-route-container" component="main" fluid>
-        <WorkspacesError onRetry={workspaces.retry} />
-      </Container>
-    );
-  }
-  return <DocumentRoute />;
+      )}
+    </Container>
+  );
 }

@@ -18,13 +18,13 @@ import type { WorkspaceEntry } from './use-workspaces';
 /** A workspace's document in the editor, joined to the workspace's room, whose hub saves it to the file. */
 export function WorkspaceDocumentView({
   workspace,
-  zoomNoteId = null,
+  zoomNoteId,
   zoomRequestId,
   onZoomNoteIdChange,
   onClose,
 }: {
   workspace: WorkspaceEntry;
-  zoomNoteId?: string | null;
+  zoomNoteId: string | null;
   zoomRequestId?: number;
   onZoomNoteIdChange: (noteId: string | null, zoomRequestId: number) => void;
   onClose: () => void;

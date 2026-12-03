@@ -190,7 +190,7 @@ it('propagates unexpected SDK read failures', () => {
   })).toThrow(failure);
 });
 
-it('reports a workspace that left the list while open', async () => {
+it('reports on Home a workspace that is no longer available', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const runtime = createUserDataRuntime('alice', client);
   vi.stubGlobal('fetch', vi.fn(async (request: Request) => {
