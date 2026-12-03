@@ -4,13 +4,13 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { ComboBox, Input, ListBox, ListBoxItem, Popover } from 'react-aria-components';
 import { Icon } from '#client/ui/Icon';
 import { RemdoDialog } from '#client/ui/RemdoDialog';
-import { useWorkspaces } from '../workspaces/use-workspaces';
+import { useWorkspaces } from './use-workspaces';
 
 type ShareState =
   | { status: 'idle' | 'pending' }
   | { status: 'error' | 'success'; message: string };
 
-export function DocumentShareDialog({ workspaceId, onClose }: { workspaceId: string; onClose: () => void }) {
+export function WorkspaceShareDialog({ workspaceId, onClose }: { workspaceId: string; onClose: () => void }) {
   const { workspaces, loading } = useWorkspaces();
   const workspace = workspaces.find((listed) => listed.getId() === workspaceId);
   const sharing = workspace && {

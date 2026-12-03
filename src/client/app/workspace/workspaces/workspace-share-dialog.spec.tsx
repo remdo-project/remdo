@@ -2,10 +2,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NOTES_QUERY_KEY } from '#client/app/user-data/stored-user-data';
-import type { WorkspaceMember } from '../workspaces/use-workspaces';
+import type { WorkspaceMember } from './use-workspaces';
 import { serveWorkspaces, TestMantineProvider } from '#tests';
 import type { TestWorkspace } from '#tests';
-import { DocumentShareDialog } from './DocumentShareDialog';
+import { WorkspaceShareDialog } from './WorkspaceShareDialog';
 
 const BOB: WorkspaceMember = { workspaceId: 'w1', memberUserId: 'bob', email: 'bob@example.test', name: 'Bob' };
 let client: QueryClient;
@@ -31,7 +31,7 @@ async function renderDialog(share: (workspaceId: string, email: string) => Promi
   render(
     <QueryClientProvider client={client}>
       <TestMantineProvider>
-        <DocumentShareDialog onClose={onClose} workspaceId="w1" />
+        <WorkspaceShareDialog onClose={onClose} workspaceId="w1" />
       </TestMantineProvider>
     </QueryClientProvider>,
   );
