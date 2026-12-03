@@ -2,7 +2,7 @@
 // under Text format migration). It reads documents as the editor shows them today, so what it
 // imports stays until the migration goes. It accepts only the shapes it reads and throws on
 // anything else, failing the migration rather than losing a note.
-import { $isAutoLinkNode, $isLinkNode } from '@lexical/link';
+import { $isLinkNode } from '@lexical/link';
 import { $getNoteChecked, $hasNoteCheckbox, markerState, verbatimState } from '#client/editor/outline/note-state';
 import type { ListItemNode, ListNode } from '@lexical/list';
 import { $isListItemNode, $isListNode } from '@lexical/list';
@@ -144,7 +144,7 @@ class Reader {
   }
 
   checkText(node: LexicalNode) {
-    if ($isNoteLinkNode(node) || $isAutoLinkNode(node)) unsupported(node);
+    if ($isNoteLinkNode(node)) unsupported(node);
     if ($isLinkNode(node)) {
       for (const child of node.getChildren()) this.checkText(child);
     } else if (!$isDateNode(node) && !($isTextNode(node) && !(node.getFormat() & ~SUPPORTED_FORMATS) && !node.getStyle())) {
