@@ -147,7 +147,13 @@ function WorkspaceDocument({ workspace, zoomed, onClose, onDeleted }: {
             style={{ visibility: search.searchModeActive ? 'hidden' : undefined }}
           />
           <ActionTooltip label="Markdown source">
-            <ToggleButton aria-label="Markdown source" className="workspace-source-toggle" isSelected={sourceOpen} onChange={setSourceOpen}>
+            <ToggleButton
+              aria-label="Markdown source"
+              className="workspace-source-toggle"
+              isSelected={sourceOpen}
+              onChange={setSourceOpen}
+              style={{ visibility: search.searchModeActive ? 'hidden' : undefined }}
+            >
               <IconMarkdown aria-hidden="true" size={18} />
             </ToggleButton>
           </ActionTooltip>

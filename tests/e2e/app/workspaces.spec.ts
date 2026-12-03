@@ -102,8 +102,12 @@ test('a workspace document searches its notes, and Cmd/Ctrl+K searches Home', as
   const created = await call(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'Porto', content: '- Day one\n    - Ribeira\n- Day two\n' }]);
   const workspace = String(created.results[0]!.ref);
   const outline = await openWorkspace(page, 'Porto');
-  await expect(page.getByRole('button', { name: 'Keyboard reference' })).toBeVisible();
-  await page.getByRole('button', { name: 'Markdown source' }).click();
+  await page.getByRole('button', { name: 'Keyboard reference' }).click();
+  await expect(page.getByRole('dialog', { name: 'Keyboard reference' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(outline).toBeFocused();
+  const sourceToggle = page.getByRole('button', { name: 'Markdown source' });
+  await sourceToggle.click();
   const source = page.locator('.workspace-document-source');
   await expect(source).toBeVisible();
 
@@ -111,6 +115,7 @@ test('a workspace document searches its notes, and Cmd/Ctrl+K searches Home', as
   const search = page.getByRole('combobox', { name: 'Search document' });
   await expect(search).toBeFocused();
   await expect(source).toBeHidden();
+  await expect(sourceToggle).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(outline).toBeFocused();
   await expect(source).toBeVisible();
