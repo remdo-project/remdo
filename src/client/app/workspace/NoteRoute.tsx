@@ -28,10 +28,10 @@ export default function NoteRoute() {
     || sessionState.status === 'offline-remembered';
   if (knowable && choice?.docId !== docId) setChoice({ docId, workspace: workspace !== undefined });
   const isWorkspace = choice?.docId === docId ? choice.workspace : null;
+  useDocumentSearchShortcut(isWorkspace === true ? navigateHomeToSearch : null);
   // Delete refreshes the list before the view closes, which isn't the workspace leaving. The key
   // is kept first because the list's observers hear of the refresh only on a later task, and
   // stops matching once another navigation supersedes the close.
-  useDocumentSearchShortcut(isWorkspace === true ? navigateHomeToSearch : null);
   const deletedAtKeyRef = useRef<string | null>(null);
   const gone = isWorkspace === true && !workspace && workspaces.listed;
 

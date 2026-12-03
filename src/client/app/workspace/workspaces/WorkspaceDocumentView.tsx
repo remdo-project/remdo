@@ -86,6 +86,9 @@ function WorkspaceDocument({ workspace, zoomed, onClose, onDeleted }: {
   let activeMenuTarget = menuTarget;
   if (zoomed) activeMenuTarget = 'note';
   else if (search.searchModeActive) activeMenuTarget = 'header';
+  let paneLayout: string | undefined;
+  if (search.searchModeActive) paneLayout = 'document-editor-pane--hidden';
+  else if (sourceShown) paneLayout = 'workspace-document-split';
 
   const targetHeader = () => {
     if (!shellRef.current?.querySelector('[data-note-menu]')) setMenuTarget('header');
@@ -151,7 +154,7 @@ function WorkspaceDocument({ workspace, zoomed, onClose, onDeleted }: {
         </div>
       )}
       <DocumentSearchResults model={search} />
-      <div className={search.searchModeActive ? 'document-editor-pane--hidden' : sourceShown ? 'workspace-document-split' : undefined}>
+      <div className={paneLayout}>
         <div
           className="document-editor-pane"
           {...noteMenuTargetHandlers(() => { setMenuTarget('note'); })}
