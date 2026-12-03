@@ -86,6 +86,8 @@ content, and deletes the workspace's history with it.
   version of its [listing](../workspaces/store.md#reads), Set content of
   plain files, and a cache row for each document, so its notes' temporary
   references hold across calls as the README's do.
+- **Change review:** a note-level diff of an agent's changes, with per-hunk
+  revert.
 
 ## References
 
