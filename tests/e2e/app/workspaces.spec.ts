@@ -3,7 +3,7 @@ import { expect, setExpectedConsoleIssues, test } from '#e2e/fixtures';
 import { createDocumentPath } from '#document-routes';
 import type { components } from '#platform/http/api-schema';
 import { ensureReady } from '../editor/_support/bridge';
-import { clearZoom, noteRow, setCaretAtText, zoomBreadcrumbs } from '../editor/_support/locators';
+import { clearZoom, homeSearch, noteRow, setCaretAtText, zoomBreadcrumbs } from '../editor/_support/locators';
 import { openNoteMenu } from '../editor/_support/menu';
 
 async function accountWorkspaces(page: Page): Promise<Array<{ ref: string }>> {
@@ -96,6 +96,31 @@ test('a workspace opens at its URL, and a note in it at its zoom URL', async ({ 
   await expect(page).toHaveURL('/');
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Lisbon', level: 1 })).toBeVisible();
+});
+
+test('a workspace document searches its notes, and Cmd/Ctrl+K searches Home', async ({ page }) => {
+  const created = await call(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'Porto', content: '- Day one\n    - Ribeira\n- Day two\n' }]);
+  const workspace = String(created.results[0]!.ref);
+  const outline = await openWorkspace(page, 'Porto');
+  await expect(page.getByRole('button', { name: 'Keyboard reference' })).toBeVisible();
+  await page.getByRole('button', { name: 'Markdown source' }).click();
+  const source = page.locator('.workspace-document-source');
+  await expect(source).toBeVisible();
+
+  await page.keyboard.press('ControlOrMeta+f');
+  const search = page.getByRole('combobox', { name: 'Search document' });
+  await expect(search).toBeFocused();
+  await expect(source).toBeHidden();
+  await page.keyboard.type('ribeira');
+  await expect(page.locator('[data-search-result-item]')).toHaveCount(1);
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`${createDocumentPath(workspace)}_\\w+$`, 'u'));
+  await expect(zoomBreadcrumbs(page).locator('[aria-current="page"]')).toHaveText('Ribeira');
+
+  await outline.focus();
+  await page.keyboard.press('ControlOrMeta+K');
+  await expect(page).toHaveURL('/');
+  await expect(homeSearch(page)).toBeFocused();
 });
 
 test('Home follows a workspace made elsewhere', async ({ page }) => {

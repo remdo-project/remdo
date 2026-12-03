@@ -169,8 +169,6 @@ Gaps:
   shows each level with its list type's marker and `[x]` for every checked note,
   where a note's own marker and checkbox can differ; the SDK reads no note's
   own marker.
-- **Workspace document view.** A workspace's document has no search box or
-  keyboard reference yet.
 - **Workspaces offline.** The account's workspace list isn't cached, so a
   workspace's URL doesn't open offline, although its room keeps a local copy;
   the URL opens as an editor document instead.

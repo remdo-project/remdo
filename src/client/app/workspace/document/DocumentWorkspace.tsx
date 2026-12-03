@@ -18,22 +18,8 @@ import { DocumentSearchInput, DocumentSearchResults } from './DocumentSearch';
 import DocumentToolbar from './DocumentToolbar';
 import { useDocumentDialogs } from './useDocumentDialogs';
 import { noteMenuTargetHandlers } from './note-menu-target';
+import { useFocusEditorInput } from './useFocusEditorInput';
 import '../DocumentRoute.css';
-
-function isVisibleInCurrentView(element: HTMLElement): boolean {
-  if (element.classList.contains('zoom-hidden')) {
-    return false;
-  }
-  let current: HTMLElement | null = element;
-  while (current) {
-    const style = globalThis.getComputedStyle(current);
-    if (style.display === 'none' || style.visibility === 'hidden') {
-      return false;
-    }
-    current = current.parentElement;
-  }
-  return true;
-}
 
 export default function DocumentWorkspace({
   docId,
@@ -83,14 +69,7 @@ export default function DocumentWorkspace({
     ? `${formatNavigationLabel(titleItem.label)} · ${documentLabel} · ${APP_TITLE}`
     : `${documentLabel} · ${APP_TITLE}`;
 
-  const focusEditorInput = useCallback(() => {
-    const editorInput = shellRef.current?.querySelector<HTMLElement>('.editor-input') ?? null;
-    if (!editorInput || !isVisibleInCurrentView(editorInput)) {
-      return false;
-    }
-    editorInput.focus();
-    return document.activeElement === editorInput;
-  }, []);
+  const focusEditorInput = useFocusEditorInput(shellRef);
   const search = useDocumentSearchModel({
     focusEditorInput,
     setZoomNoteId: requestZoomNoteId,

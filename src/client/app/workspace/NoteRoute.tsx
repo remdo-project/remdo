@@ -4,6 +4,7 @@ import { useLoaderData, useLocation, useNavigate } from 'react-router-dom';
 import type { ParsedDocumentRef } from '#document-routes';
 import DocumentRoute from './DocumentRoute';
 import { useNoteRouteNavigation, useZoomRequestId } from './note-route-navigation';
+import { useDocumentSearchShortcut } from './useDocumentSearchShortcut';
 import { useWorkspaces } from './workspaces/use-workspaces';
 import { WorkspaceDocumentView } from './workspaces/WorkspaceDocumentView';
 import { WorkspacesError } from './workspaces/WorkspacesError';
@@ -18,7 +19,7 @@ export default function NoteRoute() {
   const workspaces = useWorkspaces();
   const workspace = workspaces.workspaces.find((entry) => entry.getId() === docId);
   const zoomRequestId = useZoomRequestId();
-  const { navigateHome, navigateToZoomNote } = useNoteRouteNavigation(docId);
+  const { navigateHome, navigateHomeToSearch, navigateToZoomNote } = useNoteRouteNavigation(docId);
   const navigate = useNavigate();
   const location = useLocation();
   // Decided once per URL, so a list that changes later doesn't swap the editor out.
@@ -30,6 +31,7 @@ export default function NoteRoute() {
   // Delete refreshes the list before the view closes, which isn't the workspace leaving. The key
   // is kept first because the list's observers hear of the refresh only on a later task, and
   // stops matching once another navigation supersedes the close.
+  useDocumentSearchShortcut(isWorkspace === true ? navigateHomeToSearch : null);
   const deletedAtKeyRef = useRef<string | null>(null);
   const gone = isWorkspace === true && !workspace && workspaces.listed;
 

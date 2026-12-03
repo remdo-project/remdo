@@ -12,7 +12,8 @@ in the outline without it.
    pane sits beside the outline, or below it on narrow screens. Editor
    documents have no pane.
 2. The pane holds the whole document. [Zooming](./zoom.md) into a note hides
-   it until the view returns to the document.
+   it until the view returns to the document, and
+   [Search Mode](./search.md#definitions) hides it with the outline.
 3. Until the source editor is ready, the pane says so; if it fails to load,
    the pane says so and asks for a page reload.
 4. Closing the pane applies source typed since the last apply, unless that
