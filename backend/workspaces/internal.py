@@ -9,7 +9,6 @@ from django.db import transaction
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.views.decorators.http import require_GET, require_http_methods
-from documents.notices import notify_document_list_changed
 from notes.service import can_use_workspaces
 
 from . import outline_tree, store, text_format
@@ -144,7 +143,6 @@ def _write(workspace, base, state, tree, canonical, loading, author):
             {README: (version, content)},
             continuing=True,
         )
-        notify_document_list_changed(audience)
         _readings.pop((locked.pk, version), None)
         version = store.blob_hash(content)
         _remember(locked, version, reading)

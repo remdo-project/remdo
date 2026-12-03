@@ -103,6 +103,11 @@ def call(user, operations, expected=None, dry_run=False):
     except DatabaseError as error:
         raise NothingWritten from error
     result = target.run(operations, dry_run)
-    if result["changes"] and not dry_run:
+    if not dry_run and any(changes_a_list(change["ref"]) for change in result["changes"]):
         notify_document_list_changed(target.audience())
     return result
+
+
+def changes_a_list(ref):
+    # Lists show workspaces, not what they hold, so a change within one notifies nobody.
+    return parse_ref(ref)[1:] == ("", None)

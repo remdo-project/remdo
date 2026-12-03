@@ -116,16 +116,14 @@ class WorkspaceRoomTests(TestCase):
         self.assertEqual((bytes(row.state), row.version), (b"saved", file.blob_hash))
 
     def test_saves_while_typing_gather_in_the_open_head(self):
-        with patch("workspaces.internal.notify_document_list_changed") as notify:
-            version = self.save(tree_of("- one\n"), None).json()["version"]
-            self.save(tree_of("- one\n- two\n"), version)
+        version = self.save(tree_of("- one\n"), None).json()["version"]
+        self.save(tree_of("- one\n- two\n"), version)
 
         [revision] = store.history(self.workspace)
         self.assertTrue(revision.open)
         self.assertEqual(
             store.files_at(self.workspace, revision.id), {"README.md": b"- one\n- two\n"}
         )
-        self.assertEqual(notify.call_count, 2)
 
     def test_a_save_is_authored_by_its_editor_if_they_have_access_or_else_by_the_owner(self):
         saves = [
@@ -134,16 +132,14 @@ class WorkspaceRoomTests(TestCase):
             ("- two\n", str(self.other.pk)),
         ]
         version = None
-        with patch("workspaces.internal.notify_document_list_changed") as notify:
-            for text, author in saves:
-                version = self.save(tree_of(text), version, author=author).json()["version"]
+        for text, author in saves:
+            version = self.save(tree_of(text), version, author=author).json()["version"]
 
         # Newest first: the owner's save seals the member's revision; the stranger's continues it.
         self.assertEqual(
             [revision.author for revision in store.history(self.workspace)],
             [store.ident(self.owner), store.ident(self.member)],
         )
-        notify.assert_called_with({self.owner.pk, self.member.pk})
 
     def test_a_loading_rooms_save_writes_no_file_even_when_its_tree_reads_differently(self):
         changed = store.commit(self.workspace, self.owner, "agent", {"README.md": (None, b"- a\n")})
