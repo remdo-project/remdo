@@ -135,14 +135,7 @@ deploys to production:
 
 Steps, in order:
 
-1. **Migration.** A data migration runs the exporter on every editor document
-   and makes a workspace with the same ID, the exported text as `README.md`,
-   one import revision, and the document's owner and grants as members. It
-   fails, changing nothing, if a document holds anything the exporter doesn't
-   accept or its text doesn't read back. Folds, note-level zoom URLs and undo
-   history don't carry over; titles keep their length, and blank ones get a
-   name.
-2. **Cleanup.** Remove editor documents from everything but the migration:
+1. **Cleanup.** Remove editor documents from everything but the migration:
    their models' use, per-call headless editors, old routes, the experimental
    flag, sources and sharing rules, the fixture builder and `legacyFixture`,
    with browser fixtures loading as [test documents](specs/testing/test-documents.md). Give the
@@ -150,16 +143,18 @@ Steps, in order:
    open document to the editor session, update the published OpenAI plugin as
    the MCP change needs, and remove the [format](format.md)'s note on existing
    documents.
-3. **Cutover.** Back up production, stop it, deploy, and check before writes
+2. **Cutover.** Back up production, stop it, deploy, and check before writes
    reopen; until then a problem rolls back by restoring the backup and
    reverting `main`.
    - Edits not synced before cutover are lost.
+   - The release's image first migrates a fresh copy of production, since the
+     migration to workspaces runs the current code and models.
    - If the [Claude directory review](#claude-mcp-save-a-conversation-to-remdo)
      is still pending, the submitted MCP tools keep their names and schemas,
      acting on workspaces, until it ends.
-4. **Migration removal.** The next release deletes the migration, the
+3. **Migration removal.** The next release deletes the migration, the
    exporter, what it imports and editor documents' tables.
-5. **Tracking cleanup.** Fold into their owners or remove what this migration
+4. **Tracking cleanup.** Fold into their owners or remove what this migration
    made obsolete in this record, the [legacy backlog](legacy-backlog.md) and the format's
    Follow-up, then delete this section.
 
