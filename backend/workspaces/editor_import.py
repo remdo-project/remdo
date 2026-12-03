@@ -37,24 +37,14 @@ def exported(states):
         command, input=lines, capture_output=True, text=True, cwd=ROOT, check=False
     )
     if result.returncode:
-        raise ImportFailed(f"The exporter failed: {result.stderr.strip()}")
-    trees = {}
-    for line in result.stdout.splitlines():
-        item = json.loads(line)
-        if "error" in item:
-            raise ImportFailed(f"Editor document {item['id']}: {item['error']}")
-        trees[item["id"]] = item["tree"]
-    if trees.keys() != states.keys():
-        raise ImportFailed("The exporter didn't return every document.")
-    return trees
+        raise ImportFailed(result.stderr.strip())
+    return {item["id"]: item["tree"] for item in map(json.loads, result.stdout.splitlines())}
 
 
 @transaction.atomic
 def import_documents(export=exported):
     """Make a workspace of each editor document, or raise ImportFailed, writing nothing."""
     documents = list(Document.objects.select_related("owner", "documentcontent"))
-    if not documents:
-        return
     states = {
         document.pk: bytes(document.documentcontent.state)
         for document in documents
@@ -65,9 +55,6 @@ def import_documents(export=exported):
             raise ImportFailed(f"Editor document {document.pk}: its title is too long.")
     trees = export(states) if states else {}
     contents = {pk: _text(pk, tree) for pk, tree in trees.items()}
-    grants = {}
-    for grant in DocumentGrant.objects.all():
-        grants.setdefault(grant.document_id, []).append(grant.user_id)
     for document in documents:
         workspace = Workspace.objects.create(
             id=document.pk,
@@ -75,19 +62,17 @@ def import_documents(export=exported):
             owner=document.owner,
         )
         Workspace.objects.filter(pk=workspace.pk).update(created_at=document.created_at)
-        WorkspaceMember.objects.bulk_create(
-            WorkspaceMember(workspace=workspace, user_id=user_id)
-            for user_id in grants.get(document.pk, [])
-        )
         content = contents.get(document.pk)
         if content:
             store.commit(workspace, document.owner, IMPORT_MESSAGE, {store.README: (None, content)})
+    WorkspaceMember.objects.bulk_create(
+        WorkspaceMember(workspace_id=grant.document_id, user_id=grant.user_id)
+        for grant in DocumentGrant.objects.all()
+    )
 
 
 def _text(pk, tree):
-    """The text of an exported tree, which must read back as the tree; none for an empty one."""
-    if not tree["children"] and tree["id"] is None:
-        return None
+    """The text of an exported tree, which must read back as the tree."""
     text = text_format.write(text_format.from_json(tree))
     if not outline_tree.same(tree, text_format.to_json(text_format.read(text))):
         raise ImportFailed(f"Editor document {pk}: its text doesn't read back.")

@@ -81,13 +81,23 @@ export function $readNote(item: ListItemNode, { children = true, afterNumber = f
 }
 
 /** Only plain text before any formatting or link can hold a name, as in the text format. */
-function $nameAndRuns(nodes: readonly LexicalNode[]): { name: string | null; runs: Run[] } {
+function $splitLead(nodes: readonly LexicalNode[]) {
   const runs = $runsOf(nodes);
   let plain = 0;
   while (isPlainText(runs[plain])) plain += 1;
   const lead = runs.slice(0, plain).map((run) => (run as Extract<Run, { kind: 'text' }>).text).join('');
   const { name, rest } = splitName(lead);
-  if (name === null && rest === lead) return { name: null, runs };
+  return { runs, plain, name, asTyped: name === null && rest === lead, rest };
+}
+
+/** Whether a note's content reads as typed: no name taken from it and no escape dropped. */
+export function $readsAsTyped(nodes: readonly LexicalNode[]): boolean {
+  return $splitLead(nodes).asTyped;
+}
+
+function $nameAndRuns(nodes: readonly LexicalNode[]): { name: string | null; runs: Run[] } {
+  const { runs, plain, name, asTyped, rest } = $splitLead(nodes);
+  if (asTyped) return { name: null, runs };
   const tail = runs.slice(plain);
   return { name, runs: rest ? [{ kind: 'text', text: rest, marks: [] }, ...tail] : tail };
 }
