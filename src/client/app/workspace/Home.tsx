@@ -27,19 +27,15 @@ export default function Home() {
   const navigate = useNavigate();
   const location = useLocation();
   const requestedWorkspaceId = openWorkspaceIdOf(location.state);
+  // History traversal is a new navigation intent: Back to this entry must not
+  // reopen its workspace or pull focus into the field again.
+  const navigationType = useNavigationType();
   const [takenRequestKey, setTakenRequestKey] = useState<string | null>(null);
-  if (requestedWorkspaceId && location.key !== takenRequestKey) {
+  if (requestedWorkspaceId && navigationType !== 'POP' && location.key !== takenRequestKey) {
     setTakenRequestKey(location.key);
     setOpenWorkspaceId(requestedWorkspaceId);
   }
-  // Cleared from the history entry, so returning to it doesn't reopen the workspace. A router
-  // navigation would wait on the route's loader, and leaving first would cancel it.
-  useEffect(() => {
-    if (requestedWorkspaceId) window.history.replaceState({ ...window.history.state, usr: null }, '');
-  }, [requestedWorkspaceId]);
-  // History traversal is a new navigation intent: Back to this entry must not
-  // pull focus into the field again.
-  const focusSearchRequested = useNavigationType() === 'PUSH' && isFocusDocumentSearchState(location.state);
+  const focusSearchRequested = navigationType === 'PUSH' && isFocusDocumentSearchState(location.state);
   const openDocument = useCallback((docId: string) => {
     void navigate(createDocumentPath(docId));
   }, [navigate]);

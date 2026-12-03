@@ -62,11 +62,14 @@ async function confirm(client: QueryClient, queryKey: readonly unknown[], read: 
   }
 }
 
-async function change(client: QueryClient, operation: NoteOperation) {
+async function change(client: QueryClient, operation: NoteOperation, alsoSharing = false) {
   try {
     return await callNotes([operation]);
   } finally {
-    await confirm(client, ACCOUNT_QUERY, readAccount);
+    await Promise.all([
+      confirm(client, ACCOUNT_QUERY, readAccount),
+      alsoSharing && confirm(client, SHARING_QUERY, readSharing),
+    ]);
   }
 }
 
@@ -154,9 +157,8 @@ export function useWorkspaces() {
     return query.data?.children?.map((workspace) => workspaceEntry(client, workspace, listed, byId.get(workspace.ref))) ?? [];
   }, [client, query.data, sharing.data]);
   const create = async (name: string) => {
-    const result = await change(client, { op: 'insert', parent: 'me', kind: 'workspace', text: name });
     // The new workspace's sharing names its owner, who can share it.
-    await confirm(client, SHARING_QUERY, readSharing);
+    const result = await change(client, { op: 'insert', parent: 'me', kind: 'workspace', text: name }, true);
     return String(result.results[0]?.ref);
   };
   return {

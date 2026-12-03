@@ -126,7 +126,7 @@ AUTHENTICATION_BACKENDS = [
 ACCOUNT_USER_MODEL_USERNAME_FIELD = None
 ACCOUNT_LOGIN_METHODS = {"email"}
 ACCOUNT_SESSION_REMEMBER = True
-ACCOUNT_RATE_LIMITS = {"product_update_subscription": "20/h/ip"}
+ACCOUNT_RATE_LIMITS = {"product_update_subscription": "20/h/ip", "share_lookup": "30/h/user"}
 # Signup never collects a password: one registered ahead of its mailbox owner
 # would stay valid after the owner verifies the address.
 ACCOUNT_SIGNUP_FIELDS = ["email*"]
@@ -191,7 +191,6 @@ REST_FRAMEWORK = {
     "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
-    "DEFAULT_THROTTLE_RATES": {"workspace_member": "30/hour"},
 }
 SPECTACULAR_SETTINGS = {
     "TITLE": "RemDo application API",

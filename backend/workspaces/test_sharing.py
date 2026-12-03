@@ -2,9 +2,7 @@ from unittest.mock import patch
 
 from accounts.models import User
 from django.contrib.auth.models import Permission
-from django.core.cache import cache
-from django.test import TestCase
-from rest_framework.throttling import ScopedRateThrottle
+from django.test import TestCase, override_settings
 
 from .models import Workspace, WorkspaceMember
 
@@ -22,8 +20,6 @@ class WorkspaceSharingTests(TestCase):
     def setUp(self):
         self.workspace = Workspace.objects.create(name="Team", owner=self.owner)
         self.access = f"/api/workspaces/{self.workspace.pk}/access"
-        # Additions are rate limited per user, and the count outlives each test's transaction.
-        cache.clear()
 
     def share(self, user, email):
         self.client.force_login(user)
@@ -81,11 +77,11 @@ class WorkspaceSharingTests(TestCase):
             list(self.workspace.members.values_list("user", flat=True)), [self.member.pk]
         )
 
+    @override_settings(ACCOUNT_RATE_LIMITS={"share_lookup": "2/h/user"})
     def test_additions_are_rate_limited_whether_or_not_the_account_exists(self):
-        with patch.object(ScopedRateThrottle, "THROTTLE_RATES", {"workspace_member": "2/hour"}):
-            self.share(self.owner, "nobody@example.test")
-            self.share(self.owner, "nobody@example.test")
-            limited = self.share(self.owner, "member@example.test")
+        self.share(self.owner, "nobody@example.test")
+        self.share(self.owner, "nobody@example.test")
+        limited = self.share(self.owner, "member@example.test")
 
         self.assertEqual(limited.status_code, 429)
         self.assertFalse(self.workspace.members.exists())

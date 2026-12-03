@@ -55,11 +55,11 @@ function WorkspaceDocument({ workspace, zoomed, onClose }: { workspace: Workspac
   const sourceShown = sourceOpen && !zoomed;
   const name = workspace.getText();
   const sharing = workspace.getSharing();
-  const shareLabel = {
+  const shareLabels = {
     private: 'Share workspace — Private · Only you have access',
     'shared-by-you': `Share workspace — Shared by you · ${workspace.getMembers().length + 1} people have access`,
     'shared-with-you': 'View workspace access — Shared with you · You can edit',
-  }[sharing ?? 'private'];
+  };
   const label = formatNavigationLabel(name);
   const titleItem = zoomPath.at(-1) ?? null;
   const pageTitle = titleItem
@@ -87,7 +87,7 @@ function WorkspaceDocument({ workspace, zoomed, onClose }: { workspace: Workspac
         shareControl={sharing && (
           <TooltipTrigger>
             <Button
-              aria-label={shareLabel}
+              aria-label={shareLabels[sharing]}
               className="document-share-button"
               data-shared={sharing !== 'private'}
               onPress={() => openShare(workspace, shareTriggerRef.current)}
@@ -96,7 +96,7 @@ function WorkspaceDocument({ workspace, zoomed, onClose }: { workspace: Workspac
               <Icon fill={sharing === 'private' ? 'none' : 'currentColor'} icon={IconShare} size={20} />
             </Button>
             <Tooltip className="remdo-tooltip document-share-tooltip" placement="bottom">
-              {shareLabel}
+              {shareLabels[sharing]}
             </Tooltip>
           </TooltipTrigger>
         )}

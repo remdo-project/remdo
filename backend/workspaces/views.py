@@ -6,7 +6,6 @@ from drf_spectacular.utils import OpenApiResponse, extend_schema
 from notes.views import CanUseWorkspaces
 from rest_framework import exceptions, generics, permissions
 from rest_framework.response import Response
-from rest_framework.throttling import ScopedRateThrottle
 
 from .models import Workspace, WorkspaceMember
 from .serializers import (
@@ -36,15 +35,12 @@ class WorkspaceSharingListView(generics.ListAPIView, WorkspacesView):
 class WorkspaceShareView(WorkspacesView):
     lookup_url_kwarg = "workspace_id"
     serializer_class = ShareWorkspaceSerializer
-    # Each attempt reveals whether an address has an account on this server.
-    throttle_classes = [ScopedRateThrottle]
-    throttle_scope = "workspace_member"
 
     @extend_schema(
         responses={
             200: WorkspaceMemberSerializer,
             400: ShareDocumentErrorSerializer,
-            429: OpenApiResponse(description="Too many additions; retry after Retry-After."),
+            429: OpenApiResponse(description="Too many lookups; retry after Retry-After."),
         }
     )
     def post(self, request, *args, **kwargs):

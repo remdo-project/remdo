@@ -2,7 +2,7 @@ from django.conf import settings
 from django.middleware.csrf import get_token
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import generics, permissions
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -83,7 +83,13 @@ class DocumentShareView(generics.GenericAPIView):
     permission_classes = [permissions.IsAuthenticated, IsDocumentOwner]
     serializer_class = ShareDocumentSerializer
 
-    @extend_schema(responses={200: DocumentAccessSerializer, 400: ShareDocumentErrorSerializer})
+    @extend_schema(
+        responses={
+            200: DocumentAccessSerializer,
+            400: ShareDocumentErrorSerializer,
+            429: OpenApiResponse(description="Too many lookups; retry after Retry-After."),
+        }
+    )
     def post(self, request, *args, **kwargs):
         document = self.get_object()
         serializer = self.get_serializer(data=request.data)

@@ -551,6 +551,13 @@ export interface operations {
                     "application/json": components["schemas"]["ShareDocumentError"];
                 };
             };
+            /** @description Too many lookups; retry after Retry-After. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     health_retrieve: {
@@ -771,7 +778,7 @@ export interface operations {
                     "application/json": components["schemas"]["ShareDocumentError"];
                 };
             };
-            /** @description Too many additions; retry after Retry-After. */
+            /** @description Too many lookups; retry after Retry-After. */
             429: {
                 headers: {
                     [name: string]: unknown;

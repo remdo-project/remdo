@@ -14,32 +14,27 @@ export function WorkspaceShareDialog({ workspaceId, onClose }: { workspaceId: st
   const { workspaces, loading } = useWorkspaces();
   const workspace = workspaces.find((listed) => listed.getId() === workspaceId);
   // Until both lists hold the workspace, its role is unknown, as when one rereads before the other.
-  const sharing = workspace?.getSharing() && {
-    name: workspace.getText(),
-    owner: workspace.canShareWith(),
-    recipients: workspace.getMembers(),
-    suggestions: workspace.getSharingSuggestions(),
-  };
+  const listed = workspace?.getSharing() ? workspace : undefined;
   // A workspace that leaves the list keeps the name and role it was last listed with.
   const [known, setKnown] = useState({ name: '', owner: false });
-  if (sharing && (sharing.name !== known.name || sharing.owner !== known.owner)) {
-    setKnown({ name: sharing.name, owner: sharing.owner });
+  if (listed && (listed.getText() !== known.name || listed.canShareWith() !== known.owner)) {
+    setKnown({ name: listed.getText(), owner: listed.canShareWith() });
   }
+  const { name, owner } = known;
   const [email, setEmail] = useState('');
   const [selectedContactId, setSelectedContactId] = useState<string | null>(null);
   const emailInputRef = useRef<HTMLInputElement>(null);
   const [emailFormat, setEmailFormat] = useState<'idle' | 'valid' | 'invalid'>('idle');
   const [state, setState] = useState<ShareState>({ status: 'idle' });
   const pending = state.status === 'pending';
-  const owner = sharing?.owner ?? known.owner;
-  const recipients = sharing?.recipients ?? [];
+  const recipients = listed?.getMembers() ?? [];
   const validEmailFormat = emailFormat === 'valid' && state.status === 'idle';
   const emailError = state.status === 'error'
     ? state.message
     : emailFormat === 'invalid'
       ? (email.trim() ? 'Enter a valid email address.' : 'Enter an email address.')
       : null;
-  const suggestions = sharing?.suggestions ?? [];
+  const suggestions = listed?.getSharingSuggestions() ?? [];
   const suggestionSearchText = new Map(suggestions.map((person) => [person.email, `${person.name || ''} ${person.email}`]));
 
   useLayoutEffect(() => {
@@ -76,12 +71,12 @@ export function WorkspaceShareDialog({ workspaceId, onClose }: { workspaceId: st
   };
 
   return (
-    <RemdoDialog onClose={onClose} title={`Share “${sharing?.name ?? known.name}”`}>
+    <RemdoDialog onClose={onClose} title={`Share “${name}”`}>
       <Stack gap="lg">
         <Stack gap="xs">
           <Text component="h3" fw={500}>{owner ? 'People with access' : 'Your access'}</Text>
-          {!sharing && !loading && <Text c="dimmed" size="sm">This workspace is no longer available.</Text>}
-          {sharing && owner && (
+          {!listed && !loading && <Text c="dimmed" size="sm">This workspace is no longer available.</Text>}
+          {listed && owner && (
             <>
               <Group wrap="nowrap">
                 <Avatar color="violet" size="sm">Y</Avatar>
@@ -101,7 +96,7 @@ export function WorkspaceShareDialog({ workspaceId, onClose }: { workspaceId: st
               ))}
             </>
           )}
-          {sharing && !owner && <Text c="dimmed" size="sm">You can edit and rename this workspace. Only its owner can add people.</Text>}
+          {listed && !owner && <Text c="dimmed" size="sm">You can edit and rename this workspace. Only its owner can add people.</Text>}
         </Stack>
 
         {owner && (
