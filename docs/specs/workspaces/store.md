@@ -41,7 +41,8 @@ callers.
    all. History is a single line: each revision's parent is the previous head.
 2. A continuing commit, such as a live document's save, adds its changes to the
    head while the head is open, has the same author, last changed less than 2
-   minutes earlier, and opened less than 10 minutes earlier. Otherwise, and for
+   minutes earlier, and opened less than 10 minutes earlier, counting whole
+   seconds as Git records them. Otherwise, and for
    every other commit, it seals the head and adds a new revision; a commit that
    isn't continuing also seals the revision it adds. **Deterministic.**
 3. An operation that needs a stable revision, such as exporting history or
@@ -55,8 +56,8 @@ callers.
    refused when it differs. **Deterministic.**
 6. A commit is refused when it would change nothing, or when it deletes a
    missing file. **Deterministic.**
-7. A revision can't be deleted on its own. Deleting a workspace deletes its
-   whole history. **Deterministic.**
+7. Only deleting a workspace deletes a sealed revision, along with the rest of
+   its history. **Deterministic.**
 8. A sealed revision never changes; an open head's commit ID changes with each
    commit it takes. **Deterministic.**
 9. Content that no revision or file holds is not kept, including what a
@@ -76,8 +77,9 @@ callers.
 ## Git repository
 
 1. A workspace's history is a Git repository whose only branch ends at the
-   head: stock Git verifies it and reads the same revisions and files.
-   **Deterministic.**
+   head: stock Git reads the same revisions and files, and accepts every
+   object RemDo writes. File content is stored as given; what it means to Git
+   is the user's choice. **Deterministic.**
 2. A revision's author is the committing user's name, with an address that
    names their account without disclosing their email.
 
