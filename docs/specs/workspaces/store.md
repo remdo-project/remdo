@@ -88,7 +88,8 @@ callers.
 - Move large file content to an object store, keyed by the same object ID,
   when database size or cost makes it worthwhile.
 - **Git access:** owners clone and fetch a workspace over Git's smart HTTP
-  protocol, and later push to it; a fetch seals the open head first.
+  protocol, and later push to it; a fetch seals the open head first. Serving
+  reads the object rows in batches while it writes the pack.
 - **Git connector:** a workspace connects to one branch of a Git remote over
   plain Git. A sync fetches only that branch's tip, merges a moved tip note by
   note, and pushes new revisions as fast-forward commits on the remote tip's

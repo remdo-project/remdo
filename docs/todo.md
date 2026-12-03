@@ -362,13 +362,6 @@ Decisions requiring a contract owner's judgement:
   authorization and storage callbacks; MCP database calls run on separate
   threads and are exempt.
 
-- **Streaming object reads for Git access.** Serving a workspace over Git
-  (see [store Future](specs/workspaces/store.md#future)) needs a Dulwich object
-  store over the workspace's object rows that reads them in batches while it
-  writes the pack. A year of heavy editing, 10,000 revisions or 30,000 objects,
-  took 69.5 s to clone through an adapter making one query per object, while
-  loading every object at once needs about 380 MiB of a 448 MB container.
-
 ### Operations
 
 - **Durable collaboration acknowledgements.** [Synced](architecture.md#hydration-vs-sync) currently acknowledges
