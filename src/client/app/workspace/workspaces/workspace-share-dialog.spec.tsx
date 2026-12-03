@@ -165,6 +165,23 @@ describe('workspace share dialog', () => {
     expect(screen.queryByText('Only you have access.')).toBeNull();
   });
 
+  it('keeps the owner role while only the sharing list has dropped the workspace', async () => {
+    await renderDialog();
+    const served = globalThis.fetch;
+    const sharingRead = vi.fn();
+    vi.stubGlobal('fetch', async (request: Request) => {
+      if (new URL(request.url).pathname !== '/api/workspaces') return served(request);
+      sharingRead();
+      return Response.json([]);
+    });
+
+    await act(() => client.invalidateQueries({ queryKey: NOTES_QUERY_KEY }));
+
+    await waitFor(() => expect(sharingRead).toHaveBeenCalled());
+    expect(screen.getByRole('button', { name: 'Add access' })).toBeInTheDocument();
+    expect(screen.queryByText(/Only its owner can add people/u)).toBeNull();
+  });
+
   it('reports adding a member to a workspace that left the list', async () => {
     const { server, added } = await renderDialog();
     await changeElsewhere(server, []);

@@ -167,12 +167,21 @@ test('owner shares a workspace with a local account; the member edits and an unr
       await peer.keyboard.type(' and member content');
       await waitForSynced(peer);
       await expect(editor).toContainText('Owner content and member content');
+
+      // Returning to the entry the bell opened the workspace from shows Home's list.
+      await peer.goto('/sign-out');
+      await peer.goBack();
+      await expect(peer.getByRole('group', { name: 'Current Server', exact: true })).toBeVisible();
+      await expect(peer.getByRole('heading', { name: 'Team plan', level: 1 })).toHaveCount(0);
     }, testInfo);
 
     const listing = await strangerContext.request.get('/api/workspaces');
     // Without the status check an error response satisfies the absence assertion.
     expect(listing.status()).toBe(200);
     expect(await listing.json()).toEqual([]);
+    const account = await page.request.get('/api/notes/me').then(response => response.json()) as { children: { ref: string; text: string }[] };
+    const workspaceId = account.children.find(({ text }) => text === 'Team plan')!.ref;
+    expect((await strangerContext.request.get(`/api/notes/${workspaceId}`)).status()).toBe(404);
   } finally {
     await peerContext.close();
     await strangerContext.close();

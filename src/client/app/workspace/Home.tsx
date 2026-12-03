@@ -27,17 +27,16 @@ export default function Home() {
   const navigate = useNavigate();
   const location = useLocation();
   const requestedWorkspaceId = openWorkspaceIdOf(location.state);
-  // Taken once per entry: the clearing navigation below waits on the route's loader, and closing
-  // the workspace before it lands must not reopen it.
   const [takenRequestKey, setTakenRequestKey] = useState<string | null>(null);
   if (requestedWorkspaceId && location.key !== takenRequestKey) {
     setTakenRequestKey(location.key);
     setOpenWorkspaceId(requestedWorkspaceId);
   }
-  // Cleared once taken, so returning to this history entry doesn't reopen the workspace.
+  // Cleared from the history entry, so returning to it doesn't reopen the workspace. A router
+  // navigation would wait on the route's loader, and leaving first would cancel it.
   useEffect(() => {
-    if (requestedWorkspaceId) void navigate('.', { replace: true, state: null });
-  }, [navigate, requestedWorkspaceId]);
+    if (requestedWorkspaceId) window.history.replaceState({ ...window.history.state, usr: null }, '');
+  }, [requestedWorkspaceId]);
   // History traversal is a new navigation intent: Back to this entry must not
   // pull focus into the field again.
   const focusSearchRequested = useNavigationType() === 'PUSH' && isFocusDocumentSearchState(location.state);
@@ -53,9 +52,16 @@ export default function Home() {
     return () => { document.title = APP_TITLE; };
   }, [openWorkspace]);
 
+  const workspacesError = workspaces.error && (
+    <Alert color="red" title="Could not load workspaces">
+      <Button onClick={workspaces.retry}>Retry</Button>
+    </Alert>
+  );
+
   if (openWorkspace) {
     return (
       <Container className="document-route-container" component="main" fluid>
+        {workspacesError}
         <WorkspaceDocumentView key={openWorkspace.getId()} onClose={() => setOpenWorkspaceId(null)} workspace={openWorkspace} />
       </Container>
     );
@@ -71,11 +77,7 @@ export default function Home() {
           </Stack>
         </Alert>
       )}
-      {workspaces.error && (
-        <Alert color="red" title="Could not load workspaces">
-          <Button onClick={workspaces.retry}>Retry</Button>
-        </Alert>
-      )}
+      {workspacesError}
       {actions.createError && (
         <Alert closeButtonLabel="Dismiss" color="red" onClose={actions.dismissCreateError} title="Could not create document" withCloseButton>
           {actions.createError}

@@ -13,7 +13,8 @@ type ShareState =
 export function WorkspaceShareDialog({ workspaceId, onClose }: { workspaceId: string; onClose: () => void }) {
   const { workspaces, loading } = useWorkspaces();
   const workspace = workspaces.find((listed) => listed.getId() === workspaceId);
-  const sharing = workspace && {
+  // Until both lists hold the workspace, its role is unknown, as when one rereads before the other.
+  const sharing = workspace?.getSharing() && {
     name: workspace.getText(),
     owner: workspace.canShareWith(),
     recipients: workspace.getMembers(),
