@@ -165,7 +165,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
     response.writeHead(204).end();
   }
 
-  function putWorkspace(name: string, doc: Y.Doc, version: string | null, load: boolean, author: string | null = null) {
+  function putWorkspace(name: string, doc: Y.Doc, version: string | null, load: boolean, author?: string) {
     const { tree, state } = saveTree(doc);
     return requestDjango(endpoint(name, 'content'), {
       method: 'PUT',
@@ -181,9 +181,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
    */
   async function saveWorkspaceRoom(document: Document) {
     for (;;) {
-      const response = await putWorkspace(
-        document.name, document, workspaceVersions.get(document) ?? null, false, workspaceEditors.get(document) ?? null,
-      );
+      const response = await putWorkspace(document.name, document, workspaceVersions.get(document) ?? null, false, workspaceEditors.get(document));
       if (response.status !== 409) {
         if (response.ok) workspaceVersions.set(document, (JSON.parse(response.body.toString()) as WorkspaceContent).version);
         return response;
@@ -460,7 +458,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
     async onChange({ context, document, transactionOrigin }) {
       if (deleted.has(document) || transactionOrigin === TAKEN) return;
       dirty.set(document, ++revision);
-      const { userId } = (context ?? {}) as { userId?: string };
+      const userId: string | undefined = context?.userId;
       if (userId) workspaceEditors.set(document, userId);
     },
     async beforeUnloadDocument({ document }) {

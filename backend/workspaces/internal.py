@@ -4,6 +4,7 @@ import base64
 import json
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404
@@ -26,7 +27,7 @@ def authorize(request, workspace_id):
     if (
         request.headers.get("Origin") not in settings.CSRF_TRUSTED_ORIGINS
         or not user.is_authenticated
-        or not Workspace.objects.accessible_to(user).filter(pk=workspace.pk).exists()
+        or user.pk not in workspace.audience()
         or not can_use_workspaces(user)
     ):
         return HttpResponse(status=403)
@@ -113,15 +114,6 @@ def _save(request, workspace):
     return _write(workspace, base, state, data["tree"], canonical, loading, data.get("author"))
 
 
-def _author(workspace, user_id):
-    """The member with `user_id`, or else the owner."""
-    if user_id is not None:
-        member = workspace.members.select_related("user").filter(user_id=user_id).first()
-        if member is not None:
-            return member.user
-    return workspace.owner
-
-
 @transaction.atomic
 def _write(workspace, base, state, tree, canonical, loading, author):
     """Save the room's `tree`, whose text is `canonical`, as an edit by the user ID `author`."""
@@ -143,14 +135,16 @@ def _write(workspace, base, state, tree, canonical, loading, author):
         if len(content) > FILE_MAX_BYTES:
             # Kept spellings can be longer than the canonical text, which fits.
             content = canonical.encode()
+        audience = locked.audience()
+        author_id = {str(user_id): user_id for user_id in audience}.get(author, locked.owner_id)
         store.commit(
             locked,
-            _author(locked, author),
+            get_user_model().objects.get(pk=author_id),
             SAVE_MESSAGE,
             {README: (version, content)},
             continuing=True,
         )
-        notify_document_list_changed(locked.audience())
+        notify_document_list_changed(audience)
         _readings.pop((locked.pk, version), None)
         version = store.blob_hash(content)
         _remember(locked, version, reading)

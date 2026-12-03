@@ -57,6 +57,9 @@ class AccountCall(Call):
     def note(self, ref, field="target"):
         return self.root
 
+    def audience(self):
+        return {self.user.pk}
+
     def commit(self, operations, dry_run):
         described, revision = [], None
         for ref, files in self.created:
@@ -92,15 +95,10 @@ def call(user, operations, expected=None, dry_run=False):
         raise Refusal("INVALID_ARGUMENT", "A call changes the notes of one source.")
     [scope] = scopes
     try:
-        if scope is None:
-            target, audience = AccountCall(user), {user.pk}
-        else:
-            target = workspaces.open_call(user, scope, expected)
-            # Taken first: deleting the workspace deletes its members.
-            audience = target.workspace.audience()
+        target = AccountCall(user) if scope is None else workspaces.open_call(user, scope, expected)
     except DatabaseError as error:
         raise NothingWritten from error
     result = target.run(operations, dry_run)
     if result["changes"] and not dry_run:
-        notify_document_list_changed(audience)
+        notify_document_list_changed(target.audience())
     return result

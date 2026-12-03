@@ -805,6 +805,7 @@ class WorkspaceCall(Call):
         self.tree = Tree(workspace)
         self.name = workspace.name
         self.deleted = False
+        self.deleted_audience = set()
         self._holders = {}
         self._holders_of = None
         self.outlines = {}
@@ -929,6 +930,8 @@ class WorkspaceCall(Call):
                 models.Workspace.objects.select_for_update().filter(pk=self.workspace.pk).first()
             )
             if locked is not None:
+                # Taken first: deleting the workspace deletes its members.
+                self.deleted_audience = locked.audience()
                 locked.delete()
             return [{"ref": self.ref(""), "change": "deleted"}], None
         described = []
@@ -973,6 +976,9 @@ class WorkspaceCall(Call):
             for path, (before, content) in changes.items()
         ]
         return described, revision
+
+    def audience(self):
+        return self.deleted_audience if self.deleted else self.workspace.audience()
 
     def ref(self, path):
         return f"{self.workspace.pk}/{path}" if path else self.workspace.pk
