@@ -16,6 +16,7 @@ const directlyRunsSkillTests = process.argv.some(argument =>
 const nodeTests = [
   'tests/unit/collab/account-fixture.collab.spec.ts',
   'tests/unit/collab/workspace-room.collab.spec.ts',
+  'tests/unit/collab/editor-import.collab.spec.ts',
   'plugins/openai/package.spec.ts',
   'tools/demo/*.spec.ts',
   'src/collaboration-server/server.spec.ts',

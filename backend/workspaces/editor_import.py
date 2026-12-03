@@ -38,7 +38,9 @@ def exported(states):
     )
     if result.returncode:
         raise ImportFailed(result.stderr.strip())
-    return {item["id"]: item["tree"] for item in map(json.loads, result.stdout.splitlines())}
+    # Not splitlines(): JSON leaves U+2028, U+2029 and U+0085 in note text unescaped.
+    output = result.stdout.removesuffix("\n").split("\n")
+    return {item["id"]: item["tree"] for item in map(json.loads, output)}
 
 
 @transaction.atomic
