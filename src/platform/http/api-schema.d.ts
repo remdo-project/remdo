@@ -181,7 +181,7 @@ export interface components {
                 [key: string]: unknown;
             }[];
             changes: components["schemas"]["Change"][];
-            revision: number | null;
+            revision: string | null;
             dryRun: boolean;
         };
         Change: {

@@ -10,9 +10,10 @@ callers.
 - **Workspace:** a named set of files with a stable ID and an owner.
 - **File:** a path and its content, as bytes.
 - **Revision:** the changes of one or more commits, its author, time, message
-  and parent revision. A revision is open until it is sealed; only the head can
-  be open.
+  and parent revision, as one Git commit. A revision is open until it is sealed;
+  only the head can be open.
 - **Head:** a workspace's latest revision; a workspace with no commits has none.
+- **Version:** a file's Git blob ID.
 - **Expected content:** the version of a file a caller read before changing it,
   or that the file didn't exist.
 
@@ -40,7 +41,8 @@ callers.
    all. History is a single line: each revision's parent is the previous head.
 2. A continuing commit, such as a live document's save, adds its changes to the
    head while the head is open, has the same author, last changed less than 2
-   minutes earlier, and opened less than 10 minutes earlier. Otherwise, and for
+   minutes earlier, and opened less than 10 minutes earlier, counting whole
+   seconds as Git records them. Otherwise, and for
    every other commit, it seals the head and adds a new revision; a commit that
    isn't continuing also seals the revision it adds. **Deterministic.**
 3. An operation that needs a stable revision, such as exporting history or
@@ -54,10 +56,10 @@ callers.
    refused when it differs. **Deterministic.**
 6. A commit is refused when it would change nothing, or when it deletes a
    missing file. **Deterministic.**
-7. A revision can't be deleted on its own. Deleting a workspace deletes its
-   whole history, including content no other workspace holds.
-   **Deterministic.**
-8. A sealed revision never changes. **Deterministic.**
+7. Only deleting a workspace deletes a sealed revision, along with the rest of
+   its history. **Deterministic.**
+8. A sealed revision never changes; an open head's commit ID changes with each
+   commit it takes. **Deterministic.**
 9. Content that no revision or file holds is not kept, including what a
    continuing commit replaced in the open head. **Deterministic.**
 
@@ -72,10 +74,22 @@ callers.
 4. A read of content a later commit dropped is refused, and the caller reads
    again. **Deterministic.**
 
+## Git repository
+
+1. A workspace's history is a Git repository whose only branch ends at the
+   head: stock Git reads the same revisions and files, and accepts every
+   object RemDo writes. File content is stored as given; what it means to Git
+   is the user's choice. **Deterministic.**
+2. A revision's author is the committing user's name, with an address that
+   names their account without disclosing their email.
+
 ## Future
 
-- Move large file content to an object store, keyed by the same content hash,
+- Move large file content to an object store, keyed by the same object ID,
   when database size or cost makes it worthwhile.
+- **Git access:** owners clone and fetch a workspace over Git's smart HTTP
+  protocol, and later push to it; a fetch seals the open head first. Serving
+  reads the object rows in batches while it writes the pack.
 - **Git connector:** a workspace connects to one branch of a Git remote over
   plain Git. A sync fetches only that branch's tip, merges a moved tip note by
   note, and pushes new revisions as fast-forward commits on the remote tip's
@@ -90,3 +104,4 @@ callers.
 - [Windows file naming rules](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file)
 - [Git path protections](https://git-scm.com/docs/git-config#Documentation/git-config.txt-coreprotectNTFS)
 - [Unicode normalization forms](https://unicode.org/reports/tr15/)
+- [Git objects](https://git-scm.com/book/en/v2/Git-Internals-Git-Objects)

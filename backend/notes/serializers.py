@@ -68,7 +68,7 @@ class ChangeSerializer(serializers.Serializer):
 class CallResultSerializer(serializers.Serializer):
     results = serializers.ListField(child=serializers.DictField())
     changes = ChangeSerializer(many=True)
-    revision = serializers.IntegerField(allow_null=True)
+    revision = serializers.CharField(allow_null=True)
     dryRun = serializers.BooleanField()
 
 

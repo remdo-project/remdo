@@ -97,7 +97,7 @@ class Call:
         return {
             "results": results,
             "changes": changes,
-            "revision": None if revision is None or dry_run else revision.pk,
+            "revision": None if dry_run else revision,
             "dryRun": dry_run,
         }
 
