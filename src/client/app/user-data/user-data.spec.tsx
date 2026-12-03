@@ -8,7 +8,7 @@ import { UserDataContext } from './user-data';
 import { useUserDataRead } from './use-user-data-read';
 import { NoteUnavailableError } from '#note-sdk';
 import Home from '#client/app/workspace/Home';
-import { openWorkspaceState } from '#client/app/workspace/workspaces/open-workspace';
+import { WORKSPACE_UNAVAILABLE_STATE } from '#client/app/workspace/workspaces/workspace-unavailable';
 import { TestMantineProvider } from '#tests';
 
 vi.mock('#client/app/session/client', () => ({
@@ -190,7 +190,7 @@ it('propagates unexpected SDK read failures', () => {
   })).toThrow(failure);
 });
 
-it('reports a workspace the bell chose that is no longer listed', async () => {
+it('reports a workspace that left the list while open', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const runtime = createUserDataRuntime('alice', client);
   vi.stubGlobal('fetch', vi.fn(async (request: Request) => {
@@ -204,7 +204,7 @@ it('reports a workspace the bell chose that is no longer listed', async () => {
     <Wrapper>
       <TestMantineProvider>
         <MemoryRouter>
-          <Link state={openWorkspaceState('gone')} to="/">Open gone</Link>
+          <Link state={WORKSPACE_UNAVAILABLE_STATE} to="/">Open gone</Link>
           <Home />
         </MemoryRouter>
       </TestMantineProvider>

@@ -18,15 +18,19 @@ import type { WorkspaceEntry } from './use-workspaces';
 /** A workspace's document in the editor, joined to the workspace's room, whose hub saves it to the file. */
 export function WorkspaceDocumentView({
   workspace,
+  zoomNoteId = null,
+  zoomRequestId,
+  onZoomNoteIdChange,
   onClose,
 }: {
   workspace: WorkspaceEntry;
+  zoomNoteId?: string | null;
+  zoomRequestId?: number;
+  onZoomNoteIdChange: (noteId: string | null, zoomRequestId: number) => void;
   onClose: () => void;
 }) {
-  // Workspaces have no routes yet, so zoom lives in this view.
-  const [zoomNoteId, setZoomNoteId] = useState<string | null>(null);
   return (
-    <EditorViewProvider docId={workspace.getId()} onZoomNoteIdChange={(noteId) => setZoomNoteId(noteId)} zoomNoteId={zoomNoteId}>
+    <EditorViewProvider docId={workspace.getId()} onZoomNoteIdChange={onZoomNoteIdChange} zoomNoteId={zoomNoteId} zoomRequestId={zoomRequestId}>
       <WorkspaceDocument onClose={onClose} workspace={workspace} zoomed={zoomNoteId !== null} />
     </EditorViewProvider>
   );

@@ -36,7 +36,7 @@ it('opens the workspace\'s document in the editor, under Home and the workspace\
   render(
     <QueryClientProvider client={new QueryClient()}>
       <TestMantineProvider>
-        <WorkspaceDocumentView onClose={onClose} workspace={workspace} />
+        <WorkspaceDocumentView onClose={onClose} onZoomNoteIdChange={vi.fn()} workspace={workspace} />
       </TestMantineProvider>
     </QueryClientProvider>,
   );

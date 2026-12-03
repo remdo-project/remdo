@@ -168,11 +168,10 @@ test('owner shares a workspace with a local account; the member edits and an unr
       await waitForSynced(peer);
       await expect(editor).toContainText('Owner content and member content');
 
-      // Returning to the entry the bell opened the workspace from shows Home's list.
+      // The bell opened the workspace at its URL, so returning to that entry reopens it.
       await peer.goto('/sign-out');
       await peer.goBack();
-      await expect(peer.getByRole('group', { name: 'Current Server', exact: true })).toBeVisible();
-      await expect(peer.getByRole('heading', { name: 'Team plan', level: 1 })).toHaveCount(0);
+      await expect(peer.getByRole('heading', { name: 'Team plan', level: 1 })).toBeVisible();
     }, testInfo);
 
     const listing = await strangerContext.request.get('/api/workspaces');

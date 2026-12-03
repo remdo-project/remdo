@@ -1,0 +1,116 @@
+import { QueryClient } from '@tanstack/react-query';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { createMemoryRouter, RouterProvider, useLocation } from 'react-router-dom';
+import { NOTES_QUERY_KEY } from '#client/app/user-data/stored-user-data';
+import { parseDocumentRef } from '#document-routes';
+import { serveWorkspaces, TestAccountProvider, TestMantineProvider } from '#tests';
+import NoteRoute from './NoteRoute';
+
+// The views behind the route join live rooms, which this test of the choice between them doesn't run.
+vi.mock('./workspaces/WorkspaceDocumentView', () => ({
+  WorkspaceDocumentView: ({ workspace, zoomNoteId, onZoomNoteIdChange, onClose }: {
+    workspace: { getId: () => string };
+    zoomNoteId: string | null;
+    onZoomNoteIdChange: (noteId: string | null, zoomRequestId: number) => void;
+    onClose: () => void;
+  }) => (
+    <>
+      <p>{`workspace ${workspace.getId()} zoomed to ${zoomNoteId}`}</p>
+      <button onClick={() => onZoomNoteIdChange('note1', 1)} type="button">Zoom</button>
+      <button onClick={onClose} type="button">Close</button>
+    </>
+  ),
+}));
+vi.mock('./DocumentRoute', () => ({ default: () => <p>editor document</p> }));
+
+let client: QueryClient;
+
+function Home() {
+  const location = useLocation();
+  return <p>{`Home ${JSON.stringify(location.state)}`}</p>;
+}
+
+function renderRoute(path: string, status = 'authenticated') {
+  const router = createMemoryRouter([
+    // Like the app's, Home's loader keeps the route open while it runs.
+    { path: '/', loader: () => new Promise((resolve) => { setTimeout(resolve, 50, null); }), element: <Home /> },
+    {
+      path: 'n/:docRef',
+      loader: ({ params }) => ({ ...parseDocumentRef(params.docRef), sessionState: { status } }),
+      element: <NoteRoute />,
+      hydrateFallbackElement: <div />,
+    },
+  ], { initialEntries: [path] });
+  render(
+    <TestAccountProvider client={client}>
+      <TestMantineProvider>
+        <RouterProvider router={router} />
+      </TestMantineProvider>
+    </TestAccountProvider>,
+  );
+  return router;
+}
+
+beforeEach(() => {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  localStorage.clear();
+});
+
+it('opens a listed workspace, zoomed to the note its URL names, over an editor document with its ID', async () => {
+  serveWorkspaces([{ id: 'trip', text: 'Trip', sharedBy: null, members: [] }]);
+  const router = renderRoute('/n/trip_note3');
+
+  expect(await screen.findByText('workspace trip zoomed to note3')).toBeInTheDocument();
+  expect(screen.queryByText('editor document')).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Zoom' }));
+  expect(await screen.findByText('workspace trip zoomed to note1')).toBeInTheDocument();
+  expect(router.state.location.pathname).toBe('/n/trip_note1');
+  expect(router.state.historyAction).toBe('REPLACE');
+});
+
+it('opens an ID the account lists no workspace for as an editor document', async () => {
+  serveWorkspaces([{ id: 'trip', text: 'Trip', sharedBy: null, members: [] }]);
+  renderRoute('/n/other');
+
+  expect(await screen.findByText('editor document')).toBeInTheDocument();
+});
+
+it('opens an editor document offline, before the workspace list loads', async () => {
+  serveWorkspaces([]);
+  vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+  renderRoute('/n/trip', 'offline-remembered');
+
+  expect(await screen.findByText('editor document')).toBeInTheDocument();
+});
+
+it('returns Home with a notice when the open workspace leaves the list', async () => {
+  const { server } = serveWorkspaces([{ id: 'trip', text: 'Trip', sharedBy: null, members: [] }]);
+  renderRoute('/n/trip');
+  await screen.findByText('workspace trip zoomed to null');
+
+  server.workspaces = [];
+  await act(() => client.invalidateQueries({ queryKey: NOTES_QUERY_KEY }));
+
+  expect(await screen.findByText('Home {"workspaceUnavailable":true}')).toBeInTheDocument();
+});
+
+it('returns Home without a notice when the view closes, even if its workspace left the list first', async () => {
+  const { server } = serveWorkspaces([{ id: 'trip', text: 'Trip', sharedBy: null, members: [] }]);
+  renderRoute('/n/trip');
+  const close = await screen.findByRole('button', { name: 'Close' });
+
+  server.workspaces = [];
+  // Delete refreshes the list before the view closes.
+  await act(async () => {
+    await client.refetchQueries({ queryKey: NOTES_QUERY_KEY });
+    fireEvent.click(close);
+  });
+
+  expect(await screen.findByText('Home null')).toBeInTheDocument();
+});

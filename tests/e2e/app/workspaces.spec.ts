@@ -1,8 +1,8 @@
 import type { Page } from '@playwright/test';
 import { expect, setExpectedConsoleIssues, test } from '#e2e/fixtures';
 import type { components } from '#platform/http/api-schema';
-import { ensureReady } from '../editor/_support/bridge';
-import { noteRow, setCaretAtText } from '../editor/_support/locators';
+import { ensureReady, getEditorState } from '../editor/_support/bridge';
+import { clearZoom, noteRow, setCaretAtText, zoomBreadcrumbs } from '../editor/_support/locators';
 import { openNoteMenu } from '../editor/_support/menu';
 
 async function accountWorkspaces(page: Page): Promise<Array<{ ref: string }>> {
@@ -71,6 +71,40 @@ test('a workspace opens from Home as its document, saves, renames and deletes', 
 
   await expect(currentServer.getByRole('button', { name: 'Lisbon 2027' })).toHaveCount(0);
   expect(await accountWorkspaces(page)).toEqual([]);
+});
+
+interface StateNode { text?: string; children?: StateNode[]; noteId?: string }
+
+function cacheIdOf(node: StateNode, text: string): string | undefined {
+  if (node.children?.some((child) => child.text === text)) return node.noteId;
+  for (const child of node.children ?? []) {
+    const found = cacheIdOf(child, text);
+    if (found) return found;
+  }
+}
+
+test('a workspace opens at its URL, and a note in it at its zoom URL', async ({ page }) => {
+  const created = await call(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'Lisbon', content: '- Day one\n    - Alfama\n- Day two\n' }]);
+  const workspace = String(created.results[0]!.ref);
+  await openWorkspace(page, 'Lisbon');
+  await expect(page).toHaveURL(`/n/${workspace}`);
+
+  const state = await getEditorState(page) as { root: StateNode };
+  const dayOne = cacheIdOf(state.root, 'Day one')!;
+  await page.goto(`/n/${workspace}_${dayOne}`);
+  const current = zoomBreadcrumbs(page).locator('[aria-current="page"]');
+  await expect(current).toHaveText('Day one');
+  await page.reload();
+  await expect(current).toHaveText('Day one');
+  await expect(noteRow(page, 'Alfama')).toBeVisible();
+  await expect(noteRow(page, 'Day two')).toBeHidden();
+
+  await clearZoom(page);
+  await expect(page).toHaveURL(`/n/${workspace}`);
+  await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('button', { name: 'Home' }).click();
+  await expect(page).toHaveURL('/');
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Lisbon', level: 1 })).toBeVisible();
 });
 
 test('Home follows a workspace made elsewhere', async ({ page }) => {

@@ -2,7 +2,7 @@ import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { Button, Dialog, DialogTrigger, Heading, Popover, Tooltip, TooltipTrigger } from 'react-aria-components';
 import { IconBell, IconUsers } from '@tabler/icons-react';
-import { openWorkspaceState } from '#client/app/workspace/workspaces/open-workspace';
+import { createDocumentPath } from '#document-routes';
 import { useWorkspaces } from '#client/app/workspace/workspaces/use-workspaces';
 import { Icon } from '#client/ui/Icon';
 import { formatNavigationLabel } from '#client/ui/navigation-label';
@@ -45,7 +45,7 @@ function SharedDocumentsPanel({ close }: { close: () => void }) {
       <ul className="shared-documents-list">
         {shared.map((workspace) => (
           <li key={workspace.getId()}>
-            <Link onClick={close} state={openWorkspaceState(workspace.getId())} to="/">
+            <Link onClick={close} to={createDocumentPath(workspace.getId())}>
               <Icon icon={IconUsers} size={18} />
               <span>
                 <span className="shared-document-name">{formatNavigationLabel(workspace.getText(), Number.POSITIVE_INFINITY)}</span>

@@ -48,7 +48,7 @@ afterEach(() => {
 });
 
 describe('shared with you bell', () => {
-  it('lists only workspaces owned by others and opens one on Home', async () => {
+  it('lists only workspaces owned by others and opens one at its URL', async () => {
     serveWorkspaces([
       { id: 'mine', text: 'Private plan', sharedBy: null, members: [] },
       { id: 'mineShared', text: 'My shared plan', sharedBy: null, members: [BOB] },
@@ -62,7 +62,7 @@ describe('shared with you bell', () => {
     expect(within(panel).queryByText('My shared plan')).toBeNull();
     fireEvent.click(link);
 
-    await waitFor(() => expect(screen.getByTestId('destination')).toHaveTextContent('/ {"openWorkspace":"received"}'));
+    await waitFor(() => expect(screen.getByTestId('destination')).toHaveTextContent('/n/received null'));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
