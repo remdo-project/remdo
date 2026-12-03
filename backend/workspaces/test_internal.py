@@ -9,7 +9,7 @@ from django.db import DatabaseError
 from django.test import Client, TestCase, override_settings
 
 from . import outline_tree, store, text_format
-from .models import DocumentState, GitObject, Workspace
+from .models import DocumentState, GitObject, Workspace, WorkspaceMember
 
 EMPTY = {"id": None, "children": []}
 
@@ -28,9 +28,12 @@ class WorkspaceRoomTests(TestCase):
         cls.owner.user_permissions.add(Permission.objects.get(codename="use_workspaces"))
         cls.other = User.objects.create_user("other@example.test")
         cls.other.user_permissions.add(Permission.objects.get(codename="use_workspaces"))
+        cls.member = User.objects.create_user("member@example.test", first_name="Mia")
+        cls.member.user_permissions.add(Permission.objects.get(codename="use_workspaces"))
 
     def setUp(self):
         self.workspace = Workspace.objects.create(name="Notes", owner=self.owner)
+        WorkspaceMember.objects.create(workspace=self.workspace, user=self.member)
         self.client = Client(enforce_csrf_checks=True)
         self.authorize_url = f"/internal/collaboration/workspaces/{self.workspace.pk}/authorize"
         self.content = f"/internal/collaboration/workspaces/{self.workspace.pk}/content"
@@ -41,12 +44,13 @@ class WorkspaceRoomTests(TestCase):
         self.assertEqual(response.status_code, 200)
         return response.json()
 
-    def save(self, tree, version, state=b"state", load=False):
+    def save(self, tree, version, state=b"state", load=False, author=None):
         body = {
             "state": base64.b64encode(state).decode(),
             "tree": tree,
             "version": version,
             "load": load,
+            "author": author,
         }
         return self.client.put(
             self.content,
@@ -58,7 +62,7 @@ class WorkspaceRoomTests(TestCase):
     def readme(self):
         return store.read(self.workspace, "README.md")
 
-    def test_only_the_owner_with_workspaces_may_open_the_room(self):
+    def test_only_the_owner_and_members_with_workspaces_may_open_the_room(self):
         def authorize(user):
             self.client.force_login(user)
             return self.client.get(
@@ -66,6 +70,7 @@ class WorkspaceRoomTests(TestCase):
             )
 
         self.assertEqual(authorize(self.owner).json(), {"userId": str(self.owner.pk)})
+        self.assertEqual(authorize(self.member).json(), {"userId": str(self.member.pk)})
         self.assertEqual(authorize(self.other).status_code, 403)
         self.owner.user_permissions.clear()
         self.owner = User.objects.get(pk=self.owner.pk)
@@ -121,6 +126,24 @@ class WorkspaceRoomTests(TestCase):
             store.files_at(self.workspace, revision.id), {"README.md": b"- one\n- two\n"}
         )
         self.assertEqual(notify.call_count, 2)
+
+    def test_a_save_is_authored_by_its_editor_if_they_have_access_or_else_by_the_owner(self):
+        saves = [
+            ("- one\n", str(self.member.pk)),
+            ("- one\n- two\n", None),
+            ("- two\n", str(self.other.pk)),
+        ]
+        version = None
+        with patch("workspaces.internal.notify_document_list_changed") as notify:
+            for text, author in saves:
+                version = self.save(tree_of(text), version, author=author).json()["version"]
+
+        # Newest first: the owner's save seals the member's revision; the stranger's continues it.
+        self.assertEqual(
+            [revision.author for revision in store.history(self.workspace)],
+            [store.ident(self.owner), store.ident(self.member)],
+        )
+        notify.assert_called_with({self.owner.pk, self.member.pk})
 
     def test_a_loading_rooms_save_writes_no_file_even_when_its_tree_reads_differently(self):
         changed = store.commit(self.workspace, self.owner, "agent", {"README.md": (None, b"- a\n")})

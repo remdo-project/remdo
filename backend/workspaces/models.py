@@ -18,7 +18,17 @@ def workspace_id():
     return "".join(secrets.choice(WORKSPACE_ID_ALPHABET) for _ in range(WORKSPACE_ID_LENGTH))
 
 
+class WorkspaceQuerySet(models.QuerySet):
+    def accessible_to(self, user):
+        return self.filter(
+            models.Q(owner=user)
+            | models.Q(pk__in=WorkspaceMember.objects.filter(user=user).values("workspace"))
+        )
+
+
 class Workspace(models.Model):
+    objects = WorkspaceQuerySet.as_manager()
+
     id = models.CharField(primary_key=True, max_length=20, default=workspace_id, editable=False)
     name = models.CharField(max_length=WORKSPACE_NAME_MAX_LENGTH)
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
@@ -31,6 +41,20 @@ class Workspace(models.Model):
     class Meta:
         ordering = ["created_at", "id"]
         permissions = [("use_workspaces", "Can use workspaces")]
+
+    def audience(self):
+        return {self.owner_id, *self.members.values_list("user_id", flat=True)}
+
+
+class WorkspaceMember(models.Model):
+    workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE, related_name="members")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+
+    class Meta:
+        default_permissions = ()
+        constraints = [
+            models.UniqueConstraint(fields=["workspace", "user"], name="one_member_per_workspace")
+        ]
 
 
 class GitObject(models.Model):

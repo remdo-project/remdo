@@ -129,18 +129,17 @@ Every source has one owner. An editor document may have zero or more
 direct grants; a new one has none. Its URL only locates it; ownership or a grant
 authorizes access. An [account root](../outliner/note-model.md#definitions) takes no direct grants and
 cannot be renamed or deleted. A [workspace](../workspaces/store.md#definitions)
-takes no direct grants; only its owner can read, change or delete it through the
-app and its integrations, and other users are refused as if it didn't exist.
-**Deterministic.**
+may have zero or more members; a new one has none. Its owner and members can
+read and change it through the app and its integrations, only its owner can
+delete it, and other users are refused as if it didn't exist. **Deterministic.**
+
+Only the owner can grant an editor document or add a member to a workspace.
+Sharing identifies the recipient by email; a grant or membership is created only
+when that email matches an account on the source's server, and gives that user
+full access. Only the owner receives the recipient list.
+A recipient also receives the owner's email and available display name.
 
 The rest of this section and its subsections apply to editor documents.
-
-Only the owner can grant a document to another local user. Sharing
-identifies the grantee by email; a grant is created only when that email matches
-an account on the document's server. A direct grant gives that user
-full document access.
-Only the owner receives the document's recipient list.
-A recipient also receives the document owner's email and available display name.
 
 Users with full document access may [rename the document](../outliner/location-header.md#document-rename). The document's server authorizes
 each submission using the caller's current access; client metadata caches do not
@@ -265,7 +264,6 @@ established collaboration connections keep their authorization until disconnect.
 ## Future
 
 - Consider offering a readable export before document deletion.
-- Add workspace members with full access, as editor documents have grants.
 - Consider password changes when adding account self-service.
 - Add audit logging and rate limiting to future public-policy changes.
 - Define anonymous access and public documents.

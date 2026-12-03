@@ -3,7 +3,7 @@ from unittest.mock import patch
 from accounts.models import User
 from django.test import TestCase
 from workspaces import store
-from workspaces.models import Workspace
+from workspaces.models import Workspace, WorkspaceMember
 
 from . import service as notes
 
@@ -142,4 +142,45 @@ class AccountRootAndReferenceTests(TestCase):
             notify.assert_not_called()
 
             notes.call(self.owner, [insert])
-        notify.assert_called_once_with([self.owner.pk])
+        notify.assert_called_once_with({self.owner.pk})
+
+
+class WorkspaceMemberTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.owner = User.objects.create_user("owner@example.test", "Owner-password-123")
+        cls.member = User.objects.create_user("member@example.test", "Member-password-123")
+        cls.other = User.objects.create_user("other@example.test", "Other-password-123")
+
+    def setUp(self):
+        self.workspace = Workspace.objects.create(name="Team", owner=self.owner)
+        for user in (self.member, self.other):
+            WorkspaceMember.objects.create(workspace=self.workspace, user=user)
+
+    def test_members_see_the_workspace_listed_once_beside_their_own(self):
+        Workspace.objects.create(name="Home", owner=self.member)
+
+        for user, names in ((self.owner, ["Team"]), (self.member, ["Home", "Team"])):
+            with self.subTest(user=user.email):
+                children = notes.read(user, depth=1)["children"]
+                self.assertEqual([child["text"] for child in children], names)
+
+    def test_a_member_changes_the_workspace_but_only_its_owner_deletes_it(self):
+        rename = {"op": "setText", "target": self.workspace.pk, "text": "Crew"}
+        delete = {"op": "delete", "target": self.workspace.pk, "withChildren": True}
+
+        self.assertEqual(
+            notes.read(self.member, self.workspace.pk, depth=0)["operations"], ["read", "setText"]
+        )
+        with patch("notes.service.notify_document_list_changed") as notify:
+            notes.call(self.member, [rename])
+        notify.assert_called_once_with({self.owner.pk, self.member.pk, self.other.pk})
+        self.assertEqual(Workspace.objects.get(pk=self.workspace.pk).name, "Crew")
+        with self.assertRaises(notes.Refusal) as refusal:
+            notes.call(self.member, [delete])
+        self.assertEqual(refusal.exception.code, "INVALID_ARGUMENT")
+
+        with patch("notes.service.notify_document_list_changed") as notify:
+            notes.call(self.owner, [delete])
+        notify.assert_called_once_with({self.owner.pk, self.member.pk, self.other.pk})
+        self.assertFalse(Workspace.objects.filter(pk=self.workspace.pk).exists())

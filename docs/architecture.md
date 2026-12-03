@@ -275,8 +275,8 @@ the same database, as Git objects.
 ### Workspace document state
 
 A workspace's document is the hub room `workspace:<id>`, named apart from
-editor documents, and open to its owner's browser sessions; integrations change
-it through [note operations](specs/outliner/note-operations.md). Its cache row
+editor documents, and open to its owner's and members' browser sessions;
+integrations change it through [note operations](specs/outliner/note-operations.md). Its cache row
 holds the document's Yjs state, with the file version it builds on, and its
 tree; it is deleted with its workspace. The document's current tree is the
 row's tree when that reads as the current file, and otherwise the file's tree
@@ -293,11 +293,12 @@ unchanged.
   reads as an empty document, and loading writes no file. **Deterministic.**
 - **Save:** a [save](#collab-hub) [writes](#outline-tree) the tree as the
   document's file, as a
-  [continuing commit](specs/workspaces/store.md#commits) by the workspace's
-  owner, and the tree and state it was read from with that file's version, in one
-  transaction: both land or neither does. A save that leaves the file
-  unchanged updates only the row, and one whose kept lines would put the file
-  over its limit writes it in canonical spelling. **Deterministic.**
+  [continuing commit](specs/workspaces/store.md#commits) by the user who last
+  edited the room, or by the workspace's owner when that user is unknown or no
+  longer has access, and the tree and state it was read from with that file's
+  version, in one transaction: both land or neither does. A save that leaves
+  the file unchanged updates only the row, and one whose kept lines would put
+  the file over its limit writes it in canonical spelling. **Deterministic.**
 - **Stale save:** when the file changed since the room's state, a save writes
   nothing. The room takes the file as a load does, applying it to the row's
   state and saving that, then merges the result into its own state as Yjs

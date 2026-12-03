@@ -20,13 +20,13 @@ SAVE_MESSAGE = "Edit in the editor"
 
 @require_GET
 def authorize(request, workspace_id):
-    """Only the owner's browser sessions open the room; integrations use note operations."""
+    """Owners' and members' browser sessions open the room; integrations use note operations."""
     workspace = get_object_or_404(Workspace, pk=workspace_id)
     user = request.user
     if (
         request.headers.get("Origin") not in settings.CSRF_TRUSTED_ORIGINS
         or not user.is_authenticated
-        or user.pk != workspace.owner_id
+        or not Workspace.objects.accessible_to(user).filter(pk=workspace.pk).exists()
         or not can_use_workspaces(user)
     ):
         return HttpResponse(status=403)
@@ -109,12 +109,22 @@ def _save(request, workspace):
         return _refuse("MALFORMED")
     if len(canonical.encode()) > FILE_MAX_BYTES:
         return _refuse("TOO_LARGE")
-    return _write(workspace, base, state, data["tree"], canonical, loading=data.get("load") is True)
+    loading = data.get("load") is True
+    return _write(workspace, base, state, data["tree"], canonical, loading, data.get("author"))
+
+
+def _author(workspace, user_id):
+    """The member with `user_id`, or else the owner."""
+    if user_id is not None:
+        member = workspace.members.select_related("user").filter(user_id=user_id).first()
+        if member is not None:
+            return member.user
+    return workspace.owner
 
 
 @transaction.atomic
-def _write(workspace, base, state, tree, canonical, loading):
-    """Save the room's `tree`, whose text is `canonical`."""
+def _write(workspace, base, state, tree, canonical, loading, author):
+    """Save the room's `tree`, whose text is `canonical`, as an edit by the user ID `author`."""
     document = text_format.read(canonical)
     reading = text_format.to_json(document)
     locked = Workspace.objects.select_for_update().get(pk=workspace.pk)
@@ -134,9 +144,13 @@ def _write(workspace, base, state, tree, canonical, loading):
             # Kept spellings can be longer than the canonical text, which fits.
             content = canonical.encode()
         store.commit(
-            locked, locked.owner, SAVE_MESSAGE, {README: (version, content)}, continuing=True
+            locked,
+            _author(locked, author),
+            SAVE_MESSAGE,
+            {README: (version, content)},
+            continuing=True,
         )
-        notify_document_list_changed([locked.owner_id])
+        notify_document_list_changed(locked.audience())
         _readings.pop((locked.pk, version), None)
         version = store.blob_hash(content)
         _remember(locked, version, reading)

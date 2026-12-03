@@ -87,6 +87,8 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
   const queuedSaves = new Map<Document, Promise<void>>();
   // A loaded workspace room's file version, which its Yjs state holds.
   const workspaceVersions = new WeakMap<Document, string | null>();
+  // The user ID of a workspace room's latest editor, who authors its next save.
+  const workspaceEditors = new WeakMap<Document, string>();
   const queuedTakes = new Map<Document, Promise<void>>();
   const warnedClientIds = new WeakSet<Document>();
   // By room name, so a client joining a room reloaded since its save was refused still learns it.
@@ -163,12 +165,12 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
     response.writeHead(204).end();
   }
 
-  function putWorkspace(name: string, doc: Y.Doc, version: string | null, load: boolean) {
+  function putWorkspace(name: string, doc: Y.Doc, version: string | null, load: boolean, author: string | null = null) {
     const { tree, state } = saveTree(doc);
     return requestDjango(endpoint(name, 'content'), {
       method: 'PUT',
       headers: { ...internalHeaders, 'Content-Type': 'application/json' },
-      body: Buffer.from(JSON.stringify({ state: Buffer.from(state).toString('base64'), tree, version, load })),
+      body: Buffer.from(JSON.stringify({ state: Buffer.from(state).toString('base64'), tree, version, load, author })),
       signal: AbortSignal.timeout(DJANGO_REQUEST_TIMEOUT_MS),
     });
   }
@@ -179,7 +181,9 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
    */
   async function saveWorkspaceRoom(document: Document) {
     for (;;) {
-      const response = await putWorkspace(document.name, document, workspaceVersions.get(document) ?? null, false);
+      const response = await putWorkspace(
+        document.name, document, workspaceVersions.get(document) ?? null, false, workspaceEditors.get(document) ?? null,
+      );
       if (response.status !== 409) {
         if (response.ok) workspaceVersions.set(document, (JSON.parse(response.body.toString()) as WorkspaceContent).version);
         return response;
@@ -433,7 +437,8 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
       if (response.status === 401) throw new AuthorizationRejected();
       if ([403, 404].includes(response.status)) throw new Error('collaboration.access-denied');
       if (!response.ok) throw new CollaborationUnavailable();
-      return { operator };
+      const { userId } = JSON.parse(response.body.toString()) as { userId?: string };
+      return { operator, userId };
     },
     // A client that missed the save changing it, such as one reconnecting, still learns the state.
     async connected({ connection }) {
@@ -452,9 +457,11 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
         connection.sendStateless(encodePersistenceMessage({ type: 'persist-failed', id: message.id }));
       }
     },
-    async onChange({ document, transactionOrigin }) {
+    async onChange({ context, document, transactionOrigin }) {
       if (deleted.has(document) || transactionOrigin === TAKEN) return;
       dirty.set(document, ++revision);
+      const { userId } = (context ?? {}) as { userId?: string };
+      if (userId) workspaceEditors.set(document, userId);
     },
     async beforeUnloadDocument({ document }) {
       if (dirty.has(document)) {
