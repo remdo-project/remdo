@@ -34,19 +34,15 @@ it('exposes document identity while missing sources stay unavailable', async () 
   expect(document.getKind()).toBe('document');
   expect(document.as('document')).toBe(document);
   expect(document.getParent).toThrow(NoteUnavailableError);
-  expect(document.getChildren()).toEqual([document.content, document.access]);
+  expect(document.getChildren()).toEqual([document.content]);
   expect(document.content.getKind()).toBe('collection');
-  expect(document.access.getKind()).toBe('collection');
   expect(document.content.getParent()).toBe(document);
-  expect(document.access.getParent()).toBe(document);
-  for (const read of [document.getText, document.access.getChildren, document.getSharingSuggestions, document.content.getChildren, document.content.getChildListType]) {
+  for (const read of [document.getText, document.content.getChildren, document.content.getChildListType]) {
     expect(read).toThrow(NoteUnavailableError);
   }
   expect(document.canRename()).toBe(false);
-  expect(document.canShareWith()).toBe(false);
   expect(document.canDelete()).toBe(false);
   await expect(document.rename('Title')).rejects.toBeInstanceOf(NoteUnavailableError);
-  await expect(document.shareWith('reader@example.test')).rejects.toBeInstanceOf(NoteUnavailableError);
   await expect(document.delete()).rejects.toBeInstanceOf(NoteUnavailableError);
   await expect(document.content.appendChildren([{ text: 'Child' }])).rejects.toBeInstanceOf(NoteUnavailableError);
 });
@@ -138,35 +134,28 @@ it('keeps repeated subscriptions by the same listener independent', () => {
   expect(content.listeners.size).toBe(0);
 });
 
-it('observes Content and Access independently and expires both collections with their host', () => {
+it('observes Content independently and expires it with its host', () => {
   const { listeners: metadataListeners, metadata } = createMetadata();
   const content = createContent();
   const controller = new AbortController();
   const document = createDocumentNote('document', { metadata, content: content.source, signal: controller.signal });
   const documentChanged = vi.fn();
   const contentChanged = vi.fn();
-  const accessChanged = vi.fn();
   document.subscribe(documentChanged);
   document.content.subscribe(contentChanged);
-  document.access.subscribe(accessChanged);
 
   for (const listener of metadataListeners) listener();
   expect(documentChanged).toHaveBeenCalledTimes(1);
-  expect(accessChanged).toHaveBeenCalledTimes(1);
   expect(contentChanged).not.toHaveBeenCalled();
   for (const listener of content.listeners) listener();
   expect(documentChanged).toHaveBeenCalledTimes(2);
-  expect(accessChanged).toHaveBeenCalledTimes(1);
   expect(contentChanged).toHaveBeenCalledTimes(1);
 
   controller.abort();
   expect(documentChanged).toHaveBeenCalledTimes(3);
-  expect(accessChanged).toHaveBeenCalledTimes(2);
   expect(contentChanged).toHaveBeenCalledTimes(2);
   expect(document.content.getParent).toThrow(NoteUnavailableError);
-  expect(document.access.getChildren).toThrow(NoteUnavailableError);
   expect(document.content.getId()).toBe('document/content');
-  expect(document.access.getId()).toBe('document/access');
   expect(metadataListeners.size).toBe(0);
   expect(content.listeners.size).toBe(0);
 });

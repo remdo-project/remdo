@@ -8,7 +8,6 @@ import { UserDataContext } from './user-data';
 import { useUserDataRead } from './use-user-data-read';
 import { NoteUnavailableError } from '#note-sdk';
 import Home from '#client/app/workspace/Home';
-import { SharedDocumentsButton } from '#client/app/shell/SharedDocumentsButton';
 import { TestMantineProvider } from '#tests';
 
 vi.mock('#client/app/session/client', () => ({
@@ -188,26 +187,4 @@ it('propagates unexpected SDK read failures', () => {
   expect(() => renderHook(() => useUserDataRead(() => { throw failure; }), {
     wrapper: wrapperFor(runtime),
   })).toThrow(failure);
-});
-
-it('reads the received-document list only while the sharing panel is open', async () => {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const runtime = createUserDataRuntime('alice', client);
-  vi.stubGlobal('fetch', vi.fn(async (request: Request) => Response.json(
-    new URL(request.url).pathname === '/api/current-user'
-      ? { userId: 'alice' }
-      : [{ id: 'received', title: 'Shared notes', shareable: false }],
-  )));
-  const readChildren = vi.spyOn(runtime.userData.documents, 'getChildren');
-  const host = document.createElement('span');
-  document.body.append(host);
-  const Wrapper = wrapperFor(runtime);
-  const view = render(
-    <Wrapper><TestMantineProvider><MemoryRouter><SharedDocumentsButton host={host} /></MemoryRouter></TestMantineProvider></Wrapper>,
-  );
-  onTestFinished(() => { view.unmount(); host.remove(); runtime.dispose(); });
-
-  expect(readChildren).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Shared with you' }));
-  expect(await screen.findByRole('link', { name: /Shared notes/u })).toHaveAttribute('href', '/n/received');
 });

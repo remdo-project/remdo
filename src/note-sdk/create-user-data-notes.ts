@@ -1,4 +1,3 @@
-import type { DocumentAccessView, DocumentContactView } from '#domain/documents/access';
 import type { UserDocument } from '#domain/documents/user-data';
 import type {
   DocumentSourceNote,
@@ -24,7 +23,6 @@ interface UserDataNoteActions {
   deleteDocument?: (documentId: NoteId) => Promise<void>;
   documentSources?: CollectionSource<DocumentSource>;
   renameDocument?: (documentId: NoteId, title: string) => Promise<unknown>;
-  shareDocument?: (documentId: NoteId, email: string) => Promise<DocumentAccessView>;
 }
 
 export interface DocumentSource {
@@ -69,38 +67,7 @@ function resolveCollectionSource<Item extends { id: NoteId }>(
   return createArrayCollectionSource(input);
 }
 
-function documentAccessSource(access: DocumentAccessView) {
-  return {
-    getId: () => `${access.documentId}/access/${encodeURIComponent(access.granteeUserId)}`,
-    getText: () => access.name || access.email,
-    getEmail: () => access.email,
-    getGranteeUserId: () => access.granteeUserId,
-    getName: () => access.name,
-  };
-}
-
 const unsubscribeNothing = () => {};
-
-function sharingSuggestions(document: UserDocument, documents: readonly UserDocument[]): DocumentContactView[] {
-  if (!document.shareable) return [];
-  const existing = new Set((document.access ?? []).map((access) => access.granteeUserId));
-  const contacts = new Map<string, { contact: DocumentContactView; outgoing: boolean }>();
-  for (const candidate of documents) {
-    if (candidate.shareable) {
-      for (const access of candidate.access ?? []) {
-        const contact = { userId: access.granteeUserId, email: access.email, name: access.name };
-        if (!existing.has(contact.userId)) contacts.set(contact.userId, { contact, outgoing: true });
-      }
-    } else if (candidate.sharedBy && !existing.has(candidate.sharedBy.userId) && !contacts.has(candidate.sharedBy.userId)) {
-      contacts.set(candidate.sharedBy.userId, { contact: candidate.sharedBy, outgoing: false });
-    }
-  }
-  return [...contacts.values()].sort((a, b) => (
-    Number(b.outgoing) - Number(a.outgoing)
-    || (a.contact.name || a.contact.email).localeCompare(b.contact.name || b.contact.email)
-    || a.contact.email.localeCompare(b.contact.email)
-  )).map(({ contact }) => contact);
-}
 
 function createDocumentHandle(
   noteId: NoteId,
@@ -114,23 +81,6 @@ function createDocumentHandle(
     return document;
   };
   const { subscribe } = documents;
-  const grants = () => (read().access ?? []).map(documentAccessSource);
-  const access = {
-    getChildren: grants,
-    getById: (id: string) => grants().find(grant => grant.getId() === id) ?? null,
-  };
-
-  async function shareWith(email: string) {
-    const actions = getActions();
-    if (!actions.shareDocument) {
-      throw new Error('Document sharing is not available for this document.');
-    }
-    if (typeof email !== 'string') {
-      throw new TypeError('document.shareWith(email) requires a user email.');
-    }
-    return documentAccessSource(await actions.shareDocument(noteId, email));
-  }
-
   async function rename(title: string): Promise<void> {
     const actions = getActions();
     if (!actions.renameDocument) {
@@ -154,10 +104,6 @@ function createDocumentHandle(
     metadata: {
       getParent: parent,
       getText: () => read().title,
-      access,
-      getSharingSuggestions: () => sharingSuggestions(read(), documents.getChildren()),
-      canShareWith: () => eligible(() => Boolean(getActions().shareDocument) && documents.getById(noteId)?.shareable === true),
-      shareWith,
       canRename: () => eligible(() => Boolean(getActions().renameDocument) && documents.getById(noteId) !== null),
       rename,
       canDelete: () => eligible(() => Boolean(getActions().deleteDocument) && documents.getById(noteId)?.deletable === true),

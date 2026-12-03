@@ -1,5 +1,4 @@
 import type {
-  DocumentAccessNote,
   DocumentSourceNote,
   DocumentNote,
   UserDataNote,
@@ -12,7 +11,6 @@ export interface NoteKinds {
   'user-data': UserDataNote;
   document: DocumentNote;
   'editor-note': OpenDocumentNote;
-  'document-access': DocumentAccessNote;
   'document-source': DocumentSourceNote;
   collection: CollectionNote;
 }

@@ -16,7 +16,7 @@ An open document exposes the document root and resolves editor notes by
 document-local note ID; cross-document identity for addressable editor notes
 uses the global [`noteAddress`](./note-ids.md#definitions). The document root
 is the same logical [document note](./user-data.md) exposed through account metadata.
-Its Content and Access collection notes are reachable from it. The Content
+Its Content collection note is reachable from it. The Content
 collection and each editor note support [children reads](./note-model.md#collections), which return references
 to their current direct editor children in order, and
 [appending](./insertion.md#appending-notes). Creating a live reference
@@ -25,7 +25,7 @@ current committed note; an unavailable note or server produces an identifiable
 unavailable-note error, distinct from unexpected read failures.
 
 Document metadata and editor content are independently available. A usable
-document reference returns its two child collection references even when either
+document reference returns its Content collection reference even when that
 collection's contents are unavailable. Synchronous reads use locally available
 state; the host owns asynchronous acquisition.
 

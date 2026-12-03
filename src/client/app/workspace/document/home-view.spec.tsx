@@ -1,38 +1,29 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createUserDataRootNote } from '#note-sdk';
 import type { DocumentNote, DocumentSourceNote } from '#note-sdk';
+import { useWorkspaces } from '../workspaces/use-workspaces';
 import { HomeView } from './HomeView';
 import type { HomeViewProps } from './HomeView';
-import { TestMantineProvider, setCoarsePointer } from '#tests';
+import { TestMantineProvider, serveWorkspaces, setCoarsePointer } from '#tests';
+import type { TestWorkspace } from '#tests';
 
 const documentNote = (
-  { id, title, rename = vi.fn(), remove = vi.fn(), canRename = true, canShareWith = false, canDelete = false, recipients = 0 }:
+  { id, title, rename = vi.fn(), remove = vi.fn(), canRename = true, canDelete = false }:
   {
     id: string;
     title: string;
     rename?: () => unknown;
     remove?: () => unknown;
     canRename?: boolean;
-    canShareWith?: boolean;
     canDelete?: boolean;
-    recipients?: number;
   },
 ): DocumentNote => ({
   getId: () => id,
   getText: () => title,
-  getSharingSuggestions: () => [],
-  access: {
-    getChildren: () => Array.from({ length: recipients }, (_, index) => ({
-      getEmail: () => `recipient-${index}@example.test`,
-      getId: () => `recipient-${index}`,
-      getName: () => '',
-      getText: () => `recipient-${index}@example.test`,
-    })),
-  },
   subscribe: () => vi.fn(),
   canRename: () => canRename,
-  canShareWith: () => canShareWith,
   canDelete: () => canDelete,
   rename,
   delete: remove,
@@ -45,6 +36,7 @@ const sourceNote = ({ id, label, documents }: {
 }): DocumentSourceNote => ({
   getId: () => id,
   getText: () => label,
+  getLocal: () => id === 'local',
   documents: { getChildren: () => documents },
 } as unknown as DocumentSourceNote);
 
@@ -84,6 +76,34 @@ const renderHome = (props: HomeViewProps) =>
     </TestMantineProvider>
   );
 
+function HomeWithWorkspaces(props: HomeViewProps) {
+  return <HomeView {...props} workspaces={useWorkspaces().workspaces} />;
+}
+
+/** Home listing `workspaces` beside the base documents, as the workspaces API serves them. */
+async function renderHomeWithWorkspaces(workspaces: TestWorkspace[]) {
+  serveWorkspaces(workspaces);
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <TestMantineProvider>
+        <HomeWithWorkspaces {...baseProps()} />
+      </TestMantineProvider>
+    </QueryClientProvider>,
+  );
+  await screen.findByRole('button', { name: workspaces.at(-1)!.text });
+  await waitFor(() => expect(screen.getAllByRole('button', { name: /^Actions for/u }).length).toBeGreaterThan(0));
+}
+
+const OLGA = { userId: 'olga', email: 'olga@example.test', name: 'Olga' };
+const member = (workspaceId: string, name: string) => ({
+  workspaceId, memberUserId: name.toLowerCase(), email: `${name.toLowerCase()}@example.test`, name,
+});
+const SHARING: TestWorkspace[] = [
+  { id: 'w1', text: 'Trip', sharedBy: null, members: [] },
+  { id: 'w2', text: 'Garden', sharedBy: null, members: [member('w2', 'Bob')] },
+  { id: 'w3', text: 'Book club', sharedBy: OLGA, members: [] },
+];
+
 const longName = `${'Quarterly planning '.repeat(4)}appendix`;
 const searchProps = (): HomeViewProps => {
   const props = baseProps();
@@ -107,7 +127,11 @@ const typeQuery = (value: string) => fireEvent.change(searchField(), { target: {
 const listedNames = () => [...document.querySelectorAll('.home-doc-label')].map((label) => label.textContent);
 
 describe('home view', () => {
-  afterEach(() => setCoarsePointer(false));
+  afterEach(() => {
+    setCoarsePointer(false);
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  });
 
   it('starts at the first document with available actions', () => {
     const props = baseProps(note => documentNote({ ...note, canRename: note.id === 'docC' }));
@@ -509,40 +533,47 @@ describe('home view', () => {
     expect(screen.queryByRole('group', { name: 'Empty server' })).toBeNull();
   });
 
-  it('marks documents shared with or by the user as Shared, leaving the accessible name unchanged', () => {
-    const props = baseProps(note => documentNote({
-      ...note,
-      canShareWith: note.id !== 'docC',
-      recipients: note.id === 'docB' ? 2 : 0,
-    }));
-    renderHome(props);
+  it('marks workspaces shared with or by the user as Shared, leaving the accessible name unchanged', async () => {
+    await renderHomeWithWorkspaces(SHARING);
 
-    const owned = screen.getByRole('button', { name: 'Project Roadmap' });
-    const sharedByYou = screen.getByRole('button', { name: 'Ideas' });
-    const sharedWithYou = screen.getByRole('button', { name: 'Team notes' });
+    const owned = screen.getByRole('button', { name: 'Trip' });
+    const sharedByYou = await screen.findByRole('button', { name: 'Garden', description: 'Shared by you' });
+    const sharedWithYou = screen.getByRole('button', { name: 'Book club' });
     expect(owned).toHaveAccessibleDescription('');
     expect(within(owned).queryByText('Shared')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Ideas' })).toHaveAccessibleDescription('');
     expect(sharedByYou).toHaveAccessibleDescription('Shared by you');
     expect(sharedWithYou).toHaveAccessibleDescription('Shared with you');
     expect(within(sharedWithYou).getByText('Shared')).toHaveAttribute('title', 'Shared with you');
-    expect(screen.getByRole('button', { name: 'Shared by you, manage sharing for Ideas' }))
+    expect(screen.getByRole('button', { name: 'Shared by you, manage sharing for Garden' }))
       .toHaveAttribute('title', 'Shared by you');
   });
 
-  it('opens the sharing surface from the marker of a document the user shared, not from a received one', async () => {
-    const props = baseProps(note => documentNote({
-      ...note,
-      canShareWith: note.id !== 'docC',
-      recipients: note.id === 'docB' ? 1 : 0,
-    }));
-    renderHome(props);
+  it('opens the sharing surface from the marker of a workspace the user shared, not from a received one', async () => {
+    await renderHomeWithWorkspaces(SHARING);
 
-    expect(screen.queryByRole('button', { name: /manage sharing for Team notes/u })).toBeNull();
-    expect(screen.queryByRole('button', { name: /manage sharing for Project Roadmap/u })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Shared by you, manage sharing for Ideas' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Shared by you, manage sharing for Garden' }));
 
-    const dialog = await screen.findByRole('dialog', { name: 'Share “Ideas”' });
-    expect(within(dialog).getByText('recipient-0@example.test')).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog', { name: 'Share “Garden”' });
+    expect(within(dialog).getByText('Bob')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /manage sharing for Book club/u })).toBeNull();
+    expect(screen.queryByRole('button', { name: /manage sharing for Trip/u })).toBeNull();
+  });
+
+  it('suggests members of the user\'s workspaces, then owners of received ones, leaving out current members', async () => {
+    await renderHomeWithWorkspaces([
+      { id: 'w1', text: 'Trip', sharedBy: null, members: [member('w1', 'Zoe')] },
+      { id: 'w2', text: 'Garden', sharedBy: null, members: [member('w2', 'Zoe'), member('w2', 'Bob')] },
+      { id: 'w3', text: 'Book club', sharedBy: OLGA, members: [] },
+      { id: 'w4', text: 'Recipes', sharedBy: { userId: 'bob', email: 'bob@example.test', name: 'Bob' }, members: [] },
+    ]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Actions for Trip' })[0]!);
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Share…' }));
+
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Add a person by email' }), { target: { value: 'example' } });
+
+    const options = await screen.findAllByRole('option');
+    expect(options.map(option => option.getAttribute('aria-label'))).toEqual(['Bob, bob@example.test', 'Olga, olga@example.test']);
   });
 
   it('invokes the New document action', () => {
@@ -638,17 +669,19 @@ describe('home view', () => {
     await waitFor(() => expect(screen.queryByLabelText('Document name')).toBeNull());
   });
 
-  it('offers sharing only for a document the user can share', async () => {
-    const props = baseProps(note => documentNote({ ...note, canShareWith: note.id === 'docB' }));
-    renderHome(props);
+  it('offers sharing only for a workspace the user owns', async () => {
+    await renderHomeWithWorkspaces(SHARING);
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Actions for Ideas' })[0]!);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Actions for Trip' })[0]!);
     expect(await screen.findByRole('menuitem', { name: 'Share…' })).toBeInTheDocument();
 
-    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Actions for Project Roadmap' }))[0]!);
-    expect(await screen.findByRole('menuitem', { name: 'Rename…' })).toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: 'Share…' })).toBeNull();
+    for (const name of ['Book club', 'Ideas']) {
+      fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+      await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+      fireEvent.click((await screen.findAllByRole('button', { name: `Actions for ${name}` }))[0]!);
+      expect(await screen.findByRole('menuitem', { name: 'Rename…' })).toBeInTheDocument();
+      expect(screen.queryByRole('menuitem', { name: 'Share…' })).toBeNull();
+    }
   });
 
   it('omits deletion for a document the user cannot delete', async () => {
@@ -702,7 +735,7 @@ describe('home view', () => {
   });
 
   it('omits the menu for a document that cannot be renamed', () => {
-    const props = baseProps(note => documentNote({ ...note, canRename: false, canShareWith: false }));
+    const props = baseProps(note => documentNote({ ...note, canRename: false }));
     renderHome(props);
 
     expect(screen.queryByRole('button', { name: /^Actions for/ })).toBeNull();
@@ -819,7 +852,7 @@ describe('home view', () => {
     });
 
     it('uses current note names for filtering and rendering when the same references are read again', () => {
-      let documents = [{ id: 'draft', title: 'Draft', shareable: true }];
+      let documents = [{ id: 'draft', title: 'Draft' }];
       const userData = createUserDataRootNote({
         getChildren: () => documents,
         getById: id => documents.find(document => document.id === id) ?? null,
@@ -830,7 +863,7 @@ describe('home view', () => {
       typeQuery('final');
       expect(screen.getByText('No documents match')).toBeInTheDocument();
 
-      documents = [{ id: 'draft', title: 'Final notes', shareable: true }];
+      documents = [{ id: 'draft', title: 'Final notes' }];
       view.rerender(<TestMantineProvider><HomeView {...props} /></TestMantineProvider>);
 
       expect(searchField()).toHaveValue('final');

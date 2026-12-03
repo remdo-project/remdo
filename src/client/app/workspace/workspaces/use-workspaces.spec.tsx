@@ -17,7 +17,7 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 
 function serveAccount() {
-  const fetch = vi.fn(async () => Response.json({
+  const fetch = vi.fn(async (request: Request) => new URL(request.url).pathname === '/api/workspaces' ? Response.json([]) : Response.json({
     ref: 'me', kind: 'account', text: 'a@example.test', operations: ['read', 'insert'],
     children: [{
       ref: 'w1', kind: 'workspace', text: 'Trip', operations: ['read', 'delete', 'setText'], version: 'v',
@@ -57,6 +57,7 @@ it('resolves a change once the listed workspaces reflect it', async () => {
   vi.stubGlobal('fetch', vi.fn(async (request: Request) => {
     const { pathname } = new URL(request.url);
     if (pathname === '/api/config') return Response.json({ csrfCookieName: 'csrftoken' });
+    if (pathname === '/api/workspaces') return Response.json([]);
     if (request.method === 'POST') {
       name = 'Lisbon';
       return Response.json({ results: [{ ref: 'w1' }], changes: [], revision: null, dryRun: false });
@@ -93,6 +94,7 @@ it('keeps a newer list a notice read while the change confirmed it', async () =>
   vi.stubGlobal('fetch', vi.fn(async (request: Request) => {
     const { pathname } = new URL(request.url);
     if (pathname === '/api/config') return Response.json({ csrfCookieName: 'csrftoken' });
+    if (pathname === '/api/workspaces') return Response.json([]);
     if (request.method === 'POST') {
       name = 'Lisbon';
       return Response.json({ results: [{ ref: 'w1' }], changes: [], revision: null, dryRun: false });

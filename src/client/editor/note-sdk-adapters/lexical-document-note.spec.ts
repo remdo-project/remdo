@@ -9,7 +9,7 @@ import { $setState } from 'lexical';
 import { createLexicalOpenDocumentRuntime } from './lexical-open-document';
 
 function metadataFor(documentId: string) {
-  let document: UserDocument = { id: documentId, title: 'Project', shareable: true, deletable: true };
+  let document: UserDocument = { id: documentId, title: 'Project', deletable: true };
   let listed = true;
   const listeners = new Set<() => void>();
   const publish = () => { for (const listener of [...listeners]) listener(); };
@@ -25,7 +25,7 @@ function metadataFor(documentId: string) {
   return {
     note: userData.documentRef(documentId), rename,
     setListed(next: boolean) { listed = next; publish(); },
-    setShareable(next: boolean) { document = { ...document, shareable: next }; publish(); },
+    setDeletable(next: boolean) { document = { ...document, deletable: next }; publish(); },
   };
 }
 
@@ -99,9 +99,9 @@ describe('document note in an opened editor', () => {
     expect(root.content.getChildListType()).toBe('number');
     changed.mockClear();
 
-    metadata.setShareable(false);
+    metadata.setDeletable(false);
     expect(changed).toHaveBeenCalledOnce();
-    expect(root.canShareWith()).toBe(false);
+    expect(root.canDelete()).toBe(false);
     changed.mockClear();
     runtime.setSourceReady(false);
     expect(changed).toHaveBeenCalledOnce();
@@ -131,35 +131,6 @@ describe('document note in an opened editor', () => {
     await vi.waitFor(() => expect(followup).toBeDefined());
     await followup;
     expect(root.content.getChildren().slice(-2).map((note) => note.getText())).toEqual(['First', 'From subscriber']);
-  });
-
-  it('observes Access host availability without publishing content readiness or edits', meta({ fixture: 'flat' }), async ({ remdo }) => {
-    const metadata = metadataFor(remdo.getCollabDocId());
-    const runtime = createLexicalOpenDocumentRuntime({ editor: remdo.editor, docId: remdo.getCollabDocId(), metadataNote: metadata.note });
-    onTestFinished(runtime.dispose);
-    const access = runtime.openDocument.root.access;
-    const changed = vi.fn();
-    onTestFinished(access.subscribe(changed));
-    expect(access.getChildren).toThrow(NoteUnavailableError);
-
-    const stop = runtime.start();
-    expect(changed).toHaveBeenCalledOnce();
-    expect(access.getChildren()).toEqual([]);
-    changed.mockClear();
-    runtime.setSourceReady(true);
-    await runtime.openDocument.root.content.appendChildren([{ text: 'Content edit' }]);
-    expect(changed).not.toHaveBeenCalled();
-    runtime.setSourceReady(false);
-    expect(changed).not.toHaveBeenCalled();
-    expect(access.getChildren()).toEqual([]);
-
-    stop();
-    expect(changed).toHaveBeenCalledOnce();
-    expect(access.getChildren).toThrow(NoteUnavailableError);
-    changed.mockClear();
-    runtime.start();
-    expect(changed).toHaveBeenCalledOnce();
-    expect(access.getChildren()).toEqual([]);
   });
 
   it('expires one opened reference permanently while other references to the document remain usable', meta({ fixture: 'flat' }), async ({ remdo }) => {
@@ -206,9 +177,7 @@ describe('document note in an opened editor', () => {
     expect(root.getParent).toThrow(NoteUnavailableError);
     expect(root.content.getChildren()[0]!.getParent()).toBe(root.content);
     expect(root.getText).toThrow(NoteUnavailableError);
-    expect(root.access.getChildren).toThrow(NoteUnavailableError);
     expect(root.canRename()).toBe(false);
-    expect(root.canShareWith()).toBe(false);
     expect(root.canDelete()).toBe(false);
   });
 });

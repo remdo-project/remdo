@@ -1,47 +1,48 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createUserDataRootNote } from '#note-sdk';
-import type { UserDocument } from '#note-sdk';
-import type { DocumentAccessView } from '#domain/documents/access';
-import { TestMantineProvider, createObservableDocumentList } from '#tests';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NOTES_QUERY_KEY } from '#client/app/user-data/stored-user-data';
+import type { WorkspaceMember } from '../workspaces/use-workspaces';
+import { serveWorkspaces, TestMantineProvider } from '#tests';
+import type { TestWorkspace } from '#tests';
 import { DocumentShareDialog } from './DocumentShareDialog';
 
-const DOC: UserDocument = { id: 'docA', title: 'Project Roadmap', shareable: true, access: [] };
-const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+const BOB: WorkspaceMember = { workspaceId: 'w1', memberUserId: 'bob', email: 'bob@example.test', name: 'Bob' };
+let client: QueryClient;
+let listed: TestWorkspace[];
 
-afterEach(() => {
-  if (originalClipboard) Object.defineProperty(navigator, 'clipboard', originalClipboard);
-  else Reflect.deleteProperty(navigator, 'clipboard');
-  window.history.replaceState(null, '', '/');
+beforeEach(() => {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  listed = [{ id: 'w1', text: 'Project Roadmap', sharedBy: null, members: [] }];
 });
 
-function renderDialog({
-  documents = [DOC],
-  shareDocument = vi.fn(),
-  onClose = vi.fn(),
-}: {
-  documents?: readonly UserDocument[];
-  shareDocument?: NonNullable<Parameters<typeof createUserDataRootNote>[1]>['shareDocument'];
-  onClose?: () => void;
-} = {}) {
-  const { source, replace: replaceListing } = createObservableDocumentList(documents);
-  const listGrant: typeof shareDocument = async (documentId, email) => {
-    const grant = await shareDocument(documentId, email);
-    replaceListing(documents.map((document) => (document.id === documentId
-      ? {
-        ...document,
-        access: [...(document.access ?? []).filter(({ granteeUserId }) => granteeUserId !== grant.granteeUserId), grant],
-      }
-      : document)));
-    return grant;
-  };
-  const note = createUserDataRootNote(source, { shareDocument: listGrant }).documents.getById('docA')!;
-  const view = render(
-    <TestMantineProvider>
-      <DocumentShareDialog note={note} onClose={onClose} />
-    </TestMantineProvider>
+afterEach(() => {
+  vi.unstubAllGlobals();
+  localStorage.clear();
+});
+
+function rejected(message: string) {
+  return async () => Response.json({ email: [message] }, { status: 400 });
+}
+
+async function renderDialog(share: (workspaceId: string, email: string) => Promise<Response> = async () => Response.json(BOB)) {
+  const { server, added } = serveWorkspaces(listed, share);
+  const onClose = vi.fn();
+  render(
+    <QueryClientProvider client={client}>
+      <TestMantineProvider>
+        <DocumentShareDialog onClose={onClose} workspaceId="w1" />
+      </TestMantineProvider>
+    </QueryClientProvider>,
   );
-  return { ...view, replaceListing, onClose };
+  await screen.findByRole('dialog', { name: /Project Roadmap/u });
+  return { server, added, onClose };
+}
+
+/** A change made elsewhere, as the account's change notice rereads it. */
+async function changeElsewhere(server: { workspaces: TestWorkspace[] }, next: TestWorkspace[]) {
+  server.workspaces = next;
+  await act(() => client.invalidateQueries({ queryKey: NOTES_QUERY_KEY }));
 }
 
 const invite = (email: string) => {
@@ -51,20 +52,15 @@ const invite = (email: string) => {
   fireEvent.click(screen.getByRole('button', { name: 'Add access' }));
 };
 
-describe('document share dialog', () => {
-  it('names the document it acts on', () => {
-    renderDialog();
+describe('workspace share dialog', () => {
+  it('names the workspace it acts on and states that only the owner has access', async () => {
+    await renderDialog();
     expect(screen.getByRole('dialog', { name: /Project Roadmap/u })).toBeInTheDocument();
-  });
-
-  it('states that only the owner has access before any grant', () => {
-    renderDialog();
     expect(screen.getByText('Only you have access.')).toBeInTheDocument();
   });
 
-  it('updates accessible format feedback while typing and keeps it when focus changes', () => {
-    const shareDocument = vi.fn();
-    renderDialog({ shareDocument });
+  it('updates accessible format feedback while typing and keeps it when focus changes', async () => {
+    const { added } = await renderDialog();
     const field = screen.getByRole('combobox', { name: 'Add a person by email' });
     fireEvent.change(field, { target: { value: 'bob@example.test' } });
     expect(field).toHaveAccessibleDescription(/Valid email format/u);
@@ -76,12 +72,11 @@ describe('document share dialog', () => {
     fireEvent.change(field, { target: { value: 'bob@' } });
     expect(screen.queryByText('Valid email format')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(shareDocument).not.toHaveBeenCalled();
+    expect(added).not.toHaveBeenCalled();
   });
 
-  it('explains a malformed address after blur and clears the error as soon as it is corrected', () => {
-    const shareDocument = vi.fn();
-    renderDialog({ shareDocument });
+  it('explains a malformed address after blur and clears the error as soon as it is corrected', async () => {
+    const { added } = await renderDialog();
     const field = screen.getByRole('combobox', { name: 'Add a person by email' });
     fireEvent.change(field, { target: { value: 'not-an-email' } });
     expect(screen.queryByRole('alert')).toBeNull();
@@ -95,11 +90,11 @@ describe('document share dialog', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     expect(field).not.toHaveAttribute('aria-invalid', 'true');
     expect(field).toHaveAccessibleDescription(/Valid email format/u);
-    expect(shareDocument).not.toHaveBeenCalled();
+    expect(added).not.toHaveBeenCalled();
   });
 
-  it('waits for a dotted domain before confirming the format, except for localhost', () => {
-    renderDialog();
+  it('waits for a dotted domain before confirming the format, except for localhost', async () => {
+    await renderDialog();
     const field = screen.getByRole('combobox', { name: 'Add a person by email' });
     fireEvent.change(field, { target: { value: 'sample@example' } });
     expect(screen.queryByText('Valid email format')).toBeNull();
@@ -113,9 +108,8 @@ describe('document share dialog', () => {
     expect(field).toHaveAccessibleDescription(/Valid email format/u);
   });
 
-  it('leaves an empty field quiet until submission and focuses its inline required error', () => {
-    const shareDocument = vi.fn();
-    renderDialog({ shareDocument });
+  it('leaves an empty field quiet until submission and focuses its inline required error', async () => {
+    const { added } = await renderDialog();
     const field = screen.getByRole('combobox', { name: 'Add a person by email' });
     fireEvent.blur(field);
     expect(screen.queryByRole('alert')).toBeNull();
@@ -125,72 +119,66 @@ describe('document share dialog', () => {
     expect(field).toHaveFocus();
     fireEvent.change(field, { target: { value: 'b' } });
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(shareDocument).not.toHaveBeenCalled();
+    expect(added).not.toHaveBeenCalled();
   });
 
-  it('shows a granted recipient without reopening the dialog', async () => {
-    const access: DocumentAccessView = {
-      documentId: 'docA', granteeUserId: 'bob', email: 'bob@example.test', name: 'Bob',
-    };
-    renderDialog({ shareDocument: async () => access });
+  it('shows the owner and an added member, confirms the exact address and clears the field', async () => {
+    await renderDialog();
+    expect(screen.getByText('You')).toBeInTheDocument();
+    expect(screen.getByText('Owner')).toBeInTheDocument();
 
-    invite('bob@example.test');
+    invite('  bob@example.test  ');
 
-    expect(await screen.findByText('Bob')).toBeInTheDocument();
+    expect(await screen.findByRole('status')).toHaveTextContent('bob@example.test has access. They can edit this workspace. No email was sent.');
+    expect(screen.getByText('Bob')).toBeInTheDocument();
+    expect(screen.getByText('Can edit')).toBeInTheDocument();
     expect(screen.queryByText('Only you have access.')).toBeNull();
+    expect(screen.getByLabelText(/Add a person by email/u)).toHaveValue('');
+    expect(screen.queryByText('Not added yet. Select Add access.')).toBeNull();
   });
 
-  it('shows a rename and a grant made elsewhere while open', () => {
-    const { replaceListing } = renderDialog();
+  it('confirms adding a listed member again', async () => {
+    listed[0]!.members = [BOB];
+    await renderDialog();
 
-    act(() => replaceListing([{
-      ...DOC,
-      title: 'Quarterly plan',
-      access: [{ documentId: 'docA', granteeUserId: 'bob', email: 'bob@example.test', name: 'Bob' }],
-    }]));
+    invite('BOB@example.test');
 
-    expect(screen.getByRole('dialog', { name: /Quarterly plan/u })).toBeInTheDocument();
+    expect(await screen.findByRole('status')).toHaveTextContent('bob@example.test has access.');
+  });
+
+  it('shows a rename and a member added elsewhere while open', async () => {
+    const { server } = await renderDialog();
+
+    await changeElsewhere(server, [{ ...listed[0]!, text: 'Quarterly plan', members: [BOB] }]);
+
+    expect(await screen.findByRole('dialog', { name: /Quarterly plan/u })).toBeInTheDocument();
     expect(screen.getByText('Bob')).toBeInTheDocument();
   });
 
-  it('shows a change that lands before it starts observing', () => {
-    const { source, replace } = createObservableDocumentList([DOC]);
-    const lateSource = {
-      ...source,
-      subscribe: (listener: () => void) => {
-        replace([{ ...DOC, title: 'Quarterly plan' }]);
-        return source.subscribe!(listener);
-      },
-    };
-    const note = createUserDataRootNote(lateSource).documents.getById('docA')!;
+  it('keeps naming a workspace that leaves the list', async () => {
+    const { server } = await renderDialog();
 
-    render(<TestMantineProvider><DocumentShareDialog note={note} onClose={vi.fn()} /></TestMantineProvider>);
-
-    expect(screen.getByRole('dialog', { name: /Quarterly plan/u })).toBeInTheDocument();
-  });
-
-  it('keeps naming a document that leaves the list and lets its source reject an invite', async () => {
-    const shareDocument = vi.fn().mockRejectedValue(new Error('This document is no longer available.'));
-    const { replaceListing } = renderDialog({ shareDocument });
-
-    act(() => replaceListing([]));
+    await changeElsewhere(server, []);
 
     expect(screen.getByRole('dialog', { name: /Project Roadmap/u })).toBeInTheDocument();
-    expect(screen.getByText('This document is no longer available.')).toBeInTheDocument();
+    expect(await screen.findByText('This workspace is no longer available.')).toBeInTheDocument();
     expect(screen.queryByText('Only you have access.')).toBeNull();
+  });
+
+  it('reports a workspace the server no longer has', async () => {
+    await renderDialog(async () => new Response(null, { status: 404 }));
+
     invite('bob@example.test');
-    expect(await screen.findByRole('alert')).toHaveTextContent('This document is no longer available.');
-    expect(shareDocument).toHaveBeenCalledWith('docA', 'bob@example.test');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('bob@example.test: This workspace is no longer available.');
   });
 
   it.each([
     ['missing@example.test', 'No account with this email exists on this server.'],
-    ['owner@example.test', 'You already own this document.'],
-  ])('reports a rejected invite to %s while retaining the address and recipients', async (email, message) => {
-    renderDialog({
-      documents: [{ ...DOC, access: [{ documentId: 'docA', granteeUserId: 'bob', email: 'bob@example.test', name: 'Bob' }] }],
-      shareDocument: () => Promise.reject(new Error(message)),
-    });
+    ['alice@example.test', 'You already own this workspace.'],
+  ])('reports a rejected invite to %s while retaining the address and members', async (email, message) => {
+    listed[0]!.members = [BOB];
+    await renderDialog(rejected(message));
 
     invite(email);
 
@@ -202,102 +190,34 @@ describe('document share dialog', () => {
     expect(screen.getByText('bob@example.test')).toBeInTheDocument();
   });
 
-  it('locks the invite while the grant is in flight', async () => {
-    let settle!: (access: DocumentAccessView) => void;
-    renderDialog({
-      shareDocument: () => new Promise<DocumentAccessView>((resolve) => { settle = resolve; }),
-    });
+  it('locks the invite while adding is in flight', async () => {
+    let settle!: (response: Response) => void;
+    await renderDialog(() => new Promise((resolve) => { settle = resolve; }));
 
     invite('bob@example.test');
 
     await waitFor(() => expect(screen.getByLabelText(/Add a person by email/u)).toBeDisabled());
     expect(screen.queryByText('Not added yet. Select Add access.')).toBeNull();
-    settle({ documentId: 'docA', granteeUserId: 'bob', email: 'bob@example.test', name: 'Bob' });
+    settle(Response.json(BOB));
     await waitFor(() => expect(screen.getByLabelText(/Add a person by email/u)).toBeEnabled());
   });
 
-  it('clears the invited address once the grant is accepted', async () => {
-    const access: DocumentAccessView = {
-      documentId: 'docA', granteeUserId: 'bob', email: 'bob@example.test', name: 'Bob',
-    };
-    renderDialog({ shareDocument: async () => access });
+  it('gives a member only their access summary', async () => {
+    listed[0]!.sharedBy = { userId: 'olga', email: 'olga@example.test', name: 'Olga' };
+    await renderDialog();
 
-    invite('bob@example.test');
-
-    await waitFor(() => expect(screen.getByLabelText(/Add a person by email/u)).toHaveValue(''));
-    expect(screen.queryByText('Not added yet. Select Add access.')).toBeNull();
-  });
-
-  it('describes copying a locator without granting access', () => {
-    renderDialog();
-    expect(screen.getByText('Only people with access')).toBeInTheDocument();
-    expect(screen.getByText(/Copying this link does not change access/u)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Copy link' })).toBeEnabled();
-  });
-
-  it('shows the owner and editing access and confirms the exact granted address', async () => {
-    const access: DocumentAccessView = {
-      documentId: 'docA', granteeUserId: 'bob', email: 'bob@example.test', name: 'Bob',
-    };
-    renderDialog({ shareDocument: async () => access });
-    expect(screen.getByText('You')).toBeInTheDocument();
-    expect(screen.getByText('Owner')).toBeInTheDocument();
-    invite('  bob@example.test  ');
-    expect(await screen.findByRole('status')).toHaveTextContent('bob@example.test has access. They can edit this document. No email was sent.');
-  });
-
-  it.each([true, false])('confirms an existing grant when the cached recipient is listed: %s', async (listed) => {
-    const grant = { documentId: 'docA', granteeUserId: 'bob', email: 'bob@example.test', name: 'Bob' };
-    renderDialog({ documents: [{ ...DOC, access: listed ? [grant] : [] }], shareDocument: async () => grant });
-    invite('BOB@example.test');
-    expect(await screen.findByRole('status')).toHaveTextContent('bob@example.test has access. They can edit this document. No email was sent.');
-  });
-
-  it('gives a collaborator only their access summary and a locator', () => {
-    renderDialog({
-      documents: [{ ...DOC, shareable: false, access: [{ documentId: 'docA', granteeUserId: 'other', email: 'other@example.test', name: 'Other' }] }],
-    });
     expect(screen.getByText('Your access')).toBeInTheDocument();
     expect(screen.getByText(/Only its owner can add people/u)).toBeInTheDocument();
-    expect(screen.queryByText('other@example.test')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add access' })).toBeNull();
-    expect(screen.queryByText('Not added yet. Select Add access.')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Copy link' })).toBeEnabled();
   });
 
-  it('copies the document-root link rather than the current zoom, query, or fragment', async () => {
-    window.history.replaceState(null, '', '/n/docA_zoomNote?debug=1#caret');
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
-    const shareDocument = vi.fn();
-    renderDialog({ shareDocument });
-    fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
-    expect(await screen.findByRole('status')).toHaveTextContent('Link copied. Access has not changed.');
-    expect(writeText).toHaveBeenCalledExactlyOnceWith(`${window.location.origin}/n/docA`);
-    expect(shareDocument).not.toHaveBeenCalled();
-  });
-
-  it.each(['unavailable', 'rejected'])('offers a selectable link when clipboard copying is %s', async (kind) => {
-    Object.defineProperty(navigator, 'clipboard', {
-      configurable: true,
-      value: kind === 'unavailable' ? undefined : { writeText: vi.fn().mockRejectedValue(new Error('Clipboard denied')) },
-    });
-    renderDialog();
-    fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
-    const field = await screen.findByRole('textbox', { name: 'Document link' });
-    expect(field).toHaveValue(`${window.location.origin}/n/docA`);
-    expect(field).toHaveFocus();
-    expect(screen.queryByRole('button', { name: 'Copied' })).toBeNull();
-  });
-
-  it('closes without granting access to an unsubmitted address', () => {
-    const shareDocument = vi.fn();
-    const { onClose } = renderDialog({ shareDocument });
+  it('closes without adding an unsubmitted address', async () => {
+    const { added, onClose } = await renderDialog();
     expect(screen.queryByText('Not added yet. Select Add access.')).toBeNull();
     fireEvent.change(screen.getByLabelText(/Add a person by email/u), { target: { value: 'bob@example.test' } });
     expect(screen.getByText('Not added yet. Select Add access.')).toBeInTheDocument();
     fireEvent.click(screen.getByText('Close'));
-    expect(shareDocument).not.toHaveBeenCalled();
+    expect(added).not.toHaveBeenCalled();
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

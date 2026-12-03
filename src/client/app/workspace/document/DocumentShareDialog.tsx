@@ -1,46 +1,36 @@
-import { Avatar, Button, Group, InputBase, Stack, Text, TextInput, VisuallyHidden } from '@mantine/core';
-import { IconCheck, IconLink, IconLock } from '@tabler/icons-react';
+import { Avatar, Button, Group, InputBase, Stack, Text, VisuallyHidden } from '@mantine/core';
+import { IconCheck } from '@tabler/icons-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ComboBox, Input, ListBox, ListBoxItem, Popover } from 'react-aria-components';
-import { createDocumentPath } from '#document-routes';
-import { NoteUnavailableError } from '#note-sdk';
-import type { DocumentNote } from '#note-sdk';
-import { useDocumentObservation } from '#client/app/user-data/user-data';
 import { Icon } from '#client/ui/Icon';
 import { RemdoDialog } from '#client/ui/RemdoDialog';
+import { useWorkspaces } from '../workspaces/use-workspaces';
 
 type ShareState =
   | { status: 'idle' | 'pending' }
   | { status: 'error' | 'success'; message: string };
-type CopyState = 'idle' | 'pending' | 'copied' | 'manual';
 
-function readSharing(note: DocumentNote) {
-  try {
-    return {
-      name: note.getText(),
-      owner: note.canShareWith(),
-      recipients: note.access.getChildren(),
-      suggestions: note.getSharingSuggestions(),
-    };
-  } catch (error) {
-    if (!(error instanceof NoteUnavailableError)) throw error;
-    return null;
+export function DocumentShareDialog({ workspaceId, onClose }: { workspaceId: string; onClose: () => void }) {
+  const { workspaces, loading } = useWorkspaces();
+  const workspace = workspaces.find((listed) => listed.getId() === workspaceId);
+  const sharing = workspace && {
+    name: workspace.getText(),
+    owner: workspace.canShareWith(),
+    recipients: workspace.getMembers(),
+    suggestions: workspace.getSharingSuggestions(),
+  };
+  // A workspace that leaves the list keeps the name and role it was last listed with.
+  const [known, setKnown] = useState({ name: '', owner: false });
+  if (sharing && (sharing.name !== known.name || sharing.owner !== known.owner)) {
+    setKnown({ name: sharing.name, owner: sharing.owner });
   }
-}
-
-export function DocumentShareDialog({ note, onClose }: { note: DocumentNote; onClose: () => void }) {
-  useDocumentObservation(note);
-  const sharing = readSharing(note);
-  const [openingName] = useState(() => note.getText());
-  const [openingOwner] = useState(() => note.canShareWith());
   const [email, setEmail] = useState('');
   const [selectedContactId, setSelectedContactId] = useState<string | null>(null);
   const emailInputRef = useRef<HTMLInputElement>(null);
   const [emailFormat, setEmailFormat] = useState<'idle' | 'valid' | 'invalid'>('idle');
   const [state, setState] = useState<ShareState>({ status: 'idle' });
-  const [copyState, setCopyState] = useState<CopyState>('idle');
   const pending = state.status === 'pending';
-  const owner = sharing?.owner ?? openingOwner;
+  const owner = sharing?.owner ?? known.owner;
   const recipients = sharing?.recipients ?? [];
   const validEmailFormat = emailFormat === 'valid' && state.status === 'idle';
   const emailError = state.status === 'error'
@@ -48,7 +38,6 @@ export function DocumentShareDialog({ note, onClose }: { note: DocumentNote; onC
     : emailFormat === 'invalid'
       ? (email.trim() ? 'Enter a valid email address.' : 'Enter an email address.')
       : null;
-  const link = new URL(createDocumentPath(note.getId()), window.location.origin).href;
   const suggestions = sharing?.suggestions ?? [];
   const suggestionSearchText = new Map(suggestions.map((person) => [person.email, `${person.name || ''} ${person.email}`]));
 
@@ -64,16 +53,16 @@ export function DocumentShareDialog({ note, onClose }: { note: DocumentNote; onC
 
   const submit = async () => {
     const recipient = email.trim();
-    if (!recipient) return;
+    if (!recipient || !workspace) return;
     setState({ status: 'pending' });
     try {
-      const access = await note.shareWith(recipient);
+      const member = await workspace.shareWith(recipient);
       setEmail('');
       setSelectedContactId(null);
       setEmailFormat('idle');
       setState({
         status: 'success',
-        message: `${access.getEmail()} has access. They can edit this document. No email was sent.`,
+        message: `${member.email} has access. They can edit this workspace. No email was sent.`,
       });
     } catch (failure) {
       const message = failure instanceof Error ? failure.message : 'Could not add access.';
@@ -81,22 +70,12 @@ export function DocumentShareDialog({ note, onClose }: { note: DocumentNote; onC
     }
   };
 
-  const copyLink = async () => {
-    setCopyState('pending');
-    try {
-      await navigator.clipboard.writeText(link);
-      setCopyState('copied');
-    } catch {
-      setCopyState('manual');
-    }
-  };
-
   return (
-    <RemdoDialog onClose={onClose} title={`Share “${sharing?.name ?? openingName}”`}>
+    <RemdoDialog onClose={onClose} title={`Share “${sharing?.name ?? known.name}”`}>
       <Stack gap="lg">
         <Stack gap="xs">
           <Text component="h3" fw={500}>{owner ? 'People with access' : 'Your access'}</Text>
-          {!sharing && <Text c="dimmed" size="sm">This document is no longer available.</Text>}
+          {!sharing && !loading && <Text c="dimmed" size="sm">This workspace is no longer available.</Text>}
           {sharing && owner && (
             <>
               <Group wrap="nowrap">
@@ -106,18 +85,18 @@ export function DocumentShareDialog({ note, onClose }: { note: DocumentNote; onC
               </Group>
               {recipients.length === 0 && <Text c="dimmed" size="sm">Only you have access.</Text>}
               {recipients.map((recipient) => (
-                <Group key={recipient.getId()} wrap="nowrap">
-                  <Avatar size="sm">{recipient.getText().slice(0, 1).toUpperCase()}</Avatar>
+                <Group key={recipient.memberUserId} wrap="nowrap">
+                  <Avatar size="sm">{(recipient.name || recipient.email).slice(0, 1).toUpperCase()}</Avatar>
                   <Stack gap={0} style={{ flex: 1, minWidth: 0 }}>
-                    <Text>{recipient.getText()}</Text>
-                    {recipient.getName() && <Text c="dimmed" size="sm">{recipient.getEmail()}</Text>}
+                    <Text>{recipient.name || recipient.email}</Text>
+                    {recipient.name && <Text c="dimmed" size="sm">{recipient.email}</Text>}
                   </Stack>
                   <Text c="dimmed" size="xs">Can edit</Text>
                 </Group>
               ))}
             </>
           )}
-          {sharing && !owner && <Text c="dimmed" size="sm">You can edit and rename this document. Only its owner can add people.</Text>}
+          {sharing && !owner && <Text c="dimmed" size="sm">You can edit and rename this workspace. Only its owner can add people.</Text>}
         </Stack>
 
         {owner && (
@@ -195,32 +174,6 @@ export function DocumentShareDialog({ note, onClose }: { note: DocumentNote; onC
             </Stack>
           </form>
         )}
-
-        <Stack className="document-share-link" gap="xs">
-          <Group gap="xs">
-            <Icon icon={IconLock} size={16} />
-            <Text fw={500} size="sm">Only people with access</Text>
-          </Group>
-          <Text c="dimmed" size="sm">Copying this link does not change access. {owner ? 'Add someone above before sending it.' : 'People you send it to still need access.'}</Text>
-          <Group justify="space-between" wrap="nowrap">
-            <Text className="document-share-url" component="code" size="xs">{link}</Text>
-            <Button
-              leftSection={<Icon icon={copyState === 'copied' ? IconCheck : IconLink} size={16} />}
-              loading={copyState === 'pending'}
-              onClick={() => { void copyLink(); }}
-              variant="default"
-            >
-              {copyState === 'copied' ? 'Copied' : 'Copy link'}
-            </Button>
-          </Group>
-          {copyState === 'copied' && <Text c="dimmed" role="status" size="sm">Link copied. Access has not changed.</Text>}
-          {copyState === 'manual' && (
-            <>
-              <TextInput autoFocus label="Document link" onFocus={(event) => event.currentTarget.select()} readOnly value={link} />
-              <Text c="dimmed" role="status" size="sm">Select and copy this link. Access stays the same.</Text>
-            </>
-          )}
-        </Stack>
 
         <Group justify="flex-end">
           <Button onClick={onClose} variant="default">Close</Button>

@@ -72,7 +72,6 @@ describe('note SDK account showcase', () => {
       const document = userData.documents.getById(remdo.openDocument.documentId)!;
 
       expect(document.getText()).toBe('Private outline');
-      expect(document.access.getChildren()).toEqual([]);
       expect(() => document.content.getChildren()).toThrow(NoteUnavailableError);
 
       // The opened-document host has its own content availability.
@@ -110,27 +109,6 @@ describe('note SDK account showcase', () => {
       expect(document.getText).toThrow(NoteUnavailableError);
       unsubscribe();
     });
-
-    it('reads preset sharing grants through the owner’s Access collection', () => {
-      const document = userData.documents.getById(accounts.documents.sharedOutline.id)!;
-      const [grant] = document.access.getChildren();
-
-      expect(document.canShareWith()).toBe(true);
-      expect(grant!.getEmail()).toBe(accounts.recipient.email);
-      expect(grant!.getText()).toBe('User');
-      expect(grant!.getParent()).toBe(document.access);
-    });
-
-    it('shares a private document and navigates its new grant through Access', async () => {
-      const document = userData.documents.getById(accounts.documents.privateOutline.id)!;
-      expect(document.access.getChildren()).toEqual([]);
-      const grant = await document.shareWith(accounts.recipient.email);
-
-      expect(grant.getEmail()).toBe(accounts.recipient.email);
-      expect(grant.getText()).toBe('User');
-      expect(grant.getParent()).toBe(document.access);
-      expect(document.access.getChildren().map(child => child.getId())).toContain(grant.getId());
-    });
   });
 
   describe('signed in as the recipient', () => {
@@ -143,15 +121,12 @@ describe('note SDK account showcase', () => {
       userData = runtime.userData;
     });
 
-    it('reads a received document without the owner’s access-management capability', async () => {
+    it('reads a received document', async () => {
       const { api: remdo, unmount } = await renderRemdoEditor(accounts.documents.sharedOutline.id);
       onTestFinished(unmount);
-      const document = userData.documents.getById(accounts.documents.sharedOutline.id)!;
 
       expect(userData.documents.getChildren().map(note => note.getText()).sort()).toEqual(['New Document', 'Shared outline']);
       expect(userData.documents.getById(accounts.documents.privateOutline.id)).toBeNull();
-      expect(document.canShareWith()).toBe(false);
-      expect(document.access.getChildren()).toEqual([]);
       expect(remdo.openDocument.root.content.getChildren().map(note => note.getText())).toEqual(['note1', 'note2', 'note3']);
     });
   });

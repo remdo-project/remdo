@@ -8,6 +8,7 @@ import { HomeView } from './document/HomeView';
 import { DocumentCreateDialog } from './document/DocumentCreateDialog';
 import { useDocumentActions } from './document/useDocumentActions';
 import { isFocusDocumentSearchState } from './useDocumentSearchShortcut';
+import { openWorkspaceIdOf } from './workspaces/open-workspace';
 import { useWorkspaces } from './workspaces/use-workspaces';
 import { WorkspaceDocumentView } from './workspaces/WorkspaceDocumentView';
 import './DocumentRoute.css';
@@ -25,6 +26,12 @@ export default function Home() {
   const openWorkspace = workspaces.workspaces.find((workspace) => workspace.getId() === openWorkspaceId);
   const navigate = useNavigate();
   const location = useLocation();
+  const requestedWorkspaceId = openWorkspaceIdOf(location.state);
+  const [openedLocationKey, setOpenedLocationKey] = useState<string | null>(null);
+  if (requestedWorkspaceId && openedLocationKey !== location.key) {
+    setOpenedLocationKey(location.key);
+    setOpenWorkspaceId(requestedWorkspaceId);
+  }
   // History traversal is a new navigation intent: Back to this entry must not
   // pull focus into the field again.
   const focusSearchRequested = useNavigationType() === 'PUSH' && isFocusDocumentSearchState(location.state);

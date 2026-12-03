@@ -2,8 +2,7 @@
 
 User data notes expose the signed-in account's
 [document list](../../architecture.md#document-registry) to consumers: its
-documents and each document's direct grants, under
-[Sources](../access/access-control.md#sources). The
+documents, under [Sources](../access/access-control.md#sources). The
 [open document](./open-document.md) owns editor content.
 
 ## Hierarchy
@@ -37,14 +36,10 @@ listed documents. Each metadata read resolves the current document list.
 Metadata reads of a document that is no longer listed
 produce the same identifiable unavailable-note error as an
 [open document](./open-document.md#state-and-observation); its metadata
-capability reads return false. The document's [Access collection](./note-model.md#definitions) owns its direct
-grant notes; each grant returns that collection as its parent. Its Content
+capability reads return false. The document's Content
 collection remains available as a reference without opened editor content, but
 its editor children are unavailable and cannot be appended. Metadata reads do
 not load editor content.
-
-A grant's identity is scoped to its document and distinct from the grantee's
-user ID. Grant reads reflect current metadata; a removed grant is unavailable.
 
 User-data references live with the account's metadata host. An opened document's
 reference has its own [host lifetime](./open-document.md).
@@ -59,8 +54,7 @@ reconnecting, it also reflects changes made while disconnected.
 
 ## Operations
 
-Creating, [renaming](./location-header.md#document-rename),
-[sharing](../access/access-control.md#document-sharing), and
+Creating, [renaming](./location-header.md#document-rename), and
 [deleting](../access/access-control.md#document-deletion) a document resolve
 once the document's server acknowledges the operation and the document list
 includes the acknowledged result. A later document-list refresh failure does not

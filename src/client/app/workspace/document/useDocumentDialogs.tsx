@@ -67,8 +67,8 @@ export function useDocumentDialogs(fallbackRef: { current: HTMLElement | null },
           onClose={close}
         />
       ),
-      share: !isWorkspaceEntry(target.note) && (
-        <DocumentShareDialog key={target.note.getId()} note={target.note} onClose={close} />
+      share: isWorkspaceEntry(target.note) && (
+        <DocumentShareDialog key={target.note.getId()} onClose={close} workspaceId={target.note.getId()} />
       ),
     }[target.kind],
   };

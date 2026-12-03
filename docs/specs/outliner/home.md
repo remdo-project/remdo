@@ -59,16 +59,15 @@ blur halo around the button.
    Server, omitted when the user has none.
 3. Each listed document shows its display name and opens that document when
    activated, landing on its [document-root view](./zoom.md#visibility-and-editing-boundary).
-   A document owned by another user, or owned by the user with at least one
-   [grant](../access/access-control.md#sources), also shows a **Shared** marker beside its
-   name. The marker adds **Shared with you** or **Shared by you** to the row's
-   description, respectively, and shows the same text on hover, without changing
-   the row's accessible name. On a document the user owns, the marker is a
-   separate button that opens the document's
-   [sharing surface](../access/access-control.md#document-sharing).
    A listed workspace shows its name and opens its document. Listed workspaces
    stay current as the [document list](./user-data.md#state-and-observation)
-   does.
+   does. A workspace owned by another user, or owned by the user with at least
+   one [member](../access/access-control.md#sources), also shows a **Shared** marker beside its
+   name. The marker adds **Shared with you** or **Shared by you** to the row's
+   description, respectively, and shows the same text on hover, without changing
+   the row's accessible name. On a workspace the user owns, the marker is a
+   separate button that opens the workspace's
+   [sharing surface](../access/access-control.md#workspace-sharing).
 4. Above the list, Home offers [document search](./search.md#document-scope),
    omitted with the list.
 
@@ -91,11 +90,11 @@ The document list has at most one **active row**, shown tinted. The
 4. While no row is active, the menu button rests on the last chosen row when it
    has actions, otherwise on the first row with actions.
 
-## Shared documents
+## Shared workspaces
 
 The **Shared with you** bell in the [signed-in app header](../../architecture.md#shared-presentation) opens a panel listing the
-current account's accessible documents owned by others. Each entry names the
-document and opens its document-root view. The panel reports an empty list only
+current account's workspaces owned by others. Each entry names the
+workspace and opens its document. The panel reports an empty list only
 after loading, shows listing failures with Retry, and keeps available cached
 entries usable. It has no unread state or notification history.
 

@@ -4,7 +4,7 @@ import { createAccountFixture } from '#tests-common/account-fixture';
 import { authenticateDjangoTestUser } from '#tests-common/django-auth';
 import { resolveApiServerOrigin } from '#platform/net/origins';
 import { SUBPROCESS_TEST_TIMEOUT_MS } from '../_support/timeouts';
-import type { UserDocument } from '#domain/documents/user-data';
+import type { components } from '#platform/http/api-schema';
 
 it('recreates known account data without carrying over edits or added grants', async () => {
   const first = await createAccountFixture();
@@ -28,7 +28,7 @@ it('recreates known account data without carrying over edits or added grants', a
   try {
     await authenticateDjangoTestUser(client, resolveApiServerOrigin(), next.owner);
     const response = await client.get('/api/documents', { failOnStatusCode: true });
-    const documents = await response.json() as UserDocument[];
+    const documents = await response.json() as components['schemas']['Document'][];
     expect(documents.map(document => document.title).sort()).toEqual(['New Document', 'Private outline', 'Shared outline']);
     expect(documents.map(document => document.id)).not.toContain(first.documents.privateOutline.id);
     expect(documents.find(document => document.id === next.documents.privateOutline.id)!.access).toEqual([]);
@@ -38,7 +38,7 @@ it('recreates known account data without carrying over edits or added grants', a
     expect(ownerSession).toMatchObject({ data: { user: { is_staff: false } } });
 
     await authenticateDjangoTestUser(reader, resolveApiServerOrigin(), next.recipient);
-    const received = await (await reader.get('/api/documents', { failOnStatusCode: true })).json() as UserDocument[];
+    const received = await (await reader.get('/api/documents', { failOnStatusCode: true })).json() as components['schemas']['Document'][];
     expect(received.map(document => document.title).sort()).toEqual(['New Document', 'Shared outline']);
     expect(received.find(document => document.id === next.documents.sharedOutline.id)!.sharedBy)
       .toEqual(expect.objectContaining({ email: next.owner.email, name: 'User' }));

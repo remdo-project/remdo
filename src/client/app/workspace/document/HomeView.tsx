@@ -74,12 +74,11 @@ function DocumentGroup({
         {documents.map((note) => {
           const id = note.getId();
           const label = formatNavigationLabel(note.getText());
-          const shareable = note.canShareWith();
-          const sharedNote = isWorkspaceEntry(note)
-            ? null
-            : !shareable
-                ? 'Shared with you'
-                : note.access.getChildren().length > 0 ? 'Shared by you' : null;
+          const workspace = isWorkspaceEntry(note) ? note : null;
+          const shareable = workspace?.canShareWith() === true;
+          const sharedNote = workspace?.getSharedBy()
+            ? 'Shared with you'
+            : workspace && shareable && workspace.getMembers().length > 0 ? 'Shared by you' : null;
           const sharedId = `home-doc-shared-${id}`;
           return (
             <li
@@ -168,7 +167,7 @@ export function HomeView({
   const highlightId = chosenInput === null ? hasQuery ? matchIds[0] ?? null : null : activeRowId;
   const highlightInput = chosenInput ?? 'keyboard';
   const menuDocumentIds = visibleDocuments
-    .filter((note) => note.canRename() || note.canShareWith() || note.canDelete())
+    .filter((note) => note.canRename() || (isWorkspaceEntry(note) && note.canShareWith()) || note.canDelete())
     .map((note) => note.getId());
   const restingId = activeRowId !== null && menuDocumentIds.includes(activeRowId)
     ? activeRowId

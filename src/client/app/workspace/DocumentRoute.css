@@ -125,18 +125,6 @@
   outline-offset: 2px;
 }
 
-.document-share-link {
-  padding: var(--mantine-spacing-sm);
-  border: 1px solid var(--chrome-line);
-  border-radius: 4px;
-  background: var(--chrome-hover);
-}
-
-.document-share-url {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
 .document-share-tooltip {
   max-width: min(20rem, calc(100vw - 2rem));
   overflow-wrap: anywhere;

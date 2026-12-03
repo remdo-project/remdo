@@ -48,9 +48,9 @@ contract.
      unavailable, shortcut `F` when the menu is open.
    - Zoom per [Zoom](./zoom.md), shortcut `Z`.
    - Rename… for an editor document, per [Document rename](./location-header.md#document-rename).
-   - Share… for an editor document the current user owns, per [Document sharing](../access/access-control.md#document-sharing).
    - Delete… for an editor document the current user owns, per [Document deletion](../access/access-control.md#document-deletion).
-   - Rename… and Delete… for a workspace, per [Workspace actions](./home.md#workspace-actions).
+   - Rename… and Delete… for a workspace, per [Workspace actions](./home.md#workspace-actions), and
+     Share… for one the current user owns, per [Workspace sharing](../access/access-control.md#workspace-sharing).
 4. Children actions:
    - Child list type actions per [List types](./list-types.md#type-conversion):
      bulleted list, numbered list and check list, each shown when it would

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useUserDataRuntime } from '#client/app/user-data/user-data';
-import { IconMarkdown } from '@tabler/icons-react';
-import { ToggleButton } from 'react-aria-components';
+import { IconMarkdown, IconShare } from '@tabler/icons-react';
+import { Button, ToggleButton, Tooltip, TooltipTrigger } from 'react-aria-components';
 import { ActionTooltip } from '#client/ui/ActionTooltip';
+import { Icon } from '#client/ui/Icon';
 import Editor from '#client/editor/shell/Editor';
 import { EditorViewProvider, useEditorViewActions, useOpenDocument, useZoomPath } from '#client/editor/view/EditorViewProvider';
 import { APP_TITLE, formatNavigationLabel } from '#client/ui/navigation-label';
@@ -34,6 +35,7 @@ export function WorkspaceDocumentView({
 function WorkspaceDocument({ workspace, zoomed, onClose }: { workspace: WorkspaceEntry; zoomed: boolean; onClose: () => void }) {
   const shellRef = useRef<HTMLDivElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
+  const shareTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [menuTarget, setMenuTarget] = useState<'header' | 'note'>('header');
   const [statusHost, setStatusHost] = useState<HTMLDivElement | null>(null);
   const [editingToolbarHost, setEditingToolbarHost] = useState<HTMLDivElement | null>(null);
@@ -52,6 +54,14 @@ function WorkspaceDocument({ workspace, zoomed, onClose }: { workspace: Workspac
   };
   const sourceShown = sourceOpen && !zoomed;
   const name = workspace.getText();
+  const owned = workspace.canShareWith();
+  const memberCount = workspace.getMembers().length;
+  const shared = !owned || memberCount > 0;
+  const shareAction = owned ? 'Share workspace' : 'View workspace access';
+  const shareAccess = owned
+    ? (memberCount === 0 ? 'Private · Only you have access' : `Shared by you · ${memberCount + 1} people have access`)
+    : 'Shared with you · You can edit';
+  const shareLabel = `${shareAction} — ${shareAccess}`;
   const label = formatNavigationLabel(name);
   const titleItem = zoomPath.at(-1) ?? null;
   const pageTitle = titleItem
@@ -76,6 +86,22 @@ function WorkspaceDocument({ workspace, zoomed, onClose }: { workspace: Workspac
         onStatusHostChange={setStatusHost}
         path={zoomPath}
         searchControl={null}
+        shareControl={(owned || workspace.getSharedBy()) && (
+          <TooltipTrigger>
+            <Button
+              aria-label={shareLabel}
+              className="document-share-button"
+              data-shared={shared}
+              onPress={() => openShare(workspace, shareTriggerRef.current)}
+              ref={shareTriggerRef}
+            >
+              <Icon fill={shared ? 'currentColor' : 'none'} icon={IconShare} size={20} />
+            </Button>
+            <Tooltip className="remdo-tooltip document-share-tooltip" placement="bottom">
+              {shareLabel}
+            </Tooltip>
+          </TooltipTrigger>
+        )}
       />
       {!zoomed && (
         <div className="location-header" onFocus={targetHeader} onPointerMove={targetHeader}>

@@ -1,20 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { createUserDataRootNote } from '#note-sdk';
-import type { DocumentNote } from '#note-sdk';
 import { TestMantineProvider } from '#tests';
 import { DocumentMenu } from './DocumentMenu';
 
-const documentNote = (
-  { canRename = false, canShareWith = false, canDelete = false } = {},
-): DocumentNote => createUserDataRootNote(
-  [{ id: 'doc-a', title: 'Ideas', shareable: canShareWith, deletable: canDelete }],
-  {
-    ...(canRename && { renameDocument: () => Promise.resolve() }),
-    ...(canShareWith && { shareDocument: vi.fn() }),
-    ...(canDelete && { deleteDocument: () => Promise.resolve() }),
-  },
-).documents.getById('doc-a')!;
+const documentNote = ({ canRename = false, canShareWith = false, canDelete = false } = {}) => ({
+  canRename: () => canRename,
+  canShareWith: () => canShareWith,
+  canDelete: () => canDelete,
+});
 
 const openView = () => ({ zoomOut: vi.fn(), foldToLevel: vi.fn() });
 

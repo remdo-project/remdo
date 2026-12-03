@@ -8,16 +8,9 @@ function createFixture(): { documents: UserDocument[] } {
     documents: [
       {
         id: 'main',
-        shareable: true,
         title: 'Main',
-        access: [{
-          documentId: 'main',
-          email: 'bob@example.test',
-          granteeUserId: 'bob',
-          name: 'Bob',
-        }],
       },
-      { id: 'flat', shareable: false, title: 'Flat' },
+      { id: 'flat', title: 'Flat' },
     ],
   };
 }
@@ -41,11 +34,10 @@ describe('note SDK user-data core', () => {
     expect(projected.getChildren().map((document) => ({
       id: document.getId(),
       kind: document.getKind(),
-      shareable: document.canShareWith(),
       text: document.getText(),
     }))).toEqual([
-      { id: 'main', kind: 'document', shareable: false, text: 'Main' },
-      { id: 'flat', kind: 'document', shareable: false, text: 'Flat' },
+      { id: 'main', kind: 'document', text: 'Main' },
+      { id: 'flat', kind: 'document', text: 'Flat' },
     ]);
   });
 
@@ -71,13 +63,11 @@ describe('note SDK user-data core', () => {
     expect(userData.documentRef('main')).toBe(document);
   });
 
-  it('keeps document metadata and access readable without pretending its unopened content is empty', async () => {
+  it('keeps document metadata readable without pretending its unopened content is empty', async () => {
     const { documents } = createFixture();
     const document = createUserDataRootNote(documents).documents.getById('main')!;
 
     expect(document.getText()).toBe('Main');
-    expect(document.access.getChildren().map((access) => access.getEmail())).toEqual(['bob@example.test']);
-    expect(document.access.getChildren()[0]!.getParent()).toBe(document.access);
     expect(document.content.getChildren).toThrow(NoteUnavailableError);
     expect(document.content.getChildListType).toThrow(NoteUnavailableError);
     expect(() => document.content.getById('unknown')).toThrow(NoteUnavailableError);
@@ -116,38 +106,6 @@ describe('note SDK user-data core', () => {
     expect(source.getChildren).not.toHaveBeenCalled();
   });
 
-  it('reads refreshed grants through retained access and grant references', () => {
-    const { documents } = createFixture();
-    const document = createUserDataRootNote(documents).documentRef('main');
-    const access = document.access;
-    const bob = access.getById('main/access/bob')!;
-
-    expect(access.getChildren().map((grant) => grant.getEmail())).toEqual(['bob@example.test']);
-
-    documents[0] = {
-      ...documents[0]!,
-      access: [{ documentId: 'main', granteeUserId: 'bob', email: 'robert@example.test', name: 'Robert' }],
-    };
-
-    expect(bob.getText()).toBe('Robert');
-    expect(bob.getEmail()).toBe('robert@example.test');
-
-    documents[0] = {
-      ...documents[0],
-      access: [{ documentId: 'main', granteeUserId: 'carol', email: 'carol@example.test', name: 'Carol' }],
-    };
-
-    expect(access.getChildren().map((grant) => grant.getEmail())).toEqual(['carol@example.test']);
-    expect(access.getById('main/access/bob')).toBeNull();
-    expect(access.getById('main/access/carol')?.getText()).toBe('Carol');
-    expect(bob.getText).toThrow(NoteUnavailableError);
-
-    documents.shift();
-
-    expect(access.getChildren).toThrow(NoteUnavailableError);
-    expect(() => access.getById('main/access/carol')).toThrow(NoteUnavailableError);
-  });
-
   it('observes a retained document through listing updates and releases its subscription', () => {
     const { documents } = createFixture();
     const { source, replace } = createObservableDocumentList(documents);
@@ -165,7 +123,6 @@ describe('note SDK user-data core', () => {
     replace([{ ...documents[0]!, title: 'Quarterly plan' }]);
     expect(document.getText()).toBe('Quarterly plan');
     replace([]);
-    expect(document.canShareWith()).toBe(false);
     unsubscribe();
     replace(documents);
 
@@ -180,9 +137,9 @@ describe('note SDK user-data core', () => {
     };
     const remoteDocuments = {
       getById: (documentId: string) => documentId === 'remote'
-        ? { id: 'remote', shareable: true, deletable: true, title: 'Remote' }
+        ? { id: 'remote', deletable: true, title: 'Remote' }
         : null,
-      getChildren: () => [{ id: 'remote', shareable: true, deletable: true, title: 'Remote' }],
+      getChildren: () => [{ id: 'remote', deletable: true, title: 'Remote' }],
     };
     const documentSources: CollectionSource<DocumentSource> = {
       getById: (sourceId) => documentSources.getChildren().find((source) => source.id === sourceId) ?? null,
@@ -202,14 +159,10 @@ describe('note SDK user-data core', () => {
     };
     const renameDocument = vi.fn(async () => {});
     const deleteDocument = vi.fn(async () => {});
-    const shareDocument = vi.fn(async (documentId: string, email: string) => ({
-      documentId, email, granteeUserId: 'bob', name: 'Bob',
-    }));
     const userData = createUserDataRootNote(fixture.documents, {
       documentSources,
       renameDocument,
       deleteDocument,
-      shareDocument,
     });
 
     expect(userData.sources.getChildren().map((source) => ({
@@ -241,14 +194,11 @@ describe('note SDK user-data core', () => {
     expect(remote).toBe(remoteSource.documents.getById('remote'));
     expect(remote.getParent()).toBe(remoteSource.documents);
     expect(remote.canRename()).toBe(false);
-    expect(remote.canShareWith()).toBe(false);
     expect(remote.canDelete()).toBe(false);
-    await expect(remote.shareWith('bob@example.test')).rejects.toThrow('Document sharing is not available for this document.');
     await expect(remote.rename('Must stay remote')).rejects.toThrow(/not available/);
     await expect(remote.delete()).rejects.toThrow(/not available/);
     expect(renameDocument).not.toHaveBeenCalled();
     expect(deleteDocument).not.toHaveBeenCalled();
-    expect(shareDocument).not.toHaveBeenCalled();
   });
 
   it('refreshes retained source paths and aggregate observation when a source inventory changes', () => {
@@ -529,59 +479,6 @@ describe('note SDK user-data core', () => {
     expect(nextRegistration).toBe(1);
     expect(registrations.size).toBe(0);
     expect(registryListeners.size).toBe(0);
-  });
-
-  it('shares documents through document-level user-data handles', async () => {
-    const { documents } = createFixture();
-    const shareDocument = vi.fn(async (documentId: string, email: string) => {
-      const grant = { documentId, email, granteeUserId: 'carol', name: 'Carol' };
-      const document = documents.find((candidate) => candidate.id === documentId)!;
-      document.access = [...document.access!, grant];
-      return grant;
-    });
-    const userData = createUserDataRootNote(documents, { shareDocument });
-    const document = userData.documents.getById('main')!;
-
-    expect(document.canShareWith()).toBe(true);
-    expect(userData.documents.getById('flat')!.canShareWith()).toBe(false);
-    expect(document.access.getChildren().map((access) => ({
-      id: access.getId(),
-      kind: access.getKind(),
-      text: access.getText(),
-      email: access.getEmail(),
-      granteeUserId: access.getGranteeUserId(),
-      name: access.getName(),
-    }))).toEqual([{
-      id: 'main/access/bob',
-      kind: 'document-access',
-      text: 'Bob',
-      email: 'bob@example.test',
-      granteeUserId: 'bob',
-      name: 'Bob',
-    }]);
-
-    const access = await document.shareWith('carol@example.test');
-
-    expect(shareDocument).toHaveBeenCalledWith('main', 'carol@example.test');
-    expect(access.getText()).toBe('Carol');
-    expect(access.getId()).toBe('main/access/carol');
-    expect(access.getParent()).toBe(document.access);
-    expect(document.access.getById(access.getId())?.getText()).toBe('Carol');
-  });
-
-  it('uses the email as access text when the display name is empty', () => {
-    const access = createUserDataRootNote([{
-      access: [{
-        documentId: 'main',
-        email: 'reader@example.test',
-        granteeUserId: 'reader',
-        name: '',
-      }],
-      id: 'main',
-      title: 'Main',
-    }]).documents.getById('main')!.access.getChildren()[0]!;
-
-    expect(access.getText()).toBe('reader@example.test');
   });
 
 });

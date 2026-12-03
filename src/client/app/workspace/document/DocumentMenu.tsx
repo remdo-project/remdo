@@ -3,7 +3,7 @@ import type { KeyboardEvent } from 'react';
 import { Button, Header, Menu, MenuItem, MenuSection, MenuTrigger, Popover } from 'react-aria-components';
 import type { DocumentNote, OpenDocument } from '#note-sdk';
 
-type MenuNote = Pick<DocumentNote, 'canRename' | 'canShareWith' | 'canDelete'>;
+type MenuNote = Pick<DocumentNote, 'canRename' | 'canDelete'> & { canShareWith?: () => boolean };
 
 export function DocumentMenu<Note extends MenuNote>({
   label,
@@ -23,7 +23,7 @@ export function DocumentMenu<Note extends MenuNote>({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const canRename = note.canRename();
-  const canShare = note.canShareWith();
+  const canShare = note.canShareWith?.() === true;
   const canDelete = note.canDelete();
   const hasDocumentActions = canRename || canShare || canDelete;
   if (!hasDocumentActions && !view) return null;
