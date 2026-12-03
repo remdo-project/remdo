@@ -55,17 +55,17 @@ _readings = {}
 
 
 def _reading(workspace, blob_hash):
-    if blob_hash not in _readings:
-        _remember(blob_hash, tree_of(_file(workspace, blob_hash)))
-    return _readings[blob_hash]
+    if (workspace.pk, blob_hash) not in _readings:
+        _remember(workspace, blob_hash, tree_of(_file(workspace, blob_hash)))
+    return _readings[workspace.pk, blob_hash]
 
 
 def _file(workspace, blob_hash):
     return store.contents(workspace, [blob_hash])[blob_hash] if blob_hash else b""
 
 
-def _remember(blob_hash, reading):
-    _readings[blob_hash] = reading
+def _remember(workspace, blob_hash, reading):
+    _readings[workspace.pk, blob_hash] = reading
     while len(_readings) > READINGS_KEPT:
         del _readings[next(iter(_readings))]
 
@@ -137,9 +137,9 @@ def _write(workspace, base, state, tree, canonical, loading):
             locked, locked.owner, SAVE_MESSAGE, {README: (version, content)}, continuing=True
         )
         notify_document_list_changed([locked.owner_id])
-        _readings.pop(version, None)
+        _readings.pop((locked.pk, version), None)
         version = store.blob_hash(content)
-        _remember(version, reading)
+        _remember(locked, version, reading)
     fields = {
         "state": state,
         "version": version,
