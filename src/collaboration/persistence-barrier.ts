@@ -21,7 +21,7 @@ export function requestPersistence(provider: HocuspocusProvider): Promise<void> 
     }
     function onStateless({ payload }: { payload: string }) {
       const message = decodePersistenceMessage(payload);
-      if (message?.id !== id) return;
+      if (!message || !('id' in message) || message.id !== id) return;
       settle(message.type === 'persisted' ? undefined : new Error('Collaboration persistence failed.'));
     }
     function onClose() {

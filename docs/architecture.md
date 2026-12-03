@@ -287,7 +287,8 @@ unchanged.
 - **Load:** when the row's state builds on the document's current file
   version, the room loads it. Otherwise, with no row or after the file changed
   outside the room, the hub [applies](#outline-tree) the current tree to the
-  row's state, or to an empty one, and saves the result before any client
+  row's state, so a client's [cached copy](#offline-application-behavior)
+  keeps syncing, or to an empty one, and saves the result before any client
   syncs, so every load after one change gives the same state. A missing file
   reads as an empty document, and loading writes no file. **Deterministic.**
 - **Save:** a [save](#collab-hub) [writes](#outline-tree) the tree as the
@@ -312,15 +313,14 @@ unchanged.
   that a Read of its notes, or a call changing it, returned is kept for 7 days
   after it was last returned, so an operation stating an earlier version can
   tell which notes changed since.
-- **Stale client:** loading a file's tree into an empty state starts a new
-  lineage of the document's Yjs state. A client holding state from an earlier
-  lineage never syncs it; what it changed since its last synced text merges
-  into the document three ways, losing neither side's text.
 - **Refusal:** a save whose text is over the file limit or whose tree is
   malformed, or a load or save of a file that isn't UTF-8 text, writes nothing
   and is [reported](specs/runtime/configuration.md#error-reporting). The room
   tries again only after its next edit, and may unload with the edits left to
-  its clients. **Deterministic.**
+  its clients. Until a save succeeds, its clients, including ones joining
+  later, show that the file holds none of their edits since, and why; a client
+  whose load is refused shows that the document can't open, and stops
+  reconnecting. **Deterministic.**
 
 One active instance owns collaboration writes. Its SQLite database when
 selected uses its persistent storage root; its

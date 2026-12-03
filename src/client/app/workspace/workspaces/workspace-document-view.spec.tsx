@@ -14,6 +14,8 @@ vi.mock('#client/editor/shell/Editor', () => ({
   },
 }));
 
+vi.mock('#client/app/user-data/user-data', async () => (await import('#tests')).mockUserDataModule());
+
 const workspace: WorkspaceEntry = {
   kind: 'workspace',
   getId: () => 'w1',
@@ -36,7 +38,7 @@ it('opens the workspace\'s document in the editor, under Home and the workspace\
   );
 
   expect(await screen.findByRole('heading', { name: 'Trip', level: 1 })).toBeVisible();
-  expect(editorProps.at(-1)).toMatchObject({ docId: 'w1', room: 'workspace:w1' });
+  expect(editorProps.at(-1)).toMatchObject({ docId: 'w1', room: 'workspace:w1', accountId: 'test-user' });
 
   const breadcrumb = screen.getByRole('navigation', { name: 'Breadcrumb' });
   expect(breadcrumb).toHaveTextContent('Trip');
