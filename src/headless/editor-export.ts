@@ -13,7 +13,7 @@ import { $isDateNode } from '#client/editor/features/date/date-node';
 import { $isNoteLinkNode } from '#client/editor/features/links/note-link-node';
 import { $isNoteBodyNode, BodyWrapperNode, isBodyWrapper, NoteBodyNode } from './editor-document-nodes';
 import { $getDocumentTextId } from '#client/editor/runtime/note-ids/text-id-state';
-import { $bodyBlocks, $readNote, FORMAT_MARKS, isNumbered } from './outline-tree/read';
+import { $bodyBlocks, $readNote, $readsAsTyped, FORMAT_MARKS, isNumbered } from './outline-tree/read';
 import type { Document, TreeNote } from './outline-tree/tree';
 import { readDoc } from './outline-tree/yjs';
 
@@ -128,9 +128,9 @@ class Reader {
         if ($getState(item, markerState) === 'block' || $getState(item, verbatimState) === true) {
           throw new Error('An editor document holds a block or verbatim note.');
         }
-        // The tree reader takes `::` as a name or its escape, where the editor shows it as typed.
-        if (item.getTextContent().includes('::')) throw new Error('An editor document holds a note whose text reads as a name.');
         for (const child of item.getChildren()) this.checkText(child);
+        // The tree reader takes `::` as a name or its escape, where the editor shows it as typed.
+        if (!$readsAsTyped(item.getChildren())) throw new Error('An editor document holds a note whose text reads as a name.');
       }
     }
   }

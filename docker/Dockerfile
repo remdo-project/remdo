@@ -35,8 +35,9 @@ RUN attempt=1 \
     attempt=$((attempt + 1)); \
   done
 
-RUN pnpm exec esbuild src/collaboration-server/main.ts --bundle --platform=node --target=node24 --format=esm \
-    --banner:js="const require = process.getBuiltinModule('module').createRequire(import.meta.url);" --outfile=collaboration.mjs
+RUN pnpm exec esbuild collaboration=src/collaboration-server/main.ts editor-export=src/headless/editor-export-main.ts \
+    --bundle --platform=node --target=node24 --format=esm --outdir=. --out-extension:.js=.mjs \
+    --banner:js="const require = process.getBuiltinModule('module').createRequire(import.meta.url);"
 
 ARG BUILD_REVISION
 # Declared only: RUN reads them from its environment. Naming the token in RUN
@@ -74,7 +75,7 @@ COPY content /app/content
 COPY --from=builder /app/dist /srv/remdo
 COPY --from=builder /app/dist/.vite/manifest.json /app/dist/.vite/manifest.json
 COPY --from=builder /usr/local/bin/node /usr/local/bin/node
-COPY --from=builder /app/collaboration.mjs /app/
+COPY --from=builder /app/collaboration.mjs /app/editor-export.mjs /app/
 COPY docker/Caddyfile /etc/caddy/Caddyfile
 COPY docker/entrypoint.sh /entrypoint.sh
 COPY tools/env.defaults.sh /usr/local/share/remdo/env.defaults.sh
