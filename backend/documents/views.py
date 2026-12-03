@@ -87,7 +87,7 @@ class DocumentShareView(generics.GenericAPIView):
         responses={
             200: DocumentAccessSerializer,
             400: ShareDocumentErrorSerializer,
-            429: OpenApiResponse(description="Too many lookups; retry after Retry-After."),
+            429: OpenApiResponse(description="Too many lookups; try again later."),
         }
     )
     def post(self, request, *args, **kwargs):

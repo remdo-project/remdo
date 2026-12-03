@@ -40,7 +40,7 @@ class WorkspaceShareView(WorkspacesView):
         responses={
             200: WorkspaceMemberSerializer,
             400: ShareDocumentErrorSerializer,
-            429: OpenApiResponse(description="Too many lookups; retry after Retry-After."),
+            429: OpenApiResponse(description="Too many lookups; try again later."),
         }
     )
     def post(self, request, *args, **kwargs):

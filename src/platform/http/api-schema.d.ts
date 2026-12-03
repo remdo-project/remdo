@@ -551,7 +551,7 @@ export interface operations {
                     "application/json": components["schemas"]["ShareDocumentError"];
                 };
             };
-            /** @description Too many lookups; retry after Retry-After. */
+            /** @description Too many lookups; try again later. */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -778,7 +778,7 @@ export interface operations {
                     "application/json": components["schemas"]["ShareDocumentError"];
                 };
             };
-            /** @description Too many lookups; retry after Retry-After. */
+            /** @description Too many lookups; try again later. */
             429: {
                 headers: {
                     [name: string]: unknown;

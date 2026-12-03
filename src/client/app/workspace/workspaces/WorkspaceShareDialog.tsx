@@ -75,7 +75,7 @@ export function WorkspaceShareDialog({ workspaceId, onClose }: { workspaceId: st
       <Stack gap="lg">
         <Stack gap="xs">
           <Text component="h3" fw={500}>{owner ? 'People with access' : 'Your access'}</Text>
-          {!listed && !loading && <Text c="dimmed" size="sm">This workspace is no longer available.</Text>}
+          {!workspace && !loading && <Text c="dimmed" size="sm">This workspace is no longer available.</Text>}
           {listed && owner && (
             <>
               <Group wrap="nowrap">

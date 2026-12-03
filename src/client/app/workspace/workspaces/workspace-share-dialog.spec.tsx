@@ -180,6 +180,7 @@ describe('workspace share dialog', () => {
     await waitFor(() => expect(sharingRead).toHaveBeenCalled());
     expect(screen.getByRole('button', { name: 'Add access' })).toBeInTheDocument();
     expect(screen.queryByText(/Only its owner can add people/u)).toBeNull();
+    expect(screen.queryByText('This workspace is no longer available.')).toBeNull();
   });
 
   it('reports adding a member to a workspace that left the list', async () => {
