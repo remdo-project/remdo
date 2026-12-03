@@ -189,10 +189,8 @@ REF = {
 EXPECTED = {
     "type": "object",
     "description": "The versions read_note returned, by reference, for the document this "
-    "operation changes; null for a document read before it was first saved. A call is "
-    "refused when what it changes changed since: the note for set_note_text and "
-    "ensure_note_id, given a version read_note returned with notes, or a change returned, in "
-    "the last 7 days; the document otherwise. Then read it again.",
+    "operation changes; null for a document read before it was first saved. Whole content "
+    "is refused when the document changed since; read it again. Replacements need none.",
     "additionalProperties": {"type": ["string", "null"]},
 }
 DRY_RUN = {"type": "boolean", "description": "Describe the change, with diffs, without making it."}
@@ -248,7 +246,7 @@ NOTE_TOOLS = [
         "a note's lines as written), the operations it offers, its version, and its children "
         "to the given depth. A note without an ID comes with a reference to pass back, which "
         "holds until the note is deleted or replaced. Pass the versions you read as `expected` "
-        "when changing notes.",
+        "when replacing a document's whole content.",
         {
             "ref": {**REF, "description": "The note to read. Defaults to `me`."},
             "depth": {
@@ -296,7 +294,6 @@ NOTE_TOOLS = [
                 "type": "boolean",
                 "description": "Also delete the note's children.",
             },
-            "expected": EXPECTED,
             "dryRun": DRY_RUN,
         },
         ["target"],
@@ -314,7 +311,6 @@ NOTE_TOOLS = [
                 "description": "The new text: a workspace's name, or a note's lines as written.",
             },
             "replacements": REPLACEMENTS,
-            "expected": EXPECTED,
             "dryRun": DRY_RUN,
         },
         ["target"],
@@ -327,7 +323,6 @@ NOTE_TOOLS = [
         "or the reference `<workspaceId>_<id>`, reaches the note through edits and moves.",
         {
             "target": {**REF, "description": "The note whose ID to return."},
-            "expected": EXPECTED,
             "dryRun": DRY_RUN,
         },
         ["target"],
