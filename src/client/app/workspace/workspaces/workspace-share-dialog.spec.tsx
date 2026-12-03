@@ -165,6 +165,17 @@ describe('workspace share dialog', () => {
     expect(screen.queryByText('Only you have access.')).toBeNull();
   });
 
+  it('reports adding a member to a workspace that left the list', async () => {
+    const { server, added } = await renderDialog();
+    await changeElsewhere(server, []);
+    await screen.findByText('This workspace is no longer available.');
+
+    invite('bob@example.test');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('bob@example.test: This workspace is no longer available.');
+    expect(added).not.toHaveBeenCalled();
+  });
+
   it('reports a workspace the server no longer has', async () => {
     await renderDialog(async () => new Response(null, { status: 404 }));
 

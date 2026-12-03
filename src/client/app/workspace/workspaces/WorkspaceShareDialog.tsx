@@ -53,7 +53,11 @@ export function WorkspaceShareDialog({ workspaceId, onClose }: { workspaceId: st
 
   const submit = async () => {
     const recipient = email.trim();
-    if (!recipient || !workspace) return;
+    if (!recipient) return;
+    if (!workspace) {
+      setState({ status: 'error', message: `${recipient}: This workspace is no longer available.` });
+      return;
+    }
     setState({ status: 'pending' });
     try {
       const member = await workspace.shareWith(recipient);

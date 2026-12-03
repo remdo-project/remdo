@@ -27,7 +27,13 @@ export default function Home() {
   const navigate = useNavigate();
   const location = useLocation();
   const requestedWorkspaceId = openWorkspaceIdOf(location.state);
-  if (requestedWorkspaceId && requestedWorkspaceId !== openWorkspaceId) setOpenWorkspaceId(requestedWorkspaceId);
+  // Taken once per entry: the clearing navigation below waits on the route's loader, and closing
+  // the workspace before it lands must not reopen it.
+  const [takenRequestKey, setTakenRequestKey] = useState<string | null>(null);
+  if (requestedWorkspaceId && location.key !== takenRequestKey) {
+    setTakenRequestKey(location.key);
+    setOpenWorkspaceId(requestedWorkspaceId);
+  }
   // Cleared once taken, so returning to this history entry doesn't reopen the workspace.
   useEffect(() => {
     if (requestedWorkspaceId) void navigate('.', { replace: true, state: null });
@@ -50,7 +56,7 @@ export default function Home() {
   if (openWorkspace) {
     return (
       <Container className="document-route-container" component="main" fluid>
-        <WorkspaceDocumentView onClose={() => setOpenWorkspaceId(null)} workspace={openWorkspace} />
+        <WorkspaceDocumentView key={openWorkspace.getId()} onClose={() => setOpenWorkspaceId(null)} workspace={openWorkspace} />
       </Container>
     );
   }

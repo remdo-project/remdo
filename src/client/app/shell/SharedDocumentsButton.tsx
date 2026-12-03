@@ -38,7 +38,7 @@ function SharedDocumentsPanel({ close }: { close: () => void }) {
       <p className="shared-documents-description">Workspaces you already have access to.</p>
       {error && (
         <div className="shared-documents-error" role="alert">
-          <p>{error.message}</p>
+          <p>Could not load workspaces.</p>
           <Button onPress={retry}>Retry</Button>
         </div>
       )}

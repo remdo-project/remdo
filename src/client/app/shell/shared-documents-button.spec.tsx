@@ -89,7 +89,7 @@ describe('shared with you bell', () => {
 
     await act(() => client.invalidateQueries({ queryKey: NOTES_QUERY_KEY }));
 
-    expect(await within(panel).findByRole('alert')).toBeInTheDocument();
+    expect(await within(panel).findByRole('alert')).toHaveTextContent('Could not load workspaces.');
     expect(within(panel).getByRole('link', { name: /Cached shared notes/u })).toBeInTheDocument();
     expect(within(panel).queryByText('Nothing shared with you yet.')).toBeNull();
     failing.mockClear();

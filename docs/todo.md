@@ -221,9 +221,9 @@ Code items assume no contract change:
    qualification, the source-local action split, and the workspace source
    lookup. Removing the dead branches is independent of the visible grouping in
    the Current Server decision below.
-3. **Duplicated server contract types.** The hand-written user-document and
-   document-access interfaces mirror serializers that the generated API schema
-   already describes, following the precedent already used for the current-user
+3. **Duplicated server contract types.** The hand-written user-document
+   interface mirrors a serializer that the generated API schema already
+   describes, following the precedent already used for the current-user
    payload. Aligning optionality removes a hand-maintained drift risk.
 4. **Test-only flexibility in product code.** The collection-source input
    normalization exists so tests can pass plain arrays; production always passes
