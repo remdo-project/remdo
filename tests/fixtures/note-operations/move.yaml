@@ -95,3 +95,27 @@
   operations:
     - {op: move, target: "- a", parent: README.md}
   refused: INVALID_ARGUMENT
+
+- name: a body moves under a note keeping its lines
+  before: |
+    intro _emph_
+
+    - a
+  operations:
+    - {op: move, target: intro _emph_, parent: "- a"}
+  after: |
+    - a
+        > intro _emph_
+
+- name: a body moves out of a note keeping its lines
+  before: |
+    - a
+        > intro _emph_
+    - b
+  operations:
+    - {op: move, target: intro _emph_, parent: README.md, position: first}
+  after: |
+    intro _emph_
+
+    - a
+    - b

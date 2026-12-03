@@ -107,3 +107,10 @@
   operations:
     - {op: insert, parent: text, text: "- x\n"}
   refused: INVALID_ARGUMENT
+
+- name: a kind in a document
+  before: |
+    - a
+  operations:
+    - {op: insert, parent: README.md, kind: workspace, text: Plan}
+  refused: INVALID_ARGUMENT

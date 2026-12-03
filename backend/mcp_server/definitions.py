@@ -197,8 +197,8 @@ POSITION = {
     "position": {
         "type": "string",
         "enum": ["first", "last", "before", "after"],
-        "description": "Where among the parent's children. Defaults to last; before and after "
-        "need sibling.",
+        "description": "In a document, where among the parent's children. Defaults to last; "
+        "before and after need sibling.",
     },
     "sibling": {**REF, "description": "The child of parent to go before or after."},
 }

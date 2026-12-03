@@ -617,6 +617,11 @@ class Document(File):
     def insert_under(self, cache_id, operation):
         """Insert the notes of the operation's Markdown fragment under the note holding
         `cache_id`, or the document when it is None."""
+        for field in ("kind", "content"):
+            if field in operation:
+                self.call.refuse(
+                    "INVALID_ARGUMENT", f"{field}: notes in a document take theirs from text."
+                )
         text = operation["text"]
         self.call.encoded(text, "text")
         fragment = text_format.read(text)
@@ -826,7 +831,12 @@ class TextNote(Note):
             self.call.refuse("INVALID_ARGUMENT", "parent: a note can't move under itself.")
         tree, new = _edited(tree, new_parent)
         new["children"] = self.document.placed(new["children"], [node], operation)
-        self.document.change(tree, "INVALID_ARGUMENT", f"parent: {CANT_HOLD}")
+        # A body read under a list item loses its quoting, so moved across that line it keeps
+        # its lines only when given them.
+        bodies = [
+            (each, note.source) for note, each in _pairs([self.note], [node]) if note.kind == "body"
+        ]
+        self.document.change(tree, "INVALID_ARGUMENT", f"parent: {CANT_HOLD}", bodies)
         return {"ref": ref}
 
     def delete(self, operation):

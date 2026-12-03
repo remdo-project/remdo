@@ -59,3 +59,13 @@
   operations:
     - {op: delete, target: "- a"}
   refused: INVALID_ARGUMENT
+
+- name: the first note, without the blank line after it
+  before: |
+    intro
+
+    - a
+  operations:
+    - {op: delete, target: intro}
+  after: |
+    - a
