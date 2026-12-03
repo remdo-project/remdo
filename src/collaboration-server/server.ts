@@ -435,6 +435,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
       if (response.status === 401) throw new AuthorizationRejected();
       if ([403, 404].includes(response.status)) throw new Error('collaboration.access-denied');
       if (!response.ok) throw new CollaborationUnavailable();
+      if (workspaceOf(documentName) === null) return { operator };
       const { userId } = JSON.parse(response.body.toString()) as { userId?: string };
       return { operator, userId };
     },
@@ -459,7 +460,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin, 
       if (deleted.has(document) || transactionOrigin === TAKEN) return;
       dirty.set(document, ++revision);
       const userId: string | undefined = context?.userId;
-      if (userId) workspaceEditors.set(document, userId);
+      if (userId && workspaceOf(document.name) !== null) workspaceEditors.set(document, userId);
     },
     async beforeUnloadDocument({ document }) {
       if (dirty.has(document)) {

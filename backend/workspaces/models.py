@@ -51,6 +51,7 @@ class WorkspaceMember(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
 
     class Meta:
+        ordering = ["id"]
         default_permissions = ()
         constraints = [
             models.UniqueConstraint(fields=["workspace", "user"], name="one_member_per_workspace")
