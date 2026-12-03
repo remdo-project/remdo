@@ -318,7 +318,17 @@ export interface components {
             contentEncoding?: components["schemas"]["ContentEncodingEnum"];
             replacements?: components["schemas"]["ReplacementRequest"][];
             withChildren?: boolean;
+            position?: components["schemas"]["PositionEnum"];
+            sibling?: string;
         };
+        /**
+         * @description * `first` - first
+         *     * `last` - last
+         *     * `before` - before
+         *     * `after` - after
+         * @enum {string}
+         */
+        PositionEnum: "first" | "last" | "before" | "after";
         ReadRequestRequest: {
             text: string;
         };

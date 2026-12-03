@@ -241,6 +241,32 @@ describe('workspace rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
     }
   });
 
+  it('merge inserted, deleted and moved notes into an open room, keeping what was typed', async () => {
+    const workspace = await createWorkspace('- a\n- b\n- c\n');
+    const room = await open(workspace);
+    try {
+      const { refs } = await readNotes(workspace);
+      applyTree(room.doc, retext(readTree(room.doc), 'a', 'a typed'));
+      const path = `${workspace}/README.md`;
+
+      await call([
+        { op: 'insert', parent: path, text: '- d\n' },
+        { op: 'delete', target: refs.get('- b')! },
+      ]);
+
+      await expect.poll(() => texts(readTree(room.doc))).toEqual(['a typed', 'c', 'd']);
+      await room.persisted();
+      const [, moved] = cacheIds(readTree(room.doc));
+      await call([{ op: 'move', target: refs.get('- c')!, parent: path, position: 'first' }]);
+
+      await expect.poll(() => texts(readTree(room.doc))).toEqual(['c', 'a typed', 'd']);
+      expect(cacheIds(readTree(room.doc))[0]).toBe(moved);
+      expect((await readme(workspace)).content).toBe('- c\n- a typed\n- d\n');
+    } finally {
+      room.close();
+    }
+  });
+
   it('keep the cache ID of a note an operation edits in an open room', async () => {
     const workspace = await createWorkspace('- a\n- b\n');
     const room = await open(workspace);

@@ -1,0 +1,131 @@
+# Each case: a workspace document's text before, operations whose targets, parents and siblings name
+# notes by their text (or README.md for the document), then the text after or the refusal's code.
+
+- name: a note moves first among its siblings
+  before: |
+    - a
+    - b
+    - c
+  operations:
+    - {op: move, target: "- c", parent: README.md, position: first}
+  after: |
+    - c
+    - a
+    - b
+
+- name: a note moves with its ID and children under another note
+  before: |
+    - a
+        - id:: k3x9
+        - a1
+    - b
+  operations:
+    - {op: move, target: "- a", parent: "- b"}
+  after: |
+    - b
+        - a
+            - id:: k3x9
+            - a1
+
+- name: a note moves after a sibling under a new parent
+  before: |
+    - a
+        - a1
+        - a2
+    - b
+  operations:
+    - {op: move, target: "- b", parent: "- a", position: after, sibling: "- a1"}
+  after: |
+    - a
+        - a1
+        - b
+        - a2
+
+- name: a body moves under another note
+  before: |
+    - a
+        > text
+    - b
+  operations:
+    - {op: move, target: text, parent: "- b"}
+  after: |
+    - a
+    - b
+        > text
+
+- name: a move to where the note is changes nothing
+  before: |
+    - a
+    - b
+  operations:
+    - {op: move, target: "- a", parent: README.md, position: first}
+  after: |
+    - a
+    - b
+
+- name: a note can't move under itself
+  before: |
+    - a
+        - a1
+  operations:
+    - {op: move, target: "- a", parent: "- a1"}
+  refused: INVALID_ARGUMENT
+
+- name: a sibling naming the moving note
+  before: |
+    - a
+    - b
+  operations:
+    - {op: move, target: "- a", parent: README.md, position: after, sibling: "- a"}
+  refused: INVALID_ARGUMENT
+
+- name: a body holds no notes
+  before: |
+    - a
+        > text
+    - b
+  operations:
+    - {op: move, target: "- b", parent: text}
+  refused: INVALID_ARGUMENT
+
+- name: a list item after a heading at the heading's level
+  before: |
+    - a
+    # H
+  operations:
+    - {op: move, target: "- a", parent: README.md}
+  refused: INVALID_ARGUMENT
+
+- name: a body moves under a note keeping its lines
+  before: |
+    intro _emph_
+
+    - a
+  operations:
+    - {op: move, target: intro _emph_, parent: "- a"}
+  after: |
+    - a
+        > intro _emph_
+
+- name: a body moves out of a note keeping its lines
+  before: |
+    - a
+        > intro _emph_
+    - b
+  operations:
+    - {op: move, target: intro _emph_, parent: README.md, position: first}
+  after: |
+    intro _emph_
+
+    - a
+    - b
+
+- name: a list starting above one keeps its start when its first note moves last
+  before: |
+    3. a
+    4. b
+  operations:
+    - {op: move, target: 3. a, parent: README.md}
+  after: |
+    3. b
+    4. a

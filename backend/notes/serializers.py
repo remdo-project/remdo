@@ -49,6 +49,8 @@ class OperationSerializer(serializers.Serializer):
     contentEncoding = serializers.ChoiceField(["utf8", "base64"], required=False)
     replacements = ReplacementSerializer(many=True, required=False)
     withChildren = serializers.BooleanField(required=False)
+    position = serializers.ChoiceField(["first", "last", "before", "after"], required=False)
+    sibling = serializers.CharField(required=False)
 
 
 class CallSerializer(serializers.Serializer):

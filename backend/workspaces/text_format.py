@@ -862,8 +862,10 @@ class _Writer:
         """Write the blank lines the edited text has before its `line`, noting whether the line
         then follows what it follows there, so needs no other separation."""
         blanks = self.spellings.blank_lines_before(line)
-        for _ in range(blanks - self.trailing_blanks()):
-            self.put("")
+        # Blanks that followed a note the edit removed don't lead the text.
+        if self.out or blanks == line:
+            for _ in range(blanks - self.trailing_blanks()):
+                self.put("")
         previous = next(
             (o for o, text in zip(reversed(self.origins), reversed(self.out)) if text), -1
         )
