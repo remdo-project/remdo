@@ -220,6 +220,18 @@ CASES = {
         ],
         after={"archive/old.md": "old\n", "archive/Plan.md": "- b\n"},
     ),
+    "insert a document at a position": dict(
+        ops=[
+            {"op": "insert", "parent": "", "kind": "document", "text": "Plan", "position": "first"}
+        ],
+        refused=("INVALID_ARGUMENT", 0),
+    ),
+    "move a document to a position": dict(
+        before={"plan.md": "a\n", "archive/old.md": "old\n"},
+        read=["plan.md"],
+        ops=[{"op": "move", "target": "plan.md", "parent": "archive", "position": "first"}],
+        refused=("INVALID_ARGUMENT", 0),
+    ),
     "a refused operation undoes the whole call": dict(
         before={"a.md": "a\n"},
         read=["a.md"],
@@ -725,24 +737,24 @@ class SingleFileWorkspaceTests(TestCase):
         self.assertEqual(store.read(self.workspace, "README.md").content, b"- c\n- a\n")
         self.assertEqual((unchanged["changes"], unchanged["revision"]), ([], None))
 
-    def test_a_sibling_in_another_workspace_is_refused(self):
+    def test_a_sibling_outside_the_parents_source_or_an_account_position_is_refused(self):
         other = Workspace.objects.create(name="Other", owner=self.owner)
-
-        with self.assertRaises(notes.Refusal) as refusal:
-            notes.call(
-                self.owner,
-                [
-                    {
-                        "op": "insert",
-                        "parent": self.readme,
-                        "position": "after",
-                        "sibling": f"{other.pk}/README.md/x",
-                        "text": "- b\n",
-                    }
-                ],
+        sibling = {"position": "after", "sibling": f"{other.pk}/README.md/x"}
+        for operation, field in (
+            ({"parent": self.readme, **sibling, "text": "- b\n"}, "sibling"),
+            ({**sibling, "text": "- b\n"}, "sibling"),
+            ({"kind": "workspace", "text": "Plan", "position": "first"}, "position"),
+        ):
+            with self.subTest(operation=operation), self.assertRaises(notes.Refusal) as refusal:
+                notes.call(self.owner, [{"op": "insert", **operation}])
+            self.assertEqual(
+                (
+                    refusal.exception.code,
+                    refusal.exception.index,
+                    str(refusal.exception)[: len(field)],
+                ),
+                ("INVALID_ARGUMENT", 0, field),
             )
-
-        self.assertEqual((refusal.exception.code, refusal.exception.index), ("INVALID_ARGUMENT", 0))
 
     def test_a_read_of_a_version_changed_meanwhile_keeps_no_tree(self):
         store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n")})

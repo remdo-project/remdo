@@ -368,6 +368,7 @@ class Container(Note):
 
     def insert(self, operation):
         new = self.call.new_kind(self, operation.get("kind"))
+        self.call.unordered(self, operation)
         path = self.call.path(_join(self.path, new.name_for(self.call, operation["text"])), "text")
         content = self.call.content(operation)
         new.check_new(self.call, content)
@@ -430,6 +431,7 @@ class Movable(Note):
         parent = self.call.note(operation["parent"], "parent")
         if not isinstance(parent, Container):
             self.call.refuse("INVALID_ARGUMENT", "parent: only a workspace or folder holds notes.")
+        self.call.unordered(parent, operation)
         if parent.path == self.path or (parent.path and store.under(parent.path, self.path)):
             self.call.refuse("INVALID_ARGUMENT", "parent: a folder can't move into itself.")
         new_path = _join(parent.path, _name(self.path))
