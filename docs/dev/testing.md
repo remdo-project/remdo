@@ -9,9 +9,10 @@ test-runtime lifecycle, isolation, and diagnostics.
 Each test must fail for a credible regression in one behavior relied on by a
 user or component. A test may assert several observable effects of that
 behavior. It exercises the responsible logic or integration boundary with an
-expectation independent of the implementation under test. Repeating a
-declaration or implementation structure, deriving the expected value from the
-implementation under test, or duplicating existing coverage, does not count.
+expectation independent of the implementation under test. Do not write
+change-detector tests, which restate what the code declares or how it is built,
+or tests that duplicate existing coverage. Pin a value only as a deliberate
+choice whose reason is stated beside it.
 
 A reader can identify the behavior, the inputs that matter, and the expected
 result without following the implementation under test or helpers or
@@ -117,6 +118,11 @@ assertions the preset data would disturb creates its own account.
 - [Software Engineering at Google: Unit Testing](https://abseil.io/resources/swe-book/html/ch12.html)
   — behavior through public APIs, independent outcomes, and resilience to
   behavior-preserving implementation changes.
+- [Google Testing on the Toilet: Change-Detector Tests Considered Harmful](https://testing.googleblog.com/2015/01/testing-on-toilet-change-detector-tests.html)
+  — tests that mirror the implementation change with every code change rather
+  than with behavior.
+- [Kent Beck: Test Desiderata](https://medium.com/@kentbeck_7670/test-desiderata-94150638a4b3)
+  — tests sensitive to behavior and insensitive to structure.
 - [Software Engineering at Google: Test Doubles](https://abseil.io/resources/swe-book/html/ch13.html)
   — real dependencies and contract-preserving fakes over stubs; state over
   interaction.
