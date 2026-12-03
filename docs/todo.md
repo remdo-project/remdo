@@ -202,10 +202,6 @@ Gaps:
   dragging across a block fails, and switching shifts layout. Paste, `Enter`
   inside a fence or table, IME, find in page, screen readers, Firefox, Safari
   and mobile are unchecked.
-- **Stale versions refuse agents.** Set content, and Ensure ID on the document
-  itself, are refused whenever someone saved the document since the caller's
-  read; Set content waits to merge a change from an earlier version with
-  Track.
 - **Cache IDs through recovery.** [Workspace document state](architecture.md#workspace-document-state)
   gives a file changed by Set content, or outside RemDo, the cache IDs that
   matching its tree to the cache row's gives, as [Apply](architecture.md#outline-tree) matches. That keeps a
