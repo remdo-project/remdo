@@ -17,6 +17,17 @@ def notes_of(tree):
     return list(outline_tree.in_order(tree["children"]))
 
 
+def with_cache_ids(text):
+    tree = tree_of(text)
+    for index, note in enumerate(notes_of(tree)):
+        note["cacheId"] = note.get("id") or f"n{index}"
+    return tree
+
+
+def cache_ids(tree):
+    return [note["cacheId"] for note in notes_of(tree)]
+
+
 class MatchTests(SimpleTestCase):
     """Matching a read tree's notes to a base tree's, as Apply matches them."""
 
@@ -25,16 +36,14 @@ class MatchTests(SimpleTestCase):
         cases = yaml.safe_load((REPO / "tests/fixtures/outline-tree/match.yaml").read_text("utf8"))
         for case in cases:
             with self.subTest(case["name"]):
-                base = tree_of(case["base"])
-                for index, note in enumerate(notes_of(base)):
-                    note["cacheId"] = note.get("id") or f"n{index}"
-                ids = [note["cacheId"] for note in notes_of(base)]
+                base = with_cache_ids(case["base"])
+                ids = cache_ids(base)
 
                 read = tree_of(case["read"])
                 read["id"] = case.get("documentId")
                 matched = outline_tree.match(read, base)
 
-                taken = [note["cacheId"] for note in notes_of(matched)]
+                taken = cache_ids(matched)
                 self.assertEqual(
                     [ids.index(cache_id) if cache_id in ids else None for cache_id in taken],
                     case["takes"],
@@ -64,17 +73,6 @@ class MatchTests(SimpleTestCase):
         matched = outline_tree.match(tree_of("- a\n    > body\n"))
 
         self.assertTrue(all(note["cacheId"] for note in notes_of(matched)))
-
-
-def with_cache_ids(text):
-    tree = tree_of(text)
-    for index, note in enumerate(notes_of(tree)):
-        note["cacheId"] = note.get("id") or f"n{index}"
-    return tree
-
-
-def cache_ids(tree):
-    return [note["cacheId"] for note in notes_of(tree)]
 
 
 class TrackTests(SimpleTestCase):

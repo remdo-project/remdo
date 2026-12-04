@@ -4,6 +4,7 @@ state): the cache IDs Track and Apply give a tree's notes, and a document's curr
 import copy
 import json
 from array import array
+from collections import deque
 
 from django.db import transaction
 
@@ -197,7 +198,7 @@ class _Matching:
         self.set_cache_id(item, note_id)
 
 
-# Past this many cells, comparing the changed middle would cost too much memory per edit.
+# Past this many cells, comparing the changed middle would cost too much time per edit.
 MAX_DIFF_CELLS = 4_000_000
 
 
@@ -216,7 +217,7 @@ def track(base, tree):
 
 def _key(note):
     # A written ID names a note whatever its content, so it stands for the note in the comparison.
-    note_id = note.get("id") if note["kind"] != "body" else None
+    note_id = note.get("id")
     return f"id:{note_id}" if note_id is not None else _content(note)
 
 
@@ -242,7 +243,7 @@ def _pair(before, after):
     gaps = []
     if old and cur and len(old) * len(cur) <= MAX_DIFF_CELLS:
         width = len(cur) + 1
-        lcs = array("I", bytes(4 * (len(old) + 1) * width))
+        lcs = array("I", [0]) * ((len(old) + 1) * width)
         for i in range(len(old) - 1, -1, -1):
             row, below = i * width, (i + 1) * width
             for j in range(len(cur) - 1, -1, -1):
@@ -261,23 +262,21 @@ def _pair(before, after):
                 i += 1
             else:
                 j += 1
-        previous = (-1, -1)
-        for anchor in [*anchors, (len(old), len(cur))]:
-            gaps.append(
-                (head + previous[0] + 1, head + anchor[0], head + previous[1] + 1, head + anchor[1])
-            )
-            if anchor[0] < len(old):
-                pairs[head + anchor[1]] = head + anchor[0]
-            previous = anchor
+        previous_i = previous_j = -1
+        for i, j in [*anchors, (len(old), len(cur))]:
+            gaps.append((head + previous_i + 1, head + i, head + previous_j + 1, head + j))
+            if i < len(old):
+                pairs[head + j] = head + i
+            previous_i, previous_j = i, j
     paired_old = set(pairs.values())
     unpaired_old = {}
     for index, old_key in enumerate(old_keys):
         if index not in paired_old:
-            unpaired_old.setdefault(old_key, []).append(index)
+            unpaired_old.setdefault(old_key, deque()).append(index)
     for index, new_key in enumerate(new_keys):
         same_key = None if index in pairs else unpaired_old.get(new_key)
         if same_key:
-            source = same_key.pop(0)
+            source = same_key.popleft()
             pairs[index] = source
             paired_old.add(source)
     # Content matches come first, so a moved note is never displaced by one rewritten in its place.
