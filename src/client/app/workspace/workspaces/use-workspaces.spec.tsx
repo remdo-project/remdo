@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import { createUserDataRuntime, NOTES_QUERY_KEY } from '#client/app/user-data/stored-user-data';
 import { UserDataContext } from '#client/app/user-data/user-data';
 import type { NoteRead } from './notes-api';
@@ -10,7 +10,10 @@ import { useWorkspaces } from './use-workspaces';
 
 let client: QueryClient;
 beforeEach(() => { client = new QueryClient({ defaultOptions: { queries: { retry: false } } }); });
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => {
+  vi.unstubAllGlobals();
+  localStorage.clear();
+});
 
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -148,4 +151,93 @@ it('leaves the cache alone when the session ends during a member addition', asyn
 
   await adding.catch(() => {});
   expect(client.getQueryCache().getAll()).toEqual([]);
+});
+
+it('stores no list read after the session ends', async () => {
+  localStorage.setItem('remdo-authenticated-session', '1');
+  const runtime = createUserDataRuntime('alice', client);
+  let answer!: () => void;
+  const answered = new Promise<void>((resolve) => { answer = resolve; });
+  const fetch = serveAccount();
+  const served = fetch.getMockImplementation()!;
+  let read!: Promise<Response>;
+  fetch.mockImplementation((request: Request) => {
+    if (new URL(request.url).pathname !== '/api/notes/me') return served(request);
+    read = answered.then(() => served(request));
+    return read;
+  });
+  renderHook(useWorkspaces, {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}><UserDataContext value={runtime}>{children}</UserDataContext></QueryClientProvider>
+    ),
+  });
+  await waitFor(() => expect(read).toBeDefined());
+
+  runtime.dispose();
+  answer();
+  await read;
+  await act(() => new Promise((resolve) => { setTimeout(resolve, 0); }));
+
+  expect(localStorage.getItem('remdo-workspace-list')).toBeNull();
+});
+
+it('fails at once offline when no list is stored', async () => {
+  localStorage.setItem('remdo-authenticated-session', '1');
+  Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+  onTestFinished(() => { Reflect.deleteProperty(navigator, 'onLine'); });
+  const runtime = createUserDataRuntime('alice');
+  const fetch = vi.fn(async (_request: Request): Promise<Response> => { throw new TypeError('Failed to fetch'); });
+  vi.stubGlobal('fetch', fetch);
+  const { result } = renderHook(useWorkspaces, {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={runtime.client}><UserDataContext value={runtime}>{children}</UserDataContext></QueryClientProvider>
+    ),
+  });
+
+  await waitFor(() => expect(result.current.listUnavailable).toBe(true), { timeout: 500 });
+  expect(fetch.mock.calls.filter(([request]) => new URL(request.url).pathname === '/api/notes/me')).toHaveLength(1);
+  runtime.dispose();
+});
+
+it.each([
+  ['without a remembered session', {}],
+  ['for another signed-in account', { 'remdo-authenticated-session': '1', 'remdo-current-user-bootstrap': '{"userId":"bob"}' }],
+])('stores no list read %s', async (_case, stored: Record<string, string>) => {
+  for (const [key, value] of Object.entries(stored)) localStorage.setItem(key, value);
+  serveAccount();
+
+  const { result } = renderHook(useWorkspaces, { wrapper });
+
+  await waitFor(() => expect(result.current.listed).toBe(true));
+  expect(localStorage.getItem('remdo-workspace-list')).toBeNull();
+});
+
+it('reports no error offline when no list is stored', async () => {
+  localStorage.setItem('remdo-authenticated-session', '1');
+  vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
+  onlineManager.setOnline(false);
+  Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+  onTestFinished(() => {
+    onlineManager.setOnline(true);
+    Reflect.deleteProperty(navigator, 'onLine');
+  });
+
+  const { result } = renderHook(useWorkspaces, { wrapper });
+
+  await waitFor(() => expect(result.current.listUnavailable).toBe(true));
+  expect(result.current.error).toBeNull();
+});
+
+it('reports an unreachable server while online, with no list stored', async () => {
+  localStorage.setItem('remdo-authenticated-session', '1');
+  const fetch = serveAccount();
+  const served = fetch.getMockImplementation()!;
+  fetch.mockImplementation(async (request: Request) => {
+    if (new URL(request.url).pathname === '/api/notes/me') throw new TypeError('Failed to fetch');
+    return served(request);
+  });
+
+  const { result } = renderHook(useWorkspaces, { wrapper });
+
+  await waitFor(() => expect(result.current.error).toBeInstanceOf(TypeError));
 });

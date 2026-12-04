@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
-import { NOTES_QUERY_KEY } from '#client/app/user-data/stored-user-data';
+import { NothingStoredError, NOTES_QUERY_KEY, storedWorkspaceList, storeWorkspaceList } from '#client/app/user-data/stored-user-data';
 import { useUserDataRuntime } from '#client/app/user-data/user-data';
 import { api, requireData } from '#platform/http/api-client';
 import type { components } from '#platform/http/api-schema';
@@ -47,10 +47,32 @@ const ADD_FAILED = 'Could not add access. Try again.';
 
 interface Account {
   client: QueryClient;
+  userId: string;
   lifetime: AbortSignal;
 }
 
-const readAccount = (signal?: AbortSignal) => readNote('me', { depth: 1 }, signal);
+async function readAccount({ userId, lifetime }: Account, signal: AbortSignal) {
+  const account = await readNote('me', { depth: 1 }, signal);
+  if (!lifetime.aborted) storeWorkspaceList(userId, account);
+  return account;
+}
+
+function storedAccount(stored: unknown): NoteRead | null {
+  const children = (stored as { children?: unknown } | null)?.children;
+  const listed = Array.isArray(children) && children.every((workspace: Partial<Record<keyof NoteRead, unknown>> | null) => (
+    typeof workspace?.ref === 'string' && typeof workspace.text === 'string' && Array.isArray(workspace.operations)
+  ));
+  return listed ? stored as NoteRead : null;
+}
+
+async function readAccountOrStored(account: Account, signal: AbortSignal) {
+  try {
+    return await readAccount(account, signal);
+  } catch (error) {
+    return storedWorkspaceList(account.userId, error, storedAccount);
+  }
+}
+
 const readSharing = async (signal?: AbortSignal) => requireData(await api.GET('/api/workspaces', { signal }));
 
 // The list is read outside the query, which a notice's reread could cancel and resolve with
@@ -78,7 +100,7 @@ async function change(account: Account, operation: NoteOperation, alsoSharing = 
     return await callNotes([operation], account.lifetime);
   } finally {
     await Promise.all([
-      confirm(account, ACCOUNT_QUERY, readAccount),
+      confirm(account, ACCOUNT_QUERY, (signal) => readAccount(account, signal)),
       alsoSharing && confirm(account, SHARING_QUERY, readSharing),
     ]);
   }
@@ -158,18 +180,24 @@ function workspaceEntry(
 /** The account's workspaces, which the account's change notice keeps current. */
 export function useWorkspaces() {
   const client = useQueryClient();
-  const { lifetime } = useUserDataRuntime();
-  const query = useQuery({ queryKey: ACCOUNT_QUERY, queryFn: ({ signal }) => readAccount(signal) });
+  const { userId, lifetime } = useUserDataRuntime();
+  const account = useMemo(() => ({ client, userId, lifetime }), [client, userId, lifetime]);
+  const query = useQuery({
+    queryKey: ACCOUNT_QUERY,
+    queryFn: ({ signal }) => readAccountOrStored(account, signal),
+    // Offline, the read runs, so it can fall back to the stored list.
+    networkMode: 'always',
+    refetchOnReconnect: true,
+  });
   const sharing = useQuery({ queryKey: SHARING_QUERY, queryFn: ({ signal }) => readSharing(signal) });
   const workspaces = useMemo(() => {
     const listed = sharing.data ?? [];
     const byId = new Map(listed.map((entry) => [entry.id, entry]));
-    const account = { client, lifetime };
     return query.data?.children?.map((workspace) => workspaceEntry(account, workspace, listed, byId.get(workspace.ref))) ?? [];
-  }, [client, lifetime, query.data, sharing.data]);
+  }, [account, query.data, sharing.data]);
   const create = async (name: string) => {
     // The new workspace's sharing names its owner, who can share it.
-    const result = await change({ client, lifetime }, { op: 'insert', parent: 'me', kind: 'workspace', text: name }, true);
+    const result = await change(account, { op: 'insert', parent: 'me', kind: 'workspace', text: name }, true);
     return String(result.results[0]?.ref);
   };
   return {
@@ -178,8 +206,9 @@ export function useWorkspaces() {
     listed: query.data !== undefined,
     loading: query.isPending || sharing.isPending,
     // Unlike error, ignores sharing.
-    listUnavailable: query.error !== null || (query.data === undefined && query.isPaused),
-    error: query.error ?? sharing.error,
+    listUnavailable: query.error !== null,
+    // Offline with nothing stored, only reconnecting can load the list.
+    error: (query.error instanceof NothingStoredError ? null : query.error) ?? sharing.error,
     retry: () => {
       void query.refetch();
       void sharing.refetch();

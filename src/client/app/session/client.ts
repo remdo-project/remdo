@@ -1,5 +1,5 @@
 import { getSession, signOut } from './session-http';
-import { clearStoredCurrentUserBootstrap } from '#client/app/user-data/current-user-bootstrap-storage';
+import { clearStoredCurrentUserBootstrap, clearStoredWorkspaceList } from '#client/app/user-data/current-user-bootstrap-storage';
 
 const KNOWN_SESSION_STORAGE_KEY = 'remdo-authenticated-session';
 export const PENDING_SIGN_OUT_STORAGE_KEY = 'remdo-pending-sign-out';
@@ -78,6 +78,7 @@ export function rememberAuthenticatedSession() {
 export function forgetAuthenticatedSession() {
   getSessionStorage()?.removeItem(KNOWN_SESSION_STORAGE_KEY);
   clearStoredCurrentUserBootstrap();
+  clearStoredWorkspaceList();
 }
 
 export function hasRememberedSession() {

@@ -85,7 +85,8 @@ Local cleanup and the server request are bounded so an unreachable server or
 undeletable database cannot stall local logout. Full logout requires server
 confirmation.
 
-Logout clears the cached bootstrap and the device's local Yjs offline data.
+Logout clears the cached bootstrap, the cached workspace list, and the device's
+local Yjs offline data.
 Deleting the offline encryption key satisfies that clearing: the remaining
 ciphertext is unreadable, so a database the browser refuses to drop does not
 leave readable user data behind.

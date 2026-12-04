@@ -236,8 +236,9 @@ collaboration authorization.
 - Client metadata caches are scoped by server origin and account identity.
   Ending a session clears its metadata and cancels pending reads; a late
   response cannot populate the next account's cache.
-- Cached bootstrap data is revalidated on online reads and reconnection;
-  using the offline fallback does not make it indefinitely fresh.
+- Cached bootstrap data and the cached workspace list stand in only for a read
+  that cannot reach the server. They are revalidated on online reads and
+  reconnection; using the offline fallback does not make them indefinitely fresh.
 
 ### Collaboration credentials and paths
 
@@ -387,6 +388,8 @@ may still be saved, and retrying before checking the document may duplicate them
 - A locally cached document opens at its canonical URL, remains editable, and
   persists local edits for synchronization after reconnect. Document-local
   navigation and search remain available.
+- A workspace opens at its [URL](specs/outliner/note-ids.md) when the account's
+  workspace list, cached from its last online read, lists it.
 - A document without a local copy stays at its canonical URL and shows a
   non-editable offline empty state until its content can load.
 - A route that cannot establish session state preserves its requested browser
