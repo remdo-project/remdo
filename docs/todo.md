@@ -596,6 +596,13 @@ concrete unmet need.
 
 ### Tooling
 
+- **Outline tree owner.** `src/headless/outline-tree` is production code the
+  collaboration server, the editor and, through
+  `src/client/editor/shell/outline-text.ts`, the app use; only fixture seeding
+  still uses the rest of `src/headless`. Move it to its own boundaries element
+  those three may import, drop the editor's headless import exception in
+  `eslint.config.mts` and the shell re-export, and put `noteText` and
+  `bodyText` in a module without Lexical.
 - **Change-detector test cleanup.** After the
   [text format migration](#text-format-migration), audit the tests against the
   [coverage policy](dev/testing.md#coverage) and drop or simplify
