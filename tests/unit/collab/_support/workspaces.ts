@@ -1,6 +1,8 @@
 import { expect } from 'vitest';
+import { config } from '#config';
 import type { components } from '#platform/http/api-schema';
 import { resolveApiServerOrigin } from '#platform/net/origins';
+import { workspaceRoom } from '#platform/net/workspace-room';
 
 type CallResult = components['schemas']['CallResult'];
 
@@ -25,3 +27,16 @@ export async function createWorkspace(content: string, text = 'Test workspace') 
   const created = await call([{ op: 'insert', parent: 'me', kind: 'workspace', text, content }]);
   return String(created.results[0]!.ref);
 }
+
+const harnessWorkspaces = new Set<string>();
+
+/** A new workspace for a test's editors, whose room `testRoom` names; without collaboration, `localId`. */
+export async function createTestWorkspace(localId = config.env.DEV_DOCUMENT_ID) {
+  if (!config.env.COLLAB_ENABLED) return localId;
+  const workspace = await createWorkspace('');
+  harnessWorkspaces.add(workspace);
+  return workspace;
+}
+
+/** The room of a document the harness opened: its workspace's room, or the editor document's own. */
+export const testRoom = (docId: string) => (harnessWorkspaces.has(docId) ? workspaceRoom(docId) : undefined);

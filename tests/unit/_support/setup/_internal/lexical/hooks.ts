@@ -1,12 +1,11 @@
 import { config } from '#config';
-import { normalizeNoteIdOrThrow } from '#domain/notes/ids';
 import { $getRoot } from 'lexical';
 import { afterEach, aroundEach } from 'vitest';
 import type { TestContext } from 'vitest';
 import { readFixture, readFixtureMarkdown } from '#tools/fixtures';
 import type { Fixture } from '#tools/fixtures';
 import { installAuthenticatedApiFetch } from '../../../../collab/_support/auth';
-import { createCollabTestDocument } from '../../../../collab/_support/documents';
+import { createTestWorkspace } from '../../../../collab/_support/workspaces';
 import { renderRemdoEditor } from '../../../../collab/_support/render-editor';
 import { $applyTestDocument, readTestDocument } from '#tests-common/test-document';
 import { setExpectedConsoleIssues } from '../assertions/console-allowlist';
@@ -48,10 +47,7 @@ aroundEach<TestContext>(async (run, ctx) => {
   const hasStart = starts.length === 1;
   setExpectedConsoleIssues(meta.expectedConsoleIssues ?? null);
 
-  const rawDocId = meta.collabDocId ?? (config.env.COLLAB_ENABLED ? undefined : config.env.DEV_DOCUMENT_ID);
-  const docId = await createCollabTestDocument(rawDocId === undefined
-    ? undefined
-    : normalizeNoteIdOrThrow(rawDocId, `Invalid collab doc id: ${rawDocId}`));
+  const docId = await createTestWorkspace();
 
   const seedFixtureBeforeMount = config.env.COLLAB_ENABLED && hasStart;
 

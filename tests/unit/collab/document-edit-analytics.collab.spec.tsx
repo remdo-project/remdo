@@ -8,6 +8,7 @@ import { meta, readOutline, TestMantineProvider } from '#tests';
 import { createCollabTestDocument } from './_support/documents';
 import { renderRemdoEditor } from './_support/render-editor';
 import { createCollabPeer } from './_support/remdo-peers';
+import { createTestWorkspace } from './_support/workspaces';
 import { COLLAB_LONG_TIMEOUT_MS } from './_support/timeouts';
 
 function installAnalytics() {
@@ -62,7 +63,7 @@ describe('document edit analytics', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
   it('does not report a document that was only opened', async () => {
     const track = installAnalytics();
 
-    const { api, unmount } = await renderRemdoEditor(await createCollabTestDocument());
+    const { api, unmount } = await renderRemdoEditor(await createTestWorkspace());
     try {
       await api.waitForSynced();
       expect(track).not.toHaveBeenCalled();
