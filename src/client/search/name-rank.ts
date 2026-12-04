@@ -1,12 +1,18 @@
 import { matchesPathQuery, tokenizeQuery } from './query-match';
 
-const WORD_SEPARATOR = /[^\p{L}\p{N}]+/u;
+const ENDS_IN_WORD_CHARACTER = /[\p{L}\p{M}\p{N}]$/u;
+
+function beginsAWord(text: string, token: string): boolean {
+  for (let index = text.indexOf(token); index !== -1; index = text.indexOf(token, index + 1)) {
+    if (!ENDS_IN_WORD_CHARACTER.test(text.slice(0, index))) return true;
+  }
+  return false;
+}
 
 function nameRank(name: string, tokens: readonly string[]): number {
   const folded = name.toLocaleLowerCase();
   if (folded.replace(/\s+/gu, ' ').trimStart().startsWith(tokens.join(' '))) return 0;
-  const words = folded.split(WORD_SEPARATOR);
-  return tokens.every((token) => words.some((word) => word.startsWith(token))) ? 1 : 2;
+  return tokens.every((token) => beginsAWord(folded, token)) ? 1 : 2;
 }
 
 /**

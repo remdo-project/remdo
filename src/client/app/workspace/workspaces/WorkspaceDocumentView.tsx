@@ -101,7 +101,7 @@ function WorkspaceDocument({ workspace, workspaces, zoomed, onClose, onDeleted, 
   const search = useDocumentSearchModel({
     focusEditorInput,
     setZoomNoteId: requestZoomNoteId,
-    workspaces: { entries: otherWorkspaces, label, open: onOpenWorkspace },
+    workspaces: { entries: otherWorkspaces, label: formatNavigationLabel(name, Number.POSITIVE_INFINITY), open: onOpenWorkspace },
   });
   useDocumentSearchShortcut(search.focusSearch);
   let activeMenuTarget = menuTarget;
