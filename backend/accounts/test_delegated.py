@@ -167,22 +167,14 @@ class DelegatedAccessTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"userId": str(self.user.pk)})
 
-    def test_granted_token_acts_as_the_user_on_the_api_and_collaboration(self):
+    def test_granted_token_acts_as_the_user_on_the_api_but_opens_no_collaboration_room(self):
         tokens = self.grant()
         response = self.documents(tokens["access_token"])
         self.assertEqual(response.status_code, 200)
         own = Document.objects.get(owner=self.user)
         self.assertEqual([item["id"] for item in response.json()], [own.pk])
-
-        other = Document.objects.get(owner=User.objects.create_user(email="other@example.test"))
-        self.assertEqual(self.authorize_collaboration(tokens["access_token"], own).status_code, 200)
-        self.assertEqual(
-            self.authorize_collaboration(tokens["access_token"], other).status_code, 403
-        )
+        self.assertEqual(self.authorize_collaboration(tokens["access_token"], own).status_code, 403)
         rejected = self.documents("not-a-token")
-        self.assertEqual(rejected.status_code, 401)
-        self.assertEqual(rejected["WWW-Authenticate"], "Bearer")
-        rejected = self.authorize_collaboration("not-a-token", own)
         self.assertEqual(rejected.status_code, 401)
         self.assertEqual(rejected["WWW-Authenticate"], "Bearer")
 
@@ -301,11 +293,7 @@ class DelegatedAccessTests(TestCase):
         self.client.post("/accounts/connected-apps/", {"client": CLIENT_ID})
         self.assertContains(self.client.get("/accounts/connected-apps/"), "No apps are connected.")
         self.client.logout()
-        own = Document.objects.get(owner=self.user)
         self.assertEqual(self.documents(tokens["access_token"]).status_code, 401)
-        rejected = self.authorize_collaboration(tokens["access_token"], own)
-        self.assertEqual(rejected.status_code, 401)
-        self.assertEqual(rejected["WWW-Authenticate"], "Bearer")
         self.assertEqual(self.refresh(tokens["refresh_token"]).status_code, 400)
 
 

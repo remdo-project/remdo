@@ -1,5 +1,5 @@
 import { Buffer } from 'node:buffer';
-import { createServer, request as httpRequest } from 'node:http';
+import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { connect as connectSocket } from 'node:net';
 import { once } from 'node:events';
@@ -12,9 +12,7 @@ import { createCollaborationServer, INTERNAL_SECRET_HEADER } from './server';
 import { DOCUMENT_LIST_KEEPALIVE, DOCUMENT_LIST_KEEPALIVE_INTERVAL_MS, DOCUMENT_LIST_PATH } from '#platform/net/document-list-socket';
 import { requestPersistence } from '../collaboration/persistence-barrier';
 import { asCollaborationProviderEvents, createProviderFactory, waitForSync } from '../collaboration/runtime';
-import { withHeadlessOpenDocument } from '../headless/open-document';
 import { CollabSession } from '../collaboration/session';
-import * as origins from '#platform/net/origins';
 import { config } from '#config';
 import { createDeferred } from '../../tests/unit/_support/deferred';
 
@@ -220,22 +218,6 @@ it('denies authorization before loading any document content', async () => {
   expectDiagnostics(['[onAuthenticate]']);
 });
 
-it('authorizes a bearer connection through Django without a browser origin', async () => {
-  const provider = connect('document', { Authorization: 'bearer delegated-token' });
-  await expect.poll(() => provider.synced).toBe(true);
-  expect(authorizeHeaders).toHaveLength(1);
-  expect(authorizeHeaders[0]!.authorization).toBe('bearer delegated-token');
-  expect(authorizeHeaders[0]!.cookie).toBeUndefined();
-  expect(authorizeHeaders[0]!['x-remdo-collaboration-operator']).toBeUndefined();
-});
-
-it('keeps bearer authorization when an internal connection also carries the service secret', async () => {
-  const provider = connect('document', { Authorization: 'Bearer delegated-token', [INTERNAL_SECRET_HEADER]: secret });
-  await expect.poll(() => provider.synced).toBe(true);
-  expect(authorizeHeaders[0]!.authorization).toBe('Bearer delegated-token');
-  expect(authorizeHeaders[0]!['x-remdo-collaboration-operator']).toBeUndefined();
-});
-
 it('does not fabricate an empty synchronized document after a failed load', async () => {
   loadStatus = 404;
   const provider = connect();
@@ -392,177 +374,20 @@ it.each([503, 'dropped'] as const)('recovers a runtime connection after a tempor
   expect(doc.getText('text').toString()).toBe('saved before the outage');
 });
 
-it('cancels headless acquisition during repeated authorization failures without a delayed append', async () => {
-  const resolveOrigin = vi.spyOn(origins, 'resolveCollabServerOrigin').mockReturnValue(origin);
-  runtimeCleanup.push(() => resolveOrigin.mockRestore());
-  const controller = new AbortController();
-  const options = { signal: controller.signal };
-  authorizeStatus = 503;
-  let outcome: string | undefined;
-  const opening = withHeadlessOpenDocument('document', 'Bearer delegated-token',
-    (document) => document.root.content.appendChildren([{ text: 'late append' }]), options)
-    .then(() => { outcome = 'appended'; }, (error: Error) => { outcome = error.message; });
-  try {
-    await expect.poll(() => authorizations, { timeout: 3000 }).toBeGreaterThan(1);
-    // A request reaching Django does not mean the hub has reported its failure yet.
-    await expect.poll(() => vi.mocked(console.error).mock.calls
-      .filter(([message]) => message === '[onAuthenticate]').length).toBeGreaterThan(1);
-    controller.abort(new Error('RemDo is busy; try again shortly.'));
-    await expect.poll(() => outcome).toBe('RemDo is busy; try again shortly.');
-  } finally {
-    authorizeStatus = 200;
-    const rejected = authorizations;
-    await opening;
-    // A rejection is logged only once its response reaches the server, which can
-    // follow the cancellation; a late log would otherwise fail the next check.
-    await expect.poll(() => vi.mocked(console.error).mock.calls.length, { timeout: 3000 }).toBe(rejected);
-    expectDiagnostics(['[onAuthenticate]']);
-  }
-  const contents = await withHeadlessOpenDocument('document', 'Bearer delegated-token',
-    async (document) => document.root.content.getChildren().map((note) => note.getText()), { readOnly: true });
-  expect(contents).not.toContain('late append');
-});
-
-it('keeps writing after opening even when the acquisition deadline expires', async () => {
-  const resolveOrigin = vi.spyOn(origins, 'resolveCollabServerOrigin').mockReturnValue(origin);
-  runtimeCleanup.push(() => resolveOrigin.mockRestore());
-  const controller = new AbortController();
-  const opened = createDeferred();
-  const resume = createDeferred();
-  const write = withHeadlessOpenDocument('document', 'Bearer delegated-token', async (document) => {
-    opened.resolve();
-    await resume.promise;
-    return document.root.content.appendChildren([{ text: 'written after opening' }]);
-  }, { signal: controller.signal });
-  await opened.promise;
-  controller.abort(new Error('RemDo is busy; try again shortly.'));
-  resume.resolve();
-  await write;
-  const contents = await withHeadlessOpenDocument('document', 'Bearer delegated-token',
-    async (document) => document.root.content.getChildren().map((note) => note.getText()), { readOnly: true });
-  expect(contents).toContain('written after opening');
-});
-
-it.each([
-  {},
-  { Authorization: 'Bearer delegated-token' },
-  { [INTERNAL_SECRET_HEADER]: secret },
-  { Authorization: 'Bearer delegated-token', [INTERNAL_SECRET_HEADER]: 'wrong-secret' },
-] as Array<Record<string, string>>)('requires both internal credentials and a user bearer before dispatching editor work (%s)', async (headers) => {
-  const response = await fetch(`${origin}/internal/editor`, {
-    method: 'POST', headers, body: JSON.stringify({ operation: 'read', documentId: 'document' }),
-  });
-  expect(response.status).toBe(403);
-  expect(authorizations).toBe(0);
-  expect(loaded).toBe(0);
-});
-
-it.each([
-  [401, 'read', {}],
-  [401, 'append', { notes: [{ text: 'Note' }] }],
-  [401, 'setChildListType', { noteId: 'note', listType: 'check' }],
-  [403, 'read', {}],
-])('preserves authorization status %s when the private editor %s opens a document', async (status, operation, args) => {
-  const resolveOrigin = vi.spyOn(origins, 'resolveCollabServerOrigin').mockReturnValue(origin);
-  runtimeCleanup.push(() => resolveOrigin.mockRestore());
-  authorizeStatus = status;
-  const response = await fetch(`${origin}/internal/editor`, {
-    method: 'POST',
-    headers: { Authorization: 'Bearer delegated-token', [INTERNAL_SECRET_HEADER]: secret },
-    body: JSON.stringify({ operation, documentId: 'document', ...args }),
-  });
-  expect(await response.json()).toEqual({ error: {
-    code: status === 401 ? 'UNAUTHENTICATED' : 'NOT_FOUND',
-    message: status === 401
-      ? 'RemDo no longer accepts this authorization. Reconnect RemDo.'
-      : 'The document is not available. Check list_documents for the documents the user can access.',
-    reconnect: status === 401,
-  } });
-  expect(loaded).toBe(0);
-  expectDiagnostics(['[onAuthenticate]']);
-});
-
-it.each(['held', 'refused'] as const)('preserves the persistence barrier across the private editor when SQL is %s', async (condition) => {
-  const resolveOrigin = vi.spyOn(origins, 'resolveCollabServerOrigin').mockReturnValue(origin);
-  runtimeCleanup.push(() => resolveOrigin.mockRestore());
+it('refuses new connections once it starts stopping, while a save still runs', async () => {
+  const provider = connect();
+  await expect.poll(() => provider.synced).toBe(true);
   const barrier = createDeferred();
-  if (condition === 'held') {
-    holdStore = barrier.promise;
-    releaseStore = barrier.resolve;
-  } else storeStatus = 503;
-  let returned = false;
-  const append = fetch(`${origin}/internal/editor`, {
-    method: 'POST',
-    headers: { Authorization: 'Bearer delegated-token', [INTERNAL_SECRET_HEADER]: secret },
-    body: JSON.stringify({ operation: 'append', documentId: 'document', notes: [{ text: 'saved after recovery' }] }),
-  }).then(async response => {
-    const value = await response.json();
-    returned = true;
-    return value;
-  });
+  holdStore = barrier.promise;
+  releaseStore = barrier.resolve;
+  provider.document.getText('text').insert(0, 'saved during shutdown');
+  const persisting = persist(provider);
+  await expect.poll(() => stores.length).toBeGreaterThan(0);
+  let stopped = false;
+  const stopping = runtime.stop().then(() => { stopped = true; });
   try {
-    if (condition === 'held') {
-      await expect.poll(() => stores.length).toBeGreaterThan(0);
-      expect(persisted).toHaveLength(0);
-      expect(returned).toBe(false);
-      barrier.resolve();
-      expect(await append).toEqual({ result: [expect.any(String)] });
-    } else {
-      expect(await append).toMatchObject({ error: { code: 'OUTCOME_UNCONFIRMED', reconnect: false } });
-      expect(persisted).toHaveLength(0);
-      storeStatus = 204;
-      await expect.poll(() => persisted.length, { timeout: 3000 }).toBeGreaterThan(0);
-    }
-    const stored = new Y.Doc();
-    try {
-      Y.applyUpdate(stored, persisted);
-      expect(stored.get('root-v2', Y.XmlElement).toString().match(/saved after recovery/gu)).toHaveLength(1);
-    } finally { stored.destroy(); }
-  } finally {
-    barrier.resolve();
-    storeStatus = 204;
-    await append;
-  }
-});
-
-it('finishes active and queued editor work before stopping collaboration', async () => {
-  const resolveOrigin = vi.spyOn(origins, 'resolveCollabServerOrigin').mockReturnValue(origin);
-  runtimeCleanup.push(() => resolveOrigin.mockRestore());
-  const barrier = createDeferred();
-  holdLoad = barrier.promise;
-  releaseLoad = barrier.resolve;
-  const append = fetch(`${origin}/internal/editor`, {
-    method: 'POST',
-    headers: { Authorization: 'Bearer delegated-token', [INTERNAL_SECRET_HEADER]: secret },
-    body: JSON.stringify({ operation: 'append', documentId: 'document', notes: [{ text: 'finished during shutdown' }] }),
-  }).then(response => response.json());
-  try {
-    await expect.poll(() => loaded).toBeGreaterThan(0);
-    // Header acceptance happens before the second request waits for the occupied slot.
-    const queued = httpRequest(`${origin}/internal/editor`, {
-      method: 'POST',
-      headers: { Authorization: 'Bearer delegated-token', [INTERNAL_SECRET_HEADER]: secret, Expect: '100-continue' },
-    });
-    const accepted = once(queued, 'continue');
-    const queuedResult = new Promise<unknown>((resolve, reject) => {
-      queued.on('error', reject);
-      queued.on('response', response => {
-        const chunks: Buffer[] = [];
-        response.on('data', chunk => chunks.push(Buffer.from(chunk)));
-        response.on('end', () => resolve(JSON.parse(Buffer.concat(chunks).toString())));
-      });
-    });
-    await accepted;
-    queued.end(JSON.stringify({ operation: 'append', documentId: 'document', notes: [{ text: 'queued during shutdown' }] }));
-    let stopped = false;
-    const stopping = runtime.stop().then(() => { stopped = true; });
     expect((await fetch(`${origin}/ready`)).status).toBe(503);
-    expect(stopped).toBe(false);
-    for (const headers of [
-      { Authorization: 'Bearer delegated-token' },
-      { [INTERNAL_SECRET_HEADER]: secret },
-      { Origin: 'http://remdo.test', Cookie: 'user=owner' },
-    ]) {
+    for (const headers of [{ [INTERNAL_SECRET_HEADER]: secret }, { Origin: 'http://remdo.test', Cookie: 'user=owner' }]) {
       const socket = new WebSocket(`${origin.replace('http:', 'ws:')}/collaboration`, { headers });
       const rejected = once(socket, 'unexpected-response');
       socket.on('error', () => {});
@@ -570,66 +395,13 @@ it('finishes active and queued editor work before stopping collaboration', async
       expect(response.statusCode).toBe(403);
       socket.terminate();
     }
-    barrier.resolve();
-    expect(await append).toEqual({ result: [expect.any(String)] });
-    expect(await queuedResult).toEqual({ result: [expect.any(String)] });
-    await stopping;
-    const stored = new Y.Doc();
-    try {
-      Y.applyUpdate(stored, persisted);
-      expect(stored.get('root-v2', Y.XmlElement).toString()).toContain('finished during shutdown');
-      expect(stored.get('root-v2', Y.XmlElement).toString()).toContain('queued during shutdown');
-    } finally { stored.destroy(); }
+    expect(stopped).toBe(false);
   } finally {
     barrier.resolve();
-    await append;
+    await stopping;
   }
-});
-
-it('keeps load-time normalization out of an unconfirmed write when the operation fails before changing anything', async () => {
-  const resolveOrigin = vi.spyOn(origins, 'resolveCollabServerOrigin').mockReturnValue(origin);
-  runtimeCleanup.push(() => resolveOrigin.mockRestore());
-  const failure = new Error('Operation refused.');
-
-  await expect(withHeadlessOpenDocument('empty-document', 'Bearer delegated-token', async () => {
-    throw failure;
-  })).rejects.toBe(failure);
-});
-
-it.each(['synchronization', 'callback'])('reports a post-write %s error as unconfirmed and preserves its cause', async (stage) => {
-  const resolveOrigin = vi.spyOn(origins, 'resolveCollabServerOrigin').mockReturnValue(origin);
-  runtimeCleanup.push(() => resolveOrigin.mockRestore());
-  const original = CollabSession.prototype.awaitSynced;
-  const failure = new Error('Synchronization confirmation was lost.');
-  if (stage === 'synchronization') {
-    const awaitSynced = vi.spyOn(CollabSession.prototype, 'awaitSynced')
-      .mockImplementationOnce(original)
-      .mockImplementationOnce(async function(this: CollabSession) {
-        await original.call(this);
-        throw failure;
-      });
-    runtimeCleanup.push(() => awaitSynced.mockRestore());
-  }
-  await expect(withHeadlessOpenDocument('document', 'Bearer delegated-token', async (document) => {
-    await document.root.content.appendChildren([{ text: 'sync outcome unknown' }]);
-    if (stage === 'callback') throw failure;
-  }))
-    .rejects.toMatchObject({ message: expect.stringContaining('Document changes are unconfirmed'), cause: failure });
-  if (stage === 'synchronization') {
-    const contents = await withHeadlessOpenDocument('document', 'Bearer delegated-token',
-      async (document) => document.root.content.getChildren().map((note) => note.getText()), { readOnly: true });
-    expect(contents).toContain('sync outcome unknown');
-  }
-});
-
-it.each([true, false])('keeps failures before a write unchanged (readOnly=%s)', async (readOnly) => {
-  const resolveOrigin = vi.spyOn(origins, 'resolveCollabServerOrigin').mockReturnValue(origin);
-  runtimeCleanup.push(() => resolveOrigin.mockRestore());
-  // Seed a normalized document so opening the writable host performs no normalization write.
-  await withHeadlessOpenDocument('document', 'Bearer delegated-token', async () => {});
-  const failure = new Error('The requested note is unavailable.');
-  await expect(withHeadlessOpenDocument('document', 'Bearer delegated-token', async () => { throw failure; }, { readOnly }))
-    .rejects.toBe(failure);
+  expect(await persisting).toBe('persisted');
+  expect(text(persisted)).toBe('saved during shutdown');
 });
 
 it.each([

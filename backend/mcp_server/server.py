@@ -111,8 +111,8 @@ class RemdoServer(Server):
 
 def create_app():
     # TODO: Developer-approved temporary patch for mcp 2.3.0. Its pydantic_core parser
-    # stops near 200 JSON levels (about 100 nested notes), below what the editor and the
-    # former Node server accepted. Remove this override when
+    # stops near 200 JSON levels (about 100 nested notes), below the nesting the published append
+    # schema allows. Remove this override when
     # documents.test_mcp.McpTests.test_accepts_the_full_nested_append_limit_and_validates_nested_fields
     # passes without it. Replace only the transport's decoder reference, never pydantic_core itself.
     streamable_http.pydantic_core = SimpleNamespace(from_json=decode_request)
