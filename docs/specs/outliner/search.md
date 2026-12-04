@@ -9,10 +9,10 @@ candidates and opening a result: notes within a document, documents on Home.
   view's search box, which every section except [Document scope](#document-scope)
   specifies, or the **document scope** of [Home](./home.md)'s search box.
 - **Search Mode:** active while the search box has focus.
-- **Highlighted note:** the single note targeted by search navigation.
+- **Highlighted result:** the single result targeted by search navigation.
 - **Result row:** the rendering for a single search result (see Result row context).
 - **`No matches`:** the empty-state label shown when a non-empty current query
-  produces no flat results.
+  produces no results.
 - **`No notes`:** the empty-state label shown when the current query is empty
   and the active document has no search candidates.
 - **Name order:** the order of names matching a query: names beginning with
@@ -43,9 +43,11 @@ candidates and opening a result: notes within a document, documents on Home.
 
 ## Behavior
 
-1. Focusing the search box enters Search Mode (including `Cmd/Ctrl+F`).
-2. Search Mode shows a flat results list sourced from document notes.
-3. Search Mode has exactly one highlighted note when candidates exist.
+1. Focusing the search box enters Search Mode (including `Cmd/Ctrl+F`, and
+   `Cmd/Ctrl+K` in a workspace's document view).
+2. Search Mode shows a flat results list sourced from document notes, followed
+   in a workspace's document view by [workspace results](#workspace-results).
+3. Search Mode has exactly one highlighted result when results exist.
 4. When query text is empty, flat results draw from all document notes (capped
    per the result limit below).
 5. Typing in the search box filters flat results by query matching. The query is
@@ -62,14 +64,15 @@ candidates and opening a result: notes within a document, documents on Home.
    row reports that more matches exist (the shown count, with no exact total) and
    prompts refining the query; it is not a result (no highlight, no arrow/hover
    target, excluded from listbox options).
-7. `ArrowDown` highlights the next flat result.
-8. `ArrowUp` highlights the previous flat result.
-9. Arrow navigation stops at the first/last available note (no wraparound).
-10. Pointer hover over a flat result highlights it, the same as arrow navigation
+7. `ArrowDown` highlights the next result.
+8. `ArrowUp` highlights the previous result.
+9. Arrow navigation stops at the first/last result (no wraparound).
+10. Pointer hover over a result highlights it, the same as arrow navigation
     (without moving focus out of the search box).
-11. If flat results are empty, there is no highlighted note.
+11. If there are no results, there is no highlighted result.
 12. Search Mode ends when the search box loses focus.
-13. `Enter` moves focus to the editor and [zooms](./zoom.md#visibility-and-editing-boundary) to the highlighted note.
+13. `Enter` accepts the highlighted result. For a note, it moves focus to the
+    editor and [zooms](./zoom.md#visibility-and-editing-boundary) to that note.
 14. `Escape` moves focus to the editor.
 15. Search input exposes combobox semantics for assistive tech, including popup
     state and active descendant linkage.
@@ -78,6 +81,23 @@ candidates and opening a result: notes within a document, documents on Home.
     context, so results that share the same note text are still distinguishable
     without sight, and a note matched on its body announces why (the same
     disambiguation the visible row provides).
+
+## Workspace results
+
+In a [workspace](./note-model.md#note-kinds)'s document view, a non-empty query
+also lists the user's other workspaces whose name matches as a document does in
+[Document scope](#document-scope), in [name order](#definitions).
+
+1. Workspace results follow the note results once those for the same query are
+   available, under a **Workspaces** label, and the note results are then
+   labeled **In** followed by the workspace's name.
+2. They are capped at five, with the same trailing row as note results.
+3. Accepting a workspace result, by `Enter` or activation, opens that
+   workspace's document as [Home](./home.md#signed-in-behavior) does, with focus
+   in its outline.
+4. A workspace result shows its name, with matched tokens highlighted, and the
+   description **Workspace**, or **Workspace · Shared with you** for a workspace
+   owned by another user. Its accessible name includes the description.
 
 ## Result row context
 
@@ -147,15 +167,14 @@ or not the search box has focus, so Search Mode does not apply.
    changes.
 4. Listing updates leave the query intact. Home always opens with an empty query.
 5. `Cmd/Ctrl+K` focuses the search box, when present, first opening Home from a
-   document view. It does nothing while a modal dialog is open.
+   document view other than a workspace's. It does nothing while a modal dialog
+   is open.
 
 ## Future
 
 - Richer query matching: fuzzy matching and result ranking.
-- Scope becomes part of the query, as in `kind:document PHRASE`, with surfaces
-  seeding only the default. Home's search then also covers notes in every
-  document.
-- Search the notes of the account's workspaces, for Home and MCP, reading
+- Search the notes of the account's workspaces, for Home, a workspace's
+  document view and MCP, reading
   documents as [note operations](./note-operations.md) do and returning only
   notes the caller can access; a result opens its note. An index waits until
   scanning is too slow.

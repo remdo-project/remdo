@@ -362,6 +362,17 @@
   color: var(--mantine-color-dark-2);
 }
 
+.document-search-results-group-label {
+  margin-top: var(--mantine-spacing-sm);
+  font-size: var(--mantine-font-size-sm);
+  line-height: 1.25rem;
+  color: var(--mantine-color-dark-2);
+}
+
+.document-search-results-group-label:first-child {
+  margin-top: 0;
+}
+
 .document-search-results-truncation {
   margin: 0;
   padding-inline-start: calc(var(--remdo-bullet-allowance) - 1px);

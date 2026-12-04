@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useUserDataRuntime } from '#client/app/user-data/user-data';
 import { IconMarkdown, IconShare } from '@tabler/icons-react';
 import { Button, ToggleButton, Tooltip, TooltipTrigger } from 'react-aria-components';
 import { ActionTooltip } from '#client/ui/ActionTooltip';
 import { Icon } from '#client/ui/Icon';
 import { useDocumentSearchModel } from '#client/app/workspace/useDocumentSearchModel';
+import { useDocumentSearchShortcut } from '#client/app/workspace/useDocumentSearchShortcut';
 import Editor from '#client/editor/shell/Editor';
 import { KeyboardReference } from '#client/editor/shell/KeyboardReference';
 import { EditorViewProvider, useEditorViewActions, useOpenDocument, useZoomPath } from '#client/editor/view/EditorViewProvider';
@@ -22,31 +23,45 @@ import type { WorkspaceEntry } from './use-workspaces';
 /** A workspace's document in the editor, joined to the workspace's room, whose hub saves it to the file. */
 export function WorkspaceDocumentView({
   workspace,
+  workspaces,
   zoomNoteId,
   zoomRequestId,
   onZoomNoteIdChange,
   onClose,
   onDeleted,
+  onOpenWorkspace,
 }: {
   workspace: WorkspaceEntry;
+  /** The account's workspaces, which search lists by name. */
+  workspaces: readonly WorkspaceEntry[];
   zoomNoteId: string | null;
   zoomRequestId?: number;
   onZoomNoteIdChange: (noteId: string | null, zoomRequestId: number) => void;
   onClose: () => void;
   onDeleted: () => void;
+  onOpenWorkspace: (workspace: WorkspaceEntry) => void;
 }) {
   return (
     <EditorViewProvider docId={workspace.getId()} onZoomNoteIdChange={onZoomNoteIdChange} zoomNoteId={zoomNoteId} zoomRequestId={zoomRequestId}>
-      <WorkspaceDocument onClose={onClose} onDeleted={onDeleted} workspace={workspace} zoomed={zoomNoteId !== null} />
+      <WorkspaceDocument
+        onClose={onClose}
+        onDeleted={onDeleted}
+        onOpenWorkspace={onOpenWorkspace}
+        workspace={workspace}
+        workspaces={workspaces}
+        zoomed={zoomNoteId !== null}
+      />
     </EditorViewProvider>
   );
 }
 
-function WorkspaceDocument({ workspace, zoomed, onClose, onDeleted }: {
+function WorkspaceDocument({ workspace, workspaces, zoomed, onClose, onDeleted, onOpenWorkspace }: {
   workspace: WorkspaceEntry;
+  workspaces: readonly WorkspaceEntry[];
   zoomed: boolean;
   onClose: () => void;
   onDeleted: () => void;
+  onOpenWorkspace: (workspace: WorkspaceEntry) => void;
 }) {
   const shellRef = useRef<HTMLDivElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
@@ -82,7 +97,17 @@ function WorkspaceDocument({ workspace, zoomed, onClose, onDeleted }: {
     : `${label} · ${APP_TITLE}`;
 
   const focusEditorInput = useFocusEditorInput(shellRef);
-  const search = useDocumentSearchModel({ focusEditorInput, setZoomNoteId: requestZoomNoteId });
+  const otherWorkspaces = useMemo(() => workspaces.filter((entry) => entry.getId() !== id), [id, workspaces]);
+  const search = useDocumentSearchModel({
+    focusEditorInput,
+    setZoomNoteId: requestZoomNoteId,
+    workspaces: { entries: otherWorkspaces, open: onOpenWorkspace },
+  });
+  const { searchInputRef } = search;
+  useDocumentSearchShortcut(useCallback(() => {
+    searchInputRef.current?.focus();
+    searchInputRef.current?.select();
+  }, [searchInputRef]));
   let activeMenuTarget = menuTarget;
   if (zoomed) activeMenuTarget = 'note';
   else if (search.searchModeActive) activeMenuTarget = 'header';
@@ -159,7 +184,7 @@ function WorkspaceDocument({ workspace, zoomed, onClose, onDeleted }: {
           </ActionTooltip>
         </div>
       )}
-      <DocumentSearchResults model={search} />
+      <DocumentSearchResults documentLabel={label} model={search} />
       <div className={paneLayout}>
         <div
           className="document-editor-pane"

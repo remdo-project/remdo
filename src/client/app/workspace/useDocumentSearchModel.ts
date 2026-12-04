@@ -16,26 +16,45 @@ import {
 } from 'react';
 import type { DocumentSearchResults, SearchResult } from '#note-sdk';
 import { useOpenDocument } from '#client/editor/view/EditorViewProvider';
+import { rankNameMatches } from '#client/search/name-rank';
+import { formatNavigationLabel } from '#client/ui/navigation-label';
 import { trackAnalyticsEvent } from '#platform/analytics';
+import type { WorkspaceEntry } from './workspaces/use-workspaces';
 
 // Direct children shown in each result row's preview (the row reports "+N more"
 // for the remainder); kept beside the result limit since both bound the work the
 // capped collection walk does per result.
 const CHILD_PREVIEW_LIMIT = 2;
 
+/** Other workspaces a workspace's document view lists after its notes, when their name matches. */
+export interface WorkspaceSearchTargets {
+  entries: readonly WorkspaceEntry[];
+  open: (workspace: WorkspaceEntry) => void;
+}
+
 interface UseDocumentSearchModelOptions {
   focusEditorInput: () => boolean;
   setZoomNoteId: (noteId: string | null) => void;
+  workspaces?: WorkspaceSearchTargets;
 }
 
 // Ask only for the first results and whether more exist; refining the query
 // reaches further matches without rendering the whole document.
 const SEARCH_RESULT_LIMIT = 5;
 
+type SearchCandidate =
+  | { key: string; kind: 'note'; noteId: string }
+  | { key: string; kind: 'workspace'; workspace: WorkspaceEntry };
+
+export const noteResultKey = (noteId: string) => `note:${noteId}`;
+export const workspaceResultKey = (workspace: WorkspaceEntry) => `workspace:${workspace.getId()}`;
+
 export interface DocumentSearchModel {
   activeResultOptionId?: string;
   flatResults: SearchResult[];
   hasMoreResults: boolean;
+  workspaceResults: WorkspaceEntry[];
+  hasMoreWorkspaceResults: boolean;
   handleSearchBlur: () => void;
   handleSearchChange: (event: ChangeEvent<HTMLInputElement>) => void;
   handleSearchCompositionEnd: (event: CompositionEvent<HTMLInputElement>) => void;
@@ -43,8 +62,10 @@ export interface DocumentSearchModel {
   handleSearchFocus: (event: FocusEvent<HTMLInputElement>) => void;
   handleSearchKeyDown: (event: ReactKeyboardEvent<HTMLInputElement>) => void;
   handleSearchResultClick: (event: ReactMouseEvent<HTMLElement>, noteId: string) => void;
-  handleSearchResultPointerEnter: (noteId: string) => void;
-  highlightedResultNoteId: string | null;
+  handleSearchResultPointerEnter: (resultKey: string) => void;
+  handleWorkspaceResultClick: (event: ReactMouseEvent<HTMLElement>, workspace: WorkspaceEntry) => void;
+  highlightedResultKey: string | null;
+  resultOptionId: (resultKey: string) => string | undefined;
   searchInputRef: React.RefObject<HTMLInputElement | null>;
   searchModeActive: boolean;
   searchModeRequested: boolean;
@@ -54,57 +75,59 @@ export interface DocumentSearchModel {
   searchResultsRef: React.RefObject<HTMLElement | null>;
 }
 
-const EMPTY_SEARCH_CANDIDATES: SearchResult[] = [];
+const EMPTY_SEARCH_RESULTS: SearchResult[] = [];
+const EMPTY_WORKSPACE_RESULTS: WorkspaceEntry[] = [];
 
-function getNextHighlightedNoteId(
-  candidates: SearchResult[],
-  highlightedNoteId: string | null,
+function getNextHighlightedKey(
+  candidates: readonly SearchCandidate[],
+  highlightedKey: string | null,
   direction: 'up' | 'down'
 ): string | null {
   if (candidates.length === 0) {
     return null;
   }
 
-  if (!highlightedNoteId) {
-    return candidates[0]!.note.id;
+  if (!highlightedKey) {
+    return candidates[0]!.key;
   }
 
-  const currentIndex = candidates.findIndex((candidate) => candidate.note.id === highlightedNoteId);
+  const currentIndex = candidates.findIndex((candidate) => candidate.key === highlightedKey);
   if (currentIndex === -1) {
-    return candidates[0]!.note.id;
+    return candidates[0]!.key;
   }
 
   const delta = direction === 'down' ? 1 : -1;
   const nextIndex = Math.max(0, Math.min(candidates.length - 1, currentIndex + delta));
-  return candidates[nextIndex]!.note.id;
+  return candidates[nextIndex]!.key;
 }
 
-function resolveHighlightedNoteId(
-  candidates: SearchResult[],
-  highlightedNoteId: string | null,
+function resolveHighlightedKey(
+  candidates: readonly SearchCandidate[],
+  highlightedKey: string | null,
   searchModeActive: boolean
 ): string | null {
   if (!searchModeActive || candidates.length === 0) {
     return null;
   }
 
-  if (highlightedNoteId && candidates.some((candidate) => candidate.note.id === highlightedNoteId)) {
-    return highlightedNoteId;
+  if (highlightedKey && candidates.some((candidate) => candidate.key === highlightedKey)) {
+    return highlightedKey;
   }
 
-  return candidates[0]!.note.id;
+  return candidates[0]!.key;
 }
 
 export function useDocumentSearchModel({
   focusEditorInput,
   setZoomNoteId,
+  workspaces,
 }: UseDocumentSearchModelOptions): DocumentSearchModel {
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const searchResultsRef = useRef<HTMLElement | null>(null);
   const searchResultsListboxId = useId();
   const [searchQuery, setSearchQuery] = useState('');
   const [searchModeRequested, setSearchModeRequested] = useState(false);
-  const [highlightedNoteId, setHighlightedNoteId] = useReducer(
+  const [highlightedKey, setHighlightedKey] = useReducer(
     (_current: string | null, next: string | null) => next,
     null
   );
@@ -150,11 +173,25 @@ export function useDocumentSearchModel({
   const searchResultsPending = request !== null && response?.request !== request;
   const searchModeActive = request !== null && (searchResultsPending || searchResults !== null);
 
-  const flatResults = searchResults?.flatResults ?? EMPTY_SEARCH_CANDIDATES;
-  const navigationCandidates = searchModeActive ? flatResults : EMPTY_SEARCH_CANDIDATES;
-  const resolvedHighlightedNoteId = useMemo(
-    () => resolveHighlightedNoteId(navigationCandidates, highlightedNoteId, searchModeActive),
-    [highlightedNoteId, navigationCandidates, searchModeActive]
+  const flatResults = searchResults?.flatResults ?? EMPTY_SEARCH_RESULTS;
+  const workspaceEntries = workspaces?.entries;
+  // Names join the notes found for the same query, so the first result keeps its place.
+  const workspaceMatches = useMemo(
+    () => workspaceEntries && searchResults && searchQuery.trim().length > 0
+      ? rankNameMatches(workspaceEntries, searchQuery, (entry) => formatNavigationLabel(entry.getText(), Number.POSITIVE_INFINITY))
+      : EMPTY_WORKSPACE_RESULTS,
+    [searchQuery, searchResults, workspaceEntries],
+  );
+  const workspaceResults = useMemo(() => workspaceMatches.slice(0, SEARCH_RESULT_LIMIT), [workspaceMatches]);
+  const navigationCandidates = useMemo((): SearchCandidate[] => searchModeActive
+    ? [
+      ...flatResults.map((result): SearchCandidate => ({ key: noteResultKey(result.note.id), kind: 'note', noteId: result.note.id })),
+      ...workspaceResults.map((workspace): SearchCandidate => ({ key: workspaceResultKey(workspace), kind: 'workspace', workspace })),
+    ]
+    : [], [flatResults, searchModeActive, workspaceResults]);
+  const resolvedHighlightedKey = useMemo(
+    () => resolveHighlightedKey(navigationCandidates, highlightedKey, searchModeActive),
+    [highlightedKey, navigationCandidates, searchModeActive]
   );
 
   useEffect(() => {
@@ -166,11 +203,11 @@ export function useDocumentSearchModel({
   }, [focusEditorInput, searchModeActive]);
 
   useEffect(() => {
-    if (highlightedNoteId === resolvedHighlightedNoteId) {
+    if (highlightedKey === resolvedHighlightedKey) {
       return;
     }
-    setHighlightedNoteId(resolvedHighlightedNoteId);
-  }, [highlightedNoteId, resolvedHighlightedNoteId]);
+    setHighlightedKey(resolvedHighlightedKey);
+  }, [highlightedKey, resolvedHighlightedKey]);
 
   const closeSearchAndFocusEditor = useCallback(() => {
     setSearchModeRequested(false);
@@ -184,6 +221,13 @@ export function useDocumentSearchModel({
     setZoomNoteId(noteId);
     closeSearchAndFocusEditor();
   }, [closeSearchAndFocusEditor, setZoomNoteId]);
+
+  const openWorkspace = workspaces?.open;
+  const acceptWorkspaceResult = useCallback((workspace: WorkspaceEntry) => {
+    setSearchModeRequested(false);
+    searchTrackedRef.current = false;
+    openWorkspace?.(workspace);
+  }, [openWorkspace]);
 
   const dismissSearch = useCallback(() => {
     setSearchModeRequested(false);
@@ -266,13 +310,13 @@ export function useDocumentSearchModel({
 
     if (event.key === 'ArrowDown') {
       event.preventDefault();
-      setHighlightedNoteId(getNextHighlightedNoteId(navigationCandidates, resolvedHighlightedNoteId, 'down'));
+      setHighlightedKey(getNextHighlightedKey(navigationCandidates, resolvedHighlightedKey, 'down'));
       return;
     }
 
     if (event.key === 'ArrowUp') {
       event.preventDefault();
-      setHighlightedNoteId(getNextHighlightedNoteId(navigationCandidates, resolvedHighlightedNoteId, 'up'));
+      setHighlightedKey(getNextHighlightedKey(navigationCandidates, resolvedHighlightedKey, 'up'));
       return;
     }
 
@@ -281,11 +325,12 @@ export function useDocumentSearchModel({
     }
 
     event.preventDefault();
-    if (!resolvedHighlightedNoteId) {
-      return;
+    const highlighted = navigationCandidates.find((candidate) => candidate.key === resolvedHighlightedKey);
+    if (highlighted?.kind === 'note') {
+      acceptSearchResult(highlighted.noteId);
+    } else if (highlighted?.kind === 'workspace') {
+      acceptWorkspaceResult(highlighted.workspace);
     }
-
-    acceptSearchResult(resolvedHighlightedNoteId);
   };
 
   const handleSearchResultClick = (event: ReactMouseEvent<HTMLElement>, noteId: string) => {
@@ -295,8 +340,15 @@ export function useDocumentSearchModel({
     acceptSearchResult(noteId);
   };
 
-  const handleSearchResultPointerEnter = (noteId: string) => {
-    setHighlightedNoteId(noteId);
+  const handleWorkspaceResultClick = (event: ReactMouseEvent<HTMLElement>, workspace: WorkspaceEntry) => {
+    if (event.button !== 0) {
+      return;
+    }
+    acceptWorkspaceResult(workspace);
+  };
+
+  const handleSearchResultPointerEnter = (resultKey: string) => {
+    setHighlightedKey(resultKey);
   };
 
   const handleSearchFocus = (_event: FocusEvent<HTMLInputElement>) => {
@@ -324,17 +376,17 @@ export function useDocumentSearchModel({
     setSearchInputComposing(false);
   };
 
-  const highlightedResultNoteId = searchModeActive ? resolvedHighlightedNoteId : null;
-  const highlightedResultIndex = highlightedResultNoteId
-    ? flatResults.findIndex((result) => result.note.id === highlightedResultNoteId)
-    : -1;
-  const activeResultOptionId = highlightedResultIndex >= 0
-    ? `${searchResultsListboxId}-option-${highlightedResultIndex}`
-    : undefined;
+  const highlightedResultKey = searchModeActive ? resolvedHighlightedKey : null;
+  const resultOptionId = (resultKey: string) => {
+    const index = navigationCandidates.findIndex((candidate) => candidate.key === resultKey);
+    return index >= 0 ? `${searchResultsListboxId}-option-${index}` : undefined;
+  };
   return {
-    activeResultOptionId,
+    activeResultOptionId: highlightedResultKey ? resultOptionId(highlightedResultKey) : undefined,
     flatResults,
     hasMoreResults: searchResults?.hasMore ?? false,
+    workspaceResults,
+    hasMoreWorkspaceResults: workspaceMatches.length > workspaceResults.length,
     handleSearchBlur,
     handleSearchChange,
     handleSearchCompositionEnd,
@@ -343,7 +395,9 @@ export function useDocumentSearchModel({
     handleSearchKeyDown,
     handleSearchResultClick,
     handleSearchResultPointerEnter,
-    highlightedResultNoteId,
+    handleWorkspaceResultClick,
+    highlightedResultKey,
+    resultOptionId,
     searchInputRef,
     searchModeActive,
     searchModeRequested,
