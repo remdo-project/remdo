@@ -22,8 +22,10 @@ presentation.
      - [indent and outdent](./indentation.md#input-bindings)
      - [move up and down](./reordering.md)
      - [toggle checked](./list-types.md#keyboard-command)
-     - [find in document](./search.md#behavior)
-     - [search documents](./search.md#document-scope)
+     - [find in document](./search.md#behavior), which in a workspace's document
+       view also shows `Cmd/Ctrl+K`
+     - [search documents](./search.md#document-scope), except in a workspace's
+       document view
      - [add or open body](./body.md#core-behavior)
      - [link a note](./links.md)
      - [insert a date](./dates.md)

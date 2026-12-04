@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import type { WorkspaceContact, WorkspaceMember } from '#client/app/workspace/workspaces/use-workspaces';
+import type { WorkspaceContact, WorkspaceEntry, WorkspaceMember, WorkspaceSharingStatus } from '#client/app/workspace/workspaces/use-workspaces';
 
 export interface TestWorkspace {
   id: string;
@@ -45,3 +45,18 @@ export function serveWorkspaces(
   }));
   return { server, added };
 }
+
+export const testWorkspaceEntry = (id: string, text: string, sharing: WorkspaceSharingStatus | null = null): WorkspaceEntry => ({
+  kind: 'workspace',
+  getId: () => id,
+  getText: () => text,
+  canRename: () => true,
+  canShareWith: () => false,
+  canDelete: () => true,
+  getSharing: () => sharing,
+  getMembers: () => [],
+  getSharingSuggestions: () => [],
+  rename: async () => {},
+  delete: async () => {},
+  shareWith: async () => { throw new Error('Not shared in this test.'); },
+});

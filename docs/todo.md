@@ -41,8 +41,17 @@ implementation.
   including documents on connected servers. Settle query coverage, freshness,
   access changes, and unavailable sources before choosing direct document
   loading or a derived search index. Coordinate the UI, [note-link picker](specs/outliner/links.md#future), and
-  [MCP](#claude-mcp-save-a-conversation-to-remdo) through shared SDK operations. For documents in workspaces, the
-  [text format migration](#text-format-migration)'s note layer step covers search.
+  [MCP](#claude-mcp-save-a-conversation-to-remdo) through shared SDK operations. Workspaces come first, before
+  cutover: a server read searches notes across the caller's workspaces, matching
+  as a document's search does and returning each match with its place in the
+  account's tree (workspace, document, ancestors); then Home and a workspace's
+  document view list those notes after their own results, saying when other
+  workspaces are still loading or need a connection rather than showing No
+  matches. A workspace's view lists other
+  workspaces' names only with its own note results, so they stay hidden while
+  its document can't be searched; list them alone then. Later, if wanted: recent
+  workspaces for an empty query, fuzzy name matching, and searching other
+  workspaces cached offline.
 - **Unopened documents.** Settle host-owned acquisition of non-current documents,
   content retention, and offline availability under the [open-document read boundary](specs/outliner/open-document.md#state-and-observation).
   Reassess persisted user-data handles and document-specific kinds
@@ -188,8 +197,8 @@ Gaps:
 
 After cutover:
 
-- **Note layer.** `resolve(uri)` for `note:` and [search](specs/outliner/search.md#future) across the
-  account's workspaces. Until then an
+- **Note layer.** `resolve(uri)` for `note:` across the account's workspaces.
+  Until then an
   `@` note link in a workspace's document saves as an editor-document route
   rather than a `note:` link, and a link target without a scheme opens as
   `https://` plus the target rather than resolving against its document's file.

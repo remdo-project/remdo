@@ -3,7 +3,7 @@ import { expect, setExpectedConsoleIssues, test } from '#e2e/fixtures';
 import { createDocumentPath } from '#document-routes';
 import type { components } from '#platform/http/api-schema';
 import { ensureReady } from '../editor/_support/bridge';
-import { clearZoom, homeSearch, noteRow, setCaretAtText, zoomBreadcrumbs } from '../editor/_support/locators';
+import { clearZoom, noteRow, setCaretAtText, zoomBreadcrumbs } from '../editor/_support/locators';
 import { openNoteMenu } from '../editor/_support/menu';
 
 async function accountWorkspaces(page: Page): Promise<Array<{ ref: string }>> {
@@ -98,9 +98,13 @@ test('a workspace opens at its URL, and a note in it at its zoom URL', async ({ 
   await expect(page.getByRole('heading', { name: 'Lisbon', level: 1 })).toBeVisible();
 });
 
-test('a workspace document searches its notes, and Cmd/Ctrl+K searches Home', async ({ page }) => {
-  const created = await call(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'Porto', content: '- Day one\n    - Ribeira\n- Day two\n' }]);
+test('a workspace document searches its notes, then on Cmd/Ctrl+K the names of other workspaces', async ({ page }) => {
+  const created = await call(page, [
+    { op: 'insert', parent: 'me', kind: 'workspace', text: 'Porto', content: '- Day one\n    - Ribeira\n- Day two\n' },
+    { op: 'insert', parent: 'me', kind: 'workspace', text: 'Porto wine tour' },
+  ]);
   const workspace = String(created.results[0]!.ref);
+  const other = String(created.results[1]!.ref);
   const outline = await openWorkspace(page, 'Porto');
   await page.getByRole('button', { name: 'Keyboard reference' }).click();
   await expect(page.getByRole('dialog', { name: 'Keyboard reference' })).toBeFocused();
@@ -130,8 +134,13 @@ test('a workspace document searches its notes, and Cmd/Ctrl+K searches Home', as
 
   await outline.focus();
   await page.keyboard.press('ControlOrMeta+K');
-  await expect(page).toHaveURL('/');
-  await expect(homeSearch(page)).toBeFocused();
+  await expect(search).toBeFocused();
+  await page.keyboard.type('porto');
+  await expect(page.locator('[data-search-result-item]')).toHaveText(['Porto wine tourWorkspace']);
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(createDocumentPath(other));
+  await expect(page.getByRole('heading', { name: 'Porto wine tour', level: 1 })).toBeVisible();
+  await expect(outline).toBeFocused();
 });
 
 test('Home follows a workspace made elsewhere', async ({ page }) => {

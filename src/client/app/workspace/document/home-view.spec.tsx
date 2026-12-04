@@ -230,12 +230,12 @@ describe('home view', () => {
     it('returns to the first match when the query changes after a pointer tint', () => {
       renderHome(searchProps());
       typeQuery('road');
-      fireEvent.pointerMove(rowOf('Roadmap ideas'));
-      expect(highlighted()).toEqual(['Roadmap ideas']);
+      fireEvent.pointerMove(rowOf('Project Roadmap'));
+      expect(highlighted()).toEqual(['Project Roadmap']);
 
       typeQuery('roadm');
 
-      expect(highlighted()).toEqual(['Project Roadmap']);
+      expect(highlighted()).toEqual(['Roadmap ideas']);
     });
 
     it('tints a row without actions without a menu button and keeps one button on an available row at rest', () => {
@@ -393,11 +393,11 @@ describe('home view', () => {
         renderHome(searchProps());
         typeQuery('road');
         expect(scrollIntoView).toHaveBeenCalled();
-        fireEvent.pointerMove(rowOf('Roadmap ideas'));
+        fireEvent.pointerMove(rowOf('Project Roadmap'));
         scrollIntoView.mockClear();
 
         fireEvent.pointerLeave(listOf());
-        expect(highlighted()).toEqual(['Project Roadmap']);
+        expect(highlighted()).toEqual(['Roadmap ideas']);
         expect(scrollIntoView).not.toHaveBeenCalled();
 
         fireEvent.keyDown(searchField(), { key: 'ArrowDown' });
@@ -743,14 +743,14 @@ describe('home view', () => {
   });
 
   describe('document search', () => {
-    it('keeps documents whose full name holds every token in any case, in list order', () => {
+    it('keeps documents whose full name holds every token in any case, names starting with the query first', () => {
       renderHome(searchProps());
 
       typeQuery('  IDEAS road ');
 
       expect(listedNames()).toEqual(['Roadmap ideas']);
       typeQuery('road');
-      expect(listedNames()).toEqual(['Project Roadmap', 'Roadmap ideas']);
+      expect(listedNames()).toEqual(['Roadmap ideas', 'Project Roadmap']);
       typeQuery('appendix');
       expect(listedNames()).toEqual([expect.stringMatching(/^Quarterly planning .*\.\.\.$/u)]);
     });
@@ -775,9 +775,9 @@ describe('home view', () => {
       expect(searchField()).not.toHaveAttribute('aria-activedescendant');
 
       typeQuery('road');
-      expect(rowOf('Project Roadmap')).toHaveAttribute('data-highlighted', 'keyboard');
-      expect(rowOf('Roadmap ideas')).not.toHaveAttribute('data-highlighted');
-      expect(searchField()).toHaveAttribute('aria-activedescendant', screen.getByRole('button', { name: 'Project Roadmap' }).id);
+      expect(rowOf('Roadmap ideas')).toHaveAttribute('data-highlighted', 'keyboard');
+      expect(rowOf('Project Roadmap')).not.toHaveAttribute('data-highlighted');
+      expect(searchField()).toHaveAttribute('aria-activedescendant', screen.getByRole('button', { name: 'Roadmap ideas' }).id);
       expect(screen.getByRole('status')).toHaveTextContent('2 documents');
     });
 
