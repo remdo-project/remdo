@@ -146,8 +146,7 @@ Steps, in order:
 
 1. **Cleanup.** Remove editor documents from everything but the migration:
    their models' use, old routes, sources and
-   sharing rules, the fixture builder and `legacyFixture`,
-   with browser fixtures loading as [test documents](specs/testing/test-documents.md). Give the
+   sharing rules, and the fixture builder, which only seeding still uses. Give the
    remaining kinds note operations or retire them, rename what remains of the
    open document to the editor session, update the published OpenAI plugin as
    the MCP change needs, and remove the [format](format.md)'s note on existing
