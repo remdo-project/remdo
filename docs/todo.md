@@ -180,9 +180,6 @@ Gaps:
   The file then saves the nearest shape it holds, a list item or the heading's
   child, while the editor keeps showing what was typed and the source pane
   turns read-only.
-- **Workspaces offline.** The account's workspace list isn't cached, so a
-  workspace's URL doesn't open offline, although its room keeps a local copy;
-  the URL opens as an editor document instead.
 - **Slow saves of large documents.** A live save of a 10,000-note document
   takes about 2 seconds of Python CPU in the hub's write path, mostly the text
   edit and two reads, and Django's synchronous views run one at a time, so it

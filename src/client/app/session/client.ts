@@ -1,5 +1,5 @@
 import { getSession, signOut } from './session-http';
-import { clearStoredCurrentUserBootstrap } from '#client/app/user-data/current-user-bootstrap-storage';
+import { clearStoredCurrentUserBootstrap, clearStoredWorkspaceList } from '#client/app/user-data/current-user-bootstrap-storage';
 import { isLikelyFetchUnavailableError } from '#client/browser/fetch-unavailable';
 
 const KNOWN_SESSION_STORAGE_KEY = 'remdo-authenticated-session';
@@ -79,6 +79,7 @@ export function rememberAuthenticatedSession() {
 export function forgetAuthenticatedSession() {
   getSessionStorage()?.removeItem(KNOWN_SESSION_STORAGE_KEY);
   clearStoredCurrentUserBootstrap();
+  clearStoredWorkspaceList();
 }
 
 export function hasRememberedSession() {

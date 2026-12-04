@@ -106,12 +106,14 @@ describe('auth client session gate', () => {
     getSessionMock.mockRejectedValue({ status: 401 });
     localStorage.setItem('remdo-authenticated-session', '1');
     localStorage.setItem('remdo-current-user-bootstrap', JSON.stringify({ userId: 'oldUser' }));
+    localStorage.setItem('remdo-workspace-list', JSON.stringify({ userId: 'oldUser', list: {} }));
     const { resolveSessionGateState } = await import('#client/app/session/client');
 
     await expect(resolveSessionGateState()).resolves.toEqual({ status: 'unauthenticated' });
 
     expect(localStorage.getItem('remdo-authenticated-session')).toBeNull();
     expect(localStorage.getItem('remdo-current-user-bootstrap')).toBeNull();
+    expect(localStorage.getItem('remdo-workspace-list')).toBeNull();
   });
 
   it('honors a confirmed absent session when the browser reports offline', async () => {
@@ -130,12 +132,14 @@ describe('auth client session gate', () => {
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: online });
     localStorage.setItem('remdo-authenticated-session', '1');
     localStorage.setItem('remdo-current-user-bootstrap', JSON.stringify({ userId: 'oldUser' }));
+    localStorage.setItem('remdo-workspace-list', JSON.stringify({ userId: 'oldUser', list: {} }));
     const { resolveSessionGateState } = await import('#client/app/session/client');
 
     await expect(resolveSessionGateState()).resolves.toEqual({ status: 'unauthenticated' });
 
     expect(localStorage.getItem('remdo-authenticated-session')).toBeNull();
     expect(localStorage.getItem('remdo-current-user-bootstrap')).toBeNull();
+    expect(localStorage.getItem('remdo-workspace-list')).toBeNull();
   });
 
   it('completes sign-in memory when tab storage rejects origin-mark removal', async () => {
