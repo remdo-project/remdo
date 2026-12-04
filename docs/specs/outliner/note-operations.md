@@ -9,9 +9,13 @@ agents and integrations use them alike.
 
 1. **Read** returns a note's text and, to a requested depth, its children, with
    each note's reference, kind and the operations it offers, and the version of
-   every file read. A note at the depth limit reports whether it has children,
-   except a document, so listing workspaces doesn't read their documents.
-   When asked, it also returns a document's content.
+   every file read. An outline note also gives its marker as the outline shows
+   it: its kind, its number among its siblings or its heading level, and
+   whether it has a checkbox and is checked. A note at the depth limit reports
+   whether it has children, except a document, so listing workspaces doesn't
+   read their documents. When asked, it also returns a document's content, and
+   each outline note's name and runs and each body's blocks as the
+   [outline tree](../../architecture.md#outline-tree) holds them.
    **Deterministic.**
 2. **Insert** adds new notes under a parent: outline notes and bodies
    from a Markdown fragment nested as deep as needed, or workspaces, which may
@@ -84,7 +88,7 @@ content, and deletes the workspace's history with it.
 - **Multi-file workspaces:** Insert, Move, Delete and Set text of folders,
   documents and plain files in a workspace, a folder's operations stating the
   version of its [listing](../workspaces/store.md#reads), Set content of
-  plain files, and a cache row for each document, so its notes' temporary
+  plain files, and a cache row for each document, so its notes' cache-ID
   references hold across calls as the README's do.
 - **Change review:** a note-level diff of an agent's changes, with per-hunk
   revert.

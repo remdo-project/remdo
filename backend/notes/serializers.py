@@ -17,12 +17,26 @@ class NoteChildrenField(serializers.ListField):
     pass
 
 
+class NoteMarkerSerializer(serializers.Serializer):
+    kind = serializers.ChoiceField(["bullet", "number", "heading"])
+    number = serializers.IntegerField(allow_null=True)
+    headingLevel = serializers.IntegerField(allow_null=True)
+    checkbox = serializers.BooleanField()
+
+
 class NoteSerializer(serializers.Serializer):
     ref = serializers.CharField()
     kind = serializers.ChoiceField(KINDS)
     text = serializers.CharField(allow_blank=True)
     operations = serializers.ListField(child=serializers.CharField())
     version = serializers.CharField(allow_null=True, required=False)
+    marker = NoteMarkerSerializer(required=False)
+    checked = serializers.BooleanField(required=False)
+    name = serializers.CharField(allow_null=True, required=False)
+    runs = serializers.ListField(child=serializers.JSONField(), required=False)
+    blocks = serializers.ListField(
+        child=serializers.ListField(child=serializers.JSONField()), required=False
+    )
     hasChildren = serializers.BooleanField(required=False)
     children = NoteChildrenField(required=False)
     content = serializers.CharField(allow_blank=True, required=False)
@@ -32,6 +46,7 @@ class NoteSerializer(serializers.Serializer):
 class ReadQuerySerializer(serializers.Serializer):
     depth = serializers.IntegerField(min_value=0, max_value=100, default=1)
     content = serializers.BooleanField(default=False)
+    runs = serializers.BooleanField(default=False)
 
 
 class ReplacementSerializer(serializers.Serializer):

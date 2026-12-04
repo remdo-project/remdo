@@ -292,11 +292,29 @@ export interface components {
             text: string;
             operations: string[];
             version?: string | null;
+            marker?: components["schemas"]["NoteMarker"];
+            checked?: boolean;
+            name?: string | null;
+            runs?: unknown[];
+            blocks?: unknown[][];
             hasChildren?: boolean;
             children?: components["schemas"]["Note"][];
             content?: string;
             contentEncoding?: components["schemas"]["ContentEncodingEnum"];
         };
+        NoteMarker: {
+            kind: components["schemas"]["NoteMarkerKindEnum"];
+            number: number | null;
+            headingLevel: number | null;
+            checkbox: boolean;
+        };
+        /**
+         * @description * `bullet` - bullet
+         *     * `number` - number
+         *     * `heading` - heading
+         * @enum {string}
+         */
+        NoteMarkerKindEnum: "bullet" | "number" | "heading";
         /**
          * @description * `insert` - insert
          *     * `move` - move
@@ -638,6 +656,7 @@ export interface operations {
             query?: {
                 content?: boolean;
                 depth?: number;
+                runs?: boolean;
             };
             header?: never;
             path: {

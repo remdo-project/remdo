@@ -533,6 +533,87 @@ class SingleFileWorkspaceTests(TestCase):
             {self.readme: version},
         )
 
+    def test_read_gives_each_outline_note_its_marker_as_the_outline_shows_it(self):
+        content = (
+            "## Plan\n\n3. third\n    > a body\n4. fourth\n- [x] done\n- [ ] open\n1. restarted\n"
+        )
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, content.encode())})
+
+        [heading] = notes.read(self.owner, self.readme, depth=2)["children"]
+
+        def view(node):
+            marker = node["marker"]
+            return (marker["kind"], marker["number"], marker["headingLevel"], marker["checkbox"])
+
+        self.assertEqual(view(heading), ("heading", None, 2, False))
+        outline = [child for child in heading["children"] if child["kind"] == "outlineNote"]
+        self.assertEqual(
+            [(view(child), child["checked"]) for child in outline],
+            [
+                (("number", 3, None, False), False),
+                (("number", 4, None, False), False),
+                (("bullet", None, None, True), True),
+                (("bullet", None, None, True), False),
+                (("number", 1, None, False), False),
+            ],
+        )
+        fourth = notes.read(self.owner, outline[1]["ref"], depth=0)
+        self.assertEqual(view(fourth), ("number", 4, None, False))
+
+    def test_read_gives_runs_and_blocks_when_asked(self):
+        content = "- status:: **done** on [the site](https://example.com)\n    > first\n    >\n    > second\n"
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, content.encode())})
+
+        [note] = notes.read(self.owner, self.readme, depth=2, runs=True)["children"]
+
+        self.assertEqual(note["name"], "status")
+        self.assertEqual(
+            note["runs"],
+            [
+                {"kind": "text", "text": "done", "marks": ["bold"]},
+                {"kind": "text", "text": " on ", "marks": []},
+                {
+                    "kind": "link",
+                    "href": "https://example.com",
+                    "runs": [{"kind": "text", "text": "the site", "marks": []}],
+                },
+            ],
+        )
+        [body] = note["children"]
+        self.assertEqual(
+            body["blocks"],
+            [
+                [{"kind": "text", "text": "first", "marks": []}],
+                [{"kind": "text", "text": "second", "marks": []}],
+            ],
+        )
+        [plain] = notes.read(self.owner, self.readme, depth=2)["children"]
+        self.assertNotIn("runs", plain)
+        [workspace] = notes.read(self.owner, "me", depth=3, runs=True)["children"]
+        self.assertEqual(workspace["children"][0]["children"][0]["name"], "status")
+
+    def test_a_note_without_a_checkbox_is_checked_when_all_its_text_is_struck(self):
+        content = "- ~~done~~ [5 Jan 2026](date:2026-01-05)\n- ~~half~~ done\n- [ ] ~~open~~\n"
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, content.encode())})
+
+        children = notes.read(self.owner, self.readme, depth=1)["children"]
+
+        self.assertEqual(
+            [(child["checked"], child["marker"]["checkbox"]) for child in children],
+            [(True, False), (False, False), (False, True)],
+        )
+
+    def test_a_new_id_never_takes_a_value_a_note_holds_as_its_cache_id(self):
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n")})
+        [child] = notes.read(self.owner, self.readme, depth=1)["children"]
+        cache_id = child["ref"].split("_", 1)[1]
+
+        with mock.patch.object(source.models, "workspace_id", side_effect=[cache_id, "fresh1"]):
+            result = notes.call(self.owner, [{"op": "ensureId", "target": self.readme}])
+
+        self.assertEqual(result["results"][0]["id"], "fresh1")
+        self.assertEqual(notes.read(self.owner, child["ref"])["text"], "- a")
+
     def test_read_keeps_the_cache_ids_it_gives_on_the_row_leaving_its_state_to_the_room(self):
         store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n- b\n")})
         DocumentState.objects.create(workspace=self.workspace, state=b"saved", version="v1")
@@ -542,7 +623,7 @@ class SingleFileWorkspaceTests(TestCase):
         row = DocumentState.objects.get(workspace=self.workspace)
         self.assertEqual((bytes(row.state), row.version), (b"saved", "v1"))
         self.assertEqual(
-            [f"{self.readme}/{note['cacheId']}" for note in row.tree["children"]],
+            [f"{self.workspace.pk}_{note['cacheId']}" for note in row.tree["children"]],
             [child["ref"] for child in children],
         )
         self.assertEqual(notes.read(self.owner, self.readme, depth=1)["children"], children)
@@ -556,7 +637,7 @@ class SingleFileWorkspaceTests(TestCase):
 
         row = DocumentState.objects.get(workspace=self.workspace)
         self.assertEqual((bytes(row.state), row.version), (b"", None))
-        self.assertEqual(row.tree["children"][0]["cacheId"], child["ref"].rsplit("/", 1)[1])
+        self.assertEqual(row.tree["children"][0]["cacheId"], child["ref"].split("_", 1)[1])
         self.assertEqual(row.tree["children"][0]["runs"][0]["text"], "a2")
 
     def test_a_change_to_the_document_tells_its_room_once_it_commits(self):
@@ -847,15 +928,15 @@ class SingleFileWorkspaceTests(TestCase):
         store.commit(self.workspace, self.owner, "", {"README.md": (None, content.encode())})
         ws = self.workspace.pk
 
-        temporary = re.compile(rf"{ws}/README\.md/[A-Za-z0-9]+")
+        by_cache_id = re.compile(rf"{ws}_(?!doc$|k3x9$)[A-Za-z0-9]+")
         refs = {}
 
         def shape(node):
             children = [shape(child) for child in node.get("children", [])]
             ref = node["ref"]
-            if temporary.fullmatch(ref):
+            if by_cache_id.fullmatch(ref):
                 refs[node["text"]] = ref
-                ref = "<temporary>"
+                ref = "<cache ID>"
             return (ref, node["kind"], node["text"], children)
 
         self.assertEqual(
@@ -866,18 +947,18 @@ class SingleFileWorkspaceTests(TestCase):
                 "README",
                 [
                     (
-                        "<temporary>",
+                        "<cache ID>",
                         "outlineNote",
                         "# Trip",
                         [
-                            ("<temporary>", "body", "Intro", []),
+                            ("<cache ID>", "body", "Intro", []),
                             (
                                 f"{ws}_k3x9",
                                 "outlineNote",
                                 "- [x] pack:: bags",
                                 [
-                                    ("<temporary>", "body", "a body", []),
-                                    ("<temporary>", "outlineNote", "- socks", []),
+                                    ("<cache ID>", "body", "a body", []),
+                                    ("<cache ID>", "outlineNote", "- socks", []),
                                 ],
                             ),
                         ],
@@ -898,11 +979,23 @@ class SingleFileWorkspaceTests(TestCase):
                 )
                 self.assertEqual(node["version"], store.read(self.workspace, "README.md").blob_hash)
 
-    def test_a_temporary_reference_no_note_holds_and_a_shared_id_are_not_found(self):
-        content = b"- a\n    - id:: twin\n- b\n    - id:: twin\n"
+    def test_an_id_two_notes_come_to_share_names_the_first_though_both_had_cache_ids(self):
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n- b\n")})
+        notes.read(self.owner, self.readme, depth=1)
+        twins = b"- a\n    - id:: twin\n- b\n    - id:: twin\n"
+        version = store.version(self.workspace, "README.md")
+        store.commit(self.workspace, self.owner, "", {"README.md": (version, twins)})
+
+        refs = [child["ref"] for child in notes.read(self.owner, self.readme, depth=1)["children"]]
+
+        self.assertEqual([notes.read(self.owner, ref)["text"] for ref in refs], ["- a", "- b"])
+        self.assertEqual(notes.read(self.owner, f"{self.workspace.pk}_twin")["text"], "- a")
+
+    def test_a_reference_no_note_holds_is_not_found(self):
+        content = b"- a\n    - id:: twin\n- b\n"
         store.commit(self.workspace, self.owner, "", {"README.md": (None, content)})
         ws = self.workspace.pk
-        for ref in (f"{ws}/README.md/k3x9", f"{ws}/README.md/0/0", f"{ws}_twin"):
+        for ref in (f"{ws}/README.md/k3x9", f"{ws}/README.md/0/0", f"{ws}_k3x9"):
             with self.subTest(ref=ref), self.assertRaises(notes.Refusal) as refusal:
                 notes.read(self.owner, ref)
             self.assertEqual(refusal.exception.code, "NOT_FOUND")
@@ -912,17 +1005,18 @@ class SingleFileWorkspaceTests(TestCase):
             notes.read(self.owner, f"{self.workspace.pk}/README.md/{'9' * 5000}")
         self.assertEqual(refusal.exception.code, "INVALID_ARGUMENT")
 
-    def test_notes_sharing_an_id_are_listed_by_temporary_reference(self):
+    def test_notes_sharing_an_id_are_listed_by_cache_id_and_the_id_names_the_first(self):
         content = b"- a\n    - id:: twin\n- b\n    - id:: twin\n"
         store.commit(self.workspace, self.owner, "", {"README.md": (None, content)})
         ws = self.workspace.pk
 
         children = notes.read(self.owner, self.readme, depth=1)["children"]
 
-        refs = [child["ref"] for child in children]
-        self.assertTrue(all(ref.startswith(f"{ws}/README.md/") for ref in refs))
-        self.assertEqual(len(set(refs)), 2)
-        self.assertEqual(notes.read(self.owner, refs[1])["text"], "- b")
+        [first, second] = [child["ref"] for child in children]
+        self.assertEqual(first, f"{ws}_twin")
+        self.assertRegex(second, rf"^{ws}_(?!twin$)[A-Za-z0-9]+$")
+        self.assertEqual(notes.read(self.owner, first)["text"], "- a")
+        self.assertEqual(notes.read(self.owner, second)["text"], "- b")
 
     def test_reading_a_document_parses_it_a_fixed_number_of_times_whatever_its_ids(self):
         content = "".join(f"- note {i}\n    - id:: n{i}\n" for i in range(5)).encode()

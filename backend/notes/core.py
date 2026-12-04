@@ -69,6 +69,7 @@ class Call:
     def __init__(self, user):
         self.user = user
         self.index = None
+        self.read_runs = False
 
     def note(self, ref, field):
         raise NotImplementedError

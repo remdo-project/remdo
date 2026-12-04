@@ -575,6 +575,31 @@ def _note_json(note):
     }
 
 
+def is_checked(note):
+    """Whether an outline note is checked: its checkbox says so, or it has none and all its text,
+    dates aside, is struck through, as isStruck in src/headless/outline-tree/runs.ts reads it."""
+    if note.checkbox is not None:
+        return note.checkbox == "checked"
+    texts = [run for run in _text_runs(note.runs) if run.text.strip()]
+    return bool(texts) and all("strike" in run.marks for run in texts)
+
+
+def _text_runs(runs):
+    for run in runs:
+        if run.kind == "text":
+            yield run
+        elif run.kind == "link":
+            yield from _text_runs(run.runs)
+
+
+def own_json(note):
+    """A note's own fields of its outline tree JSON, without its children: a body's blocks, or an
+    outline note's name and runs."""
+    if note.kind == "body":
+        return {"blocks": json.loads(_blocks_text(note))}
+    return {"name": note.name, "runs": [_run_json(run) for run in note.runs]}
+
+
 def blocks_json(lines):
     """The tree's blocks for a body's lines."""
     return [[_run_json(run) for run in block] for block in body_blocks(lines)]
