@@ -64,10 +64,9 @@ async function open(workspace: string) {
 }
 
 describe('workspace rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
-  // Workspaces are behind a permission that administrators hold.
   let restore: () => void;
   beforeAll(async () => {
-    restore = await installAuthenticatedApiFetch({ ...createTestAuthAccount(), admin: true });
+    restore = await installAuthenticatedApiFetch(createTestAuthAccount());
   });
   afterAll(() => restore());
 

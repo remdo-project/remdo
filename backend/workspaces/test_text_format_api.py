@@ -1,7 +1,6 @@
 from unittest import mock
 
 from accounts.models import User
-from django.contrib.auth.models import Permission
 from django.test import TestCase
 
 from . import text_format
@@ -20,7 +19,6 @@ class TextFormatApiTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.user = User.objects.create_user("owner@example.test", "Owner-password-123")
-        cls.user.user_permissions.add(Permission.objects.get(codename="use_workspaces"))
 
     def setUp(self):
         self.client.force_login(self.user)
@@ -35,8 +33,8 @@ class TextFormatApiTests(TestCase):
         write.assert_not_called()
         return response
 
-    def test_only_users_with_the_permission_reach_the_format(self):
-        self.client.force_login(User.objects.create_user("other@example.test", "Other-pass-123"))
+    def test_only_signed_in_users_reach_the_format(self):
+        self.client.logout()
 
         self.assertEqual(self.post("read", {"text": ""}).status_code, 403)
         self.assertEqual(

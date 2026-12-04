@@ -1,7 +1,6 @@
 from urllib.parse import quote
 
 from accounts.models import User
-from django.contrib.auth.models import Permission
 from django.test import TestCase
 from workspaces import store
 from workspaces.models import Workspace
@@ -11,7 +10,6 @@ class NotesApiTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.user = User.objects.create_user("owner@example.test", "Owner-password-123")
-        cls.user.user_permissions.add(Permission.objects.get(codename="use_workspaces"))
 
     def setUp(self):
         self.client.force_login(self.user)
@@ -26,16 +24,13 @@ class NotesApiTests(TestCase):
             content_type="application/json",
         )
 
-    def test_only_users_with_the_permission_reach_notes(self):
-        other = User.objects.create_user("other@example.test", "Other-password-123")
-        self.client.force_login(other)
+    def test_only_signed_in_users_reach_notes(self):
+        self.client.logout()
 
         self.assertEqual(self.read("me").status_code, 403)
         self.assertEqual(
             self.call([{"op": "insert", "kind": "workspace", "text": "x"}]).status_code, 403
         )
-        self.client.logout()
-        self.assertEqual(self.read("me").status_code, 403)
 
     def test_the_app_creates_reads_saves_and_deletes_a_workspace(self):
         created = self.call([{"op": "insert", "parent": "me", "kind": "workspace", "text": "Trip"}])
@@ -92,10 +87,3 @@ class NotesApiTests(TestCase):
         )
         self.assertEqual(missing.status_code, 404)
         self.assertEqual(malformed.status_code, 400)
-
-    def test_the_bootstrap_reports_workspace_access(self):
-        other = User.objects.create_user("other@example.test", "Other-password-123")
-
-        self.assertTrue(self.client.get("/api/current-user").json()["canUseWorkspaces"])
-        self.client.force_login(other)
-        self.assertFalse(self.client.get("/api/current-user").json()["canUseWorkspaces"])

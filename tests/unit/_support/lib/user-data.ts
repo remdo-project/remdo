@@ -73,7 +73,7 @@ export function mockUserDataModule() {
     lifetime: new AbortController().signal,
     bootstrapQuery: queryOptions({
       queryKey: ['test-user', 'current-user'],
-      queryFn: async () => ({ userId: 'test-user', canUseWorkspaces: false }),
+      queryFn: async () => ({ userId: 'test-user' }),
     }),
   };
   const getUserDataRuntime = () => runtime;

@@ -1,5 +1,4 @@
 import { vi } from 'vitest';
-import { writeStoredCurrentUserBootstrap } from '#client/app/user-data/current-user-bootstrap-storage';
 import type { WorkspaceContact, WorkspaceEntry, WorkspaceMember, WorkspaceSharingStatus } from '#client/app/workspace/workspaces/use-workspaces';
 
 export interface TestWorkspace {
@@ -11,7 +10,7 @@ export interface TestWorkspace {
 }
 
 /**
- * Serves `workspaces` to a user who can use workspaces, as the notes and workspace sharing APIs
+ * Serves `workspaces` to the signed-in user, as the notes and workspace sharing APIs
  * list them. `share` answers adding a member; an accepted member joins the workspace's list.
  */
 export function serveWorkspaces(
@@ -19,7 +18,6 @@ export function serveWorkspaces(
   share: (workspaceId: string, email: string) => Promise<Response> = async () => new Response(null, { status: 404 }),
 ) {
   const server = { workspaces };
-  writeStoredCurrentUserBootstrap(JSON.stringify({ userId: 'alice', canUseWorkspaces: true }));
   const added = vi.fn(async (workspaceId: string, email: string) => {
     const response = await share(workspaceId, email);
     if (response.ok) {
@@ -32,7 +30,6 @@ export function serveWorkspaces(
   vi.stubGlobal('fetch', vi.fn(async (request: Request) => {
     const { pathname } = new URL(request.url);
     if (pathname === '/api/config') return Response.json({ csrfCookieName: 'csrftoken' });
-    if (pathname === '/api/current-user') return Response.json({ userId: 'alice', canUseWorkspaces: true });
     if (pathname === '/api/notes/me') {
       return Response.json({
         ref: 'me', kind: 'account', text: 'alice@example.test', operations: ['read', 'insert'],

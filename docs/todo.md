@@ -145,22 +145,23 @@ deploys to production:
 Steps, in order:
 
 1. **Cleanup.** Remove editor documents from everything but the migration:
-   their models' use, per-call headless editors, old routes, the experimental
-   flag, sources and sharing rules, the fixture builder and `legacyFixture`,
+   their models' use, old routes, sources and
+   sharing rules, the fixture builder and `legacyFixture`,
    with browser fixtures loading as [test documents](specs/testing/test-documents.md). Give the
    remaining kinds note operations or retire them, rename what remains of the
    open document to the editor session, update the published OpenAI plugin as
    the MCP change needs, and remove the [format](format.md)'s note on existing
-   documents.
+   documents. The plugin's review cases expect deletion to be impossible, so a
+   new package version with cases for the note tools must be accepted before
+   those tools pass OpenAI's checks.
 2. **Cutover.** Back up production, stop it, deploy, and check before writes
    reopen; until then a problem rolls back by restoring the backup and
    reverting `main`.
    - Edits not synced before cutover are lost.
    - The release's image first migrates a fresh copy of production, since the
      migration to workspaces runs the current code and models.
-   - If the [Claude directory review](#claude-mcp-save-a-conversation-to-remdo)
-     is still pending, the submitted MCP tools keep their names and schemas,
-     acting on workspaces, until it ends.
+   - ChatGPT's submitted MCP tools keep their names and schemas, acting on
+     workspaces, until a new package version retires them.
 3. **Migration removal.** The next release deletes the migration, the
    exporter, what it imports and editor documents' tables.
 4. **Tracking cleanup.** Fold into their owners or remove what this migration
@@ -174,10 +175,6 @@ Gaps:
   The file then saves the nearest shape it holds, a list item or the heading's
   child, while the editor keeps showing what was typed and the source pane
   turns read-only.
-- **Outline view markers.** The outline agents read (`src/headless/outline.ts`)
-  shows each level with its list type's marker and `[x]` for every checked note,
-  where a note's own marker and checkbox can differ; the SDK reads no note's
-  own marker.
 - **Workspaces offline.** The account's workspace list isn't cached, so a
   workspace's URL doesn't open offline, although its room keeps a local copy;
   the URL opens as an editor document instead.
@@ -308,10 +305,8 @@ Decisions requiring a contract owner's judgement:
   concurrent [MCP](specs/integrations/mcp.md) saves alongside simulated editors:
   peak memory per process, CPU, and save latency across document sizes. Use the
   results to size the hosted instance and to decide whether to reduce
-  whole-document saves, cache open documents in the headless host, split the
-  collaboration hub, or deploy headless editor work separately from the hub.
-  Measure cold reads and Yjs/Lexical hydration separately from note resolution
-  and output serialization.
+  whole-file saves or split the collaboration hub. Measure cold reads
+  separately from note resolution and output serialization.
 
   Include concurrent sign-in, document saves, and authorize calls. Under ASGI,
   Django runs synchronous views one at a time on a single thread: four 0.4 s
@@ -334,31 +329,27 @@ Decisions requiring a contract owner's judgement:
 Goal: a Claude web custom connector that saves a conversation outline into a
 RemDo document, minimal but useful for real work.
 
-- **Progress during pending app reviews.** The ChatGPT plugin (submitted
-  2026-10-12) is approved and published, as the developer reported on
-  2026-11-04. The Claude.ai submission (2026-09-28) still awaits review, with no
-  known completion date. Protect both queue positions and reviewer workflows
-  while continuing independently useful SDK development, compatible fixes,
-  tests, and research. Split new SDK capabilities from their MCP exposure;
-  postpone only the parts that could disturb a pending review and keep them in
-  the relevant follow-up. Uncertainty about those parts does not pause
-  independent work.
-
-  While a review is pending, preserve its submitted MCP endpoint and
-  authentication, tool names/schemas/descriptions/annotations, result/error
-  behavior, and listing/package/review materials. Before changing a submitted
-  artifact or deploying a change that could affect review, establish the
-  submitted baseline and check current provider requirements; defer the
-  affected part when its impact remains uncertain.
-  [Production deploys from `main` after CI](guides/production-deployment.md#deploy-on-render), so assess review impact before
-  merging affected changes. OpenAI's [review requirements](https://developers.openai.com/plugins/deploy/app-review)
-  allow server-only changes that preserve the published contract; they do not
-  establish either pending submission's queue status. Do not withdraw or
-  resubmit a pending application.
-  Revisit each platform's constraint when its review finishes or the developer
-  changes this direction.
-- **Submission baseline.** Obtain saved submission-time tool definitions and
-  detailed OAuth configuration for both platforms where available, so a later
+- **ChatGPT's published contract.** The ChatGPT plugin (submitted 2026-10-12)
+  is approved and published, as the developer reported on 2026-11-04. Keep its
+  MCP endpoint and authentication, its submitted tools' names, schemas,
+  descriptions and annotations, and their result and error behavior working.
+  Under OpenAI's [continuous review](https://developers.openai.com/plugins/deploy/app-review), a
+  new or changed tool waits for checks while the published definition stays
+  live, and server-only changes that keep the published contract need no
+  review. Retiring a submitted tool needs a new package version whose review
+  test cases no longer name it. On workspaces their results change as the
+  [MCP server](specs/integrations/mcp.md#tools) describes, and the
+  `read_document` description's promise that opening a document makes its
+  unlinked notes addressable no longer holds; the new package version replaces
+  it.
+  [Production deploys from `main` after CI](guides/production-deployment.md#deploy-on-render), so check the contract before
+  merging affected changes.
+- **Claude submission set aside.** The Claude.ai submission (2026-09-28) still
+  awaits review, with no known completion date. On 2026-12-04 the developer
+  chose not to hold work for it, so its submitted surface may change; revisit
+  it once RemDo is stable.
+- **Submission baseline.** Obtain ChatGPT's saved submission-time tool
+  definitions and detailed OAuth configuration where available, so a later
   change is compared with what was submitted rather than with the repository's
   [compatibility reference](#temporary-mcp-compatibility-guards). Assistant
   tool-selection cases remain live client checks.
@@ -375,18 +366,17 @@ RemDo document, minimal but useful for real work.
   `src/platform/net/django-request.ts` was confirmed only against gunicorn;
   add deterministic coverage against the current ASGI service. Fakes and the
   Docker E2E path did not reproduce the original crash deterministically.
-- **Very deep appends.** Remove stack-depth dependence from append validation
-  and Lexical/Yjs synchronization. A 1,000-note chain exceeds the existing Node
-  validator's stack; bypassing that validator also overflows Lexical/Yjs. The
-  Python transport must preserve already-working depths without adding its own
-  lower limit. The developer approved, on 2026-10-25, a temporary patch of the
-  MCP SDK's JSON decoder in `backend/mcp_server/server.py`, whose parser stops
-  near 100 nested notes. Remove it when its focused regression passes without
+- **Very deep appends.** The published append schema allows 1,000 nested
+  notes, but the [text format](format.md#note-model) holds 199 levels, so a
+  deeper append is refused. The developer approved, on 2026-10-25, a temporary
+  patch of the MCP SDK's JSON decoder in `backend/mcp_server/server.py`, whose
+  parser stops near 100 nested notes; the patch now carries appends from there
+  to the format's limit. Remove it when its focused regression passes without
   it, for example after an upstream fix.
 
 #### Temporary MCP compatibility guards
 
-Under the [pending-review constraint](#claude-mcp-save-a-conversation-to-remdo), run the package and endpoint checks before
+Under [ChatGPT's published contract](#claude-mcp-save-a-conversation-to-remdo), run the package and endpoint checks before
 changing the MCP implementation:
 
 ```sh
@@ -399,8 +389,9 @@ content hash, including the shared icon. Tests build temporary copies and
 compare their extracted contents; they neither retain nor require the submitted
 ZIP, and ZIP compression and member order do not affect the comparison.
 
-The [runtime reference](../tests/fixtures/mcp/compatibility.json) records complete `initialize` and `tools/list` results
-from its identified repository revision. It is not an exported submission-time
+The [runtime reference](../tests/fixtures/mcp/compatibility.json) records the complete `initialize` result and the published
+tools' `tools/list` descriptors from its identified repository revision; the
+checks require those descriptors among the listed tools. It is not an exported submission-time
 scan. HTTP assertions normalize only the fixture origin and preserve extension
 fields that client SDK parsing could omit. The [workflow checks](../tests/unit/collab/mcp.collab.spec.ts) normalize generated
 note IDs while preserving document identity and result text. The
@@ -408,24 +399,24 @@ note IDs while preserving document identity and result text. The
 HTTP; account, persisted-state,
 and concurrent-peer fixtures still use Django and Yjs.
 
-After the pending-review compatibility freeze, remove the former Node MCP
-token-probe route `/api/mcp/current-user` and retarget its tests. Python MCP
-resolves credentials in-process; retain the existing public route during review.
+After the compatibility freeze, remove the former Node MCP token-probe route
+`/api/mcp/current-user` and retarget its tests. Python MCP resolves credentials
+in-process; retain the existing public route until then.
 
 Expected baselines are reviewed data, independent of the implementation being
-tested. A failure requires assessing the public change under the pending-review
-constraint; regenerating expectations does not establish compatibility. The
-[live client walkthrough](specs/integrations/openai-plugin.md#review-walkthrough) separately checks assistant tool selection.
+tested. A failure requires assessing the public change against ChatGPT's
+published contract; regenerating expectations does not establish
+compatibility. The [live client walkthrough](specs/integrations/openai-plugin.md#review-walkthrough) separately checks assistant tool selection.
 
 These cross-file guards are marked `Temporary compatibility freeze` at their
 assertions. Review and migration completion trigger reassessment, not automatic
-removal; an accepted interface change must still respect every pending review.
+removal; an accepted interface change must still keep ChatGPT's published contract.
 
 - **Submitted package.** When OpenAI 0.1.1 is no longer the protected submission
   and its replacement is accepted, retire or replace the [package hash assertion](../plugins/openai/package.spec.ts)
   and [baseline](../plugins/openai/submitted-package-baseline.json) together. Keep general package-builder coverage.
-- **MCP interface.** After the pending reviews and backend migration, reassess
-  the exact descriptor snapshot, error wording and stateless-transport
+- **MCP interface.** After the backend migration, reassess
+  the published descriptor snapshot, error wording and stateless-transport
   assertions in the [HTTP checks](../tests/unit/collab/mcp-contract.collab.spec.ts). Retire obsolete literal comparisons and their
   [runtime reference](../tests/fixtures/mcp/compatibility.json) together, or update expectations for an accepted interface
   change; keep semantic protocol, authorization, access and persistence coverage.

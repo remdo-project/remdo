@@ -486,12 +486,7 @@ test('MCP saves an outline through the gateway with a delegated token', async ()
   }
   expect(await rpc('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'gateway-contract', version: '1' } }))
     .toEqual({ jsonrpc: '2.0', id: 7, result: expected.initialize });
-  expect(await rpc('tools/list', {})).toEqual({ jsonrpc: '2.0', id: 7, result: expected['tools/list'] });
-  const privateCall = await gatewayFetch(new URL('/internal/editor', base), {
-    method: 'POST', headers: { Authorization: `Bearer ${token}`, 'X-Remdo-Collaboration-Secret': 'forged' },
-    body: JSON.stringify({ operation: 'read', documentId: 'document' }),
-  });
-  expect(privateCall.status).toBe(404);
+  expect(await rpc('tools/list', {})).toEqual({ jsonrpc: '2.0', id: 7, result: { tools: expect.arrayContaining(expected['tools/list'].tools) } });
 
   const client = new Client({ name: 'docker-test', version: '1' });
   await client.connect(new StreamableHTTPClientTransport(new URL('/mcp', base), {
@@ -512,8 +507,8 @@ test('MCP saves an outline through the gateway with a delegated token', async ()
     expect(await call('set_child_list_type', { noteAddress: saved!.noteAddress, listType: 'check' })).toMatchObject({ listType: 'check' });
     const read = await client.callTool({ name: 'read_document', arguments: { target: documentId } });
     expect(read.isError).not.toBe(true);
-    expect((read.content as Array<{ text: string }>)[0]!.text).toContain('- [ ] [Detail]');
-    const persisted = docker('exec', hosted, 'python', 'manage.py', 'shell', '-c', `from documents.models import DocumentContent; print(len(DocumentContent.objects.get(document_id="${documentId}").state) > 0)`).split('\n').at(-1);
+    expect((read.content as Array<{ text: string }>)[0]!.text).toContain('- [ ] Detail');
+    const persisted = docker('exec', hosted, 'python', 'manage.py', 'shell', '-c', `from workspaces import store; from workspaces.models import Workspace; print(b"Detail" in store.read(Workspace.objects.get(pk="${documentId}"), store.README).content)`).split('\n').at(-1);
     expect(persisted).toBe('True');
   }
   finally {

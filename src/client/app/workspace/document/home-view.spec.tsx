@@ -66,6 +66,7 @@ const baseProps = (
   ],
   onSelectDocument: vi.fn(),
   onCreateDocument: vi.fn(),
+  onCreateWorkspace: vi.fn(),
   onUploadDocument: vi.fn(),
 });
 

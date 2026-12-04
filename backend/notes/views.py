@@ -23,11 +23,6 @@ REFUSAL_STATUS = {
 REFUSALS = {code: RefusalSerializer for code in REFUSAL_STATUS.values()}
 
 
-class CanUseWorkspaces(permissions.BasePermission):
-    def has_permission(self, request, view):
-        return service.can_use_workspaces(request.user)
-
-
 def refusal(code, message, http_status, index=None, versions=None):
     return Response(
         {"code": code, "message": message, "index": index, "versions": versions or {}},
@@ -41,7 +36,7 @@ def refused(error):
 
 @method_decorator(never_cache, name="dispatch")
 class NotesView(APIView):
-    permission_classes = [permissions.IsAuthenticated, CanUseWorkspaces]
+    permission_classes = [permissions.IsAuthenticated]
 
 
 class NoteView(NotesView):

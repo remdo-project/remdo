@@ -40,7 +40,6 @@ class Workspace(models.Model):
 
     class Meta:
         ordering = ["created_at", "id"]
-        permissions = [("use_workspaces", "Can use workspaces")]
 
     def audience(self):
         return {self.owner_id, *self.members.values_list("user_id", flat=True)}

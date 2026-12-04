@@ -14,7 +14,7 @@ agents and integrations use them alike.
    When asked, it also returns a document's content.
    **Deterministic.**
 2. **Insert** adds new notes under a parent: outline notes and bodies
-   from a Markdown fragment nested as deep as needed, or workspaces, which may
+   from a Markdown fragment, or workspaces, which may
    come with their document's content. In a document, the position is first,
    last, or before or after a sibling.
    **Deterministic.**
