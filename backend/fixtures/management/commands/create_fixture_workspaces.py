@@ -11,7 +11,7 @@ from workspaces.models import Workspace, WorkspaceMember
 class Command(BaseCommand):
     help = (
         "Internal fixture setup: create the workspaces a JSON list on stdin describes, holding "
-        "fixture READMEs, and print IDs in input order."
+        "fixture READMEs."
     )
     # Fixture READMEs together outgrow the size of one command-line argument.
     stealth_options = ("stdin",)
@@ -22,7 +22,6 @@ class Command(BaseCommand):
         emails = {fixture["email"] for fixture in workspaces}
         emails.update(email for fixture in workspaces for email in fixture.get("members", []))
         users = {user.email: user for user in User.objects.filter(email__in=emails)}
-        ids = []
         for fixture in workspaces:
             owner = users[fixture["email"]]
             workspace = Workspace.objects.create(owner=owner, name=fixture["name"])
@@ -31,5 +30,3 @@ class Command(BaseCommand):
                 WorkspaceMember(workspace=workspace, user=users[email])
                 for email in fixture.get("members", [])
             )
-            ids.append(workspace.pk)
-        self.stdout.write(json.dumps(ids))

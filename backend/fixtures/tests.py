@@ -76,8 +76,6 @@ class FixtureWorkspacesTests(TestCase):
     def test_creates_workspaces_holding_their_readme_and_members(self):
         owner = User.objects.create_user("owner@example.test", "test-password")
         member = User.objects.create_user("member@example.test", "test-password")
-        out = io.StringIO()
-
         call_command(
             "create_fixture_workspaces",
             stdin=io.StringIO(
@@ -93,10 +91,9 @@ class FixtureWorkspacesTests(TestCase):
                     ]
                 )
             ),
-            stdout=out,
         )
 
-        flat, shared = (Workspace.objects.get(pk=pk) for pk in json.loads(out.getvalue()))
+        flat, shared = (Workspace.objects.get(name=name) for name in ("fixture: flat", "Shared"))
         self.assertEqual((flat.name, flat.owner), ("fixture: flat", owner))
         self.assertEqual(store.read(flat, store.README).content, b"- note1\n")
         self.assertEqual(list(shared.members.values_list("user", flat=True)), [member.pk])
