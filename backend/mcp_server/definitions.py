@@ -253,9 +253,10 @@ NOTE_TOOLS = [
         "workspaces, a workspace, whose one child is its Markdown document README.md, that "
         "document, or one of its outline notes and bodies. Returns its kind, text (a name, or "
         "a note's lines as written), the operations it offers, its version, an outline note's "
-        "marker and whether it is checked, and its children to the given depth. A note without an ID comes with a reference to pass back, which "
-        "holds until the note is deleted or replaced. Pass the versions you read as `expected` "
-        "when replacing a document's whole content.",
+        "marker and whether it is checked, and its children to the given depth. A note without "
+        "an ID comes with a reference to pass back, which holds until the note is deleted or "
+        "replaced. Pass the versions you read as `expected` when replacing a document's whole "
+        "content.",
         {
             "ref": {**REF, "description": "The note to read. Defaults to `me`."},
             "depth": {
@@ -269,6 +270,11 @@ NOTE_TOOLS = [
                 "type": "boolean",
                 "description": "Also return a document's content, as UTF-8 text or, for other "
                 "bytes, base64.",
+            },
+            "runs": {
+                "type": "boolean",
+                "description": "Also return each outline note's name and runs and each body's "
+                "blocks, as structured JSON.",
             },
         },
         [],

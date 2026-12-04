@@ -19,7 +19,7 @@ from .models import WORKSPACE_NAME_MAX_LENGTH
 DOCUMENT_SUFFIX = ".md"
 README = store.README
 MISSING_WORKSPACE = "The workspace is not available. Read the account root for them."
-TEMPORARY_REF = re.compile(rf"(.+{re.escape(DOCUMENT_SUFFIX)})/({text_format.NOTE_ID.pattern})")
+PATH_CACHE_REF = re.compile(rf"(.+{re.escape(DOCUMENT_SUFFIX)})/({text_format.NOTE_ID.pattern})")
 
 
 def decode(content):
@@ -1041,7 +1041,7 @@ class WorkspaceCall(Call):
         return paths
 
     def note(self, ref, field="target"):
-        """The note a reference names; a temporary reference resolves in the document as it is."""
+        """The note a reference names; a cache-ID reference resolves in the document as it is."""
         _, path, note_id = self.parsed(ref, field)
         if note_id:
             return self.note_with_id(note_id, field)
@@ -1059,8 +1059,8 @@ class WorkspaceCall(Call):
         return self.note_at(path)
 
     def cached(self, path):
-        """The document and cache ID a note's temporary reference names, if it is one."""
-        match = TEMPORARY_REF.fullmatch(path)
+        """The document and cache ID a note's reference by document path names, if it is one."""
+        match = PATH_CACHE_REF.fullmatch(path)
         if not match:
             return None, None
         document_path, cache_id = match.groups()

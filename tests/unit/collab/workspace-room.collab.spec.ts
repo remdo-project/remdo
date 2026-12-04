@@ -159,7 +159,7 @@ describe('workspace rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
     }
   });
 
-  it('keep the cache IDs of a closed document through an operation by temporary reference', async () => {
+  it('keep the cache IDs of a closed document through an operation by cache-ID reference', async () => {
     const workspace = await createWorkspace('- a\n- b\n');
     const first = await open(workspace);
     let before: (string | null)[];
