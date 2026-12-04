@@ -16,6 +16,24 @@
 .landing-chat .landing-copy {
   flex: 0 1 480px;
 }
+.landing-chat-connect {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+}
+.landing-chat-logo {
+  width: 20px;
+  height: 20px;
+  background: currentColor;
+  mask: var(--landing-chat-logo) center / contain no-repeat;
+}
+.landing-chat-logo--chatgpt {
+  --landing-chat-logo: url('/site-assets/assistants/chatgpt.svg');
+}
+.landing-chat-logo--claude {
+  --landing-chat-logo: url('/site-assets/assistants/claude.svg');
+}
 .landing-chat-stage {
   position: relative;
   display: grid;
@@ -71,6 +89,11 @@
 }
 .landing-assistant-reply {
   max-width: 90%;
+}
+@media (forced-colors: active) {
+  .landing-chat-logo {
+    background: LinkText;
+  }
 }
 @media (max-width: 63.99em) {
   .landing-chat-introduction {
