@@ -49,7 +49,6 @@ export function serveWorkspaces(
   return { server, added };
 }
 
-/** A listed workspace whose actions do nothing, for views that only read it. */
 export const testWorkspaceEntry = (id: string, text: string, sharing: WorkspaceSharingStatus | null = null): WorkspaceEntry => ({
   kind: 'workspace',
   getId: () => id,
