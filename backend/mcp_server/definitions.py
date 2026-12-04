@@ -276,6 +276,31 @@ NOTE_TOOLS = [
                 "description": "Also return each outline note's name and runs and each body's "
                 "blocks, as structured JSON.",
             },
+            "query": {
+                "type": "string",
+                "description": "Return only the notes leading to outline notes matching every "
+                "word, case ignored: each match is marked `matched`, with its bodies and first "
+                "children, and the note read says whether more match. Starts at `me`, a "
+                "workspace or a document; notes come with their runs, and depth and content "
+                "don't apply.",
+            },
+            "exclude": {
+                "type": "string",
+                "description": "With a query, a workspace ID whose notes to leave out.",
+            },
+            "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 50,
+                "description": "With a query, how many matches to return. Defaults to 5.",
+            },
+            "childLimit": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10,
+                "description": "With a query, how many outline children of each match to "
+                "return. Defaults to 2.",
+            },
         },
         [],
         read_only=True,

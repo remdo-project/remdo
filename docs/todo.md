@@ -49,6 +49,12 @@ implementation.
   against the [document registry](architecture.md#document-registry) and [offline inventory](architecture.md#future). The retired
   projection-backed implementation remains historical evidence. Once decided,
   align the [note model](specs/outliner/note-model.md), architecture, and links owners.
+- **Workspace note search gaps.** [Read with a query](specs/outliner/note-operations.md#read-with-a-query)
+  reads a date as its label in the form `5 Jan 2026`, where a document's own
+  [search](specs/outliner/search.md#behavior) reads the label in the reader's
+  locale, so a query on a date can match differently in each. A workspace
+  whose document changes while it is read is left out of the matches without
+  saying so.
 - **Overlapping server inventories.** When server discovery can expose one
   document through several servers, decide how its canonical server parent is
   selected and how aggregate membership reports duplicate, partial, or
@@ -192,8 +198,10 @@ Gaps:
 
 After cutover:
 
-- **Note layer.** `resolve(uri)` for `note:` and [search](specs/outliner/search.md#future) across the
-  account's workspaces. Until then an
+- **Note layer.** `resolve(uri)` for `note:`, and the app's
+  [search](specs/outliner/search.md#future) across the account's workspaces,
+  which [Read with a query](specs/outliner/note-operations.md#read-with-a-query)
+  serves. Until then an
   `@` note link in a workspace's document saves as an editor-document route
   rather than a `note:` link, and a link target without a scheme opens as
   `https://` plus the target rather than resolving against its document's file.

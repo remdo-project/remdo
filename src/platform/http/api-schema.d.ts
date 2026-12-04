@@ -201,6 +201,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         AccountNote: {
+            moreMatches?: boolean;
             ref: string;
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -295,6 +296,7 @@ export interface components {
             readonly name: string;
         };
         DocumentNote: {
+            moreMatches?: boolean;
             ref: string;
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -308,6 +310,7 @@ export interface components {
             version: string | null;
             content?: string;
             contentEncoding?: components["schemas"]["ContentEncodingEnum"];
+            outlineChildCount?: number;
         };
         DocumentRequest: {
             /** @default  */
@@ -329,6 +332,7 @@ export interface components {
             contentEncoding?: components["schemas"]["ContentEncodingEnum"];
         };
         FolderNote: {
+            moreMatches?: boolean;
             ref: string;
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -397,6 +401,8 @@ export interface components {
             checked: boolean;
             name?: string | null;
             runs?: unknown[];
+            matched?: boolean;
+            outlineChildCount?: number;
         };
         /**
          * @description * `first` - first
@@ -450,6 +456,7 @@ export interface components {
             readonly name: string;
         };
         WorkspaceNote: {
+            moreMatches?: boolean;
             ref: string;
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -727,8 +734,12 @@ export interface operations {
     notes_retrieve: {
         parameters: {
             query?: {
+                childLimit?: number;
                 content?: boolean;
                 depth?: number;
+                exclude?: string;
+                limit?: number;
+                query?: string;
                 runs?: boolean;
             };
             header?: never;

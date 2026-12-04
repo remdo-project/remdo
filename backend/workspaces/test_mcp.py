@@ -67,6 +67,24 @@ class WorkspaceMcpTests(McpClient, TransactionTestCase):
             f'Current versions: {{"{document["ref"]}": "{current}"}}',
         )
 
+    async def test_an_agent_reads_the_notes_matching_a_query(self):
+        await self.call_json(
+            "insert_note", {"kind": "workspace", "text": "Plan", "content": "- a\n- b\n"}
+        )
+
+        account = await self.call_json("read_note", {"query": "b", "limit": 1})
+
+        [listed] = account["children"]
+        [readme] = listed["children"]
+        [hit] = readme["children"]
+        self.assertTrue(hit["matched"])
+        self.assertEqual(hit["text"], "- b")
+        self.assertFalse(account["moreMatches"])
+        for limits in ({"limit": 51}, {"limit": 0}, {"childLimit": 11}):
+            with self.subTest(**limits):
+                refused = await self.call("read_note", {"query": "b", **limits})
+                self.assertIn("Input validation error", self.error_text(refused))
+
     async def test_an_agent_links_a_note_and_edits_it_by_its_id(self):
         inserted = await self.call_json(
             "insert_note", {"kind": "workspace", "text": "Plan", "content": "- a\n- b\n"}

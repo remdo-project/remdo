@@ -38,6 +38,32 @@ Set text and Set content take the new value, or exact replacements applied in
 order, each matching exactly once in the value left by the previous one,
 whitespace included. Replacements apply only to text. **Deterministic.**
 
+## Read with a query
+
+Read with a query finds outline notes under the account root, a workspace, a
+folder or a document; any other start is refused.
+
+1. It goes through workspaces in the account root's order, a workspace's
+   documents by path and a document's notes in
+   [document order](./note-model.md#definitions), and stops at the requested
+   number of matches, five unless asked and at most fifty. It can leave out one
+   workspace the caller names. A query without tokens matches nothing.
+   **Deterministic.**
+2. An outline note matches by [search](./search.md#behavior)'s query matching,
+   over each note's text and its bodies' text as the editor shows them, a date
+   reading as its label in the form `5 Jan 2026`. A body is never a match.
+   **Deterministic.**
+3. It returns the start with only the notes leading to matches, each as Read
+   gives it with its runs and blocks. A match is marked and gives its bodies,
+   its first outline children, two unless asked and at most ten, and any child
+   leading to a further match, which counts toward the limit. Every other note
+   given lists only children leading to matches. A match, and each outline
+   note or document leading to one, gives how many outline children it has.
+   The start says whether more notes match. Depth and content don't apply.
+   **Deterministic.**
+4. A workspace deleted, or whose document changes, while it is read is left
+   out. **Deterministic.**
+
 ## Kinds
 
 - **Account root:** Read, Insert.

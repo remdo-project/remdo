@@ -661,6 +661,45 @@ def _run_from_json(data):
     return Run("verbatim", data["text"])
 
 
+def editor_text(note):
+    """The text the editor shows for a note, as atomsOf in src/headless/outline-tree/apply.ts
+    puts it there: a body's blocks a blank line apart, an outline note's name before its text."""
+    if note.kind == "body":
+        return "\n\n".join(
+            block[0].text if len(block) == 1 and block[0].kind == "verbatim" else _runs_text(block)
+            for block in body_blocks(note.source)
+        )
+    runs = list(note.runs)
+    first = runs[0] if runs else None
+    if first is not None and first.kind == "verbatim":
+        return _joined_name(note.name, first.text)
+    lead = first.text if first is not None and first.kind == "text" and not first.marks else None
+    if note.name is not None:
+        if lead is not None:
+            runs[0] = Run("text", f"{note.name}:: {lead}")
+        else:
+            runs.insert(0, Run("text", f"{note.name}:: " if runs else f"{note.name}::"))
+    elif lead is not None:
+        runs[0] = Run("text", _joined_name(None, lead))
+    return _runs_text(runs)
+
+
+def _joined_name(name, text):
+    """joinName in src/headless/outline-tree/runs.ts: text that would read as named keeps a
+    backslash before its `::`."""
+    if name is not None:
+        return f"{name}:: {text}".rstrip()
+    named = _looks_named(text)
+    return f"{named.group(1)}\\{text[len(named.group(1)) :]}" if named else text
+
+
+def _runs_text(runs):
+    return "".join(
+        "\n" if run.kind == "break" else _runs_text(run.runs) if run.kind == "link" else run.text
+        for run in runs
+    )
+
+
 def write(document, source=None):
     """A document's text: its canonical spelling, which reads back as the same tree, adjacent
     bodies joined into one; or, given `source`, an edit of that text reading as the canonical one
