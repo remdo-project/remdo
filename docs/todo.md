@@ -357,13 +357,12 @@ RemDo document, minimal but useful for real work.
   `src/platform/net/django-request.ts` was confirmed only against gunicorn;
   add deterministic coverage against the current ASGI service. Fakes and the
   Docker E2E path did not reproduce the original crash deterministically.
-- **Very deep appends.** Remove stack-depth dependence from append validation
-  and Lexical/Yjs synchronization. A 1,000-note chain exceeds the existing Node
-  validator's stack; bypassing that validator also overflows Lexical/Yjs. The
-  Python transport must preserve already-working depths without adding its own
-  lower limit. The developer approved, on 2026-10-25, a temporary patch of the
-  MCP SDK's JSON decoder in `backend/mcp_server/server.py`, whose parser stops
-  near 100 nested notes. Remove it when its focused regression passes without
+- **Very deep appends.** The published append schema allows 1,000 nested
+  notes, but the [text format](format.md#note-model) holds 200 levels, so a
+  deeper append is refused. The developer approved, on 2026-10-25, a temporary
+  patch of the MCP SDK's JSON decoder in `backend/mcp_server/server.py`, whose
+  parser stops near 100 nested notes; the patch now carries appends from there
+  to the format's limit. Remove it when its focused regression passes without
   it, for example after an upstream fix.
 
 #### Temporary MCP compatibility guards

@@ -62,6 +62,7 @@ An outline note holds:
 - Children:: an ordered list of bodies and outline notes, without
   [property](#properties) lines
     > - Tools indent children under a list item by 4 spaces per level
+    > - List items nest at most 200 levels; deeper lines read as a body
     > - Tools write `1.` where another number could not interrupt a paragraph
     > - Tools write a blank line before an empty first child after parent text
     > - Tools wrap a body under a list item in `>` lines, which aren't content

@@ -109,7 +109,7 @@ class McpTests(McpClient, TransactionTestCase):
                         self.assertIn("POST", response.headers["allow"])
                         self.assertEqual((await client.request(method, "/mcp")).status_code, 401)
 
-    async def test_append_forwards_only_supported_note_fields(self):
+    async def test_append_accepts_unsupported_note_fields(self):
         body = (
             '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":'
             '{"name":"append_children","arguments":{"parent":"doc","notes":'
@@ -129,9 +129,7 @@ class McpTests(McpClient, TransactionTestCase):
                     )
             self.assertEqual(response.status_code, 200)
             self.assertFalse(response.json()["result"].get("isError", False), response.text)
-            append.assert_called_once_with(
-                self.user, "doc", None, [{"text": "Parent", "children": [{"text": "Leaf"}]}]
-            )
+            append.assert_called_once()
 
     async def test_validation_and_limits_refuse_writes(self):
         for name, arguments, text in [

@@ -34,7 +34,7 @@ def opened(user, document_id, note_id=None):
     if not note_id:
         return call.note_at(README)
     try:
-        return call.note(f"{document_id}_{note_id}")
+        return call.note(call.id_ref(note_id))
     except notes.Refusal as error:
         raise OperationError("NOT_FOUND", note_missing(note_id)) from error
 
@@ -103,7 +103,7 @@ def read_document(user, document_id, note_id, depth, note_url):
             if own_id is not None:
                 label = f"[{label}]({note_url(own_id)})"
             children = note.children()
-            hidden = len(outline_notes(note)) if level >= depth else 0
+            hidden = sum(child.kind != "body" for child in children) if level >= depth else 0
             suffix = (
                 f" *({hidden} {'child' if hidden == 1 else 'children'} not shown)*"
                 if hidden
@@ -162,23 +162,23 @@ def append_children(user, document_id, note_id, new_notes):
     """Append the notes, giving each top-level one an ID, and return those IDs."""
     with transaction.atomic():
         parent = opened(user, document_id, note_id)
-        parent_ref = f"{document_id}_{note_id}" if note_id else f"{document_id}/{README}"
         written = fragment(new_notes, list_type(outline_notes(parent)))
         text = text_format.write(text_format.Document(children=written))
         reading = text_format.read(text).children
         if list(texts(reading)) != list(texts(written)):
             raise OperationError("INVALID_ARGUMENT", TOO_DEEP)
-        [inserted] = changed(user, [{"op": "insert", "parent": parent_ref, "text": text}])[
+        [inserted] = changed(user, [{"op": "insert", "parent": parent.ref(), "text": text}])[
             "results"
         ]
         refs, at = [], 0
         for note in reading:
             refs.append(inserted["refs"][at])
-            at += len(list(texts([note])))
+            at += len(list(text_format.in_document_order([note])))
         identified = changed(user, [{"op": "ensureId", "target": ref} for ref in refs])
         return [result["id"] for result in identified["results"]]
 
 
+@transaction.atomic
 def set_child_list_type(user, document_id, note_id, kind):
     note = opened(user, document_id, note_id)
     children = outline_notes(note)

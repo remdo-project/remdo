@@ -89,8 +89,8 @@ identifies the failed service, stops the remaining processes, and ends the
 instance unsuccessfully so its environment can restart the complete instance. The
 gateway opens after the Python HTTP service, including its MCP endpoint, and
 collaboration server become ready.
-Under a container memory limit of at least 448 MB, the Node heap and headless document
-capacity are bounded after reserving memory for Python and the gateway; a
+Under a container memory limit of at least 448 MB, the collaboration Node heap is
+bounded after reserving memory for Python and the gateway; a
 smaller limit fails startup. When selected,
 PostgreSQL runs as a separate service with its own lifecycle.
 

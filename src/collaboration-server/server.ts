@@ -12,7 +12,6 @@ import { applyTree, saveTree } from '../headless/outline-tree/yjs';
 import type { Document as OutlineDocument } from '../headless/outline-tree/tree';
 import { DJANGO_REQUEST_TIMEOUT_MS, requestDjango } from '#platform/net/django-request';
 import { decodePersistenceMessage, encodePersistenceMessage } from '#platform/net/persistence-barrier';
-import { COLLABORATION_AUTHORIZATION_REJECTED } from '#platform/net/authorization-error';
 import { LOAD_REFUSED } from '#platform/net/collaboration-errors';
 import {
   DOCUMENT_LIST_CHANGED,
@@ -45,11 +44,6 @@ interface ServerOptions {
 class CollaborationUnavailable extends Error {
   readonly reason = 'collaboration.service-unavailable';
   constructor(message = 'collaboration.service-unavailable') { super(message); }
-}
-
-class AuthorizationRejected extends Error {
-  readonly reason = COLLABORATION_AUTHORIZATION_REJECTED;
-  constructor() { super(COLLABORATION_AUTHORIZATION_REJECTED); }
 }
 
 class DocumentDeleted extends Error {
@@ -422,7 +416,6 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
       } catch {
         throw new CollaborationUnavailable();
       }
-      if (response.status === 401) throw new AuthorizationRejected();
       if ([403, 404].includes(response.status)) throw new Error('collaboration.access-denied');
       if (!response.ok) throw new CollaborationUnavailable();
       if (workspaceOf(documentName) === null) return { operator };

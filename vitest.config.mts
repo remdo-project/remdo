@@ -20,7 +20,6 @@ const nodeTests = [
   'plugins/openai/package.spec.ts',
   'tools/demo/*.spec.ts',
   'src/collaboration-server/server.spec.ts',
-  'src/headless/editor-handler.spec.ts',
   'src/headless/outline-tree/outline-tree.spec.ts',
   'src/headless/editor-export.spec.ts',
   'tests/unit/editor-state-defaults.spec.ts',

@@ -215,15 +215,13 @@ def create_app():
                 )
                 return result(f"Document: {document_url(doc_id)}\n\n{outline}")
             if name == "append_children":
-                outline = []
                 pending = [
-                    (note, f"notes.{index}", outline)
-                    for index, note in enumerate(arguments["notes"])
+                    (note, f"notes.{index}") for index, note in enumerate(arguments["notes"])
                 ]
                 pending.reverse()
                 count = 0
                 while pending:
-                    note, location, siblings = pending.pop()
+                    note, location = pending.pop()
                     validation = next(note_validator.iter_errors(note), None)
                     if validation:
                         path = ".".join(
@@ -233,19 +231,10 @@ def create_app():
                             "INVALID_ARGUMENT",
                             f"Input validation error: {path}: {validation.message}",
                         )
-                    # Like the SDK's note parser, forward only supported fields.
-                    clean = {
-                        key: note[key]
-                        for key in ("text", "checked", "childListType")
-                        if key in note
-                    }
-                    siblings.append(clean)
-                    if "children" in note:
-                        clean["children"] = []
-                        pending.extend(
-                            (child, f"{location}.children.{index}", clean["children"])
-                            for index, child in reversed(list(enumerate(note["children"])))
-                        )
+                    pending.extend(
+                        (child, f"{location}.children.{index}")
+                        for index, child in reversed(list(enumerate(note.get("children", []))))
+                    )
                     count += 1
                     if count > 1000:
                         raise OperationError(
@@ -260,7 +249,7 @@ def create_app():
                     user,
                     doc_id,
                     note_id,
-                    outline,
+                    arguments["notes"],
                     writes=True,
                     unconfirmed=DOCUMENT_UNCONFIRMED,
                 )

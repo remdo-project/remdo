@@ -46,7 +46,7 @@ user's workspaces.
 - Appending gives each note it returns an ID. New notes take the list type of
   the parent's children unless given one, and their text loses surrounding
   whitespace and line breaks; an outline nested deeper than the
-  [text format](../../format.md) holds fails without changing the document.
+  [text format](../../format.md#note-model) holds fails without changing the document.
 - Setting a list type changes the marker of each list-item child, leaving
   heading children as they are.
 - Each tool declares a title, that it requires the user's authorization, and

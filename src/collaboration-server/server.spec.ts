@@ -19,7 +19,6 @@ import { createDeferred } from '../../tests/unit/_support/deferred';
 const secret = config.env.COLLAB_INTERNAL_SECRET;
 let authorizeStatus: number;
 let sessionStatus: number | 'reset';
-let authorizeHeaders: Array<Record<string, string | string[] | undefined>>;
 let loadStatus: number | 'dropped';
 let holdLoad: Promise<void> | undefined;
 let releaseLoad: (() => void) | undefined;
@@ -77,7 +76,6 @@ const backend = createServer((request, response) => {
     }
     if (request.url?.endsWith('/authorize')) {
       authorizations++;
-      authorizeHeaders.push(request.headers);
       response.writeHead(authorizeStatus).end('{}');
     } else if (request.method === 'GET') {
       loaded++;
@@ -123,7 +121,6 @@ async function answerWorkspace(request: IncomingMessage, response: ServerRespons
 beforeEach(async () => {
   authorizeStatus = 200;
   sessionStatus = 200;
-  authorizeHeaders = [];
   loadStatus = 200;
   holdLoad = undefined;
   releaseLoad = undefined;
