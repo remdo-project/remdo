@@ -12,12 +12,12 @@ vi.mock('lexical', async (importOriginal) => ({
   },
 }));
 
-function renderReference({ commandKFinds = false } = {}) {
+function renderReference() {
   const onClose = vi.fn();
   render(
     <TestMantineProvider>
       <input aria-label="Editor" />
-      <KeyboardReference commandKFinds={commandKFinds} onClose={onClose} />
+      <KeyboardReference onClose={onClose} />
     </TestMantineProvider>,
   );
   return { onClose };
@@ -102,17 +102,8 @@ describe('keyboard reference', () => {
     expect(within(action.closest('div')!).getByText('Command')).toBeInTheDocument();
   });
 
-  it('lists the document search shortcut after find in document', () => {
+  it('shows Cmd/Ctrl+K on find in document, which focuses the document\'s search box', () => {
     renderReference();
-    const dialog = openReference();
-
-    expect(keysOf(dialog, 'Search documents')).toEqual(['⌘', 'K']);
-    const actions = within(dialog).getAllByRole('term').map((term) => term.textContent);
-    expect(actions.indexOf('Search documents')).toBe(actions.indexOf('Find in document') + 1);
-  });
-
-  it('shows Cmd/Ctrl+K on find in document where it focuses the document\'s search box', () => {
-    renderReference({ commandKFinds: true });
     const dialog = openReference();
 
     expect(keysOf(dialog, 'Find in document')).toEqual(['⌘', 'F/K']);

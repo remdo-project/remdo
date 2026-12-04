@@ -2,7 +2,10 @@ import type { Page } from '@playwright/test';
 import type { components } from '#platform/http/api-schema';
 import { expect } from '@playwright/test';
 
-async function fetchWriteHeaders(page: Page) {
+/** A page or browser context, whose requests carry its session. */
+type Requester = Pick<Page, 'request'>;
+
+async function fetchWriteHeaders(page: Requester) {
   // A pooled connection the gateway closed during an idle gap resets on reuse;
   // the GET is idempotent, so retrying that reset is safe.
   const config = await page.request.get('/api/config', { failOnStatusCode: true, maxRetries: 3 });
@@ -10,24 +13,33 @@ async function fetchWriteHeaders(page: Page) {
   return { 'X-CSRFToken': csrfToken, Origin: new URL(config.url()).origin };
 }
 
-export async function createUserWorkspace(page: Page, name: string, content = ''): Promise<string> {
+export async function callNotes(
+  page: Requester,
+  operations: Array<components['schemas']['OperationRequest']>,
+  expected: Record<string, string | null> = {},
+): Promise<components['schemas']['CallResult']> {
   const response = await page.request.post('/api/notes', {
     headers: await fetchWriteHeaders(page),
-    data: { operations: [{ op: 'insert', parent: 'me', kind: 'workspace', text: name, content }], expected: {}, dryRun: false },
+    data: { operations, expected, dryRun: false },
   });
   await expect(response).toBeOK();
-  return String((await response.json() as components['schemas']['CallResult']).results[0]!.ref);
+  return await response.json() as components['schemas']['CallResult'];
 }
 
-export async function deleteUserWorkspace(page: Page, workspaceId: string): Promise<void> {
-  const response = await page.request.post('/api/notes', {
-    headers: await fetchWriteHeaders(page),
-    data: { operations: [{ op: 'delete', target: workspaceId, withChildren: true }], expected: {}, dryRun: false },
-  });
-  await expect(response).toBeOK();
+export async function accountWorkspaces(page: Requester): Promise<Array<{ ref: string; text: string }>> {
+  return ((await (await page.request.get('/api/notes/me')).json()) as { children: Array<{ ref: string; text: string }> }).children;
 }
 
-export async function shareUserWorkspace(page: Page, workspaceId: string, email: string): Promise<void> {
+export async function createUserWorkspace(page: Requester, name: string, content = ''): Promise<string> {
+  const { results } = await callNotes(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: name, content }]);
+  return String(results[0]!.ref);
+}
+
+export async function deleteUserWorkspace(page: Requester, workspaceId: string): Promise<void> {
+  await callNotes(page, [{ op: 'delete', target: workspaceId, withChildren: true }]);
+}
+
+export async function shareUserWorkspace(page: Requester, workspaceId: string, email: string): Promise<void> {
   const response = await page.request.post(`/api/workspaces/${workspaceId}/access`, {
     headers: await fetchWriteHeaders(page),
     data: { email },

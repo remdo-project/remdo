@@ -246,18 +246,7 @@ Code items assume no contract change:
 1. **Provider adapter.** The neutral provider-event vocabulary abstracts over
    a single provider. Narrow it only where the resulting bridge is clearer;
    preserve acknowledgement tracking and independent cache/network lifetimes.
-2. **Single-source document residue.** Production supplies exactly one hard-coded
-   document source, leaving statically false branches in the toolbar's label
-   qualification, the source-local action split, and the workspace source
-   lookup.
-3. **Duplicated server contract types.** The hand-written user-document
-   interface mirrors a serializer that the generated API schema already
-   describes, following the precedent already used for the current-user
-   payload. Aligning optionality removes a hand-maintained drift risk.
-4. **Test-only flexibility in product code.** The collection-source input
-   normalization exists so tests can pass plain arrays; production always passes
-   a live source.
-5. **Repeated internal-service constants and helpers.** The container port pair
+2. **Repeated internal-service constants and helpers.** The container port pair
    is hard-coded in three places after its configuration helper lost its
    Y-Sweet job; three credential-injecting WebSocket subclasses differ only by
    header; and an origin-printing script spawns a runtime to echo a value its

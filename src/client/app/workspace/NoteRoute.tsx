@@ -1,5 +1,5 @@
 import { Container } from '@mantine/core';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useLoaderData, useLocation, useNavigate } from 'react-router-dom';
 import type { ParsedDocumentRef } from '#document-routes';
 import { useNoteRouteNavigation, useOpenNoteRef, useZoomRequestId } from './note-route-navigation';
@@ -19,17 +19,12 @@ export default function NoteRoute() {
   const navigate = useNavigate();
   const openNoteRef = useOpenNoteRef();
   const location = useLocation();
-  // Decided once per URL, so a list that changes later doesn't swap the editor out.
-  const [choice, setChoice] = useState<{ docId: string; workspace: boolean } | null>(null);
-  if (workspaces.listed && choice?.docId !== docId) setChoice({ docId, workspace: workspace !== undefined });
-  const isWorkspace = choice?.docId === docId ? choice.workspace : null;
-  // Once the URL is decided, the workspace's view takes it.
-  useDocumentSearchShortcut(isWorkspace === null ? navigateHomeToSearch : null);
+  useDocumentSearchShortcut(workspace ? null : navigateHomeToSearch);
   // Delete refreshes the list before the view closes, which isn't the workspace leaving. The key
   // is kept first because the list's observers hear of the refresh only on a later task, and
   // stops matching once another navigation supersedes the close.
   const deletedAtKeyRef = useRef<string | null>(null);
-  const gone = isWorkspace === false || (isWorkspace === true && !workspace && workspaces.listed);
+  const gone = workspaces.listed && !workspace;
 
   useEffect(() => {
     if (gone && deletedAtKeyRef.current !== location.key) {

@@ -17,7 +17,7 @@ export function DocumentMenu({
   note: WorkspaceEntry;
   onDelete: (note: WorkspaceEntry, trigger: HTMLButtonElement | null) => void;
   onRename: (note: WorkspaceEntry, trigger: HTMLButtonElement | null) => void;
-  onShare?: (note: WorkspaceEntry, trigger: HTMLButtonElement | null) => void;
+  onShare: (note: WorkspaceEntry, trigger: HTMLButtonElement | null) => void;
   view?: OpenDocument['view'];
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -59,7 +59,7 @@ export function DocumentMenu({
                   </MenuItem>
                 )}
                 {canShare && (
-                  <MenuItem onAction={() => onShare?.(note, triggerRef.current)}>
+                  <MenuItem onAction={() => onShare(note, triggerRef.current)}>
                     Share…
                   </MenuItem>
                 )}

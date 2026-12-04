@@ -19,7 +19,6 @@ export type WorkspaceMember = components['schemas']['WorkspaceMember'];
 export type WorkspaceContact = components['schemas']['DocumentContact'];
 export type WorkspaceSharingStatus = 'private' | 'shared-by-you' | 'shared-with-you';
 
-/** A workspace as Home lists it: rows, menus and dialogs treat it like a document. */
 export interface WorkspaceEntry {
   getId: () => string;
   getText: () => string;

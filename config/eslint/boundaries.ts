@@ -227,16 +227,7 @@ export const srcBoundaries = {
     { from: { element: { type: 'document-routes' } },
       allow: { to: { element: { type: ['document-routes', 'domain'] } } } },
 
-    // Headless collab is a composition owner: it binds collaboration and the
-    // editor initial config in one process.
     { from: { element: { type: 'headless' } },
-      allow: { to: { element: { type: [
-        'headless',
-        'collaboration',
-        'client-editor',
-        'domain',
-        'note-sdk',
-        'platform',
-      ] } } } },
+      allow: { to: { element: { type: ['headless', 'client-editor', 'domain'] } } } },
   ],
 } as const;

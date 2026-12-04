@@ -217,6 +217,7 @@ export function resetDocumentRouteHarness() {
   availabilityCallbacks = {};
   zoomPaths = {};
   document.title = 'RemDo';
+  serveRouteWorkspaces();
 }
 
 const ROUTE_WORKSPACES = ['routeDoc', 'testDoc', 'other'];
@@ -227,7 +228,6 @@ export function serveRouteWorkspaces(workspaces = ROUTE_WORKSPACES.map((id) => (
 }
 
 export function renderDocumentRouteWithResult(initialEntry: string = createDocumentPath('routeDoc')) {
-  if (!vi.isMockFunction(globalThis.fetch)) serveRouteWorkspaces();
   const routeElement = <NoteRoute />;
   const hydrateFallbackElement = <div aria-hidden="true" />;
   const router = createMemoryRouter(

@@ -11,7 +11,7 @@ export function DocumentRenameDialog({
   note: Pick<WorkspaceEntry, 'getText' | 'rename'>;
   onClose: () => void;
 }) {
-  const [openingName] = useState(() => note.getText());
+  const openingName = note.getText();
   const [draft, setDraft] = useState(openingName);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);

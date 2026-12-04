@@ -58,7 +58,6 @@ class Session {
 }
 
 export interface DemoReset {
-  workspaceId?: string;
   deleted: number;
   sharedRemaining: number;
 }
@@ -76,11 +75,8 @@ export async function resetDemoAccount(
 
   const workspaces = await (await session.request('GET', '/api/workspaces')).json() as WorkspaceSharing[];
   const owned = workspaces.filter((workspace) => workspace.sharedBy === null);
-  if (owned.length > 0) {
-    await session.call(owned.map((workspace) => ({ op: 'delete', target: workspace.id, withChildren: true })));
-  }
-  const workspaceId = emptyWorkspace === false
-    ? undefined
-    : String((await session.call([{ op: 'insert', parent: 'me', kind: 'workspace', text: emptyWorkspace }])).results[0]!.ref);
-  return { workspaceId, deleted: owned.length, sharedRemaining: workspaces.length - owned.length };
+  const operations: OperationRequest[] = owned.map((workspace) => ({ op: 'delete', target: workspace.id, withChildren: true }));
+  if (emptyWorkspace !== false) operations.push({ op: 'insert', parent: 'me', kind: 'workspace', text: emptyWorkspace });
+  if (operations.length > 0) await session.call(operations);
+  return { deleted: owned.length, sharedRemaining: workspaces.length - owned.length };
 }

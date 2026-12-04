@@ -2,7 +2,7 @@ import { expect, isolatedTest as test } from '#editor/fixtures';
 import { editorLocator, homeSearch, homeView, homeZoomBreadcrumb, openDocumentFromHome } from '#editor/locators';
 import { ensureReady, load, waitForSynced } from './_support/bridge';
 import { createEditorDocumentPath } from './_support/routes';
-import { createUserWorkspace } from '../_support/documents';
+import { callNotes, createUserWorkspace } from '../_support/documents';
 
 const tintedRowCount = (rows: ReturnType<typeof homeView>) => rows.evaluateAll(
   (items) => items.filter((item) => getComputedStyle(item).backgroundColor !== 'rgba(0, 0, 0, 0)').length,
@@ -64,7 +64,7 @@ test.describe('Home', () => {
   test('keeps one active row through search keys, hover and scrolling', async ({ page, editor }) => {
     await page.setViewportSize({ width: 1000, height: 500 });
     await editor.load('basic');
-    for (let index = 1; index <= 8; index += 1) await createUserWorkspace(page, `Document ${index}`);
+    await callNotes(page, Array.from({ length: 8 }, (_, index) => ({ op: 'insert' as const, parent: 'me', kind: 'workspace', text: `Document ${index + 1}` })));
     await homeZoomBreadcrumb(page).click();
     const home = homeView(page);
     const rows = home.getByRole('listitem');

@@ -2,7 +2,7 @@ import { expect, test, withPageGuards } from '#e2e/fixtures';
 import { createDocumentPath } from '#document-routes';
 import { createTestAuthAccount } from '#tests-common/auth-account';
 import { createAuthenticatedContext } from '../_support/auth-context';
-import { createUserWorkspace, deleteUserWorkspace, shareUserWorkspace } from '../_support/documents';
+import { accountWorkspaces, createUserWorkspace, deleteUserWorkspace, shareUserWorkspace } from '../_support/documents';
 import { ensureReady } from '../editor/_support/bridge';
 
 test('owner deletes a workspace from its Home row after confirming', async ({ page }) => {
@@ -30,8 +30,7 @@ test('owner deletes a workspace from its Home row after confirming', async ({ pa
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.locator(`[data-home-document-ref="${docId}"]`)).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Home', level: 1 })).toBeFocused();
-  const listing = await page.request.get('/api/notes/me');
-  expect((await listing.json() as { children: Array<{ ref: string }> }).children.map(({ ref }) => ref)).not.toContain(docId);
+  expect((await accountWorkspaces(page)).map(({ ref }) => ref)).not.toContain(docId);
 });
 
 test('owner deletes the open workspace from its header and leaves for Home', async ({ page }) => {

@@ -86,8 +86,8 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
   let revision = 0;
   let stopping = false;
   let server: Server;
-  const holdsSecret = (value: string | undefined) => {
-    const received = Buffer.from(value ?? '');
+  const holdsSecret = (request: IncomingMessage) => {
+    const received = Buffer.from((request.headers[INTERNAL_SECRET_HEADER.toLowerCase()] as string | undefined) ?? '');
     const expected = Buffer.from(secret);
     return received.length === expected.length && timingSafeEqual(received, expected);
   };
@@ -140,7 +140,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
   }
 
   async function relayDocumentListNotice(request: IncomingMessage, response: ServerResponse) {
-    if (!holdsSecret(request.headers[INTERNAL_SECRET_HEADER.toLowerCase()] as string | undefined)) {
+    if (!holdsSecret(request)) {
       response.writeHead(403).end();
       return;
     }
@@ -250,7 +250,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
    * row doesn't hold it, so every load or take after one change gives the same state.
    */
   async function loadWorkspaceState(name: string, known?: Uint8Array) {
-    const loaded = JSON.parse((await loadContent(endpoint(name, 'content'))).toString()) as WorkspaceContent;
+    const loaded = JSON.parse((await loadContent(name)).toString()) as WorkspaceContent;
     const doc = new Y.Doc();
     if (loaded.state) Y.applyUpdate(doc, Buffer.from(loaded.state, 'base64'));
     let { version, tree } = loaded;
@@ -273,7 +273,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
   }
 
   async function takeNotice(request: IncomingMessage, response: ServerResponse, workspace: string) {
-    if (!holdsSecret(request.headers[INTERNAL_SECRET_HEADER.toLowerCase()] as string | undefined)) {
+    if (!holdsSecret(request)) {
       response.writeHead(403).end();
       return;
     }
@@ -299,10 +299,10 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
     if (document) await server.hocuspocus.unloadDocument(document);
   }
 
-  async function loadContent(url: URL) {
+  async function loadContent(name: string) {
     let response: Awaited<ReturnType<typeof requestDjango>>;
     try {
-      response = await requestDjango(url, { headers: internalHeaders, signal: AbortSignal.timeout(DJANGO_REQUEST_TIMEOUT_MS) });
+      response = await requestDjango(endpoint(name, 'content'), { headers: internalHeaders, signal: AbortSignal.timeout(DJANGO_REQUEST_TIMEOUT_MS) });
     } catch {
       throw new CollaborationUnavailable('collaboration.load-failed');
     }

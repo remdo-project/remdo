@@ -8,7 +8,7 @@ export default function UserDataRuntimeBoundary({ children, userId }: { children
   const runtime = getUserDataRuntime(userId);
   useEffect(() => runtime.watchDocumentList(), [runtime]);
   // Offline reopen identifies the account from the bootstrap this query stores.
-  useQuery({ ...runtime.bootstrapQuery, notifyOnChangeProps: [] }, runtime.client);
+  useQuery({ ...runtime.bootstrapQuery, notifyOnChangeProps: [], staleTime: Infinity }, runtime.client);
   return (
     <QueryClientProvider client={runtime.client}>
       <UserDataContext value={runtime}>

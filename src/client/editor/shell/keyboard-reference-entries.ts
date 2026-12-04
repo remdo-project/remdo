@@ -25,7 +25,7 @@ export function chordModifierKeys(chord: KeyChord, platform: ReferencePlatform):
   return MODIFIER_ORDER.filter((modifier) => chord[modifier]).map((modifier) => MODIFIER_LABELS[platform][modifier]);
 }
 
-export function referenceGroups(platform: ReferencePlatform, commandKFinds = false): readonly ReferenceGroup[] {
+export function referenceGroups(platform: ReferencePlatform): readonly ReferenceGroup[] {
   const mac = platform === 'mac';
   const { toggleChecked, moveDown } = noteChordsForPlatform(mac);
   const command = mac ? '⌘' : 'Ctrl';
@@ -40,12 +40,7 @@ export function referenceGroups(platform: ReferencePlatform, commandKFinds = fal
         { action: 'Outdent', keys: ['Shift', 'Tab'] },
         { action: 'Move up / down', keys: [...chordModifierKeys(moveDown, platform), '↑/↓'] },
         { action: 'Toggle checked', keys: [...chordModifierKeys(toggleChecked, platform), toggleChecked.key] },
-        ...commandKFinds
-          ? [{ action: 'Find in document', keys: [command, 'F/K'] }]
-          : [
-            { action: 'Find in document', keys: [command, 'F'] },
-            { action: 'Search documents', keys: [command, 'K'] },
-          ],
+        { action: 'Find in document', keys: [command, 'F/K'] },
         { action: 'Add / open body', keys: ['Shift', 'Enter'] },
         { action: 'Link a note', keys: ['@'] },
         { action: 'Insert a date', keys: ['!'] },

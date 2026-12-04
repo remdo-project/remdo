@@ -9,13 +9,13 @@ import { workspaceRoom } from '#platform/net/workspace-room';
 
 /**
  * Renders the RemDo editor for tests and resolves its remdoTest bridge. With collaboration, it opens
- * the workspace room of `docId` unless given a room, such as an editor document's own ID.
+ * the workspace room of `docId`.
  * Registers for the next bridge before rendering so concurrent editors (collab
  * peers) each resolve to their own bridge, then waits for collaboration ready.
  */
 export async function renderRemdoEditor(
   docId: string,
-  { viewProps = {}, room = config.env.COLLAB_ENABLED ? workspaceRoom(docId) : undefined }: { viewProps?: EditorViewBindings; room?: string } = {},
+  { viewProps = {} }: { viewProps?: EditorViewBindings } = {},
 ): Promise<{
   api: RemdoTestApi;
   unmount: () => void;
@@ -26,7 +26,7 @@ export async function renderRemdoEditor(
 
   const { unmount } = render(
     <TestMantineProvider>
-      <TestEditorView docId={docId} room={room} viewProps={viewProps} />
+      <TestEditorView docId={docId} room={config.env.COLLAB_ENABLED ? workspaceRoom(docId) : undefined} viewProps={viewProps} />
     </TestMantineProvider>
   );
 

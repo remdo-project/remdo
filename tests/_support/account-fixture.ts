@@ -20,19 +20,14 @@ export async function createAccountFixture() {
   const client = await request.newContext({ baseURL: resolveApiServerOrigin() });
   try {
     const headers = { 'X-CSRFToken': await authenticateDjangoTestUser(client, resolveApiServerOrigin(), owner) };
-    const create = async ({ title, fixture }: { title: string; fixture: string }) => {
-      const response = await client.post('/api/notes', {
-        headers,
-        data: {
-          operations: [{ op: 'insert', parent: 'me', kind: 'workspace', text: title, content: await readFixtureMarkdown(fixture) }],
-          expected: {},
-          dryRun: false,
-        },
-        failOnStatusCode: true,
-      });
-      return String((await response.json() as components['schemas']['CallResult']).results[0]!.ref);
-    };
-    const [privateId, sharedId] = await Promise.all([create(privateOutline), create(sharedOutline)]);
+    const insert = async ({ title, fixture }: { title: string; fixture: string }) =>
+      ({ op: 'insert', parent: 'me', kind: 'workspace', text: title, content: await readFixtureMarkdown(fixture) });
+    const response = await client.post('/api/notes', {
+      headers,
+      data: { operations: await Promise.all([insert(privateOutline), insert(sharedOutline)]), expected: {}, dryRun: false },
+      failOnStatusCode: true,
+    });
+    const [privateId, sharedId] = (await response.json() as components['schemas']['CallResult']).results.map(({ ref }) => String(ref));
     await client.post(`/api/workspaces/${sharedId}/access`, {
       headers, data: { email: recipient.email }, failOnStatusCode: true,
     });

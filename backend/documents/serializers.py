@@ -1,23 +1,5 @@
-from allauth.core import ratelimit
 from django.contrib.auth import get_user_model
-from rest_framework import exceptions, serializers
-
-
-class ShareDocumentSerializer(serializers.Serializer):
-    email = serializers.EmailField()
-    owned_message = "You already own this document."
-
-    def validate_email(self, value):
-        # Each lookup reveals whether an address has an account on this server.
-        if not ratelimit.consume(self.context["request"], action="share_lookup"):
-            raise exceptions.Throttled()
-        try:
-            user = get_user_model().objects.get(email=value.lower())
-        except get_user_model().DoesNotExist:
-            raise serializers.ValidationError("No account with this email exists on this server.")
-        if user.pk == self.context["request"].user.pk:
-            raise serializers.ValidationError(self.owned_message)
-        return user
+from rest_framework import serializers
 
 
 class ShareDocumentErrorSerializer(serializers.Serializer):

@@ -34,9 +34,11 @@ for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 });
     const alice = createTestAuthAccount();
     const bob = createTestAuthAccount();
-    await provisionDjangoUser(bob);
-    const aliceContext = await createAuthenticatedContext(browser, contextOptions, alice);
-    const id = await createUserWorkspace(await aliceContext.newPage(), 'Alice private document');
+    const [, aliceContext] = await Promise.all([
+      provisionDjangoUser(bob),
+      createAuthenticatedContext(browser, contextOptions, alice),
+    ]);
+    const id = await createUserWorkspace(aliceContext, 'Alice private document');
     await aliceContext.close();
     await page.goto(`/n/${id}`);
     await page.waitForURL(/\/accounts\/login\//u);
