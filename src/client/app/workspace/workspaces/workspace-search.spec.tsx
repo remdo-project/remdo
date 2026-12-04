@@ -57,7 +57,7 @@ it('lists the other workspaces whose name matches after the document\'s notes, p
   await query(search, 'trip');
 
   await waitFor(() => expect(getResultLabels()).toEqual(['Trip budget', 'Trip planning', 'Road trip']));
-  expect(within(screen.getByRole('group', { name: 'In Trip' })).getAllByRole('option').map((option) => option.dataset['searchResultLabel']))
+  expect(within(screen.getByRole('group', { name: 'In Trip' })).getAllByRole('option').map((option) => option.dataset.searchResultLabel))
     .toEqual(['Trip budget']);
   expect(within(screen.getByRole('group', { name: 'Workspaces' })).getAllByRole('option').map((option) => option.getAttribute('aria-label')))
     .toEqual(['Trip planning, Workspace · Shared with you', 'Road trip, Workspace']);
