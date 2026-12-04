@@ -83,7 +83,7 @@ Labels other than Home use the corresponding note's display text, truncated to
 
 ## Routing
 
-[Note IDs](./note-ids.md#global-addresses) owns canonical URL forms. A zoom
+[Note IDs](./note-ids.md#global-addresses) owns canonical URL forms, and those of [workspaces](./note-ids.md#ids-in-workspaces). A zoom
 target is the `noteId` half of a `noteAddress`. Loading a non-root zoom URL activates
 zoom when the note exists and otherwise opens the document at its canonical root
 URL. On initial load, a target absent from

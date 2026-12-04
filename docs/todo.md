@@ -171,6 +171,9 @@ Gaps:
   own marker.
 - **Workspace document view.** A workspace's document has no search box or
   keyboard reference yet.
+- **Workspaces offline.** The account's workspace list isn't cached, so a
+  workspace's URL doesn't open offline, although its room keeps a local copy;
+  the URL opens as an editor document instead.
 - **Slow saves of large documents.** A live save of a 10,000-note document
   takes about 2 seconds of Python CPU in the hub's write path, mostly the text
   edit and two reads, and Django's synchronous views run one at a time, so it
@@ -190,8 +193,8 @@ Gaps:
 
 After cutover:
 
-- **Note layer.** `resolve(uri)` for `note:`, [`/n/` URLs](specs/outliner/note-ids.md#ids-in-workspaces) for workspaces
-  and notes, and [search](specs/outliner/search.md#future) across the account's workspaces. Until then an
+- **Note layer.** `resolve(uri)` for `note:` and [search](specs/outliner/search.md#future) across the
+  account's workspaces. Until then an
   `@` note link in a workspace's document saves as an editor-document route
   rather than a `note:` link, and a link target without a scheme opens as
   `https://` plus the target rather than resolving against its document's file.

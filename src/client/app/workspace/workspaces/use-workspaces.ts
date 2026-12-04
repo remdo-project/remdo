@@ -184,8 +184,12 @@ export function useWorkspaces() {
   return {
     workspaces,
     enabled,
+    // Whether the account's list is known, empty without access, even while sharing still loads.
+    listed: access !== undefined && (!enabled || query.data !== undefined),
     // Access is unknown until the bootstrap reports it, so an empty list isn't final before then.
     loading: access ? enabled && (query.isPending || sharing.isPending) : bootstrap.isPending,
+    // Whether the account's list itself failed, apart from its sharing.
+    listError: query.error ?? (access ? null : bootstrap.error),
     error: query.error ?? sharing.error ?? (access ? null : bootstrap.error),
     retry: () => {
       if (!access) void bootstrap.refetch();

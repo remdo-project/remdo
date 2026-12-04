@@ -18,7 +18,7 @@ import {
 import HomeRoute from './HomeRoute';
 import SignOutRoute from '#client/app/session/SignOutRoute';
 import OnlineGate from '#client/app/session/OnlineGate';
-import DocumentRoute from '#client/app/workspace/DocumentRoute';
+import NoteRoute from '#client/app/workspace/NoteRoute';
 import { getCachedCurrentUserBootstrap } from '#client/app/user-data/current-user-bootstrap';
 import {
   createDocumentPath,
@@ -141,7 +141,7 @@ const appRoutes = [
     loader: documentLoader,
     element: (
       <AuthenticatedRoute>
-        <DocumentRoute />
+        <NoteRoute />
       </AuthenticatedRoute>
     ),
     hydrateFallbackElement,
