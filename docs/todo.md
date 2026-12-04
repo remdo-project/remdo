@@ -198,6 +198,12 @@ After cutover:
   rather than a `note:` link, and a link target without a scheme opens as
   `https://` plus the target rather than resolving against its document's file.
 - Show same-word and delete-versus-edit conflicts to the user.
+- **Note shapes by kind.** Read returns one Note schema whose kind-specific
+  fields, such as an outline note's `marker` or a document's `content`, are all
+  optional, so generated clients can't tell which fields a kind carries.
+  Declare each kind's fields in one backend list and publish `kind` as the
+  schema's discriminator, keeping the JSON unchanged, once a further kind adds
+  fields of its own.
 - **Early editor operations.** Revisit the editor's structural operations against
   [note operations](specs/outliner/note-operations.md) and adjust those that
   diverge.

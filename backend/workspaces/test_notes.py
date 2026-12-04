@@ -473,6 +473,14 @@ class MultiFileNoteOperationTests(TestCase):
 
         self.assertTrue(str(refusal.exception).startswith("parent: "), refusal.exception)
 
+    def test_a_reference_to_an_id_two_documents_share_says_so(self):
+        self.write({"a.md": "- a\n    - id:: twin\n", "b.md": "- b\n    - id:: twin\n"})
+
+        with self.assertRaises(notes.Refusal) as refusal:
+            notes.read(self.owner, f"{self.workspace.pk}_twin")
+
+        self.assertEqual(str(refusal.exception), "ref: more than one note has ID 'twin'.")
+
     def test_read_lists_children_by_name_with_versions(self):
         self.write({"b.md": "- b\n", "a/x.png": "x", "c.txt": "", "empty.md": ""})
 
@@ -593,14 +601,18 @@ class SingleFileWorkspaceTests(TestCase):
         self.assertEqual(workspace["children"][0]["children"][0]["name"], "status")
 
     def test_a_note_without_a_checkbox_is_checked_when_all_its_text_is_struck(self):
-        content = "- ~~done~~ [5 Jan 2026](date:2026-01-05)\n- ~~half~~ done\n- [ ] ~~open~~\n"
+        content = (
+            "- ~~done~~ [5 Jan 2026](date:2026-01-05)\n- ~~half~~ done\n- [ ] ~~open~~\n"
+            # JavaScript's trim, which the editor uses, drops U+FEFF but keeps U+001C.
+            "- ~~a~~\ufeff~~b~~\n- ~~a~~\x1c~~b~~\n"
+        )
         store.commit(self.workspace, self.owner, "", {"README.md": (None, content.encode())})
 
         children = notes.read(self.owner, self.readme, depth=1)["children"]
 
         self.assertEqual(
             [(child["checked"], child["marker"]["checkbox"]) for child in children],
-            [(True, False), (False, False), (False, True)],
+            [(True, False), (False, False), (False, True), (True, False), (False, False)],
         )
 
     def test_a_new_id_never_takes_a_value_a_note_holds_as_its_cache_id(self):

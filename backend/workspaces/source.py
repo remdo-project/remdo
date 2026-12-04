@@ -1114,7 +1114,8 @@ class WorkspaceCall(Call):
             return found[0]
         cached = self.note_with_cache_id(note_id)
         if cached is None:
-            self.refuse("NOT_FOUND", f"{field}: no note has ID {note_id!r}.")
+            reason = "more than one note has" if found else "no note has"
+            self.refuse("NOT_FOUND", f"{field}: {reason} ID {note_id!r}.")
         return cached
 
     def note_with_cache_id(self, cache_id):
