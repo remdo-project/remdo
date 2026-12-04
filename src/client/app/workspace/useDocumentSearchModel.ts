@@ -27,7 +27,7 @@ import type { WorkspaceEntry } from './workspaces/use-workspaces';
 const CHILD_PREVIEW_LIMIT = 2;
 
 /** Other workspaces a workspace's document view lists after its notes, when their name matches. */
-export interface WorkspaceSearchTargets {
+interface WorkspaceSearchTargets {
   entries: readonly WorkspaceEntry[];
   open: (workspace: WorkspaceEntry) => void;
 }

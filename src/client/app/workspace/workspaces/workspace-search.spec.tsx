@@ -9,10 +9,10 @@ import {
   resetDocumentRouteHarness,
 } from '../../../../../tests/unit/_support/document-route-harness';
 import { TestMantineProvider } from '#tests';
-import type { WorkspaceEntry } from './use-workspaces';
+import type { WorkspaceEntry, WorkspaceSharingStatus } from './use-workspaces';
 import { WorkspaceDocumentView } from './WorkspaceDocumentView';
 
-const workspaceEntry = (id: string, text: string, sharing: WorkspaceEntry['getSharing'] extends () => infer S ? S : never = 'private'): WorkspaceEntry => ({
+const workspaceEntry = (id: string, text: string, sharing: WorkspaceSharingStatus = 'private'): WorkspaceEntry => ({
   kind: 'workspace',
   getId: () => id,
   getText: () => text,
@@ -39,7 +39,7 @@ afterEach(() => {
   resetDocumentRouteHarness();
 });
 
-function renderTrip() {
+function renderTrip(listed: readonly WorkspaceEntry[] = workspaces) {
   const onOpenWorkspace = vi.fn();
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -50,7 +50,7 @@ function renderTrip() {
           onOpenWorkspace={onOpenWorkspace}
           onZoomNoteIdChange={vi.fn()}
           workspace={trip}
-          workspaces={workspaces}
+          workspaces={listed}
           zoomNoteId={null}
         />
       </TestMantineProvider>
@@ -123,4 +123,25 @@ it('focuses its search box on Cmd/Ctrl+K', async () => {
   fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true });
 
   expect(search).toHaveFocus();
+});
+
+it('lists the first five matching workspaces and says more match', async () => {
+  mockDocumentSearch('trip').mockResolvedValue({ flatResults: [], hasMore: false });
+  const many = Array.from({ length: 6 }, (_unused, index) => workspaceEntry(`w${index + 1}`, `Project ${index + 1}`));
+  const { search } = renderTrip([trip, ...many]);
+
+  await query(search, 'project');
+
+  await waitFor(() => expect(getResultLabels()).toEqual(['Project 1', 'Project 2', 'Project 3', 'Project 4', 'Project 5']));
+  expect(screen.getByText('Showing the first 5 — refine your search')).toBeInTheDocument();
+});
+
+it('opens a workspace result on click', async () => {
+  mockDocumentSearch('trip').mockResolvedValue({ flatResults: [], hasMore: false });
+  const { onOpenWorkspace, search } = renderTrip();
+  await query(search, 'idea');
+
+  fireEvent.click(await screen.findByRole('option', { name: 'Ideas, Workspace' }));
+
+  expect(onOpenWorkspace).toHaveBeenCalledWith(workspaces[2]);
 });
