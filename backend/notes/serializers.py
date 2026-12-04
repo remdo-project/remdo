@@ -47,7 +47,7 @@ class WorkspaceNoteSerializer(QueryStartMixin, WorkspaceItemSerializer):
     pass
 
 
-class FolderNoteSerializer(WorkspaceNoteSerializer):
+class FolderNoteSerializer(QueryStartMixin, WorkspaceItemSerializer):
     pass
 
 
