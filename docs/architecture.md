@@ -247,11 +247,11 @@ Hocuspocus forwards the cookie and browser origin to Django before loading each
 requested document. Reconnecting repeats authorization; an established
 connection retains its authorization until disconnect.
 
-Private authorization, binary content load/store, and registry and workspace
+Private authorization, workspace content load/store, and registry and workspace
 change notices are loopback-only and require the internal collaboration secret.
 Public gateways block internal routes and remove internal credential headers
-from browser traffic. Operator tools use the internal credential without a
-browser session, and may open only registered documents.
+from browser traffic. The hub opens only workspace rooms, and only for browser
+sessions.
 
 ## Runtime Persistence Boundary
 

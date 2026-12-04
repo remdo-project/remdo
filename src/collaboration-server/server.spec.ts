@@ -195,6 +195,25 @@ it('denies authorization before loading any document content', async () => {
   expectDiagnostics(['[onAuthenticate]']);
 });
 
+it('denies a room that names no workspace without asking Django', async () => {
+  const provider = connect('document');
+  const failure = await new Promise<string>(resolve => {
+    provider.on('authenticationFailed', ({ reason }: { reason: string }) => resolve(reason));
+  });
+  expect(failure).toBe('permission-denied');
+  expect(authorizations).toBe(0);
+  expectDiagnostics(['[onAuthenticate]']);
+});
+
+it('refuses a connection carrying the internal secret without a browser origin', async () => {
+  const socket = new WebSocket(`${origin.replace('http:', 'ws:')}/collaboration`, { headers: { [INTERNAL_SECRET_HEADER]: secret } });
+  const rejected = once(socket, 'unexpected-response');
+  socket.on('error', () => {});
+  const [, response] = await rejected;
+  expect(response.statusCode).toBe(403);
+  socket.terminate();
+});
+
 it('does not fabricate an empty synchronized document after a failed load', async () => {
   workspaceLoads = [{ status: 404, body: {} }];
   const provider = connect();
@@ -354,14 +373,12 @@ it('refuses new connections once it starts stopping, while a save still runs', a
   const stopping = runtime.stop().then(() => { stopped = true; });
   try {
     expect((await fetch(`${origin}/ready`)).status).toBe(503);
-    for (const headers of [{ [INTERNAL_SECRET_HEADER]: secret }, { Origin: 'http://remdo.test', Cookie: 'user=owner' }]) {
-      const socket = new WebSocket(`${origin.replace('http:', 'ws:')}/collaboration`, { headers });
-      const rejected = once(socket, 'unexpected-response');
-      socket.on('error', () => {});
-      const [, response] = await rejected;
-      expect(response.statusCode).toBe(403);
-      socket.terminate();
-    }
+    const socket = new WebSocket(`${origin.replace('http:', 'ws:')}/collaboration`, { headers: signedIn });
+    const rejected = once(socket, 'unexpected-response');
+    socket.on('error', () => {});
+    const [, response] = await rejected;
+    expect(response.statusCode).toBe(403);
+    socket.terminate();
     expect(stopped).toBe(false);
   } finally {
     barrier.resolve();

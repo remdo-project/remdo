@@ -9,7 +9,6 @@
 
 	route {
 		request_header -X-Remdo-Collaboration-Secret
-		request_header -X-Remdo-Collaboration-Operator
 		@internal path /internal /internal/*
 		handle @internal {
 			header Cache-Control "no-store"

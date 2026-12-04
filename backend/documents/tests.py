@@ -10,8 +10,6 @@ from django.core.management import call_command
 from django.test import Client, SimpleTestCase, TestCase, override_settings
 from workspaces.models import Workspace
 
-from .models import Document
-
 
 class ConfigurationTests(SimpleTestCase):
     def test_public_configuration_identifies_running_build(self):
@@ -48,9 +46,9 @@ class DocumentFlowTests(TestCase):
     def post(self, path, body=None, **headers):
         return self.send("post", path, body, **headers)
 
-    def authorize(self, document_id):
+    def authorize(self, workspace_id):
         return self.client.get(
-            f"/internal/collaboration/documents/{document_id}/authorize",
+            f"/internal/collaboration/workspaces/{workspace_id}/authorize",
             HTTP_X_REMDO_COLLABORATION_SECRET=settings.COLLAB_INTERNAL_SECRET,
             HTTP_ORIGIN="http://testserver",
         )
@@ -87,18 +85,18 @@ class DocumentFlowTests(TestCase):
         listed = [child["text"] for child in reopened.get("/api/notes/me").json()["children"]]
         self.assertIn("Research", listed)
 
-    def test_another_account_cannot_access_documents(self):
-        document = Document.objects.create(owner=self.owner, title="Private")
+    def test_another_account_cannot_open_a_workspace_room(self):
+        workspace = Workspace.objects.create(owner=self.owner, name="Private")
         self.sign_in("other@example.test", "Other-password-123")
-        self.assertEqual(self.authorize(document.id).status_code, 403)
+        self.assertEqual(self.authorize(workspace.pk).status_code, 403)
         self.assertEqual(self.authorize("unknown").status_code, 404)
 
     def test_signed_out_requests_do_not_reach_collaboration(self):
-        document = Document.objects.create(owner=self.owner, title="Private")
+        workspace = Workspace.objects.create(owner=self.owner, name="Private")
         self.assertEqual(self.client.get("/api/current-user").status_code, 403)
         self.assertEqual(self.client.get("/api/notes/me").status_code, 403)
         self.assertEqual(self.insert("No").status_code, 403)
-        self.assertEqual(self.authorize(document.id).status_code, 403)
+        self.assertEqual(self.authorize(workspace.pk).status_code, 403)
 
     def test_logout_revokes_session_and_does_not_expose_other_user(self):
         self.sign_in()
@@ -185,8 +183,8 @@ class DocumentFlowTests(TestCase):
         self.assertTrue(
             self.client.get("/api/auth/browser/v1/auth/session").json()["data"]["user"]["is_staff"]
         )
-        other_document = Document.objects.create(owner=self.other)
-        self.assertEqual(self.authorize(other_document.id).status_code, 403)
+        other_workspace = Workspace.objects.create(owner=self.other, name="Other")
+        self.assertEqual(self.authorize(other_workspace.pk).status_code, 403)
         self.assertEqual(self.client.get("/admin/accounts/user/add/").status_code, 200)
         self.assertEqual(self.client.get("/admin/documents/document/").status_code, 200)
         token = self.client.get("/api/config").json()["csrfToken"]

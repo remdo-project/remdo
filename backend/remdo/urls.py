@@ -85,8 +85,6 @@ urlpatterns = [
     path("api/text-format/read", text_format_api.ReadView.as_view()),
     path("api/text-format/write", text_format_api.WriteView.as_view()),
     path("internal/collaboration/session", internal.session_user),
-    path("internal/collaboration/documents/<str:document_id>/authorize", internal.authorize),
-    path("internal/collaboration/documents/<str:document_id>/content", internal.content),
     path(
         "internal/collaboration/workspaces/<str:workspace_id>/authorize",
         internal.internal_only(workspace_rooms.authorize),
