@@ -1,6 +1,6 @@
-import { QueryClient } from '@tanstack/react-query';
+import { onlineManager, QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router-dom';
 import { NOTES_QUERY_KEY } from '#client/app/user-data/stored-user-data';
 import { parseDocumentRef } from '#document-routes';
@@ -111,6 +111,15 @@ it('keeps an open editor document when a later read of the list fails', async ()
 it('opens an editor document when the workspace list doesn\'t load', async () => {
   serveWorkspaces([]);
   vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 500 })));
+  renderRoute('/n/other');
+
+  expect(await screen.findByText('editor document')).toBeInTheDocument();
+});
+
+it('opens an editor document when the connection drops before the workspace list loads', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => await new Promise<Response>(() => {})));
+  onlineManager.setOnline(false);
+  onTestFinished(() => { onlineManager.setOnline(true); });
   renderRoute('/n/other');
 
   expect(await screen.findByText('editor document')).toBeInTheDocument();

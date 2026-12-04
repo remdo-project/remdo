@@ -177,8 +177,8 @@ export function useWorkspaces() {
     // Whether the account's list is known, even while sharing still loads.
     listed: query.data !== undefined,
     loading: query.isPending || sharing.isPending,
-    // Whether the account's list itself failed, apart from its sharing.
-    listError: query.error,
+    // Whether the account's list itself failed or waits offline without data, apart from its sharing.
+    listUnavailable: query.error !== null || (query.data === undefined && query.isPaused),
     error: query.error ?? sharing.error,
     retry: () => {
       void query.refetch();

@@ -99,13 +99,11 @@ class WorkspaceMcpTests(McpClient, TransactionTestCase):
         self.assertEqual(content.decode(), "- c\n- a\n")
 
     async def test_a_tool_runs_only_its_own_operation(self):
-
         result = await self.call("insert_note", {"op": "delete", "kind": "workspace", "text": "x"})
 
         self.assertTrue(self.error_text(result).startswith("INVALID_ARGUMENT: "))
 
     async def test_an_agent_creates_a_workspace(self):
-
         await self.call_json("insert_note", {"kind": "workspace", "text": "Team"})
 
         account = await self.call_json("read_note", {})
@@ -121,7 +119,6 @@ class WorkspaceMcpTests(McpClient, TransactionTestCase):
 
     @override_settings(SENTRY_DSN="https://public@errors.example.test/1")
     async def test_failures_remdo_caused_are_reported_and_client_errors_are_not(self):
-
         with patch("sentry_sdk.capture_exception") as capture:
             with patch("notes.service.read", side_effect=DatabaseError):
                 unavailable = await self.call("read_note", {})
