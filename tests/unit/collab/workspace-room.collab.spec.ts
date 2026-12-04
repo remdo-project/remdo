@@ -7,7 +7,6 @@ import { config } from '#config';
 import { requestPersistence } from '#collaboration/persistence-barrier';
 import { asCollaborationProviderEvents, createProviderFactory, waitForSync } from '#collaboration/runtime';
 import { CollabSession } from '#collaboration/session';
-import type { components } from '#platform/http/api-schema';
 import { resolveApiServerOrigin, resolveCollabServerOrigin } from '#platform/net/origins';
 import { workspaceRoom } from '#platform/net/workspace-room';
 import type { Document, OutlineNote, TreeNote } from '../../../src/headless/outline-tree/tree';
@@ -28,8 +27,7 @@ async function writeLatin1(workspace: string) {
 }
 
 async function readNotes(workspace: string) {
-  const response = await fetch(`${resolveApiServerOrigin()}/api/notes/${workspace}/README.md?depth=1`);
-  const note = await response.json() as components['schemas']['Note'];
+  const note = await readme(workspace, 'depth=1');
   const refs = new Map((note.children ?? []).map((child) => [child.text, child.ref]));
   return { version: note.version ?? null, refs };
 }

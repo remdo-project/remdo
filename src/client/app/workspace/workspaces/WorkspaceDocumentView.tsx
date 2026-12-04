@@ -16,7 +16,7 @@ import DocumentToolbar from '../document/DocumentToolbar';
 import { useDocumentDialogs } from '../document/useDocumentDialogs';
 import { noteMenuTargetHandlers } from '../document/note-menu-target';
 import { useFocusEditorInput } from '../document/useFocusEditorInput';
-import { readNote } from './notes-api';
+import { readDocument } from './notes-api';
 import type { WorkspaceEntry } from './use-workspaces';
 
 /** A workspace's document in the editor, joined to the workspace's room, whose hub saves it to the file. */
@@ -63,7 +63,7 @@ function WorkspaceDocument({ workspace, zoomed, onClose, onDeleted }: {
   const { documentDialog, openDelete, openRename, openShare } = useDocumentDialogs(headingRef, onDeleted);
   const id = workspace.getId();
   const readReadme = async (signal: AbortSignal) => {
-    const readme = await readNote(`${id}/README.md`, { depth: 0, content: true }, signal);
+    const readme = await readDocument(`${id}/README.md`, { depth: 0, content: true }, signal);
     // Text that isn't UTF-8 has no spelling to keep.
     return readme.contentEncoding === 'base64' ? '' : readme.content ?? '';
   };

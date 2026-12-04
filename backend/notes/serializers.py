@@ -1,11 +1,8 @@
-from drf_spectacular.utils import extend_schema_field
+from drf_spectacular.utils import PolymorphicProxySerializer, extend_schema_field
 from rest_framework import serializers
-from workspaces.source import NOTE_KINDS as WORKSPACE_KINDS
 
 from .core import OPERATIONS
-from .service import AccountRoot
 
-KINDS = [AccountRoot.kind, *WORKSPACE_KINDS]
 MARKER_KINDS = ["bullet", "number", "heading"]
 
 
@@ -25,23 +22,63 @@ class NoteMarkerSerializer(serializers.Serializer):
     checkbox = serializers.BooleanField()
 
 
-class NoteSerializer(serializers.Serializer):
+class NoteBaseSerializer(serializers.Serializer):
     ref = serializers.CharField()
-    kind = serializers.ChoiceField(KINDS)
+    kind = serializers.CharField()
     text = serializers.CharField(allow_blank=True)
     operations = serializers.ListField(child=serializers.CharField())
-    version = serializers.CharField(allow_null=True, required=False)
-    marker = NoteMarkerSerializer(required=False)
-    checked = serializers.BooleanField(required=False)
+    hasChildren = serializers.BooleanField(required=False)
+    children = NoteChildrenField(required=False)
+
+
+class AccountNoteSerializer(NoteBaseSerializer):
+    pass
+
+
+class WorkspaceNoteSerializer(NoteBaseSerializer):
+    version = serializers.CharField(allow_null=True)
+
+
+class FolderNoteSerializer(WorkspaceNoteSerializer):
+    pass
+
+
+class FileNoteSerializer(WorkspaceNoteSerializer):
+    content = serializers.CharField(allow_blank=True, required=False)
+    contentEncoding = serializers.ChoiceField(["utf8", "base64"], required=False)
+
+
+class DocumentNoteSerializer(FileNoteSerializer):
+    pass
+
+
+class OutlineNoteSerializer(WorkspaceNoteSerializer):
+    marker = NoteMarkerSerializer()
+    checked = serializers.BooleanField()
     name = serializers.CharField(allow_null=True, required=False)
     runs = serializers.ListField(child=serializers.JSONField(), required=False)
+
+
+class BodyNoteSerializer(WorkspaceNoteSerializer):
     blocks = serializers.ListField(
         child=serializers.ListField(child=serializers.JSONField()), required=False
     )
-    hasChildren = serializers.BooleanField(required=False)
-    children = NoteChildrenField(required=False)
-    content = serializers.CharField(allow_blank=True, required=False)
-    contentEncoding = serializers.ChoiceField(["utf8", "base64"], required=False)
+
+
+NOTE_SHAPES = {
+    "account": AccountNoteSerializer,
+    "workspace": WorkspaceNoteSerializer,
+    "folder": FolderNoteSerializer,
+    "file": FileNoteSerializer,
+    "document": DocumentNoteSerializer,
+    "outlineNote": OutlineNoteSerializer,
+    "body": BodyNoteSerializer,
+}
+NoteSerializer = PolymorphicProxySerializer(
+    component_name="Note",
+    serializers={kind: shape() for kind, shape in NOTE_SHAPES.items()},
+    resource_type_field_name="kind",
+)
 
 
 class ReadQuerySerializer(serializers.Serializer):

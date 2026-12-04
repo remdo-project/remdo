@@ -145,9 +145,10 @@ Behavioral clipboard rules (capture, removal, placement, and focus) live in
    root, `<workspaceId>` for a workspace, `<workspaceId>_<id>` for a note with
    an ID no other note shares, and `<workspaceId>/<path>` for a folder or file.
    Any other note of a workspace's document is `<workspaceId>_<cacheId>` with
-   its cache ID, valid while the note keeps it. `<workspaceId>_<x>` resolves to
-   the note whose ID is `x` when no other note shares it, and otherwise to the
-   note whose cache ID is `x`. **Deterministic.**
+   its cache ID, valid while the note keeps it; once it loses it, the reference
+   names whichever note holds that value, as the URL does. `<workspaceId>_<x>`
+   resolves to the note whose ID is `x` when no other note shares it, and
+   otherwise to the note whose cache ID is `x`. **Deterministic.**
 7. A workspace opens at `/n/<workspaceId>`, and a note at
    `/n/<workspaceId>_<id>` with its ID or, when it has none, its
    [cache ID](../../architecture.md#outline-tree). The ID first written for a
