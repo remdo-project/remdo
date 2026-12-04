@@ -35,7 +35,7 @@ describe('assertEditorSchema', () => {
   it('accepts line breaks in a body', () => {
     expect(() => assertEditorSchema(editorState(
       note('note1', 1, [text('note1')]),
-      wrapper(2, [note('note1Body', 1, [text('one two')], { indent: 1, marker: 'block' })]),
+      wrapper(2, [note('note1Body', 1, [text('one'), lineBreak, text('two')], { indent: 1, marker: 'block' })]),
     ))).not.toThrow();
   });
 

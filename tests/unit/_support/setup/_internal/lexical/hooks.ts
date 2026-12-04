@@ -28,41 +28,41 @@ async function applyStart(remdo: TestContext['remdo'], { fixture, editorState, d
 
 aroundEach<TestContext>(async (run, ctx) => {
   const cleanupFetch = config.env.COLLAB_ENABLED ? await installAuthenticatedApiFetch() : () => {};
-  const meta = ctx.task.meta;
-  const starts = [meta.fixture, meta.editorState, meta.document].filter((start) => start !== undefined);
-  if (starts.length > 1) throw new Error('A test starts from one fixture or document.');
-  const start: Start = {
-    fixture: meta.fixture,
-    editorState: meta.editorState,
-    document: meta.document,
-    fixtureOptions: meta.fixtureSchemaBypass ? { skipSchemaValidationOnce: true } : undefined,
-  };
-  const hasStart = starts.length === 1;
-  setExpectedConsoleIssues(meta.expectedConsoleIssues ?? null);
-
-  const docId = await createTestWorkspace();
-
-  const seedFixtureBeforeMount = config.env.COLLAB_ENABLED && hasStart;
-
-  if (seedFixtureBeforeMount) {
-    // In collab mode the document must already contain the fixture before the
-    // test editor mounts, otherwise the live sync path starts from an empty doc.
-    const { api: loader, unmount } = await renderRemdoEditor(docId);
-    try {
-      await applyStart(loader, start);
-    } finally {
-      unmount();
-    }
-  }
-
-  const { api: remdoTest } = await renderRemdoEditor(docId, { viewProps: meta.viewProps });
-
-  if (hasStart && !seedFixtureBeforeMount) {
-    await applyStart(remdoTest, start);
-  }
-
-  ctx.remdo = remdoTest;
   try {
+    const meta = ctx.task.meta;
+    const starts = [meta.fixture, meta.editorState, meta.document].filter((start) => start !== undefined);
+    if (starts.length > 1) throw new Error('A test starts from one fixture or document.');
+    const start: Start = {
+      fixture: meta.fixture,
+      editorState: meta.editorState,
+      document: meta.document,
+      fixtureOptions: meta.fixtureSchemaBypass ? { skipSchemaValidationOnce: true } : undefined,
+    };
+    const hasStart = starts.length === 1;
+    setExpectedConsoleIssues(meta.expectedConsoleIssues ?? null);
+
+    const docId = await createTestWorkspace();
+
+    const seedFixtureBeforeMount = config.env.COLLAB_ENABLED && hasStart;
+
+    if (seedFixtureBeforeMount) {
+      // In collab mode the document must already contain the fixture before the
+      // test editor mounts, otherwise the live sync path starts from an empty doc.
+      const { api: loader, unmount } = await renderRemdoEditor(docId);
+      try {
+        await applyStart(loader, start);
+      } finally {
+        unmount();
+      }
+    }
+
+    const { api: remdoTest } = await renderRemdoEditor(docId, { viewProps: meta.viewProps });
+
+    if (hasStart && !seedFixtureBeforeMount) {
+      await applyStart(remdoTest, start);
+    }
+
+    ctx.remdo = remdoTest;
     await run();
   } finally {
     cleanupFetch();

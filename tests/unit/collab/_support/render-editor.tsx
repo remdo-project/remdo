@@ -11,6 +11,8 @@ import { workspaceRoom } from '#platform/net/workspace-room';
  * Renders the RemDo editor for tests and resolves its remdoTest bridge.
  * Registers for the next bridge before rendering so concurrent editors (collab
  * peers) each resolve to their own bridge, then waits for collaboration ready.
+ * With collaboration, `docId` names a workspace whose room opens unless `room`
+ * names another, such as an editor document's own.
  */
 export async function renderRemdoEditor(
   docId: string,
