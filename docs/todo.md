@@ -142,7 +142,9 @@ Steps, in order:
    remaining kinds note operations or retire them, rename what remains of the
    open document to the editor session, update the published OpenAI plugin as
    the MCP change needs, and remove the [format](format.md)'s note on existing
-   documents.
+   documents. The plugin's review cases expect deletion to be impossible, so a
+   new package version with cases for the note tools must be accepted before
+   those tools pass OpenAI's checks.
 2. **Cutover.** Back up production, stop it, deploy, and check before writes
    reopen; until then a problem rolls back by restoring the backup and
    reverting `main`.
@@ -381,8 +383,9 @@ content hash, including the shared icon. Tests build temporary copies and
 compare their extracted contents; they neither retain nor require the submitted
 ZIP, and ZIP compression and member order do not affect the comparison.
 
-The [runtime reference](../tests/fixtures/mcp/compatibility.json) records complete `initialize` and `tools/list` results
-from its identified repository revision. It is not an exported submission-time
+The [runtime reference](../tests/fixtures/mcp/compatibility.json) records the complete `initialize` result and the published
+tools' `tools/list` descriptors from its identified repository revision; the
+checks require those descriptors among the listed tools. It is not an exported submission-time
 scan. HTTP assertions normalize only the fixture origin and preserve extension
 fields that client SDK parsing could omit. The [workflow checks](../tests/unit/collab/mcp.collab.spec.ts) normalize generated
 note IDs while preserving document identity and result text. The
@@ -407,7 +410,7 @@ removal; an accepted interface change must still keep ChatGPT's published contra
   and its replacement is accepted, retire or replace the [package hash assertion](../plugins/openai/package.spec.ts)
   and [baseline](../plugins/openai/submitted-package-baseline.json) together. Keep general package-builder coverage.
 - **MCP interface.** After the backend migration, reassess
-  the exact descriptor snapshot, error wording and stateless-transport
+  the published descriptor snapshot, error wording and stateless-transport
   assertions in the [HTTP checks](../tests/unit/collab/mcp-contract.collab.spec.ts). Retire obsolete literal comparisons and their
   [runtime reference](../tests/fixtures/mcp/compatibility.json) together, or update expectations for an accepted interface
   change; keep semantic protocol, authorization, access and persistence coverage.
