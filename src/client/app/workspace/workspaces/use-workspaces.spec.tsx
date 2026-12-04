@@ -92,7 +92,8 @@ it('resolves a change once the listed workspaces reflect it', async () => {
   expect(client.getQueryData<NoteRead>([...NOTES_QUERY_KEY, 'me'])?.children?.[0]?.text).toBe('Lisbon');
 });
 
-it('keeps a newer list a notice read while the change confirmed it', async () => {
+it('keeps a newer list a notice read while the change confirmed it, also for offline use', async () => {
+  localStorage.setItem('remdo-authenticated-session', '1');
   let name = 'Trip';
   let reads = 0;
   const account = (text: string) => Response.json({
@@ -125,6 +126,7 @@ it('keeps a newer list a notice read while the change confirmed it', async () =>
   await act(() => result.current.workspaces[0]!.rename('Lisbon'));
 
   expect(client.getQueryData<NoteRead>([...NOTES_QUERY_KEY, 'me'])?.children?.[0]?.text).toBe('Porto');
+  expect(JSON.parse(localStorage.getItem('remdo-workspace-list')!).list.children[0].text).toBe('Porto');
 });
 
 it('leaves the cache alone when the session ends during a member addition', async () => {

@@ -51,10 +51,12 @@ interface Account {
   lifetime: AbortSignal;
 }
 
-async function readAccount({ userId, lifetime }: Account, signal: AbortSignal) {
-  const account = await readNote('me', { depth: 1 }, signal);
-  if (!lifetime.aborted) storeWorkspaceList(userId, account);
-  return account;
+const readAccount = (signal?: AbortSignal) => readNote('me', { depth: 1 }, signal);
+
+// Called only for a list that becomes the query's data, so storage never holds an older one.
+function keep({ userId, lifetime }: Account, list: NoteRead) {
+  if (!lifetime.aborted) storeWorkspaceList(userId, list);
+  return list;
 }
 
 function storedAccount(stored: unknown): NoteRead | null {
@@ -66,21 +68,24 @@ function storedAccount(stored: unknown): NoteRead | null {
 }
 
 async function readAccountOrStored(account: Account, signal: AbortSignal) {
+  let list: NoteRead;
   try {
-    return await readAccount(account, signal);
+    list = await readAccount(signal);
   } catch (error) {
     return storedWorkspaceList(account.userId, error, storedAccount);
   }
+  return keep(account, list);
 }
 
 const readSharing = async (signal?: AbortSignal) => requireData(await api.GET('/api/workspaces', { signal }));
 
 // The list is read outside the query, which a notice's reread could cancel and resolve with
 // the old list, so a change resolves only once the list reflects it.
-async function confirm(
+async function confirm<T>(
   { client, lifetime }: Account,
   queryKey: readonly unknown[],
-  read: (signal: AbortSignal) => Promise<unknown>,
+  read: (signal: AbortSignal) => Promise<T>,
+  kept?: (list: T) => void,
 ) {
   await client.cancelQueries({ queryKey });
   const landed = () => client.getQueryState(queryKey)?.dataUpdatedAt;
@@ -88,7 +93,10 @@ async function confirm(
   try {
     const list = await read(lifetime);
     // A query read landing meanwhile started after the change, so it is at least as new.
-    if (landed() === before && !lifetime.aborted) client.setQueryData(queryKey, list);
+    if (landed() === before && !lifetime.aborted) {
+      client.setQueryData(queryKey, list);
+      kept?.(list);
+    }
   } catch {
     // A failed reread must not turn the change's outcome into a failure.
     if (!lifetime.aborted) void client.invalidateQueries({ queryKey });
@@ -100,7 +108,7 @@ async function change(account: Account, operation: NoteOperation, alsoSharing = 
     return await callNotes([operation], account.lifetime);
   } finally {
     await Promise.all([
-      confirm(account, ACCOUNT_QUERY, (signal) => readAccount(account, signal)),
+      confirm(account, ACCOUNT_QUERY, readAccount, (list) => keep(account, list)),
       alsoSharing && confirm(account, SHARING_QUERY, readSharing),
     ]);
   }
