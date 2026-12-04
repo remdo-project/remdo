@@ -69,7 +69,7 @@ class NotesApiTests(TestCase):
         readme = f"{result['ref']}/README.md"
 
         root = self.read("me", depth=2).json()
-        [workspace] = root["children"]
+        [workspace] = [child for child in root["children"] if child["ref"] == result["ref"]]
         self.assertEqual(workspace["text"], "Trip")
         [document] = workspace["children"]
         self.assertEqual((document["ref"], document["version"]), (readme, None))
@@ -82,7 +82,7 @@ class NotesApiTests(TestCase):
 
         deleted = self.call([{"op": "delete", "target": result["ref"], "withChildren": True}])
         self.assertEqual(deleted.status_code, 200, deleted.json())
-        self.assertFalse(Workspace.objects.exists())
+        self.assertFalse(Workspace.objects.filter(pk=result["ref"]).exists())
 
     def test_a_documents_notes_read_through_their_references(self):
         workspace = Workspace.objects.create(name="Trip", owner=self.user)

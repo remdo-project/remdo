@@ -6,8 +6,12 @@ import { ensureReady } from '../editor/_support/bridge';
 import { clearZoom, noteRow, setCaretAtText, zoomBreadcrumbs } from '../editor/_support/locators';
 import { openNoteMenu } from '../editor/_support/menu';
 
-async function accountWorkspaces(page: Page): Promise<Array<{ ref: string }>> {
-  return ((await (await page.request.get('/api/notes/me')).json()) as { children: Array<{ ref: string }> }).children;
+async function accountWorkspaces(page: Page): Promise<Array<{ ref: string; text: string }>> {
+  return ((await (await page.request.get('/api/notes/me')).json()) as { children: Array<{ ref: string; text: string }> }).children;
+}
+
+async function workspaceRef(page: Page, name: string): Promise<string> {
+  return (await accountWorkspaces(page)).find(({ text }) => text === name)!.ref;
 }
 
 async function readme(page: Page, workspace: string): Promise<string> {
@@ -47,7 +51,7 @@ test('a workspace opens from Home as its document, saves, renames and deletes', 
   await ensureReady(page);
   // The caret lands in the outline, as in an editor document.
   await page.keyboard.type('Flights');
-  const workspace = (await accountWorkspaces(page))[0]!.ref;
+  const workspace = await workspaceRef(page, 'Lisbon trip');
   // The hub saves up to five seconds after an edit, then Django commits the file.
   await expect.poll(() => readme(page, workspace), { timeout: 15_000 }).toBe('- Flights\n');
 
@@ -71,7 +75,7 @@ test('a workspace opens from Home as its document, saves, renames and deletes', 
   await page.getByRole('dialog', { name: 'Delete “Lisbon 2027”?' }).getByRole('button', { name: 'Delete' }).click();
 
   await expect(currentServer.getByRole('button', { name: 'Lisbon 2027' })).toHaveCount(0);
-  expect(await accountWorkspaces(page)).toEqual([]);
+  expect((await accountWorkspaces(page)).map(({ text }) => text)).toEqual(['New Document']);
 });
 
 test('a workspace opens at its URL, and a note in it at its zoom URL', async ({ page }) => {
@@ -205,7 +209,7 @@ test('a workspace document keeps what was typed while its room was unreachable a
 
 test('the Markdown source pane follows the outline and edits it', async ({ page }) => {
   await call(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'Source', content: '- Flights\n' }]);
-  const workspace = (await accountWorkspaces(page))[0]!.ref;
+  const workspace = await workspaceRef(page, 'Source');
   const outline = await openWorkspace(page, 'Source');
 
   await page.getByRole('button', { name: 'Markdown source', exact: true }).click();
@@ -227,7 +231,7 @@ test('the Markdown source pane follows the outline and edits it', async ({ page 
 
 test('the Markdown source pane keeps written IDs and applies typing when closed', async ({ page }) => {
   await call(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'IDs', content: '- Flights\n- Hotel\n' }]);
-  const workspace = (await accountWorkspaces(page))[0]!.ref;
+  const workspace = await workspaceRef(page, 'IDs');
   const outline = await openWorkspace(page, 'IDs');
   const toggle = page.getByRole('button', { name: 'Markdown source', exact: true });
   await toggle.click();

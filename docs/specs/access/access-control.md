@@ -20,9 +20,9 @@ sign-in](../runtime/configuration.md#email-delivery). The
 [deployment account bootstrap](../runtime/configuration.md#deployment-accounts)
 creates the configured accounts at startup, and operators create further
 accounts through Django administration. Password signup is closed.
-Creating an account also creates one empty [editor document](../outliner/note-model.md#definitions) titled **New Document**.
-Account and document creation succeed together. Later account updates and reads
-leave the document inventory unchanged.
+Creating an account also creates one empty [workspace](../workspaces/store.md#definitions) titled **New Document**.
+Account and workspace creation succeed together. Later account updates and reads
+leave the account's workspaces unchanged.
 
 Google sign-in requests account selection on every attempt. It signs in to the
 account it is linked to. Otherwise it uses only

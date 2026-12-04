@@ -83,20 +83,20 @@ class DocumentFlowTests(TestCase):
         reopened = Client()
         reopened.cookies = self.client.cookies.copy()
         self.assertIn(document, reopened.get("/api/documents").json())
-        self.assertEqual(Document.objects.filter(owner=self.owner).count(), 2)
+        self.assertEqual(Document.objects.filter(owner=self.owner).count(), 1)
 
     def test_another_account_cannot_list_or_access_documents(self):
         document = Document.objects.create(owner=self.owner, title="Private")
         self.sign_in("other@example.test", "Other-password-123")
         self.assertEqual(
             [item["id"] for item in self.client.get("/api/documents").json()],
-            [Document.objects.get(owner=self.other).id],
+            [],
         )
         self.assertEqual(self.authorize(document.id).status_code, 403)
         self.assertEqual(self.authorize("unknown").status_code, 404)
 
     def test_owner_shares_with_existing_account_and_grant_is_idempotent(self):
-        document = Document.objects.get(owner=self.owner)
+        document = Document.objects.create(owner=self.owner, title="Shared")
         private = Document.objects.create(owner=self.owner, title="Private research")
         self.sign_in()
         path = f"/api/documents/{document.id}/access"
@@ -115,7 +115,7 @@ class DocumentFlowTests(TestCase):
         listing = self.client.get("/api/documents").json()
         self.assertCountEqual(
             [item["id"] for item in listing],
-            [Document.objects.get(owner=self.other).id, document.id],
+            [document.id],
         )
         self.assertFalse(next(item for item in listing if item["id"] == document.id)["shareable"])
         self.assertEqual(self.authorize(document.id).status_code, 200)
@@ -148,7 +148,7 @@ class DocumentFlowTests(TestCase):
                 listing = self.client.get("/api/documents").json()
                 self.assertCountEqual(
                     [item["id"] for item in listing],
-                    [Document.objects.get(owner=recipient).id, document.id],
+                    [document.id],
                 )
                 self.assertTrue(all(item["access"] == [] for item in listing))
                 incoming = next(item for item in listing if item["id"] == document.id)
@@ -160,8 +160,6 @@ class DocumentFlowTests(TestCase):
                         "name": "Alice Owner",
                     },
                 )
-                own = next(item for item in listing if item["id"] != document.id)
-                self.assertIsNone(own["sharedBy"])
 
     def test_sharing_rejects_unknown_self_and_invalid_email(self):
         document = Document.objects.create(owner=self.owner)
@@ -333,7 +331,7 @@ class DocumentFlowTests(TestCase):
         self.client.force_login(stranger, backend="django.contrib.auth.backends.ModelBackend")
         self.assertEqual(
             [item["id"] for item in self.client.get("/api/documents").json()],
-            [Document.objects.get(owner=stranger).id],
+            [],
         )
         self.assertEqual(self.authorize(document.id).status_code, 403)
         self.assertEqual(
@@ -419,7 +417,7 @@ class DocumentFlowTests(TestCase):
                     "/api/documents", body, content_type=content_type, HTTP_X_CSRFTOKEN=token
                 )
                 self.assertEqual(response.status_code, expected)
-        self.assertEqual(Document.objects.count(), 2)
+        self.assertFalse(Document.objects.exists())
 
     def test_admin_requires_staff_and_exposes_django_models(self):
         self.sign_in()
@@ -432,9 +430,6 @@ class DocumentFlowTests(TestCase):
                 interactive=False,
                 stdout=io.StringIO(),
             )
-        self.assertEqual(
-            Document.objects.get(owner__email="admin@example.test").title, "New Document"
-        )
         self.sign_in("admin@example.test", "Admin-password-123")
         self.assertEqual(self.client.get("/admin/").status_code, 200)
         self.assertTrue(
@@ -456,9 +451,8 @@ class DocumentFlowTests(TestCase):
         )
         self.assertEqual(response.status_code, 302)
         self.sign_out()
-        self.sign_in("created@example.test", "Created-account-password-123")
         self.assertEqual(
-            Document.objects.get(owner__email="created@example.test").title, "New Document"
+            self.sign_in("created@example.test", "Created-account-password-123").status_code, 200
         )
 
     def test_private_signup_is_not_enabled_by_installing_allauth(self):
@@ -523,51 +517,3 @@ class DocumentFlowTests(TestCase):
         self.assertEqual(user.first_name, "Provisioned")
         response = self.sign_in("provisioned@example.test", "Provisioned-password-123")
         self.assertTrue(response.json()["data"]["user"]["is_staff"])
-
-
-class StarterDocumentTests(TestCase):
-    def test_account_creation_supplies_one_document_and_updates_preserve_it(self):
-        user = User.objects.create_user("starter@example.test", "password")
-        document = Document.objects.get(owner=user)
-        self.assertEqual(document.title, "New Document")
-        self.assertFalse(document.grants.exists())
-        user.first_name = "Changed"
-        user.save()
-        self.assertEqual(list(Document.objects.filter(owner=user)), [document])
-
-    def test_saving_reconstructed_account_preserves_document_inventory(self):
-        user = User.objects.create_user("reconstructed@example.test", "password")
-        document = Document.objects.get(owner=user)
-        User(pk=user.pk, email=user.email, password=user.password, first_name="Changed").save()
-        user.refresh_from_db()
-        self.assertEqual(user.first_name, "Changed")
-        self.assertEqual(list(Document.objects.filter(owner=user)), [document])
-
-    def test_failed_document_creation_rolls_back_account(self):
-        with patch(
-            "django.db.models.query.QuerySet.create", side_effect=RuntimeError("unavailable")
-        ):
-            with self.assertRaisesMessage(RuntimeError, "unavailable"):
-                User.objects.create_user("failed@example.test", "password")
-        self.assertFalse(User.objects.filter(email="failed@example.test").exists())
-
-    def test_reads_and_sign_in_preserve_an_empty_workspace(self):
-        user = User.objects.create_user("empty@example.test", "password")
-        Document.objects.filter(owner=user).delete()
-        self.client.force_login(user, backend="django.contrib.auth.backends.ModelBackend")
-        for _ in range(2):
-            self.assertEqual(
-                self.client.get("/api/current-user").json(),
-                {"userId": str(user.pk)},
-            )
-            self.assertEqual(self.client.get("/api/documents").json(), [])
-        self.assertFalse(Document.objects.filter(owner=user).exists())
-
-    def test_fixture_provisioning_creates_once_and_preserves_empty_workspace(self):
-        for _ in range(2):
-            call_command("provision_user", email="fixture@example.test", password="password")
-        user = User.objects.get(email="fixture@example.test")
-        self.assertEqual(Document.objects.get(owner=user).title, "New Document")
-        Document.objects.filter(owner=user).delete()
-        call_command("provision_user", email=user.email, password="password")
-        self.assertFalse(Document.objects.filter(owner=user).exists())

@@ -47,7 +47,7 @@ class WorkspaceMcpTests(McpClient, TransactionTestCase):
         [workspace] = inserted["results"]
         account = await self.call_json("read_note", {"depth": 2})
         self.assertEqual(account["ref"], "me")
-        [listed] = account["children"]
+        [listed] = [child for child in account["children"] if child["ref"] == workspace["ref"]]
         [readme] = listed["children"]
         document = await self.call_json("read_note", {"ref": readme["ref"], "content": True})
         self.assertEqual((document["kind"], document["content"]), ("document", "- a\n"))
@@ -128,7 +128,7 @@ class WorkspaceMcpTests(McpClient, TransactionTestCase):
         await self.call_json("insert_note", {"kind": "workspace", "text": "Team"})
 
         account = await self.call_json("read_note", {})
-        self.assertEqual([child["text"] for child in account["children"]], ["Team"])
+        self.assertEqual([child["text"] for child in account["children"]], ["New Document", "Team"])
 
     async def test_other_users_workspaces_are_not_found(self):
         other = await sync_to_async(User.objects.create_user)("other@example.test")

@@ -575,7 +575,7 @@ django.setup()
 from accounts.models import User
 from documents.models import Document
 user = User.objects.create_user('gateway-credential@example.test')
-document = Document.objects.get(owner=user)
+document = Document.objects.create(owner=user)
 request = Request('http://127.0.0.1:4011/internal/collaboration/documents/' + document.pk + '/authorize', headers={
     'Host': urlsplit(settings.APP_ORIGIN).netloc,
     'X-Remdo-Collaboration-Secret': settings.COLLAB_INTERNAL_SECRET,

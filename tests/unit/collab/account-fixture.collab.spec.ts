@@ -29,7 +29,7 @@ it('recreates known account data without carrying over edits or added grants', a
     await authenticateDjangoTestUser(client, resolveApiServerOrigin(), next.owner);
     const response = await client.get('/api/documents', { failOnStatusCode: true });
     const documents = await response.json() as components['schemas']['Document'][];
-    expect(documents.map(document => document.title).sort()).toEqual(['New Document', 'Private outline', 'Shared outline']);
+    expect(documents.map(document => document.title).sort()).toEqual(['Private outline', 'Shared outline']);
     expect(documents.map(document => document.id)).not.toContain(first.documents.privateOutline.id);
     expect(documents.find(document => document.id === next.documents.privateOutline.id)!.access).toEqual([]);
     expect(documents.find(document => document.id === next.documents.sharedOutline.id)!.access)
@@ -39,7 +39,7 @@ it('recreates known account data without carrying over edits or added grants', a
 
     await authenticateDjangoTestUser(reader, resolveApiServerOrigin(), next.recipient);
     const received = await (await reader.get('/api/documents', { failOnStatusCode: true })).json() as components['schemas']['Document'][];
-    expect(received.map(document => document.title).sort()).toEqual(['New Document', 'Shared outline']);
+    expect(received.map(document => document.title).sort()).toEqual(['Shared outline']);
     expect(received.find(document => document.id === next.documents.sharedOutline.id)!.sharedBy)
       .toEqual(expect.objectContaining({ email: next.owner.email, name: 'User' }));
     const recipientSession = await (await reader.get('/api/auth/browser/v1/auth/session')).json();

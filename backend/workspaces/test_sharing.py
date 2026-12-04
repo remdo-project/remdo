@@ -26,7 +26,7 @@ class WorkspaceSharingTests(TestCase):
         self.client.force_login(user)
         response = self.client.get("/api/workspaces")
         self.assertEqual(response.status_code, 200)
-        return response.json()
+        return [entry for entry in response.json() if entry["id"] == self.workspace.pk]
 
     def test_the_owner_adds_a_member_by_email_once(self):
         added = {

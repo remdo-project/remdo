@@ -47,11 +47,11 @@ describe('development fixture setup', { timeout: 60_000 }, () => {
       ]))).toEqual({ documentCount: 6, workspaceCount: 7, userCount: 2 });
       await authenticateDjangoTestUser(user, baseURL, STABLE_AUTH_USERS.user);
       expect((await workspaceNames(user)).sort()).toEqual([
-        'fixture: reset-contract', 'fixture: second-fixture', 'fixture: tree', 'shared fixture: tree',
+        'New Document', 'fixture: reset-contract', 'fixture: second-fixture', 'fixture: tree', 'shared fixture: tree',
       ]);
       const userDocuments = await documents(user);
       expect(userDocuments.map(({ title }) => title).sort()).toEqual([
-        'New Document', 'fixture: reset-contract', 'fixture: second-fixture', 'fixture: tree',
+        'fixture: reset-contract', 'fixture: second-fixture', 'fixture: tree',
       ]);
       for (const [title, content] of [['fixture: reset-contract', initial], ['fixture: second-fixture', second]] as const) {
         const document = userDocuments.find((entry) => entry.title === title)!;

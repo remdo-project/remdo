@@ -57,8 +57,8 @@ describe('note SDK account showcase', () => {
 
       expect(labels(remdo.openDocument.noteRef('note2'))).toEqual(['note3']);
       expect(labels(source)).toEqual(['Documents']);
-      expect(labels(source.documents).sort()).toEqual(['New Document', 'Private outline', 'Shared outline']);
-      expect(labels(userData.documents).sort()).toEqual(['New Document', 'Private outline', 'Shared outline']);
+      expect(labels(source.documents).sort()).toEqual(['Private outline', 'Shared outline']);
+      expect(labels(userData.documents).sort()).toEqual(['Private outline', 'Shared outline']);
 
       // Aggregate listings preserve the source-owned reference and parent.
       const document = source.documents.getById(remdo.openDocument.documentId)!;
@@ -125,7 +125,7 @@ describe('note SDK account showcase', () => {
       const { api: remdo, unmount } = await renderRemdoEditor(accounts.documents.sharedOutline.id, { room: accounts.documents.sharedOutline.id });
       onTestFinished(unmount);
 
-      expect(userData.documents.getChildren().map(note => note.getText()).sort()).toEqual(['New Document', 'Shared outline']);
+      expect(userData.documents.getChildren().map(note => note.getText()).sort()).toEqual(['Shared outline']);
       expect(userData.documents.getById(accounts.documents.privateOutline.id)).toBeNull();
       expect(remdo.openDocument.root.content.getChildren().map(note => note.getText())).toEqual(['note1', 'note2', 'note3']);
     });

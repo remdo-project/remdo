@@ -14,7 +14,7 @@ class CollaborationStorageTests(TestCase):
     def setUpTestData(cls):
         cls.owner = User.objects.create_user("owner@example.test")
         cls.grantee = User.objects.create_user("grantee@example.test")
-        cls.document = Document.objects.get(owner=cls.owner)
+        cls.document = Document.objects.create(owner=cls.owner, title="New Document")
         DocumentGrant.objects.create(document=cls.document, user=cls.grantee)
 
     def setUp(self):

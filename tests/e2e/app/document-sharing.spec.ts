@@ -177,9 +177,9 @@ test('owner shares a workspace with a local account; the member edits and an unr
     const listing = await strangerContext.request.get('/api/workspaces');
     // Without the status check an error response satisfies the absence assertion.
     expect(listing.status()).toBe(200);
-    expect(await listing.json()).toEqual([]);
     const account = await page.request.get('/api/notes/me').then(response => response.json()) as { children: { ref: string; text: string }[] };
     const workspaceId = account.children.find(({ text }) => text === 'Team plan')!.ref;
+    expect((await listing.json() as { id: string }[]).map(({ id }) => id)).not.toContain(workspaceId);
     expect((await strangerContext.request.get(`/api/notes/${workspaceId}`)).status()).toBe(404);
   } finally {
     await peerContext.close();

@@ -20,8 +20,8 @@ from django.db.migrations.executor import MigrationExecutor
 from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.urls import path as route
 from django.utils import timezone
-from documents.models import Document
 from remdo.base import EMAIL_SIGNUP_SETTINGS
+from workspaces.models import Workspace
 
 from .models import User
 from .views import LoginView
@@ -490,7 +490,7 @@ class GoogleLoginTests(SessionEmailMixin, TestCase):
         user = User.objects.get(email="new@example.test")
         self.assertEqual(self.session_email(), user.email)
         self.assertFalse(user.has_usable_password())
-        self.assertEqual(list(user.document_set.values_list("title", flat=True)), ["New Document"])
+        self.assertEqual(list(user.workspace_set.values_list("name", flat=True)), ["New Document"])
         self.assertEqual(SocialAccount.objects.get().user, user)
         self.assertFalse(SocialToken.objects.exists())
 
@@ -772,7 +772,7 @@ class EmailSignInTests(SessionEmailMixin, TestCase):
         self.assertEqual(self.session_email(), "new@example.test")
         user = User.objects.get(email="new@example.test")
         self.assertFalse(user.has_usable_password())
-        self.assertEqual(Document.objects.get(owner=user).title, "New Document")
+        self.assertEqual(Workspace.objects.get(owner=user).name, "New Document")
 
     def test_signup_never_stores_a_submitted_password(self):
         self.post(
@@ -1237,3 +1237,51 @@ class VerifyExistingAddressesMigrationTests(TransactionTestCase):
         self.assertEqual(EmailAddress.objects.filter(email="held@example.test").count(), 1)
         self.assertEqual(EmailAddress.objects.filter(email="mixed@example.test").count(), 1)
         self.assertEqual(EmailAddress.objects.filter(email__iexact="cased@example.test").count(), 1)
+
+
+class StarterWorkspaceTests(TestCase):
+    def test_account_creation_supplies_one_workspace_and_updates_preserve_it(self):
+        user = User.objects.create_user("starter@example.test", "password")
+        workspace = Workspace.objects.get(owner=user)
+        self.assertEqual(workspace.name, "New Document")
+        self.assertFalse(workspace.members.exists())
+        user.first_name = "Changed"
+        user.save()
+        self.assertEqual(list(Workspace.objects.filter(owner=user)), [workspace])
+
+    def test_saving_reconstructed_account_preserves_its_workspaces(self):
+        user = User.objects.create_user("reconstructed@example.test", "password")
+        workspace = Workspace.objects.get(owner=user)
+        User(pk=user.pk, email=user.email, password=user.password, first_name="Changed").save()
+        user.refresh_from_db()
+        self.assertEqual(user.first_name, "Changed")
+        self.assertEqual(list(Workspace.objects.filter(owner=user)), [workspace])
+
+    def test_failed_workspace_creation_rolls_back_account(self):
+        with patch(
+            "django.db.models.query.QuerySet.create", side_effect=RuntimeError("unavailable")
+        ):
+            with self.assertRaisesMessage(RuntimeError, "unavailable"):
+                User.objects.create_user("failed@example.test", "password")
+        self.assertFalse(User.objects.filter(email="failed@example.test").exists())
+
+    def test_reads_and_sign_in_preserve_an_empty_account(self):
+        user = User.objects.create_user("empty@example.test", "password")
+        Workspace.objects.filter(owner=user).delete()
+        self.client.force_login(user, backend="django.contrib.auth.backends.ModelBackend")
+        for _ in range(2):
+            self.assertEqual(
+                self.client.get("/api/current-user").json(),
+                {"userId": str(user.pk)},
+            )
+            self.assertEqual(self.client.get("/api/notes/me?depth=1").json()["children"], [])
+        self.assertFalse(Workspace.objects.filter(owner=user).exists())
+
+    def test_fixture_provisioning_creates_once_and_preserves_an_empty_account(self):
+        for _ in range(2):
+            call_command("provision_user", email="fixture@example.test", password="password")
+        user = User.objects.get(email="fixture@example.test")
+        self.assertEqual(Workspace.objects.get(owner=user).name, "New Document")
+        Workspace.objects.filter(owner=user).delete()
+        call_command("provision_user", email=user.email, password="password")
+        self.assertFalse(Workspace.objects.filter(owner=user).exists())
