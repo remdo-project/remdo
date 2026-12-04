@@ -43,7 +43,9 @@ export async function resetDevelopmentData(
     });
   }
   if (workspaces.length > 0) {
-    await execute('./tools/django.sh', ['create_fixture_workspaces', JSON.stringify(workspaces)]);
+    const creating = execute('./tools/django.sh', ['create_fixture_workspaces']);
+    creating.child.stdin!.end(JSON.stringify(workspaces));
+    await creating;
   }
   return { documentCount: documents.length, workspaceCount: workspaces.length, userCount: users.length };
 }

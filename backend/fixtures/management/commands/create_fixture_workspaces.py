@@ -1,4 +1,5 @@
 import json
+import sys
 
 from accounts.models import User
 from django.core.management.base import BaseCommand
@@ -8,13 +9,16 @@ from workspaces.models import Workspace, WorkspaceMember
 
 
 class Command(BaseCommand):
-    help = "Internal fixture setup: create workspaces holding fixture READMEs and print IDs in input order."
-
-    def add_arguments(self, parser):
-        parser.add_argument("workspaces", type=json.loads)
+    help = (
+        "Internal fixture setup: create the workspaces a JSON list on stdin describes, holding "
+        "fixture READMEs, and print IDs in input order."
+    )
+    # Fixture READMEs together outgrow the size of one command-line argument.
+    stealth_options = ("stdin",)
 
     @transaction.atomic
-    def handle(self, workspaces, **options):
+    def handle(self, **options):
+        workspaces = json.load(options.get("stdin", sys.stdin))
         emails = {fixture["email"] for fixture in workspaces}
         emails.update(email for fixture in workspaces for email in fixture.get("members", []))
         users = {user.email: user for user in User.objects.filter(email__in=emails)}

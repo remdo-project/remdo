@@ -80,16 +80,18 @@ class FixtureWorkspacesTests(TestCase):
 
         call_command(
             "create_fixture_workspaces",
-            json.dumps(
-                [
-                    {"email": owner.email, "name": "fixture: flat", "readme": "- note1\n"},
-                    {
-                        "email": owner.email,
-                        "name": "Shared",
-                        "readme": "- shared\n",
-                        "members": [member.email],
-                    },
-                ]
+            stdin=io.StringIO(
+                json.dumps(
+                    [
+                        {"email": owner.email, "name": "fixture: flat", "readme": "- note1\n"},
+                        {
+                            "email": owner.email,
+                            "name": "Shared",
+                            "readme": "- shared\n",
+                            "members": [member.email],
+                        },
+                    ]
+                )
             ),
             stdout=out,
         )
