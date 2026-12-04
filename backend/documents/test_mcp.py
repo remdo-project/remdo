@@ -154,7 +154,11 @@ class McpTests(McpClient, TransactionTestCase):
                 {"parent": "doc", "notes": [{"text": "Note"}] * 1001},
                 "Append at most 1000 notes per call",
             ),
-            ("create_document", {"title": "x" * 201}, "a workspace name has 1 to 200 characters"),
+            (
+                "create_document",
+                {"title": "x" * 201},
+                "title: a workspace name has 1 to 200 characters",
+            ),
         ]:
             with (
                 self.subTest(name=name),

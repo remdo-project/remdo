@@ -33,6 +33,8 @@ operation and addresses notes by
 [reference](../outliner/note-model.md#note-kinds), so reading `me` lists the
 user's workspaces.
 
+- A document's title is its workspace's name: 1 to 200 characters, not all
+  whitespace.
 - A tool addresses a document by its workspace ID as its `documentId`, and a
   note with an [ID](../outliner/note-ids.md) by its
   [`noteAddress`](../outliner/note-ids.md#global-addresses). Results that
@@ -57,8 +59,7 @@ user's workspaces.
   - `INVALID_ARGUMENT`: the call cannot be performed as given, because an
     argument is malformed, the target cannot take the operation, or an append
     exceeds its [limit](#limits). Correct the call.
-  - `NOT_FOUND`: the document or
-    [note is unavailable](../outliner/open-document.md#state-and-observation).
+  - `NOT_FOUND`: the document or note is unavailable.
     No error reveals whether an unavailable document does not exist or the user
     cannot access it. The message says where to find what is available.
   - `FAILED_PRECONDITION`: a note changed since the caller read it, or a target

@@ -1,6 +1,7 @@
 """ChatGPT's published document tools, acting on workspaces: a document is a workspace's README."""
 
 import re
+from contextlib import contextmanager
 
 from django.db import transaction
 from documents.errors import UNAVAILABLE, OperationError
@@ -13,7 +14,7 @@ from .errors import DOCUMENT_NOT_FOUND
 
 NO_CHILD_LIST = "Only a note with children has a child list."
 TOO_DEEP = "notes: RemDo can't hold notes nested this deeply."
-LONE_SURROGATE = re.compile("[\ud800-\udfff]")
+UNREADABLE = re.compile("[\x00\ud800-\udfff]")
 LIST_MARKERS = {
     "bullet": (("bullet",), None),
     "number": (("number", None), None),
@@ -39,15 +40,24 @@ def opened(user, document_id, note_id=None):
         raise OperationError("NOT_FOUND", note_missing(note_id)) from error
 
 
-def changed(user, operations):
+@contextmanager
+def refusals(argument):
+    """Map note refusals to tool errors, naming the tool's `argument` where they name text."""
     try:
-        return notes.call(user, operations)
+        yield
     except notes.Refusal as error:
         # A workspace deleted since it was opened.
         message = DOCUMENT_NOT_FOUND if error.code == "NOT_FOUND" else str(error)
+        if message.startswith("text: "):
+            message = f"{argument}: {message.removeprefix('text: ')}"
         raise OperationError(error.code, message) from error
     except notes.NothingWritten as error:
         raise OperationError("UNAVAILABLE", UNAVAILABLE) from error
+
+
+def changed(user, operations, argument):
+    with refusals(argument):
+        return notes.call(user, operations)
 
 
 def list_documents(user):
@@ -56,7 +66,9 @@ def list_documents(user):
 
 
 def create_document(user, title):
-    [created] = changed(user, [{"op": "insert", "kind": "workspace", "text": title}])["results"]
+    [created] = changed(user, [{"op": "insert", "kind": "workspace", "text": title}], "title")[
+        "results"
+    ]
     return {"id": created["ref"], "title": title}
 
 
@@ -65,7 +77,7 @@ def rename_document(user, document_id, title):
     if workspace is None:
         raise OperationError("NOT_FOUND", DOCUMENT_NOT_FOUND)
     if workspace.name != title:
-        changed(user, [{"op": "setText", "target": document_id, "text": title}])
+        changed(user, [{"op": "setText", "target": document_id, "text": title}], "title")
     return {"id": document_id, "title": title}
 
 
@@ -130,8 +142,9 @@ def list_type(notes):
 
 
 def line_text(text):
-    # A Markdown line holds no surrounding whitespace, and collaboration replaced lone surrogates.
-    return LONE_SURROGATE.sub("�", " ".join(text.splitlines())).strip()
+    # A Markdown line holds no surrounding whitespace, Markdown reads NUL as U+FFFD, and
+    # collaboration replaced lone surrogates.
+    return UNREADABLE.sub("�", " ".join(text.splitlines())).strip()
 
 
 def fragment(notes, kind):
@@ -158,8 +171,20 @@ def texts(notes, level=0):
         yield from texts(note.children, level + 1)
 
 
+def levels(notes):
+    deepest, pending = 0, [(note, 1) for note in notes]
+    while pending:
+        note, level = pending.pop()
+        deepest = max(deepest, level)
+        pending.extend((child, level + 1) for child in note.get("children", []))
+    return deepest
+
+
 def append_children(user, document_id, note_id, new_notes):
     """Append the notes, giving each top-level one an ID, and return those IDs."""
+    # The schema allows 1,000 levels, past both the format's and Python's recursion limits.
+    if levels(new_notes) > text_format.MAX_NESTING // 2:
+        raise OperationError("INVALID_ARGUMENT", TOO_DEEP)
     with transaction.atomic():
         parent = opened(user, document_id, note_id)
         written = fragment(new_notes, list_type(outline_notes(parent)))
@@ -167,15 +192,19 @@ def append_children(user, document_id, note_id, new_notes):
         reading = text_format.read(text).children
         if list(texts(reading)) != list(texts(written)):
             raise OperationError("INVALID_ARGUMENT", TOO_DEEP)
-        [inserted] = changed(user, [{"op": "insert", "parent": parent.ref(), "text": text}])[
-            "results"
-        ]
-        refs, at = [], 0
-        for note in reading:
-            refs.append(inserted["refs"][at])
-            at += len(list(text_format.in_document_order([note])))
-        identified = changed(user, [{"op": "ensureId", "target": ref} for ref in refs])
-        return [result["id"] for result in identified["results"]]
+        call = parent.call
+        document = parent if isinstance(parent, Document) else parent.document
+        insert = {"op": "insert", "parent": parent.ref(), "text": text}
+        with refusals("notes"):
+            refs = call.apply(insert)["refs"]
+            top, at = [], 0
+            for note in reading:
+                top.append(call.note(refs[at]).cache_id)
+                at += len(list(text_format.in_document_order([note])))
+            # One change for every ID, as an Ensure ID per note rewrites the document each time.
+            ids = document.identify(top)
+            call.commit([insert], False)
+        return ids
 
 
 @transaction.atomic
@@ -199,4 +228,4 @@ def set_child_list_type(user, document_id, note_id, kind):
         text = text_format.write(text_format.Document(children=[line])).removesuffix("\n")
         operations.append({"op": "setText", "target": child.ref(), "text": text})
     if operations:
-        changed(user, operations)
+        changed(user, operations, "listType")

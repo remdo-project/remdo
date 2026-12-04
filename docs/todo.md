@@ -358,7 +358,7 @@ RemDo document, minimal but useful for real work.
   add deterministic coverage against the current ASGI service. Fakes and the
   Docker E2E path did not reproduce the original crash deterministically.
 - **Very deep appends.** The published append schema allows 1,000 nested
-  notes, but the [text format](format.md#note-model) holds 200 levels, so a
+  notes, but the [text format](format.md#note-model) holds 199 levels, so a
   deeper append is refused. The developer approved, on 2026-10-25, a temporary
   patch of the MCP SDK's JSON decoder in `backend/mcp_server/server.py`, whose
   parser stops near 100 nested notes; the patch now carries appends from there

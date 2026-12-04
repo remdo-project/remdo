@@ -4,6 +4,8 @@ from accounts.models import User
 from django.test import TestCase
 from documents.errors import OperationError
 from notes import service as notes
+from workspaces import store
+from workspaces.models import Workspace
 from workspaces.source import open_call
 
 from mcp_server import published
@@ -50,30 +52,35 @@ class PublishedToolTests(TestCase):
 
     def test_appends_in_the_parents_list_type_and_identifies_only_the_returned_notes(self):
         document_id = self.workspace("1. First\n")
+        revisions = len(list(store.history(Workspace.objects.get(pk=document_id))))
         returned = published.append_children(
             self.user,
             document_id,
             None,
             [
                 {"text": "  Second  ", "childListType": "check", "children": [{"text": "a\nb"}]},
-                {"text": "Third", "checked": True},
+                {"text": "Th\x00ird", "checked": True},
             ],
         )
         self.assertEqual(len(returned), 2)
         self.assertEqual(
             self.file(document_id),
             f"1. First\n2. Second\n    - id:: {returned[0]}\n    - [ ] a b\n"
-            f"3. [x] Third\n    - id:: {returned[1]}\n",
+            f"3. [x] Th\ufffdird\n    - id:: {returned[1]}\n",
+        )
+        self.assertEqual(
+            len(list(store.history(Workspace.objects.get(pk=document_id)))), revisions + 1
         )
 
     def test_refuses_notes_nested_deeper_than_the_text_format_holds(self):
         document_id = self.workspace()
-        note = {"text": "Leaf"}
-        for _ in range(250):
-            note = {"text": "Parent", "children": [note]}
-        with self.assertRaises(OperationError) as refused:
-            published.append_children(self.user, document_id, None, [note])
-        self.assertEqual(str(refused.exception), published.TOO_DEEP)
+        for parents in (199, 999):
+            note = {"text": "Leaf"}
+            for _ in range(parents):
+                note = {"text": "Parent", "children": [note]}
+            with self.subTest(parents=parents), self.assertRaises(OperationError) as refused:
+                published.append_children(self.user, document_id, None, [note])
+            self.assertEqual(str(refused.exception), published.TOO_DEEP)
         self.assertEqual(self.file(document_id), "")
 
     def test_converts_list_children_only_when_they_change_and_refuses_a_note_without_any(self):

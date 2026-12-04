@@ -30,11 +30,8 @@ interface SharedRoot {
   unobserveDeep: (callback: SharedRootObserver) => void;
 }
 
-function createHeadlessProviderFactory(authorization: string | undefined) {
-  const headers = {
-    'X-Remdo-Collaboration-Secret': config.env.COLLAB_INTERNAL_SECRET,
-    ...(authorization ? { Authorization: authorization } : {}),
-  };
+function createHeadlessProviderFactory() {
+  const headers = { 'X-Remdo-Collaboration-Secret': config.env.COLLAB_INTERNAL_SECRET };
   class HeadlessWebSocket extends WebSocket {
     constructor(url: string | URL) {
       super(url, { headers });
@@ -79,17 +76,6 @@ export function waitForEditorUpdate(editor: LexicalEditor): Promise<void> {
   });
 }
 
-interface HeadlessEditorOptions {
-  /** A delegated `Bearer` credential; operator tools omit it. */
-  authorization?: string;
-  /** Keep editor changes local instead of syncing them to the document. */
-  readOnly?: boolean;
-  /** Runs once the document has synced, before `run`; its changes are not counted as `run`'s writes. */
-  prepare?: (editor: LexicalEditor) => void;
-  /** Cancel opening the document; the signal does not cancel work once `run` starts. */
-  signal?: AbortSignal;
-}
-
 /**
  * Attach a headless Lexical editor to a collab document and run `run(editor)`
  * once the initial Yjs state has synced into the editor. It resolves only after
@@ -101,14 +87,12 @@ interface HeadlessEditorOptions {
 export async function withHeadlessEditor<T>(
   docId: string,
   run: (editor: LexicalEditor) => Promise<T> | T,
-  { authorization, readOnly = false, prepare, signal }: HeadlessEditorOptions = {},
 ): Promise<T> {
-  signal?.throwIfAborted();
   const docMap = new Map<string, Doc>();
   const session = new CollabSession({
     enabled: true,
     docId,
-    providerFactory: createHeadlessProviderFactory(authorization),
+    providerFactory: createHeadlessProviderFactory(),
   });
   session.attach(docMap);
   const provider = session.getProvider();
@@ -134,7 +118,7 @@ export async function withHeadlessEditor<T>(
     );
   };
   sharedRoot.observeDeep(observer);
-  const removeUpdateListener = readOnly ? () => {} : editor.registerUpdateListener((payload) => {
+  const removeUpdateListener = editor.registerUpdateListener((payload) => {
     const { prevEditorState, editorState, dirtyElements, dirtyLeaves, normalizedNodes, tags } = payload;
     syncLexicalUpdateToYjsV2__EXPERIMENTAL(
       binding,
@@ -156,13 +140,11 @@ export async function withHeadlessEditor<T>(
   let result: T;
   try {
     void provider.connect();
-    await session.awaitSynced(signal);
+    await session.awaitSynced();
     const initialUpdate = waitForEditorUpdate(editor);
     syncYjsStateToLexicalV2__EXPERIMENTAL(binding, syncProvider);
     await initialUpdate;
-    signal?.throwIfAborted();
 
-    prepare?.(editor);
     syncDoc.on('update', recordWrite);
     result = await run(editor);
     await session.awaitSynced();
