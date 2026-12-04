@@ -14,9 +14,11 @@ export async function call(operations: Array<components['schemas']['OperationReq
   return await response.json() as CallResult;
 }
 
-export async function readme(workspace: string) {
-  const response = await fetch(`${resolveApiServerOrigin()}/api/notes/${workspace}/README.md?content=true`);
-  return await response.json() as components['schemas']['Note'];
+export async function readme(workspace: string, query = 'content=true') {
+  const response = await fetch(`${resolveApiServerOrigin()}/api/notes/${workspace}/README.md?${query}`);
+  const note = await response.json() as components['schemas']['Note'];
+  if (note.kind !== 'document') throw new Error(`${workspace}/README.md is a ${note.kind}, not a document.`);
+  return note;
 }
 
 export async function createWorkspace(content: string, text = 'Test workspace') {

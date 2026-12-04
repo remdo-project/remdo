@@ -27,7 +27,9 @@ class AccountRoot:
             "text": self.user.email,
             "operations": list(self.operations),
         }
-        return with_children(node, workspaces.workspace_notes(self.user), depth)
+        return with_children(
+            node, workspaces.workspace_notes(self.user, self.call.read_runs), depth
+        )
 
     def insert(self, operation):
         new = self.call.new_kind(self, operation.get("kind"))
@@ -41,8 +43,8 @@ class AccountRoot:
 class AccountCall(Call):
     """A call on the account root itself, such as creating a workspace."""
 
-    def __init__(self, user):
-        super().__init__(user)
+    def __init__(self, user, read_runs=False):
+        super().__init__(user, read_runs)
         self.root = AccountRoot(self)
         self.created = []
 
@@ -62,13 +64,14 @@ class AccountCall(Call):
         return described, revision
 
 
-def read(user, ref=None, depth=1, content=False):
+def read(user, ref=None, depth=1, content=False, runs=False):
     """Read the note `ref` names, resolved from the user's account root."""
-    account = AccountCall(user)
+    account = AccountCall(user, read_runs=runs)
     workspace_id = account.parsed(ref, "ref")[0]
     if workspace_id is None:
         return account.root.read(depth, content)
-    return workspaces.open_call(user, workspace_id).note(ref, "ref").read(depth, content)
+    call = workspaces.open_call(user, workspace_id, read_runs=runs)
+    return call.note(ref, "ref").read(depth, content)
 
 
 def call(user, operations, expected=None, dry_run=False):

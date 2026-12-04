@@ -135,16 +135,20 @@ Behavioral clipboard rules (capture, removal, placement, and focus) live in
    not to its children: Read reports it as the note's ID, Set text leaves it,
    and leaf and fold rules ignore it. Set content can't add an ID the document
    lacked. **Deterministic.**
-5. When text written outside RemDo gives two notes one ID, reads report both,
-   each by its temporary reference, and a reference to that ID resolves to
-   neither. Ensure ID on one of them writes it a new ID. **Deterministic.**
+5. When text written outside RemDo gives two notes one ID, the first in
+   document order keeps it as its [cache ID](../../architecture.md#outline-tree),
+   so a reference to that ID resolves to the first, as its URL does. Ensure ID
+   on one of them writes it a new ID. A document's ID counts as its cache ID,
+   so a note sharing it, or holding it as its cache ID, gives way to the
+   document. **Deterministic.**
 6. A [reference](./note-model.md#note-kinds) is `me` for the caller's account
    root, `<workspaceId>` for a workspace, `<workspaceId>_<id>` for a note with
-   an ID, and `<workspaceId>/<path>` for a folder or file. Any other note of a
-   document has a temporary reference that Read returns, valid while the note
-   keeps its [cache ID](../../architecture.md#outline-tree); its form isn't
-   part of the contract.
-   **Deterministic.**
+   an ID no other note shares, and `<workspaceId>/<path>` for a folder or file.
+   Any other note of a workspace's document is `<workspaceId>_<cacheId>` with
+   its cache ID, valid while the note keeps it; once it loses it, the reference
+   names whichever note holds that value, as the URL does. `<workspaceId>_<x>`
+   resolves to the note whose ID is `x` when no other note shares it, and
+   otherwise to the note whose cache ID is `x`. **Deterministic.**
 7. A workspace opens at `/n/<workspaceId>`, and a note at
    `/n/<workspaceId>_<id>` with its ID or, when it has none, its
    [cache ID](../../architecture.md#outline-tree). The ID first written for a

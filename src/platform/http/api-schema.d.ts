@@ -200,6 +200,32 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AccountNote: {
+            ref: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "account";
+            text: string;
+            operations: string[];
+            hasChildren?: boolean;
+            children?: components["schemas"]["Note"][];
+        };
+        BodyNote: {
+            ref: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "body";
+            text: string;
+            operations: string[];
+            hasChildren?: boolean;
+            children?: components["schemas"]["Note"][];
+            version: string | null;
+            blocks?: unknown[][];
+        };
         CallRequest: {
             operations: components["schemas"]["OperationRequest"][];
             expected?: {
@@ -268,35 +294,70 @@ export interface components {
             readonly email: string;
             readonly name: string;
         };
+        DocumentNote: {
+            ref: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "document";
+            text: string;
+            operations: string[];
+            hasChildren?: boolean;
+            children?: components["schemas"]["Note"][];
+            version: string | null;
+            content?: string;
+            contentEncoding?: components["schemas"]["ContentEncodingEnum"];
+        };
         DocumentRequest: {
             /** @default  */
             title: string;
         };
-        Health: {
-            ok: boolean;
-        };
-        /**
-         * @description * `account` - account
-         *     * `workspace` - workspace
-         *     * `folder` - folder
-         *     * `file` - file
-         *     * `document` - document
-         *     * `outlineNote` - outlineNote
-         *     * `body` - body
-         * @enum {string}
-         */
-        KindEnum: "account" | "workspace" | "folder" | "file" | "document" | "outlineNote" | "body";
-        Note: {
+        FileNote: {
             ref: string;
-            kind: components["schemas"]["KindEnum"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "file";
             text: string;
             operations: string[];
-            version?: string | null;
             hasChildren?: boolean;
             children?: components["schemas"]["Note"][];
+            version: string | null;
             content?: string;
             contentEncoding?: components["schemas"]["ContentEncodingEnum"];
         };
+        FolderNote: {
+            ref: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "folder";
+            text: string;
+            operations: string[];
+            hasChildren?: boolean;
+            children?: components["schemas"]["Note"][];
+            version: string | null;
+        };
+        Health: {
+            ok: boolean;
+        };
+        Note: components["schemas"]["AccountNote"] | components["schemas"]["WorkspaceNote"] | components["schemas"]["FolderNote"] | components["schemas"]["FileNote"] | components["schemas"]["DocumentNote"] | components["schemas"]["OutlineNote"] | components["schemas"]["BodyNote"];
+        NoteMarker: {
+            kind: components["schemas"]["NoteMarkerKindEnum"];
+            number: number | null;
+            headingLevel: number | null;
+            checkbox: boolean;
+        };
+        /**
+         * @description * `bullet` - bullet
+         *     * `number` - number
+         *     * `heading` - heading
+         * @enum {string}
+         */
+        NoteMarkerKindEnum: "bullet" | "number" | "heading";
         /**
          * @description * `insert` - insert
          *     * `move` - move
@@ -319,6 +380,23 @@ export interface components {
             withChildren?: boolean;
             position?: components["schemas"]["PositionEnum"];
             sibling?: string;
+        };
+        OutlineNote: {
+            ref: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "outlineNote";
+            text: string;
+            operations: string[];
+            hasChildren?: boolean;
+            children?: components["schemas"]["Note"][];
+            version: string | null;
+            marker: components["schemas"]["NoteMarker"];
+            checked: boolean;
+            name?: string | null;
+            runs?: unknown[];
         };
         /**
          * @description * `first` - first
@@ -370,6 +448,19 @@ export interface components {
             /** Format: email */
             readonly email: string;
             readonly name: string;
+        };
+        WorkspaceNote: {
+            ref: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "workspace";
+            text: string;
+            operations: string[];
+            hasChildren?: boolean;
+            children?: components["schemas"]["Note"][];
+            version: string | null;
         };
         WorkspaceSharing: {
             readonly id: string;
@@ -638,6 +729,7 @@ export interface operations {
             query?: {
                 content?: boolean;
                 depth?: number;
+                runs?: boolean;
             };
             header?: never;
             path: {

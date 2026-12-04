@@ -72,8 +72,11 @@ class WorkspaceMcpTests(McpClient, TransactionTestCase):
             "insert_note", {"kind": "workspace", "text": "Plan", "content": "- a\n- b\n"}
         )
         [workspace] = inserted["results"]
-        document = await self.call_json("read_note", {"ref": f"{workspace['ref']}/README.md"})
+        document = await self.call_json(
+            "read_note", {"ref": f"{workspace['ref']}/README.md", "runs": True}
+        )
         [first, _] = document["children"]
+        self.assertEqual(first["runs"], [{"kind": "text", "text": "a", "marks": []}])
 
         ensured = await self.call_json("ensure_note_id", {"target": first["ref"]})
         [result] = ensured["results"]

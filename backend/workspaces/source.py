@@ -19,7 +19,7 @@ from .models import WORKSPACE_NAME_MAX_LENGTH
 DOCUMENT_SUFFIX = ".md"
 README = store.README
 MISSING_WORKSPACE = "The workspace is not available. Read the account root for them."
-TEMPORARY_REF = re.compile(rf"(.+{re.escape(DOCUMENT_SUFFIX)})/({text_format.NOTE_ID.pattern})")
+PATH_CACHE_REF = re.compile(rf"(.+{re.escape(DOCUMENT_SUFFIX)})/({text_format.NOTE_ID.pattern})")
 
 
 def decode(content):
@@ -105,6 +105,33 @@ def _detached(tree, cache_id):
     return copied, node
 
 
+def _marker_views(parsed):
+    """Each outline note's marker view, by id(): a number without a start follows the outline
+    sibling before it."""
+    views = {}
+
+    def walk(notes):
+        previous = None
+        for note in notes:
+            if note.kind != "outline":
+                continue
+            kind, *value = note.marker
+            number = None
+            if kind == "number":
+                number = value[0] if value[0] is not None else (previous or 0) + 1
+            previous = number
+            views[id(note)] = {
+                "kind": kind,
+                "number": number,
+                "headingLevel": value[0] if kind == "heading" else None,
+                "checkbox": note.checkbox is not None,
+            }
+            walk(note.children)
+
+    walk(parsed.children)
+    return views
+
+
 def _numbered(note):
     return note["kind"] == "outline" and note["marker"]["kind"] == "number"
 
@@ -144,12 +171,14 @@ class _Outline:
         self.tree = tree
         self.nodes = None
         self.notes = None
+        self.markers = None
 
     def pair(self, parsed):
         if self.nodes is None:
             pairs = list(_pairs(parsed.children, self.tree["children"]))
             self.nodes = {id(note): node for note, node in pairs}
             self.notes = {node["cacheId"]: note for note, node in pairs}
+            self.markers = _marker_views(parsed)
         return self
 
 
@@ -652,6 +681,16 @@ class Document(File):
     def node_of(self, note):
         return self.call.outline(self.path).pair(self.parsed).nodes[id(note)]
 
+    def marker_view(self, note):
+        """How an outline note's marker shows, as $noteMarkerViews in
+        src/client/editor/features/list-types/note-marker.ts gives it among its outline siblings."""
+        return self.call.outline(self.path).pair(self.parsed).markers[id(note)]
+
+    def cache_ref(self, cache_id):
+        """A note's reference by its cache ID, which names its document while that document's
+        cache IDs last only the call."""
+        return self.call.ref(f"{self.path}/{cache_id}")
+
     def identified(self):
         """Its notes that carry an ID, with their IDs, the document itself included."""
         return [
@@ -692,12 +731,7 @@ class Document(File):
             if note.kind == "body"
         ]
         self.change(tree, "INVALID_ARGUMENT", f"text: {CANT_HOLD}", bodies)
-        return {
-            "refs": [
-                self.call.ref(f"{self.path}/{node['cacheId']}")
-                for node in outline_tree.in_order(nodes)
-            ]
-        }
+        return {"refs": [self.cache_ref(node["cacheId"]) for node in outline_tree.in_order(nodes)]}
 
     def placed(self, children, nodes, operation):
         """`children` with `nodes` at the operation's position among them."""
@@ -723,6 +757,8 @@ class Document(File):
         return _landed([*children[:at], *nodes, *children[at:]], at, at + len(nodes))
 
     def note_with_cache_id(self, cache_id):
+        if cache_id == self.parsed.id:
+            return self
         note = self.call.outline(self.path).pair(self.parsed).notes.get(cache_id)
         return None if note is None else TextNote(self, note)
 
@@ -790,13 +826,12 @@ class Readme(Document):
     def version(self):
         return self.tree.files.get(self.path)
 
+    def cache_ref(self, cache_id):
+        return self.call.id_ref(cache_id)
+
 
 class TextNote(Note):
-    """An outline note or body of a document, as the text format reads it.
-
-    A note without an ID is referenced by its cache ID, a temporary reference Read returns, valid
-    while the note keeps that cache ID; its form isn't part of the contract.
-    """
+    """An outline note or body of a document, as the text format reads it."""
 
     kinds = ("outlineNote", "body")
 
@@ -827,17 +862,24 @@ class TextNote(Note):
         return self.note.text
 
     def ref(self):
-        # A shared ID resolves to neither note, so such a note keeps its temporary reference.
         note_id = self.document.own_id(self.note)
         if note_id is not None:
             return self.call.id_ref(note_id)
-        return self.call.ref(f"{self.path}/{self.cache_id}")
+        return self.document.cache_ref(self.cache_id)
 
     def children(self):
         return [TextNote(self.document, child) for child in self.note.children]
 
     def read(self, depth, content=False):
-        return with_children(super().read(depth), self.children(), depth)
+        node = super().read(depth)
+        if self.kind == "outlineNote":
+            node["marker"] = self.document.marker_view(self.note)
+            node["checked"] = text_format.is_checked(self.note)
+        if self.call.read_runs:
+            fields = ("blocks",) if self.kind == "body" else ("name", "runs")
+            tree = self.document.node_of(self.note)
+            node.update({field: tree[field] for field in fields})
+        return with_children(node, self.children(), depth)
 
     def set_text(self, operation):
         text = self.call.changed_text(self.text, operation)
@@ -937,18 +979,20 @@ CHANGES_OTHERS = (
 NOTE_KINDS = [*Note.registry, *TextNote.kinds]
 
 
-def workspace_notes(user):
+def workspace_notes(user, read_runs=False):
     """The workspaces the user owns or is a member of, as notes by name, for the account root."""
     workspaces = models.Workspace.objects.accessible_to(user).order_by("name", "id")
-    return [WorkspaceCall(user, workspace).note_at("") for workspace in workspaces]
+    return [
+        WorkspaceCall(user, workspace, read_runs=read_runs).note_at("") for workspace in workspaces
+    ]
 
 
-def open_call(user, workspace_id, expected=None):
+def open_call(user, workspace_id, expected=None, read_runs=False):
     """A call on a workspace the user owns or is a member of; others are refused as missing."""
     workspace = models.Workspace.objects.accessible_to(user).filter(pk=workspace_id).first()
     if workspace is None:
         raise Refusal("NOT_FOUND", MISSING_WORKSPACE)
-    return WorkspaceCall(user, workspace, expected)
+    return WorkspaceCall(user, workspace, expected, read_runs)
 
 
 def create_workspace(call, name, content):
@@ -973,8 +1017,8 @@ class WorkspaceCall(Call):
     # tests turn this off to keep the folder and plain-file kinds working.
     single_file = True
 
-    def __init__(self, user, workspace, expected=None):
-        super().__init__(user)
+    def __init__(self, user, workspace, expected=None, read_runs=False):
+        super().__init__(user, read_runs)
         self.workspace = workspace
         self.tree = Tree(workspace)
         self.name = workspace.name
@@ -1009,7 +1053,7 @@ class WorkspaceCall(Call):
         return paths
 
     def note(self, ref, field="target"):
-        """The note a reference names; a temporary reference resolves in the document as it is."""
+        """The note a reference names; a cache-ID reference resolves in the document as it is."""
         _, path, note_id = self.parsed(ref, field)
         if note_id:
             return self.note_with_id(note_id, field)
@@ -1027,12 +1071,12 @@ class WorkspaceCall(Call):
         return self.note_at(path)
 
     def cached(self, path):
-        """The document and cache ID a note's temporary reference names, if it is one."""
-        match = TEMPORARY_REF.fullmatch(path)
+        """The document and cache ID a note's reference by document path names, if it is one."""
+        match = PATH_CACHE_REF.fullmatch(path)
         if not match:
             return None, None
         document_path, cache_id = match.groups()
-        if not self.is_readme(document_path) and self.tree.kind(document_path) != "document":
+        if self.is_readme(document_path) or self.tree.kind(document_path) != "document":
             return None, None
         return self.note_at(document_path), cache_id
 
@@ -1073,20 +1117,29 @@ class WorkspaceCall(Call):
         return self._holders.get(note_id, [])
 
     def note_with_id(self, note_id, field):
+        """The note whose ID no other note shares, or else the README note holding it as its cache
+        ID, which for a shared ID is the first to give it (docs/specs/outliner/note-ids.md)."""
         found = self.holders(note_id)
-        if len(found) != 1:
-            # Two notes sharing an ID resolve to neither (docs/specs/outliner/note-ids.md).
-            reason = "no note has" if not found else "more than one note has"
+        if len(found) == 1:
+            return found[0]
+        cached = self.note_with_cache_id(note_id)
+        if cached is None:
+            reason = "more than one note has" if found else "no note has"
             self.refuse("NOT_FOUND", f"{field}: {reason} ID {note_id!r}.")
-        return found[0]
+        return cached
+
+    def note_with_cache_id(self, cache_id):
+        return self.note_at(README).note_with_cache_id(cache_id) if self.single_file else None
 
     def id_ref(self, note_id):
         return f"{self.workspace.pk}_{note_id}"
 
     def new_id(self):
+        # A written ID claims its value from a cache ID holding it, which would move that note's
+        # references to the new one.
         while True:
             note_id = models.workspace_id()
-            if not self.holders(note_id):
+            if not self.holders(note_id) and self.note_with_cache_id(note_id) is None:
                 return note_id
 
     def note_at(self, path):

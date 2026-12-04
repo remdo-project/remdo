@@ -66,9 +66,10 @@ class Call:
     Each source kind subclasses it to find its notes and save what they changed.
     """
 
-    def __init__(self, user):
+    def __init__(self, user, read_runs=False):
         self.user = user
         self.index = None
+        self.read_runs = read_runs
 
     def note(self, ref, field):
         raise NotImplementedError

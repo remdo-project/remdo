@@ -30,7 +30,9 @@ class MatchTests(SimpleTestCase):
                     note["cacheId"] = note.get("id") or f"n{index}"
                 ids = [note["cacheId"] for note in notes_of(base)]
 
-                matched = outline_tree.match(tree_of(case["read"]), base)
+                read = tree_of(case["read"])
+                read["id"] = case.get("documentId")
+                matched = outline_tree.match(read, base)
 
                 taken = [note["cacheId"] for note in notes_of(matched)]
                 self.assertEqual(
@@ -49,6 +51,14 @@ class MatchTests(SimpleTestCase):
         first, second = (note["cacheId"] for note in matched["children"])
         self.assertEqual(first, "same")
         self.assertNotIn(second, (None, "same"))
+
+    def test_a_note_never_takes_the_documents_id_as_its_cache_id(self):
+        tree = tree_of("- id:: k1\n\n- a\n")
+        tree["children"][0]["cacheId"] = "k1"
+
+        [note] = outline_tree.match(tree)["children"]
+
+        self.assertNotIn(note["cacheId"], (None, "k1"))
 
     def test_a_tree_without_a_base_gets_new_cache_ids(self):
         matched = outline_tree.match(tree_of("- a\n    > body\n"))

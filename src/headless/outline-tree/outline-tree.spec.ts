@@ -240,10 +240,10 @@ function inOrder(notes: readonly TreeNote[]): TreeNote[] {
 
 // The same cases check Python's matching (test_outline_tree.py).
 describe('matching a read tree to a document', () => {
-  interface MatchCase { name: string; base: string; read: string; takes: (number | null)[] }
+  interface MatchCase { name: string; base: string; read: string; documentId?: string; takes: (number | null)[] }
   const cases = parse(readFileSync('tests/fixtures/outline-tree/match.yaml', 'utf8')) as MatchCase[];
 
-  it.each(cases)('$name', ({ base, read, takes }) => {
+  it.each(cases)('$name', ({ base, read, documentId, takes }) => {
     const tree = readTestDocument(base).document;
     inOrder(tree.children).forEach((child, index) => {
       child.cacheId = (child.kind === 'outline' && child.id) || `n${index}`;
@@ -251,7 +251,7 @@ describe('matching a read tree to a document', () => {
     const doc = opened(tree);
     const ids = inOrder(readTree(doc).children).map((child) => child.cacheId);
 
-    applyTree(doc, readTestDocument(read).document);
+    applyTree(doc, { ...readTestDocument(read).document, id: documentId ?? null });
 
     const taken = inOrder(readTree(doc).children).map((child) => ids.indexOf(child.cacheId));
     expect(taken.map((index) => (index === -1 ? null : index))).toEqual(takes);
@@ -330,6 +330,15 @@ describe('applying to an editor', () => {
     expect(afterSecond).toMatchObject({ cacheId: 'k3x9', id: 'k3x9' });
     expect(afterFirst!.cacheId).not.toBe('k3x9');
     expect(editor.getEditorState().read(() => $isNoteFolded($item('k3x9')))).toBe(true);
+  });
+
+  it('never gives a note the document\'s ID as its cache ID', () => {
+    const editor = editorWith({ id: null, children: [note('first')] });
+
+    editor.update(() => $applyTree({ id: 'k3x9', children: [note('second', { cacheId: 'k3x9' })] }), { discrete: true });
+
+    const [created] = editor.getEditorState().read($readTree).children as OutlineNote[];
+    expect(created!.cacheId).not.toBe('k3x9');
   });
 
   it('gives a note created twice from one cache ID a fresh one the second time', () => {

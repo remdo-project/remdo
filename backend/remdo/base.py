@@ -197,6 +197,7 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "1",
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
+    "ENUM_NAME_OVERRIDES": {"NoteMarkerKindEnum": "notes.serializers.MARKER_KINDS"},
 }
 
 PUBLIC_PAGES_DIR = Path(__file__).resolve().parents[2] / "content" / "pages"

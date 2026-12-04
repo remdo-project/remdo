@@ -575,6 +575,30 @@ def _note_json(note):
     }
 
 
+# What String.prototype.trim removes, which str.strip's default doesn't match.
+JS_WHITESPACE = (
+    "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008"
+    "\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
+)
+
+
+def is_checked(note):
+    """Whether an outline note is checked: its checkbox says so, or it has none and all its text,
+    dates aside, is struck through, as isStruck in src/headless/outline-tree/runs.ts reads it."""
+    if note.checkbox is not None:
+        return note.checkbox == "checked"
+    texts = [run for run in _text_runs(note.runs) if run.text.strip(JS_WHITESPACE)]
+    return bool(texts) and all("strike" in run.marks for run in texts)
+
+
+def _text_runs(runs):
+    for run in runs:
+        if run.kind == "text":
+            yield run
+        elif run.kind == "link":
+            yield from _text_runs(run.runs)
+
+
 def blocks_json(lines):
     """The tree's blocks for a body's lines."""
     return [[_run_json(run) for run in block] for block in body_blocks(lines)]

@@ -35,7 +35,7 @@
   after: |
     - buy bread
 
-- name: notes named by temporary references change together
+- name: notes named by cache-ID references change together
   before: |
     - a
     - b
@@ -46,7 +46,7 @@
     - a2
     - b2
 
-- name: a temporary reference holds after an earlier operation moved notes
+- name: a cache-ID reference holds after an earlier operation moved notes
   before: |
     - a
     - b

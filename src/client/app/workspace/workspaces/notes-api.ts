@@ -2,6 +2,7 @@ import { api, requireData } from '#platform/http/api-client';
 import type { components } from '#platform/http/api-schema';
 
 export type NoteRead = components['schemas']['Note'];
+export type NoteOf<K extends NoteRead['kind']> = Extract<NoteRead, { kind: K }>;
 export type NoteOperation = components['schemas']['OperationRequest'];
 export type CallResult = components['schemas']['CallResult'];
 
@@ -17,6 +18,16 @@ export async function readNote(
   signal?: AbortSignal,
 ): Promise<NoteRead> {
   return dataOrRefusal(await api.GET('/api/notes/{ref}', { params: { path: { ref }, query }, signal }));
+}
+
+export async function readDocument(
+  ref: string,
+  query: { depth?: number; content?: boolean },
+  signal?: AbortSignal,
+): Promise<NoteOf<'document'>> {
+  const note = await readNote(ref, query, signal);
+  if (note.kind !== 'document') throw new Error(`${ref} is a ${note.kind}, not a document.`);
+  return note;
 }
 
 export async function callNotes(operations: NoteOperation[], signal?: AbortSignal): Promise<CallResult> {

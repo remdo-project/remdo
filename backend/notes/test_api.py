@@ -4,6 +4,10 @@ from accounts.models import User
 from django.test import TestCase
 from workspaces import store
 from workspaces.models import Workspace
+from workspaces.source import NOTE_KINDS
+
+from .serializers import NOTE_SHAPES
+from .service import AccountRoot
 
 
 class NotesApiTests(TestCase):
@@ -23,6 +27,29 @@ class NotesApiTests(TestCase):
             {"operations": operations, "expected": expected or {}},
             content_type="application/json",
         )
+
+    def test_each_note_read_returns_has_its_kinds_published_shape(self):
+        self.assertEqual(set(NOTE_SHAPES), {AccountRoot.kind, *NOTE_KINDS})
+        workspace = Workspace.objects.create(name="Plan", owner=self.user)
+        content = b"- [x] a\n\n    > body\n1. b\n"
+        store.commit(workspace, self.user, "", {"README.md": (None, content)})
+
+        def walk(note):
+            yield note
+            for child in note.get("children", []):
+                yield from walk(child)
+
+        notes = [
+            *walk(self.read("me", depth=5, runs=True).json()),
+            self.read(f"{workspace.pk}/README.md", content=True).json(),
+        ]
+
+        for note in notes:
+            with self.subTest(note["kind"]):
+                shape = NOTE_SHAPES[note["kind"]](data=note)
+                self.assertTrue(shape.is_valid(), shape.errors)
+        kinds = {"account", "workspace", "document", "outlineNote", "body"}
+        self.assertEqual({note["kind"] for note in notes}, kinds)
 
     def test_only_signed_in_users_reach_notes(self):
         self.client.logout()

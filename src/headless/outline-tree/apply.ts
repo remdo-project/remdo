@@ -40,7 +40,9 @@ export function $applyTree(document: Document): void {
     if (live.has(cacheId)) $setCacheId(item, createUniqueNoteId(), live);
     else live.set(cacheId, item);
   });
-  const matching = $matchByIds(document.children, live);
+  const holder = document.id === null ? undefined : live.get(document.id);
+  if (holder) $setCacheId(holder, createUniqueNoteId(), live);
+  const matching = $matchByIds(document.children, live, document.id);
   $applyChildren(list, document.children, matching);
   for (const item of items) {
     if (!matching.kept.has(item.getKey()) && item.isAttached()) removeNoteSubtree(item);
@@ -58,6 +60,8 @@ function $forEachNoteAndBody(list: ListNode, visit: (item: ListItemNode) => void
 
 interface Matching {
   live: Map<string, ListItemNode>;
+  /** The document's ID, which counts as its cache ID, so no note holds or claims it. */
+  documentId: string | null;
   // Node keys, since a node written during the update is a different object afterwards.
   kept: Set<NodeKey>;
   /** The live note each tree note updates, found by its cache ID or written ID. */
@@ -71,8 +75,8 @@ interface Matching {
  * IDs, each in document order, so a written ID keeps its note and the first tree note giving it
  * takes it.
  */
-function $matchByIds(notes: readonly TreeNote[], live: Map<string, ListItemNode>): Matching {
-  const matching: Matching = { live, kept: new Set(), targets: new Map(), owners: new Map() };
+function $matchByIds(notes: readonly TreeNote[], live: Map<string, ListItemNode>, documentId: string | null): Matching {
+  const matching: Matching = { live, documentId, kept: new Set(), targets: new Map(), owners: new Map() };
   const claim = (note: TreeNote, item: ListItemNode | undefined) => {
     if (!item || matching.kept.has(item.getKey()) || matching.targets.has(note)) return;
     matching.kept.add(item.getKey());
@@ -83,7 +87,7 @@ function $matchByIds(notes: readonly TreeNote[], live: Map<string, ListItemNode>
     if (note.kind === 'outline') visit(note.children, match);
   });
   visit(notes, (note) => {
-    if (note.kind !== 'outline' || note.id === null || matching.owners.has(note.id)) return;
+    if (note.kind !== 'outline' || note.id === null || note.id === documentId || matching.owners.has(note.id)) return;
     matching.owners.set(note.id, note);
     const holder = live.get(note.id);
     if (holder && $hasTextId(holder)) claim(note, holder);
@@ -111,7 +115,7 @@ function $claimWrittenId(item: ListItemNode, note: OutlineNote, { live, owners }
 }
 
 function $applyChildren(list: ListNode, notes: readonly TreeNote[], matching: Matching) {
-  const { live, kept, targets } = matching;
+  const { live, documentId, kept, targets } = matching;
   const current = getChildItems(list);
   const position = new Map(current.map((item, index) => [item.getKey(), index]));
   const matched = notes.map((note) => targets.get(note) ?? null);
@@ -123,7 +127,8 @@ function $applyChildren(list: ListNode, notes: readonly TreeNote[], matching: Ma
     if (!item) {
       item = $createListItemNode();
       // A cache ID another note holds would duplicate it, so the created note gets a fresh one.
-      $setCacheId(item, note.cacheId !== null && !live.has(note.cacheId) ? note.cacheId : createUniqueNoteId(), live);
+      const free = note.cacheId !== null && note.cacheId !== documentId && !live.has(note.cacheId);
+      $setCacheId(item, free ? note.cacheId! : createUniqueNoteId(), live);
       $setNoteMarker(item, markerOf(note));
       kept.add(item.getKey());
       $place(list, previous, [item]);

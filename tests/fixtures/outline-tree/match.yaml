@@ -3,6 +3,7 @@
 # - base: the base tree's text; its notes hold the cache IDs n0, n1, … in document order, or the
 #   ID their text writes;
 # - read: the text the read tree comes from;
+# - documentId: the read tree's document ID, if any;
 # - takes: for each note of the read tree, in document order, the index of the base note whose
 #   cache ID it takes, or null for a new one.
 
@@ -126,6 +127,25 @@
         - id:: n0
     - a
   takes: [0, null]
+
+- name: the document's ID claims its value from the note holding it as its cache ID
+  base: |
+    - a
+    - b
+  read: |
+    - a
+    - b
+  documentId: n1
+  takes: [0, null]
+
+- name: a note writing the document's ID keeps its own cache ID
+  base: |
+    - a
+  read: |
+    - a
+        - id:: k1
+  documentId: k1
+  takes: [0]
 
 - name: of two notes writing one ID, the first in document order takes it
   base: |

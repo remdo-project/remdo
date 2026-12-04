@@ -182,8 +182,8 @@ REF = {
     "type": "string",
     "description": "A note reference, as read_note returns it: `me` for the account root, "
     "which lists the user's workspaces, a workspace ID, `<workspaceId>/README.md` for a "
-    "workspace's document, `<workspaceId>_<id>` for a note or document with an ID, or the "
-    "reference read_note returned for any other note.",
+    "workspace's document, or `<workspaceId>_<id>` for a note or document. Pass back the "
+    "`ref` read_note returned.",
 }
 EXPECTED = {
     "type": "object",
@@ -251,10 +251,11 @@ NOTE_TOOLS = [
         "Read a note: the account root (`me`, the default), which lists the "
         "workspaces, a workspace, whose one child is its Markdown document README.md, that "
         "document, or one of its outline notes and bodies. Returns its kind, text (a name, or "
-        "a note's lines as written), the operations it offers, its version, and its children "
-        "to the given depth. A note without an ID comes with a reference to pass back, which "
-        "holds until the note is deleted or replaced. Pass the versions you read as `expected` "
-        "when replacing a document's whole content.",
+        "a note's lines as written), the operations it offers, its version, an outline note's "
+        "marker and whether it is checked, and its children to the given depth. A note without "
+        "an ID comes with a reference to pass back, which holds until the note is deleted or "
+        "replaced. Pass the versions you read as `expected` when replacing a document's whole "
+        "content.",
         {
             "ref": {**REF, "description": "The note to read. Defaults to `me`."},
             "depth": {
@@ -268,6 +269,11 @@ NOTE_TOOLS = [
                 "type": "boolean",
                 "description": "Also return a document's content, as UTF-8 text or, for other "
                 "bytes, base64.",
+            },
+            "runs": {
+                "type": "boolean",
+                "description": "Also return each outline note's name and runs and each body's "
+                "blocks, as structured JSON.",
             },
         },
         [],
@@ -352,7 +358,8 @@ NOTE_TOOLS = [
         "Ensure note ID",
         "Return the ID of a workspace document or one of its outline notes, writing a new one "
         "into the document when the note has none. A `note:<id>` link in the same workspace, "
-        "or the reference `<workspaceId>_<id>`, reaches the note through edits and moves.",
+        "or the reference `<workspaceId>_<id>`, reaches the note through edits and moves; the "
+        "reference read_note gives a note without an ID may not.",
         {
             "target": {**REF, "description": "The note whose ID to return."},
             "dryRun": DRY_RUN,
