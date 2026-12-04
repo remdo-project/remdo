@@ -10,7 +10,7 @@ from django.core.management import call_command
 from django.test import Client, SimpleTestCase, TestCase, override_settings
 from workspaces.models import Workspace
 
-from .models import DOCUMENT_TITLE_MAX_LENGTH, Document, DocumentContent, DocumentGrant
+from .models import Document
 
 
 class ConfigurationTests(SimpleTestCase):
@@ -48,9 +48,6 @@ class DocumentFlowTests(TestCase):
     def post(self, path, body=None, **headers):
         return self.send("post", path, body, **headers)
 
-    def put(self, path, body=None, **headers):
-        return self.send("put", path, body, **headers)
-
     def authorize(self, document_id):
         return self.client.get(
             f"/internal/collaboration/documents/{document_id}/authorize",
@@ -70,283 +67,37 @@ class DocumentFlowTests(TestCase):
         self.assertEqual(response.json()["data"]["user"]["email"], email.lower())
         return response
 
-    def test_sign_in_bootstrap_create_list_and_reopen(self):
+    def insert(self, name, **headers):
+        return self.post("/api/notes", self.insertion(name), **headers)
+
+    @staticmethod
+    def insertion(name):
+        operation = {"op": "insert", "parent": "me", "kind": "workspace", "text": name}
+        return {"operations": [operation], "expected": {}, "dryRun": False}
+
+    def test_sign_in_bootstrap_and_reopen(self):
         self.sign_in()
         bootstrap = self.client.get("/api/current-user").json()
         self.assertEqual(bootstrap, {"userId": str(self.owner.pk)})
         self.assertEqual(self.client.get("/api/current-user").json(), bootstrap)
-        response = self.post("/api/documents", {"title": "Research"})
-        self.assertEqual(response.status_code, 201)
-        document = response.json()
-        self.assertRegex(document["id"], r"^[1-9A-HJ-NP-Za-km-z]{10}$")
-        self.assertIn(document, self.client.get("/api/documents").json())
-        # A fresh HTTP client reads durable sessions and metadata, not process-local state.
+        self.assertEqual(self.insert("Research").status_code, 200)
+        # A fresh HTTP client reads durable sessions and data, not process-local state.
         reopened = Client()
         reopened.cookies = self.client.cookies.copy()
-        self.assertIn(document, reopened.get("/api/documents").json())
-        self.assertEqual(Document.objects.filter(owner=self.owner).count(), 1)
+        listed = [child["text"] for child in reopened.get("/api/notes/me").json()["children"]]
+        self.assertIn("Research", listed)
 
-    def test_another_account_cannot_list_or_access_documents(self):
+    def test_another_account_cannot_access_documents(self):
         document = Document.objects.create(owner=self.owner, title="Private")
         self.sign_in("other@example.test", "Other-password-123")
-        self.assertEqual(
-            [item["id"] for item in self.client.get("/api/documents").json()],
-            [],
-        )
         self.assertEqual(self.authorize(document.id).status_code, 403)
         self.assertEqual(self.authorize("unknown").status_code, 404)
-
-    def test_owner_shares_with_existing_account_and_grant_is_idempotent(self):
-        document = Document.objects.create(owner=self.owner, title="Shared")
-        private = Document.objects.create(owner=self.owner, title="Private research")
-        self.sign_in()
-        path = f"/api/documents/{document.id}/access"
-        response = self.post(path, {"email": " OTHER@EXAMPLE.TEST "})
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["granteeUserId"], str(self.other.pk))
-        self.assertEqual(response.json()["documentId"], document.id)
-        self.assertEqual(self.post(path, {"email": self.other.email}).json(), response.json())
-        self.assertEqual(DocumentGrant.objects.count(), 1)
-        listing = self.client.get("/api/documents").json()
-        shared = next(item for item in listing if item["id"] == document.id)
-        self.assertTrue(shared["shareable"])
-        self.assertEqual(shared["access"], [response.json()])
-        self.sign_out()
-        self.sign_in(self.other.email, "Other-password-123")
-        listing = self.client.get("/api/documents").json()
-        self.assertCountEqual(
-            [item["id"] for item in listing],
-            [document.id],
-        )
-        self.assertFalse(next(item for item in listing if item["id"] == document.id)["shareable"])
-        self.assertEqual(self.authorize(document.id).status_code, 200)
-        self.assertEqual(self.authorize(private.id).status_code, 403)
-
-    def test_only_owner_receives_recipient_details(self):
-        document = Document.objects.create(owner=self.owner)
-        self.owner.first_name = "Alice"
-        self.owner.last_name = "Owner"
-        self.owner.save()
-        third = User.objects.create_user("third@example.test")
-        for recipient in (self.other, third):
-            DocumentGrant.objects.create(document=document, user=recipient)
-        self.client.force_login(self.owner, backend="django.contrib.auth.backends.ModelBackend")
-        listing = self.client.get("/api/documents").json()
-        self.assertCountEqual(
-            [item["id"] for item in listing],
-            list(Document.objects.filter(owner=self.owner).values_list("id", flat=True)),
-        )
-        shared = next(item for item in listing if item["id"] == document.id)
-        self.assertIsNone(shared["sharedBy"])
-        self.assertCountEqual(
-            [grant["email"] for grant in shared["access"]], [self.other.email, third.email]
-        )
-        for recipient in (self.other, third):
-            with self.subTest(recipient=recipient.email):
-                self.client.force_login(
-                    recipient, backend="django.contrib.auth.backends.ModelBackend"
-                )
-                listing = self.client.get("/api/documents").json()
-                self.assertCountEqual(
-                    [item["id"] for item in listing],
-                    [document.id],
-                )
-                self.assertTrue(all(item["access"] == [] for item in listing))
-                incoming = next(item for item in listing if item["id"] == document.id)
-                self.assertEqual(
-                    incoming["sharedBy"],
-                    {
-                        "userId": str(self.owner.pk),
-                        "email": self.owner.email,
-                        "name": "Alice Owner",
-                    },
-                )
-
-    def test_sharing_rejects_unknown_self_and_invalid_email(self):
-        document = Document.objects.create(owner=self.owner)
-        self.sign_in()
-        for email, message in (
-            ("missing@example.test", "No account with this email exists on this server."),
-            (self.owner.email, "You already own this document."),
-            ("invalid", "Enter a valid email address."),
-        ):
-            with self.subTest(email=email):
-                response = self.post(f"/api/documents/{document.id}/access", {"email": email})
-                self.assertEqual(response.status_code, 400)
-                self.assertEqual(response.json(), {"email": [message]})
-        self.assertFalse(DocumentGrant.objects.exists())
-
-    def test_owner_and_grantee_rename_the_document(self):
-        document = Document.objects.create(owner=self.owner, title="Draft")
-        DocumentGrant.objects.create(document=document, user=self.other)
-        path = f"/api/documents/{document.id}"
-
-        self.sign_in()
-        response = self.put(path, {"title": "  Quarterly  plan  "})
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["title"], "Quarterly  plan")
-        self.sign_out()
-
-        self.sign_in(self.other.email, "Other-password-123")
-        self.assertEqual(self.put(path, {"title": "Grantee name"}).status_code, 200)
-        document.refresh_from_db()
-        self.assertEqual(document.title, "Grantee name")
-        self.sign_out()
-
-        # Users with access see the committed name in their own listing.
-        self.sign_in()
-        listing = self.client.get("/api/documents").json()
-        self.assertEqual(
-            next(item for item in listing if item["id"] == document.id)["title"],
-            "Grantee name",
-        )
-
-    def test_rename_accepts_a_name_at_the_title_limit(self):
-        document = Document.objects.create(owner=self.owner, title="Draft")
-        at_limit = "x" * DOCUMENT_TITLE_MAX_LENGTH
-        self.sign_in()
-
-        self.assertEqual(
-            self.put(f"/api/documents/{document.id}", {"title": at_limit}).status_code, 200
-        )
-        document.refresh_from_db()
-        self.assertEqual(document.title, at_limit)
-
-    def test_rename_requires_a_session_and_a_whole_name(self):
-        document = Document.objects.create(owner=self.owner, title="Draft")
-        path = f"/api/documents/{document.id}"
-        self.assertEqual(self.put(path, {"title": "Unauthenticated"}).status_code, 403)
-
-        self.sign_in()
-        # Rename submits a complete name, so the partial-update verb stays off.
-        self.assertEqual(self.send("patch", path, {"title": "Partial"}).status_code, 405)
-
-        document.refresh_from_db()
-        self.assertEqual(document.title, "Draft")
-
-    def test_rename_rejects_an_empty_name_and_an_inaccessible_document(self):
-        document = Document.objects.create(owner=self.owner, title="Draft")
-        unreachable = Document.objects.create(owner=self.other, title="Theirs")
-        self.sign_in()
-
-        self.assertEqual(
-            self.put(f"/api/documents/{document.id}", {"title": "   "}).status_code, 400
-        )
-        self.assertEqual(
-            self.put(f"/api/documents/{unreachable.id}", {"title": "Taken"}).status_code, 404
-        )
-        over_limit = "x" * (DOCUMENT_TITLE_MAX_LENGTH + 1)
-        self.assertEqual(
-            self.put(f"/api/documents/{document.id}", {"title": over_limit}).status_code, 400
-        )
-
-        document.refresh_from_db()
-        unreachable.refresh_from_db()
-        self.assertEqual(document.title, "Draft")
-        self.assertEqual(unreachable.title, "Theirs")
-
-    def test_owner_deletes_a_shared_document_with_its_content_and_grants(self):
-        document = Document.objects.create(owner=self.owner, title="Draft")
-        DocumentGrant.objects.create(document=document, user=self.other)
-        DocumentContent.objects.create(document=document, state=b"state")
-        path = f"/api/documents/{document.id}"
-
-        self.sign_in()
-        listed = next(
-            item for item in self.client.get("/api/documents").json() if item["id"] == document.id
-        )
-        self.assertTrue(listed["deletable"])
-        self.assertEqual(self.send("delete", path).status_code, 204)
-        self.assertFalse(Document.objects.filter(pk=document.id).exists())
-        self.assertFalse(DocumentGrant.objects.filter(document_id=document.id).exists())
-        self.assertFalse(DocumentContent.objects.filter(document_id=document.id).exists())
-        self.assertEqual(self.send("delete", path).status_code, 404)
-        self.sign_out()
-
-        self.sign_in(self.other.email, "Other-password-123")
-        listing = self.client.get("/api/documents").json()
-        self.assertNotIn(document.id, [item["id"] for item in listing])
-        self.assertEqual(self.authorize(document.id).status_code, 404)
-
-    def test_only_the_owner_deletes_a_document(self):
-        document = Document.objects.create(owner=self.owner, title="Draft")
-        DocumentGrant.objects.create(document=document, user=self.other)
-        unreachable = Document.objects.create(owner=self.owner, title="Private")
-        self.assertEqual(self.send("delete", f"/api/documents/{document.id}").status_code, 403)
-
-        self.sign_in(self.other.email, "Other-password-123")
-        listed = next(
-            item for item in self.client.get("/api/documents").json() if item["id"] == document.id
-        )
-        self.assertFalse(listed["deletable"])
-        self.assertEqual(self.send("delete", f"/api/documents/{document.id}").status_code, 403)
-        self.assertEqual(self.send("delete", f"/api/documents/{unreachable.id}").status_code, 404)
-
-        self.assertTrue(Document.objects.filter(pk=document.id).exists())
-        self.assertTrue(DocumentGrant.objects.filter(document=document, user=self.other).exists())
-        self.assertTrue(Document.objects.filter(pk=unreachable.id).exists())
-
-    def test_deleting_the_last_document_leaves_an_empty_workspace(self):
-        Document.objects.filter(owner=self.owner).delete()
-        document = Document.objects.create(owner=self.owner, title="Only")
-        self.sign_in()
-
-        self.assertEqual(self.send("delete", f"/api/documents/{document.id}").status_code, 204)
-        self.assertEqual(self.client.get("/api/documents").json(), [])
-
-    def test_only_owner_can_grant_access_even_if_recipient_or_admin(self):
-        document = Document.objects.create(owner=self.owner)
-        DocumentGrant.objects.create(document=document, user=self.other)
-        self.other.is_staff = self.other.is_superuser = True
-        self.other.save()
-        self.sign_in(self.other.email, "Other-password-123")
-        self.assertEqual(
-            self.post(
-                f"/api/documents/{document.id}/access", {"email": self.owner.email}
-            ).status_code,
-            403,
-        )
-        self.assertEqual(DocumentGrant.objects.count(), 1)
-        self.sign_out()
-        self.assertEqual(
-            self.post(
-                f"/api/documents/{document.id}/access", {"email": self.other.email}
-            ).status_code,
-            403,
-        )
-
-    def test_grants_require_csrf_and_do_not_expose_document_to_unrelated_account(self):
-        document = Document.objects.create(owner=self.owner)
-        self.sign_in()
-        self.assertEqual(
-            self.client.post(
-                f"/api/documents/{document.id}/access",
-                {"email": self.other.email},
-                content_type="application/json",
-            ).status_code,
-            403,
-        )
-        self.assertFalse(DocumentGrant.objects.exists())
-        self.post(f"/api/documents/{document.id}/access", {"email": self.other.email})
-        stranger = User.objects.create_user("stranger@example.test")
-        self.client.force_login(stranger, backend="django.contrib.auth.backends.ModelBackend")
-        self.assertEqual(
-            [item["id"] for item in self.client.get("/api/documents").json()],
-            [],
-        )
-        self.assertEqual(self.authorize(document.id).status_code, 403)
-        self.assertEqual(
-            self.post(
-                f"/api/documents/{document.id}/access", {"email": self.other.email}
-            ).status_code,
-            403,
-        )
 
     def test_signed_out_requests_do_not_reach_collaboration(self):
         document = Document.objects.create(owner=self.owner, title="Private")
         self.assertEqual(self.client.get("/api/current-user").status_code, 403)
-        self.assertEqual(self.client.get("/api/documents").status_code, 403)
-        self.assertEqual(self.post("/api/documents", {"title": "No"}).status_code, 403)
+        self.assertEqual(self.client.get("/api/notes/me").status_code, 403)
+        self.assertEqual(self.insert("No").status_code, 403)
         self.assertEqual(self.authorize(document.id).status_code, 403)
 
     def test_logout_revokes_session_and_does_not_expose_other_user(self):
@@ -358,14 +109,14 @@ class DocumentFlowTests(TestCase):
         )
         old_client = Client()
         old_client.cookies[settings.SESSION_COOKIE_NAME] = previous_session
-        self.assertEqual(old_client.get("/api/documents").status_code, 403)
+        self.assertEqual(old_client.get("/api/notes/me").status_code, 403)
         self.sign_in("other@example.test", "Other-password-123")
         self.assertEqual(
             self.client.get("/api/auth/browser/v1/auth/session").json()["data"]["user"]["id"],
             self.other.pk,
         )
 
-    def test_login_and_document_mutations_enforce_csrf(self):
+    def test_login_and_note_operations_enforce_csrf(self):
         self.assertEqual(
             self.client.post(
                 "/api/auth/browser/v1/auth/login", {}, content_type="application/json"
@@ -384,20 +135,18 @@ class DocumentFlowTests(TestCase):
         self.assertEqual(self.client.delete("/api/auth/browser/v1/auth/session").status_code, 403)
         self.assertEqual(self.client.get("/api/auth/browser/v1/auth/session").status_code, 200)
         self.assertEqual(
-            self.post(
-                "/api/documents", {"title": "Bad"}, HTTP_ORIGIN="https://untrusted.test"
+            self.client.post(
+                "/api/notes",
+                json.dumps(self.insertion("Tokenless")),
+                content_type="application/json",
             ).status_code,
             403,
         )
-        self.assertFalse(Document.objects.filter(title="Bad").exists())
-        self.assertEqual(
-            self.post(
-                "/api/documents", {"title": "Good"}, HTTP_ORIGIN="http://testserver"
-            ).status_code,
-            201,
-        )
+        self.assertEqual(self.insert("Bad", HTTP_ORIGIN="https://untrusted.test").status_code, 403)
+        self.assertFalse(Workspace.objects.filter(name__in=["Tokenless", "Bad"]).exists())
+        self.assertEqual(self.insert("Good", HTTP_ORIGIN="http://testserver").status_code, 200)
 
-    def test_invalid_password_and_title_do_not_mutate_state(self):
+    def test_invalid_password_and_operations_do_not_mutate_state(self):
         self.assertEqual(
             self.post(
                 "/api/auth/browser/v1/auth/login", {"email": self.owner.email, "password": "wrong"}
@@ -405,20 +154,20 @@ class DocumentFlowTests(TestCase):
             400,
         )
         self.sign_in()
-        self.assertEqual(self.post("/api/documents", {"title": []}).status_code, 400)
-        self.assertEqual(self.post("/api/documents", {"title": "a" * 501}).status_code, 400)
+        before = Workspace.objects.count()
+        self.assertEqual(self.post("/api/notes", {"operations": "x"}).status_code, 400)
         token = self.client.get("/api/config").json()["csrfToken"]
         for body, content_type, expected in [
             ("{", "application/json", 400),
             ("[]", "application/json", 400),
-            ("title=Invalid", "application/x-www-form-urlencoded", 415),
+            ("operations=Invalid", "application/x-www-form-urlencoded", 415),
         ]:
             with self.subTest(body=body):
                 response = self.client.post(
-                    "/api/documents", body, content_type=content_type, HTTP_X_CSRFTOKEN=token
+                    "/api/notes", body, content_type=content_type, HTTP_X_CSRFTOKEN=token
                 )
                 self.assertEqual(response.status_code, expected)
-        self.assertFalse(Document.objects.exists())
+        self.assertEqual(Workspace.objects.count(), before)
 
     def test_admin_requires_staff_and_exposes_django_models(self):
         self.sign_in()

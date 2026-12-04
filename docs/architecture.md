@@ -231,8 +231,8 @@ collaboration authorization.
   RemDo API, the registry notifies the [Collab Hub](#collab-hub) of each
   account whose list the change affects. A notice carries no document data.
 - User bootstrap: `/api/current-user` returns the account identity consumed
-  under [Authenticated App Access](specs/access/access-control.md#authenticated-app-access). `/api/documents` lists the
-  caller's accessible documents.
+  under [Authenticated App Access](specs/access/access-control.md#authenticated-app-access). `/api/notes/me` lists the
+  caller's workspaces.
 - Client metadata caches are scoped by server origin and account identity.
   Ending a session clears its metadata and cancels pending reads; a late
   response cannot populate the next account's cache.

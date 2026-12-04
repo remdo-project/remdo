@@ -5,8 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from accounts.models import User
 from django.conf import settings
 from django.test import TestCase, override_settings
-
-from .models import Document, DocumentGrant
+from workspaces.models import Workspace, WorkspaceMember
 
 
 class HubRecorder(BaseHTTPRequestHandler):
@@ -25,10 +24,8 @@ class DocumentListNoticeTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.owner = User.objects.create_user("owner@example.test")
-        cls.grantee = User.objects.create_user("grantee@example.test")
-        cls.outsider = User.objects.create_user("outsider@example.test")
-        cls.document = Document.objects.create(owner=cls.owner, title="New Document")
-        DocumentGrant.objects.create(document=cls.document, user=cls.grantee)
+        cls.member = User.objects.create_user("member@example.test")
+        cls.workspace = Workspace.objects.create(owner=cls.owner, name="Shared")
 
     def setUp(self):
         self.hub = ThreadingHTTPServer(("127.0.0.1", 0), HubRecorder)
@@ -40,57 +37,37 @@ class DocumentListNoticeTests(TestCase):
         self.enterContext(override_settings(COLLAB_SERVER_ORIGIN=origin))
         self.client.force_login(self.owner)
 
-    def notified(self, method, path, body=None):
+    def share(self):
         with self.captureOnCommitCallbacks(execute=True):
-            response = getattr(self.client, method)(
-                path, json.dumps(body or {}), content_type="application/json"
+            response = self.client.post(
+                f"/api/workspaces/{self.workspace.pk}/access",
+                json.dumps({"email": self.member.email}),
+                content_type="application/json",
             )
-        self.assertLess(response.status_code, 300)
+        self.assertEqual(response.status_code, 200)
         return [(path, secret, set(notice["userIds"])) for path, secret, notice in self.hub.notices]
 
-    def expect(self, user_ids):
-        return [
-            (
-                "/internal/document-list-changed",
-                settings.COLLAB_INTERNAL_SECRET,
-                {str(user_id) for user_id in user_ids},
-            )
-        ]
-
-    def test_creation_notifies_the_owner(self):
+    def test_a_change_relays_its_audience_to_the_hub_after_commit(self):
         self.assertEqual(
-            self.notified("post", "/api/documents", {"title": "New"}), self.expect([self.owner.pk])
+            self.share(),
+            [
+                (
+                    "/internal/document-list-changed",
+                    settings.COLLAB_INTERNAL_SECRET,
+                    {str(self.owner.pk), str(self.member.pk)},
+                )
+            ],
         )
-
-    def test_rename_notifies_owner_and_grantees(self):
-        self.assertEqual(
-            self.notified("put", f"/api/documents/{self.document.pk}", {"title": "Renamed"}),
-            self.expect([self.owner.pk, self.grantee.pk]),
-        )
-
-    def test_deletion_notifies_owner_and_former_grantees(self):
-        self.assertEqual(
-            self.notified("delete", f"/api/documents/{self.document.pk}"),
-            self.expect([self.owner.pk, self.grantee.pk]),
-        )
-
-    def test_new_grant_notifies_owner_and_grantee_and_repeat_grant_notifies_nobody(self):
-        path = f"/api/documents/{self.document.pk}/access"
-        self.assertEqual(
-            self.notified("post", path, {"email": self.outsider.email}),
-            self.expect([self.owner.pk, self.outsider.pk]),
-        )
-        self.hub.notices.clear()
-        self.assertEqual(self.notified("post", path, {"email": self.outsider.email}), [])
 
     def test_unreachable_hub_does_not_fail_the_committed_change(self):
         self.hub.shutdown()
         self.hub.server_close()
         with self.assertLogs("documents.notices", "WARNING") as logs:
-            self.notified("put", f"/api/documents/{self.document.pk}", {"title": "Renamed"})
+            self.share()
         self.assertEqual(
             logs.output,
             ["WARNING:documents.notices:hub notice failed: /internal/document-list-changed"],
         )
-        self.document.refresh_from_db()
-        self.assertEqual(self.document.title, "Renamed")
+        self.assertTrue(
+            WorkspaceMember.objects.filter(workspace=self.workspace, user=self.member).exists()
+        )

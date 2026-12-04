@@ -92,7 +92,7 @@ describe('mcp compatibility over HTTP', { timeout: COLLAB_LONG_TIMEOUT_MS }, () 
       const authorization = `Bearer ${credentials[kind]}`;
       if (kind === 'wrong_resource' || kind === 'missing_scope') {
         // These are valid delegated API credentials, but not valid MCP credentials.
-        const response = await fetchHttp(new URL('/api/documents', resolveApiServerOrigin()), {
+        const response = await fetchHttp(new URL('/api/notes/me', resolveApiServerOrigin()), {
           headers: { Authorization: authorization, Host: new URL(config.env.APP_ORIGIN).host },
         });
         expect(response.status).toBe(200);

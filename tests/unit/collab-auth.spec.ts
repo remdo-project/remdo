@@ -17,7 +17,7 @@ it('reports a failed allauth sign-in', async () => {
 });
 
 it('uses the rotated CSRF token independently of cookie names', () => {
-  const request = withTestAuthentication('/api/documents', { method: 'POST', body: '{}' }, {
+  const request = withTestAuthentication('/api/notes', { method: 'POST', body: '{}' }, {
     cookie: 'session=authenticated; renamed_csrf_cookie=cookie-value',
     csrfToken: 'rotated-masked-token',
   });
@@ -27,7 +27,7 @@ it('uses the rotated CSRF token independently of cookie names', () => {
 });
 
 it.each([
-  'https://another-source.example/api/documents',
+  'https://another-source.example/api/notes',
   `${resolveApiServerOrigin()}/internal/collaboration/documents/document/authorize`,
 ])('does not send fixture credentials outside the local API: %s', (url) => {
   const request = withTestAuthentication(url, undefined, {

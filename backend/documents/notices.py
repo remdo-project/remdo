@@ -10,10 +10,6 @@ from django.db import transaction
 logger = logging.getLogger(__name__)
 
 
-def document_audience(document):
-    return {document.owner_id, *document.grants.values_list("user_id", flat=True)}
-
-
 def notify_document_list_changed(user_ids):
     # Connected sessions reread their list when their stream reconnects, so a
     # lost notice delays an update without failing the committed change.
