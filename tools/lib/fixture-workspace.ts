@@ -5,6 +5,7 @@ const execute = promisify(execFile);
 
 export interface FixtureWorkspace {
   email: string;
+  id?: string;
   name: string;
   readme: string;
   members?: string[];

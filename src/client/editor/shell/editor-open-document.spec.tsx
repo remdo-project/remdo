@@ -3,12 +3,14 @@ import { useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createUserDataRootNote, NoteUnavailableError } from '#note-sdk';
 import type { DocumentNote, OpenDocument } from '#note-sdk';
-import { createCollabTestDocument } from '#tests-collab/documents';
+import { config } from '#config';
+import { workspaceRoom } from '#platform/net/workspace-room';
+import { createSeparateTestWorkspace } from '#tests-collab/workspaces';
 import { EditorViewProvider, useOpenDocument } from '#client/editor/view/EditorViewProvider';
 import Editor from './Editor';
 import { createObservableDocumentList, TestMantineProvider } from '#tests';
 
-const hydration = vi.hoisted(() => ({ ready: false, docId: '', generation: 0 }));
+const hydration = vi.hoisted(() => ({ ready: false, docId: '' }));
 
 vi.mock('#client/editor/runtime/collaboration/CollaborationProvider', async (importOriginal) => {
   const actual = await importOriginal<typeof import('#client/editor/runtime/collaboration/CollaborationProvider')>();
@@ -58,15 +60,14 @@ function EditorWithConsumer({ metadataNote, onOpenDocument }: {
     <TestMantineProvider>
       <EditorViewProvider docId={hydration.docId} onZoomNoteIdChange={() => {}}>
         <ImmediateSearchConsumer onOpenDocument={onOpenDocument} />
-        <Editor docId={hydration.docId} accountId={undefined} metadataNote={metadataNote} statusPortalRoot={null} onSelectHome={() => {}} />
+        <Editor docId={hydration.docId} room={config.env.COLLAB_ENABLED ? workspaceRoom(hydration.docId) : undefined} accountId={undefined} metadataNote={metadataNote} statusPortalRoot={null} onSelectHome={() => {}} />
       </EditorViewProvider>
     </TestMantineProvider>
   );
 }
 
 beforeEach(async () => {
-  hydration.docId = `readyOpenDocument${++hydration.generation}`;
-  await createCollabTestDocument(hydration.docId);
+  hydration.docId = await createSeparateTestWorkspace();
 });
 
 afterEach(() => {

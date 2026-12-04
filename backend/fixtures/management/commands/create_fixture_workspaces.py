@@ -26,7 +26,8 @@ class Command(BaseCommand):
         users = {user.email: user for user in User.objects.filter(email__in=emails)}
         for fixture in workspaces:
             owner = users[fixture["email"]]
-            workspace = Workspace.objects.create(owner=owner, name=fixture["name"])
+            fields = {"id": fixture["id"]} if "id" in fixture else {}
+            workspace = Workspace.objects.create(owner=owner, name=fixture["name"], **fields)
             readme = fixture["readme"].encode()
             store.commit(workspace, owner, FIXTURE_MESSAGE, {store.README: (None, readme)})
             WorkspaceMember.objects.bulk_create(

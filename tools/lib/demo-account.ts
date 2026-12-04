@@ -1,7 +1,9 @@
 import type { components } from '#platform/http/api-schema';
 
 type Config = components['schemas']['Config'];
-type Document = components['schemas']['Document'];
+type WorkspaceSharing = components['schemas']['WorkspaceSharing'];
+type CallResult = components['schemas']['CallResult'];
+type OperationRequest = components['schemas']['OperationRequest'];
 
 export interface DemoAccount {
   email: string;
@@ -49,32 +51,36 @@ class Session {
   async refreshCsrfToken(): Promise<void> {
     this.csrfToken = (await (await this.request('GET', '/api/config')).json() as Config).csrfToken;
   }
+
+  async call(operations: OperationRequest[]): Promise<CallResult> {
+    return await (await this.request('POST', '/api/notes', { operations, expected: {}, dryRun: false })).json() as CallResult;
+  }
 }
 
 export interface DemoReset {
-  document?: Document;
+  workspaceId?: string;
   deleted: number;
   sharedRemaining: number;
 }
 
-/** Deletes the account's own documents, then creates one empty document titled `emptyDocument` unless it is false. */
+/** Deletes the account's own workspaces, then creates one empty workspace named `emptyWorkspace` unless it is false. */
 export async function resetDemoAccount(
   origin: string,
   account: DemoAccount,
-  { emptyDocument = 'New Document' }: { emptyDocument?: string | false } = {},
+  { emptyWorkspace = 'New Document' }: { emptyWorkspace?: string | false } = {},
 ): Promise<DemoReset> {
   const session = new Session(origin);
   await session.refreshCsrfToken();
   await session.request('POST', '/api/auth/browser/v1/auth/login', account);
   await session.refreshCsrfToken();
 
-  const documents = await (await session.request('GET', '/api/documents')).json() as Document[];
-  const owned = documents.filter((document) => document.deletable);
-  for (const document of owned) {
-    await session.request('DELETE', `/api/documents/${encodeURIComponent(document.id)}`);
+  const workspaces = await (await session.request('GET', '/api/workspaces')).json() as WorkspaceSharing[];
+  const owned = workspaces.filter((workspace) => workspace.sharedBy === null);
+  if (owned.length > 0) {
+    await session.call(owned.map((workspace) => ({ op: 'delete', target: workspace.id, withChildren: true })));
   }
-  const document = emptyDocument === false
+  const workspaceId = emptyWorkspace === false
     ? undefined
-    : await (await session.request('POST', '/api/documents', { title: emptyDocument })).json() as Document;
-  return { document, deleted: owned.length, sharedRemaining: documents.length - owned.length };
+    : String((await session.call([{ op: 'insert', parent: 'me', kind: 'workspace', text: emptyWorkspace }])).results[0]!.ref);
+  return { workspaceId, deleted: owned.length, sharedRemaining: workspaces.length - owned.length };
 }

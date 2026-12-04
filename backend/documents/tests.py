@@ -8,6 +8,7 @@ from allauth.account.models import EmailAddress
 from django.conf import settings
 from django.core.management import call_command
 from django.test import Client, SimpleTestCase, TestCase, override_settings
+from workspaces.models import Workspace
 
 from .models import DOCUMENT_TITLE_MAX_LENGTH, Document, DocumentContent, DocumentGrant
 
@@ -465,34 +466,14 @@ class DocumentFlowTests(TestCase):
         flows = self.client.get("/api/auth/browser/v1/auth/session").json()["data"]["flows"]
         self.assertNotIn({"id": "signup"}, flows)
 
-    def test_fixture_setup_creates_metadata_and_reset_preserves_unrelated_accounts(self):
-        title = '-- Research "notes" & ideas'
-        output = io.StringIO()
-        call_command(
-            "create_fixture_documents",
-            json.dumps(
-                [
-                    {"email": self.owner.email, "id": "fixtureDoc", "title": title},
-                    {"email": self.other.email, "title": "Other fixture"},
-                ]
-            ),
-            stdout=output,
-        )
-        ids = json.loads(output.getvalue())
-        self.assertEqual(len(ids), 2)
-        self.assertEqual(ids[0], "fixtureDoc")
-        other_fixture = Document.objects.get(pk=ids[1])
-        self.assertEqual(other_fixture.owner, self.other)
-        self.assertEqual(other_fixture.title, "Other fixture")
-        document = Document.objects.get(pk="fixtureDoc")
-        self.assertEqual(document.title, title)
-        self.assertEqual(document.owner, self.owner)
-        unrelated = Document.objects.create(owner=self.other, title="Keep")
+    def test_fixture_reset_preserves_unrelated_accounts(self):
+        workspace = Workspace.objects.create(owner=self.owner, name="Replace")
+        unrelated = Workspace.objects.create(owner=self.other, name="Keep")
         self.sign_in()
         call_command("reset_fixture_users", "--email", self.owner.email)
         self.assertFalse(User.objects.filter(pk=self.owner.pk).exists())
-        self.assertFalse(Document.objects.filter(pk=document.pk).exists())
-        self.assertTrue(Document.objects.filter(pk=unrelated.pk, owner=self.other).exists())
+        self.assertFalse(Workspace.objects.filter(pk=workspace.pk).exists())
+        self.assertTrue(Workspace.objects.filter(pk=unrelated.pk, owner=self.other).exists())
         self.assertEqual(self.client.get("/api/current-user").status_code, 403)
 
     def test_provisioned_account_uses_allauth_identity_and_keeps_existing_credentials(self):

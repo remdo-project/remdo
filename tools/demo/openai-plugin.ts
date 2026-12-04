@@ -4,8 +4,8 @@ import type { Browser } from 'playwright';
 import type { components } from '#platform/http/api-schema';
 import { resetDemoAccount } from '../lib/demo-account';
 import { provisionDjangoUser } from '../lib/django-user';
-import { createFixtureDocument } from '../lib/fixture-document';
-import { readFixtureState } from '../lib/fixtures';
+import { createFixtureWorkspaces } from '../lib/fixture-workspace';
+import { readFixtureMarkdown } from '../lib/fixtures';
 import { CodexTerminal, requireDocumentRead, requireSuccessfulTools, resultText } from './codex';
 import type { ToolCall } from './codex';
 import { Pane } from './pane';
@@ -13,7 +13,7 @@ import type { OutlineNote, Timing } from './pane';
 import type { Scene } from './scenario';
 import { confirmStoredOutline, mcpToken, signIn } from './session';
 
-type Document = components['schemas']['Document'];
+type Note = components['schemas']['Note'];
 interface ReviewCase { prompt: string; tools_triggered?: string }
 const ACCOUNT = { email: 'openai-review@example.test', password: 'openai-review-password-1234', name: 'Plugin review' };
 const PRIVATE_OWNER = { email: 'openai-private@example.test', password: 'openai-private-password-1234', name: 'Private fixture owner' };
@@ -39,15 +39,15 @@ export async function prepare(browser: Browser, timing: Timing, origin: string):
   };
   const privateDocumentId = negative[2]!.prompt.match(/document '([^']+)'/)![1]!;
   await provisionDjangoUser(PRIVATE_OWNER);
-  await resetDemoAccount(origin, PRIVATE_OWNER, { emptyDocument: false });
-  await createFixtureDocument({
-    email: PRIVATE_OWNER.email, id: privateDocumentId, title: 'Private access fixture',
-  }, await readFixtureState('flat'));
+  await resetDemoAccount(origin, PRIVATE_OWNER, { emptyWorkspace: false });
+  await createFixtureWorkspaces([{
+    email: PRIVATE_OWNER.email, id: privateDocumentId, name: 'Private access fixture', readme: await readFixtureMarkdown('flat'),
+  }]);
   const privateContext = await signIn(browser, origin, PRIVATE_OWNER);
   const privateUrl = new URL(`/n/${privateDocumentId}`, origin).href;
   await confirmStoredOutline(browser, privateContext, privateUrl, PRIVATE_OUTLINE);
   await provisionDjangoUser(ACCOUNT);
-  await resetDemoAccount(origin, ACCOUNT, { emptyDocument: 'Plugin walkthrough' });
+  await resetDemoAccount(origin, ACCOUNT, { emptyWorkspace: 'Plugin walkthrough' });
   const context = await signIn(browser, origin, ACCOUNT);
   const main = new Pane(await context.newPage(), timing, origin);
   const terminalPane = new Pane(await context.newPage(), timing, origin);
@@ -56,8 +56,9 @@ export async function prepare(browser: Browser, timing: Timing, origin: string):
   });
   await main.openHome();
 
-  async function inventory(): Promise<Document[]> {
-    return (await (await context.request.get(new URL('/api/documents', origin).href, { failOnStatusCode: true })).json()) as Document[];
+  async function inventory(): Promise<{ id: string; title: string }[]> {
+    const account = await (await context.request.get(new URL('/api/notes/me', origin).href, { failOnStatusCode: true })).json() as Note;
+    return account.children!.map(({ ref, text }) => ({ id: ref, title: text }));
   }
 
   async function open(title: string, expected?: OutlineNote[]): Promise<void> {

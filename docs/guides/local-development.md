@@ -92,20 +92,19 @@ then starts Main Development. Stacks in other 100-port blocks are untouched.
 ### Reset Development Data
 
 Run `pnpm run dev:data-reset` while Main Development is running to recreate the
-stable development users and their fixture documents. Each user also gets a
-workspace per fixture, and User is a member of one workspace Admin owns.
+stable development users and their fixture workspaces, one per fixture for
+each user; User is also a member of one workspace Admin owns.
 Coordinate before resetting shared working-directory data because the command
-deletes every email-matched stable user and their documents and workspaces
-before creating fresh ones.
+deletes every email-matched stable user and their workspaces before creating
+fresh ones.
 
-The command creates fresh document IDs, loads the fixture contents, and waits
-for the collaboration [persistence barrier](../architecture.md#hydration-vs-sync) to commit content to the database
-before completing. Fixture management commands
+The command creates fresh workspace IDs, each holding its fixture as its
+README. Fixture management commands
 are available only in Development and Verification; Production uses Django's
 normal account administration.
 
 The reset revokes the stable users' sessions. It preserves unrelated local users
-and their data. Deleting the old documents also deletes their persisted content.
+and their data.
 
 ## Package the OpenAI Plugin
 

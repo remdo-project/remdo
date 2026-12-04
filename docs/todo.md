@@ -174,10 +174,10 @@ Steps, in order:
 
 Gaps:
 
-- **OpenAI walkthrough.** `pnpm demo:record openai-plugin` seeds an editor
-  document and checks its run against `/api/documents`, while the MCP tools act
-  on workspaces, so it fails until the new package version's review cases
-  replace its script.
+- **OpenAI walkthrough.** `pnpm demo:record openai-plugin` scripts the review
+  cases written for the editor-document tools, while the MCP tools act on
+  workspaces, so it fails until the new package version's review cases replace
+  its script.
 - **Shapes a workspace file can't hold.** Gestures can still put a heading
   under a list item, or a note right after a heading at that heading's level.
   The file then saves the nearest shape it holds, a list item or the heading's
@@ -463,8 +463,8 @@ removal; an accepted interface change must still keep ChatGPT's published contra
 
   Keep model and API choices open to revision throughout this SDK initiative.
   Revisit them when consumer evidence reveals friction or a better fit, and
-  update the design guidance, affected behavior owners, and executable showcases
-  ([editor](../src/note-sdk/note-sdk-showcase.spec.ts), [account](../tests/unit/collab/note-sdk-showcase.collab.spec.ts)) with each
+  update the design guidance, affected behavior owners, and the executable
+  [editor showcase](../src/note-sdk/note-sdk-showcase.spec.ts) with each
   changed decision. Before closing the SDK work, reconcile those artifacts with
   the final choices and explicitly track any remaining gaps.
   Add external-source and saved-filter consumer examples when real host support
