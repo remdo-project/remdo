@@ -198,6 +198,15 @@ After cutover:
   `@` note link in a workspace's document saves as an editor-document route
   rather than a `note:` link, and a link target without a scheme opens as
   `https://` plus the target rather than resolving against its document's file.
+- **Repair from the tree.** A file can't hold an invalid outline, so invalid
+  shapes arise only when Yjs merges concurrent edits to Lexical nodes. Spike
+  repairing them as `$applyTree($readTree())`, the reader's reading of an odd
+  shape defining the repair, in place of `$normalizeOutlineRoot`'s rules and
+  the editor's load-time note ID repair, with tests on the reader and real
+  concurrent edits. Measure its cost on every update that dirties the root,
+  keep selection and fold state, and invert `$applyTree` normalizing first. The
+  editor keeps at least one note as a view rule: an empty tree shows one empty
+  note, and a lone empty note saves as an empty file.
 - Show same-word and delete-versus-edit conflicts to the user.
 - **Early editor operations.** Revisit the editor's structural operations against
   [note operations](specs/outliner/note-operations.md) and adjust those that
