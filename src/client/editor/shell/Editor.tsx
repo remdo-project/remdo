@@ -5,7 +5,6 @@ import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary';
 import { ListPlugin } from '@lexical/react/LexicalListPlugin';
 import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
 import { useCallback, useEffect, useState } from 'react';
-import type { DocumentNote } from '#note-sdk';
 import { editorExtension } from '#client/editor/runtime/config';
 import { CollaborationPlugin, useDocumentUnavailable } from '#client/editor/runtime/collaboration';
 import type { DocumentUnavailable } from '#client/editor/runtime/collaboration';
@@ -47,7 +46,6 @@ interface EditorProps {
   docId: string;
   /** The collaboration room holding the document; `docId` by default. */
   room?: string;
-  metadataNote?: DocumentNote;
   accountId: string | undefined;
   onSelectHome: () => void;
   statusPortalRoot: HTMLElement | null;
@@ -59,7 +57,6 @@ interface EditorProps {
 export default function Editor({
   docId,
   room,
-  metadataNote,
   accountId,
   statusPortalRoot,
   editingToolbarPortalRoot,
@@ -73,7 +70,6 @@ export default function Editor({
         <CollaborationPlugin docId={docId} room={room} accountId={accountId}>
           <EditorRuntime
             docId={docId}
-            metadataNote={metadataNote}
             statusPortalRoot={statusPortalRoot}
             editingToolbarPortalRoot={editingToolbarPortalRoot}
             onSelectHome={onSelectHome}
@@ -95,7 +91,6 @@ const UNAVAILABLE: Record<DocumentUnavailable, { title: string; lines: string[] 
 
 function EditorRuntime({
   docId,
-  metadataNote,
   statusPortalRoot,
   editingToolbarPortalRoot = null,
   onSelectHome,
@@ -104,7 +99,7 @@ function EditorRuntime({
   const [editor] = useLexicalComposerContext();
   const coarse = useCoarsePointer();
   const [schemaReady, setSchemaReady] = useState(false);
-  const openDocument = useLexicalOpenDocument({ editor, docId, metadataNote, ready: schemaReady });
+  const openDocument = useLexicalOpenDocument({ editor, docId, ready: schemaReady });
   const registerOpenDocument = useRegisterOpenDocument();
   const unavailable = useDocumentUnavailable();
   const handleSchemaReadyChange = useCallback((ready: boolean) => {

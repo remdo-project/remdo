@@ -11,12 +11,6 @@ export type {
   NewNote,
   SearchResult,
 } from './open-document';
-export type {
-  DocumentNote,
-  UserDataNote,
-} from './documents';
-export type { UserDocument } from '#domain/documents/user-data';
-export { createUserDataRootNote } from './create-user-data-notes';
-export type { CollectionSource, DocumentSource } from './create-user-data-notes';
+export type { DocumentNote } from './documents';
 export { NoteUnavailableError } from './note-unavailable-error';
 export { IneligibleOperationError } from './ineligible-operation-error';

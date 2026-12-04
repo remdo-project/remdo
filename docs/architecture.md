@@ -329,7 +329,7 @@ loaded. A missing registry row terminates its document connections and releases
 the cached state without retrying or acknowledging a commit.
 The hub relays each registry change notice, best effort, to the notified
 account's connected browser sessions; the
-[document list](specs/outliner/user-data.md#state-and-observation) recovers
+[workspace list](specs/outliner/home.md#signed-in-behavior) recovers
 missed notices on reconnect.
 Graceful shutdown attempts every loaded document save while Django remains
 available and reports any persistence failure.

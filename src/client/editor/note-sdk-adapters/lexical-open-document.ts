@@ -17,7 +17,6 @@ import type {
   NewNote,
   NoteId,
   OpenDocumentNote,
-  DocumentNote,
   NoteListType,
 } from '#note-sdk';
 import { IneligibleOperationError, NoteUnavailableError } from '#note-sdk';
@@ -55,7 +54,6 @@ import { $appendNewNotes, hasLineBreak } from './lexical-note-insertion';
 interface LexicalOpenDocumentSource {
   editor: LexicalEditor;
   docId: string;
-  metadataNote?: DocumentNote;
 }
 
 interface UseLexicalOpenDocumentOptions extends LexicalOpenDocumentSource {
@@ -129,7 +127,6 @@ function addressedNoteValuesEqual(
 export function createLexicalOpenDocumentRuntime({
   editor,
   docId,
-  metadataNote,
 }: LexicalOpenDocumentSource): LexicalOpenDocumentRuntime {
   const documentLifetime = new AbortController();
   const rootListeners = new Set<() => void>();
@@ -494,7 +491,6 @@ export function createLexicalOpenDocumentRuntime({
   };
 
   const rootNote = createDocumentNote(docId, {
-    metadata: metadataNote,
     isActive: () => started,
     signal: documentLifetime.signal,
     content: {
@@ -741,15 +737,14 @@ export function createLexicalOpenDocumentRuntime({
 export function useLexicalOpenDocument({
   editor,
   docId,
-  metadataNote,
   ready: sourceReady = false,
 }: UseLexicalOpenDocumentOptions): OpenDocument {
   const lifecycle = useMemo(
     () => ({
       generation: 0,
-      runtime: createLexicalOpenDocumentRuntime({ editor, docId, metadataNote }),
+      runtime: createLexicalOpenDocumentRuntime({ editor, docId }),
     }),
-    [docId, editor, metadataNote],
+    [docId, editor],
   );
   const { runtime } = lifecycle;
   useEffect(() => {

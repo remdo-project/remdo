@@ -1,6 +1,5 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { createUserDataRootNote, NoteUnavailableError } from '#note-sdk';
-import type { UserDocument } from '#note-sdk';
+import { NoteUnavailableError } from '#note-sdk';
 import { meta } from '#tests';
 import { $requireRootContentList } from '#client/editor/outline/schema';
 import { getContentSiblings } from '#client/editor/outline/list-structure';
@@ -8,34 +7,10 @@ import { markerState } from '#client/editor/outline/note-state';
 import { $setState } from 'lexical';
 import { createLexicalOpenDocumentRuntime } from './lexical-open-document';
 
-function metadataFor(documentId: string) {
-  let document: UserDocument = { id: documentId, title: 'Project', deletable: true };
-  let listed = true;
-  const listeners = new Set<() => void>();
-  const publish = () => { for (const listener of [...listeners]) listener(); };
-  const rename = vi.fn(async (_id: string, title: string) => {
-    document = { ...document, title };
-    publish();
-  });
-  const userData = createUserDataRootNote({
-    getChildren: () => listed ? [document] : [],
-    getById: (id) => listed && id === documentId ? document : null,
-    subscribe: (listener) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
-  }, { renameDocument: rename });
-  return {
-    note: userData.documentRef(documentId), rename,
-    setListed(next: boolean) { listed = next; publish(); },
-    setDeletable(next: boolean) { document = { ...document, deletable: next }; publish(); },
-  };
-}
-
 describe('document note in an opened editor', () => {
-  it('exposes real parents and renames the same document without changing editor content', meta({ fixture: 'tree-list-types' }), async ({ remdo }) => {
+  it('exposes real parents between editor notes and the document content', meta({ fixture: 'tree-list-types' }), ({ remdo }) => {
     const docId = remdo.getCollabDocId();
-    const metadata = metadataFor(docId);
-    expect(metadata.note.getId()).toBe(docId);
-    expect(metadata.note.content.getChildren).toThrow(NoteUnavailableError);
-    const runtime = createLexicalOpenDocumentRuntime({ editor: remdo.editor, docId, metadataNote: metadata.note });
+    const runtime = createLexicalOpenDocumentRuntime({ editor: remdo.editor, docId });
     onTestFinished(runtime.dispose);
     runtime.start();
     runtime.setSourceReady(true);
@@ -45,43 +20,19 @@ describe('document note in an opened editor', () => {
     expect(parent.as('editor-note').getText()).toBe('note1');
     expect(parent.getParent()).toBe(root.content);
     expect(root.getId()).toBe(docId);
-    expect(root.getParent()).toBe(metadata.note.getParent());
-    expect(root.getParent().getChildren().map(document => document.getId())).toContain(docId);
-    expect(root.getText()).toBe('Project');
     expect(root.content.getById('note1')!.getParent()).toBe(root.content);
     expect(root.content.getById('note2')).toBeNull();
     expect(() => root.as('editor-note')).toThrow('expected "editor-note"');
-
-    const state = remdo.editor.getEditorState();
-    const editorUpdate = vi.fn();
-    onTestFinished(remdo.editor.registerUpdateListener(editorUpdate));
-    expect(await root.rename('Renamed')).toBe(root);
-    expect(metadata.rename).toHaveBeenCalledWith(docId, 'Renamed');
-    expect(metadata.note.getText()).toBe('Renamed');
-    expect(noteRef('note1').getParent().getParent()?.getText()).toBe('Renamed');
-    expect(root.content.getChildren().map((note) => note.getId())).toEqual(['note1', 'note3', 'note5']);
-    expect(remdo.editor.getEditorState()).toBe(state);
-    expect(editorUpdate).not.toHaveBeenCalled();
-
-    metadata.setListed(false);
-    expect(root.getText).toThrow(NoteUnavailableError);
-    expect(root.canRename()).toBe(false);
-    expect(noteRef('note2').getText()).toBe('note2');
-    await root.rename('Accepted while unlisted');
-    metadata.setListed(true);
-    expect(root.getText()).toBe('Accepted while unlisted');
   });
 
-  it('observes metadata, root children and independent readiness without loading missing data', meta({ fixture: 'flat' }), async ({ remdo }) => {
-    const metadata = metadataFor(remdo.getCollabDocId());
-    const runtime = createLexicalOpenDocumentRuntime({ editor: remdo.editor, docId: remdo.getCollabDocId(), metadataNote: metadata.note });
+  it('observes root children and independent readiness without loading missing data', meta({ fixture: 'flat' }), async ({ remdo }) => {
+    const runtime = createLexicalOpenDocumentRuntime({ editor: remdo.editor, docId: remdo.getCollabDocId() });
     onTestFinished(runtime.dispose);
     const root = runtime.openDocument.root;
     const changed = vi.fn();
     onTestFinished(root.subscribe(changed));
     runtime.start();
     expect(changed).toHaveBeenCalledOnce();
-    expect(root.getText()).toBe('Project');
     expect(root.content.getChildren).toThrow(NoteUnavailableError);
     changed.mockClear();
 
@@ -99,15 +50,9 @@ describe('document note in an opened editor', () => {
     expect(root.content.getChildListType()).toBe('number');
     changed.mockClear();
 
-    metadata.setDeletable(false);
-    expect(changed).toHaveBeenCalledOnce();
-    expect(root.canDelete()).toBe(false);
-    changed.mockClear();
     runtime.setSourceReady(false);
     expect(changed).toHaveBeenCalledOnce();
     expect(root.content.getChildren).toThrow(NoteUnavailableError);
-    expect(root.getText()).toBe('Project');
-    expect(root.canRename()).toBe(true);
     changed.mockClear();
     runtime.setSourceReady(true);
     await vi.waitFor(() => expect(changed).toHaveBeenCalledOnce());
@@ -134,9 +79,8 @@ describe('document note in an opened editor', () => {
   });
 
   it('expires one opened reference permanently while other references to the document remain usable', meta({ fixture: 'flat' }), async ({ remdo }) => {
-    const metadata = metadataFor(remdo.getCollabDocId());
     const open = () => {
-      const runtime = createLexicalOpenDocumentRuntime({ editor: remdo.editor, docId: remdo.getCollabDocId(), metadataNote: metadata.note });
+      const runtime = createLexicalOpenDocumentRuntime({ editor: remdo.editor, docId: remdo.getCollabDocId() });
       onTestFinished(runtime.dispose);
       runtime.start();
       runtime.setSourceReady(true);
@@ -150,22 +94,16 @@ describe('document note in an opened editor', () => {
     first.dispose();
     expect(changed).toHaveBeenCalledOnce();
     expect(oldRoot.getId()).toBe(remdo.getCollabDocId());
-    expect(oldRoot.getText).toThrow(NoteUnavailableError);
-    expect(oldRoot.getParent).toThrow(NoteUnavailableError);
     expect(oldRoot.getChildren).toThrow(NoteUnavailableError);
-    expect(oldRoot.canRename()).toBe(false);
-    await expect(oldRoot.rename('Must not write')).rejects.toThrow(NoteUnavailableError);
-    expect(metadata.rename).not.toHaveBeenCalled();
+    expect(oldRoot.content.getChildren).toThrow(NoteUnavailableError);
+    await expect(oldRoot.content.appendChildren([{ text: 'Must not write' }])).rejects.toThrow(NoteUnavailableError);
     expect(second.openDocument.root.content.getChildren()[0]!.getText()).toBe('note1');
 
-    await metadata.note.rename('Still available');
-    expect(changed).toHaveBeenCalledOnce();
-    expect(second.openDocument.root.getText()).toBe('Still available');
     const reopened = open().openDocument.root;
     expect(reopened.getId()).toBe(oldRoot.getId());
     expect(reopened).not.toBe(oldRoot);
-    expect(reopened.getText()).toBe('Still available');
-    expect(oldRoot.getText).toThrow(NoteUnavailableError);
+    expect(reopened.content.getChildren()[0]!.getText()).toBe('note1');
+    expect(oldRoot.content.getChildren).toThrow(NoteUnavailableError);
     stop();
     stop();
   });

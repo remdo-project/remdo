@@ -1,6 +1,6 @@
-import { $getNoteByText, getNoteElement, resetTestUserData } from '#tests';
+import { $getNoteByText, getNoteElement } from '#tests';
 import { act, waitFor } from '@testing-library/react';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { CollabSession } from '#collaboration/session';
 import { createDocumentPath } from '#document-routes';
 import { renderZoomNavigation } from '../_support/zoom-navigation-harness';
@@ -9,8 +9,6 @@ vi.mock('#client/app/user-data/user-data', async () => {
   const { mockUserDataModule } = await import('#tests');
   return mockUserDataModule();
 });
-
-beforeEach(resetTestUserData);
 
 it('leaves zoom when its resolved root is deleted while disconnected', async () => {
   const attach = vi.spyOn(CollabSession.prototype, 'attach');

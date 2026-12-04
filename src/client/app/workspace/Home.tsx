@@ -50,7 +50,6 @@ export default function Home() {
       {createWorkspaceOpen && (
         <DocumentCreateDialog
           existingNames={workspaces.workspaces.map((workspace) => workspace.getText())}
-          kind="workspace"
           onClose={() => setCreateWorkspaceOpen(false)}
           onCreate={async (name) => { openDocument(await workspaces.create(name)); }}
         />

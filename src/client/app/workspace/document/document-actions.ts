@@ -1,5 +1,4 @@
-import type { DocumentNote } from '#note-sdk';
+import type { WorkspaceEntry } from '../workspaces/use-workspaces';
 
-export type MenuNote = Pick<DocumentNote, 'canRename' | 'canDelete'> & { canShareWith?: () => boolean };
-
-export const hasDocumentActions = (note: MenuNote) => note.canRename() || note.canShareWith?.() === true || note.canDelete();
+export const hasDocumentActions = (note: Pick<WorkspaceEntry, 'canRename' | 'canShareWith' | 'canDelete'>) =>
+  note.canRename() || note.canShareWith() || note.canDelete();

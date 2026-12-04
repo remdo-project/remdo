@@ -1,8 +1,8 @@
 import { act, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createDocumentPath } from '#document-routes';
 import { ZOOM_OUT_COMMAND, ZOOM_TO_NOTE_COMMAND } from '#client/editor/foundation/commands';
-import { readCaretNoteId, resetTestUserData } from '#tests';
+import { readCaretNoteId } from '#tests';
 import { renderZoomNavigation } from '../../../../tests/unit/_support/zoom-navigation-harness';
 
 vi.mock('#client/app/user-data/user-data', async () => {
@@ -11,8 +11,6 @@ vi.mock('#client/app/user-data/user-data', async () => {
 });
 
 describe('zoom navigation with pending routes', () => {
-  beforeEach(resetTestUserData);
-
   it('keeps Home and its focus when an older root navigation completes', async () => {
     const { api, router, holdRoute } = await renderZoomNavigation();
     const release = holdRoute(null);

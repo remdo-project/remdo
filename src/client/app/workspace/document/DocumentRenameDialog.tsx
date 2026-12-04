@@ -1,19 +1,16 @@
 import { Button as FormButton, Group, Stack, TextInput } from '@mantine/core';
 import { useRef, useState } from 'react';
-import { DOCUMENT_TITLE_MAX_LENGTH } from '#domain/documents/user-data';
-import type { DocumentNote } from '#note-sdk';
+import { WORKSPACE_NAME_MAX_LENGTH } from '../workspaces/use-workspaces';
+import type { WorkspaceEntry } from '../workspaces/use-workspaces';
 import { RemdoDialog } from '#client/ui/RemdoDialog';
 
 export function DocumentRenameDialog({
-  maxLength = DOCUMENT_TITLE_MAX_LENGTH,
   note,
   onClose,
 }: {
-  maxLength?: number;
-  note: Pick<DocumentNote, 'getText'> & { rename: (title: string) => Promise<unknown> };
+  note: Pick<WorkspaceEntry, 'getText' | 'rename'>;
   onClose: () => void;
 }) {
-  // Read once: the live note throws once its document leaves the list.
   const [openingName] = useState(() => note.getText());
   const [draft, setDraft] = useState(openingName);
   const [error, setError] = useState<string | null>(null);
@@ -53,7 +50,7 @@ export function DocumentRenameDialog({
             error={error}
             errorProps={{ role: 'alert' }}
             label="Document name"
-            maxLength={maxLength}
+            maxLength={WORKSPACE_NAME_MAX_LENGTH}
             onChange={(event) => { setDraft(event.currentTarget.value); setError(null); }}
             // Only the opening focus selects, so returning to the field keeps the caret.
             onFocus={(event) => {

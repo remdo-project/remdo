@@ -58,10 +58,10 @@ blur halo around the button.
    list, omitted when the user has none.
 3. Each listed workspace shows its name and opens its document when activated,
    landing on its [document-root view](./zoom.md#visibility-and-editing-boundary).
-   Listed workspaces stay current as the
-   [document list](./user-data.md#state-and-observation) does. A workspace
-   owned by another user, or owned by the user with at least
-   one [member](../access/access-control.md#sources), also shows a **Shared** marker beside its
+   While connected, the list reflects changes made elsewhere without user
+   action; after reconnecting, it also reflects changes made while
+   disconnected. A workspace owned by another user, or owned by the user with
+   at least one [member](../access/access-control.md#sources), also shows a **Shared** marker beside its
    name. The marker adds **Shared with you** or **Shared by you** to the row's
    description, respectively, and shows the same text on hover, without changing
    the row's accessible name. On a workspace the user owns, the marker is a

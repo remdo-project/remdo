@@ -50,7 +50,7 @@ implementation.
   searching other workspaces cached offline.
 - **Unopened documents.** Settle host-owned acquisition of non-current documents,
   content retention, and offline availability under the [open-document read boundary](specs/outliner/open-document.md#state-and-observation).
-  Reassess persisted user-data handles and document-specific kinds
+  Reassess document-specific kinds
   against the [document registry](architecture.md#document-registry) and [offline inventory](architecture.md#future). The retired
   projection-backed implementation remains historical evidence. Once decided,
   align the [note model](specs/outliner/note-model.md), architecture, and links owners.
@@ -68,7 +68,7 @@ implementation.
   selected and how aggregate membership reports duplicate, partial, or
   unavailable coverage. Preserve the [single-parent and membership distinction](specs/outliner/note-model.md#invariants),
   global document identity, and each server's authorization boundary; the
-  [account hierarchy](specs/outliner/user-data.md#hierarchy) does not establish a federation or authentication protocol.
+  [account root](specs/outliner/note-model.md#note-kinds) does not establish a federation or authentication protocol.
 - **External sources.** Test the [adapter direction](principles.md#multi-origin-direction) against calendar entries and
   email: find, address, link, and use their context while their content remains
   in its original source. Use concrete examples to settle identity, navigation,
@@ -80,8 +80,8 @@ implementation.
   A calendar spike fit the note contract with no new availability state: an
   unreachable source is unavailable and a removed event is known absent. It
   stood alone as its own root, so a real connector still settles identity,
-  navigation, and placement under [User Data](specs/outliner/user-data.md#hierarchy), whose children and server
-  shape are fixed to documents.
+  navigation, and placement under the [account root](specs/outliner/note-model.md#note-kinds), whose children
+  are workspaces.
 
 ### Document exposure
 
@@ -451,8 +451,8 @@ removal; an accepted interface change must still keep ChatGPT's published contra
   Avoid a runtime descriptor framework and a generic property API; add untyped
   properties only if user-defined types become a product feature.
 
-- **Non-editor sources.** [Account roots](specs/outliner/note-model.md#definitions) keep their `user-data`
-  kind, and no consumer reads ownership yet. Use the [external-source examples](#cross-source-discovery) to
+- **Non-editor sources.** [Account roots](specs/outliner/note-model.md#definitions) have no SDK kind, and no
+  consumer reads ownership yet. Use the [external-source examples](#cross-source-discovery) to
   test the same role for a scope such as a mailbox or calendar. Settle which
   account root owns an aggregate across servers, and the owner under the
   [no-login mode](specs/access/access-control.md#future). Additional runtime kinds remain undecided.
@@ -466,7 +466,9 @@ removal; an accepted interface change must still keep ChatGPT's published contra
   update the design guidance, affected behavior owners, and the executable
   [editor showcase](../src/note-sdk/note-sdk-showcase.spec.ts) with each
   changed decision. Before closing the SDK work, reconcile those artifacts with
-  the final choices and explicitly track any remaining gaps.
+  the final choices and explicitly track any remaining gaps. With account
+  metadata gone, an open document root's name, parent, rename and delete have no
+  source and read as unavailable; decide whether the root keeps them.
   Add external-source and saved-filter consumer examples when real host support
   exists.
 
