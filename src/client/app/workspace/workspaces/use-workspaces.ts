@@ -158,8 +158,7 @@ function workspaceEntry(
 /** The account's workspaces, which the account's change notice keeps current. */
 export function useWorkspaces() {
   const client = useQueryClient();
-  const runtime = useUserDataRuntime();
-  const { lifetime } = runtime;
+  const { lifetime } = useUserDataRuntime();
   const query = useQuery({ queryKey: ACCOUNT_QUERY, queryFn: ({ signal }) => readAccount(signal) });
   const sharing = useQuery({ queryKey: SHARING_QUERY, queryFn: ({ signal }) => readSharing(signal) });
   const workspaces = useMemo(() => {

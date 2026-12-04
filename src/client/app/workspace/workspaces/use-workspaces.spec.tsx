@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { writeStoredCurrentUserBootstrap } from '#client/app/user-data/current-user-bootstrap-storage';
 import { createUserDataRuntime, NOTES_QUERY_KEY } from '#client/app/user-data/stored-user-data';
 import { UserDataContext } from '#client/app/user-data/user-data';
 import type { NoteRead } from './notes-api';
@@ -11,7 +10,7 @@ import { useWorkspaces } from './use-workspaces';
 
 let client: QueryClient;
 beforeEach(() => { client = new QueryClient({ defaultOptions: { queries: { retry: false } } }); });
-afterEach(() => { vi.unstubAllGlobals(); localStorage.clear(); });
+afterEach(() => { vi.unstubAllGlobals(); });
 
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -21,7 +20,6 @@ function wrapper({ children }: { children: ReactNode }) {
 function serveAccount() {
   const fetch = vi.fn(async (request: Request) => {
     const { pathname } = new URL(request.url);
-    if (pathname === '/api/current-user') return Response.json({ userId: 'alice' });
     return pathname === '/api/workspaces' ? Response.json([]) : Response.json({
     ref: 'me', kind: 'account', text: 'a@example.test', operations: ['read', 'insert'],
     children: [{
@@ -35,7 +33,6 @@ function serveAccount() {
 }
 
 it('lists the account\'s workspaces', async () => {
-  writeStoredCurrentUserBootstrap(JSON.stringify({ userId: 'alice' }));
   serveAccount();
 
   const { result } = renderHook(useWorkspaces, { wrapper });
@@ -64,13 +61,11 @@ it('reports loading until the account\'s list arrives', async () => {
 });
 
 it('resolves a change once the listed workspaces reflect it', async () => {
-  writeStoredCurrentUserBootstrap(JSON.stringify({ userId: 'alice' }));
   let name = 'Trip';
   let reads = 0;
   vi.stubGlobal('fetch', vi.fn(async (request: Request) => {
     const { pathname } = new URL(request.url);
     if (pathname === '/api/config') return Response.json({ csrfCookieName: 'csrftoken' });
-    if (pathname === '/api/current-user') return Response.json({ userId: 'alice' });
     if (pathname === '/api/workspaces') return Response.json([]);
     if (request.method === 'POST') {
       name = 'Lisbon';
@@ -95,7 +90,6 @@ it('resolves a change once the listed workspaces reflect it', async () => {
 });
 
 it('keeps a newer list a notice read while the change confirmed it', async () => {
-  writeStoredCurrentUserBootstrap(JSON.stringify({ userId: 'alice' }));
   let name = 'Trip';
   let reads = 0;
   const account = (text: string) => Response.json({
@@ -108,7 +102,6 @@ it('keeps a newer list a notice read while the change confirmed it', async () =>
   vi.stubGlobal('fetch', vi.fn(async (request: Request) => {
     const { pathname } = new URL(request.url);
     if (pathname === '/api/config') return Response.json({ csrfCookieName: 'csrftoken' });
-    if (pathname === '/api/current-user') return Response.json({ userId: 'alice' });
     if (pathname === '/api/workspaces') return Response.json([]);
     if (request.method === 'POST') {
       name = 'Lisbon';
@@ -132,7 +125,6 @@ it('keeps a newer list a notice read while the change confirmed it', async () =>
 });
 
 it('leaves the cache alone when the session ends during a member addition', async () => {
-  writeStoredCurrentUserBootstrap(JSON.stringify({ userId: 'alice' }));
   const runtime = createUserDataRuntime('alice', client);
   let answer!: () => void;
   const answered = new Promise<void>((resolve) => { answer = resolve; });

@@ -157,10 +157,9 @@ def create_app():
     # passes without it. Replace only the transport's decoder reference, never pydantic_core itself.
     streamable_http.pydantic_core = SimpleNamespace(from_json=decode_request)
     app_origin = settings.APP_ORIGIN
-    tools = [types.Tool(**definition) for definition in TOOLS]
-    note_tools = [types.Tool(**definition) for definition in NOTE_TOOLS]
-    note_tool_names = {tool.name for tool in note_tools}
-    validators = {tool.name: Draft7Validator(tool.input_schema) for tool in [*tools, *note_tools]}
+    note_tool_names = {definition["name"] for definition in NOTE_TOOLS}
+    tools = [types.Tool(**definition) for definition in [*TOOLS, *NOTE_TOOLS]]
+    validators = {tool.name: Draft7Validator(tool.input_schema) for tool in tools}
     append_schema = validators["append_children"].schema
     validators["append_children"] = Draft7Validator(
         {
@@ -198,7 +197,7 @@ def create_app():
             ) from error
 
     async def list_tools(ctx, params):
-        return types.ListToolsResult(tools=[*tools, *note_tools])
+        return types.ListToolsResult(tools=tools)
 
     # Validate here so errors keep RemDo's coded tool envelope, including a field path.
     async def call_tool(ctx, params):

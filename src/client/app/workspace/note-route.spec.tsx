@@ -110,9 +110,7 @@ it('keeps an open editor document when a later read of the list fails', async ()
 
 it('opens an editor document when the workspace list doesn\'t load', async () => {
   serveWorkspaces([]);
-  vi.stubGlobal('fetch', vi.fn(async (request: Request) => (new URL(request.url).pathname === '/api/current-user'
-    ? Response.json({ userId: 'alice' })
-    : new Response(null, { status: 500 }))));
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 500 })));
   renderRoute('/n/other');
 
   expect(await screen.findByText('editor document')).toBeInTheDocument();
