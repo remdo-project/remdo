@@ -1,0 +1,111 @@
+import math
+
+from accounts.models import User
+from django.test import TestCase
+from documents.errors import OperationError
+from notes import service as notes
+from workspaces.source import open_call
+
+from mcp_server import published
+
+
+class PublishedToolTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(email="published@example.test")
+
+    def workspace(self, content=""):
+        operation = {"op": "insert", "kind": "workspace", "text": "Doc", "content": content}
+        return notes.call(self.user, [operation])["results"][0]["ref"]
+
+    def read(self, document_id, note_id=None, depth=math.inf):
+        return published.read_document(
+            self.user, document_id, note_id, depth, lambda note_id: f"/n/{note_id}"
+        )
+
+    def file(self, document_id):
+        return open_call(self.user, document_id).note_at("README.md").content.decode()
+
+    def test_reads_each_notes_own_marker_and_body_linking_only_notes_with_ids(self):
+        document_id = self.workspace(
+            "- Trip\n  1. Passport\n  2. Tickets\n     - [x] Booked\n\n       Seat *14C*\n"
+            "- named:: [Visa] \\\\\n"
+        )
+        [hotel] = published.append_children(self.user, document_id, None, [{"text": "Hotel"}])
+        self.assertEqual(
+            self.read(document_id),
+            "- Trip\n"
+            "  1. Passport\n"
+            "  1. Tickets\n"
+            "     - [x] Booked\n"
+            "       > Seat *14C*\n"
+            "- named:: \\[Visa\\] \\\\\n"
+            f"- [Hotel](/n/{hotel})",
+        )
+        self.assertEqual(
+            self.read(document_id, depth=2),
+            "- Trip\n  1. Passport\n  1. Tickets *(1 child not shown)*\n"
+            f"- named:: \\[Visa\\] \\\\\n- [Hotel](/n/{hotel})",
+        )
+        self.assertEqual(self.read(self.workspace("# Plan\n\n- Scope\n")), "- Plan\n  - Scope")
+
+    def test_appends_in_the_parents_list_type_and_identifies_only_the_returned_notes(self):
+        document_id = self.workspace("1. First\n")
+        returned = published.append_children(
+            self.user,
+            document_id,
+            None,
+            [
+                {"text": "  Second  ", "childListType": "check", "children": [{"text": "a\nb"}]},
+                {"text": "Third", "checked": True},
+            ],
+        )
+        self.assertEqual(len(returned), 2)
+        self.assertEqual(
+            self.file(document_id),
+            f"1. First\n2. Second\n    - id:: {returned[0]}\n    - [ ] a b\n"
+            f"3. [x] Third\n    - id:: {returned[1]}\n",
+        )
+
+    def test_refuses_notes_nested_deeper_than_the_text_format_holds(self):
+        document_id = self.workspace()
+        note = {"text": "Leaf"}
+        for _ in range(250):
+            note = {"text": "Parent", "children": [note]}
+        with self.assertRaises(OperationError) as refused:
+            published.append_children(self.user, document_id, None, [note])
+        self.assertEqual(str(refused.exception), published.TOO_DEEP)
+        self.assertEqual(self.file(document_id), "")
+
+    def test_converts_list_children_only_when_they_change_and_refuses_a_note_without_any(self):
+        document_id = self.workspace()
+        [trip, visa] = published.append_children(
+            self.user,
+            document_id,
+            None,
+            [
+                {
+                    "text": "Trip",
+                    "childListType": "check",
+                    "children": [{"text": "Passport", "checked": True}, {"text": "Tickets"}],
+                },
+                {"text": "Visa"},
+            ],
+        )
+        published.set_child_list_type(self.user, document_id, trip, "check")
+        published.set_child_list_type(self.user, document_id, trip, "number")
+        self.assertEqual(
+            self.read(document_id, trip), f"- [Trip](/n/{trip})\n  1. Passport\n  1. Tickets"
+        )
+        with self.assertRaises(OperationError) as refused:
+            published.set_child_list_type(self.user, document_id, visa, "check")
+        self.assertEqual(str(refused.exception), published.NO_CHILD_LIST)
+
+    def test_renaming_to_the_current_title_succeeds_and_missing_notes_are_named(self):
+        document_id = published.create_document(self.user, "Title")["id"]
+        self.assertEqual(
+            published.rename_document(self.user, document_id, "Title"),
+            {"id": document_id, "title": "Title"},
+        )
+        with self.assertRaises(OperationError) as missing:
+            self.read(document_id, "nosuchnote")
+        self.assertEqual(str(missing.exception), published.note_missing("nosuchnote"))

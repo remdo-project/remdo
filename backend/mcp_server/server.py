@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import math
 import re
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
@@ -9,26 +10,22 @@ from types import SimpleNamespace
 from accounts.delegated import mcp_user_from_authorization
 from asgiref.sync import sync_to_async
 from django.conf import settings
-from django.db import DatabaseError, connection, connections
-from documents.editor import call_editor
+from django.db import DatabaseError, connections
 from documents.errors import UNAVAILABLE, OperationError
-from documents.models import Document
-from documents.operations import create_document, rename_document
-from documents.serializers import DocumentSerializer, RenameDocumentSerializer
 from jsonschema import Draft7Validator
 from mcp import types
 from mcp.server import streamable_http
 from mcp.server.lowlevel import NotificationOptions, Server
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 from notes import service as notes
-from rest_framework.renderers import JSONRenderer
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import Response
 from starlette.routing import Route
 
+from . import published
 from .definitions import INSTRUCTIONS, NOTE_TOOLS, TOOLS
-from .errors import DOCUMENT_NOT_FOUND, UNCONFIRMED, WORKSPACE_UNCONFIRMED, failure, result
+from .errors import DOCUMENT_UNCONFIRMED, UNCONFIRMED, WORKSPACE_UNCONFIRMED, failure, result
 
 DATABASE_TIMEOUT_SECONDS = 10
 # Failures RemDo caused, as opposed to calls the client can correct.
@@ -66,43 +63,6 @@ def document_ref(value, message):
     if len(parts) not in (1, 2) or any(not re.fullmatch(r"[A-Za-z0-9]{1,20}", p) for p in parts):
         raise OperationError("INVALID_ARGUMENT", message)
     return parts[0], parts[1] if len(parts) == 2 else None
-
-
-def metadata_tool(name, arguments, user):
-    write_started = False
-    try:
-        if name == "list_documents":
-            return list(Document.objects.accessible_to(user).values("id", "title"))
-        if name == "create_document":
-            serializer = DocumentSerializer(data={"title": arguments["title"]})
-        else:
-            document_id, note_id = document_ref(
-                arguments["documentId"], "The documentId is not valid."
-            )
-            if note_id:
-                raise OperationError("INVALID_ARGUMENT", "The documentId is not valid.")
-            document = Document.objects.accessible_to(user).filter(pk=document_id).first()
-            if document is None:
-                raise OperationError("NOT_FOUND", DOCUMENT_NOT_FOUND)
-            serializer = RenameDocumentSerializer(document, data={"title": arguments["title"]})
-        if not serializer.is_valid():
-            body = JSONRenderer().render(serializer.errors).decode()
-            raise OperationError(
-                "INVALID_ARGUMENT", f"RemDo rejected the request as invalid: {body}"
-            )
-        connection.ensure_connection()
-        write_started = True
-        document = (
-            create_document(serializer, user)
-            if name == "create_document"
-            else rename_document(serializer)
-        )
-        return {"id": document.pk, "title": document.title}
-    except DatabaseError as error:
-        raise OperationError(
-            "OUTCOME_UNCONFIRMED" if write_started else "UNAVAILABLE",
-            UNCONFIRMED if write_started else UNAVAILABLE,
-        ) from error
 
 
 NOTE_OPERATIONS = {
@@ -212,7 +172,6 @@ def create_app():
                     "INVALID_ARGUMENT", f"Input validation error: {path}: {validation.message}"
                 )
             request = ctx.request
-            authorization = request.headers["authorization"]
             if name in note_tool_names:
                 value = await run_database(
                     note_tool_call,
@@ -223,25 +182,36 @@ def create_app():
                     unconfirmed=WORKSPACE_UNCONFIRMED,
                 )
                 return result(value)
-            if name in {"list_documents", "create_document", "rename_document"}:
+            user = request.state.mcp_user
+            if name == "list_documents":
+                value = await run_database(published.list_documents, user)
+                return result([document_result(document) for document in value])
+            if name == "create_document":
                 value = await run_database(
-                    metadata_tool,
-                    name,
-                    arguments,
-                    request.state.mcp_user,
-                    writes=name != "list_documents",
+                    published.create_document, user, arguments["title"], writes=True
                 )
-                return result(
-                    [document_result(d) for d in value]
-                    if name == "list_documents"
-                    else document_result(value)
+                return result(document_result(value))
+            if name == "rename_document":
+                doc_id, note_id = document_ref(
+                    arguments["documentId"], "The documentId is not valid."
                 )
+                if note_id:
+                    raise OperationError("INVALID_ARGUMENT", "The documentId is not valid.")
+                value = await run_database(
+                    published.rename_document, user, doc_id, arguments["title"], writes=True
+                )
+                return result(document_result(value))
             if name == "read_document":
                 doc_id, note_id = document_ref(
                     arguments["target"], "The target is not a documentId or a noteAddress."
                 )
-                outline = await call_editor(
-                    "read", doc_id, authorization, noteId=note_id, depth=arguments.get("depth")
+                outline = await run_database(
+                    published.read_document,
+                    user,
+                    doc_id,
+                    note_id,
+                    arguments.get("depth", math.inf),
+                    lambda id: document_url(doc_id, id),
                 )
                 return result(f"Document: {document_url(doc_id)}\n\n{outline}")
             if name == "append_children":
@@ -285,8 +255,14 @@ def create_app():
                 doc_id, note_id = document_ref(
                     arguments["parent"], "The parent is not a documentId or a noteAddress."
                 )
-                ids = await call_editor(
-                    "append", doc_id, authorization, noteId=note_id, notes=outline
+                ids = await run_database(
+                    published.append_children,
+                    user,
+                    doc_id,
+                    note_id,
+                    outline,
+                    writes=True,
+                    unconfirmed=DOCUMENT_UNCONFIRMED,
                 )
                 return result(
                     [
@@ -299,12 +275,14 @@ def create_app():
             )
             if not note_id:
                 raise OperationError("INVALID_ARGUMENT", "The noteAddress is not valid.")
-            await call_editor(
-                "setChildListType",
+            await run_database(
+                published.set_child_list_type,
+                user,
                 doc_id,
-                authorization,
-                noteId=note_id,
-                listType=arguments["listType"],
+                note_id,
+                arguments["listType"],
+                writes=True,
+                unconfirmed=DOCUMENT_UNCONFIRMED,
             )
             return result(
                 {
@@ -316,12 +294,10 @@ def create_app():
         except OperationError as error:
             if error.code in REPORTED_FAILURES:
                 report(error)
-            return failure(error, app_origin)
+            return failure(error)
         except Exception as error:
             report(error)
-            return failure(
-                OperationError("INTERNAL", "RemDo could not complete the request."), app_origin
-            )
+            return failure(OperationError("INTERNAL", "RemDo could not complete the request."))
 
     server = RemdoServer(
         "remdo",
