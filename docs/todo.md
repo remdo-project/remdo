@@ -174,6 +174,10 @@ Steps, in order:
 
 Gaps:
 
+- **OpenAI walkthrough.** `pnpm demo:record openai-plugin` seeds an editor
+  document and checks its run against `/api/documents`, while the MCP tools act
+  on workspaces, so it fails until the new package version's review cases
+  replace its script.
 - **Shapes a workspace file can't hold.** Gestures can still put a heading
   under a list item, or a note right after a heading at that heading's level.
   The file then saves the nearest shape it holds, a list item or the heading's

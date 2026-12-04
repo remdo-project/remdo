@@ -8,7 +8,8 @@ import { config } from '#config';
 import { workspaceRoom } from '#platform/net/workspace-room';
 
 /**
- * Renders the RemDo editor for tests and resolves its remdoTest bridge.
+ * Renders the RemDo editor for tests and resolves its remdoTest bridge. With collaboration, it opens
+ * the workspace room of `docId` unless given a room, such as an editor document's own ID.
  * Registers for the next bridge before rendering so concurrent editors (collab
  * peers) each resolve to their own bridge, then waits for collaboration ready.
  */
