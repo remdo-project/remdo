@@ -6,8 +6,8 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import generics, permissions
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from workspaces.models import Workspace
 
-from .models import Document
 from .serializers import ConfigSerializer, CurrentUserSerializer, HealthSerializer
 
 
@@ -25,7 +25,7 @@ class HealthView(APIView):
     @extend_schema(responses=HealthSerializer)
     def get(self, request):
         # Readiness includes a migrated database.
-        Document.objects.exists()
+        Workspace.objects.exists()
         return Response({"ok": True})
 
 
