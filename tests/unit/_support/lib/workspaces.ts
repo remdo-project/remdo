@@ -17,9 +17,10 @@ export interface TestNoteMatch {
   ancestors?: { ref: string; text: string }[];
 }
 
-type NoteSearchAnswer = (params: URLSearchParams) => Response | Promise<Response>;
+export type NoteSearchAnswer = (params: URLSearchParams) => Response | Promise<Response>;
 
-const outlineNote = (ref: string, text: string, fields: object = {}) => ({
+/** An outline note as a Read with runs returns it, with a bullet marker. */
+export const outlineNote = (ref: string, text: string, fields: object = {}) => ({
   ref, kind: 'outlineNote', text: `- ${text}`, operations: ['read'], version: 'v',
   marker: { kind: 'bullet', number: null, headingLevel: null, checkbox: false },
   checked: false, name: null, runs: [{ kind: 'text', text, marks: [] }], ...fields,
@@ -36,17 +37,6 @@ export function noteSearchAnswer(matches: TestNoteMatch[], moreMatches = false) 
       return { ref: workspace.id, kind: 'workspace', text: workspace.text, operations: ['read'], version: 'v', children: [readme] };
     }),
   });
-}
-
-/** Answers each Read with a query, and nothing else, with `answer`. */
-export function stubNoteSearch(answer: NoteSearchAnswer) {
-  const fetch = vi.fn(async (request: Request) => {
-    const { pathname, searchParams } = new URL(request.url);
-    if (pathname === '/api/notes/me' && searchParams.has('query')) return answer(searchParams);
-    return new Response(null, { status: 404 });
-  });
-  vi.stubGlobal('fetch', fetch);
-  return fetch;
 }
 
 /**
@@ -67,7 +57,7 @@ export function serveWorkspaces(
     }
     return response;
   });
-  vi.stubGlobal('fetch', vi.fn(async (request: Request) => {
+  const fetch = vi.fn(async (request: Request) => {
     const { pathname, searchParams } = new URL(request.url);
     if (pathname === '/api/config') return Response.json({ csrfCookieName: 'csrftoken' });
     if (pathname === '/api/notes/me' && searchParams.has('query')) return server.search(searchParams);
@@ -83,8 +73,9 @@ export function serveWorkspaces(
     const access = /^\/api\/workspaces\/([^/]+)\/access$/u.exec(pathname);
     if (access) return added(access[1]!, ((await request.json()) as { email: string }).email);
     return new Response(null, { status: 404 });
-  }));
-  return { server, added };
+  });
+  vi.stubGlobal('fetch', fetch);
+  return { server, added, fetch };
 }
 
 export const testWorkspaceEntry = (id: string, text: string, sharing: WorkspaceSharingStatus | null = null): WorkspaceEntry => ({

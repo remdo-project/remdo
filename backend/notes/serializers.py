@@ -1,5 +1,6 @@
 from drf_spectacular.utils import PolymorphicProxySerializer, extend_schema_field
 from rest_framework import serializers
+from workspaces import search
 
 from .core import OPERATIONS
 
@@ -97,8 +98,8 @@ class ReadQuerySerializer(serializers.Serializer):
     runs = serializers.BooleanField(default=False)
     query = serializers.CharField(required=False, allow_blank=True, trim_whitespace=False)
     exclude = serializers.CharField(required=False)
-    limit = serializers.IntegerField(min_value=1, max_value=50, default=5)
-    childLimit = serializers.IntegerField(min_value=0, max_value=10, default=2)
+    limit = serializers.IntegerField(min_value=1, max_value=50, default=search.LIMIT)
+    childLimit = serializers.IntegerField(min_value=0, max_value=10, default=search.CHILD_LIMIT)
 
 
 class ReplacementSerializer(serializers.Serializer):

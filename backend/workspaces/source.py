@@ -987,6 +987,10 @@ def workspace_notes(user, read_runs=False):
     ]
 
 
+def has_workspaces(user):
+    return models.Workspace.objects.accessible_to(user).exists()
+
+
 def open_call(user, workspace_id, expected=None, read_runs=False):
     """A call on a workspace the user owns or is a member of; others are refused as missing."""
     workspace = models.Workspace.objects.accessible_to(user).filter(pk=workspace_id).first()

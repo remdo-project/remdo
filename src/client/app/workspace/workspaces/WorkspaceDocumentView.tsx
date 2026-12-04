@@ -29,7 +29,6 @@ export function WorkspaceDocumentView({
   onZoomNoteIdChange,
   onClose,
   onDeleted,
-  onOpenWorkspace,
   onOpenRef,
 }: {
   workspace: WorkspaceEntry;
@@ -40,8 +39,6 @@ export function WorkspaceDocumentView({
   onZoomNoteIdChange: (noteId: string | null, zoomRequestId: number) => void;
   onClose: () => void;
   onDeleted: () => void;
-  onOpenWorkspace: (workspace: WorkspaceEntry) => void;
-  /** Opens a note of another workspace, or the workspace, by its note reference. */
   onOpenRef: (ref: string) => void;
 }) {
   return (
@@ -50,7 +47,6 @@ export function WorkspaceDocumentView({
         onClose={onClose}
         onDeleted={onDeleted}
         onOpenRef={onOpenRef}
-        onOpenWorkspace={onOpenWorkspace}
         workspace={workspace}
         workspaces={workspaces}
         zoomed={zoomNoteId !== null}
@@ -59,13 +55,12 @@ export function WorkspaceDocumentView({
   );
 }
 
-function WorkspaceDocument({ workspace, workspaces, zoomed, onClose, onDeleted, onOpenRef, onOpenWorkspace }: {
+function WorkspaceDocument({ workspace, workspaces, zoomed, onClose, onDeleted, onOpenRef }: {
   workspace: WorkspaceEntry;
   workspaces: readonly WorkspaceEntry[];
   zoomed: boolean;
   onClose: () => void;
   onDeleted: () => void;
-  onOpenWorkspace: (workspace: WorkspaceEntry) => void;
   onOpenRef: (ref: string) => void;
 }) {
   const shellRef = useRef<HTMLDivElement | null>(null);
@@ -110,7 +105,6 @@ function WorkspaceDocument({ workspace, workspaces, zoomed, onClose, onDeleted, 
       entries: otherWorkspaces,
       current: id,
       label: formatNavigationLabel(name, Number.POSITIVE_INFINITY),
-      open: onOpenWorkspace,
       openRef: onOpenRef,
     },
   });

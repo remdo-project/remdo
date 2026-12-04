@@ -65,6 +65,7 @@ const baseProps = (
     }),
   ],
   onSelectDocument: vi.fn(),
+  onOpenNoteRef: vi.fn(),
   onCreateDocument: vi.fn(),
   onCreateWorkspace: vi.fn(),
   onUploadDocument: vi.fn(),

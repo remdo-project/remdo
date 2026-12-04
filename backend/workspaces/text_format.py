@@ -6,8 +6,10 @@ lines as written. A body's paragraphs read as text with breaks; its other blocks
 
 import dataclasses
 import datetime
+import html
 import json
 import re
+import string
 from collections import deque
 from dataclasses import dataclass, field
 
@@ -26,6 +28,12 @@ MARK_ORDER = ("bold", "italic", "strike", "underline")
 OPEN = {"bold": "**", "italic": "*", "strike": "~~", "underline": "<u>"}
 CLOSE = {"bold": "**", "italic": "*", "strike": "~~", "underline": "</u>"}
 DATE = re.compile(r"^date:(\d{4})-(\d{2})-(\d{2})$")
+UNDERLINE = re.compile(r"</?u>")
+# A date link anywhere in a text, whose label reading replaces.
+_DATE_LINK = re.compile(r"\[[^\]]*\]\((date:[^)]*)\)")
+# What Markdown spells beside the editor text without changing its letters: punctuation such as
+# emphasis and escapes, and whitespace.
+_IGNORED = str.maketrans("", "", string.punctuation + string.whitespace)
 # The note ID alphabet (docs/specs/outliner/note-ids.md): no `-` or `_`, at most 20 characters.
 NOTE_ID = re.compile(r"[A-Za-z0-9]{1,20}")
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
@@ -307,7 +315,7 @@ def _runs(tokens, content, breaks=False):
         if (
             token.type == "image"
             or (token.type == "hardbreak" and (not breaks or in_link))
-            or (token.type == "html_inline" and not re.fullmatch(r"</?u>", token.content))
+            or (token.type == "html_inline" and not UNDERLINE.fullmatch(token.content))
             or (token.type == "link_open" and token.markup == "autolink")
         ):
             unmodelled = token
@@ -1246,3 +1254,29 @@ def _escape(text, at_line_start=False, after_break=False):
         # Under a paragraph's line, these would start a setext underline or a table's delimiter row.
         escaped = re.sub(r"^([=|:])", r"\\\1", escaped)
     return escaped
+
+
+def _letters(text):
+    return text.lower().translate(_IGNORED)
+
+
+def _date_link_label(match):
+    found = _date(match[1])
+    return _date_label(found) if found else match[0]
+
+
+def could_contain(content, tokens):
+    """Whether a document's bytes could hold every token as its notes read: never false for a
+    document whose notes do. Scanning text costs a fraction of reading it."""
+    try:
+        text = content.decode()
+    except UnicodeDecodeError:
+        return False
+    written = _letters(text)
+    missing = [token for token in tokens if _letters(token) not in written]
+    if not missing:
+        return True
+    # Text that only looks like markup, such as `&amp` or a code span's `<u>`, stays as written,
+    # so this reading is tried beside the one above rather than in its place.
+    read = _letters(html.unescape(_DATE_LINK.sub(_date_link_label, UNDERLINE.sub("", text))))
+    return all(_letters(token) in read for token in missing)

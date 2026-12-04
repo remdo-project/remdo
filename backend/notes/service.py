@@ -28,6 +28,11 @@ class AccountRoot:
             "text": self.user.email,
             "operations": list(self.operations),
         }
+        if depth == 0:
+            # Opening every workspace only to say whether there is one would cost a search a
+            # second pass over them all.
+            node["hasChildren"] = workspaces.has_workspaces(self.user)
+            return node
         return with_children(node, self.children(), depth)
 
     def children(self):
@@ -88,12 +93,6 @@ def read(
         note = call.note(ref, "ref")
     if query is None:
         return note.read(depth, content)
-    if note.kind in ("outlineNote", "body", "file"):
-        raise Refusal(
-            "INVALID_ARGUMENT",
-            "query: a Read with a query starts at the account root, a workspace, a folder or a "
-            "document.",
-        )
     return search.read(note, query, exclude, limit, childLimit)
 
 

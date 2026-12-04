@@ -1,15 +1,12 @@
 import { expect, it } from 'vitest';
 import { formatDateNodeLabel } from '#client/editor/features/date/date-label';
 import type { NoteRead } from './notes-api';
+import { outlineNote } from '#tests';
 import { workspaceNoteMatches } from './workspace-note-search';
 
 const BULLET = { kind: 'bullet', number: null, headingLevel: null, checkbox: false } as const;
 const ops = ['read'];
 const run = (text: string) => ({ kind: 'text', text, marks: [] });
-const outline = (ref: string, text: string, fields: object = {}) => ({
-  ref, kind: 'outlineNote', text: `- ${text}`, operations: ops, version: 'v', marker: BULLET, checked: false, name: null,
-  runs: [run(text)], ...fields,
-});
 
 // As the server answers `step` over "- plan / - id:: k3x9 / - [x] step [d](date:2026-01-05) / > body line /
 // 1. one / 1. two / - step three / - match deep / - other", trimmed to the fields read.
@@ -19,9 +16,9 @@ const ROOT = {
     ref: 'ws', kind: 'workspace', text: 'Personal', operations: ops, version: 'v',
     children: [{
       ref: 'ws/README.md', kind: 'document', text: 'README', operations: ops, version: 'v', outlineChildCount: 2,
-      children: [outline('ws_k3x9', 'plan', {
+      children: [outlineNote('ws_k3x9', 'plan', {
         outlineChildCount: 2,
-        children: [outline('ws_step', 'step', {
+        children: [outlineNote('ws_step', 'step', {
           checked: true,
           marker: { ...BULLET, checkbox: true },
           runs: [run('step '), { kind: 'date', date: '2026-01-05' }],
@@ -29,9 +26,9 @@ const ROOT = {
           outlineChildCount: 3,
           children: [
             { ref: 'ws_body', kind: 'body', text: 'body line', operations: ops, version: 'v', blocks: [[run('body line')]] },
-            outline('ws_one', 'one', { marker: { ...BULLET, kind: 'number', number: 1 }, hasChildren: false }),
-            outline('ws_two', 'two', { marker: { ...BULLET, kind: 'number', number: 2 }, hasChildren: false }),
-            outline('ws_three', 'step three', { matched: true, outlineChildCount: 0, children: [] }),
+            outlineNote('ws_one', 'one', { marker: { ...BULLET, kind: 'number', number: 1 }, hasChildren: false }),
+            outlineNote('ws_two', 'two', { marker: { ...BULLET, kind: 'number', number: 2 }, hasChildren: false }),
+            outlineNote('ws_three', 'step three', { matched: true, outlineChildCount: 0, children: [] }),
           ],
         })],
       })],

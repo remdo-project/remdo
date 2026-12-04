@@ -12,6 +12,12 @@ from .models import Workspace, WorkspaceMember
 CASES = Path(__file__).resolve().parents[2] / "tests/fixtures/note-search/cases.yaml"
 
 
+def workspace(owner, name, files):
+    created = Workspace.objects.create(name=name, owner=owner)
+    store.commit(created, owner, "", {path: (None, text.encode()) for path, text in files.items()})
+    return created
+
+
 def walk(node):
     yield node
     for child in node.get("children", []):
@@ -29,10 +35,7 @@ class SearchTests(TestCase):
         cls.other = User.objects.create_user("other@example.test")
 
     def workspace(self, name, files, owner=None):
-        workspace = Workspace.objects.create(name=name, owner=owner or self.owner)
-        changes = {path: (None, text.encode()) for path, text in files.items()}
-        store.commit(workspace, workspace.owner, "", changes)
-        return workspace
+        return workspace(owner or self.owner, name, files)
 
     def found(self, query, ref="me", **options):
         return notes.read(self.owner, ref, query=query, **options)
@@ -257,15 +260,12 @@ class MultiFileSearchTests(TestCase):
         self.enterContext(mock.patch.object(source.WorkspaceCall, "single_file", False))
 
     def test_every_document_by_path_and_no_plain_file(self):
-        workspace = Workspace.objects.create(name="Personal", owner=self.owner)
         files = {
             "notes/b.md": "- match in b\n",
             "a.md": "- match in a\n",
             "match.txt": "- match in a plain file\n",
         }
-        store.commit(
-            workspace, self.owner, "", {path: (None, text.encode()) for path, text in files.items()}
-        )
+        workspace(self.owner, "Personal", files)
 
         [listed] = notes.read(self.owner, "me", query="match")["children"]
 
@@ -278,8 +278,7 @@ class MultiFileSearchTests(TestCase):
 class SearchApiTests(TestCase):
     def test_signed_in_users_read_their_workspaces_matches_over_http(self):
         owner = User.objects.create_user("owner@example.test")
-        workspace = Workspace.objects.create(name="Personal", owner=owner)
-        store.commit(workspace, owner, "", {"README.md": (None, b"- match\n")})
+        personal = workspace(owner, "Personal", {"README.md": "- match\n"})
         url = "/api/notes/me"
 
         self.assertEqual(self.client.get(url, {"query": "match"}).status_code, 403)
@@ -288,7 +287,7 @@ class SearchApiTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(matched(response.json())), 1)
-        excluded = self.client.get(url, {"query": "match", "exclude": workspace.pk}).json()
+        excluded = self.client.get(url, {"query": "match", "exclude": personal.pk}).json()
         self.assertEqual((excluded["children"], excluded["moreMatches"]), ([], False))
         for limits in ({"limit": 51}, {"childLimit": 11}):
             with self.subTest(**limits):

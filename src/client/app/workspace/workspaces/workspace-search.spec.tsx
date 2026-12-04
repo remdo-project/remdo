@@ -8,8 +8,8 @@ import {
   mockDocumentSearch,
   resetDocumentRouteHarness,
 } from '../../../../../tests/unit/_support/document-route-harness';
-import { TestMantineProvider, noteSearchAnswer, stubNoteSearch, testWorkspaceEntry } from '#tests';
-import type { TestNoteMatch } from '#tests';
+import { TestMantineProvider, noteSearchAnswer, serveWorkspaces, testWorkspaceEntry } from '#tests';
+import type { NoteSearchAnswer, TestNoteMatch } from '#tests';
 import type { WorkspaceEntry } from './use-workspaces';
 import { WorkspaceDocumentView } from './WorkspaceDocumentView';
 
@@ -26,8 +26,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderTrip(listed: readonly WorkspaceEntry[] = workspaces, notes = stubNoteSearch(() => noteSearchAnswer([]))) {
-  const onOpenWorkspace = vi.fn();
+function renderTrip(listed: readonly WorkspaceEntry[] = workspaces, answer?: NoteSearchAnswer) {
+  const { fetch: notes, server } = serveWorkspaces([]);
+  if (answer) server.search = answer;
   const onOpenRef = vi.fn();
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -36,7 +37,6 @@ function renderTrip(listed: readonly WorkspaceEntry[] = workspaces, notes = stub
           onClose={vi.fn()}
           onDeleted={vi.fn()}
           onOpenRef={onOpenRef}
-          onOpenWorkspace={onOpenWorkspace}
           onZoomNoteIdChange={vi.fn()}
           workspace={trip}
           workspaces={listed}
@@ -45,7 +45,10 @@ function renderTrip(listed: readonly WorkspaceEntry[] = workspaces, notes = stub
       </TestMantineProvider>
     </QueryClientProvider>,
   );
-  return { notes, onOpenRef, onOpenWorkspace, search: screen.getByRole('combobox', { name: 'Search document' }) };
+  const isSearch = ([request]: [Request]) => new URL(request.url).searchParams.has('query');
+  const searchRequests = () => notes.mock.calls.filter(isSearch);
+  const lastSearchAnswer = () => notes.mock.results[notes.mock.calls.findLastIndex(isSearch)]!.value as Promise<Response>;
+  return { lastSearchAnswer, onOpenRef, search: screen.getByRole('combobox', { name: 'Search document' }), searchRequests };
 }
 
 async function query(search: HTMLElement, text: string) {
@@ -69,7 +72,7 @@ it('lists the other workspaces whose name matches after the document\'s notes, p
 
 it('moves the highlight from the notes into the workspaces, and Enter opens the highlighted workspace', async () => {
   mockDocumentSearch('trip').mockResolvedValue({ flatResults: [createSearchResult('n1', 'Trip budget')], hasMore: false });
-  const { onOpenWorkspace, search } = renderTrip();
+  const { onOpenRef, search } = renderTrip();
   await query(search, 'trip');
   await waitFor(() => expect(getActiveResultLabel()).toBe('Trip budget'));
 
@@ -80,7 +83,7 @@ it('moves the highlight from the notes into the workspaces, and Enter opens the 
   expect(getActiveResultLabel()).toBe('Road trip');
   expect(search).toHaveAttribute('aria-activedescendant', screen.getByRole('option', { name: 'Road trip, Workspace' }).id);
   fireEvent.keyDown(search, { key: 'Enter' });
-  expect(onOpenWorkspace).toHaveBeenCalledWith(workspaces[1]);
+  expect(onOpenRef).toHaveBeenCalledWith('road');
 });
 
 it('highlights the first workspace, without No matches, when only workspace names match', async () => {
@@ -128,12 +131,12 @@ it('lists the first five matching workspaces and says more match', async () => {
 
 it('opens a workspace result on click', async () => {
   mockDocumentSearch('trip').mockResolvedValue({ flatResults: [], hasMore: false });
-  const { onOpenWorkspace, search } = renderTrip();
+  const { onOpenRef, search } = renderTrip();
   await query(search, 'idea');
 
   fireEvent.click(await screen.findByRole('option', { name: 'Ideas, Workspace' }));
 
-  expect(onOpenWorkspace).toHaveBeenCalledWith(workspaces[2]);
+  expect(onOpenRef).toHaveBeenCalledWith('ideas');
 });
 
 const ROAD_MATCH: TestNoteMatch = {
@@ -145,15 +148,15 @@ const ROAD_MATCH: TestNoteMatch = {
 
 it('lists other workspaces\' notes last, each under its workspace and ancestors, and Enter opens one', async () => {
   mockDocumentSearch('trip').mockResolvedValue({ flatResults: [createSearchResult('n1', 'Trip budget')], hasMore: false });
-  const { notes, onOpenRef, search } = renderTrip(workspaces, stubNoteSearch(() => noteSearchAnswer([ROAD_MATCH])));
+  const { onOpenRef, search, searchRequests } = renderTrip(workspaces, () => noteSearchAnswer([ROAD_MATCH]));
 
-  await query(search, 'trip');
+  await query(search, ' Trip ');
 
   await waitFor(() => expect(getResultLabels()).toEqual(['Trip budget', 'Trip planning', 'Road trip', 'Trip packing list']));
   const group = screen.getByRole('group', { name: 'Other workspaces' });
   expect(within(group).getByRole('option', { name: 'Trip packing list, in Road trip / Preparation' })).toBeInTheDocument();
-  const [request] = notes.mock.lastCall!;
-  expect(Object.fromEntries(new URL(request.url).searchParams)).toEqual({ query: 'trip', exclude: 'trip' });
+  const [request] = searchRequests().at(-1)!;
+  expect(Object.fromEntries(new URL(request.url).searchParams)).toEqual({ query: 'trip', exclude: 'trip', limit: '5', childLimit: '2' });
   for (let step = 0; step < 3; step += 1) fireEvent.keyDown(search, { key: 'ArrowDown' });
   expect(getActiveResultLabel()).toBe('Trip packing list');
   fireEvent.keyDown(search, { key: 'Enter' });
@@ -162,7 +165,7 @@ it('lists other workspaces\' notes last, each under its workspace and ancestors,
 
 it('opens another workspace\'s note ancestor, or the workspace, from its crumbs', async () => {
   mockDocumentSearch('trip').mockResolvedValue({ flatResults: [], hasMore: false });
-  const { onOpenRef, search } = renderTrip(workspaces, stubNoteSearch(() => noteSearchAnswer([ROAD_MATCH])));
+  const { onOpenRef, search } = renderTrip(workspaces, () => noteSearchAnswer([ROAD_MATCH]));
   await query(search, 'packing');
   const row = await screen.findByRole('option', { name: 'Trip packing list, in Road trip / Preparation' });
 
@@ -174,7 +177,7 @@ it('opens another workspace\'s note ancestor, or the workspace, from its crumbs'
 it('says other workspaces are being searched, not No matches, and keeps the highlight when their notes join', async () => {
   let answer!: (response: Response) => void;
   mockDocumentSearch('trip').mockResolvedValue({ flatResults: [createSearchResult('n1', 'Trip budget')], hasMore: false });
-  const { search } = renderTrip(workspaces, stubNoteSearch(() => new Promise((resolve) => { answer = resolve; })));
+  const { search } = renderTrip(workspaces, () => new Promise((resolve) => { answer = resolve; }));
   await query(search, 'trip');
   await waitFor(() => expect(getActiveResultLabel()).toBe('Trip budget'));
   fireEvent.keyDown(search, { key: 'ArrowDown' });
@@ -191,12 +194,12 @@ it('says other workspaces are being searched, not No matches, and keeps the high
 it('says other workspaces need a connection while offline, and never No matches', async () => {
   mockDocumentSearch('trip').mockResolvedValue({ flatResults: [], hasMore: false });
   const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-  const { notes, search } = renderTrip();
+  const { search, searchRequests } = renderTrip();
   await query(search, 'zzz');
 
   expect(await screen.findByText('Other workspaces need a connection')).toBeInTheDocument();
   expect(screen.queryByText('No matches')).toBeNull();
-  expect(notes).not.toHaveBeenCalled();
+  expect(searchRequests()).toEqual([]);
 
   online.mockReturnValue(true);
   act(() => { globalThis.dispatchEvent(new Event('online')); });
@@ -206,7 +209,7 @@ it('says other workspaces need a connection while offline, and never No matches'
 
 it('says other workspaces could not be searched when the server refuses', async () => {
   mockDocumentSearch('trip').mockResolvedValue({ flatResults: [], hasMore: false });
-  const { search } = renderTrip(workspaces, stubNoteSearch(() => new Response(null, { status: 500 })));
+  const { search } = renderTrip(workspaces, () => new Response(null, { status: 500 }));
   await query(search, 'zzz');
 
   expect(await screen.findByText('Could not search other workspaces')).toBeInTheDocument();
@@ -215,20 +218,23 @@ it('says other workspaces could not be searched when the server refuses', async 
 
 it('asks for no other workspaces\' notes when the account has none', async () => {
   mockDocumentSearch('trip').mockResolvedValue({ flatResults: [], hasMore: false });
-  const { notes, search } = renderTrip([trip]);
+  const { search, searchRequests } = renderTrip([trip]);
   await query(search, 'zzz');
 
   expect(await screen.findByText('No matches')).toBeInTheDocument();
-  expect(notes).not.toHaveBeenCalled();
+  expect(searchRequests()).toEqual([]);
 });
 
 it('holds other workspaces\' notes until the document answers, so its first note keeps the highlight', async () => {
   let local!: (results: { flatResults: ReturnType<typeof createSearchResult>[]; hasMore: boolean }) => void;
   mockDocumentSearch('trip').mockReturnValue(new Promise((resolve) => { local = resolve; }));
-  const { notes, search } = renderTrip(workspaces, stubNoteSearch(() => noteSearchAnswer([ROAD_MATCH])));
+  const { lastSearchAnswer, search, searchRequests } = renderTrip(workspaces, () => noteSearchAnswer([ROAD_MATCH]));
   await query(search, 'trip');
-  await waitFor(() => expect(notes).toHaveBeenCalled());
-  await act(async () => { await notes.mock.results.at(-1)!.value; });
+  await waitFor(() => expect(searchRequests()).not.toEqual([]));
+  await act(async () => {
+    await lastSearchAnswer();
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
+  });
   expect(screen.queryByText('Trip packing list')).toBeNull();
 
   act(() => local({ flatResults: [createSearchResult('n1', 'Trip budget')], hasMore: false }));

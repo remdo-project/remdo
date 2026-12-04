@@ -327,7 +327,7 @@ describe('document search', () => {
       const labels = getResultLabels();
       expect(labels).toEqual(['note01', 'note02', 'note03', 'note04', 'note05']);
 
-      const truncation = document.querySelector<HTMLElement>('[data-search-result-truncation]');
+      const truncation = document.querySelector<HTMLElement>('[data-search-result-notice]');
       expect(truncation?.textContent).toBe('Showing the first 5 — refine your search');
       expect(truncation?.getAttribute('role')).not.toBe('option');
     });
@@ -358,7 +358,7 @@ describe('document search', () => {
       await openSearch();
       await findResultByLabel('note1');
 
-      expect(document.querySelector('[data-search-result-truncation]')).toBeNull();
+      expect(document.querySelector('[data-search-result-notice]')).toBeNull();
     });
   });
 

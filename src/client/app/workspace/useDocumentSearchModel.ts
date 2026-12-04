@@ -16,17 +16,13 @@ import {
 } from 'react';
 import type { DocumentSearchResults, SearchResult } from '#note-sdk';
 import { useOpenDocument } from '#client/editor/view/EditorViewProvider';
+import { CHILD_PREVIEW_LIMIT, SEARCH_RESULT_LIMIT } from '#client/search/limits';
 import { rankNameMatches } from '#client/search/name-rank';
 import { useWorkspaceNoteSearch } from './workspaces/workspace-note-search';
-import type { WorkspaceNoteMatch } from './workspaces/workspace-note-search';
+import type { WorkspaceNoteSearch } from './workspaces/workspace-note-search';
 import { formatNavigationLabel } from '#client/ui/navigation-label';
 import { trackAnalyticsEvent } from '#platform/analytics';
 import type { WorkspaceEntry } from './workspaces/use-workspaces';
-
-// Direct children shown in each result row's preview (the row reports "+N more"
-// for the remainder); kept beside the result limit since both bound the work the
-// capped collection walk does per result.
-const CHILD_PREVIEW_LIMIT = 2;
 
 /** Other workspaces a workspace's document view lists after its notes: their names, then their notes. */
 interface WorkspaceSearchTargets {
@@ -35,8 +31,6 @@ interface WorkspaceSearchTargets {
   current: string;
   /** The open workspace's name, which labels the note results these follow. */
   label: string;
-  open: (workspace: WorkspaceEntry) => void;
-  /** Opens another workspace's note, or the workspace itself, by its note reference. */
   openRef: (ref: string) => void;
 }
 
@@ -46,19 +40,15 @@ interface UseDocumentSearchModelOptions {
   workspaces?: WorkspaceSearchTargets;
 }
 
-// Ask only for the first results and whether more exist; refining the query
-// reaches further matches without rendering the whole document.
-const SEARCH_RESULT_LIMIT = 5;
-
 /** A navigable result, in display order: the note results, the workspace results, then other workspaces' notes. */
 export type SearchResultEntry = { key: string; optionId: string } & (
   | { kind: 'note'; result: SearchResult }
   | { kind: 'workspace'; workspace: WorkspaceEntry; label: string }
-  | { kind: 'workspaceNote'; match: WorkspaceNoteMatch }
+  | { kind: 'workspaceNote'; ref: string; result: SearchResult }
 );
 
-/** Other workspaces' notes while they can't be listed. */
-export type WorkspaceNotesStatus = 'pending' | 'offline' | 'failed' | null;
+/** Why other workspaces' notes can't be listed yet, if they can't. */
+export type WorkspaceNotesStatus = Exclude<WorkspaceNoteSearch['status'], 'idle' | 'ready'> | null;
 
 export interface DocumentSearchModel {
   activeResultOptionId?: string;
@@ -200,10 +190,9 @@ export function useDocumentSearchModel({
     workspaces?.current ?? null,
     request !== null && (workspaceEntries?.length ?? 0) > 0,
   );
-  const workspaceNotes = searchResults && workspaceNoteSearch.status === 'ready' ? workspaceNoteSearch : null;
-  const workspaceNotesStatus: WorkspaceNotesStatus = searchResults && workspaceNoteSearch.status !== 'ready' && workspaceNoteSearch.status !== 'idle'
-    ? workspaceNoteSearch.status
-    : null;
+  const workspaceNotes = searchResults ? workspaceNoteSearch : null;
+  const { status } = workspaceNoteSearch;
+  const workspaceNotesStatus: WorkspaceNotesStatus = searchResults && status !== 'ready' && status !== 'idle' ? status : null;
   const navigationCandidates = useMemo((): SearchResultEntry[] => {
     if (!searchModeActive) return [];
     const optionId = (key: string) => `${searchResultsListboxId}-option-${key}`;
@@ -217,9 +206,9 @@ export function useDocumentSearchModel({
         const label = formatNavigationLabel(workspace.getText(), Number.POSITIVE_INFINITY);
         return { key, optionId: optionId(key), kind: 'workspace', workspace, label };
       }),
-      ...(workspaceNotes?.matches ?? []).map((match): SearchResultEntry => {
-        const key = `workspace-note:${match.ref}`;
-        return { key, optionId: optionId(key), kind: 'workspaceNote', match };
+      ...(workspaceNotes?.matches ?? []).map(({ ref, result }): SearchResultEntry => {
+        const key = `workspace-note:${ref}`;
+        return { key, optionId: optionId(key), kind: 'workspaceNote', ref, result };
       }),
     ];
   }, [searchModeActive, searchResults, searchResultsListboxId, workspaceMatches, workspaceNotes]);
@@ -256,7 +245,6 @@ export function useDocumentSearchModel({
     });
   }, [closeSearch, focusEditorInput, setZoomNoteId]);
 
-  const openWorkspace = workspaces?.open;
   const openRef = workspaces?.openRef;
   const acceptResult = (entry: SearchResultEntry) => {
     if (entry.kind === 'note') {
@@ -264,8 +252,7 @@ export function useDocumentSearchModel({
       return;
     }
     closeSearch();
-    if (entry.kind === 'workspace') openWorkspace?.(entry.workspace);
-    else openRef?.(entry.match.ref);
+    openRef?.(entry.kind === 'workspace' ? entry.workspace.getId() : entry.ref);
   };
 
   const dismissSearch = useCallback(() => {

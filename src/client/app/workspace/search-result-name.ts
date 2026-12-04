@@ -2,7 +2,6 @@ import type { SearchResult } from '#note-sdk';
 import { bodySnippet } from '#client/search/body-snippet';
 import { UNTITLED_LABEL, normalizeNavigationLabel } from '#client/ui/navigation-label';
 
-/** A result's accessible name: its text, body preview and ancestor path. */
 export function searchResultAccessibleName({ note, path }: SearchResult, query: string): string {
   const { body } = note;
   const name = normalizeNavigationLabel(note.text) || UNTITLED_LABEL;

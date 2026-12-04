@@ -4,12 +4,10 @@ import { isLikelyFetchUnavailableError } from '#client/browser/fetch-unavailable
 import { useOnline } from '#client/browser/useOnline';
 import { outlineBodyText, outlineNoteText } from '#client/editor/shell/outline-text';
 import type { Run } from '#client/editor/shell/outline-text';
+import { CHILD_PREVIEW_LIMIT, SEARCH_RESULT_LIMIT } from '#client/search/limits';
 import { tokenizeQuery } from '#client/search/query-match';
 import { readNote } from './notes-api';
 import type { NoteOf, NoteRead } from './notes-api';
-
-/** Matches the server's default childLimit, which the request leaves to it. */
-const CHILD_PREVIEW_LIMIT = 2;
 
 /** A note another workspace holds, as a result row shows it: its path starts at its workspace. */
 export interface WorkspaceNoteMatch {
@@ -17,9 +15,22 @@ export interface WorkspaceNoteMatch {
   result: SearchResult;
 }
 
-export type WorkspaceNoteSearch =
-  | { status: 'idle' | 'pending' | 'offline' | 'failed' }
-  | { status: 'ready'; matches: WorkspaceNoteMatch[]; hasMore: boolean };
+export interface WorkspaceNoteSearch {
+  status: 'idle' | 'pending' | 'offline' | 'failed' | 'ready';
+  /** Empty until ready. */
+  matches: WorkspaceNoteMatch[];
+  hasMore: boolean;
+}
+
+type Unanswered = Exclude<WorkspaceNoteSearch['status'], 'ready'>;
+// Shared, so a render that changes nothing hands consumers the same object.
+const unanswered = (status: Unanswered): WorkspaceNoteSearch => ({ status, matches: [], hasMore: false });
+const UNANSWERED: Record<Unanswered, WorkspaceNoteSearch> = {
+  idle: unanswered('idle'),
+  pending: unanswered('pending'),
+  offline: unanswered('offline'),
+  failed: unanswered('failed'),
+};
 
 type OutlineNote = NoteOf<'outlineNote'>;
 
@@ -78,11 +89,12 @@ export function workspaceNoteMatches(root: NoteRead): WorkspaceNoteMatch[] {
 
 /**
  * The notes of the account's workspaces, other than `exclude`, that match `query`. A query
- * without tokens matches nothing, so it isn't sent.
+ * without tokens matches nothing, so it isn't sent, and queries with the same tokens share a read.
  */
 export function useWorkspaceNoteSearch(query: string, exclude: string | null, enabled: boolean): WorkspaceNoteSearch {
   const online = useOnline();
-  const asked = enabled && tokenizeQuery(query).length > 0 ? `${exclude ?? ''}\n${query}` : null;
+  const tokens = tokenizeQuery(query).join(' ');
+  const asked = enabled && tokens.length > 0 ? `${exclude ?? ''}\n${tokens}` : null;
   const [answer, setAnswer] = useState<{ asked: string; search: WorkspaceNoteSearch } | null>(null);
 
   useEffect(() => {
@@ -91,20 +103,19 @@ export function useWorkspaceNoteSearch(query: string, exclude: string | null, en
     const settle = (search: WorkspaceNoteSearch) => {
       if (!controller.signal.aborted) setAnswer({ asked, search });
     };
-    readNote('me', { query, ...(exclude ? { exclude } : {}) }, controller.signal).then(
+    const request = { query: tokens, limit: SEARCH_RESULT_LIMIT, childLimit: CHILD_PREVIEW_LIMIT, ...(exclude ? { exclude } : {}) };
+    readNote('me', request, controller.signal).then(
       (root) => settle({
         status: 'ready',
         matches: workspaceNoteMatches(root),
         hasMore: 'moreMatches' in root && root.moreMatches === true,
       }),
-      (error: unknown) => settle({
-        status: !navigator.onLine || isLikelyFetchUnavailableError(error) ? 'offline' : 'failed',
-      }),
+      (error: unknown) => settle(UNANSWERED[!navigator.onLine || isLikelyFetchUnavailableError(error) ? 'offline' : 'failed']),
     );
     return () => controller.abort();
-  }, [asked, exclude, online, query]);
+  }, [asked, exclude, online, tokens]);
 
-  if (asked === null) return { status: 'idle' };
+  if (asked === null) return UNANSWERED.idle;
   if (answer?.asked === asked) return answer.search;
-  return { status: online ? 'pending' : 'offline' };
+  return UNANSWERED[online ? 'pending' : 'offline'];
 }

@@ -386,7 +386,7 @@
   color: var(--mantine-color-dark-2);
 }
 
-.document-search-results-truncation {
+.document-search-results-notice {
   margin: 0;
   padding-inline-start: calc(var(--remdo-bullet-allowance) - 1px);
   font-size: var(--mantine-font-size-xs);

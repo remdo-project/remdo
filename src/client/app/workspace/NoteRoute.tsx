@@ -1,7 +1,6 @@
 import { Container } from '@mantine/core';
 import { useEffect, useRef, useState } from 'react';
 import { useLoaderData, useLocation, useNavigate } from 'react-router-dom';
-import { createDocumentPath } from '#document-routes';
 import type { ParsedDocumentRef } from '#document-routes';
 import DocumentRoute from './DocumentRoute';
 import { useNoteRouteNavigation, useOpenNoteRef, useZoomRequestId } from './note-route-navigation';
@@ -58,7 +57,6 @@ export default function NoteRoute() {
           void navigate('/', { replace: true });
         }}
         onOpenRef={openNoteRef}
-        onOpenWorkspace={(entry) => { void navigate(createDocumentPath(entry.getId())); }}
         onZoomNoteIdChange={navigateToZoomNote}
         workspace={workspace}
         workspaces={workspaces.workspaces}

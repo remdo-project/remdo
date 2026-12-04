@@ -1,7 +1,9 @@
 import { useId } from 'react';
-import type { ReactNode } from 'react';
+import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react';
 import { TextInput } from '@mantine/core';
 import { IconSearch } from '@tabler/icons-react';
+import type { SearchResult } from '#note-sdk';
+import { truncationNotice } from '#client/search/limits';
 import { HighlightedText, SearchResultRow } from '../SearchResultRow';
 import { searchResultAccessibleName } from '../search-result-name';
 import type { DocumentSearchModel, SearchResultEntry, WorkspaceNotesStatus } from '../useDocumentSearchModel';
@@ -37,14 +39,11 @@ const workspaceDescription = (workspace: WorkspaceEntry) => (
   workspace.getSharing() === 'shared-with-you' ? 'Workspace · Shared with you' : 'Workspace'
 );
 
-function Truncation({ count }: { count: number }) {
+/** A non-interactive row after a group's results, outside the listbox's options. */
+function ResultNotice({ text }: { text: string }) {
   return (
-    <li
-      className="document-search-results-truncation"
-      data-search-result-truncation
-      role="presentation"
-    >
-      {`Showing the first ${count} — refine your search`}
+    <li className="document-search-results-notice" data-search-result-notice role="presentation">
+      {text}
     </li>
   );
 }
@@ -54,14 +53,6 @@ const WORKSPACE_NOTES_STATUS: Record<NonNullable<WorkspaceNotesStatus>, string> 
   offline: 'Other workspaces need a connection',
   failed: 'Could not search other workspaces',
 };
-
-function StatusRow({ text }: { text: string }) {
-  return (
-    <li className="document-search-results-truncation" data-search-result-status role="presentation">
-      {text}
-    </li>
-  );
-}
 
 function ResultGroup({ label, children }: { label: string | null; children: ReactNode }) {
   const labelId = useId();
@@ -108,6 +99,25 @@ function ResultOption({ model, entry, label, accessibleName, hasChildren = false
   );
 }
 
+function NoteResultOption({ model, entry, onSelectAncestor }: {
+  model: DocumentSearchModel;
+  entry: Extract<SearchResultEntry, { result: SearchResult }>;
+  onSelectAncestor: (event: ReactMouseEvent<HTMLElement>, id: string) => void;
+}) {
+  const { result } = entry;
+  return (
+    <ResultOption
+      accessibleName={searchResultAccessibleName(result, model.searchQuery)}
+      entry={entry}
+      hasChildren={result.childPreview.totalCount > 0}
+      label={result.note.text}
+      model={model}
+    >
+      <SearchResultRow result={result} onSelectAncestor={onSelectAncestor} query={model.searchQuery} />
+    </ResultOption>
+  );
+}
+
 export function DocumentSearchResults({ model }: { model: DocumentSearchModel }) {
   if (!model.searchModeActive) {
     return null;
@@ -130,26 +140,10 @@ export function DocumentSearchResults({ model }: { model: DocumentSearchModel })
         role="listbox"
       >
         <ResultGroup label={model.noteResultsLabel}>
-          {notes.map((entry) => {
-            const { result } = entry;
-            return (
-              <ResultOption
-                accessibleName={searchResultAccessibleName(result, model.searchQuery)}
-                entry={entry}
-                hasChildren={result.childPreview.totalCount > 0}
-                key={entry.key}
-                label={result.note.text}
-                model={model}
-              >
-                <SearchResultRow
-                  result={result}
-                  onSelectAncestor={model.handleAncestorClick}
-                  query={model.searchQuery}
-                />
-              </ResultOption>
-            );
-          })}
-          {model.hasMoreResults ? <Truncation count={notes.length} /> : null}
+          {notes.map((entry) => (
+            <NoteResultOption entry={entry} key={entry.key} model={model} onSelectAncestor={model.handleAncestorClick} />
+          ))}
+          {model.hasMoreResults ? <ResultNotice text={truncationNotice(notes.length)} /> : null}
         </ResultGroup>
         {model.results.length === 0 && !model.searchResultsPending && model.workspaceNotesStatus === null ? (
           <li
@@ -174,32 +168,16 @@ export function DocumentSearchResults({ model }: { model: DocumentSearchModel })
                 </ResultOption>
               );
             })}
-            {model.hasMoreWorkspaceResults ? <Truncation count={workspaces.length} /> : null}
+            {model.hasMoreWorkspaceResults ? <ResultNotice text={truncationNotice(workspaces.length)} /> : null}
           </ResultGroup>
         ) : null}
         {workspaceNotes.length > 0 || model.workspaceNotesStatus ? (
           <ResultGroup label="Other workspaces">
-            {workspaceNotes.map((entry) => {
-              const { result } = entry.match;
-              return (
-                <ResultOption
-                  accessibleName={searchResultAccessibleName(result, model.searchQuery)}
-                  entry={entry}
-                  hasChildren={result.childPreview.totalCount > 0}
-                  key={entry.key}
-                  label={result.note.text}
-                  model={model}
-                >
-                  <SearchResultRow
-                    result={result}
-                    onSelectAncestor={model.handleWorkspaceNoteAncestorClick}
-                    query={model.searchQuery}
-                  />
-                </ResultOption>
-              );
-            })}
-            {model.hasMoreWorkspaceNoteResults ? <Truncation count={workspaceNotes.length} /> : null}
-            {model.workspaceNotesStatus ? <StatusRow text={WORKSPACE_NOTES_STATUS[model.workspaceNotesStatus]} /> : null}
+            {workspaceNotes.map((entry) => (
+              <NoteResultOption entry={entry} key={entry.key} model={model} onSelectAncestor={model.handleWorkspaceNoteAncestorClick} />
+            ))}
+            {model.hasMoreWorkspaceNoteResults ? <ResultNotice text={truncationNotice(workspaceNotes.length)} /> : null}
+            {model.workspaceNotesStatus ? <ResultNotice text={WORKSPACE_NOTES_STATUS[model.workspaceNotesStatus]} /> : null}
           </ResultGroup>
         ) : null}
       </ol>
