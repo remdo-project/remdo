@@ -16,7 +16,7 @@ import { WORKSPACE_UNAVAILABLE_STATE } from './workspaces/workspace-unavailable'
  * migrated editor document shares its workspace's ID, so the workspace wins.
  */
 export default function NoteRoute() {
-  const { docId, noteId, sessionState } = useLoaderData<ParsedDocumentRef & { sessionState: { status: string } }>();
+  const { docId, noteId } = useLoaderData<ParsedDocumentRef>();
   const workspaces = useWorkspaces();
   const workspace = workspaces.workspaces.find((entry) => entry.getId() === docId);
   const zoomRequestId = useZoomRequestId();
@@ -25,8 +25,7 @@ export default function NoteRoute() {
   const location = useLocation();
   // Decided once per URL, so a list that changes later doesn't swap the editor out.
   const [choice, setChoice] = useState<{ docId: string; workspace: boolean } | null>(null);
-  const knowable = workspaces.listed || workspaces.listUnavailable
-    || sessionState.status === 'offline-remembered';
+  const knowable = workspaces.listed || workspaces.listUnavailable;
   if (knowable && choice?.docId !== docId) setChoice({ docId, workspace: workspace !== undefined });
   const isWorkspace = choice?.docId === docId ? choice.workspace : null;
   // Once the URL is decided, the workspace's view or the editor document's route takes it.

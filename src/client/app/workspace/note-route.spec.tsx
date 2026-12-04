@@ -28,36 +28,39 @@ vi.mock('./workspaces/WorkspaceDocumentView', () => ({
 vi.mock('./DocumentRoute', () => ({ default: () => <p>editor document</p> }));
 
 let client: QueryClient;
+let unmountRoute: () => void;
 
 function Home() {
   const location = useLocation();
   return <p>{`Home ${JSON.stringify(location.state)}`}</p>;
 }
 
-function renderRoute(path: string, status = 'authenticated') {
+function renderRoute(path: string) {
   const router = createMemoryRouter([
     // Like the app's, Home's loader keeps the route open while it runs.
     { path: '/', loader: () => new Promise((resolve) => { setTimeout(resolve, 50, null); }), element: <Home /> },
     {
       path: 'n/:docRef',
-      loader: ({ params }) => ({ ...parseDocumentRef(params.docRef), sessionState: { status } }),
+      loader: ({ params }) => parseDocumentRef(params.docRef),
       element: <NoteRoute />,
       hydrateFallbackElement: <div />,
     },
   ], { initialEntries: [path] });
-  render(
+  ({ unmount: unmountRoute } = render(
     <TestAccountProvider client={client}>
       <TestMantineProvider>
         <RouterProvider router={router} />
       </TestMantineProvider>
     </TestAccountProvider>,
-  );
+  ));
   return router;
 }
 
-beforeEach(() => {
+function newClient() {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-});
+}
+
+beforeEach(newClient);
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -116,13 +119,64 @@ it('opens an editor document when the workspace list doesn\'t load', async () =>
   expect(await screen.findByText('editor document')).toBeInTheDocument();
 });
 
-it('opens an editor document when the connection drops before the workspace list loads', async () => {
-  vi.stubGlobal('fetch', vi.fn(async () => await new Promise<Response>(() => {})));
+function goOffline() {
+  localStorage.setItem('remdo-authenticated-session', '1');
+  vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
   onlineManager.setOnline(false);
-  onTestFinished(() => { onlineManager.setOnline(true); });
-  renderRoute('/n/other');
+  Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+  onTestFinished(() => {
+    onlineManager.setOnline(true);
+    Reflect.deleteProperty(navigator, 'onLine');
+  });
+}
+
+async function readListThenReopen(workspaces: Parameters<typeof serveWorkspaces>[0]) {
+  localStorage.setItem('remdo-authenticated-session', '1');
+  serveWorkspaces(workspaces);
+  renderRoute('/n/trip');
+  await waitFor(() => expect(localStorage.getItem('remdo-workspace-list')).not.toBeNull());
+  unmountRoute();
+  newClient();
+}
+
+it('opens a workspace offline from the list last read', async () => {
+  await readListThenReopen([{ id: 'trip', text: 'Trip', sharedBy: null, members: [] }]);
+  goOffline();
+  renderRoute('/n/trip');
+
+  expect(await screen.findByText('workspace trip zoomed to null')).toBeInTheDocument();
+});
+
+it('opens an editor document offline when no list was read', async () => {
+  goOffline();
+  renderRoute('/n/trip');
 
   expect(await screen.findByText('editor document')).toBeInTheDocument();
+});
+
+it('opens an editor document offline when another account read the list', async () => {
+  await readListThenReopen([{ id: 'trip', text: 'Trip', sharedBy: null, members: [] }]);
+  localStorage.setItem('remdo-workspace-list', localStorage.getItem('remdo-workspace-list')!.replace('"alice"', '"bob"'));
+  goOffline();
+  renderRoute('/n/trip');
+
+  expect(await screen.findByText('editor document')).toBeInTheDocument();
+});
+
+it('opens an editor document when the server refuses the list, whatever was read before', async () => {
+  await readListThenReopen([{ id: 'trip', text: 'Trip', sharedBy: null, members: [] }]);
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 401 })));
+  renderRoute('/n/trip');
+
+  expect(await screen.findByText('editor document')).toBeInTheDocument();
+});
+
+it('opens a workspace created since the list was last read', async () => {
+  await readListThenReopen([]);
+  serveWorkspaces([{ id: 'trip', text: 'Trip', sharedBy: null, members: [] }]);
+  renderRoute('/n/trip');
+
+  expect(await screen.findByText('workspace trip zoomed to null')).toBeInTheDocument();
 });
 
 it('opens a listed workspace when only its sharing fails to load', async () => {
@@ -157,14 +211,6 @@ it('keeps an open editor document when the list later lists its ID', async () =>
 
   expect(screen.getByText('editor document')).toBe(shown);
   expect(screen.queryByText(/^workspace trip/u)).toBeNull();
-});
-
-it('opens an editor document offline, before the workspace list loads', async () => {
-  serveWorkspaces([]);
-  vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
-  renderRoute('/n/trip', 'offline-remembered');
-
-  expect(await screen.findByText('editor document')).toBeInTheDocument();
 });
 
 it('returns Home with a notice when the open workspace leaves the list', async () => {

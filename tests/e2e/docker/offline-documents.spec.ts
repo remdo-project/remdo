@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import type { Page } from '@playwright/test';
 import { allowUnauthorizedNetwork, expect, guardedTest as test, signOutFromHeader, withPageGuards } from '#e2e/fixtures';
-import { createUserDocument } from '../_support/documents';
+import { createUserDocument, createUserWorkspace } from '../_support/documents';
 import {
   allowOfflineDisconnectedConsoleIssue,
   waitForEditableEditor,
@@ -101,8 +101,39 @@ test('reopens persisted content offline and delivers offline edits after reconne
   }
 });
 
+test('reopens a workspace offline at its URL and saves offline edits after reconnect', async ({ page, context }) => {
+  await signIn(page);
+  const workspace = await createUserWorkspace(page, 'Offline workspace', '- Packing list\n');
+  await page.goto(`/n/${workspace}`);
+  await waitForEditableEditor(page);
+  await expect(page.locator('.editor-input')).toContainText('Packing list');
+  await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Saved to server.*Server connected/u);
+  await waitForServiceWorkerControl(page);
+  allowOfflineDisconnectedConsoleIssue(page);
+  await page.close();
+
+  await withOfflinePage(context, async (offline) => {
+    await offline.goto(`/n/${workspace}`);
+    await expect(offline.getByRole('heading', { level: 1, name: 'Offline workspace' })).toBeVisible();
+    await waitForEditableEditor(offline);
+    await expect(offline.locator('.editor-input')).toContainText('Packing list');
+    await offline.locator('.editor-input').click();
+    await offline.keyboard.press('ControlOrMeta+End');
+    await offline.keyboard.type(' packed offline');
+    await expect(offline.getByText('Unsaved · syncs when reconnected')).toBeVisible();
+    await context.setOffline(false);
+    await expect(offline.locator('.collab-status')).toHaveAttribute('aria-label', /Saved to server.*Server connected/u);
+  });
+  await expect.poll(async () => {
+    const read = await context.request.get(`/api/notes/${encodeURIComponent(`${workspace}/README.md`)}?content=true`);
+    return (await read.json() as { content?: string }).content;
+  }, { timeout: 30_000 }).toBe('- Packing list packed offline\n');
+});
+
 test('offline logout discards edits across tabs and isolates the next account', async ({ page, context }, testInfo) => {
   await signIn(page);
+  const storedWorkspaceList = () => page.evaluate(() => localStorage.getItem('remdo-workspace-list'));
+  await expect.poll(storedWorkspaceList).not.toBeNull();
   const docId = await warmDocument(page, 'Owner private content');
   const peer = await context.newPage();
   await withPageGuards(peer, async () => {
@@ -129,6 +160,7 @@ test('offline logout discards edits across tabs and isolates the next account', 
       await page.reload();
       await expect(page.locator('.editor-input')).toHaveCount(0);
       await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
+      expect(await storedWorkspaceList()).toBeNull();
     } finally {
       await context.setOffline(false);
     }
