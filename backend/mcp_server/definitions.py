@@ -280,8 +280,8 @@ NOTE_TOOLS = [
                 "description": "Return only the notes leading to outline notes matching every "
                 "word, case ignored: each match is marked `matched`, with its bodies and first "
                 "children, and the note read says whether more match. Starts at `me`, a "
-                "workspace or a document; notes come with their runs, and depth and content "
-                "don't apply.",
+                "workspace, a folder or a document; notes come with their runs, and depth and "
+                "content don't apply.",
             },
             "exclude": {
                 "type": "string",

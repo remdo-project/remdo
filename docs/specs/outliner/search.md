@@ -169,8 +169,8 @@ focus, so Search Mode does not apply.
    its crumbs, and a trailing row as in Behavior 6 when more match. While the
    notes are being read, or can't be read, the group shows **Searching
    notes…**, **Searching notes needs a connection** or **Could not search
-   notes** instead. When a non-empty query matches nothing and no notes are
-   being read, Home shows **No documents match** in place of the list.
+   notes** instead. When a non-empty query matches nothing and the notes were
+   read, Home shows **No documents match** in place of the list.
 2. The highlighted document is the [active row](./home.md#active-row). When input has chosen no row, a
    non-empty query highlights the first match, cued as keyboard-chosen, and an
    empty query highlights none. `ArrowDown` and `ArrowUp` move the highlight

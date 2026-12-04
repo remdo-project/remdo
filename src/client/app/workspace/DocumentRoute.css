@@ -688,7 +688,6 @@
   }
 }
 
-/* A note's row stacks its label, a button, over the crumbs and children beside it. */
 .home-note-row {
   flex-direction: column;
   align-items: stretch;
