@@ -74,7 +74,7 @@ def match(tree, base=None):
     `base`, mirroring $applyTree in src/headless/outline-tree/apply.ts."""
     result = copy.deepcopy(tree)
     base = copy.deepcopy(base) if base is not None else {"id": None, "children": []}
-    matching = _Matching()
+    matching = _Matching(result.get("id"))
     for item in in_order(base["children"]):
         cache_id = item["cacheId"]
         if cache_id is None:
@@ -83,6 +83,9 @@ def match(tree, base=None):
             matching.set_cache_id(item, matching.fresh())
         else:
             matching.live[cache_id] = item
+    holder = matching.live.get(matching.document_id)
+    if holder is not None:
+        matching.set_cache_id(holder, matching.fresh())
     matching.by_ids(result["children"])
     matching.children(base["children"], result["children"])
     # A later note's written ID can renew an earlier one's, so cache IDs are read at the end.
@@ -92,7 +95,9 @@ def match(tree, base=None):
 
 
 class _Matching:
-    def __init__(self):
+    def __init__(self, document_id):
+        # The document's ID counts as its cache ID, so no note holds or claims it.
+        self.document_id = document_id
         self.live = {}  # cache ID -> the base note holding it
         self.kept = set()  # base notes claimed, by id()
         self.targets = {}  # id() of a tree note -> the base note it updates
@@ -123,7 +128,7 @@ class _Matching:
         ordered = list(in_order(notes))
         for note in ordered:
             note_id = note.get("id")
-            if note_id is None or note_id in self.owners:
+            if note_id is None or note_id == self.document_id or note_id in self.owners:
                 continue
             self.owners[note_id] = note
             holder = self.live.get(note_id)
@@ -144,7 +149,7 @@ class _Matching:
                 self.set_cache_id(
                     item,
                     cache_id
-                    if cache_id is not None and cache_id not in self.live
+                    if cache_id not in (None, self.document_id) and cache_id not in self.live
                     else self.fresh(),
                 )
                 self.kept.add(id(item))

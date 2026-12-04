@@ -138,7 +138,9 @@ Behavioral clipboard rules (capture, removal, placement, and focus) live in
 5. When text written outside RemDo gives two notes one ID, the first in
    document order keeps it as its [cache ID](../../architecture.md#outline-tree),
    so a reference to that ID resolves to the first, as its URL does. Ensure ID
-   on one of them writes it a new ID. **Deterministic.**
+   on one of them writes it a new ID. A document's ID counts as its cache ID,
+   so a note sharing it, or holding it as its cache ID, gives way to the
+   document. **Deterministic.**
 6. A [reference](./note-model.md#note-kinds) is `me` for the caller's account
    root, `<workspaceId>` for a workspace, `<workspaceId>_<id>` for a note with
    an ID no other note shares, and `<workspaceId>/<path>` for a folder or file.

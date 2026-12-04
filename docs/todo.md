@@ -189,11 +189,6 @@ Gaps:
   measured 29% of cache IDs lost after 20 edits. [Track](architecture.md#outline-tree) keeps
   them except notes both moved and edited, or edited beside an inserted or
   deleted note, but Set content and loading a changed file don't use it yet.
-- **Document ID equal to a cache ID.** [Apply](architecture.md#outline-tree)
-  lets a written outline ID take its value from a note holding it as its cache
-  ID, but not a document's own `id::`. When text written outside RemDo gives
-  the document a note's cache ID, that note's
-  [reference](specs/outliner/note-ids.md#ids-in-workspaces) names the document.
 
 After cutover:
 

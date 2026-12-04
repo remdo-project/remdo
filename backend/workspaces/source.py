@@ -755,6 +755,8 @@ class Document(File):
         return _landed([*children[:at], *nodes, *children[at:]], at, at + len(nodes))
 
     def note_with_cache_id(self, cache_id):
+        if cache_id == self.parsed.id:
+            return self
         note = self.call.outline(self.path).pair(self.parsed).notes.get(cache_id)
         return None if note is None else TextNote(self, note)
 

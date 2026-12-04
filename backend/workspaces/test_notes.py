@@ -1001,6 +1001,20 @@ class SingleFileWorkspaceTests(TestCase):
         self.assertEqual(inserted, children[1]["ref"])
         self.assertRegex(inserted, rf"^{self.workspace.pk}_[A-Za-z0-9]+$")
 
+    def test_the_documents_id_names_the_document_over_a_note_holding_it(self):
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n- b\n")})
+        [_, b] = notes.read(self.owner, self.readme, depth=1)["children"]
+        taken = b["ref"].split("_", 1)[1]
+        content = f"- id:: {taken}\n\n- a\n- b\n    - id:: {taken}\n".encode()
+        version = store.version(self.workspace, "README.md")
+        store.commit(self.workspace, self.owner, "", {"README.md": (version, content)})
+
+        [_, after] = notes.read(self.owner, self.readme, depth=1)["children"]
+
+        self.assertEqual(notes.read(self.owner, b["ref"])["kind"], "document")
+        self.assertNotEqual(after["ref"], b["ref"])
+        self.assertEqual(notes.read(self.owner, after["ref"])["text"], "- b")
+
     def test_a_reference_no_note_holds_is_not_found(self):
         content = b"- a\n    - id:: twin\n- b\n"
         store.commit(self.workspace, self.owner, "", {"README.md": (None, content)})
