@@ -51,7 +51,7 @@ implementation.
 - **Unopened documents.** Settle host-owned acquisition of non-current documents,
   content retention, and offline availability under the [open-document read boundary](specs/outliner/open-document.md#state-and-observation).
   Reassess document-specific kinds
-  against the [document registry](architecture.md#document-registry) and [offline inventory](architecture.md#future). The retired
+  against the [app metadata](architecture.md#app-metadata) and [offline inventory](architecture.md#future). The retired
   projection-backed implementation remains historical evidence. Once decided,
   align the [note model](specs/outliner/note-model.md), architecture, and links owners.
 - **Workspace note search gaps.** [Read with a query](specs/outliner/note-operations.md#read-with-a-query)
@@ -149,9 +149,12 @@ deploys to production:
 
 Steps, in order:
 
-1. **Cleanup.** Remove editor documents from everything but the migration:
-   their models' use, old routes, sources and
-   sharing rules, and the fixture builder, which only seeding still uses. Give the
+1. **Cleanup.** Editor documents remain in the migration, a read-only admin,
+   and the editor's loading and repair of saved editor states: link `docId`
+   rehydration, the persisted-JSON rules of [note IDs](specs/outliner/note-ids.md) and
+   [links](specs/outliner/links.md), missing-`noteId` load repair and the test bridge's
+   serialized-state loading. The editor session still defaults its room to the
+   document ID. Remove those, give the
    remaining kinds note operations or retire them, rename what remains of the
    open document to the editor session, update the published OpenAI plugin as
    the MCP change needs, and remove the [format](format.md)'s note on existing
@@ -490,7 +493,7 @@ removal; an accepted interface change must still keep ChatGPT's published contra
   document's ownership boundaries. Preserve each operation's owning behavior
   while reconsidering the SDK shape.
 
-  Keep resource reads aligned with the [document registry](architecture.md#document-registry) and choose tools
+  Keep resource reads aligned with the [app metadata](architecture.md#app-metadata) and choose tools
   against a concrete consumer and the [performance work](#performance). Coordinate
   resource-read changes with the [offline document-inventory follow-up](architecture.md#future), and
   non-current-document access and
@@ -568,16 +571,9 @@ concrete unmet need.
   [Access Scope](specs/access/access-control.md#access-scope) before implementing them. Direct-grant revocation is
   also unbuilt; consider it when extending sharing management.
 
-- **Document deletion in open sessions.** [Document deletion](specs/access/access-control.md#document-deletion) ships from
-  Home row menus and the document-root header menu, and the deleting session
-  leaves for Home without the deletion notice, but other sessions do not learn
-  of it as specified. Django
-  notifies the collaboration hub only of document-list changes; the hub closes
-  a deleted document's connections only when its next store fails, and hub
-  authorization maps a missing document to the same denial as refused access.
-  An open editor
-  therefore shows a connection error instead of leaving for Home, which has no
-  notice surface. Devices keep their encrypted local copy, since local
+- **Workspace deletion in open sessions.** [Workspace deletion](specs/access/access-control.md#workspace-deletion) sends the
+  hub no notice for the deleted workspace's room, which it closes only when a
+  later save fails. Devices keep their encrypted local copy, since local
   persistence has no per-document purge.
 
 - **Contextual menus across desktop and touch.** Keep the [note menu](specs/outliner/menu.md) available

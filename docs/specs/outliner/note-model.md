@@ -80,7 +80,7 @@ adapter implements its kind.
 
 - Sources nest. The [account root](#definitions) is the top source of an
   account's tree.
-- Account roots, [workspaces](#note-kinds) and editor documents are sources.
+- Account roots and [workspaces](#note-kinds) are sources.
 - A [call](./note-operations.md#calls) stays within one source, and a note's
   [reference](./note-ids.md#ids-in-workspaces) takes the form its source's kind
   defines.
