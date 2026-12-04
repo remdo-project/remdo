@@ -25,7 +25,10 @@ candidates and opening a result: notes within a document, documents on Home.
 1. The note scope covers all [editor notes](./note-model.md#note-kinds) in the active
    document, including descendants hidden by [folding](./folding.md) and notes
    outside the current [zoom boundary](./zoom.md#definitions). Its note data comes
-   from the active [open document](./open-document.md).
+   from the active [open document](./open-document.md). In a
+   [workspace](./note-model.md#note-kinds)'s document view it also covers the
+   user's other workspaces, which match a non-empty query on their name as a
+   document does in [Document scope](#document-scope).
 2. Runtime document-ID ownership and route/link identity are defined in
    [Note IDs](./note-ids.md) and [Links](./links.md), not in this search spec.
 
@@ -45,8 +48,10 @@ candidates and opening a result: notes within a document, documents on Home.
 
 1. Focusing the search box enters Search Mode (including `Cmd/Ctrl+F`, and
    `Cmd/Ctrl+K` in a workspace's document view).
-2. Search Mode shows a flat results list sourced from document notes, followed
-   in a workspace's document view by [workspace results](#workspace-results).
+2. Search Mode shows a flat results list: the matching notes, then the matching
+   workspaces in [name order](#definitions) once the notes for the same query are
+   available. When both appear, the notes are labeled **In** followed by the
+   workspace's name, and the workspaces **Workspaces**.
 3. Search Mode has exactly one highlighted result when results exist.
 4. When query text is empty, flat results draw from all document notes (capped
    per the result limit below).
@@ -59,11 +64,11 @@ candidates and opening a result: notes within a document, documents on Home.
    crumb keeps meaning where the note lives. Results stay in
    [document order](./note-model.md#definitions). Matched tokens are highlighted
    wherever they occur — in the note label, an ancestor crumb, or the body preview.
-6. Flat results are capped at the first five matches in document order. When at
-   least one match exists beyond the shown results, a non-interactive trailing
-   row reports that more matches exist (the shown count, with no exact total) and
-   prompts refining the query; it is not a result (no highlight, no arrow/hover
-   target, excluded from listbox options).
+6. Notes are capped at the first five matches in document order, and workspaces
+   at the first five. When a group has a match beyond those shown, a
+   non-interactive trailing row after it reports that more matches exist (the
+   shown count, with no exact total) and prompts refining the query; it is not a
+   result (no highlight, no arrow/hover target, excluded from listbox options).
 7. `ArrowDown` highlights the next result.
 8. `ArrowUp` highlights the previous result.
 9. Arrow navigation stops at the first/last result (no wraparound).
@@ -71,40 +76,25 @@ candidates and opening a result: notes within a document, documents on Home.
     (without moving focus out of the search box).
 11. If there are no results, there is no highlighted result.
 12. Search Mode ends when the search box loses focus.
-13. `Enter` accepts the highlighted result. For a note, it moves focus to the
-    editor and [zooms](./zoom.md#visibility-and-editing-boundary) to that note.
+13. `Enter` accepts the highlighted result, as activating a result does. An
+    editor note is [zoomed](./zoom.md#visibility-and-editing-boundary) with focus
+    in the editor; a workspace's document opens as
+    [Home](./home.md#signed-in-behavior) does, with focus in its outline.
 14. `Escape` moves focus to the editor.
 15. Search input exposes combobox semantics for assistive tech, including popup
     state and active descendant linkage.
 16. Search results expose listbox semantics and mark the highlighted result as selected.
-17. Each result's accessible name includes its body preview and its ancestor path
-    context, so results that share the same note text are still distinguishable
-    without sight, and a note matched on its body announces why (the same
-    disambiguation the visible row provides).
-
-## Workspace results
-
-In a [workspace](./note-model.md#note-kinds)'s document view, a non-empty query
-also lists the user's other workspaces whose name matches as a document does in
-[Document scope](#document-scope), in [name order](#definitions).
-
-1. Workspace results follow the note results once those for the same query are
-   available, under a **Workspaces** label, and the note results are then
-   labeled **In** followed by the workspace's name.
-2. They are capped at five, with the same trailing row as note results.
-3. Accepting a workspace result, by `Enter` or activation, opens that
-   workspace's document as [Home](./home.md#signed-in-behavior) does, with focus
-   in its outline.
-4. A workspace result shows its name, with matched tokens highlighted, and the
-   description **Workspace**, or **Workspace · Shared with you** for a workspace
-   owned by another user. Its accessible name includes the description.
+17. Each note result's accessible name includes its body preview and its
+    ancestor path context, so results that share the same note text are still
+    distinguishable without sight, and a note matched on its body announces why
+    (the same disambiguation the visible row provides).
 
 ## Result row context
 
 Result rows carry enough structural context to tell apart matches that share the
 same text. Every row uses the same layout regardless of highlight.
 
-1. Every result row shows the matched note as a primary label line, a body
+1. An editor note's row shows the matched note as a primary label line, a body
    preview when the note has a [body](./body.md), a dim
    ancestor-path subline beneath those, then a preview of the match's first two
    direct children.
@@ -141,6 +131,9 @@ same text. Every row uses the same layout regardless of highlight.
    checked children struck through, matching how they look in the
    editor. A match with no children shows no preview; a match with more than two
    children indicates the remaining count.
+8. A workspace's row shows its name, with matched tokens highlighted, and the
+   description **Workspace**, or **Workspace · Shared with you** for a workspace
+   owned by another user. Its accessible name includes the description.
 
 ## Document scope
 

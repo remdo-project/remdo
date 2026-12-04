@@ -43,10 +43,13 @@ implementation.
   loading or a derived search index. Coordinate the UI, [note-link picker](specs/outliner/links.md#future), and
   [MCP](#claude-mcp-save-a-conversation-to-remdo) through shared SDK operations. Workspaces come first, before
   cutover: a server read searches notes across the caller's workspaces, matching
-  as a document's search does and giving each hit's workspace, file and note
-  path; then Home and a workspace's document view list those notes after their
-  own results, saying when other workspaces are still loading or need a
-  connection rather than showing No matches. Later, if wanted: recent
+  as a document's search does and returning each match with its place in the
+  account's tree (workspace, document, ancestors); then Home and a workspace's
+  document view list those notes after their own results, saying when other
+  workspaces are still loading or need a connection rather than showing No
+  matches. A workspace's view lists other
+  workspaces' names only with its own note results, so they stay hidden while
+  its document can't be searched; list them alone then. Later, if wanted: recent
   workspaces for an empty query, fuzzy name matching, and searching other
   workspaces cached offline.
 - **Unopened documents.** Settle host-owned acquisition of non-current documents,
