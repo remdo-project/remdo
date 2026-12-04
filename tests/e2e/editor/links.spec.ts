@@ -4,6 +4,7 @@ import { ensureReady, waitForSynced } from '#editor/bridge';
 import { editorLocator, setCaretAtText } from '#editor/locators';
 import { createUserDocument } from '../_support/documents';
 import { createEditorDocumentPath } from './_support/routes';
+import { linkedNotesState } from '#tests-common/editor-states';
 
 test.describe('note links', () => {
   test('inserts a note link from @ picker with Enter', async ({ page, editor }) => {
@@ -368,7 +369,7 @@ test.describe('note links', () => {
   });
 
   test('cross-document paste keeps link target doc from clipboard payload across isolated browser contexts', async ({ page, editor, newEditorContext }) => {
-    await editor.load('links');
+    await editor.load(linkedNotesState());
     await setCaretAtText(page, 'same ', 0);
     await page.keyboard.press('Shift+ArrowDown');
 

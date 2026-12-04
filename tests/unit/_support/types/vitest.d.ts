@@ -1,4 +1,4 @@
-import type { Fixture } from '#tools/fixtures';
+import type { SerializedEditorState } from 'lexical';
 import type { SelectionSnapshot } from '#tests';
 import type { RemdoTestApi } from '#client/editor/dev';
 import type { EditorViewBindings } from '#client/editor/view/EditorViewProvider';
@@ -6,8 +6,8 @@ import type { EditorViewBindings } from '#client/editor/view/EditorViewProvider'
 interface RemdoTaskMeta {
   /** A fixture's test document by name. */
   fixture?: string;
-  /** A fixture loaded as an editor document, or an editor state, for the shapes test documents don't hold. */
-  legacyFixture?: Fixture;
+  /** An editor state the editor starts from, for the shapes test documents don't hold. */
+  editorState?: SerializedEditorState;
   /** A test document the editor starts from, written in the test rather than as a fixture. */
   document?: string;
   fixtureSchemaBypass?: boolean;

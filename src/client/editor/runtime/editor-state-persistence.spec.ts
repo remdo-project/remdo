@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { prepareEditorStateForRuntime } from '#client/editor/runtime/editor-state-persistence';
 import { prepareEditorStateForPersistence } from '#tests-common/editor-state';
-import { readFixtureState } from '#tools/fixtures';
+import { linkedNotesState } from '#tests-common/editor-states';
 import { collectSerializedNodes, getSerializedRootNodes } from '../../../../tests/unit/_support/lib/serialized';
 
 function collectNoteLinkNodes(state: SerializedEditorState): Array<Record<string, unknown>> {
@@ -15,7 +15,7 @@ function collectNoteLinkNodes(state: SerializedEditorState): Array<Record<string
 
 describe('editor state persistence', () => {
   it('rehydrates runtime link identity and compacts back to persisted shape', async () => {
-    const persisted = await readFixtureState('links');
+    const persisted = linkedNotesState();
     const docId = 'runtimeDoc';
 
     const runtime = prepareEditorStateForRuntime(persisted, docId);

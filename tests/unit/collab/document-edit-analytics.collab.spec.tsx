@@ -3,12 +3,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { registerPendingDocumentImport } from '#client/editor/view/workspace';
 import Editor from '#client/editor/shell/Editor';
 import { EditorViewProvider } from '#client/editor/view/EditorViewProvider';
-import { readFixture } from '#tools/fixtures';
 import { meta, readOutline, TestMantineProvider } from '#tests';
 import { createCollabTestDocument } from './_support/documents';
 import { renderRemdoEditor } from './_support/render-editor';
 import { createCollabPeer } from './_support/remdo-peers';
 import { createTestWorkspace } from './_support/workspaces';
+import { editorState, note, text } from '#tests-common/editor-states';
 import { COLLAB_LONG_TIMEOUT_MS } from './_support/timeouts';
 
 function installAnalytics() {
@@ -75,7 +75,7 @@ describe('document edit analytics', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
   it('reports a successful upload as imported and, being a local change, edited', async () => {
     const track = installAnalytics();
 
-    const { unmount } = await renderUpload(await readFixture('basic'), (error) => { throw error; });
+    const { unmount } = await renderUpload(JSON.stringify(editorState(note('note1', 1, [text('note1')]))), (error) => { throw error; });
     try {
       await waitFor(() => expect(track.mock.calls.map(([event]) => event).sort()).toEqual(['document-edited', 'document-imported']));
     } finally {

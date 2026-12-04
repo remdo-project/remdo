@@ -3,7 +3,8 @@ import { act, render } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { createDocumentPath, parseDocumentRef } from '#document-routes';
 import { getTestBridgeRegistry } from '#client/editor/dev/testBridgeRegistry';
-import { readFixture } from '#tools/fixtures';
+import { readFixtureMarkdown } from '#tools/fixtures';
+import { $startTestDocument } from '#tests-common/test-document';
 import { TestMantineProvider, getTestUserData } from '#tests';
 import DocumentRoute from '#client/app/workspace/DocumentRoute';
 import Home from '#client/app/workspace/Home';
@@ -42,7 +43,8 @@ export async function renderZoomNavigation(initialNoteId: string | null = 'note1
   const api = await nextEditor;
   await api._bridge.waitForCollaborationReady();
   await act(async () => {
-    await api._bridge.applySerializedState(await readFixture('tree-complex'));
+    const source = await readFixtureMarkdown('tree-complex');
+    await api.mutate(() => $startTestDocument(source));
     if (initialNoteId !== null) {
       await router.navigate(createDocumentPath(docId, initialNoteId));
     }

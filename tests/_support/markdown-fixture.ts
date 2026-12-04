@@ -1,9 +1,7 @@
 import { IS_BOLD, IS_CODE, IS_ITALIC, IS_STRIKETHROUGH, IS_UNDERLINE } from 'lexical';
-import type { SerializedEditorState, SerializedLexicalNode } from 'lexical';
+import type { SerializedEditorState } from 'lexical';
 import type { Token } from 'markdown-it';
 
-import { transformSerializedEditorState } from '#client/editor/runtime/serialized-editor-state';
-import type { SerializedNoteListItemNode } from '#client/editor/runtime/serialized-note-types';
 import { normalizeNoteId } from '#domain/notes/ids';
 import { parseDocumentRef } from '#document-routes';
 import { restoreEditorStateDefaults } from '#tools/editor-state-defaults';
@@ -143,31 +141,4 @@ function listKind(notes: MarkdownNote[], items: Map<MarkdownNote, MarkdownItem>)
   const open = notes.find((note) => items.get(note)!.checkbox && !note.checked);
   if (open) throw new Error(`An open checkbox only fits a check list, where every note has one; "${open.text}" sits elsewhere.`);
   return ordered ? 'number' : 'bullet';
-}
-
-type NoteEdit = (note: SerializedNoteListItemNode) => SerializedLexicalNode | SerializedLexicalNode[];
-
-/**
- * Replaces each named note's list item with what its edit returns, in place among its siblings, then fills in
- * the Lexical defaults the edits leave out.
- */
-export function editNotes(state: SerializedEditorState, edits: Record<string, NoteEdit>): SerializedEditorState {
-  const edited = new Set<string>();
-  const result = transformSerializedEditorState(state, (node) => {
-    const { children } = node as { children?: SerializedLexicalNode[] };
-    if (!children) return node;
-    const withEdits: SerializedLexicalNode & { children: SerializedLexicalNode[] } = {
-      ...node,
-      children: children.flatMap((child) => {
-        const { noteId } = child as SerializedNoteListItemNode;
-        if (child.type !== 'listitem' || noteId === undefined || !Object.hasOwn(edits, noteId)) return [child];
-        edited.add(noteId);
-        return edits[noteId]!(child as SerializedNoteListItemNode);
-      }),
-    };
-    return withEdits;
-  });
-  const missing = Object.keys(edits).filter((noteId) => !edited.has(noteId));
-  if (missing.length > 0) throw new Error(`No note ${missing.join(', ')} to edit.`);
-  return restoreEditorStateDefaults(result);
 }
