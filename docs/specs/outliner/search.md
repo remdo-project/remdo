@@ -28,7 +28,11 @@ candidates and opening a result: notes within a document, documents on Home.
    from the active [open document](./open-document.md). In a
    [workspace](./note-model.md#note-kinds)'s document view it also covers the
    user's other workspaces, which match a non-empty query on their name as a
-   document does in [Document scope](#document-scope).
+   document does in [Document scope](#document-scope), and their editor notes,
+   which match as the document's notes do. Other workspaces' notes are read
+   from the server through
+   [Read with a query](./note-operations.md#read-with-a-query), in the order
+   it gives.
 2. Runtime document-ID ownership and route/link identity are defined in
    [Note IDs](./note-ids.md) and [Links](./links.md), not in this search spec.
 
@@ -39,7 +43,11 @@ candidates and opening a result: notes within a document, documents on Home.
 2. Content changes need not refresh results; empty and non-empty results follow
    the same policy.
 3. Empty-state labels appear only after a successful search of available
-   document data.
+   document data. While other workspaces' notes are being read, or can't be
+   read, their group shows a non-interactive status row instead, as
+   **Searching other workspaces…**, **Other workspaces need a connection**
+   while offline, or **Could not search other workspaces** when the server
+   refuses, and `No matches` does not appear.
 4. Results and empty-state labels clear when the active document changes or
    becomes unavailable. While Search Mode remains active, the current query is
    evaluated when the document becomes available.
@@ -49,9 +57,11 @@ candidates and opening a result: notes within a document, documents on Home.
 1. Focusing the search box enters Search Mode (including `Cmd/Ctrl+F`, and
    `Cmd/Ctrl+K` in a workspace's document view).
 2. Search Mode shows a flat results list: the matching notes, then the matching
-   workspaces in [name order](#definitions) once the notes for the same query are
-   available. When both appear, the notes are labeled **In** followed by the
-   workspace's name, and the workspaces **Workspaces**.
+   workspaces in [name order](#definitions), then the other workspaces' matching
+   notes, each later group once the notes for the same query are available, so
+   the first result keeps its place. When another group appears, the notes are
+   labeled **In** followed by the workspace's name, the workspaces
+   **Workspaces**, and the other workspaces' notes **Other workspaces**.
 3. Search Mode has exactly one highlighted result when results exist.
 4. When query text is empty, flat results draw from all document notes (capped
    per the result limit below).
@@ -64,8 +74,9 @@ candidates and opening a result: notes within a document, documents on Home.
    crumb keeps meaning where the note lives. Results stay in
    [document order](./note-model.md#definitions). Matched tokens are highlighted
    wherever they occur — in the note label, an ancestor crumb, or the body preview.
-6. Notes are capped at the first five matches in document order, and workspaces
-   at the first five. When a group has a match beyond those shown, a
+6. Notes are capped at the first five matches in document order, workspaces at
+   the first five, and other workspaces' notes at the first five the server
+   returns. When a group has a match beyond those shown, a
    non-interactive trailing row after it reports that more matches exist (the
    shown count, with no exact total) and prompts refining the query; it is not a
    result (no highlight, no arrow/hover target, excluded from listbox options).
@@ -79,7 +90,8 @@ candidates and opening a result: notes within a document, documents on Home.
 13. `Enter` accepts the highlighted result, as activating a result does. An
     editor note is [zoomed](./zoom.md#visibility-and-editing-boundary) with focus
     in the editor; a workspace's document opens as
-    [Home](./home.md#signed-in-behavior) does, with focus in its outline.
+    [Home](./home.md#signed-in-behavior) does, with focus in its outline; and
+    another workspace's note opens that workspace's document zoomed to it.
 14. `Escape` moves focus to the editor.
 15. Search input exposes combobox semantics for assistive tech, including popup
     state and active descendant linkage.
@@ -111,7 +123,8 @@ same text. Every row uses the same layout regardless of highlight.
    the body's opening. A `…` marks each end the window does not reach, and the
    window prefers whole words over an exact character budget.
 4. The subline lists the full ancestor chain (excluding the matched note),
-   separated by `/`, including the top-level note for context. A match with no
+   separated by `/`, including the top-level note for context. Another
+   workspace's note's chain starts with its workspace's name. A match with no
    ancestors (itself top-level) shows no subline. The subline stays on a single
    line, fitting under a combined budget that sacrifices depth before width:
    - **Depth.** The first and last shown crumbs are always kept. When the shown
@@ -126,7 +139,8 @@ same text. Every row uses the same layout regardless of highlight.
    smaller, with an underline only on hover — so the matched note reads as the
    row's subject.
 6. Every ancestor crumb is activatable; activating it zooms that ancestor and
-   ends Search Mode, exactly like accepting a result.
+   ends Search Mode, exactly like accepting a result. Another workspace's
+   note's crumbs open that workspace's document, zoomed to the ancestor.
 7. The child preview shows the first two direct children of the match rendered
    with the outline's own [markers and checkboxes](./list-types.md#markers-and-checkboxes),
    checked children struck through, matching how they look in the
@@ -139,26 +153,36 @@ same text. Every row uses the same layout regardless of highlight.
 ## Document scope
 
 On [Home](./home.md), search covers the user's
-[accessible documents](../access/access-control.md#sources) and workspaces, and is
-labeled **Search documents**. The document list is its result list, shown whether
-or not the search box has focus, so Search Mode does not apply.
+[accessible documents](../access/access-control.md#sources) and workspaces,
+and the editor notes of those workspaces, and is labeled **Search documents**.
+The document list is its result list, shown whether or not the search box has
+focus, so Search Mode does not apply.
 
 1. The query is tokenized as for notes. A document matches when every token is a
    case-insensitive substring of its full name. Matches appear in
    [name order](#definitions) within each of the list's groups, and an empty
-   query lists every document. When a non-empty query
-   matches nothing, Home shows **No documents match** in place of the list.
+   query lists every document. A non-empty query also lists the workspaces'
+   matching notes after the groups, under **Notes**, as
+   [Read with a query](./note-operations.md#read-with-a-query) returns them:
+   the first five, each row shown as a
+   [note result's](#result-row-context) with its workspace's name starting
+   its crumbs, and a trailing row as in Behavior 6 when more match. While the
+   notes are being read, or can't be read, the group shows **Searching
+   notes…**, **Searching notes needs a connection** or **Could not search
+   notes** instead. When a non-empty query matches nothing and the notes were
+   read, Home shows **No documents match** in place of the list.
 2. The highlighted document is the [active row](./home.md#active-row). When input has chosen no row, a
    non-empty query highlights the first match, cued as keyboard-chosen, and an
    empty query highlights none. `ArrowDown` and `ArrowUp` move the highlight
    without wrapping, `ArrowDown` from none highlights the first, and `ArrowUp`
-   from none does nothing. `Enter` opens the highlighted document like
-   activating its row, and does nothing without one or during input-method
-   composition. `Escape` clears a non-empty query and keeps focus in the search
-   box.
-3. The search box is a combobox exposing the highlighted document as its active
-   descendant, and assistive technology is told when the number of matches
-   changes.
+   from none does nothing. Note rows follow the documents in this order.
+   `Enter` opens the highlighted document like activating its row, or the
+   highlighted note's workspace document zoomed to it, and does nothing
+   without one or during input-method composition. `Escape` clears a
+   non-empty query and keeps focus in the search box.
+3. The search box is a combobox exposing the highlighted document or note as
+   its active descendant, and assistive technology is told when the number of
+   matching documents or notes changes.
 4. Listing updates leave the query intact. Home always opens with an empty query.
 5. `Cmd/Ctrl+K` focuses the search box, when present, first opening Home from a
    document view other than a workspace's. It does nothing while a modal dialog
@@ -167,8 +191,4 @@ or not the search box has focus, so Search Mode does not apply.
 ## Future
 
 - Richer query matching: fuzzy matching and result ranking.
-- Search the notes of the account's workspaces, for Home, a workspace's
-  document view and MCP, reading
-  documents as [note operations](./note-operations.md) do and returning only
-  notes the caller can access; a result opens its note. An index waits until
-  scanning is too slow.
+- An index of workspaces' notes, once scanning them on each query is too slow.

@@ -1,38 +1,13 @@
 import { useId } from 'react';
-import type { ReactNode } from 'react';
+import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react';
 import { TextInput } from '@mantine/core';
 import { IconSearch } from '@tabler/icons-react';
-import type { EditorNoteSnapshot } from '#note-sdk';
-import {
-  UNTITLED_LABEL,
-  normalizeNavigationLabel,
-} from '#client/ui/navigation-label';
+import type { SearchResult } from '#note-sdk';
+import { truncationNotice } from '#client/search/limits';
 import { HighlightedText, SearchResultRow } from '../SearchResultRow';
-import { bodySnippet } from '#client/search/body-snippet';
-import type { DocumentSearchModel, SearchResultEntry } from '../useDocumentSearchModel';
+import { searchResultAccessibleName } from '../search-result-name';
+import type { DocumentSearchModel, SearchResultEntry, WorkspaceNotesStatus } from '../useDocumentSearchModel';
 import type { WorkspaceEntry } from '../workspaces/use-workspaces';
-
-function buildSearchResultAccessibleName(
-  text: string,
-  path: readonly EditorNoteSnapshot[],
-  body: string | null,
-  query: string,
-): string {
-  const name = normalizeNavigationLabel(text) || UNTITLED_LABEL;
-  const ancestors = path.slice(0, -1);
-  // The visible body preview is inside this option, whose aria-label replaces
-  // its contents for assistive tech — so a note matched only on its body would
-  // otherwise be announced with no sign of why it matched.
-  const preview = body ? bodySnippet(body, query) : '';
-  const withBody = preview.length > 0 ? `${name}, ${preview}` : name;
-  if (ancestors.length === 0) {
-    return withBody;
-  }
-  const context = ancestors
-    .map((item) => normalizeNavigationLabel(item.text) || UNTITLED_LABEL)
-    .join(' / ');
-  return `${withBody}, in ${context}`;
-}
 
 export function DocumentSearchInput({ model }: { model: DocumentSearchModel }) {
   return (
@@ -64,17 +39,20 @@ const workspaceDescription = (workspace: WorkspaceEntry) => (
   workspace.getSharing() === 'shared-with-you' ? 'Workspace · Shared with you' : 'Workspace'
 );
 
-function Truncation({ count }: { count: number }) {
+/** A non-interactive row after a group's results, outside the listbox's options. */
+function ResultNotice({ text }: { text: string }) {
   return (
-    <li
-      className="document-search-results-truncation"
-      data-search-result-truncation
-      role="presentation"
-    >
-      {`Showing the first ${count} — refine your search`}
+    <li className="document-search-results-notice" data-search-result-notice role="presentation">
+      {text}
     </li>
   );
 }
+
+const WORKSPACE_NOTES_STATUS: Record<NonNullable<WorkspaceNotesStatus>, string> = {
+  pending: 'Searching other workspaces…',
+  offline: 'Other workspaces need a connection',
+  failed: 'Could not search other workspaces',
+};
 
 function ResultGroup({ label, children }: { label: string | null; children: ReactNode }) {
   const labelId = useId();
@@ -121,12 +99,32 @@ function ResultOption({ model, entry, label, accessibleName, hasChildren = false
   );
 }
 
+function NoteResultOption({ model, entry, onSelectAncestor }: {
+  model: DocumentSearchModel;
+  entry: Extract<SearchResultEntry, { result: SearchResult }>;
+  onSelectAncestor: (event: ReactMouseEvent<HTMLElement>, id: string) => void;
+}) {
+  const { result } = entry;
+  return (
+    <ResultOption
+      accessibleName={searchResultAccessibleName(result, model.searchQuery)}
+      entry={entry}
+      hasChildren={result.childPreview.totalCount > 0}
+      label={result.note.text}
+      model={model}
+    >
+      <SearchResultRow result={result} onSelectAncestor={onSelectAncestor} query={model.searchQuery} />
+    </ResultOption>
+  );
+}
+
 export function DocumentSearchResults({ model }: { model: DocumentSearchModel }) {
   if (!model.searchModeActive) {
     return null;
   }
   const notes = model.results.filter((entry) => entry.kind === 'note');
   const workspaces = model.results.filter((entry) => entry.kind === 'workspace');
+  const workspaceNotes = model.results.filter((entry) => entry.kind === 'workspaceNote');
 
   return (
     <section
@@ -142,28 +140,12 @@ export function DocumentSearchResults({ model }: { model: DocumentSearchModel })
         role="listbox"
       >
         <ResultGroup label={model.noteResultsLabel}>
-          {notes.map((entry) => {
-            const { result } = entry;
-            return (
-              <ResultOption
-                accessibleName={buildSearchResultAccessibleName(result.note.text, result.path, result.note.body, model.searchQuery)}
-                entry={entry}
-                hasChildren={result.childPreview.totalCount > 0}
-                key={entry.key}
-                label={result.note.text}
-                model={model}
-              >
-                <SearchResultRow
-                  result={result}
-                  onSelectAncestor={model.handleAncestorClick}
-                  query={model.searchQuery}
-                />
-              </ResultOption>
-            );
-          })}
-          {model.hasMoreResults ? <Truncation count={notes.length} /> : null}
+          {notes.map((entry) => (
+            <NoteResultOption entry={entry} key={entry.key} model={model} onSelectAncestor={model.handleAncestorClick} />
+          ))}
+          {model.hasMoreResults ? <ResultNotice text={truncationNotice(notes.length)} /> : null}
         </ResultGroup>
-        {model.results.length === 0 && !model.searchResultsPending ? (
+        {model.results.length === 0 && !model.searchResultsPending && model.workspaceNotesStatus === null ? (
           <li
             aria-disabled="true"
             aria-selected="false"
@@ -186,7 +168,16 @@ export function DocumentSearchResults({ model }: { model: DocumentSearchModel })
                 </ResultOption>
               );
             })}
-            {model.hasMoreWorkspaceResults ? <Truncation count={workspaces.length} /> : null}
+            {model.hasMoreWorkspaceResults ? <ResultNotice text={truncationNotice(workspaces.length)} /> : null}
+          </ResultGroup>
+        ) : null}
+        {workspaceNotes.length > 0 || model.workspaceNotesStatus ? (
+          <ResultGroup label="Other workspaces">
+            {workspaceNotes.map((entry) => (
+              <NoteResultOption entry={entry} key={entry.key} model={model} onSelectAncestor={model.handleWorkspaceNoteAncestorClick} />
+            ))}
+            {model.hasMoreWorkspaceNoteResults ? <ResultNotice text={truncationNotice(workspaceNotes.length)} /> : null}
+            {model.workspaceNotesStatus ? <ResultNotice text={WORKSPACE_NOTES_STATUS[model.workspaceNotesStatus]} /> : null}
           </ResultGroup>
         ) : null}
       </ol>

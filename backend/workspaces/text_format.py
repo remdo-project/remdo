@@ -6,8 +6,10 @@ lines as written. A body's paragraphs read as text with breaks; its other blocks
 
 import dataclasses
 import datetime
+import html
 import json
 import re
+import string
 from collections import deque
 from dataclasses import dataclass, field
 
@@ -26,6 +28,14 @@ MARK_ORDER = ("bold", "italic", "strike", "underline")
 OPEN = {"bold": "**", "italic": "*", "strike": "~~", "underline": "<u>"}
 CLOSE = {"bold": "**", "italic": "*", "strike": "~~", "underline": "</u>"}
 DATE = re.compile(r"^date:(\d{4})-(\d{2})-(\d{2})$")
+UNDERLINE = re.compile(r"</?u>")
+# An inline link anywhere in a text, which reads as its label, or a date link's date.
+_LINK = re.compile(r"\[([^\]]*)\]\(([^)]*)\)")
+# What a link _LINK doesn't spell leaves, such as a reference or a nested label.
+_UNREAD_LINK = re.compile(r"\]\(|\]\[|date:")
+# What Markdown spells beside the editor text without changing its letters: punctuation such as
+# emphasis and escapes, and whitespace.
+_IGNORED = str.maketrans("", "", string.punctuation + string.whitespace)
 # The note ID alphabet (docs/specs/outliner/note-ids.md): no `-` or `_`, at most 20 characters.
 NOTE_ID = re.compile(r"[A-Za-z0-9]{1,20}")
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
@@ -307,7 +317,7 @@ def _runs(tokens, content, breaks=False):
         if (
             token.type == "image"
             or (token.type == "hardbreak" and (not breaks or in_link))
-            or (token.type == "html_inline" and not re.fullmatch(r"</?u>", token.content))
+            or (token.type == "html_inline" and not UNDERLINE.fullmatch(token.content))
             or (token.type == "link_open" and token.markup == "autolink")
         ):
             unmodelled = token
@@ -659,6 +669,45 @@ def _run_from_json(data):
     if kind == "break":
         return Run("break")
     return Run("verbatim", data["text"])
+
+
+def editor_text(note):
+    """The text the editor shows for a note, as atomsOf in src/headless/outline-tree/apply.ts
+    puts it there: a body's blocks a blank line apart, an outline note's name before its text."""
+    if note.kind == "body":
+        return "\n\n".join(
+            block[0].text if len(block) == 1 and block[0].kind == "verbatim" else _runs_text(block)
+            for block in body_blocks(note.source)
+        )
+    runs = list(note.runs)
+    first = runs[0] if runs else None
+    if first is not None and first.kind == "verbatim":
+        return _joined_name(note.name, first.text)
+    lead = first.text if first is not None and first.kind == "text" and not first.marks else None
+    if note.name is not None:
+        if lead is not None:
+            runs[0] = Run("text", f"{note.name}:: {lead}")
+        else:
+            runs.insert(0, Run("text", f"{note.name}:: " if runs else f"{note.name}::"))
+    elif lead is not None:
+        runs[0] = Run("text", _joined_name(None, lead))
+    return _runs_text(runs)
+
+
+def _joined_name(name, text):
+    """joinName in src/headless/outline-tree/runs.ts: text that would read as named keeps a
+    backslash before its `::`."""
+    if name is not None:
+        return f"{name}:: {text}".rstrip()
+    named = _looks_named(text)
+    return f"{named.group(1)}\\{text[len(named.group(1)) :]}" if named else text
+
+
+def _runs_text(runs):
+    return "".join(
+        "\n" if run.kind == "break" else _runs_text(run.runs) if run.kind == "link" else run.text
+        for run in runs
+    )
 
 
 def write(document, source=None):
@@ -1207,3 +1256,35 @@ def _escape(text, at_line_start=False, after_break=False):
         # Under a paragraph's line, these would start a setext underline or a table's delimiter row.
         escaped = re.sub(r"^([=|:])", r"\\\1", escaped)
     return escaped
+
+
+def _letters(text):
+    return text.lower().translate(_IGNORED)
+
+
+def _link_label(match):
+    if "date:" not in match[2]:
+        return match[1]
+    found = _date(match[2])
+    return _date_label(found) if found else match[0]
+
+
+def could_contain(content, tokens):
+    """Whether a document's bytes could hold every token as its notes read: never false for a
+    document whose notes do. Scanning text costs a fraction of reading it."""
+    try:
+        text = content.decode()
+    except UnicodeDecodeError:
+        return False
+    written = _letters(text)
+    missing = [token for token in tokens if _letters(token) not in written]
+    if not missing:
+        return True
+    labelled = _LINK.sub(_link_label, UNDERLINE.sub("", text))
+    if _UNREAD_LINK.search(labelled):
+        # A link spelled otherwise still reads as its label, which only parsing finds.
+        return True
+    # Text that only looks like markup, such as `&amp` or a code span's `<u>`, stays as written,
+    # so this reading is tried beside the one above rather than in its place.
+    read = _letters(html.unescape(labelled))
+    return all(_letters(token) in read for token in missing)

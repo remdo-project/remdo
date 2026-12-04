@@ -4,7 +4,8 @@ import type { CollectionSource, UserDocument } from '#note-sdk';
 import { DOCUMENT_TITLE_MAX_LENGTH } from '#domain/documents/user-data';
 import { api, requireData } from '#platform/http/api-client';
 import { DOCUMENT_LIST_CHANGED, DOCUMENT_LIST_PATH, DOCUMENT_LIST_SILENCE_LIMIT_MS } from '#platform/net/document-list-socket';
-import { hasRememberedSession, isLikelyFetchUnavailableError } from '#client/app/session/client';
+import { hasRememberedSession } from '#client/app/session/client';
+import { isLikelyFetchUnavailableError } from '#client/browser/fetch-unavailable';
 import { currentUserBootstrapQuery, getCachedCurrentUserBootstrap } from './current-user-bootstrap';
 import { readStoredWorkspaceList, writeStoredWorkspaceList } from './current-user-bootstrap-storage';
 

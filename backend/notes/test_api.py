@@ -44,10 +44,13 @@ class NotesApiTests(TestCase):
             self.read(f"{workspace.pk}/README.md", content=True).json(),
         ]
 
+        notes += walk(self.read("me", query="a", runs=True).json())
+
         for note in notes:
             with self.subTest(note["kind"]):
                 shape = NOTE_SHAPES[note["kind"]](data=note)
                 self.assertTrue(shape.is_valid(), shape.errors)
+                self.assertLessEqual(set(note), set(shape.fields))
         kinds = {"account", "workspace", "document", "outlineNote", "body"}
         self.assertEqual({note["kind"] for note in notes}, kinds)
 

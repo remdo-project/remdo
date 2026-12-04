@@ -1,12 +1,17 @@
 import { TextInput, VisuallyHidden } from '@mantine/core';
 import { IconSearch } from '@tabler/icons-react';
-import type { ChangeEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
+import type { ChangeEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { DocumentNote, DocumentSourceNote } from '#note-sdk';
 import { useCoarsePointer } from '#client/browser/useCoarsePointer';
 import { rankNameMatches } from '#client/search/name-rank';
 import { tokenizeQuery } from '#client/search/query-match';
+import { useWorkspaceNoteSearch } from '../workspaces/workspace-note-search';
+import type { WorkspaceNoteMatch, WorkspaceNoteSearch } from '../workspaces/workspace-note-search';
+import { truncationNotice } from '#client/search/limits';
 import { formatNavigationLabel } from '#client/ui/navigation-label';
+import { SearchResultContext, SearchResultLabel } from '../SearchResultRow';
+import { searchResultAccessibleName } from '../search-result-name';
 import { useDocumentSearchShortcut } from '../useDocumentSearchShortcut';
 import { isWorkspaceEntry } from '../workspaces/use-workspaces';
 import type { WorkspaceEntry } from '../workspaces/use-workspaces';
@@ -22,6 +27,7 @@ export interface HomeViewProps {
   workspaces?: readonly WorkspaceEntry[];
   onSelectDocument: (docId: string) => void;
   onSelectWorkspace?: (workspace: WorkspaceEntry) => void;
+  onOpenNoteRef: (ref: string) => void;
   onCreateDocument: () => void;
   onCreateWorkspace: () => void;
   onUploadDocument: (file: File) => void;
@@ -40,8 +46,101 @@ const MODIFIER_KEYS = new Set([
 
 const documentIdOf = (element: Element | null) => element?.closest<HTMLElement>('[data-home-row]')?.dataset.homeRow;
 
+function matchCount(documents: number, notes: number): string {
+  const counted = `${documents} ${documents === 1 ? 'document' : 'documents'}`;
+  return notes > 0 ? `${counted}, ${notes} ${notes === 1 ? 'note' : 'notes'}` : counted;
+}
+
 function filterHomeDocuments(documents: readonly HomeEntry[], query: string): HomeEntry[] {
   return rankNameMatches(documents, query, (document) => formatNavigationLabel(document.getText(), Number.POSITIVE_INFINITY));
+}
+
+const NOTES_STATUS: Partial<Record<WorkspaceNoteSearch['status'], string>> = {
+  pending: 'Searching notes…',
+  offline: 'Searching notes needs a connection',
+  failed: 'Could not search notes',
+};
+
+const noteRowId = (match: WorkspaceNoteMatch) => `note:${match.ref}`;
+
+/** A list row the active row can be: its input chooses it, and it shows when it's chosen. */
+function HomeRow({ id, className, highlightId, highlightInput, menuTargetId, onActivate, children }: {
+  id: string;
+  className: string;
+  highlightId: string | null;
+  highlightInput: ActiveInput;
+  menuTargetId?: string | null;
+  onActivate: (rowId: string, source: ActivationSource) => void;
+  children: ReactNode;
+}) {
+  return (
+    <li
+      className={className}
+      data-highlighted={id === highlightId ? highlightInput : undefined}
+      data-home-row={id}
+      data-menu-target={id === menuTargetId ? true : undefined}
+      onFocus={() => onActivate(id, 'focus')}
+      onKeyDownCapture={(event) => {
+        if (!MODIFIER_KEYS.has(event.key)) onActivate(id, 'keyboard');
+      }}
+    >
+      {children}
+    </li>
+  );
+}
+
+function NoteGroup({
+  matches,
+  hasMore,
+  status,
+  query,
+  highlightId,
+  highlightInput,
+  onOpen,
+  onActivate,
+}: {
+  matches: readonly WorkspaceNoteMatch[];
+  hasMore: boolean;
+  status: string | undefined;
+  query: string;
+  highlightId: string | null;
+  highlightInput: ActiveInput;
+  onOpen: (ref: string) => void;
+  onActivate: (rowId: string, source: ActivationSource) => void;
+}) {
+  return (
+    <section aria-label="Notes" className="home-group" role="group">
+      <h2 className="home-group-label">Notes</h2>
+      <ul className="home-doc-list">
+        {matches.map((match) => {
+          const id = noteRowId(match);
+          return (
+            <HomeRow
+              className="home-doc-row home-note-row"
+              highlightId={highlightId}
+              highlightInput={highlightInput}
+              id={id}
+              key={id}
+              onActivate={onActivate}
+            >
+              <button
+                aria-label={searchResultAccessibleName(match.result, query)}
+                className="home-doc home-note remdo-interaction-surface"
+                id={`home-doc-link-${id}`}
+                onClick={() => onOpen(match.ref)}
+                type="button"
+              >
+                <SearchResultLabel note={match.result.note} query={query} />
+              </button>
+              <SearchResultContext onSelectAncestor={(_event, ref) => onOpen(ref)} query={query} result={match.result} />
+            </HomeRow>
+          );
+        })}
+      </ul>
+      {hasMore && <p className="home-search-empty">{truncationNotice(matches.length)}</p>}
+      {status && <p className="home-search-empty" data-home-notes-status>{status}</p>}
+    </section>
+  );
 }
 
 function DocumentGroup({
@@ -79,16 +178,14 @@ function DocumentGroup({
           const sharedNote = sharedByYou ? 'Shared by you' : sharing === 'shared-with-you' ? 'Shared with you' : null;
           const sharedId = `home-doc-shared-${id}`;
           return (
-            <li
+            <HomeRow
               className="home-doc-row"
-              data-highlighted={id === highlightId ? highlightInput : undefined}
-              data-home-row={id}
-              data-menu-target={id === menuTargetId ? true : undefined}
+              highlightId={highlightId}
+              highlightInput={highlightInput}
+              id={id}
               key={id}
-              onFocus={() => onActivate(id, 'focus')}
-              onKeyDownCapture={(event) => {
-                if (!MODIFIER_KEYS.has(event.key)) onActivate(id, 'keyboard');
-              }}
+              menuTargetId={menuTargetId}
+              onActivate={onActivate}
             >
               <DocumentMenu label={label} note={note} onDelete={onDelete} onRename={onRename} onShare={onShare} />
               <button
@@ -116,7 +213,7 @@ function DocumentGroup({
                   Shared
                 </button>
               )}
-            </li>
+            </HomeRow>
           );
         })}
       </ul>
@@ -130,6 +227,7 @@ export function HomeView({
   onCreateWorkspace,
   onSelectDocument,
   onSelectWorkspace,
+  onOpenNoteRef,
   onUploadDocument,
   sources,
   workspaces,
@@ -158,7 +256,11 @@ export function HomeView({
   };
   const hasDocuments = groups.some(({ documents }) => documents.length > 0);
   const visibleDocuments = groups.flatMap((group) => group.visibleDocuments);
-  const matchIds = visibleDocuments.map((note) => note.getId());
+  const noteSearch = useWorkspaceNoteSearch(query, null, (workspaces?.length ?? 0) > 0);
+  const noteMatches = noteSearch.matches;
+  const notesStatus = NOTES_STATUS[noteSearch.status];
+  const documentIds = visibleDocuments.map((note) => note.getId());
+  const matchIds = [...documentIds, ...noteMatches.map(noteRowId)];
   const hasQuery = tokenizeQuery(query).length > 0;
   const activeRowId = active.id !== null && matchIds.includes(active.id) ? active.id : null;
   const chosenInput = activeRowId === null ? null : active.input;
@@ -261,7 +363,9 @@ export function HomeView({
     } else if (event.key === 'Enter') {
       event.preventDefault();
       const highlighted = visibleDocuments.find((note) => note.getId() === highlightId);
+      const highlightedNote = noteMatches.find((match) => noteRowId(match) === highlightId);
       if (highlighted) select(highlighted);
+      else if (highlightedNote) onOpenNoteRef(highlightedNote.ref);
     } else if (event.key === 'Escape' && query !== '') {
       event.preventDefault();
       setQuery('');
@@ -394,7 +498,7 @@ export function HomeView({
             value={query}
           />
           <VisuallyHidden role="status">
-            {hasQuery ? `${matchIds.length} ${matchIds.length === 1 ? 'document' : 'documents'}` : ''}
+            {hasQuery ? matchCount(documentIds.length, noteMatches.length) : ''}
           </VisuallyHidden>
         </>
       )}
@@ -405,7 +509,7 @@ export function HomeView({
         onPointerDown={trackPointer}
         onPointerMove={trackPointer}
       >
-        {hasQuery && hasDocuments && matchIds.length === 0 && (
+        {hasQuery && hasDocuments && matchIds.length === 0 && !notesStatus && (
           <p className="home-search-empty">No documents match</p>
         )}
         {groups.filter((group) => group.visibleDocuments.length > 0).map(({ source, visibleDocuments: documents }) => (
@@ -423,6 +527,18 @@ export function HomeView({
             onActivate={activate}
           />
         ))}
+        {(noteMatches.length > 0 || notesStatus) && (
+          <NoteGroup
+            hasMore={noteSearch.hasMore}
+            highlightId={highlightId}
+            highlightInput={highlightInput}
+            matches={noteMatches}
+            onActivate={activate}
+            onOpen={onOpenNoteRef}
+            query={query}
+            status={notesStatus}
+          />
+        )}
       </div>
 
       {documentDialog}

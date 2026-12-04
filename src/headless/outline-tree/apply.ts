@@ -284,23 +284,52 @@ function textAtoms(text: string, format = 0, link: string | null = null, source 
 
 /** The editor content a tree note holds, one atom per character, break or date. */
 function atomsOf(note: TreeNote): Atom[] {
-  if (note.kind === 'body') {
-    return note.blocks.flatMap((block, index) => [
-      ...(index > 0 ? [{ kind: 'break' } as const, { kind: 'break' } as const] : []),
-      ...(block.length === 1 && block[0]!.kind === 'verbatim' ? textAtoms(block[0]!.text, 0, null, true) : runAtoms(block, null)),
-    ]);
-  }
-  const [first] = note.runs;
-  if (first?.kind === 'verbatim') return textAtoms(joinName(note.name, first.text));
-  const runs = [...note.runs];
+  return note.kind === 'body' ? bodyAtoms(note.blocks) : outlineAtoms(note.name, note.runs);
+}
+
+function bodyAtoms(blocks: readonly (readonly Run[])[]): Atom[] {
+  return blocks.flatMap((block, index) => [
+    ...(index > 0 ? [{ kind: 'break' } as const, { kind: 'break' } as const] : []),
+    ...(block.length === 1 && block[0]!.kind === 'verbatim' ? textAtoms(block[0]!.text, 0, null, true) : runAtoms(block, null)),
+  ]);
+}
+
+function outlineAtoms(name: string | null, noteRuns: readonly Run[]): Atom[] {
+  const [first] = noteRuns;
+  if (first?.kind === 'verbatim') return textAtoms(joinName(name, first.text));
+  const runs = [...noteRuns];
   const lead = isPlainText(first) ? first.text : null;
-  if (note.name !== null) {
-    if (lead !== null) runs[0] = { kind: 'text', text: `${note.name}:: ${lead}`, marks: [] };
-    else runs.unshift({ kind: 'text', text: runs.length > 0 ? `${note.name}:: ` : `${note.name}::`, marks: [] });
+  if (name !== null) {
+    if (lead !== null) runs[0] = { kind: 'text', text: `${name}:: ${lead}`, marks: [] };
+    else runs.unshift({ kind: 'text', text: runs.length > 0 ? `${name}:: ` : `${name}::`, marks: [] });
   } else if (lead !== null) {
     runs[0] = { kind: 'text', text: joinName(null, lead), marks: [] };
   }
   return runAtoms(runs, null);
+}
+
+/**
+ * The text the editor shows for an outline note's name and runs, a date as `dateLabel` writes it;
+ * backend/workspaces/text_format.py `editor_text` reads notes the same way for search.
+ */
+export function noteText(name: string | null, runs: readonly Run[], dateLabel: (date: string) => string): string {
+  return atomText(outlineAtoms(name, runs), dateLabel);
+}
+
+/** The text the editor shows for a body's blocks, as `noteText` does for an outline note. */
+export function bodyText(blocks: readonly (readonly Run[])[], dateLabel: (date: string) => string): string {
+  return atomText(bodyAtoms(blocks), dateLabel);
+}
+
+function atomText(atoms: readonly Atom[], dateLabel: (date: string) => string): string {
+  return atoms.map((atom) => {
+    switch (atom.kind) {
+      case 'char': return atom.char;
+      case 'break': return '\n';
+      case 'date': return dateLabel(atom.date);
+      default: return '';
+    }
+  }).join('');
 }
 
 function runAtoms(runs: readonly Run[], link: string | null): Atom[] {

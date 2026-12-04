@@ -29,7 +29,7 @@ export function WorkspaceDocumentView({
   onZoomNoteIdChange,
   onClose,
   onDeleted,
-  onOpenWorkspace,
+  onOpenRef,
 }: {
   workspace: WorkspaceEntry;
   /** The account's workspaces, which search lists by name. */
@@ -39,14 +39,14 @@ export function WorkspaceDocumentView({
   onZoomNoteIdChange: (noteId: string | null, zoomRequestId: number) => void;
   onClose: () => void;
   onDeleted: () => void;
-  onOpenWorkspace: (workspace: WorkspaceEntry) => void;
+  onOpenRef: (ref: string) => void;
 }) {
   return (
     <EditorViewProvider docId={workspace.getId()} onZoomNoteIdChange={onZoomNoteIdChange} zoomNoteId={zoomNoteId} zoomRequestId={zoomRequestId}>
       <WorkspaceDocument
         onClose={onClose}
         onDeleted={onDeleted}
-        onOpenWorkspace={onOpenWorkspace}
+        onOpenRef={onOpenRef}
         workspace={workspace}
         workspaces={workspaces}
         zoomed={zoomNoteId !== null}
@@ -55,13 +55,13 @@ export function WorkspaceDocumentView({
   );
 }
 
-function WorkspaceDocument({ workspace, workspaces, zoomed, onClose, onDeleted, onOpenWorkspace }: {
+function WorkspaceDocument({ workspace, workspaces, zoomed, onClose, onDeleted, onOpenRef }: {
   workspace: WorkspaceEntry;
   workspaces: readonly WorkspaceEntry[];
   zoomed: boolean;
   onClose: () => void;
   onDeleted: () => void;
-  onOpenWorkspace: (workspace: WorkspaceEntry) => void;
+  onOpenRef: (ref: string) => void;
 }) {
   const shellRef = useRef<HTMLDivElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
@@ -101,7 +101,12 @@ function WorkspaceDocument({ workspace, workspaces, zoomed, onClose, onDeleted, 
   const search = useDocumentSearchModel({
     focusEditorInput,
     setZoomNoteId: requestZoomNoteId,
-    workspaces: { entries: otherWorkspaces, label: formatNavigationLabel(name, Number.POSITIVE_INFINITY), open: onOpenWorkspace },
+    workspaces: {
+      entries: otherWorkspaces,
+      current: id,
+      label: formatNavigationLabel(name, Number.POSITIVE_INFINITY),
+      openRef: onOpenRef,
+    },
   });
   useDocumentSearchShortcut(search.focusSearch);
   let activeMenuTarget = menuTarget;

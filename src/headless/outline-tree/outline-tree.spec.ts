@@ -11,7 +11,7 @@ import { $isNoteFolded, $setNoteFolded } from '#client/editor/outline/fold-state
 import { $getOrCreateChildList } from '#client/editor/outline/list-structure';
 import { editorConfig } from '#client/editor/runtime/config';
 import { $getNoteId, noteIdState } from '#client/editor/runtime/note-ids/note-id-state';
-import { $applyTree } from './apply';
+import { $applyTree, bodyText, noteText } from './apply';
 import { $readTree } from './read';
 import { normalizeRuns, trimRuns } from './runs';
 import * as Y from 'yjs';
@@ -255,6 +255,20 @@ describe('matching a read tree to a document', () => {
 
     const taken = inOrder(readTree(doc).children).map((child) => ids.indexOf(child.cacheId));
     expect(taken.map((index) => (index === -1 ? null : index))).toEqual(takes);
+  });
+});
+
+// The same cases check Python's editor_text (test_text_format.py).
+describe('the text the editor shows', () => {
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const label = (date: string) => {
+    const [year, month, day] = date.split('-').map(Number);
+    return `${day} ${MONTHS[month! - 1]} ${year}`;
+  };
+  const cases = parse(readFileSync('tests/fixtures/outline-tree/text.yaml', 'utf8')) as Array<{ note: TreeNote; text: string }>;
+
+  it.each(cases)('reads $text', ({ note, text }) => {
+    expect(note.kind === 'body' ? bodyText(note.blocks, label) : noteText(note.name, note.runs, label)).toBe(text);
   });
 });
 

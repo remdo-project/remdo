@@ -1,0 +1,110 @@
+# Each case: a document's text, a query, and each note it matches, in document order: its text, or
+# its text and body.
+# The editor's document search and the workspace note search both run them, so the server matches
+# notes as the editor does (docs/specs/outliner/search.md, Behavior 5). Dates stay out: the editor
+# labels them in the reader's locale.
+
+- name: every token in the note's path, one on the note itself
+  document: |
+    - work
+        - quarterly report
+        - quarterly review
+    - home
+        - quarterly taxes
+  query: work quarterly
+  matches: [quarterly report, quarterly review]
+
+- name: an ancestor's match alone doesn't pull in its subtree
+  document: |
+    - project
+        - task
+            - detail
+  query: project
+  matches: [project]
+
+- name: tokens in any order, any case, with extra whitespace
+  document: |
+    - Alpha Beta
+    - beta
+  query: "  BETA\talpha "
+  matches: [Alpha Beta]
+
+- name: a note matches on its own body
+  document: |
+    - meeting
+        > agenda and minutes
+        - attendees
+  query: minutes
+  matches: [meeting]
+
+- name: an ancestor's body never counts toward a descendant
+  document: |
+    - parent
+        > secret
+        - child
+  query: secret child
+  matches: []
+
+- name: a body and the note's path together satisfy the tokens
+  document: |
+    - garden
+        - roses
+            > prune in spring
+  query: garden prune
+  matches: [roses]
+
+- name: formatting and link targets aren't text
+  document: |
+    - a **bold**word
+    - see [the docs](https://example.com/manual)
+  query: boldword
+  matches: [a boldword]
+
+- name: a link matches by its text, not its target
+  document: |
+    - see [the docs](https://example.com/manual)
+  query: manual
+  matches: []
+
+- name: a name is part of the note's text
+  document: |
+    - status:: done
+    - status report
+  query: "status::"
+  matches: ["status:: done"]
+
+- name: escapes and character references read as their characters
+  document: |
+    - 2 \* 3 &amp; more
+  query: "* &"
+  matches: ["2 * 3 & more"]
+
+- name: a name before formatted text, and a name alone
+  document: |
+    - status:: **done**
+    - status::
+  query: "status::"
+  matches: ["status:: done", "status::"]
+
+- name: an escaped name separator stays in the text
+  document: |
+    - looks\:: named
+  query: looks
+  matches: ["looks\\:: named"]
+
+- name: a code span reads as its text
+  document: |
+    - run `make all` now
+  query: make all
+  matches: [run make all now]
+
+- name: a body's paragraphs a blank line apart, its other blocks as written
+  document: |
+    - note
+        > first
+        >
+        > ```
+        > fenced
+        > ```
+  query: fenced
+  matches: [{text: note, body: "first\n\n```\nfenced\n```"}]

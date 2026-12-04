@@ -1,0 +1,29 @@
+# The text the editor shows for a note of the outline tree, as Python's editor_text
+# (backend/workspaces/test_text_format.py) and TypeScript's noteText and bodyText
+# (src/headless/outline-tree/outline-tree.spec.ts) read it. Dates read as `5 Jan 2026`.
+- note: { kind: outline, name: null, runs: [{ kind: text, text: plain, marks: [] }] }
+  text: plain
+- note: { kind: outline, name: due, runs: [{ kind: text, text: soon, marks: [] }] }
+  text: "due:: soon"
+- note: { kind: outline, name: due, runs: [{ kind: text, text: soon, marks: [bold] }] }
+  text: "due:: soon"
+- note: { kind: outline, name: due, runs: [] }
+  text: "due::"
+- note: { kind: outline, name: null, runs: [{ kind: text, text: "a\\:: b", marks: [] }] }
+  text: "a\\:: b"
+- note:
+    kind: outline
+    name: null
+    runs:
+      - { kind: text, text: "see ", marks: [] }
+      - { kind: link, href: "https://example.com", runs: [{ kind: text, text: site, marks: [italic] }] }
+      - { kind: text, text: " by ", marks: [] }
+      # eslint-disable-next-line yaml/plain-scalar -- PyYAML reads a bare ISO date as a date.
+      - { kind: date, date: "2026-01-05" }
+  text: see site by 5 Jan 2026
+- note:
+    kind: body
+    blocks:
+      - [{ kind: text, text: first line second line, marks: [] }]
+      - [{ kind: verbatim, text: "```\ncode\n```" }]
+  text: "first line second line\n\n```\ncode\n```"

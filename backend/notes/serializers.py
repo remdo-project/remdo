@@ -1,5 +1,6 @@
 from drf_spectacular.utils import PolymorphicProxySerializer, extend_schema_field
 from rest_framework import serializers
+from workspaces import search
 
 from .core import OPERATIONS
 
@@ -31,35 +32,45 @@ class NoteBaseSerializer(serializers.Serializer):
     children = NoteChildrenField(required=False)
 
 
-class AccountNoteSerializer(NoteBaseSerializer):
+class QueryStartMixin(serializers.Serializer):
+    moreMatches = serializers.BooleanField(required=False)
+
+
+class AccountNoteSerializer(QueryStartMixin, NoteBaseSerializer):
     pass
 
 
-class WorkspaceNoteSerializer(NoteBaseSerializer):
+class WorkspaceItemSerializer(NoteBaseSerializer):
     version = serializers.CharField(allow_null=True)
 
 
-class FolderNoteSerializer(WorkspaceNoteSerializer):
+class WorkspaceNoteSerializer(QueryStartMixin, WorkspaceItemSerializer):
     pass
 
 
-class FileNoteSerializer(WorkspaceNoteSerializer):
+class FolderNoteSerializer(QueryStartMixin, WorkspaceItemSerializer):
+    pass
+
+
+class FileNoteSerializer(WorkspaceItemSerializer):
     content = serializers.CharField(allow_blank=True, required=False)
     contentEncoding = serializers.ChoiceField(["utf8", "base64"], required=False)
 
 
-class DocumentNoteSerializer(FileNoteSerializer):
-    pass
+class DocumentNoteSerializer(QueryStartMixin, FileNoteSerializer):
+    outlineChildCount = serializers.IntegerField(required=False)
 
 
-class OutlineNoteSerializer(WorkspaceNoteSerializer):
+class OutlineNoteSerializer(WorkspaceItemSerializer):
     marker = NoteMarkerSerializer()
     checked = serializers.BooleanField()
     name = serializers.CharField(allow_null=True, required=False)
     runs = serializers.ListField(child=serializers.JSONField(), required=False)
+    matched = serializers.BooleanField(required=False)
+    outlineChildCount = serializers.IntegerField(required=False)
 
 
-class BodyNoteSerializer(WorkspaceNoteSerializer):
+class BodyNoteSerializer(WorkspaceItemSerializer):
     blocks = serializers.ListField(
         child=serializers.ListField(child=serializers.JSONField()), required=False
     )
@@ -85,6 +96,10 @@ class ReadQuerySerializer(serializers.Serializer):
     depth = serializers.IntegerField(min_value=0, max_value=100, default=1)
     content = serializers.BooleanField(default=False)
     runs = serializers.BooleanField(default=False)
+    query = serializers.CharField(required=False, allow_blank=True, trim_whitespace=False)
+    exclude = serializers.CharField(required=False)
+    limit = serializers.IntegerField(min_value=1, max_value=50, default=search.LIMIT)
+    childLimit = serializers.IntegerField(min_value=0, max_value=10, default=search.CHILD_LIMIT)
 
 
 class ReplacementSerializer(serializers.Serializer):

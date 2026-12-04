@@ -41,23 +41,28 @@ implementation.
   including documents on connected servers. Settle query coverage, freshness,
   access changes, and unavailable sources before choosing direct document
   loading or a derived search index. Coordinate the UI, [note-link picker](specs/outliner/links.md#future), and
-  [MCP](#claude-mcp-save-a-conversation-to-remdo) through shared SDK operations. Workspaces come first, before
-  cutover: a server read searches notes across the caller's workspaces, matching
-  as a document's search does and returning each match with its place in the
-  account's tree (workspace, document, ancestors); then Home and a workspace's
-  document view list those notes after their own results, saying when other
-  workspaces are still loading or need a connection rather than showing No
-  matches. A workspace's view lists other
-  workspaces' names only with its own note results, so they stay hidden while
-  its document can't be searched; list them alone then. Later, if wanted: recent
-  workspaces for an empty query, fuzzy name matching, and searching other
-  workspaces cached offline.
+  [MCP](#claude-mcp-save-a-conversation-to-remdo) through shared SDK operations. Workspaces
+  come first: Home and a workspace's document view list other workspaces' notes
+  through [Read with a query](specs/outliner/note-operations.md#read-with-a-query). A workspace's view lists other
+  workspaces' names and notes only with its own note results, so they stay
+  hidden while its document can't be searched; list them alone then. Later, if
+  wanted: recent workspaces for an empty query, fuzzy name matching, and
+  searching other workspaces cached offline.
 - **Unopened documents.** Settle host-owned acquisition of non-current documents,
   content retention, and offline availability under the [open-document read boundary](specs/outliner/open-document.md#state-and-observation).
   Reassess persisted user-data handles and document-specific kinds
   against the [document registry](architecture.md#document-registry) and [offline inventory](architecture.md#future). The retired
   projection-backed implementation remains historical evidence. Once decided,
   align the [note model](specs/outliner/note-model.md), architecture, and links owners.
+- **Workspace note search gaps.** [Read with a query](specs/outliner/note-operations.md#read-with-a-query)
+  reads a date as its label in the form `5 Jan 2026`, where a document's own
+  [search](specs/outliner/search.md#behavior) reads the label in the reader's
+  locale, so a query on a date can match differently in each. A workspace
+  whose document changes while it is read is left out of the matches without
+  saying so. A match in a multi-file workspace's other documents shows no
+  document or folder in its crumbs, since only a workspace's README opens in
+  the app. Each keystroke sends a read; an aborted one still scans on the
+  server.
 - **Overlapping server inventories.** When server discovery can expose one
   document through several servers, decide how its canonical server parent is
   selected and how aggregate membership reports duplicate, partial, or
@@ -596,6 +601,13 @@ concrete unmet need.
 
 ### Tooling
 
+- **Outline tree owner.** `src/headless/outline-tree` is production code the
+  collaboration server, the editor and, through
+  `src/client/editor/shell/outline-text.ts`, the app use; only fixture seeding
+  still uses the rest of `src/headless`. Move it to its own boundaries element
+  those three may import, drop the editor's headless import exception in
+  `eslint.config.mts` and the shell re-export, and put `noteText` and
+  `bodyText` in a module without Lexical.
 - **Change-detector test cleanup.** After the
   [text format migration](#text-format-migration), audit the tests against the
   [coverage policy](dev/testing.md#coverage) and drop or simplify

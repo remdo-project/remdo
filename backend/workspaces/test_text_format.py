@@ -72,6 +72,22 @@ def _tree(document):
     return document.id, [note(child) for child in document.children]
 
 
+class EditorTextTests(SimpleTestCase):
+    def test_the_shared_cases(self):
+        # noteText and bodyText run the same cases (src/headless/outline-tree/outline-tree.spec.ts).
+        cases = yaml.safe_load((REPO / "tests/fixtures/outline-tree/text.yaml").read_text("utf8"))
+        for case in cases:
+            with self.subTest(case["text"]):
+                note = {**case["note"], "cacheId": None}
+                if note["kind"] == "outline":
+                    note.update(marker={"kind": "bullet"}, checkbox=None, id=None, children=[])
+                source = text_format.write(text_format.from_json({"id": None, "children": [note]}))
+
+                [read] = text_format.read(source).children
+
+                self.assertEqual(text_format.editor_text(read), case["text"])
+
+
 class RoundTripTests(SimpleTestCase):
     def assert_round_trips(self, source, name):
         written = text_format.write(text_format.read(source))

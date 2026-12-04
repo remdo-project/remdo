@@ -13,7 +13,6 @@ import { TestMantineProvider } from '#tests';
 
 vi.mock('#client/app/session/client', () => ({
   hasRememberedSession: () => false,
-  isLikelyFetchUnavailableError: (error: unknown) => error instanceof TypeError,
 }));
 afterEach(() => { vi.unstubAllGlobals(); localStorage.clear(); });
 

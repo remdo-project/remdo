@@ -1,10 +1,9 @@
 import { Container } from '@mantine/core';
 import { useEffect, useRef, useState } from 'react';
 import { useLoaderData, useLocation, useNavigate } from 'react-router-dom';
-import { createDocumentPath } from '#document-routes';
 import type { ParsedDocumentRef } from '#document-routes';
 import DocumentRoute from './DocumentRoute';
-import { useNoteRouteNavigation, useZoomRequestId } from './note-route-navigation';
+import { useNoteRouteNavigation, useOpenNoteRef, useZoomRequestId } from './note-route-navigation';
 import { useDocumentSearchShortcut } from './useDocumentSearchShortcut';
 import { useWorkspaces } from './workspaces/use-workspaces';
 import { WorkspaceDocumentView } from './workspaces/WorkspaceDocumentView';
@@ -22,6 +21,7 @@ export default function NoteRoute() {
   const zoomRequestId = useZoomRequestId();
   const { navigateHome, navigateHomeToSearch, navigateToZoomNote } = useNoteRouteNavigation(docId);
   const navigate = useNavigate();
+  const openNoteRef = useOpenNoteRef();
   const location = useLocation();
   // Decided once per URL, so a list that changes later doesn't swap the editor out.
   const [choice, setChoice] = useState<{ docId: string; workspace: boolean } | null>(null);
@@ -55,7 +55,7 @@ export default function NoteRoute() {
           // Its entry leaves history, so Back doesn't return to a workspace that's gone.
           void navigate('/', { replace: true });
         }}
-        onOpenWorkspace={(entry) => { void navigate(createDocumentPath(entry.getId())); }}
+        onOpenRef={openNoteRef}
         onZoomNoteIdChange={navigateToZoomNote}
         workspace={workspace}
         workspaces={workspaces.workspaces}

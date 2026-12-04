@@ -2,6 +2,7 @@
 
 from django.db import DatabaseError
 from documents.notices import notify_document_list_changed
+from workspaces import search
 from workspaces import source as workspaces
 
 from .core import ACCOUNT_ROOT, Call, NothingWritten, Refusal, parse_ref, with_children
@@ -27,9 +28,15 @@ class AccountRoot:
             "text": self.user.email,
             "operations": list(self.operations),
         }
-        return with_children(
-            node, workspaces.workspace_notes(self.user, self.call.read_runs), depth
-        )
+        if depth == 0:
+            # Opening every workspace only to say whether there is one would cost a search a
+            # second pass over them all.
+            node["hasChildren"] = workspaces.has_workspaces(self.user)
+            return node
+        return with_children(node, self.children(), depth)
+
+    def children(self):
+        return workspaces.workspace_notes(self.user, self.call.read_runs)
 
     def insert(self, operation):
         new = self.call.new_kind(self, operation.get("kind"))
@@ -64,14 +71,29 @@ class AccountCall(Call):
         return described, revision
 
 
-def read(user, ref=None, depth=1, content=False, runs=False):
-    """Read the note `ref` names, resolved from the user's account root."""
-    account = AccountCall(user, read_runs=runs)
+def read(
+    user,
+    ref=None,
+    depth=1,
+    content=False,
+    runs=False,
+    query=None,
+    exclude=None,
+    limit=search.LIMIT,
+    childLimit=search.CHILD_LIMIT,
+):
+    """Read the note `ref` names, resolved from the user's account root; with a query, only the
+    notes leading to its matches."""
+    account = AccountCall(user, read_runs=runs or query is not None)
     workspace_id = account.parsed(ref, "ref")[0]
     if workspace_id is None:
-        return account.root.read(depth, content)
-    call = workspaces.open_call(user, workspace_id, read_runs=runs)
-    return call.note(ref, "ref").read(depth, content)
+        note = account.root
+    else:
+        call = workspaces.open_call(user, workspace_id, read_runs=account.read_runs)
+        note = call.note(ref, "ref")
+    if query is None:
+        return note.read(depth, content)
+    return search.read(note, query, exclude, limit, childLimit)
 
 
 def call(user, operations, expected=None, dry_run=False):

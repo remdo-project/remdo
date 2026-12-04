@@ -386,7 +386,7 @@
   color: var(--mantine-color-dark-2);
 }
 
-.document-search-results-truncation {
+.document-search-results-notice {
   margin: 0;
   padding-inline-start: calc(var(--remdo-bullet-allowance) - 1px);
   font-size: var(--mantine-font-size-xs);
@@ -686,4 +686,17 @@
     grid-template-columns: minmax(0, 1fr);
     padding-inline: var(--remdo-body-inset);
   }
+}
+
+.home-note-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.25rem;
+  padding-block: 0.5rem;
+}
+
+.home-note {
+  flex-direction: column;
+  align-items: stretch;
+  text-align: start;
 }

@@ -7,6 +7,7 @@ import { useUserDataRead } from '#client/app/user-data/use-user-data-read';
 import { HomeView } from './document/HomeView';
 import { DocumentCreateDialog } from './document/DocumentCreateDialog';
 import { useDocumentActions } from './document/useDocumentActions';
+import { useOpenNoteRef } from './note-route-navigation';
 import { isFocusDocumentSearchState } from './useDocumentSearchShortcut';
 import { useWorkspaces } from './workspaces/use-workspaces';
 import { WorkspacesError } from './workspaces/WorkspacesError';
@@ -34,6 +35,7 @@ export default function Home() {
   const openDocument = useCallback((docId: string) => {
     void navigate(createDocumentPath(docId));
   }, [navigate]);
+  const openNoteRef = useOpenNoteRef();
   const actions = useDocumentActions({ onSelectDocument: openDocument, userData });
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
 
@@ -69,6 +71,7 @@ export default function Home() {
         onCreateWorkspace={() => setCreateWorkspaceOpen(true)}
         onSelectDocument={openDocument}
         onSelectWorkspace={(workspace) => openDocument(workspace.getId())}
+        onOpenNoteRef={openNoteRef}
         onUploadDocument={(file) => { void actions.uploadDocument(file); }}
       />
       {createDialogOpen && (
