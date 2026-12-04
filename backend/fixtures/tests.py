@@ -7,6 +7,8 @@ from django.core.management import call_command
 from django.db import IntegrityError
 from django.test import TestCase
 from documents.models import Document
+from workspaces import store
+from workspaces.models import Workspace
 
 
 class DevelopmentUsersTests(TestCase):
@@ -68,3 +70,30 @@ class FixtureDocumentsTests(TestCase):
         self.assertFalse(Document.objects.filter(pk="fresh").exists())
         existing.refresh_from_db()
         self.assertEqual(existing.title, "Keep")
+
+
+class FixtureWorkspacesTests(TestCase):
+    def test_creates_workspaces_holding_their_readme_and_members(self):
+        owner = User.objects.create_user("owner@example.test", "test-password")
+        member = User.objects.create_user("member@example.test", "test-password")
+        call_command(
+            "create_fixture_workspaces",
+            stdin=io.StringIO(
+                json.dumps(
+                    [
+                        {"email": owner.email, "name": "fixture: flat", "readme": "- note1\n"},
+                        {
+                            "email": owner.email,
+                            "name": "Shared",
+                            "readme": "- shared\n",
+                            "members": [member.email],
+                        },
+                    ]
+                )
+            ),
+        )
+
+        flat, shared = (Workspace.objects.get(name=name) for name in ("fixture: flat", "Shared"))
+        self.assertEqual(flat.owner, owner)
+        self.assertEqual(store.read(flat, store.README).content, b"- note1\n")
+        self.assertEqual(list(shared.members.values_list("user", flat=True)), [member.pk])

@@ -92,9 +92,11 @@ then starts Main Development. Stacks in other 100-port blocks are untouched.
 ### Reset Development Data
 
 Run `pnpm run dev:data-reset` while Main Development is running to recreate the
-stable development users and their fixture documents. Coordinate before
-resetting shared working-directory data because the command deletes every
-email-matched stable user and their documents before creating fresh users and documents.
+stable development users and their fixture documents. Each user also gets a
+workspace per fixture, and User is a member of one workspace Admin owns.
+Coordinate before resetting shared working-directory data because the command
+deletes every email-matched stable user and their documents and workspaces
+before creating fresh ones.
 
 The command creates fresh document IDs, loads the fixture contents, and waits
 for the collaboration [persistence barrier](../architecture.md#hydration-vs-sync) to commit content to the database

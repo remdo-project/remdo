@@ -3,7 +3,7 @@ import process from 'node:process';
 
 import { config } from '#config';
 import { INTERNAL_SERVICE_HOST } from '#platform/net/origins';
-import { listFixtureNames, readFixtureState } from '#tools/fixtures';
+import { listFixtureNames, readFixtureMarkdown } from '#tools/fixtures';
 import { waitForPortOpen } from '../lib/net';
 import { resetDevelopmentData } from './reset-development-data';
 
@@ -16,18 +16,18 @@ async function main(): Promise<void> {
   }
   const collabReady = waitForPortOpen(INTERNAL_SERVICE_HOST, config.env.COLLAB_SERVER_PORT);
   const fixtureNames = await listFixtureNames();
-  const fixtures = new Map(await Promise.all(
-    fixtureNames.map(async (name) => [name, await readFixtureState(name)] as const),
+  const markdown = new Map(await Promise.all(
+    fixtureNames.map(async (name) => [name, await readFixtureMarkdown(name)] as const),
   ));
-  console.info(`Found ${fixtures.size} fixtures.`);
+  console.info(`Found ${markdown.size} fixtures.`);
 
   if (!(await collabReady)) {
     throw new Error(
       `Development collaboration service did not become ready on port ${config.env.COLLAB_SERVER_PORT}.`,
     );
   }
-  const result = await resetDevelopmentData(fixtures);
-  console.info(`Seeded ${result.documentCount} documents across ${result.userCount} users.`);
+  const result = await resetDevelopmentData(markdown);
+  console.info(`Seeded ${result.documentCount} documents and ${result.workspaceCount} workspaces across ${result.userCount} users.`);
 }
 
 void main().catch((error) => {
