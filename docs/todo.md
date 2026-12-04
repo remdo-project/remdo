@@ -246,8 +246,7 @@ Code items assume no contract change:
 2. **Single-source document residue.** Production supplies exactly one hard-coded
    document source, leaving statically false branches in the toolbar's label
    qualification, the source-local action split, and the workspace source
-   lookup. Removing the dead branches is independent of the visible grouping in
-   the Current Server decision below.
+   lookup.
 3. **Duplicated server contract types.** The hand-written user-document
    interface mirrors a serializer that the generated API schema already
    describes, following the precedent already used for the current-user
@@ -272,19 +271,14 @@ Decisions requiring a contract owner's judgement:
    requires accepting that an undeletable database leaves readable data on the
    device, which is a [privacy-first](principles.md#non-negotiables) decision
    rather than cleanup. Decide the threat model before the implementation.
-2. **Current Server grouping.** Collapsing the remaining server abstraction
-   depends on whether [Home](specs/outliner/home.md) keeps a visible server
-   grouping and its current-server document action. Decide Home's shape first;
-   the [multi-origin direction](principles.md#multi-origin-direction) does not
-   require the present implementation.
-3. **Collaboration database access boundary.** Routing content load and store
+2. **Collaboration database access boundary.** Routing content load and store
    through Django costs a bespoke loopback HTTP client preserving the canonical
    host, paired constant-time secret checks, and gateway header stripping.
    Direct database access from the collaboration server would remove that
    plumbing but place credentials in a second writer, which the
    [architecture test](principles.md#architecture-test) disfavors. The narrower
    question is whether the canonical-host workaround still earns its place.
-4. **Withdrawn federation vocabulary.** [Architecture](architecture.md) still
+3. **Withdrawn federation vocabulary.** [Architecture](architecture.md) still
    presents source-server and multi-hub vocabulary as current architecture
    although its implementation, specifications, and tests were withdrawn. Trim
    it to the retained principle and let the [linking redesign](#cross-server-linking-redesign)
@@ -534,14 +528,6 @@ removal; an accepted interface change must still keep ChatGPT's published contra
   with the keymap. Cover the remaining entries, Lexical's built-in editing
   bindings and the other owners' keys, with checks that press what the
   reference shows.
-
-- **Document import completion.** After applying an uploaded state,
-  `PendingDocumentImportPlugin` waits for an editor update from note-ID
-  normalization. A normalization that changes nothing commits no update, so for
-  an export whose notes already carry IDs the wait does not settle and the
-  following `session.awaitSynced()` never runs. Decide whether a successful
-  import means the state is applied or synced, then wait on that signal. The
-  `document-imported` analytics event currently fires once the state is applied.
 
 ### UX direction
 

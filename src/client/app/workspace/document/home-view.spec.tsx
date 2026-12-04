@@ -1,44 +1,30 @@
 import { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createUserDataRootNote } from '#note-sdk';
-import type { DocumentNote, DocumentSourceNote } from '#note-sdk';
 import { useWorkspaces } from '../workspaces/use-workspaces';
+import type { WorkspaceEntry } from '../workspaces/use-workspaces';
 import { HomeView } from './HomeView';
 import type { HomeViewProps } from './HomeView';
-import { TestAccountProvider, TestMantineProvider, noteSearchAnswer, serveWorkspaces, setCoarsePointer } from '#tests';
+import { TestAccountProvider, TestMantineProvider, noteSearchAnswer, serveWorkspaces, setCoarsePointer, testWorkspaceEntry } from '#tests';
 import type { TestWorkspace } from '#tests';
 
-const documentNote = (
+const workspaceEntry = (
   { id, title, rename = vi.fn(), remove = vi.fn(), canRename = true, canDelete = false }:
   {
     id: string;
     title: string;
-    rename?: () => unknown;
-    remove?: () => unknown;
+    rename?: (name: string) => Promise<void>;
+    remove?: () => Promise<void>;
     canRename?: boolean;
     canDelete?: boolean;
   },
-): DocumentNote => ({
-  getId: () => id,
-  getText: () => title,
-  subscribe: () => vi.fn(),
+): WorkspaceEntry => ({
+  ...testWorkspaceEntry(id, title),
   canRename: () => canRename,
   canDelete: () => canDelete,
   rename,
   delete: remove,
-} as unknown as DocumentNote);
-
-const sourceNote = ({ id, label, documents }: {
-  id: string;
-  label: string;
-  documents: readonly DocumentNote[];
-}): DocumentSourceNote => ({
-  getId: () => id,
-  getText: () => label,
-  getLocal: () => id === 'local',
-  documents: { getChildren: () => documents },
-} as unknown as DocumentSourceNote);
+});
 
 const openRenameDialog = async (name: string) => {
   fireEvent.click(screen.getAllByRole('button', { name: `Actions for ${name}` })[0]!);
@@ -47,42 +33,33 @@ const openRenameDialog = async (name: string) => {
 };
 
 const baseProps = (
-  makeDocument: (document: { id: string; title: string }) => DocumentNote = documentNote,
+  makeWorkspace: (workspace: { id: string; title: string }) => WorkspaceEntry = workspaceEntry,
 ): HomeViewProps => ({
-  sources: [
-    sourceNote({
-      id: 'local',
-      label: 'Local',
-      documents: [
-        makeDocument({ id: 'docA', title: 'Project Roadmap' }),
-        makeDocument({ id: 'docB', title: 'Ideas' }),
-      ],
-    }),
-    sourceNote({
-      id: 'server',
-      label: 'team-server.dev',
-      documents: [makeDocument({ id: 'docC', title: 'Team notes' })],
-    }),
+  workspaces: [
+    makeWorkspace({ id: 'docA', title: 'Project Roadmap' }),
+    makeWorkspace({ id: 'docB', title: 'Ideas' }),
+    makeWorkspace({ id: 'docC', title: 'Team notes' }),
   ],
-  onSelectDocument: vi.fn(),
+  onSelectWorkspace: vi.fn(),
   onOpenNoteRef: vi.fn(),
-  onCreateDocument: vi.fn(),
   onCreateWorkspace: vi.fn(),
-  onUploadDocument: vi.fn(),
 });
 
-const renderHome = (props: HomeViewProps) =>
-  render(
+/** Home listing `props.workspaces`, with an account whose notes match no query. */
+function renderHome(props: HomeViewProps) {
+  serveWorkspaces([]);
+  return render(
     <TestMantineProvider>
       <HomeView {...props} />
     </TestMantineProvider>
   );
+}
 
 function HomeWithWorkspaces(props: HomeViewProps) {
   return <HomeView {...props} workspaces={useWorkspaces().workspaces} />;
 }
 
-/** Home listing `workspaces` beside the base documents, as the workspaces API serves them. */
+/** Home listing `workspaces` as the workspaces API serves them. */
 async function renderHomeWithWorkspaces(workspaces: TestWorkspace[], props: HomeViewProps = baseProps()) {
   const served = serveWorkspaces(workspaces);
   render(
@@ -110,16 +87,12 @@ const SHARING: TestWorkspace[] = [
 const longName = `${'Quarterly planning '.repeat(4)}appendix`;
 const searchProps = (): HomeViewProps => {
   const props = baseProps();
-  props.sources = [sourceNote({
-    id: 'local',
-    label: 'Local',
-    documents: [
-      documentNote({ id: 'docA', title: 'Project Roadmap' }),
-      documentNote({ id: 'docB', title: 'Ideas' }),
-      documentNote({ id: 'docC', title: 'Roadmap ideas' }),
-      documentNote({ id: 'doc-d', title: longName }),
-    ],
-  })];
+  props.workspaces = [
+    workspaceEntry({ id: 'docA', title: 'Project Roadmap' }),
+    workspaceEntry({ id: 'docB', title: 'Ideas' }),
+    workspaceEntry({ id: 'docC', title: 'Roadmap ideas' }),
+    workspaceEntry({ id: 'doc-d', title: longName }),
+  ];
   return props;
 };
 
@@ -137,7 +110,7 @@ describe('home view', () => {
   });
 
   it('starts at the first document with available actions', () => {
-    const props = baseProps(note => documentNote({ ...note, canRename: note.id === 'docC' }));
+    const props = baseProps(note => workspaceEntry({ ...note, canRename: note.id === 'docC' }));
     renderHome(props);
 
     expect(screen.getByRole('button', { name: 'Actions for Team notes' }).closest('li'))
@@ -152,7 +125,7 @@ describe('home view', () => {
     fireEvent.focus(screen.getByRole('button', { name: 'Actions for Ideas' }));
     expect(screen.getByRole('button', { name: 'Actions for Ideas' }).closest('li')).toHaveAttribute('data-menu-target', 'true');
 
-    props.sources = [sourceNote({ id: 'local', label: 'Local', documents: [documentNote({ id: 'docA', title: 'Project Roadmap' })] })];
+    props.workspaces = [workspaceEntry({ id: 'docA', title: 'Project Roadmap' })];
     view.rerender(<TestMantineProvider><HomeView {...props} /></TestMantineProvider>);
 
     expect(screen.getByRole('button', { name: 'Actions for Project Roadmap' }).closest('li'))
@@ -164,6 +137,7 @@ describe('home view', () => {
       .map((row) => row.querySelector('.home-doc-label')?.textContent);
     const menuTarget = () => document.querySelector('[data-menu-target] .home-doc-label')?.textContent;
     const listOf = () => document.getElementById(searchField().getAttribute('aria-controls')!)!;
+    const workspaceList = () => screen.getByRole('list', { name: 'Workspaces' });
     const rowPitch = 60;
     const layoutRows = (scrolled = 0) => document.querySelectorAll('[data-home-row]').forEach((row, index) => {
       vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, index * rowPitch - scrolled, 1000, 56));
@@ -209,7 +183,7 @@ describe('home view', () => {
       fireEvent.pointerMove(rowOf('Ideas'));
 
       fireEvent.keyDown(searchField(), { key: 'Enter' });
-      expect(props.onSelectDocument).toHaveBeenCalledExactlyOnceWith('docB');
+      expect(props.onSelectWorkspace).toHaveBeenCalledExactlyOnceWith(props.workspaces[1]);
 
       fireEvent.keyDown(searchField(), { key: 'ArrowUp' });
       expect(highlighted()).toEqual(['Project Roadmap']);
@@ -243,14 +217,10 @@ describe('home view', () => {
     it('tints a row without actions without a menu button and keeps one button on an available row at rest', () => {
       renderHome({
         ...baseProps(),
-        sources: [sourceNote({
-          id: 'local',
-          label: 'Local',
-          documents: [
-            documentNote({ id: 'docA', title: 'Project Roadmap', canRename: false }),
-            documentNote({ id: 'docB', title: 'Ideas' }),
-          ],
-        })],
+        workspaces: [
+          workspaceEntry({ id: 'docA', title: 'Project Roadmap', canRename: false }),
+          workspaceEntry({ id: 'docB', title: 'Ideas' }),
+        ],
       });
 
       fireEvent.pointerMove(rowOf('Project Roadmap'));
@@ -267,17 +237,17 @@ describe('home view', () => {
       renderHome(searchProps());
       fireEvent.pointerMove(rowOf('Ideas'));
 
-      fireEvent.pointerMove(screen.getByRole('heading', { name: 'Local' }));
+      fireEvent.pointerMove(workspaceList());
 
       expect(highlighted()).toEqual([]);
       expect(menuTarget()).toBe('Ideas');
     });
 
-    it('keeps a keyboard-chosen row when the pointer crosses a group heading', () => {
+    it('keeps a keyboard-chosen row when the pointer moves off the rows within the list', () => {
       renderHome(searchProps());
       fireEvent.keyDown(searchField(), { key: 'ArrowDown' });
 
-      fireEvent.pointerMove(screen.getByRole('heading', { name: 'Local' }));
+      fireEvent.pointerMove(workspaceList());
 
       expect(highlighted()).toEqual(['Project Roadmap']);
       expect(rowOf('Project Roadmap')).toHaveAttribute('data-highlighted', 'keyboard');
@@ -320,14 +290,10 @@ describe('home view', () => {
     it('keeps the menu button on the last chosen row when it loses its actions and returns it when they come back', () => {
       let ideasActions = true;
       const props = searchProps();
-      props.sources = [sourceNote({
-        id: 'local',
-        label: 'Local',
-        documents: [
-          documentNote({ id: 'docA', title: 'Project Roadmap' }),
-          { ...documentNote({ id: 'docB', title: 'Ideas' }), canRename: () => ideasActions },
-        ],
-      })];
+      props.workspaces = [
+        workspaceEntry({ id: 'docA', title: 'Project Roadmap' }),
+        { ...workspaceEntry({ id: 'docB', title: 'Ideas' }), canRename: () => ideasActions },
+      ];
       const view = renderHome(props);
       fireEvent.pointerMove(rowOf('Ideas'));
       fireEvent.pointerLeave(listOf());
@@ -507,33 +473,22 @@ describe('home view', () => {
     });
   });
 
-  it('lists documents grouped under a heading per source', () => {
+  it('lists workspaces in one list without group headings', () => {
     renderHome(baseProps());
 
-    const localGroup = screen.getByRole('group', { name: 'Local' });
-    expect(within(localGroup).getByText('Project Roadmap')).toBeInTheDocument();
-    expect(within(localGroup).getByText('Ideas')).toBeInTheDocument();
-
-    const serverGroup = screen.getByRole('group', { name: 'team-server.dev' });
-    expect(within(serverGroup).getByText('Team notes')).toBeInTheDocument();
+    const list = screen.getByRole('list', { name: 'Workspaces' });
+    expect(within(list).getAllByRole('listitem').map((row) => row.querySelector('.home-doc-label')?.textContent))
+      .toEqual(['Project Roadmap', 'Ideas', 'Team notes']);
+    expect(screen.queryByRole('group')).toBeNull();
   });
 
-  it('opens a document when its row is activated', () => {
+  it('opens a workspace when its row is activated', () => {
     const props = baseProps();
     renderHome(props);
 
     fireEvent.click(screen.getByText('Ideas'));
 
-    expect(props.onSelectDocument).toHaveBeenCalledWith('docB');
-  });
-
-  it('omits a group that has no documents', () => {
-    const props = baseProps();
-    props.sources = [...props.sources, sourceNote({ id: 'empty', label: 'Empty server', documents: [] })];
-    renderHome(props);
-
-    expect(screen.getByRole('group', { name: 'Local' })).toBeInTheDocument();
-    expect(screen.queryByRole('group', { name: 'Empty server' })).toBeNull();
+    expect(props.onSelectWorkspace).toHaveBeenCalledWith(props.workspaces[1]);
   });
 
   it('marks workspaces shared with or by the user as Shared, leaving the accessible name unchanged', async () => {
@@ -544,7 +499,6 @@ describe('home view', () => {
     const sharedWithYou = screen.getByRole('button', { name: 'Book club' });
     expect(owned).toHaveAccessibleDescription('');
     expect(within(owned).queryByText('Shared')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Ideas' })).toHaveAccessibleDescription('');
     expect(sharedByYou).toHaveAccessibleDescription('Shared by you');
     expect(sharedWithYou).toHaveAccessibleDescription('Shared with you');
     expect(within(sharedWithYou).getByText('Shared')).toHaveAttribute('title', 'Shared with you');
@@ -579,18 +533,18 @@ describe('home view', () => {
     expect(options.map(option => option.getAttribute('aria-label'))).toEqual(['Bob, bob@example.test', 'Olga, olga@example.test']);
   });
 
-  it('invokes the New document action', () => {
+  it('invokes the New workspace action', () => {
     const props = baseProps();
     renderHome(props);
 
-    fireEvent.click(screen.getByRole('button', { name: /new document/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'New workspace' }));
 
-    expect(props.onCreateDocument).toHaveBeenCalledTimes(1);
+    expect(props.onCreateWorkspace).toHaveBeenCalledTimes(1);
   });
 
   it('submits a trimmed new name through the row menu', async () => {
     const rename = vi.fn().mockResolvedValue(undefined);
-    const props = baseProps(note => documentNote({ ...note, rename: note.id === 'docB' ? rename : vi.fn() }));
+    const props = baseProps(note => workspaceEntry({ ...note, rename: note.id === 'docB' ? rename : vi.fn() }));
     renderHome(props);
 
     const input = await openRenameDialog('Ideas');
@@ -602,7 +556,7 @@ describe('home view', () => {
 
   it('rejects an empty name without calling the source', async () => {
     const rename = vi.fn();
-    const props = baseProps(note => documentNote({ ...note, rename }));
+    const props = baseProps(note => workspaceEntry({ ...note, rename }));
     renderHome(props);
 
     const input = await openRenameDialog('Ideas');
@@ -615,7 +569,7 @@ describe('home view', () => {
 
   it('keeps the draft and shows the failure when the source rejects the rename', async () => {
     const rename = vi.fn().mockRejectedValue(new Error('Document is no longer available.'));
-    const props = baseProps(note => documentNote({ ...note, rename }));
+    const props = baseProps(note => workspaceEntry({ ...note, rename }));
     renderHome(props);
 
     const input = await openRenameDialog('Ideas');
@@ -628,7 +582,7 @@ describe('home view', () => {
 
   it('closes without a write when the opening name is submitted unchanged', async () => {
     const rename = vi.fn();
-    const props = baseProps(note => documentNote({ ...note, rename }));
+    const props = baseProps(note => workspaceEntry({ ...note, rename }));
     renderHome(props);
 
     const input = await openRenameDialog('Ideas');
@@ -641,7 +595,7 @@ describe('home view', () => {
 
   it('closes without a write when a stored name carrying edge whitespace is resubmitted', async () => {
     const rename = vi.fn();
-    const props = baseProps(note => documentNote({ ...note, title: note.id === 'docB' ? '  Ideas  ' : note.title, rename }));
+    const props = baseProps(note => workspaceEntry({ ...note, title: note.id === 'docB' ? '  Ideas  ' : note.title, rename }));
     renderHome(props);
 
     const input = await openRenameDialog('Ideas');
@@ -655,7 +609,7 @@ describe('home view', () => {
   it('blocks dismissal and repeat submission while a rename is pending', async () => {
     let settle!: () => void;
     const rename = vi.fn().mockReturnValue(new Promise<void>((resolve) => { settle = resolve; }));
-    const props = baseProps(note => documentNote({ ...note, rename }));
+    const props = baseProps(note => workspaceEntry({ ...note, rename }));
     renderHome(props);
 
     const input = await openRenameDialog('Ideas');
@@ -678,17 +632,15 @@ describe('home view', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Actions for Trip' })[0]!);
     expect(await screen.findByRole('menuitem', { name: 'Share…' })).toBeInTheDocument();
 
-    for (const name of ['Book club', 'Ideas']) {
-      fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
-      await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
-      fireEvent.click((await screen.findAllByRole('button', { name: `Actions for ${name}` }))[0]!);
-      expect(await screen.findByRole('menuitem', { name: 'Rename…' })).toBeInTheDocument();
-      expect(screen.queryByRole('menuitem', { name: 'Share…' })).toBeNull();
-    }
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Actions for Book club' }))[0]!);
+    expect(await screen.findByRole('menuitem', { name: 'Rename…' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Share…' })).toBeNull();
   });
 
   it('omits deletion for a document the user cannot delete', async () => {
-    const props = baseProps(note => documentNote({ ...note, canDelete: false }));
+    const props = baseProps(note => workspaceEntry({ ...note, canDelete: false }));
     renderHome(props);
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Actions for Ideas' })[0]!);
@@ -703,11 +655,11 @@ describe('home view', () => {
     // notification does, so the dialog closes while the row still exists.
     const remove = vi.fn().mockImplementation(async () => {
       setTimeout(() => {
-        props.sources = [sourceNote({ id: 'local', label: 'Local', documents: [documentNote({ id: 'docA', title: 'Project Roadmap' })] })];
+        props.workspaces = [workspaceEntry({ id: 'docA', title: 'Project Roadmap' })];
         view.rerender(<TestMantineProvider><HomeView {...props} /></TestMantineProvider>);
       });
     });
-    props.sources = [baseProps(note => documentNote({ ...note, canDelete: true, remove })).sources[0]!];
+    props.workspaces = baseProps(note => workspaceEntry({ ...note, canDelete: true, remove })).workspaces.slice(0, 2);
     view = renderHome(props);
 
     fireEvent.click(screen.getByRole('button', { name: 'Actions for Ideas' }));
@@ -726,7 +678,7 @@ describe('home view', () => {
 
   it('keeps the document and shows the failure when the source refuses deletion', async () => {
     const remove = vi.fn().mockRejectedValue(new Error('Could not delete the document. Please retry.'));
-    const props = baseProps(note => documentNote({ ...note, canDelete: true, remove }));
+    const props = baseProps(note => workspaceEntry({ ...note, canDelete: true, remove }));
     renderHome(props);
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Actions for Ideas' })[0]!);
@@ -738,7 +690,7 @@ describe('home view', () => {
   });
 
   it('omits the menu for a document that cannot be renamed', () => {
-    const props = baseProps(note => documentNote({ ...note, canRename: false }));
+    const props = baseProps(note => workspaceEntry({ ...note, canRename: false }));
     renderHome(props);
 
     expect(screen.queryByRole('button', { name: /^Actions for/ })).toBeNull();
@@ -757,7 +709,7 @@ describe('home view', () => {
       expect(listedNames()).toEqual([expect.stringMatching(/^Quarterly planning .*\.\.\.$/u)]);
     });
 
-    it('lists every document for a blank query and says so when nothing matches', () => {
+    it('lists every document for a blank query and says so when nothing matches', async () => {
       renderHome(searchProps());
 
       typeQuery('   ');
@@ -765,7 +717,7 @@ describe('home view', () => {
       expect(screen.queryByText('No documents match')).toBeNull();
 
       typeQuery('zzz');
-      expect(screen.getByText('No documents match')).toBeInTheDocument();
+      expect(await screen.findByText('No documents match')).toBeInTheDocument();
       expect(screen.queryByRole('group')).toBeNull();
       expect(screen.getByRole('status')).toHaveTextContent('0 documents');
     });
@@ -805,12 +757,12 @@ describe('home view', () => {
       renderHome(props);
 
       fireEvent.keyDown(searchField(), { key: 'Enter' });
-      expect(props.onSelectDocument).not.toHaveBeenCalled();
+      expect(props.onSelectWorkspace).not.toHaveBeenCalled();
 
       typeQuery('ideas');
       fireEvent.keyDown(searchField(), { key: 'ArrowDown' });
       fireEvent.keyDown(searchField(), { key: 'Enter' });
-      expect(props.onSelectDocument).toHaveBeenCalledExactlyOnceWith('docC');
+      expect(props.onSelectWorkspace).toHaveBeenCalledExactlyOnceWith(props.workspaces[2]);
     });
 
     it('ignores Enter during input-method composition', () => {
@@ -820,11 +772,11 @@ describe('home view', () => {
 
       fireEvent.compositionStart(searchField());
       fireEvent.keyDown(searchField(), { key: 'Enter' });
-      expect(props.onSelectDocument).not.toHaveBeenCalled();
+      expect(props.onSelectWorkspace).not.toHaveBeenCalled();
 
       fireEvent.compositionEnd(searchField());
       fireEvent.keyDown(searchField(), { key: 'Enter' });
-      expect(props.onSelectDocument).toHaveBeenCalledExactlyOnceWith('docB');
+      expect(props.onSelectWorkspace).toHaveBeenCalledExactlyOnceWith(props.workspaces[1]);
     });
 
     it('clears the query on Escape and keeps focus in the field', () => {
@@ -844,35 +796,32 @@ describe('home view', () => {
       const view = renderHome(props);
       typeQuery('ideas');
 
-      props.sources = [sourceNote({ id: 'local', label: 'Local', documents: [documentNote({ id: 'docB', title: 'Ideas' })] })];
+      props.workspaces = [workspaceEntry({ id: 'docB', title: 'Ideas' })];
       view.rerender(<TestMantineProvider><HomeView {...props} /></TestMantineProvider>);
       expect(searchField()).toHaveValue('ideas');
       expect(listedNames()).toEqual(['Ideas']);
 
-      props.sources = [];
+      props.workspaces = [];
       view.rerender(<TestMantineProvider><HomeView {...props} /></TestMantineProvider>);
       expect(screen.queryByRole('combobox')).toBeNull();
     });
 
-    it('uses current note names for filtering and rendering when the same references are read again', () => {
-      let documents = [{ id: 'draft', title: 'Draft' }];
-      const userData = createUserDataRootNote({
-        getChildren: () => documents,
-        getById: id => documents.find(document => document.id === id) ?? null,
-      });
+    it('uses current note names for filtering and rendering when the same references are read again', async () => {
+      let title = 'Draft';
+      const draft = { ...workspaceEntry({ id: 'draft', title }), getText: () => title };
       const props = baseProps();
-      props.sources = userData.sources.getChildren();
+      props.workspaces = [draft];
       const view = renderHome(props);
       typeQuery('final');
-      expect(screen.getByText('No documents match')).toBeInTheDocument();
+      expect(await screen.findByText('No documents match')).toBeInTheDocument();
 
-      documents = [{ id: 'draft', title: 'Final notes' }];
+      title = 'Final notes';
       view.rerender(<TestMantineProvider><HomeView {...props} /></TestMantineProvider>);
 
       expect(searchField()).toHaveValue('final');
       expect(listedNames()).toEqual(['Final notes']);
       fireEvent.click(screen.getByRole('button', { name: 'Final notes' }));
-      expect(props.onSelectDocument).toHaveBeenCalledExactlyOnceWith('draft');
+      expect(props.onSelectWorkspace).toHaveBeenCalledExactlyOnceWith(draft);
     });
 
     it('moves the menu target to a visible document when filtering hides it', () => {
@@ -903,12 +852,12 @@ describe('home view', () => {
 
     it('takes arrival focus once the listing arrives while focus is still free', () => {
       const props = searchProps();
-      const source = props.sources[0]!;
-      props.sources = [];
+      const { workspaces } = props;
+      props.workspaces = [];
       const view = renderHome(props);
       expect(screen.getByRole('heading', { name: 'Home' })).toHaveFocus();
 
-      props.sources = [source];
+      props.workspaces = workspaces;
       view.rerender(<TestMantineProvider><HomeView {...props} /></TestMantineProvider>);
 
       expect(searchField()).toHaveFocus();
@@ -916,20 +865,20 @@ describe('home view', () => {
 
     it('leaves focus alone when the listing arrives after the user moved on', () => {
       const props = searchProps();
-      const source = props.sources[0]!;
-      props.sources = [];
+      const { workspaces } = props;
+      props.workspaces = [];
       const view = renderHome(props);
-      screen.getByRole('button', { name: 'New document' }).focus();
+      screen.getByRole('button', { name: 'New workspace' }).focus();
 
-      props.sources = [source];
+      props.workspaces = workspaces;
       view.rerender(<TestMantineProvider><HomeView {...props} /></TestMantineProvider>);
 
-      expect(screen.getByRole('button', { name: 'New document' })).toHaveFocus();
+      expect(screen.getByRole('button', { name: 'New workspace' })).toHaveFocus();
     });
 
     it('leaves Cmd/Ctrl+K to the browser while there is no search box', () => {
       const props = searchProps();
-      props.sources = [];
+      props.workspaces = [];
       renderHome(props);
 
       expect(fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true })).toBe(true);
@@ -937,29 +886,18 @@ describe('home view', () => {
 
     it('focuses the field on Cmd/Ctrl+K from anywhere on Home, except under a modal dialog', () => {
       renderHome(searchProps());
-      screen.getByRole('button', { name: 'New document' }).focus();
+      screen.getByRole('button', { name: 'New workspace' }).focus();
 
       fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true });
       expect(searchField()).toHaveFocus();
 
-      screen.getByRole('button', { name: 'New document' }).focus();
+      screen.getByRole('button', { name: 'New workspace' }).focus();
       const overlay = document.body.appendChild(document.createElement('div'));
       overlay.className = 'remdo-modal-overlay';
       fireEvent.keyDown(document.body, { key: 'k', metaKey: true });
-      expect(screen.getByRole('button', { name: 'New document' })).toHaveFocus();
+      expect(screen.getByRole('button', { name: 'New workspace' })).toHaveFocus();
       overlay.remove();
     });
-  });
-
-  it('uploads the chosen file via the Upload action', () => {
-    const props = baseProps();
-    renderHome(props);
-
-    const file = new File(['{}'], 'backup.json', { type: 'application/json' });
-    const input = screen.getByLabelText(/upload document/i);
-    fireEvent.change(input, { target: { files: [file] } });
-
-    expect(props.onUploadDocument).toHaveBeenCalledWith(file);
   });
 });
 

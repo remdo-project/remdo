@@ -36,7 +36,6 @@ import { InlineSelectionToolbarPlugin } from '#client/editor/features/inline-for
 import { InlineFormattingPlugin } from '#client/editor/features/inline-formatting/InlineFormattingPlugin';
 import { DesktopEditingToolbar } from './DesktopEditingToolbar';
 import { useCoarsePointer } from '#client/browser/useCoarsePointer';
-import { PendingDocumentImportPlugin } from '#client/editor/runtime/PendingDocumentImportPlugin';
 import { DocumentEditAnalyticsPlugin } from '#client/editor/runtime/DocumentEditAnalyticsPlugin';
 import { MarkdownSourcePlugin } from '#client/editor/features/markdown-source/MarkdownSourcePlugin';
 import type { MarkdownSourcePane } from '#client/editor/features/markdown-source/MarkdownSourcePlugin';
@@ -53,7 +52,6 @@ interface EditorProps {
   onSelectHome: () => void;
   statusPortalRoot: HTMLElement | null;
   editingToolbarPortalRoot?: HTMLElement | null;
-  onPendingDocumentImportError?: (error: Error) => void;
   /** Shows the document's Markdown beside the outline, kept in step both ways. */
   markdownSource?: MarkdownSourcePane | null;
 }
@@ -65,7 +63,6 @@ export default function Editor({
   accountId,
   statusPortalRoot,
   editingToolbarPortalRoot,
-  onPendingDocumentImportError,
   onSelectHome,
   markdownSource,
 }: EditorProps) {
@@ -79,7 +76,6 @@ export default function Editor({
             metadataNote={metadataNote}
             statusPortalRoot={statusPortalRoot}
             editingToolbarPortalRoot={editingToolbarPortalRoot}
-            onPendingDocumentImportError={onPendingDocumentImportError}
             onSelectHome={onSelectHome}
             markdownSource={markdownSource}
           />
@@ -102,7 +98,6 @@ function EditorRuntime({
   metadataNote,
   statusPortalRoot,
   editingToolbarPortalRoot = null,
-  onPendingDocumentImportError,
   onSelectHome,
   markdownSource,
 }: Omit<EditorProps, 'room' | 'accountId'>) {
@@ -173,9 +168,6 @@ function EditorRuntime({
               <NoteCheckedDisplayPlugin />
               <NoteMarkerPlugin />
               <ListPlugin hasStrictIndent />
-              {onPendingDocumentImportError ? (
-                <PendingDocumentImportPlugin onError={onPendingDocumentImportError} />
-              ) : null}
               <DevEditorSeam openDocument={openDocument} />
               {markdownSource && <MarkdownSourcePlugin {...markdownSource} />}
             </>

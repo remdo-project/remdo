@@ -25,7 +25,6 @@ vi.mock('./workspaces/WorkspaceDocumentView', () => ({
     </>
   ),
 }));
-vi.mock('./DocumentRoute', () => ({ default: () => <p>editor document</p> }));
 
 let client: QueryClient;
 let unmountRoute: () => void;
@@ -67,12 +66,11 @@ afterEach(() => {
   localStorage.clear();
 });
 
-it('opens a listed workspace, zoomed to the note its URL names, over an editor document with its ID', async () => {
+it('opens a listed workspace, zoomed to the note its URL names', async () => {
   serveWorkspaces([{ id: 'trip', text: 'Trip', sharedBy: null, members: [] }]);
   const router = renderRoute('/n/trip_note3');
 
   expect(await screen.findByText('workspace trip zoomed to note3')).toBeInTheDocument();
-  expect(screen.queryByText('editor document')).toBeNull();
 
   fireEvent.click(screen.getByRole('button', { name: 'Zoom' }));
   expect(await screen.findByText('workspace trip zoomed to note1')).toBeInTheDocument();
@@ -91,32 +89,20 @@ it('goes to Home search on Cmd/Ctrl+K before the workspace list loads', async ()
   await waitFor(() => expect(router.state.location.state).toEqual(FOCUS_DOCUMENT_SEARCH_STATE));
 });
 
-it('opens an ID the account lists no workspace for as an editor document', async () => {
+it('returns Home with a notice for an ID the account lists no workspace for', async () => {
   serveWorkspaces([{ id: 'trip', text: 'Trip', sharedBy: null, members: [] }]);
   renderRoute('/n/other');
 
-  expect(await screen.findByText('editor document')).toBeInTheDocument();
+  expect(await screen.findByText('Home {"workspaceUnavailable":true}')).toBeInTheDocument();
 });
 
-it('keeps an open editor document when a later read of the list fails', async () => {
-  serveWorkspaces([{ id: 'trip', text: 'Trip', sharedBy: null, members: [] }]);
-  renderRoute('/n/other');
-  const shown = await screen.findByText('editor document');
-
-  vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 500 })));
-  await act(() => client.invalidateQueries({ queryKey: NOTES_QUERY_KEY }));
-  await waitFor(() => expect(client.getQueryState([...NOTES_QUERY_KEY, 'me'])?.status).toBe('error'));
-  await act(() => new Promise((resolve) => { setTimeout(resolve, 0); }));
-
-  expect(screen.getByText('editor document')).toBe(shown);
-});
-
-it('opens an editor document when the workspace list doesn\'t load', async () => {
+it('reports the workspace list with Retry when it doesn\'t load', async () => {
   serveWorkspaces([]);
   vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 500 })));
   renderRoute('/n/other');
 
-  expect(await screen.findByText('editor document')).toBeInTheDocument();
+  expect(await screen.findByText('Could not load workspaces')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
 });
 
 function goOffline() {
@@ -147,28 +133,28 @@ it('opens a workspace offline from the list last read', async () => {
   expect(await screen.findByText('workspace trip zoomed to null')).toBeInTheDocument();
 });
 
-it('opens an editor document offline when no list was read', async () => {
+it('reports the workspace list unavailable offline when no list was read', async () => {
   goOffline();
   renderRoute('/n/trip');
 
-  expect(await screen.findByText('editor document')).toBeInTheDocument();
+  expect(await screen.findByText('Could not load workspaces')).toBeInTheDocument();
 });
 
-it('opens an editor document offline when another account read the list', async () => {
+it('reports the workspace list unavailable offline when another account read the list', async () => {
   await readListThenReopen([{ id: 'trip', text: 'Trip', sharedBy: null, members: [] }]);
   localStorage.setItem('remdo-workspace-list', localStorage.getItem('remdo-workspace-list')!.replace('"alice"', '"bob"'));
   goOffline();
   renderRoute('/n/trip');
 
-  expect(await screen.findByText('editor document')).toBeInTheDocument();
+  expect(await screen.findByText('Could not load workspaces')).toBeInTheDocument();
 });
 
-it('opens an editor document when the server refuses the list, whatever was read before', async () => {
+it('reports the workspace list unavailable when the server refuses it, whatever was read before', async () => {
   await readListThenReopen([{ id: 'trip', text: 'Trip', sharedBy: null, members: [] }]);
   vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 401 })));
   renderRoute('/n/trip');
 
-  expect(await screen.findByText('editor document')).toBeInTheDocument();
+  expect(await screen.findByText('Could not load workspaces')).toBeInTheDocument();
 });
 
 it('opens a workspace created since the list was last read', async () => {
@@ -197,20 +183,6 @@ it('opens a listed workspace when only its sharing fails to load', async () => {
   listRead();
 
   expect(await screen.findByText('workspace trip zoomed to null')).toBeInTheDocument();
-  expect(screen.queryByText('editor document')).toBeNull();
-});
-
-it('keeps an open editor document when the list later lists its ID', async () => {
-  const { server } = serveWorkspaces([]);
-  renderRoute('/n/trip');
-  const shown = await screen.findByText('editor document');
-
-  server.workspaces = [{ id: 'trip', text: 'Trip', sharedBy: null, members: [] }];
-  await act(() => client.invalidateQueries({ queryKey: NOTES_QUERY_KEY }));
-  await act(() => new Promise((resolve) => { setTimeout(resolve, 0); }));
-
-  expect(screen.getByText('editor document')).toBe(shown);
-  expect(screen.queryByText(/^workspace trip/u)).toBeNull();
 });
 
 it('returns Home with a notice when the open workspace leaves the list', async () => {

@@ -21,7 +21,7 @@ async function readme(page: Page, workspace: string): Promise<string> {
 
 async function openWorkspace(page: Page, name: string) {
   await page.goto('/');
-  await page.getByRole('group', { name: 'Current Server', exact: true }).getByRole('button', { name, exact: true }).click();
+  await page.getByRole('list', { name: 'Workspaces', exact: true }).getByRole('button', { name, exact: true }).click();
   const outline = page.getByRole('textbox', { name: 'Outline' });
   await expect(outline).toHaveAttribute('contenteditable', 'true');
   await ensureReady(page);
@@ -56,8 +56,8 @@ test('a workspace opens from Home as its document, saves, renames and deletes', 
   await expect.poll(() => readme(page, workspace), { timeout: 15_000 }).toBe('- Flights\n');
 
   await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('button', { name: 'Home' }).click();
-  const currentServer = page.getByRole('group', { name: 'Current Server', exact: true });
-  await currentServer.getByRole('button', { name: 'Lisbon trip', exact: true }).click();
+  const workspaceList = page.getByRole('list', { name: 'Workspaces', exact: true });
+  await workspaceList.getByRole('button', { name: 'Lisbon trip', exact: true }).click();
   await expect(outline.locator('li.list-item').filter({ hasText: 'Flights' })).toHaveCount(1);
 
   await page.getByRole('button', { name: 'Actions for Lisbon trip' }).click();
@@ -68,13 +68,13 @@ test('a workspace opens from Home as its document, saves, renames and deletes', 
   await expect(page.getByRole('heading', { name: 'Lisbon 2027', level: 1 })).toBeVisible();
 
   await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('button', { name: 'Home' }).click();
-  const row = currentServer.getByRole('listitem').filter({ hasText: 'Lisbon 2027' });
+  const row = workspaceList.getByRole('listitem').filter({ hasText: 'Lisbon 2027' });
   await row.hover();
   await row.getByRole('button', { name: 'Actions for Lisbon 2027' }).click();
   await page.getByRole('menuitem', { name: 'Delete…' }).click();
   await page.getByRole('dialog', { name: 'Delete “Lisbon 2027”?' }).getByRole('button', { name: 'Delete' }).click();
 
-  await expect(currentServer.getByRole('button', { name: 'Lisbon 2027' })).toHaveCount(0);
+  await expect(workspaceList.getByRole('button', { name: 'Lisbon 2027' })).toHaveCount(0);
   expect((await accountWorkspaces(page)).map(({ text }) => text)).toEqual(['New Document']);
 });
 
@@ -149,11 +149,11 @@ test('a workspace document searches its notes, then on Cmd/Ctrl+K the names of o
 
 test('Home follows a workspace made elsewhere', async ({ page }) => {
   await page.goto('/');
-  const currentServer = page.getByRole('group', { name: 'Current Server', exact: true });
+  const workspaceList = page.getByRole('list', { name: 'Workspaces', exact: true });
   await expect(page.getByRole('button', { name: 'New workspace', exact: true })).toBeVisible();
 
   await call(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'From an agent', content: '- a\n' }]);
-  await currentServer.getByRole('button', { name: 'From an agent', exact: true }).click();
+  await workspaceList.getByRole('button', { name: 'From an agent', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Outline' }).locator('li.list-item').filter({ hasText: 'a' })).toHaveCount(1);
 });
 
@@ -163,7 +163,7 @@ test('a workspace document opens as an editable outline of its Markdown', async 
     content: '# Trip\n\nFour days.\n\n1. Alfama\n2. Belém\n- [x] Book flights\n',
   }]);
   await page.goto('/');
-  await page.getByRole('group', { name: 'Current Server', exact: true }).getByRole('button', { name: 'Outline', exact: true }).click();
+  await page.getByRole('list', { name: 'Workspaces', exact: true }).getByRole('button', { name: 'Outline', exact: true }).click();
 
   const outline = page.getByRole('textbox', { name: 'Outline' });
   await expect(outline).toHaveAttribute('contenteditable', 'true');
@@ -189,8 +189,8 @@ test('a workspace document keeps what was typed while its room was unreachable a
     connections.push(socket, socket.connectToServer());
   });
   await page.goto('/');
-  const currentServer = page.getByRole('group', { name: 'Current Server', exact: true });
-  await currentServer.getByRole('button', { name: 'Offline', exact: true }).click();
+  const workspaceList = page.getByRole('list', { name: 'Workspaces', exact: true });
+  await workspaceList.getByRole('button', { name: 'Offline', exact: true }).click();
   await expect(noteRow(page, 'a')).toHaveCount(1);
   await ensureReady(page);
 
@@ -199,7 +199,7 @@ test('a workspace document keeps what was typed while its room was unreachable a
   await setCaretAtText(page, 'a', Number.POSITIVE_INFINITY);
   await page.keyboard.type(' typed offline');
   await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('button', { name: 'Home' }).click();
-  await currentServer.getByRole('button', { name: 'Offline', exact: true }).click();
+  await workspaceList.getByRole('button', { name: 'Offline', exact: true }).click();
   await expect(noteRow(page, 'a typed offline')).toHaveCount(1);
 
   reachable = true;

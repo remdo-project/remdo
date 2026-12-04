@@ -19,6 +19,7 @@ import { requestPersistence } from '#collaboration/persistence-barrier';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import mcpReference from '../../fixtures/mcp/compatibility.json' with { type: 'json' };
+import { workspaceRoom } from '#platform/net/workspace-room';
 
 const container = process.env.DOCKER_TEST_CONTAINER!;
 const password = 'production-fixture-password-1234';
@@ -47,7 +48,7 @@ print(value)
 `).split('\n').at(-1)!;
 }
 
-async function openDocument(url: string, docId: string, headers: Record<string, string>) {
+async function openRoom(url: string, room: string, headers: Record<string, string>) {
   class SessionWebSocket extends WebSocket {
     constructor(address: string | URL) {
       // The Docker harness connects only to local test containers with disposable
@@ -63,7 +64,7 @@ async function openDocument(url: string, docId: string, headers: Record<string, 
     WebSocketPolyfill: SessionWebSocket,
   });
   const document = new Y.Doc();
-  const provider = new HocuspocusProvider({ name: docId, document, websocketProvider: socket });
+  const provider = new HocuspocusProvider({ name: room, document, websocketProvider: socket });
   provider.attach();
   const close = () => { provider.destroy(); socket.destroy(); document.destroy(); };
   try {
@@ -204,8 +205,8 @@ test('production launcher serves login, collaboration, and persistent data throu
   expect((await page.request.get('/django-static/admin/css/base.css')).status()).toBe(200);
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'New document', exact: true }).click();
-  await page.getByRole('dialog', { name: 'New document' }).getByRole('button', { name: 'Create document' }).click();
+  await page.getByRole('button', { name: 'New workspace', exact: true }).click();
+  await page.getByRole('dialog', { name: 'New workspace' }).getByRole('button', { name: 'Create workspace' }).click();
   const editor = page.locator('.editor-input');
   await expect(editor).toBeVisible();
   await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Server connected/u);
@@ -215,7 +216,7 @@ test('production launcher serves login, collaboration, and persistent data throu
   await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Saved to server.*Server connected/u);
   const documentUrl = page.url();
   const cookie = (await page.context().cookies()).map(({ name, value }) => `${name}=${value}`).join('; ');
-  const saved = await openDocument(origin, new URL(documentUrl).pathname.split('/').at(-1)!, { Origin: origin, Cookie: cookie });
+  const saved = await openRoom(origin, workspaceRoom(new URL(documentUrl).pathname.split('/').at(-1)!), { Origin: origin, Cookie: cookie });
   try {
     await requestPersistence(saved.provider);
   } finally {
@@ -377,10 +378,13 @@ test(`${hostedMode ? 'PostgreSQL' : 'SQLite'} document content survives restart 
     await waitForHealth(api);
     createAdmin(hosted, persistEmail);
     const authedHeaders = await signIn(api);
-    const created = await api.post('/api/documents', { headers: authedHeaders, data: { title: 'Database restart' } });
-    expect(created.status()).toBe(201);
-    const { id: docId } = await created.json() as { id: string };
-    const connect = (headers: Record<string, string>) => openDocument(apiOptions.baseURL, docId, {
+    const created = await api.post('/api/notes', {
+      headers: authedHeaders,
+      data: { operations: [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'Database restart' }], expected: {}, dryRun: false },
+    });
+    expect(created.status()).toBe(200);
+    const docId = (await created.json() as { results: Array<{ ref: string }> }).results[0]!.ref;
+    const connect = (headers: Record<string, string>) => openRoom(apiOptions.baseURL, workspaceRoom(docId), {
       ...apiOptions.extraHTTPHeaders, Cookie: headers.Cookie!,
     });
     const original = await connect(authedHeaders);
@@ -426,10 +430,10 @@ test(`${hostedMode ? 'PostgreSQL' : 'SQLite'} document content survives restart 
     try {
       await waitForHealth(fresh);
       const freshHeaders = await signIn(fresh);
-      const documents = await fresh.get('/api/documents', { headers: freshHeaders });
-      expect(documents.status()).toBe(200);
-      expect(await documents.json()).toEqual(expect.arrayContaining([
-        expect.objectContaining({ id: docId, title: 'Database restart' }),
+      const account = await fresh.get('/api/notes/me', { headers: freshHeaders });
+      expect(account.status()).toBe(200);
+      expect((await account.json() as { children: unknown[] }).children).toEqual(expect.arrayContaining([
+        expect.objectContaining({ ref: docId, text: 'Database restart' }),
       ]));
       const redeployed = await connect(freshHeaders);
       try {
@@ -443,8 +447,8 @@ test(`${hostedMode ? 'PostgreSQL' : 'SQLite'} document content survives restart 
     expect(docker('exec', hosted, 'python', '-c', `
 import django, sys
 django.setup()
-from documents.models import DocumentContent
-print(len(DocumentContent.objects.get(document_id=sys.argv[1]).state) > 0)
+from workspaces.models import DocumentState
+print(len(DocumentState.objects.get(workspace_id=sys.argv[1]).state) > 0)
 `, docId)).toBe('True');
   } finally {
     await api.dispose();

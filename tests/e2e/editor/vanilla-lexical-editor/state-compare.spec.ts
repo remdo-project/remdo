@@ -2,7 +2,7 @@ import { expect, test } from '#e2e/fixtures';
 import type { Page } from '#e2e/fixtures';
 import { DEV_LEXICAL_DEMO_ROUTE } from '#client/app/shell/dev-route';
 import { editorLocator, setCaretAtText } from '#editor/locators';
-import { createUserDocument } from '../../_support/documents';
+import { createUserWorkspace } from '../../_support/documents';
 
 const REMDO_TREE_SELECTOR = '.editor-tree-view-body pre';
 const VANILLA_INPUT_SELECTOR = '.vanilla-lexical-input';
@@ -85,8 +85,7 @@ async function setVanillaCaretToTextStart(page: Page, label: string): Promise<vo
 }
 
 test('compares RemDo vs vanilla state after user-level indentation', async ({ page }) => {
-  const userDocument = await createUserDocument(page, `Vanilla Compare ${Date.now()}`);
-  await page.goto(`/n/${userDocument.id}`);
+  await page.goto(`/n/${await createUserWorkspace(page, `Vanilla Compare ${Date.now()}`)}`);
 
   await editorLocator(page).locator('.editor-input').first().waitFor();
   await page.waitForFunction(

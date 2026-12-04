@@ -5,7 +5,7 @@ import * as React from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { vi } from 'vitest';
 import type { Mock } from 'vitest';
-import { TestMantineProvider, resetTestUserData } from '#tests';
+import { serveWorkspaces, TestMantineProvider, resetTestUserData } from '#tests';
 import type {
   OpenDocument,
   OpenDocumentNote,
@@ -23,8 +23,8 @@ import {
   useRegisterOpenDocument,
   useZoomNoteId,
 } from '#client/editor/view/EditorViewProvider';
-import DocumentRoute from '#client/app/workspace/DocumentRoute';
 import Home from '#client/app/workspace/Home';
+import NoteRoute from '#client/app/workspace/NoteRoute';
 import { createDocumentPath, parseDocumentRef } from '#document-routes';
 
 vi.mock('#client/app/user-data/user-data', async () => {
@@ -226,8 +226,16 @@ export function resetDocumentRouteHarness() {
   document.title = 'RemDo';
 }
 
+const ROUTE_WORKSPACES = ['routeDoc', 'testDoc', 'other'];
+
+/** Serves the account's workspaces, by default one for each document ID the route tests open. */
+export function serveRouteWorkspaces(workspaces = ROUTE_WORKSPACES.map((id) => ({ id, text: id }))) {
+  return serveWorkspaces(workspaces.map((workspace) => ({ sharedBy: null, members: [], ...workspace })));
+}
+
 export function renderDocumentRouteWithResult(initialEntry: string = createDocumentPath('routeDoc')) {
-  const routeElement = <DocumentRoute />;
+  if (!vi.isMockFunction(globalThis.fetch)) serveRouteWorkspaces();
+  const routeElement = <NoteRoute />;
   const hydrateFallbackElement = <div aria-hidden="true" />;
   const router = createMemoryRouter(
     [

@@ -237,10 +237,9 @@ The tracker reports only from the host of `APP_ORIGIN` and counts every visit.
 It excludes URL queries and fragments from pages and referrers,
 reduces every document route and same-origin document referrer to
 `/n/:document`, and never sends document or note contents, titles, identifiers,
-filenames, or search text. It emits only `app-opened`, `document-created`,
-`document-imported`, `document-edited`, and `search-used` product events,
-without event properties. `document-edited` reports a document's first local
-content change in each opening of it, including the content of an uploaded file.
+filenames, or search text. It emits only `app-opened`, `document-edited`, and
+`search-used` product events, without event properties. `document-edited`
+reports a document's first local content change in each opening of it.
 
 While a visitor is signed in, the internal user ID is sent as Umami's distinct
 ID; no user ID is sent otherwise, and none after sign-out.

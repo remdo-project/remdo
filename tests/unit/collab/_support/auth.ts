@@ -60,13 +60,20 @@ export function withTestAuthentication(
     ? new Request(new URL(input, toApiUrl('/')), init)
     : new Request(input, init);
   const url = new URL(request.url);
-  if (url.origin !== new URL(toApiUrl('/')).origin || !url.pathname.startsWith('/api/')) {
+  const apiOrigin = new URL(toApiUrl('/')).origin;
+  // The app's API client calls its page's origin, where the browser gateway would route /api.
+  const fromPage = 'location' in globalThis && url.origin === globalThis.location.origin;
+  if ((url.origin !== apiOrigin && !fromPage) || !url.pathname.startsWith('/api/')) {
     return request;
   }
   const headers = new Headers(request.headers);
   headers.set('cookie', authentication.cookie);
   headers.set('X-CSRFToken', authentication.csrfToken);
-  return new Request(request, { headers });
+  if (!fromPage) return new Request(request, { headers });
+  const forwarded: RequestInit & { duplex: 'half' } = {
+    method: request.method, headers, body: request.body, signal: request.signal, duplex: 'half',
+  };
+  return new Request(toApiUrl(url.pathname + url.search), forwarded);
 }
 
 // Sign-ins nest, as a test's own inside the setup's, and the latest one is the account requests use.

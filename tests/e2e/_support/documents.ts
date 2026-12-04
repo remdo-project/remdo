@@ -1,5 +1,4 @@
 import type { Page } from '@playwright/test';
-import type { UserDocument } from '#domain/documents/user-data';
 import type { components } from '#platform/http/api-schema';
 import { expect } from '@playwright/test';
 
@@ -9,23 +8,6 @@ async function fetchWriteHeaders(page: Page) {
   const config = await page.request.get('/api/config', { failOnStatusCode: true, maxRetries: 3 });
   const { csrfToken } = await config.json() as components['schemas']['Config'];
   return { 'X-CSRFToken': csrfToken, Origin: new URL(config.url()).origin };
-}
-
-export async function createUserDocument(page: Page, title: string): Promise<UserDocument> {
-  const response = await page.request.post('/api/documents', {
-    headers: await fetchWriteHeaders(page),
-    data: { title },
-  });
-  await expect(response).toBeOK();
-  return response.json() as Promise<UserDocument>;
-}
-
-export async function shareUserDocument(page: Page, documentId: string, email: string): Promise<void> {
-  const response = await page.request.post(`/api/documents/${documentId}/access`, {
-    headers: await fetchWriteHeaders(page),
-    data: { email },
-  });
-  await expect(response).toBeOK();
 }
 
 export async function createUserWorkspace(page: Page, name: string, content = ''): Promise<string> {
@@ -45,11 +27,11 @@ export async function shareUserWorkspace(page: Page, workspaceId: string, email:
   await expect(response).toBeOK();
 }
 
-export async function expectCollaborationDenied(page: Page, documentId: string): Promise<void> {
-  const outcome = await page.evaluate(async (docId) => {
+export async function expectCollaborationDenied(page: Page, room: string): Promise<void> {
+  const outcome = await page.evaluate(async (room) => {
     const runtimePath = '/src/collaboration/runtime.ts';
     const { createProviderFactory, waitForSync } = await import(runtimePath);
-    const { provider, doc } = createProviderFactory()(docId, new Map());
+    const { provider, doc } = createProviderFactory()(room, new Map());
     const synchronized = waitForSync(provider);
     void provider.connect();
     try {
@@ -61,6 +43,6 @@ export async function expectCollaborationDenied(page: Page, documentId: string):
       provider.destroy();
       doc.destroy();
     }
-  }, documentId);
+  }, room);
   expect(outcome).toBe('error');
 }

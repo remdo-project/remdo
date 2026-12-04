@@ -22,9 +22,9 @@ afterEach(() => {
 it('reports the event to the Umami tracker', () => {
   const { track } = installTracker();
 
-  trackAnalyticsEvent('document-created');
+  trackAnalyticsEvent('document-edited');
 
-  expect(track).toHaveBeenCalledExactlyOnceWith('document-created');
+  expect(track).toHaveBeenCalledExactlyOnceWith('document-edited');
 });
 
 it('does nothing while the tracker is unavailable', () => {

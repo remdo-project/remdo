@@ -1,5 +1,5 @@
 import type { Page } from '#editor/fixtures';
-import { createUserDocument } from '../_support/documents';
+import { createUserWorkspace } from '../_support/documents';
 import { expect, test } from '#editor/fixtures';
 import { editorLocator, homeSearch, homeView, zoomBreadcrumbs } from '#editor/locators';
 import { load, waitForSynced } from './_support/bridge';
@@ -19,8 +19,8 @@ async function expectCaretAtStart(page: Page, text: string) {
 }
 
 test('Zoom out passes through a document root before Home', async ({ page }) => {
-  const document = await createUserDocument(page, 'Zoom document');
-  const documentPath = createEditorDocumentPath(document.id);
+  const workspace = await createUserWorkspace(page, 'Zoom document');
+  const documentPath = createEditorDocumentPath(workspace);
   await page.goto(documentPath);
   await load(page, 'tree-complex');
   const search = page.getByRole('combobox', { name: 'Search document' });

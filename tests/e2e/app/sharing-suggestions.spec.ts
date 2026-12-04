@@ -25,7 +25,7 @@ test('suggests workspace sharing contacts in both directions without adding a me
       await shareUserWorkspace(incomingPage, await createUserWorkspace(incomingPage, 'Incoming connection'), owner.email);
 
       await page.goto('/');
-      await page.getByRole('group', { name: 'Current Server', exact: true }).getByRole('button', { name: target.title, exact: true }).click();
+      await page.getByRole('list', { name: 'Workspaces', exact: true }).getByRole('button', { name: target.title, exact: true }).click();
       await ensureReady(page);
       await page.getByRole('button', { name: /^Share workspace —/u }).click();
       const dialog = page.getByRole('dialog', { name: `Share “${target.title}”`, exact: true });

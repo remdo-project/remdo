@@ -8,7 +8,7 @@ import {
   unauthenticatedTest,
 } from '#e2e/fixtures';
 import type { Page } from '#e2e/fixtures';
-import { createUserDocument } from '../_support/documents';
+import { createUserWorkspace } from '../_support/documents';
 
 const homeSearch = (page: Page) => page.getByRole('combobox', { name: 'Search documents' });
 
@@ -67,8 +67,7 @@ test.describe('Routing', () => {
   });
 
   test('keeps Home and a document at distinct reloadable URLs', async ({ page }) => {
-    const document = await createUserDocument(page, 'Routing document');
-    const documentPath = `/n/${document.id}`;
+    const documentPath = `/n/${await createUserWorkspace(page, 'Routing document')}`;
 
     await page.goto('/');
     await expectPath(page, '/');
@@ -87,9 +86,9 @@ test.describe('Routing', () => {
   });
 
   test('opens server-rendered About from Home and document navigation', async ({ page }) => {
-    const document = await createUserDocument(page, 'About navigation');
+    const workspace = await createUserWorkspace(page, 'About navigation');
 
-    for (const path of ['/', `/n/${document.id}`]) {
+    for (const path of ['/', `/n/${workspace}`]) {
       await page.goto(path);
       await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'About', exact: true }).click();
       await expectPath(page, '/about/');
@@ -98,16 +97,17 @@ test.describe('Routing', () => {
     }
   });
 
-  test('reloads Home while its document listing is pending', async ({ page }) => {
-    await page.route('**/api/documents', () => {});
-    const documentsRequested = page.waitForRequest('**/api/documents');
+  test('reloads Home while its workspace listing is pending', async ({ page }) => {
+    const accountList = /\/api\/notes\/me(?:\?|$)/u;
+    await page.route(accountList, () => {});
+    const listRequested = page.waitForRequest(accountList);
     await page.goto('/');
-    await documentsRequested;
+    await listRequested;
     await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeFocused();
-    await page.unroute('**/api/documents');
+    await page.unroute(accountList);
     await page.reload();
     await expect(homeSearch(page)).toBeFocused();
-    await expect(page.getByRole('group', { name: 'Current Server', exact: true })
+    await expect(page.getByRole('list', { name: 'Workspaces', exact: true })
       .getByRole('button', { name: 'New Document', exact: true })).toBeVisible();
   });
 

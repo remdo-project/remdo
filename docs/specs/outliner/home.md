@@ -54,14 +54,13 @@ blur halo around the button.
 
 1. Home shows document navigation and actions, without a document editor or its
    toolbar. Its heading follows [Location header](./location-header.md).
-2. Home lists the user's [accessible documents](../access/access-control.md#sources)
-   and [workspaces](./note-model.md#note-kinds) in one list under Current
-   Server, omitted when the user has none.
-3. Each listed document shows its display name and opens that document when
-   activated, landing on its [document-root view](./zoom.md#visibility-and-editing-boundary).
-   A listed workspace shows its name and opens its document. Listed workspaces
-   stay current as the [document list](./user-data.md#state-and-observation)
-   does. A workspace owned by another user, or owned by the user with at least
+2. Home lists the user's [workspaces](./note-model.md#note-kinds) in one
+   list, omitted when the user has none.
+3. Each listed workspace shows its name and opens its document when activated,
+   landing on its [document-root view](./zoom.md#visibility-and-editing-boundary).
+   Listed workspaces stay current as the
+   [document list](./user-data.md#state-and-observation) does. A workspace
+   owned by another user, or owned by the user with at least
    one [member](../access/access-control.md#sources), also shows a **Shared** marker beside its
    name. The marker adds **Shared with you** or **Shared by you** to the row's
    description, respectively, and shows the same text on hover, without changing
@@ -101,41 +100,32 @@ entries usable. It has no unread state or notification history.
 
 ## Document actions
 
-1. **New document** opens a naming dialog before creating a document on the
-   current server and opening it.
-2. **Upload document** imports a document from a backup file.
-3. **New workspace** opens a naming dialog before
+1. **New workspace** opens a naming dialog before
    [inserting](./note-operations.md#operations) a workspace and opening its
    document.
-4. Each row with actions has a separate [quick action menu](./menu.md) button.
-   Opening it targets that row without opening it. A document row's document
-   actions match those on the document-root header;
-   actions requiring an open outline are absent.
+2. Each row with actions has a separate [quick action menu](./menu.md) button.
+   Opening it targets that row without opening it. A row's actions match those
+   on the document-root header; actions requiring an open outline are absent.
 
-New document, Upload document and New workspace remain directly visible on
-Home. The Home heading is not a document-action target.
-
-### New document
-
-The dialog selects **New Document**, adding the first unused numeric suffix
-starting at **1** when taken. Suggestions compare Current Server names, including
-shared documents, ignoring case and outer whitespace. Listing updates leave the
-draft intact.
-
-**Create document** or `Enter` submits through
-[user data operations](./user-data.md#operations), trimming outer whitespace and preserving
-interior spaces. Blank names receive an inline error; custom names may repeat
-existing names. `Enter` during input-method composition does not submit.
-
-**Cancel**, `Escape`, or dismissal discards the draft and restores focus to
-**New document**. Pending creation blocks editing, dismissal, and resubmission.
-Failure retains the draft and input focus with an inline error for retry;
-success focuses the first editor note.
+New workspace remains directly visible on Home. The Home heading is not an
+action target.
 
 ### New workspace
 
-The dialog follows New document, suggesting **New Workspace** against the
-listed names; success opens the new workspace's empty document.
+The dialog selects **New Workspace**, adding the first unused numeric suffix
+starting at **1** when taken. Suggestions compare listed workspace names,
+including shared workspaces, ignoring case and outer whitespace. Listing updates
+leave the draft intact.
+
+**Create workspace** or `Enter` submits, trimming outer whitespace and
+preserving interior spaces. Blank names receive an inline error; custom names
+may repeat existing names. `Enter` during input-method composition does not
+submit.
+
+**Cancel**, `Escape`, or dismissal discards the draft and restores focus to
+**New workspace**. Pending creation blocks editing, dismissal, and resubmission.
+Failure retains the draft and input focus with an inline error for retry;
+success opens the new workspace's empty document and focuses its first note.
 
 ### Workspace actions
 

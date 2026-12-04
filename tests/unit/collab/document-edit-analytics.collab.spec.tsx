@@ -1,14 +1,9 @@
-import { render, waitFor } from '@testing-library/react';
+import { waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { registerPendingDocumentImport } from '#client/editor/view/workspace';
-import Editor from '#client/editor/shell/Editor';
-import { EditorViewProvider } from '#client/editor/view/EditorViewProvider';
-import { meta, readOutline, TestMantineProvider } from '#tests';
-import { createCollabTestDocument } from './_support/documents';
+import { meta, readOutline } from '#tests';
 import { renderRemdoEditor } from './_support/render-editor';
 import { createCollabPeer } from './_support/remdo-peers';
 import { createTestWorkspace } from './_support/workspaces';
-import { editorState, note, text } from '#tests-common/editor-states';
 import { COLLAB_LONG_TIMEOUT_MS } from './_support/timeouts';
 
 function installAnalytics() {
@@ -20,18 +15,6 @@ function installAnalytics() {
 afterEach(() => {
   delete window.umami;
 });
-
-async function renderUpload(contents: string, onError: (error: Error) => void) {
-  const docId = await createCollabTestDocument();
-  registerPendingDocumentImport(docId, new File([contents], 'upload.json'));
-  return render(
-    <TestMantineProvider>
-      <EditorViewProvider docId={docId} onZoomNoteIdChange={() => {}}>
-        <Editor docId={docId} accountId={undefined} onSelectHome={() => {}} statusPortalRoot={null} onPendingDocumentImportError={onError} />
-      </EditorViewProvider>
-    </TestMantineProvider>,
-  );
-}
 
 describe('document edit analytics', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
   it('reports one edit per document opening', meta({ fixture: 'basic' }), async ({ remdo }) => {
@@ -72,27 +55,4 @@ describe('document edit analytics', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
     }
   });
 
-  it('reports a successful upload as imported and, being a local change, edited', async () => {
-    const track = installAnalytics();
-
-    const { unmount } = await renderUpload(JSON.stringify(editorState(note('note1', 1, [text('note1')]))), (error) => { throw error; });
-    try {
-      await waitFor(() => expect(track.mock.calls.map(([event]) => event).sort()).toEqual(['document-edited', 'document-imported']));
-    } finally {
-      unmount();
-    }
-  });
-
-  it('does not report an upload that cannot be imported', async () => {
-    const track = installAnalytics();
-    const onError = vi.fn();
-
-    const { unmount } = await renderUpload('not a document', onError);
-    try {
-      await waitFor(() => expect(onError).toHaveBeenCalledOnce());
-      expect(track).not.toHaveBeenCalledWith('document-imported');
-    } finally {
-      unmount();
-    }
-  });
 });

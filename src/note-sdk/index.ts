@@ -13,7 +13,6 @@ export type {
 } from './open-document';
 export type {
   DocumentNote,
-  DocumentSourceNote,
   UserDataNote,
 } from './documents';
 export type { UserDocument } from '#domain/documents/user-data';

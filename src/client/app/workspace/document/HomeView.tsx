@@ -2,7 +2,6 @@ import { TextInput, VisuallyHidden } from '@mantine/core';
 import { IconSearch } from '@tabler/icons-react';
 import type { ChangeEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import type { DocumentNote, DocumentSourceNote } from '#note-sdk';
 import { useCoarsePointer } from '#client/browser/useCoarsePointer';
 import { rankNameMatches } from '#client/search/name-rank';
 import { tokenizeQuery } from '#client/search/query-match';
@@ -13,24 +12,17 @@ import { formatNavigationLabel } from '#client/ui/navigation-label';
 import { SearchResultContext, SearchResultLabel } from '../SearchResultRow';
 import { searchResultAccessibleName } from '../search-result-name';
 import { useDocumentSearchShortcut } from '../useDocumentSearchShortcut';
-import { isWorkspaceEntry } from '../workspaces/use-workspaces';
 import type { WorkspaceEntry } from '../workspaces/use-workspaces';
 import { hasDocumentActions } from './document-actions';
 import { DocumentMenu } from './DocumentMenu';
 import { useDocumentDialogs } from './useDocumentDialogs';
 
-type HomeEntry = DocumentNote | WorkspaceEntry;
-
 export interface HomeViewProps {
   focusSearchRequested?: boolean;
-  sources: readonly DocumentSourceNote[];
-  workspaces?: readonly WorkspaceEntry[];
-  onSelectDocument: (docId: string) => void;
-  onSelectWorkspace?: (workspace: WorkspaceEntry) => void;
+  workspaces: readonly WorkspaceEntry[];
+  onSelectWorkspace: (workspace: WorkspaceEntry) => void;
   onOpenNoteRef: (ref: string) => void;
-  onCreateDocument: () => void;
   onCreateWorkspace: () => void;
-  onUploadDocument: (file: File) => void;
 }
 
 type ActiveInput = 'pointer' | 'keyboard';
@@ -51,7 +43,7 @@ function matchCount(documents: number, notes: number): string {
   return notes > 0 ? `${counted}, ${notes} ${notes === 1 ? 'note' : 'notes'}` : counted;
 }
 
-function filterHomeDocuments(documents: readonly HomeEntry[], query: string): HomeEntry[] {
+function filterHomeDocuments(documents: readonly WorkspaceEntry[], query: string): WorkspaceEntry[] {
   return rankNameMatches(documents, query, (document) => formatNavigationLabel(document.getText(), Number.POSITIVE_INFINITY));
 }
 
@@ -143,8 +135,7 @@ function NoteGroup({
   );
 }
 
-function DocumentGroup({
-  label,
+function WorkspaceList({
   documents,
   highlightId,
   highlightInput,
@@ -155,25 +146,22 @@ function DocumentGroup({
   menuTargetId,
   onActivate,
 }: {
-  label: string;
-  documents: readonly HomeEntry[];
+  documents: readonly WorkspaceEntry[];
   highlightId: string | null;
   highlightInput: ActiveInput;
-  onSelect: (entry: HomeEntry) => void;
-  onDelete: (note: HomeEntry, trigger: HTMLButtonElement | null) => void;
-  onRename: (note: HomeEntry, trigger: HTMLButtonElement | null) => void;
-  onShare: (note: HomeEntry, trigger: HTMLButtonElement | null) => void;
+  onSelect: (entry: WorkspaceEntry) => void;
+  onDelete: (note: WorkspaceEntry, trigger: HTMLButtonElement | null) => void;
+  onRename: (note: WorkspaceEntry, trigger: HTMLButtonElement | null) => void;
+  onShare: (note: WorkspaceEntry, trigger: HTMLButtonElement | null) => void;
   menuTargetId: string | null;
   onActivate: (docId: string, source: ActivationSource) => void;
 }) {
   return (
-    <section aria-label={label} className="home-group" role="group">
-      <h2 className="home-group-label">{label}</h2>
-      <ul className="home-doc-list">
+    <ul aria-label="Workspaces" className="home-doc-list">
         {documents.map((note) => {
           const id = note.getId();
           const label = formatNavigationLabel(note.getText());
-          const sharing = isWorkspaceEntry(note) ? note.getSharing() : null;
+          const sharing = note.getSharing();
           const sharedByYou = sharing === 'shared-by-you';
           const sharedNote = sharedByYou ? 'Shared by you' : sharing === 'shared-with-you' ? 'Shared with you' : null;
           const sharedId = `home-doc-shared-${id}`;
@@ -216,23 +204,17 @@ function DocumentGroup({
             </HomeRow>
           );
         })}
-      </ul>
-    </section>
+    </ul>
   );
 }
 
 export function HomeView({
   focusSearchRequested = false,
-  onCreateDocument,
   onCreateWorkspace,
-  onSelectDocument,
   onSelectWorkspace,
   onOpenNoteRef,
-  onUploadDocument,
-  sources,
   workspaces,
 }: HomeViewProps) {
-  const uploadInputRef = useRef<HTMLInputElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const homeRef = useRef<HTMLElement | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
@@ -245,18 +227,9 @@ export function HomeView({
   const [active, setActive] = useState<{ id: string | null; input: ActiveInput | null }>({ id: null, input: null });
   const lastInputRef = useRef<LastInput>('keyboard');
   const pointerRef = useRef<{ x: number; y: number } | null>(null);
-  const groups = sources.map((source) => {
-    const documents: HomeEntry[] = [...source.documents.getChildren()];
-    if (workspaces && source.getLocal()) documents.push(...workspaces);
-    return { source, documents, visibleDocuments: filterHomeDocuments(documents, query) };
-  });
-  const select = (entry: HomeEntry) => {
-    if (isWorkspaceEntry(entry)) onSelectWorkspace?.(entry);
-    else onSelectDocument(entry.getId());
-  };
-  const hasDocuments = groups.some(({ documents }) => documents.length > 0);
-  const visibleDocuments = groups.flatMap((group) => group.visibleDocuments);
-  const noteSearch = useWorkspaceNoteSearch(query, null, (workspaces?.length ?? 0) > 0);
+  const visibleDocuments = filterHomeDocuments(workspaces, query);
+  const hasDocuments = workspaces.length > 0;
+  const noteSearch = useWorkspaceNoteSearch(query, null, hasDocuments);
   const noteMatches = noteSearch.matches;
   const notesStatus = NOTES_STATUS[noteSearch.status];
   const documentIds = visibleDocuments.map((note) => note.getId());
@@ -364,7 +337,7 @@ export function HomeView({
       event.preventDefault();
       const highlighted = visibleDocuments.find((note) => note.getId() === highlightId);
       const highlightedNote = noteMatches.find((match) => noteRowId(match) === highlightId);
-      if (highlighted) select(highlighted);
+      if (highlighted) onSelectWorkspace(highlighted);
       else if (highlightedNote) onOpenNoteRef(highlightedNote.ref);
     } else if (event.key === 'Escape' && query !== '') {
       event.preventDefault();
@@ -437,44 +410,14 @@ export function HomeView({
     };
   }, [dialogOpen]);
 
-  const handleUploadInputChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.currentTarget.files?.[0] ?? null;
-    event.currentTarget.value = '';
-    if (file) {
-      onUploadDocument(file);
-    }
-  };
-
   return (
     <section aria-label="Home" className="document-home" data-testid="document-home" ref={homeRef}>
       <div className="home-header">
         <h1 className="document-home-title" ref={headingRef} tabIndex={-1}>Home</h1>
         <div className="home-actions">
-          <button
-            className="remdo-account-button"
-            onClick={() => uploadInputRef.current?.click()}
-            type="button"
-          >
-            Upload document
-          </button>
-          <button className="remdo-account-button" onClick={onCreateWorkspace} type="button">
+          <button className="remdo-account-button remdo-account-button-primary" onClick={onCreateWorkspace} type="button">
             New workspace
           </button>
-          <button
-            className="remdo-account-button remdo-account-button-primary"
-            onClick={onCreateDocument}
-            type="button"
-          >
-            New document
-          </button>
-          <input
-            accept="application/json,.json"
-            aria-label="Upload document"
-            className="home-upload-input"
-            onChange={handleUploadInputChange}
-            ref={uploadInputRef}
-            type="file"
-          />
         </div>
       </div>
 
@@ -512,21 +455,19 @@ export function HomeView({
         {hasQuery && hasDocuments && matchIds.length === 0 && !notesStatus && (
           <p className="home-search-empty">No documents match</p>
         )}
-        {groups.filter((group) => group.visibleDocuments.length > 0).map(({ source, visibleDocuments: documents }) => (
-          <DocumentGroup
+        {visibleDocuments.length > 0 && (
+          <WorkspaceList
             highlightId={highlightId}
             highlightInput={highlightInput}
-            key={source.getId()}
-            label={source.getText()}
-            documents={documents}
+            documents={visibleDocuments}
             onDelete={openDelete}
             onRename={openRename}
-            onSelect={select}
+            onSelect={onSelectWorkspace}
             onShare={openShare}
             menuTargetId={menuTargetId}
             onActivate={activate}
           />
-        ))}
+        )}
         {(noteMatches.length > 0 || notesStatus) && (
           <NoteGroup
             hasMore={noteSearch.hasMore}
