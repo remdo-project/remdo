@@ -2,7 +2,8 @@ import type * as Y from 'yjs';
 import type { CollaborationProviderEventsView } from '#collaboration/runtime';
 import { expect, test } from '#e2e/fixtures';
 import type { Page } from '#e2e/fixtures';
-import { createUserDocument } from '../_support/documents';
+import { workspaceRoom } from '#platform/net/workspace-room';
+import { createUserWorkspace } from '../_support/documents';
 
 declare global {
   interface Window {
@@ -34,7 +35,7 @@ async function openLifecycleFixture(page: Page) {
 }
 
 test('restores collaboration connections from the browser back-forward cache', async ({ page }) => {
-    const { id } = await createUserDocument(page, 'Cache restoration');
+    const id = workspaceRoom(await createUserWorkspace(page, 'Cache restoration'));
     await openLifecycleFixture(page);
     await page.evaluate(async (docId) => {
       const runtimePath = '/src/collaboration/runtime.ts';
@@ -77,7 +78,7 @@ test('restores collaboration connections from the browser back-forward cache', a
 });
 
 test('cancels a native socket handshake and restores without a browser warning', async ({ page }) => {
-  const { id } = await createUserDocument(page, 'Handshake departure');
+  const id = workspaceRoom(await createUserWorkspace(page, 'Handshake departure'));
   await openLifecycleFixture(page);
   const result = await page.evaluate(async (docId) => {
     const NativeWebSocket = window.WebSocket;
@@ -138,7 +139,7 @@ test('cancels a native socket handshake and restores without a browser warning',
 });
 
 test('reconnects a native browser socket after a temporary authorization outage', async ({ page }) => {
-  const { id } = await createUserDocument(page, 'Authorization recovery');
+  const id = workspaceRoom(await createUserWorkspace(page, 'Authorization recovery'));
   await openLifecycleFixture(page);
   const result = await page.evaluate(async (docId) => {
     const runtimePath = '/src/collaboration/runtime.ts';
@@ -174,7 +175,7 @@ test('reconnects a native browser socket after a temporary authorization outage'
 });
 
 test('keeps offline edits unsaved until reconnect acknowledges the complete document', async ({ page }) => {
-  const { id } = await createUserDocument(page, 'Reconnect acknowledgement');
+  const id = workspaceRoom(await createUserWorkspace(page, 'Reconnect acknowledgement'));
   await openLifecycleFixture(page);
   const result = await page.evaluate(async (docId) => {
     const runtimePath = '/src/collaboration/runtime.ts';

@@ -1,6 +1,6 @@
 import { Buffer } from 'node:buffer';
 import { expect, isolatedTest as test } from '#editor/fixtures';
-import { readFixture } from '#tools/fixtures';
+import { editorState, note, text } from '#tests-common/editor-states';
 import { createUserDocument } from '../_support/documents';
 import { ensureReady, waitForSynced } from './_support/bridge';
 import { editorLocator, homeView, homeZoomBreadcrumb, openDocumentFromHome } from '#editor/locators';
@@ -19,9 +19,9 @@ test.describe('Document upload', () => {
       await homeView(page).getByRole('button', { name: 'Upload document' }).click();
       const fileChooser = await fileChooserPromise;
       await fileChooser.setFiles({
-        buffer: Buffer.from(await readFixture('tree-complex')),
+        buffer: Buffer.from(JSON.stringify(editorState(note('note1', 1, [text('uploaded note')])))),
         mimeType: 'application/json',
-        name: 'tree-complex.json',
+        name: 'backup.json',
       });
     });
 
@@ -29,10 +29,10 @@ test.describe('Document upload', () => {
     await editorLocator(page).locator('.editor-input').first().waitFor();
     await ensureReady(page);
     await waitForSynced(page);
-    await expect(editorLocator(page).locator('li.list-item', { hasText: 'note7' }).first()).toBeVisible();
+    await expect(editorLocator(page).locator('li.list-item', { hasText: 'uploaded note' }).first()).toBeVisible();
 
     await homeZoomBreadcrumb(page).click();
-    await expect(homeView(page).getByRole('button', { name: 'tree-complex', exact: true })).toBeVisible();
+    await expect(homeView(page).getByRole('button', { name: 'backup', exact: true })).toBeVisible();
   });
 
   test('keeps the created document and reports invalid uploaded JSON', async ({ page, captureCreatedDoc }) => {

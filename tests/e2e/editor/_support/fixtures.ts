@@ -3,7 +3,7 @@ import type { Locator, Page } from '#e2e/fixtures';
 import type { BrowserContext } from '@playwright/test';
 import { createAuthenticatedContext } from '../../_support/auth-context';
 import { createUniqueNoteId } from '#domain/notes/ids';
-import { createUserDocument } from '../../_support/documents';
+import { createUserWorkspace } from '../../_support/documents';
 import {
   captureCreatedEditorDoc,
   createEditorHarness,
@@ -34,8 +34,7 @@ export const isolatedTest = base.extend<
     }));
   },
   editor: async ({ page }, applyFixture) => {
-    const document = await createUserDocument(page, `Editor ${Date.now()}`);
-    const editor = await createEditorHarness(page, document.id);
+    const editor = await createEditorHarness(page, await createUserWorkspace(page, `Editor ${Date.now()}`));
     await applyFixture(editor);
   },
 });

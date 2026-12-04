@@ -1,5 +1,5 @@
 import type { ListItemNode, ListNode } from '@lexical/list';
-import { $isTextNode, $setState } from 'lexical';
+import { $getRoot, $isTextNode, $setState } from 'lexical';
 import type { Token } from 'markdown-it';
 import { formatDateNodeLabel } from '#client/editor/features/date/date-label';
 import { isValidIsoDate } from '#client/editor/features/date/date-node';
@@ -249,6 +249,19 @@ export function $applyTestDocument({ document, folded }: Pick<TestDocument, 'doc
   }
   const items = new Map(outlined.map(({ path, item }) => [path.join('.'), item]));
   for (const path of folded) $setNoteFolded(items.get(path.join('.'))!, true);
+}
+
+/**
+ * Makes the editor hold a test document a test starts from, with the caret at its start. Call inside an
+ * editor update. A start is a new document, so nothing of the editor's empty one, such as its
+ * placeholder note, carries over.
+ */
+export function $startTestDocument(source: string): void {
+  const read = readTestDocument(source, { startIds: true });
+  if (read.selection) throw new Error('A starting document holds no selection.');
+  $getRoot().clear();
+  $applyTestDocument(read);
+  $getRoot().selectStart();
 }
 
 /**

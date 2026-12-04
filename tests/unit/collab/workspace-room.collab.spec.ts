@@ -83,6 +83,20 @@ describe('workspace rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
     }
   });
 
+  it('save a deletion-only edit before the persistence barrier resolves', async () => {
+    const workspace = await createWorkspace('- a\n- b\n');
+    const room = await open(workspace);
+    try {
+      const tree = readTree(room.doc);
+      applyTree(room.doc, { ...tree, children: tree.children.filter((note) => textOf(note) !== 'b') });
+      await room.persisted();
+
+      expect((await readme(workspace)).content).toBe('- a\n');
+    } finally {
+      room.close();
+    }
+  });
+
   it('keep the lines of notes a save leaves alone', async () => {
     const file = [
       '* plain',

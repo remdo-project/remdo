@@ -16,6 +16,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { $isNoteLinkNode } from '#client/editor/features/links/note-link-node';
 import type { RemdoTestApi } from '#client/editor/dev';
 import { getNoteBody } from '#client/editor/outline/selection/body-region';
+import { linkedNotesState } from '#tests-common/editor-states';
 
 async function pastePlainText(remdo: RemdoTestApi, text: string) {
   const transfer = createDataTransfer();
@@ -546,7 +547,7 @@ describe('note links (docs/specs/outliner/links.md)', () => {
     });
   });
 
-  it('rehydrates same-document fixture links with current docId in runtime state', meta({ legacyFixture: 'links' }), async ({ remdo }) => {
+  it('rehydrates same-document fixture links with current docId in runtime state', meta({ editorState: linkedNotesState }), async ({ remdo }) => {
     remdo.validate(() => {
       const note = $getNoteById('note1');
       const links = note.getChildren().filter($isNoteLinkNode);

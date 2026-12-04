@@ -4,6 +4,8 @@ import { getTestBridgeRegistry } from '#client/editor/dev/testBridgeRegistry';
 import type { EditorViewBindings } from '#client/editor/view/EditorViewProvider';
 import { TestEditorView } from './test-editor-view';
 import { TestMantineProvider } from '#tests';
+import { config } from '#config';
+import { workspaceRoom } from '#platform/net/workspace-room';
 
 /**
  * Renders the RemDo editor for tests and resolves its remdoTest bridge.
@@ -12,7 +14,7 @@ import { TestMantineProvider } from '#tests';
  */
 export async function renderRemdoEditor(
   docId: string,
-  { viewProps = {}, room }: { viewProps?: EditorViewBindings; room?: string } = {},
+  { viewProps = {}, room = config.env.COLLAB_ENABLED ? workspaceRoom(docId) : undefined }: { viewProps?: EditorViewBindings; room?: string } = {},
 ): Promise<{
   api: RemdoTestApi;
   unmount: () => void;

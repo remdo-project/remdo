@@ -2,6 +2,7 @@ import { expect, isolatedTest as test } from '#editor/fixtures';
 import { editorLocator, homeSearch, homeView, homeZoomBreadcrumb, openDocumentFromHome } from '#editor/locators';
 import { ensureReady, load, waitForSynced } from './_support/bridge';
 import { createEditorDocumentPath } from './_support/routes';
+import { createEditorHarness } from './_support/runtime';
 import { createUserDocument } from '../_support/documents';
 
 const tintedRowCount = (rows: ReturnType<typeof homeView>) => rows.evaluateAll(
@@ -222,10 +223,10 @@ test.describe('Home', () => {
     await expect(page).toHaveTitle('Home · RemDo');
   });
 
-  test('switches documents from the editor with Cmd/Ctrl+K and returns with Back', async ({ page, editor }) => {
-    await editor.load('basic');
+  test('switches documents from an editor document with Cmd/Ctrl+K and returns with Back', async ({ page }) => {
+    const source = await createEditorHarness(page, (await createUserDocument(page, 'Source document')).id);
     const other = await createUserDocument(page, 'Another document');
-    const sourcePath = createEditorDocumentPath(editor.docId);
+    const sourcePath = createEditorDocumentPath(source.docId);
     await editorLocator(page).locator('.editor-input').focus();
 
     await page.keyboard.press('ControlOrMeta+K');

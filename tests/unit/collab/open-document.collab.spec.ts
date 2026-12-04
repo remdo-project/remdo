@@ -6,7 +6,6 @@ import { createCollabPeer } from './_support/remdo-peers';
 
 describe('open document collaboration', () => {
   it('observes a remote parent change without retargeting a retained parent reference', meta({
-    collabDocId: 'sdkRemoteParent',
     fixture: 'tree-list-types',
   }), async ({ remdo }) => {
     await remdo.waitForSynced();
@@ -29,7 +28,6 @@ describe('open document collaboration', () => {
   });
 
   it('observes a remote note edit and includes it in the next search', meta({
-    collabDocId: 'sdkRemoteEdit',
     fixture: 'tree',
   }), async ({ remdo }) => {
     await remdo.updateNoteText('note2', 'edited before join');
@@ -64,7 +62,6 @@ describe('open document collaboration', () => {
   });
 
   it('observes addressed state changed through a peer session', meta({
-    collabDocId: 'sdkRemoteActions',
     fixture: 'tree',
   }), async ({ remdo }) => {
     await remdo.waitForSynced();

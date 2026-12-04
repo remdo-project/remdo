@@ -1,4 +1,5 @@
 import { expect } from 'vitest';
+import { config } from '#config';
 import type { components } from '#platform/http/api-schema';
 import { resolveApiServerOrigin } from '#platform/net/origins';
 
@@ -24,4 +25,9 @@ export async function readme(workspace: string, query = 'content=true') {
 export async function createWorkspace(content: string, text = 'Test workspace') {
   const created = await call([{ op: 'insert', parent: 'me', kind: 'workspace', text, content }]);
   return String(created.results[0]!.ref);
+}
+
+/** A new workspace for a test's editors; without collaboration, the local document they share. */
+export async function createTestWorkspace() {
+  return config.env.COLLAB_ENABLED ? await createWorkspace('') : config.env.DEV_DOCUMENT_ID;
 }
