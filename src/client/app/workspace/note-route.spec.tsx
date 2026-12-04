@@ -6,6 +6,7 @@ import { NOTES_QUERY_KEY } from '#client/app/user-data/stored-user-data';
 import { parseDocumentRef } from '#document-routes';
 import { serveWorkspaces, TestAccountProvider, TestMantineProvider } from '#tests';
 import NoteRoute from './NoteRoute';
+import { FOCUS_DOCUMENT_SEARCH_STATE } from './useDocumentSearchShortcut';
 
 // The views behind the route join live rooms, which this test of the choice between them doesn't run.
 vi.mock('./workspaces/WorkspaceDocumentView', () => ({
@@ -74,6 +75,17 @@ it('opens a listed workspace, zoomed to the note its URL names, over an editor d
   expect(await screen.findByText('workspace trip zoomed to note1')).toBeInTheDocument();
   expect(router.state.location.pathname).toBe('/n/trip_note1');
   expect(router.state.historyAction).toBe('REPLACE');
+});
+
+it('goes to Home search on Cmd/Ctrl+K before the workspace list loads', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => await new Promise<Response>(() => {})));
+  const router = renderRoute('/n/trip');
+  await waitFor(() => expect(router.state.initialized).toBe(true));
+  await act(() => new Promise((resolve) => { setTimeout(resolve, 0); }));
+
+  fireEvent.keyDown(document.body, { key: 'k', metaKey: true });
+
+  await waitFor(() => expect(router.state.location.state).toEqual(FOCUS_DOCUMENT_SEARCH_STATE));
 });
 
 it('opens an ID the account lists no workspace for as an editor document', async () => {

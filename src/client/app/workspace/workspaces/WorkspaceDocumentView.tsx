@@ -4,14 +4,18 @@ import { IconMarkdown, IconShare } from '@tabler/icons-react';
 import { Button, ToggleButton, Tooltip, TooltipTrigger } from 'react-aria-components';
 import { ActionTooltip } from '#client/ui/ActionTooltip';
 import { Icon } from '#client/ui/Icon';
+import { useDocumentSearchModel } from '#client/app/workspace/useDocumentSearchModel';
 import Editor from '#client/editor/shell/Editor';
+import { KeyboardReference } from '#client/editor/shell/KeyboardReference';
 import { EditorViewProvider, useEditorViewActions, useOpenDocument, useZoomPath } from '#client/editor/view/EditorViewProvider';
 import { APP_TITLE, formatNavigationLabel } from '#client/ui/navigation-label';
 import { workspaceRoom } from '#platform/net/workspace-room';
 import { DocumentMenu } from '../document/DocumentMenu';
+import { DocumentSearchInput, DocumentSearchResults } from '../document/DocumentSearch';
 import DocumentToolbar from '../document/DocumentToolbar';
 import { useDocumentDialogs } from '../document/useDocumentDialogs';
 import { noteMenuTargetHandlers } from '../document/note-menu-target';
+import { useFocusEditorInput } from '../document/useFocusEditorInput';
 import { readNote } from './notes-api';
 import type { WorkspaceEntry } from './use-workspaces';
 
@@ -77,6 +81,15 @@ function WorkspaceDocument({ workspace, zoomed, onClose, onDeleted }: {
     ? `${formatNavigationLabel(titleItem.label)} · ${label} · ${APP_TITLE}`
     : `${label} · ${APP_TITLE}`;
 
+  const focusEditorInput = useFocusEditorInput(shellRef);
+  const search = useDocumentSearchModel({ focusEditorInput, setZoomNoteId: requestZoomNoteId });
+  let activeMenuTarget = menuTarget;
+  if (zoomed) activeMenuTarget = 'note';
+  else if (search.searchModeActive) activeMenuTarget = 'header';
+  let paneLayout: string | undefined;
+  if (search.searchModeActive) paneLayout = 'document-editor-pane--hidden';
+  else if (sourceShown) paneLayout = 'workspace-document-split';
+
   const targetHeader = () => {
     if (!shellRef.current?.querySelector('[data-note-menu]')) setMenuTarget('header');
   };
@@ -87,14 +100,15 @@ function WorkspaceDocument({ workspace, zoomed, onClose, onDeleted }: {
   }, [pageTitle]);
 
   return (
-    <div className="document-editor-shell" data-menu-target={zoomed ? 'note' : menuTarget} ref={shellRef}>
+    <div className="document-editor-shell" data-menu-target={activeMenuTarget} ref={shellRef}>
       <DocumentToolbar
         documentLabel={label}
+        keyboardReference={<KeyboardReference onClose={focusEditorInput} />}
         onSelectHome={onClose}
         onSelectNoteId={requestZoomNoteId}
         onStatusHostChange={setStatusHost}
         path={zoomPath}
-        searchControl={null}
+        searchControl={<DocumentSearchInput model={search} />}
         shareControl={sharing && (
           <TooltipTrigger>
             <Button
@@ -127,15 +141,26 @@ function WorkspaceDocument({ workspace, zoomed, onClose, onDeleted }: {
               {formatNavigationLabel(name, Number.POSITIVE_INFINITY)}
             </h1>
           </div>
-          <div className="location-header-toolbar" ref={setEditingToolbarHost} />
+          <div
+            className="location-header-toolbar"
+            ref={setEditingToolbarHost}
+            style={{ visibility: search.searchModeActive ? 'hidden' : undefined }}
+          />
           <ActionTooltip label="Markdown source">
-            <ToggleButton aria-label="Markdown source" className="workspace-source-toggle" isSelected={sourceOpen} onChange={setSourceOpen}>
+            <ToggleButton
+              aria-label="Markdown source"
+              className="workspace-source-toggle"
+              isSelected={sourceOpen}
+              onChange={setSourceOpen}
+              style={{ visibility: search.searchModeActive ? 'hidden' : undefined }}
+            >
               <IconMarkdown aria-hidden="true" size={18} />
             </ToggleButton>
           </ActionTooltip>
         </div>
       )}
-      <div className={sourceShown ? 'workspace-document-split' : undefined}>
+      <DocumentSearchResults model={search} />
+      <div className={paneLayout}>
         <div
           className="document-editor-pane"
           {...noteMenuTargetHandlers(() => { setMenuTarget('note'); })}
