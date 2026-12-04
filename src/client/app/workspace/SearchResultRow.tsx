@@ -159,12 +159,17 @@ function ResultBreadcrumb({
 // primary label, the ancestor path as a dim subline beneath it, then the child
 // preview — so moving the highlight only restyles the selected row and never
 // re-lays-out the list.
-export function SearchResultRow({
-  result,
-  onSelectAncestor,
-  query,
-}: SearchResultRowProps) {
-  const { note, path, childPreview } = result;
+export function SearchResultRow(props: SearchResultRowProps) {
+  return (
+    <>
+      <SearchResultLabel note={props.result.note} query={props.query} />
+      <SearchResultContext {...props} />
+    </>
+  );
+}
+
+/** The matched note's text and body preview: the part of a row that names the match. */
+export function SearchResultLabel({ note, query }: { note: EditorNoteSnapshot; query: string }) {
   const matchText = note.text.length > 0 ? note.text : '(empty note)';
   return (
     <>
@@ -179,13 +184,21 @@ export function SearchResultRow({
         <HighlightedText query={query} text={matchText} />
       </div>
       <BodySnippet body={note.body} query={query} />
+    </>
+  );
+}
+
+/** Where the match lives and what it holds: its ancestor crumbs and child preview. */
+export function SearchResultContext({ result, onSelectAncestor, query }: SearchResultRowProps) {
+  return (
+    <>
       <ResultBreadcrumb
-        ancestorPath={path}
+        ancestorPath={result.path}
         onSelectAncestor={onSelectAncestor}
         query={query}
       />
-      {childPreview.notes.length > 0 ? (
-        <ChildPreview preview={childPreview} />
+      {result.childPreview.notes.length > 0 ? (
+        <ChildPreview preview={result.childPreview} />
       ) : null}
     </>
   );

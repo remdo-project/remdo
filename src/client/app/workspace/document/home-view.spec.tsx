@@ -6,7 +6,7 @@ import type { DocumentNote, DocumentSourceNote } from '#note-sdk';
 import { useWorkspaces } from '../workspaces/use-workspaces';
 import { HomeView } from './HomeView';
 import type { HomeViewProps } from './HomeView';
-import { TestAccountProvider, TestMantineProvider, serveWorkspaces, setCoarsePointer } from '#tests';
+import { TestAccountProvider, TestMantineProvider, noteSearchAnswer, serveWorkspaces, setCoarsePointer } from '#tests';
 import type { TestWorkspace } from '#tests';
 
 const documentNote = (
@@ -82,17 +82,18 @@ function HomeWithWorkspaces(props: HomeViewProps) {
 }
 
 /** Home listing `workspaces` beside the base documents, as the workspaces API serves them. */
-async function renderHomeWithWorkspaces(workspaces: TestWorkspace[]) {
-  serveWorkspaces(workspaces);
+async function renderHomeWithWorkspaces(workspaces: TestWorkspace[], props: HomeViewProps = baseProps()) {
+  const served = serveWorkspaces(workspaces);
   render(
     <TestAccountProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <TestMantineProvider>
-        <HomeWithWorkspaces {...baseProps()} />
+        <HomeWithWorkspaces {...props} />
       </TestMantineProvider>
     </TestAccountProvider>,
   );
   await screen.findByRole('button', { name: workspaces.at(-1)!.text });
   await waitFor(() => expect(screen.getAllByRole('button', { name: /^Actions for/u }).length).toBeGreaterThan(0));
+  return served;
 }
 
 const OLGA = { userId: 'olga', email: 'olga@example.test', name: 'Olga' };
@@ -958,5 +959,62 @@ describe('home view', () => {
     fireEvent.change(input, { target: { files: [file] } });
 
     expect(props.onUploadDocument).toHaveBeenCalledWith(file);
+  });
+});
+
+describe('home view workspace notes', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const GARDEN_MATCH = {
+    ref: 'w2_n5',
+    text: 'Plant tomatoes',
+    workspace: { id: 'w2', text: 'Garden' },
+    ancestors: [{ ref: 'w2_n1', text: 'Spring' }],
+  };
+
+  it('lists the workspaces\' matching notes after the documents, and Enter opens the highlighted note', async () => {
+    const props = { ...baseProps(), onOpenNoteRef: vi.fn() };
+    const { server } = await renderHomeWithWorkspaces(SHARING, props);
+    server.search = (params) => noteSearchAnswer(params.get('query') === 'tomato' ? [GARDEN_MATCH] : []);
+    const search = screen.getByRole('combobox', { name: 'Search documents' });
+
+    fireEvent.change(search, { target: { value: 'tomato' } });
+
+    const notes = await screen.findByRole('group', { name: 'Notes' });
+    const row = within(notes).getByRole('button', { name: 'Plant tomatoes, in Garden / Spring' });
+    expect(screen.queryByText('No documents match')).toBeNull();
+    expect(search).toHaveAttribute('aria-activedescendant', row.id);
+    expect(screen.getByRole('status')).toHaveTextContent('0 documents, 1 note');
+    fireEvent.keyDown(search, { key: 'Enter' });
+    expect(props.onOpenNoteRef).toHaveBeenCalledWith('w2_n5');
+    fireEvent.click(within(notes).getByRole('button', { name: 'Spring' }));
+    expect(props.onOpenNoteRef).toHaveBeenLastCalledWith('w2_n1');
+  });
+
+  it('says notes are being searched instead of No documents match, then No documents match once none are found', async () => {
+    let answer!: (response: Response) => void;
+    const { server } = await renderHomeWithWorkspaces(SHARING);
+    server.search = () => new Promise((resolve) => { answer = resolve; });
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Search documents' }), { target: { value: 'zzz' } });
+
+    expect(await screen.findByText('Searching notes…')).toBeInTheDocument();
+    expect(screen.queryByText('No documents match')).toBeNull();
+    answer(noteSearchAnswer([]));
+    expect(await screen.findByText('No documents match')).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Notes' })).toBeNull();
+  });
+
+  it('says searching notes needs a connection while offline', async () => {
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    await renderHomeWithWorkspaces(SHARING);
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Search documents' }), { target: { value: 'zzz' } });
+
+    expect(await screen.findByText('Searching notes needs a connection')).toBeInTheDocument();
+    expect(screen.queryByText('No documents match')).toBeNull();
+    online.mockRestore();
   });
 });

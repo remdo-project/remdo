@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
-import { createDocumentPath } from '#document-routes';
+import { createDocumentPath, parseDocumentRef } from '#document-routes';
 import { FOCUS_DOCUMENT_SEARCH_STATE } from './useDocumentSearchShortcut';
 
 export function useNoteRouteNavigation(docId: string) {
@@ -35,4 +35,13 @@ export function useZoomRequestId(): number | undefined {
   return navigationType === 'REPLACE'
     ? (location.state as { zoomRequestId?: number } | null)?.zoomRequestId
     : undefined;
+}
+
+/** Opens a note, or a workspace, by the reference a Read returned. */
+export function useOpenNoteRef() {
+  const navigate = useNavigate();
+  return useCallback((ref: string) => {
+    const parsed = parseDocumentRef(ref);
+    if (parsed) void navigate(createDocumentPath(parsed.docId, parsed.noteId));
+  }, [navigate]);
 }

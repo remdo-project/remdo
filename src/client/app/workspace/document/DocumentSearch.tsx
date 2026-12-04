@@ -2,37 +2,10 @@ import { useId } from 'react';
 import type { ReactNode } from 'react';
 import { TextInput } from '@mantine/core';
 import { IconSearch } from '@tabler/icons-react';
-import type { EditorNoteSnapshot } from '#note-sdk';
-import {
-  UNTITLED_LABEL,
-  normalizeNavigationLabel,
-} from '#client/ui/navigation-label';
 import { HighlightedText, SearchResultRow } from '../SearchResultRow';
-import { bodySnippet } from '#client/search/body-snippet';
-import type { DocumentSearchModel, SearchResultEntry } from '../useDocumentSearchModel';
+import { searchResultAccessibleName } from '../search-result-name';
+import type { DocumentSearchModel, SearchResultEntry, WorkspaceNotesStatus } from '../useDocumentSearchModel';
 import type { WorkspaceEntry } from '../workspaces/use-workspaces';
-
-function buildSearchResultAccessibleName(
-  text: string,
-  path: readonly EditorNoteSnapshot[],
-  body: string | null,
-  query: string,
-): string {
-  const name = normalizeNavigationLabel(text) || UNTITLED_LABEL;
-  const ancestors = path.slice(0, -1);
-  // The visible body preview is inside this option, whose aria-label replaces
-  // its contents for assistive tech — so a note matched only on its body would
-  // otherwise be announced with no sign of why it matched.
-  const preview = body ? bodySnippet(body, query) : '';
-  const withBody = preview.length > 0 ? `${name}, ${preview}` : name;
-  if (ancestors.length === 0) {
-    return withBody;
-  }
-  const context = ancestors
-    .map((item) => normalizeNavigationLabel(item.text) || UNTITLED_LABEL)
-    .join(' / ');
-  return `${withBody}, in ${context}`;
-}
 
 export function DocumentSearchInput({ model }: { model: DocumentSearchModel }) {
   return (
@@ -72,6 +45,20 @@ function Truncation({ count }: { count: number }) {
       role="presentation"
     >
       {`Showing the first ${count} — refine your search`}
+    </li>
+  );
+}
+
+const WORKSPACE_NOTES_STATUS: Record<NonNullable<WorkspaceNotesStatus>, string> = {
+  pending: 'Searching other workspaces…',
+  offline: 'Other workspaces need a connection',
+  failed: 'Could not search other workspaces',
+};
+
+function StatusRow({ text }: { text: string }) {
+  return (
+    <li className="document-search-results-truncation" data-search-result-status role="presentation">
+      {text}
     </li>
   );
 }
@@ -127,6 +114,7 @@ export function DocumentSearchResults({ model }: { model: DocumentSearchModel })
   }
   const notes = model.results.filter((entry) => entry.kind === 'note');
   const workspaces = model.results.filter((entry) => entry.kind === 'workspace');
+  const workspaceNotes = model.results.filter((entry) => entry.kind === 'workspaceNote');
 
   return (
     <section
@@ -146,7 +134,7 @@ export function DocumentSearchResults({ model }: { model: DocumentSearchModel })
             const { result } = entry;
             return (
               <ResultOption
-                accessibleName={buildSearchResultAccessibleName(result.note.text, result.path, result.note.body, model.searchQuery)}
+                accessibleName={searchResultAccessibleName(result, model.searchQuery)}
                 entry={entry}
                 hasChildren={result.childPreview.totalCount > 0}
                 key={entry.key}
@@ -163,7 +151,7 @@ export function DocumentSearchResults({ model }: { model: DocumentSearchModel })
           })}
           {model.hasMoreResults ? <Truncation count={notes.length} /> : null}
         </ResultGroup>
-        {model.results.length === 0 && !model.searchResultsPending ? (
+        {model.results.length === 0 && !model.searchResultsPending && model.workspaceNotesStatus === null ? (
           <li
             aria-disabled="true"
             aria-selected="false"
@@ -187,6 +175,31 @@ export function DocumentSearchResults({ model }: { model: DocumentSearchModel })
               );
             })}
             {model.hasMoreWorkspaceResults ? <Truncation count={workspaces.length} /> : null}
+          </ResultGroup>
+        ) : null}
+        {workspaceNotes.length > 0 || model.workspaceNotesStatus ? (
+          <ResultGroup label="Other workspaces">
+            {workspaceNotes.map((entry) => {
+              const { result } = entry.match;
+              return (
+                <ResultOption
+                  accessibleName={searchResultAccessibleName(result, model.searchQuery)}
+                  entry={entry}
+                  hasChildren={result.childPreview.totalCount > 0}
+                  key={entry.key}
+                  label={result.note.text}
+                  model={model}
+                >
+                  <SearchResultRow
+                    result={result}
+                    onSelectAncestor={model.handleWorkspaceNoteAncestorClick}
+                    query={model.searchQuery}
+                  />
+                </ResultOption>
+              );
+            })}
+            {model.hasMoreWorkspaceNoteResults ? <Truncation count={workspaceNotes.length} /> : null}
+            {model.workspaceNotesStatus ? <StatusRow text={WORKSPACE_NOTES_STATUS[model.workspaceNotesStatus]} /> : null}
           </ResultGroup>
         ) : null}
       </ol>

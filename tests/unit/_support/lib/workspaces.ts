@@ -9,6 +9,46 @@ export interface TestWorkspace {
   members: WorkspaceMember[];
 }
 
+/** A note a Read with a query matches, under `ancestors` in its workspace's README. */
+export interface TestNoteMatch {
+  ref: string;
+  text: string;
+  workspace: { id: string; text: string };
+  ancestors?: { ref: string; text: string }[];
+}
+
+type NoteSearchAnswer = (params: URLSearchParams) => Response | Promise<Response>;
+
+const outlineNote = (ref: string, text: string, fields: object = {}) => ({
+  ref, kind: 'outlineNote', text: `- ${text}`, operations: ['read'], version: 'v',
+  marker: { kind: 'bullet', number: null, headingLevel: null, checkbox: false },
+  checked: false, name: null, runs: [{ kind: 'text', text, marks: [] }], ...fields,
+});
+
+/** The account root a Read with a query answers with, each match on its own branch. */
+export function noteSearchAnswer(matches: TestNoteMatch[], moreMatches = false) {
+  return Response.json({
+    ref: 'me', kind: 'account', text: 'alice@example.test', operations: ['read'], moreMatches,
+    children: matches.map(({ ref, text, workspace, ancestors = [] }) => {
+      let note: object = outlineNote(ref, text, { matched: true, outlineChildCount: 0, children: [] });
+      for (const ancestor of ancestors.toReversed()) note = outlineNote(ancestor.ref, ancestor.text, { children: [note] });
+      const readme = { ref: `${workspace.id}/README.md`, kind: 'document', text: 'README', operations: ['read'], version: 'v', children: [note] };
+      return { ref: workspace.id, kind: 'workspace', text: workspace.text, operations: ['read'], version: 'v', children: [readme] };
+    }),
+  });
+}
+
+/** Answers each Read with a query, and nothing else, with `answer`. */
+export function stubNoteSearch(answer: NoteSearchAnswer) {
+  const fetch = vi.fn(async (request: Request) => {
+    const { pathname, searchParams } = new URL(request.url);
+    if (pathname === '/api/notes/me' && searchParams.has('query')) return answer(searchParams);
+    return new Response(null, { status: 404 });
+  });
+  vi.stubGlobal('fetch', fetch);
+  return fetch;
+}
+
 /**
  * Serves `workspaces` to the signed-in user, as the notes and workspace sharing APIs
  * list them. `share` answers adding a member; an accepted member joins the workspace's list.
@@ -17,7 +57,7 @@ export function serveWorkspaces(
   workspaces: TestWorkspace[],
   share: (workspaceId: string, email: string) => Promise<Response> = async () => new Response(null, { status: 404 }),
 ) {
-  const server = { workspaces };
+  const server: { workspaces: TestWorkspace[]; search: NoteSearchAnswer } = { workspaces, search: () => noteSearchAnswer([]) };
   const added = vi.fn(async (workspaceId: string, email: string) => {
     const response = await share(workspaceId, email);
     if (response.ok) {
@@ -28,8 +68,9 @@ export function serveWorkspaces(
     return response;
   });
   vi.stubGlobal('fetch', vi.fn(async (request: Request) => {
-    const { pathname } = new URL(request.url);
+    const { pathname, searchParams } = new URL(request.url);
     if (pathname === '/api/config') return Response.json({ csrfCookieName: 'csrftoken' });
+    if (pathname === '/api/notes/me' && searchParams.has('query')) return server.search(searchParams);
     if (pathname === '/api/notes/me') {
       return Response.json({
         ref: 'me', kind: 'account', text: 'alice@example.test', operations: ['read', 'insert'],

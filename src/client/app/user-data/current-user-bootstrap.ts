@@ -1,5 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
-import { hasRememberedSession, isLikelyFetchUnavailableError } from '#client/app/session/client';
+import { hasRememberedSession } from '#client/app/session/client';
+import { isLikelyFetchUnavailableError } from '#client/browser/fetch-unavailable';
 import { api, requireData } from '#platform/http/api-client';
 import type { components } from '#platform/http/api-schema';
 import {

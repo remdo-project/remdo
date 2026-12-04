@@ -687,3 +687,17 @@
     padding-inline: var(--remdo-body-inset);
   }
 }
+
+/* A note's row stacks its label, a button, over the crumbs and children beside it. */
+.home-note-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.25rem;
+  padding-block: 0.5rem;
+}
+
+.home-note {
+  flex-direction: column;
+  align-items: stretch;
+  text-align: start;
+}
