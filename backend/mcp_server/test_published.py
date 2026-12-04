@@ -6,7 +6,7 @@ from documents.errors import OperationError
 from notes import service as notes
 from workspaces import store
 from workspaces.models import Workspace
-from workspaces.source import open_call
+from workspaces.source import CANT_HOLD, open_call
 
 from mcp_server import published
 
@@ -116,3 +116,36 @@ class PublishedToolTests(TestCase):
         with self.assertRaises(OperationError) as missing:
             self.read(document_id, "nosuchnote")
         self.assertEqual(str(missing.exception), published.note_missing("nosuchnote"))
+
+    def test_appended_notes_join_the_list_type_their_siblings_read_as(self):
+        for content, appended in [
+            ("1. [ ] a\n2. [ ] b\n", "1. [ ] a\n2. [ ] b\n3. c\n"),
+            ("- [ ] a\n- b\n", "- [ ] a\n- b\n- c\n"),
+        ]:
+            document_id = self.workspace(content)
+            [note] = published.append_children(self.user, document_id, None, [{"text": "c"}])
+            self.assertEqual(
+                self.file(document_id), appended.replace("c\n", f"c\n    - id:: {note}\n")
+            )
+
+    def test_converting_to_numbers_keeps_each_numbers_start(self):
+        document_id = self.workspace()
+        [trip] = published.append_children(self.user, document_id, None, [{"text": "Trip"}])
+        notes.call(
+            self.user,
+            [{"op": "insert", "parent": f"{document_id}_{trip}", "text": "3. [ ] a\n4. [ ] b\n"}],
+        )
+        published.set_child_list_type(self.user, document_id, trip, "number")
+        self.assertEqual(self.file(document_id), f"- Trip\n    - id:: {trip}\n    3. a\n    4. b\n")
+
+    def test_refuses_notes_the_format_would_read_differently(self):
+        document_id = self.workspace()
+        with self.assertRaises(OperationError) as refused:
+            published.append_children(
+                self.user,
+                document_id,
+                None,
+                [{"text": "", "checked": True, "children": [{"text": ""}]}],
+            )
+        self.assertEqual(str(refused.exception), f"notes: {CANT_HOLD}")
+        self.assertEqual(self.file(document_id), "")

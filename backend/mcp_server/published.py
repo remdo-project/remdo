@@ -8,12 +8,14 @@ from documents.errors import UNAVAILABLE, OperationError
 from notes import service as notes
 from workspaces import text_format
 from workspaces.models import Workspace
-from workspaces.source import README, Document, open_call
+from workspaces.source import CANT_HOLD, README, Document, open_call
 
 from .errors import DOCUMENT_NOT_FOUND
 
 NO_CHILD_LIST = "Only a note with children has a child list."
 TOO_DEEP = "notes: RemDo can't hold notes nested this deeply."
+# A list level takes two of the format's nesting levels, and its deepest note's text one more.
+MAX_LEVELS = (text_format.MAX_NESTING - 1) // 2
 UNREADABLE = re.compile("[\x00\ud800-\udfff]")
 LIST_MARKERS = {
     "bullet": (("bullet",), None),
@@ -133,12 +135,11 @@ def read_document(user, document_id, note_id, depth, note_url):
 
 
 def list_type(notes):
-    first = next((note.note for note in notes if note.note.marker[0] != "heading"), None)
-    if first is None:
-        return "bullet"
-    if first.checkbox is not None:
+    """The list type of sibling notes, under docs/specs/outliner/list-types.md."""
+    listed = [note.note for note in notes if note.note.marker[0] != "heading"]
+    if listed and all(note.marker[0] == "bullet" and note.checkbox for note in listed):
         return "check"
-    return "number" if first.marker[0] == "number" else "bullet"
+    return "number" if listed and listed[0].marker[0] == "number" else "bullet"
 
 
 def line_text(text):
@@ -157,18 +158,11 @@ def fragment(notes, kind):
                 "outline",
                 marker=marker,
                 checkbox="checked" if note.get("checked") else checkbox,
-                runs=[text_format.Run("text", line_text(note["text"]))],
+                runs=[text_format.Run("text", text)] if (text := line_text(note["text"])) else [],
                 children=fragment(note.get("children", []), note.get("childListType", kind)),
             )
         )
     return written
-
-
-def texts(notes, level=0):
-    """Each note's level and plain text, in document order."""
-    for note in notes:
-        yield level, plain(note.runs)
-        yield from texts(note.children, level + 1)
 
 
 def levels(notes):
@@ -183,15 +177,17 @@ def levels(notes):
 def append_children(user, document_id, note_id, new_notes):
     """Append the notes, giving each top-level one an ID, and return those IDs."""
     # The schema allows 1,000 levels, past both the format's and Python's recursion limits.
-    if levels(new_notes) > text_format.MAX_NESTING // 2:
+    if levels(new_notes) > MAX_LEVELS:
         raise OperationError("INVALID_ARGUMENT", TOO_DEEP)
     with transaction.atomic():
         parent = opened(user, document_id, note_id)
         written = fragment(new_notes, list_type(outline_notes(parent)))
         text = text_format.write(text_format.Document(children=written))
         reading = text_format.read(text).children
-        if list(texts(reading)) != list(texts(written)):
-            raise OperationError("INVALID_ARGUMENT", TOO_DEEP)
+        if text_format.to_json(text_format.Document(children=reading)) != text_format.to_json(
+            text_format.Document(children=written)
+        ):
+            raise OperationError("INVALID_ARGUMENT", f"notes: {CANT_HOLD}")
         call = parent.call
         document = parent if isinstance(parent, Document) else parent.document
         insert = {"op": "insert", "parent": parent.ref(), "text": text}
@@ -222,8 +218,9 @@ def set_child_list_type(user, document_id, note_id, kind):
         wanted = (marker[0], parsed.checkbox or checkbox if kind == "check" else None)
         if (parsed.marker[0], parsed.checkbox) == wanted:
             continue
+        kept = parsed.marker if parsed.marker[0] == marker[0] else marker
         line = text_format.Note(
-            "outline", marker=marker, checkbox=wanted[1], name=parsed.name, runs=parsed.runs
+            "outline", marker=kept, checkbox=wanted[1], name=parsed.name, runs=parsed.runs
         )
         text = text_format.write(text_format.Document(children=[line])).removesuffix("\n")
         operations.append({"op": "setText", "target": child.ref(), "text": text})
