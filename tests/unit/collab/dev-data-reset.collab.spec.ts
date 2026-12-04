@@ -39,16 +39,19 @@ describe('development fixture setup', { timeout: 60_000 }, () => {
     try {
       const basic = await readFixtureMarkdown('basic');
       const flat = await readFixtureMarkdown('flat');
+      const tree = await readFixtureMarkdown('tree');
       const initial = buildFixtureState(basic);
       const second = buildFixtureState(flat);
       expect(await resetDevelopmentData(new Map([
-        ['reset-contract', basic], ['second-fixture', flat],
-      ]))).toEqual({ documentCount: 4, workspaceCount: 4, userCount: 2 });
+        ['reset-contract', basic], ['second-fixture', flat], ['tree', tree],
+      ]))).toEqual({ documentCount: 6, workspaceCount: 7, userCount: 2 });
       await authenticateDjangoTestUser(user, baseURL, STABLE_AUTH_USERS.user);
-      expect((await workspaceNames(user)).sort()).toEqual(['fixture: reset-contract', 'fixture: second-fixture']);
+      expect((await workspaceNames(user)).sort()).toEqual([
+        'fixture: reset-contract', 'fixture: second-fixture', 'fixture: tree', 'shared fixture: tree',
+      ]);
       const userDocuments = await documents(user);
       expect(userDocuments.map(({ title }) => title).sort()).toEqual([
-        'New Document', 'fixture: reset-contract', 'fixture: second-fixture',
+        'New Document', 'fixture: reset-contract', 'fixture: second-fixture', 'fixture: tree',
       ]);
       for (const [title, content] of [['fixture: reset-contract', initial], ['fixture: second-fixture', second]] as const) {
         const document = userDocuments.find((entry) => entry.title === title)!;
@@ -62,7 +65,7 @@ describe('development fixture setup', { timeout: 60_000 }, () => {
       await authenticateDjangoTestUser(charlie, baseURL, unrelated);
 
       const restored = buildFixtureState(flat);
-      await resetDevelopmentData(new Map([['reset-contract', flat]]));
+      await resetDevelopmentData(new Map([['reset-contract', flat], ['tree', tree]]));
       expect((await admin.get('/api/current-user')).status()).toBe(403);
       expect(await documents(charlie)).toContainEqual(expect.objectContaining({ id: preserved, title: 'Keep' }));
       expect(await readContent(preserved)).toEqual(fixtureComparableState(initial, preserved).root);

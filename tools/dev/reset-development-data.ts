@@ -23,15 +23,12 @@ export async function resetDevelopmentData(markdown: ReadonlyMap<string, string>
     name: `fixture: ${name}`,
     readme,
   })));
-  const shared = markdown.get(SHARED_FIXTURE);
-  if (shared !== undefined) {
-    workspaces.push({
-      email: STABLE_AUTH_USERS.admin.email,
-      name: `shared fixture: ${SHARED_FIXTURE}`,
-      readme: shared,
-      members: [STABLE_AUTH_USERS.user.email],
-    });
-  }
+  workspaces.push({
+    email: STABLE_AUTH_USERS.admin.email,
+    name: `shared fixture: ${SHARED_FIXTURE}`,
+    readme: markdown.get(SHARED_FIXTURE)!,
+    members: [STABLE_AUTH_USERS.user.email],
+  });
   await createFixtureWorkspaces(workspaces);
   return { documentCount: documents.length, workspaceCount: workspaces.length, userCount: users.length };
 }
