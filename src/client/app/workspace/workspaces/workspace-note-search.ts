@@ -112,7 +112,11 @@ export function useWorkspaceNoteSearch(query: string, exclude: string | null, en
       }),
       (error: unknown) => settle(UNANSWERED[!navigator.onLine || isLikelyFetchUnavailableError(error) ? 'offline' : 'failed']),
     );
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      // The next run asks again, so a failure must not stand in for that answer while it's pending.
+      setAnswer((current) => (current?.search.status === 'ready' ? current : null));
+    };
   }, [asked, exclude, online, tokens]);
 
   if (asked === null) return UNANSWERED.idle;

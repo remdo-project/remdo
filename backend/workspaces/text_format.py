@@ -1276,7 +1276,12 @@ def could_contain(content, tokens):
     missing = [token for token in tokens if _letters(token) not in written]
     if not missing:
         return True
+    labelled = _DATE_LINK.sub(_date_link_label, UNDERLINE.sub("", text))
+    if "date:" in labelled:
+        # A date link spelled otherwise, such as with a title or a reference, still reads as its
+        # label, which only parsing finds.
+        return True
     # Text that only looks like markup, such as `&amp` or a code span's `<u>`, stays as written,
     # so this reading is tried beside the one above rather than in its place.
-    read = _letters(html.unescape(_DATE_LINK.sub(_date_link_label, UNDERLINE.sub("", text))))
+    read = _letters(html.unescape(labelled))
     return all(_letters(token) in read for token in missing)

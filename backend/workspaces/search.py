@@ -41,7 +41,7 @@ def read(root, query, exclude, limit, child_limit):
     node = search.context(root) if search.tokens else None
     if node is None:
         node = _shown(root)
-        node.update(children=[], **_count(root))
+        node["children"] = []
     node["moreMatches"] = search.more
     return node
 
@@ -121,10 +121,9 @@ def _shown(note):
     return node
 
 
-def _count(note, children=None):
+def _count(note, children):
     if note.kind not in ("document", "outlineNote"):
         return {}
-    children = note.children() if children is None else children
     return {"outlineChildCount": sum(child.kind == "outlineNote" for child in children)}
 
 

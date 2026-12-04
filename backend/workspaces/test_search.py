@@ -88,6 +88,18 @@ class SearchTests(TestCase):
             with self.subTest(query):
                 self.assertEqual(self.texts(query), [text])
 
+    def test_a_date_link_spelled_otherwise_still_matches_its_label(self):
+        for document in (
+            '- due [t](date:2026-01-05 "title")\n',
+            "- due [t](<date:2026-01-05>)\n",
+            "- due [a\\]b](date:2026-01-05)\n",
+            "- due [t][d]\n\n[d]: date:2026-01-05\n",
+        ):
+            with self.subTest(document):
+                workspace = self.workspace("Dated", {"README.md": document})
+                self.assertEqual(self.texts("jan"), ["due 5 Jan 2026"])
+                workspace.delete()
+
     def test_a_note_kept_as_written_matches_its_source(self):
         # Test documents can't hold an autolink, so the shared cases leave it out.
         self.workspace("Personal", {"README.md": "- see <https://example.com/page>\n"})
@@ -229,6 +241,14 @@ class SearchTests(TestCase):
         with self.assertRaises(notes.Refusal) as refusal:
             self.found("match", hit["ref"])
         self.assertEqual(refusal.exception.code, "INVALID_ARGUMENT")
+
+    def test_a_start_leading_to_no_match_gives_no_count(self):
+        workspace = self.workspace("Personal", {"README.md": "- alpha\n"})
+
+        root = self.found("beta", f"{workspace.pk}/README.md")
+
+        self.assertEqual(root["children"], [])
+        self.assertNotIn("outlineChildCount", root)
 
     def test_a_document_that_cant_match_is_not_read(self):
         self.workspace("Personal", {"README.md": "- alpha\n"})

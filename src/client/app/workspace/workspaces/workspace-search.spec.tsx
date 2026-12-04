@@ -207,6 +207,23 @@ it('says other workspaces need a connection while offline, and never No matches'
   online.mockRestore();
 });
 
+it('searches other workspaces again, and says so, once back online after a read the connection dropped', async () => {
+  mockDocumentSearch('trip').mockResolvedValue({ flatResults: [], hasMore: false });
+  let reply: NoteSearchAnswer = () => Promise.reject(new TypeError('Failed to fetch'));
+  const { search } = renderTrip(workspaces, (params) => reply(params));
+  await query(search, 'zzz');
+  expect(await screen.findByText('Other workspaces need a connection')).toBeInTheDocument();
+
+  const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+  act(() => { globalThis.dispatchEvent(new Event('offline')); });
+  reply = () => new Promise(() => {});
+  online.mockReturnValue(true);
+  act(() => { globalThis.dispatchEvent(new Event('online')); });
+
+  expect(await screen.findByText('Searching other workspaces…')).toBeInTheDocument();
+  online.mockRestore();
+});
+
 it('says other workspaces could not be searched when the server refuses', async () => {
   mockDocumentSearch('trip').mockResolvedValue({ flatResults: [], hasMore: false });
   const { search } = renderTrip(workspaces, () => new Response(null, { status: 500 }));
