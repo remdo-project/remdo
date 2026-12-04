@@ -93,9 +93,8 @@ remdo_container_memory_limit() {
   fi
 }
 
-# Reserve 288 MB for Python API/MCP, the gateway, and native allocations.
-# One Node process holds both hub and headless editor documents. Keep the
-# previous headless concurrency ceiling within its combined heap.
+# Reserve 288 MB for Python API/MCP, the gateway, and native allocations; the
+# collaboration hub's Node heap takes the rest.
 remdo_configure_node_heaps() {
   memory_limit="$1"
   collaboration_heap_mb=""
@@ -107,6 +106,4 @@ remdo_configure_node_heaps() {
     echo "RemDo needs a memory limit of at least 448 MB." >&2
     return 1
   fi
-  MCP_DOCUMENT_SLOTS=$(((collaboration_heap_mb - 96) / 64))
-  export MCP_DOCUMENT_SLOTS
 }

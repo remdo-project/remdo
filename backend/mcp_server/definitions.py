@@ -1,10 +1,9 @@
-"""Public MCP tool declarations, independent of the editor transport."""
+"""Public MCP tool declarations."""
 
-# TODO: These instructions and TOOLS serve editor documents that the text format migration
-# (docs/todo.md) moves into workspaces, and they're the surface ChatGPT's published plugin
-# exposes. When migration ends, remove TOOLS and rewrite INSTRUCTIONS for workspaces, checking the
-# published plugin first. Probe: delete TOOLS, then the MCP contract tests fail only on the removed
-# tools.
+# TODO: TOOLS are the document tools ChatGPT's published plugin exposes, which published.py serves
+# from workspaces until a new package version retires them (docs/todo.md, under ChatGPT's
+# published contract). Then remove TOOLS and published.py, and rewrite INSTRUCTIONS for workspaces.
+# Probe: delete TOOLS, then the MCP contract tests fail only on the removed tools.
 INSTRUCTIONS = "RemDo is an outliner: each document is a tree of single-line notes. Save content as an outline, not prose: a few short topic titles at the top level, with supporting details nested under the note they support, so each parent summarizes its children and the outline reads well when folded. Give each topic or conversation its own descriptively titled document, and read a document before adding to it or relying on it."
 
 TOOLS = [

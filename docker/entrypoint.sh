@@ -71,7 +71,7 @@ stop_children() {
       kill "-${child_signal}" "$child_pid" 2>/dev/null || true
       shutdown_attempts=100
       [ "$child_name" != caddy ] || shutdown_attempts=850
-      # Drain accepted editor work, then pending/final SQL saves and cleanup.
+      # Pending and final SQL saves, then cleanup.
       [ "$child_name" != collaboration ] || shutdown_attempts=950
       while kill -0 "$child_pid" 2>/dev/null && [ "$shutdown_attempts" -gt 0 ]; do
         sleep 0.1

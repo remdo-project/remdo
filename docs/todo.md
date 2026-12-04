@@ -136,7 +136,7 @@ deploys to production:
 Steps, in order:
 
 1. **Cleanup.** Remove editor documents from everything but the migration:
-   their models' use, per-call headless editors, old routes, sources and
+   their models' use, old routes, sources and
    sharing rules, the fixture builder and `legacyFixture`,
    with browser fixtures loading as [test documents](specs/testing/test-documents.md). Give the
    remaining kinds note operations or retire them, rename what remains of the
@@ -166,10 +166,6 @@ Gaps:
   The file then saves the nearest shape it holds, a list item or the heading's
   child, while the editor keeps showing what was typed and the source pane
   turns read-only.
-- **Outline view markers.** The outline agents read (`src/headless/outline.ts`)
-  shows each level with its list type's marker and `[x]` for every checked note,
-  where a note's own marker and checkbox can differ; the SDK reads no note's
-  own marker.
 - **Workspaces offline.** The account's workspace list isn't cached, so a
   workspace's URL doesn't open offline, although its room keeps a local copy;
   the URL opens as an editor document instead.
@@ -300,10 +296,8 @@ Decisions requiring a contract owner's judgement:
   concurrent [MCP](specs/integrations/mcp.md) saves alongside simulated editors:
   peak memory per process, CPU, and save latency across document sizes. Use the
   results to size the hosted instance and to decide whether to reduce
-  whole-document saves, cache open documents in the headless host, split the
-  collaboration hub, or deploy headless editor work separately from the hub.
-  Measure cold reads and Yjs/Lexical hydration separately from note resolution
-  and output serialization.
+  whole-file saves or split the collaboration hub. Measure cold reads
+  separately from note resolution and output serialization.
 
   Include concurrent sign-in, document saves, and authorize calls. Under ASGI,
   Django runs synchronous views one at a time on a single thread: four 0.4 s
@@ -334,7 +328,11 @@ RemDo document, minimal but useful for real work.
   new or changed tool waits for checks while the published definition stays
   live, and server-only changes that keep the published contract need no
   review. Retiring a submitted tool needs a new package version whose review
-  test cases no longer name it.
+  test cases no longer name it. On workspaces their results change as the
+  [MCP server](specs/integrations/mcp.md#tools) describes, and the
+  `read_document` description's promise that opening a document makes its
+  unlinked notes addressable no longer holds; the new package version replaces
+  it.
   [Production deploys from `main` after CI](guides/production-deployment.md#deploy-on-render), so check the contract before
   merging affected changes.
 - **Claude submission set aside.** The Claude.ai submission (2026-09-28) still
@@ -359,13 +357,12 @@ RemDo document, minimal but useful for real work.
   `src/platform/net/django-request.ts` was confirmed only against gunicorn;
   add deterministic coverage against the current ASGI service. Fakes and the
   Docker E2E path did not reproduce the original crash deterministically.
-- **Very deep appends.** Remove stack-depth dependence from append validation
-  and Lexical/Yjs synchronization. A 1,000-note chain exceeds the existing Node
-  validator's stack; bypassing that validator also overflows Lexical/Yjs. The
-  Python transport must preserve already-working depths without adding its own
-  lower limit. The developer approved, on 2026-10-25, a temporary patch of the
-  MCP SDK's JSON decoder in `backend/mcp_server/server.py`, whose parser stops
-  near 100 nested notes. Remove it when its focused regression passes without
+- **Very deep appends.** The published append schema allows 1,000 nested
+  notes, but the [text format](format.md#note-model) holds 199 levels, so a
+  deeper append is refused. The developer approved, on 2026-10-25, a temporary
+  patch of the MCP SDK's JSON decoder in `backend/mcp_server/server.py`, whose
+  parser stops near 100 nested notes; the patch now carries appends from there
+  to the format's limit. Remove it when its focused regression passes without
   it, for example after an upstream fix.
 
 #### Temporary MCP compatibility guards

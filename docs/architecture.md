@@ -89,8 +89,8 @@ identifies the failed service, stops the remaining processes, and ends the
 instance unsuccessfully so its environment can restart the complete instance. The
 gateway opens after the Python HTTP service, including its MCP endpoint, and
 collaboration server become ready.
-Under a container memory limit of at least 448 MB, the Node heap and headless document
-capacity are bounded after reserving memory for Python and the gateway; a
+Under a container memory limit of at least 448 MB, the collaboration Node heap is
+bounded after reserving memory for Python and the gateway; a
 smaller limit fails startup. When selected,
 PostgreSQL runs as a separate service with its own lifecycle.
 
@@ -135,26 +135,17 @@ ownership and document access decisions.
 
 ### Backend note processing
 
-Django/Python owns non-editor note processing, including account and document
-metadata, authorization, and the [MCP endpoint](specs/integrations/mcp.md). Django
-and the native MCP transport share one asynchronous HTTP service, so waiting
-for editor work leaves Django available for Node's authorization and storage
-calls.
+Django/Python owns note processing outside the editor, including account and
+document metadata, authorization, note operations, and the
+[MCP endpoint](specs/integrations/mcp.md). Django and the native MCP transport
+share one asynchronous HTTP service.
 
-Shutdown stops ingress at the gateway, then collaboration finishes accepted
-editor work and final SQL saves before the Python HTTP service stops.
+Shutdown stops ingress at the gateway, then collaboration finishes final SQL
+saves before the Python HTTP service stops.
 
-Backend Node handles operations that depend on Lexical/Yjs. Python calls the
-collaboration host's private editor endpoint with the internal service
-credential and the caller's delegated token; the editor opens the document
-with that token, repeating authorization through the hub. The gateway does not
-expose private editor calls.
-
-Editor writes return only after [durable completion](#hydration-vs-sync). A lost, invalid, or
-timed-out write reply leaves the outcome unconfirmed; Python never retries the
-write automatically. A timeout does not imply cancellation or rollback. Reads
-retain the existing Markdown outline, and failures retain their code, message,
-and reconnection requirement.
+MCP writes return after their SQL commit. A database failure or timeout during
+a write leaves the outcome unconfirmed; Python never retries the write
+automatically, and a timeout does not imply cancellation or rollback.
 
 ### Outline tree
 
@@ -250,9 +241,8 @@ collaboration authorization.
 
 ### Collaboration credentials and paths
 
-The Django session cookie authenticates browser connections to `/collaboration`,
-and a delegated access token authenticates other clients. Hocuspocus forwards
-the cookie and browser origin, or the token, to Django before loading each
+The Django session cookie authenticates browser connections to `/collaboration`.
+Hocuspocus forwards the cookie and browser origin to Django before loading each
 requested document. Reconnecting repeats authorization; an established
 connection retains its authorization until disconnect.
 
