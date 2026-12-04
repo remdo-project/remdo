@@ -19,6 +19,14 @@ export async function createUserWorkspace(page: Page, name: string, content = ''
   return String((await response.json() as components['schemas']['CallResult']).results[0]!.ref);
 }
 
+export async function deleteUserWorkspace(page: Page, workspaceId: string): Promise<void> {
+  const response = await page.request.post('/api/notes', {
+    headers: await fetchWriteHeaders(page),
+    data: { operations: [{ op: 'delete', target: workspaceId, withChildren: true }], expected: {}, dryRun: false },
+  });
+  await expect(response).toBeOK();
+}
+
 export async function shareUserWorkspace(page: Page, workspaceId: string, email: string): Promise<void> {
   const response = await page.request.post(`/api/workspaces/${workspaceId}/access`, {
     headers: await fetchWriteHeaders(page),

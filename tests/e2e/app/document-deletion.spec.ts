@@ -1,6 +1,8 @@
-import { expect, test } from '#e2e/fixtures';
+import { expect, test, withPageGuards } from '#e2e/fixtures';
 import { createDocumentPath } from '#document-routes';
-import { createUserWorkspace } from '../_support/documents';
+import { createTestAuthAccount } from '#tests-common/auth-account';
+import { createAuthenticatedContext } from '../_support/auth-context';
+import { createUserWorkspace, deleteUserWorkspace, shareUserWorkspace } from '../_support/documents';
 import { ensureReady } from '../editor/_support/bridge';
 
 test('owner deletes a workspace from its Home row after confirming', async ({ page }) => {
@@ -46,4 +48,27 @@ test('owner deletes the open workspace from its header and leaves for Home', asy
   await expect(page).toHaveURL('/');
   await expect(page.getByRole('combobox', { name: 'Search documents' })).toBeFocused();
   await expect(page.locator(`[data-home-document-ref="${workspace}"]`)).toHaveCount(0);
+});
+
+test('a member\'s open workspace leaves for Home with a notice when its owner deletes it', async ({ page, browser, contextOptions }, testInfo) => {
+  const member = createTestAuthAccount();
+  const memberContext = await createAuthenticatedContext(browser, contextOptions, member);
+  try {
+    await page.goto('/');
+    const workspace = await createUserWorkspace(page, 'Deleted while open');
+    await shareUserWorkspace(page, workspace, member.email);
+    const memberPage = await memberContext.newPage();
+    await withPageGuards(memberPage, async () => {
+      await memberPage.goto(createDocumentPath(workspace));
+      await ensureReady(memberPage);
+
+      await deleteUserWorkspace(page, workspace);
+
+      await expect(memberPage).toHaveURL('/');
+      await expect(memberPage.getByRole('alert')).toContainText('This workspace is no longer available.');
+      await expect(memberPage.locator(`[data-home-document-ref="${workspace}"]`)).toHaveCount(0);
+    }, testInfo);
+  } finally {
+    await memberContext.close();
+  }
 });
