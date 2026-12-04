@@ -30,7 +30,7 @@ interface UseDocumentSearchModelOptions {
 
 // Ask only for the first results and whether more exist; refining the query
 // reaches further matches without rendering the whole document.
-const SEARCH_RESULT_LIMIT = 10;
+const SEARCH_RESULT_LIMIT = 5;
 
 export interface DocumentSearchModel {
   activeResultOptionId?: string;

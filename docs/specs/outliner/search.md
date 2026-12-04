@@ -53,7 +53,7 @@ candidates and opening a result: notes within a document, documents on Home.
    crumb keeps meaning where the note lives. Results stay in
    [document order](./note-model.md#definitions). Matched tokens are highlighted
    wherever they occur — in the note label, an ancestor crumb, or the body preview.
-6. Flat results are capped at the first ten matches in document order. When at
+6. Flat results are capped at the first five matches in document order. When at
    least one match exists beyond the shown results, a non-interactive trailing
    row reports that more matches exist (the shown count, with no exact total) and
    prompts refining the query; it is not a result (no highlight, no arrow/hover

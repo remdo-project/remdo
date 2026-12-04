@@ -134,7 +134,7 @@ describe('document search', () => {
 
     act(() => searchInput.focus());
     await waitFor(() => {
-      expect(search).toHaveBeenCalledWith({ query: '', limit: 10, childPreviewLimit: 2 });
+      expect(search).toHaveBeenCalledWith({ query: '', limit: 5, childPreviewLimit: 2 });
     });
 
     fireEvent.blur(searchInput);
@@ -144,7 +144,7 @@ describe('document search', () => {
 
     fireEvent.focus(searchInput);
     await waitFor(() => {
-      expect(search).toHaveBeenCalledWith({ query: 'note', limit: 10, childPreviewLimit: 2 });
+      expect(search).toHaveBeenCalledWith({ query: 'note', limit: 5, childPreviewLimit: 2 });
     });
   });
 
@@ -308,7 +308,7 @@ describe('document search', () => {
   describe('result limit', () => {
     const setManyNotes = () => {
       mockDocumentSearch('routeDoc').mockResolvedValue({
-        flatResults: Array.from({ length: 10 }, (_unused, index) => {
+        flatResults: Array.from({ length: 5 }, (_unused, index) => {
           const id = `note${String(index + 1).padStart(2, '0')}`;
           return createSearchResult(id, id);
         }),
@@ -325,17 +325,14 @@ describe('document search', () => {
       await findResultByLabel('note01');
 
       const labels = getResultLabels();
-      expect(labels).toEqual([
-        'note01', 'note02', 'note03', 'note04', 'note05',
-        'note06', 'note07', 'note08', 'note09', 'note10',
-      ]);
+      expect(labels).toEqual(['note01', 'note02', 'note03', 'note04', 'note05']);
 
       const truncation = document.querySelector<HTMLElement>('[data-search-result-truncation]');
-      expect(truncation?.textContent).toBe('Showing the first 10 — refine your search');
+      expect(truncation?.textContent).toBe('Showing the first 5 — refine your search');
       expect(truncation?.getAttribute('role')).not.toBe('option');
     });
 
-    it('stops arrow navigation at the capped tenth result', async () => {
+    it('stops arrow navigation at the capped fifth result', async () => {
       setManyNotes();
       renderDocumentRoute();
 
@@ -344,18 +341,18 @@ describe('document search', () => {
         expect(getActiveResultLabel()).toBe('note01');
       });
 
-      // Pressing ArrowDown past the cap settles on the tenth row, never the
-      // eleventh/twelfth (which are not rendered or navigable).
+      // Pressing ArrowDown past the cap settles on the fifth row; later matches
+      // are not rendered or navigable.
       for (let i = 0; i < 15; i += 1) {
         fireEvent.keyDown(searchInput, { key: 'ArrowDown' });
       }
       await waitFor(() => {
-        expect(getActiveResultLabel()).toBe('note10');
+        expect(getActiveResultLabel()).toBe('note05');
       });
     });
 
     it('omits the truncation row when results fit within the cap', async () => {
-      // The default route fixture has five notes — fewer than the cap.
+      // The default route fixture's five notes fit the cap.
       renderDocumentRoute();
 
       await openSearch();
@@ -560,7 +557,7 @@ describe('document search', () => {
     await waitFor(() => {
       expect(getActiveResultLabel()).toBe('fresh result');
     });
-    expect(search).toHaveBeenLastCalledWith({ query: 'fresh', limit: 10, childPreviewLimit: 2 });
+    expect(search).toHaveBeenLastCalledWith({ query: 'fresh', limit: 5, childPreviewLimit: 2 });
   });
 
   it('clears results on source withdrawal and evaluates again after recovery', async () => {
