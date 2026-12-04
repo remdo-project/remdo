@@ -83,7 +83,8 @@ candidates and opening a result: notes within a document, documents on Home.
 14. `Escape` moves focus to the editor.
 15. Search input exposes combobox semantics for assistive tech, including popup
     state and active descendant linkage.
-16. Search results expose listbox semantics and mark the highlighted result as selected.
+16. Search results expose listbox semantics, expose each labeled set of results
+    as a group named by its label, and mark the highlighted result as selected.
 17. Each note result's accessible name includes its body preview and its
     ancestor path context, so results that share the same note text are still
     distinguishable without sight, and a note matched on its body announces why
