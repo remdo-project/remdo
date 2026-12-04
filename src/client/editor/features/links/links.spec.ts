@@ -547,7 +547,7 @@ describe('note links (docs/specs/outliner/links.md)', () => {
     });
   });
 
-  it('rehydrates same-document fixture links with current docId in runtime state', meta({ editorState: linkedNotesState() }), async ({ remdo }) => {
+  it('rehydrates same-document fixture links with current docId in runtime state', meta({ editorState: linkedNotesState }), async ({ remdo }) => {
     remdo.validate(() => {
       const note = $getNoteById('note1');
       const links = note.getChildren().filter($isNoteLinkNode);

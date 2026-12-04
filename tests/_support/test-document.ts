@@ -252,14 +252,16 @@ export function $applyTestDocument({ document, folded }: Pick<TestDocument, 'doc
 }
 
 /**
- * Makes the editor hold a test document a test starts from. Call inside an editor update. A start is
- * a new document, so nothing of the editor's empty one, such as its placeholder note, carries over.
+ * Makes the editor hold a test document a test starts from, with the caret at its start. Call inside an
+ * editor update. A start is a new document, so nothing of the editor's empty one, such as its
+ * placeholder note, carries over.
  */
 export function $startTestDocument(source: string): void {
   const read = readTestDocument(source, { startIds: true });
   if (read.selection) throw new Error('A starting document holds no selection.');
   $getRoot().clear();
   $applyTestDocument(read);
+  $getRoot().selectStart();
 }
 
 /**

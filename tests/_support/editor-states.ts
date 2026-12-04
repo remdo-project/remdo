@@ -7,12 +7,12 @@ type Node = Record<string, unknown>;
 export const text = (text: string): Node => ({ type: 'text', text });
 
 export function note(noteId: string | undefined, value: number, children: object[], { indent = 0, marker = 'bullet' } = {}): Node {
-  return { type: 'listitem', marker, value, ...(noteId === undefined ? {} : { noteId }), ...(indent === 0 ? {} : { indent }), children };
+  return { type: 'listitem', marker, value, indent, ...(noteId === undefined ? {} : { noteId }), children };
 }
 
 /** The list item holding a nested list: Lexical's form of a note's children. */
-export function wrapper(value: number, children: object[], indent = 0): Node {
-  return { type: 'listitem', value, ...(indent === 0 ? {} : { indent }), children: [{ type: 'list', children }] };
+export function wrapper(value: number, children: object[], { indent = 0 } = {}): Node {
+  return { type: 'listitem', value, indent, children: [{ type: 'list', children }] };
 }
 
 export function editorState(...items: Node[]): SerializedEditorState {
@@ -20,7 +20,7 @@ export function editorState(...items: Node[]): SerializedEditorState {
 }
 
 /** Note links as editor documents store them: one to a note of the same document, one to another document's. */
-export const linkedNotesState = () => editorState(
+export const linkedNotesState = editorState(
   note('note1', 1, [
     text('same '),
     { type: 'note-link', noteId: 'note2', children: [text('note2')] },

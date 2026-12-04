@@ -54,7 +54,7 @@ describe('assertEditorSchema', () => {
     'reports when a content item is missing a noteId',
     meta({ expectedConsoleIssues: ['runtime.invariant missing-note-id path=0 noteId=undefined'] }),
     () => {
-      assertEditorSchema(brokenEditorStates.missingNoteId());
+      assertEditorSchema(brokenEditorStates.missingNoteId);
     }
   );
 
@@ -62,7 +62,7 @@ describe('assertEditorSchema', () => {
     'reports when noteIds are duplicated',
     meta({ expectedConsoleIssues: ['runtime.invariant duplicate-note-id path=1 noteId=duplicated'] }),
     () => {
-      assertEditorSchema(brokenEditorStates.duplicateNoteId());
+      assertEditorSchema(brokenEditorStates.duplicateNoteId);
     }
   );
 
@@ -78,7 +78,7 @@ describe('assertEditorSchema', () => {
     'reports for wrapper list item at list start',
     meta({ expectedConsoleIssues: ['runtime.invariant wrapper-without-sibling path=root'] }),
     () => {
-      assertEditorSchema(brokenEditorStates.wrapperWithoutPreviousNote());
+      assertEditorSchema(brokenEditorStates.wrapperWithoutPreviousNote);
     }
   );
 
@@ -86,7 +86,7 @@ describe('assertEditorSchema', () => {
     'reports for wrapper list item after another wrapper',
     meta({ expectedConsoleIssues: ['runtime.invariant wrapper-without-sibling path=root'] }),
     () => {
-      assertEditorSchema(brokenEditorStates.wrapperAfterWrapper());
+      assertEditorSchema(brokenEditorStates.wrapperAfterWrapper);
     }
   );
 

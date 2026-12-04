@@ -38,7 +38,7 @@ describe('collaboration outline normalization', { timeout: COLLAB_LONG_TIMEOUT_M
   it(
     'repairs orphan wrappers after hydration',
     meta({
-      editorState: brokenEditorStates.wrapperAfterWrapper(),
+      editorState: brokenEditorStates.wrapperAfterWrapper,
       fixtureSchemaBypass: true,
       expectedConsoleIssues: ['runtime.invariant orphan-wrapper-merged-into-previous'],
     }),

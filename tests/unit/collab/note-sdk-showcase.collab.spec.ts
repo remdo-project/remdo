@@ -50,7 +50,7 @@ describe('note SDK account showcase', () => {
     });
 
     it('uses the same children reader across editor notes and account collections', async () => {
-      const { api: remdo, unmount } = await renderRemdoEditor(accounts.documents.privateOutline.id);
+      const { api: remdo, unmount } = await renderRemdoEditor(accounts.documents.privateOutline.id, { room: accounts.documents.privateOutline.id });
       onTestFinished(unmount);
       const labels = (note: Note) => note.getChildren().map(child => child.getText());
       const source = userData.sources.getById('local')!;
@@ -67,7 +67,7 @@ describe('note SDK account showcase', () => {
     });
 
     it('reads account metadata without acquiring editor content', async () => {
-      const { api: remdo, unmount } = await renderRemdoEditor(accounts.documents.privateOutline.id);
+      const { api: remdo, unmount } = await renderRemdoEditor(accounts.documents.privateOutline.id, { room: accounts.documents.privateOutline.id });
       onTestFinished(unmount);
       const document = userData.documents.getById(remdo.openDocument.documentId)!;
 
@@ -122,7 +122,7 @@ describe('note SDK account showcase', () => {
     });
 
     it('reads a received document', async () => {
-      const { api: remdo, unmount } = await renderRemdoEditor(accounts.documents.sharedOutline.id);
+      const { api: remdo, unmount } = await renderRemdoEditor(accounts.documents.sharedOutline.id, { room: accounts.documents.sharedOutline.id });
       onTestFinished(unmount);
 
       expect(userData.documents.getChildren().map(note => note.getText()).sort()).toEqual(['New Document', 'Shared outline']);

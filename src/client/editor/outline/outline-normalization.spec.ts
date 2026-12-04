@@ -12,7 +12,7 @@ describe('outline normalization on load', () => {
   it(
     'repairs a root-level orphan wrapper by hoisting its children',
     meta({
-      editorState: brokenEditorStates.wrapperWithoutPreviousNote(),
+      editorState: brokenEditorStates.wrapperWithoutPreviousNote,
       fixtureSchemaBypass: true,
     }),
     async ({ remdo }) => {
@@ -28,7 +28,7 @@ describe('outline normalization on load', () => {
   it(
     'repairs an orphan wrapper after another wrapper by merging into the previous note',
     meta({
-      editorState: brokenEditorStates.wrapperAfterWrapper(),
+      editorState: brokenEditorStates.wrapperAfterWrapper,
       fixtureSchemaBypass: true,
       expectedConsoleIssues: ['runtime.invariant orphan-wrapper-merged-into-previous'],
     }),
@@ -46,7 +46,7 @@ describe('outline normalization on load', () => {
   it(
     'enables move-up after repairing an orphan wrapper',
     meta({
-      editorState: brokenEditorStates.wrapperWithoutPreviousNote(),
+      editorState: brokenEditorStates.wrapperWithoutPreviousNote,
       fixtureSchemaBypass: true,
     }),
     async ({ remdo }) => {
@@ -82,8 +82,8 @@ describe('outline normalization (single pass)', () => {
       const parsed = editor.parseEditorState(editorState(
         wrapper(2, [
           note('note1', 1, [text('note1')], { indent: 1 }),
-          wrapper(2, [note('note2', 1, [text('note2')], { indent: 2 })], 1),
-          wrapper(3, [note('note3', 1, [text('note3')], { indent: 2 })], 1),
+          wrapper(2, [note('note2', 1, [text('note2')], { indent: 2 })], { indent: 1 }),
+          wrapper(3, [note('note3', 1, [text('note3')], { indent: 2 })], { indent: 1 }),
         ]),
         note('note4', 2, [text('note4')]),
       ));

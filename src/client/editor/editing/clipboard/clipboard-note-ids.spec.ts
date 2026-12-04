@@ -307,7 +307,7 @@ describe('note ids on paste', () => {
 
   it(
     'regenerates noteIds for a cross-document cut while preserving source link targets',
-    meta({ editorState: linkedNotesState() }),
+    meta({ editorState: linkedNotesState }),
     async ({ remdo }) => {
       const sourceDocId = remdo.getCollabDocId();
       await selectStructuralNotes(remdo, { id: 'note1' });
@@ -323,7 +323,7 @@ describe('note ids on paste', () => {
 
       const destinationDocId = createUniqueNoteId();
       await createCollabTestDocument(destinationDocId);
-      const { api: destination, unmount } = await renderRemdoEditor(destinationDocId);
+      const { api: destination, unmount } = await renderRemdoEditor(destinationDocId, { room: destinationDocId });
       try {
         const insertionNoteId = readOutline(destination).at(-1)!.noteId;
         await placeCaretAtNote(destination, { id: insertionNoteId }, Number.POSITIVE_INFINITY);

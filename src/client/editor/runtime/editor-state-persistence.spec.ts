@@ -15,7 +15,7 @@ function collectNoteLinkNodes(state: SerializedEditorState): Array<Record<string
 
 describe('editor state persistence', () => {
   it('rehydrates runtime link identity and compacts back to persisted shape', async () => {
-    const persisted = linkedNotesState();
+    const persisted = linkedNotesState;
     const docId = 'runtimeDoc';
 
     const runtime = prepareEditorStateForRuntime(persisted, docId);

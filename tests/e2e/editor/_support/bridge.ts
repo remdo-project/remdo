@@ -13,7 +13,7 @@ export async function load(page: Page, start: EditorStart): Promise<void> {
     : { kind: 'load', stateJson: JSON.stringify(start) });
 }
 
-const TEST_DOCUMENT_MODULE = '/tests/e2e/editor/_support/test-document-browser.ts';
+const TEST_DOCUMENT_MODULE = '/tests/_support/test-document.ts';
 
 type RemdoTestAction =
   | { kind: 'ensure'; clear: boolean }
@@ -70,8 +70,8 @@ async function runWithRemdoTest(page: Page, action: RemdoTestAction): Promise<un
       }
 
       if (action.kind === 'start') {
-        const { $loadTestDocument } = await import(testDocumentModule) as typeof import('./test-document-browser');
-        await api.mutate(() => $loadTestDocument(action.source));
+        const { $startTestDocument } = await import(testDocumentModule) as typeof import('#tests-common/test-document');
+        await api.mutate(() => $startTestDocument(action.source));
         return null;
       }
 

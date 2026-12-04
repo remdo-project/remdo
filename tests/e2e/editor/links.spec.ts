@@ -369,7 +369,7 @@ test.describe('note links', () => {
   });
 
   test('cross-document paste keeps link target doc from clipboard payload across isolated browser contexts', async ({ page, editor, newEditorContext }) => {
-    await editor.load(linkedNotesState());
+    await editor.load(linkedNotesState);
     await setCaretAtText(page, 'same ', 0);
     await page.keyboard.press('Shift+ArrowDown');
 
