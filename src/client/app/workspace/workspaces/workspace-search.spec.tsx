@@ -8,31 +8,16 @@ import {
   mockDocumentSearch,
   resetDocumentRouteHarness,
 } from '../../../../../tests/unit/_support/document-route-harness';
-import { TestMantineProvider } from '#tests';
-import type { WorkspaceEntry, WorkspaceSharingStatus } from './use-workspaces';
+import { TestMantineProvider, testWorkspaceEntry } from '#tests';
+import type { WorkspaceEntry } from './use-workspaces';
 import { WorkspaceDocumentView } from './WorkspaceDocumentView';
 
-const workspaceEntry = (id: string, text: string, sharing: WorkspaceSharingStatus = 'private'): WorkspaceEntry => ({
-  kind: 'workspace',
-  getId: () => id,
-  getText: () => text,
-  canRename: () => true,
-  canShareWith: () => false,
-  canDelete: () => true,
-  getSharing: () => sharing,
-  getMembers: () => [],
-  getSharingSuggestions: () => [],
-  rename: async () => {},
-  delete: async () => {},
-  shareWith: async () => { throw new Error('Not shared in this test.'); },
-});
-
-const trip = workspaceEntry('trip', 'Trip');
+const trip = testWorkspaceEntry('trip', 'Trip');
 const workspaces = [
   trip,
-  workspaceEntry('road', 'Road trip'),
-  workspaceEntry('ideas', 'Ideas'),
-  workspaceEntry('planning', 'Trip planning', 'shared-with-you'),
+  testWorkspaceEntry('road', 'Road trip'),
+  testWorkspaceEntry('ideas', 'Ideas'),
+  testWorkspaceEntry('planning', 'Trip planning', 'shared-with-you'),
 ];
 
 afterEach(() => {
@@ -127,7 +112,7 @@ it('focuses its search box on Cmd/Ctrl+K', async () => {
 
 it('lists the first five matching workspaces and says more match', async () => {
   mockDocumentSearch('trip').mockResolvedValue({ flatResults: [], hasMore: false });
-  const many = Array.from({ length: 6 }, (_unused, index) => workspaceEntry(`w${index + 1}`, `Project ${index + 1}`));
+  const many = Array.from({ length: 6 }, (_unused, index) => testWorkspaceEntry(`w${index + 1}`, `Project ${index + 1}`));
   const { search } = renderTrip([trip, ...many]);
 
   await query(search, 'project');

@@ -1,15 +1,14 @@
+import type { ReactNode } from 'react';
 import { TextInput } from '@mantine/core';
 import { IconSearch } from '@tabler/icons-react';
 import type { EditorNoteSnapshot } from '#note-sdk';
 import {
   UNTITLED_LABEL,
-  formatNavigationLabel,
   normalizeNavigationLabel,
 } from '#client/ui/navigation-label';
 import { HighlightedText, SearchResultRow } from '../SearchResultRow';
 import { bodySnippet } from '#client/search/body-snippet';
-import { noteResultKey, workspaceResultKey } from '../useDocumentSearchModel';
-import type { DocumentSearchModel } from '../useDocumentSearchModel';
+import type { DocumentSearchModel, SearchResultEntry } from '../useDocumentSearchModel';
 import type { WorkspaceEntry } from '../workspaces/use-workspaces';
 
 function buildSearchResultAccessibleName(
@@ -80,12 +79,44 @@ function GroupLabel({ children }: { children: string }) {
   return <li className="document-search-results-group-label" role="presentation">{children}</li>;
 }
 
-/** `documentLabel` names the note results when workspace results follow them. */
-export function DocumentSearchResults({ model, documentLabel }: { model: DocumentSearchModel; documentLabel?: string }) {
+function ResultOption({ model, entry, label, accessibleName, hasChildren = false, children }: {
+  model: DocumentSearchModel;
+  entry: SearchResultEntry;
+  label: string;
+  accessibleName: string;
+  hasChildren?: boolean;
+  children: ReactNode;
+}) {
+  const isActive = entry.key === model.highlightedResultKey;
+  return (
+    <li
+      aria-label={accessibleName}
+      aria-selected={isActive}
+      className="document-search-results-item"
+      data-search-result-active={isActive ? 'true' : undefined}
+      data-search-result-has-children={hasChildren ? 'true' : undefined}
+      data-search-result-item
+      data-search-result-label={label}
+      data-search-result-workspace={entry.kind === 'workspace' ? 'true' : undefined}
+      id={entry.optionId}
+      onClick={(event) => model.handleResultClick(event, entry)}
+      onMouseDown={(event) => {
+        event.preventDefault();
+      }}
+      onMouseEnter={() => model.handleSearchResultPointerEnter(entry.key)}
+      role="option"
+    >
+      {children}
+    </li>
+  );
+}
+
+export function DocumentSearchResults({ model }: { model: DocumentSearchModel }) {
   if (!model.searchModeActive) {
     return null;
   }
-  const grouped = model.workspaceResults.length > 0;
+  const notes = model.results.filter((entry) => entry.kind === 'note');
+  const workspaces = model.results.filter((entry) => entry.kind === 'workspace');
 
   return (
     <section
@@ -100,37 +131,27 @@ export function DocumentSearchResults({ model, documentLabel }: { model: Documen
         id={model.searchResultsListboxId}
         role="listbox"
       >
-        {grouped && model.flatResults.length > 0 && documentLabel ? <GroupLabel>{`In ${documentLabel}`}</GroupLabel> : null}
-        {model.flatResults.length > 0 ? model.flatResults.map((result) => {
-          const hasChildren = result.childPreview.totalCount > 0;
-          const key = noteResultKey(result.note.id);
-          const isActive = key === model.highlightedResultKey;
+        {model.noteResultsLabel ? <GroupLabel>{model.noteResultsLabel}</GroupLabel> : null}
+        {notes.map((entry) => {
+          const { result } = entry;
           return (
-            <li
-              aria-label={buildSearchResultAccessibleName(result.note.text, result.path, result.note.body, model.searchQuery)}
-              aria-selected={isActive}
-              className="document-search-results-item"
-              data-search-result-active={isActive ? 'true' : undefined}
-              data-search-result-has-children={hasChildren ? 'true' : undefined}
-              data-search-result-item
-              data-search-result-label={result.note.text}
-              id={model.resultOptionId(key)}
-              key={key}
-              onClick={(event) => model.handleSearchResultClick(event, result.note.id)}
-              onMouseDown={(event) => {
-                event.preventDefault();
-              }}
-              onMouseEnter={() => model.handleSearchResultPointerEnter(key)}
-              role="option"
+            <ResultOption
+              accessibleName={buildSearchResultAccessibleName(result.note.text, result.path, result.note.body, model.searchQuery)}
+              entry={entry}
+              hasChildren={result.childPreview.totalCount > 0}
+              key={entry.key}
+              label={result.note.text}
+              model={model}
             >
               <SearchResultRow
                 result={result}
-                onSelectAncestor={model.handleSearchResultClick}
+                onSelectAncestor={model.handleAncestorClick}
                 query={model.searchQuery}
               />
-            </li>
+            </ResultOption>
           );
-        }) : model.searchResultsPending || grouped ? null : (
+        })}
+        {model.results.length === 0 && !model.searchResultsPending ? (
           <li
             aria-disabled="true"
             aria-selected="false"
@@ -139,40 +160,21 @@ export function DocumentSearchResults({ model, documentLabel }: { model: Documen
           >
             {model.searchQuery.length > 0 ? 'No matches' : 'No notes'}
           </li>
-        )}
-        {model.hasMoreResults ? <Truncation count={model.flatResults.length} /> : null}
-        {grouped ? <GroupLabel>Workspaces</GroupLabel> : null}
-        {model.workspaceResults.map((workspace) => {
-          const key = workspaceResultKey(workspace);
-          const isActive = key === model.highlightedResultKey;
-          const label = formatNavigationLabel(workspace.getText(), Number.POSITIVE_INFINITY);
-          const description = workspaceDescription(workspace);
+        ) : null}
+        {model.hasMoreResults ? <Truncation count={notes.length} /> : null}
+        {workspaces.length > 0 ? <GroupLabel>Workspaces</GroupLabel> : null}
+        {workspaces.map((entry) => {
+          const description = workspaceDescription(entry.workspace);
           return (
-            <li
-              aria-label={`${label}, ${description}`}
-              aria-selected={isActive}
-              className="document-search-results-item"
-              data-search-result-active={isActive ? 'true' : undefined}
-              data-search-result-item
-              data-search-result-label={label}
-              data-search-result-workspace
-              id={model.resultOptionId(key)}
-              key={key}
-              onClick={(event) => model.handleWorkspaceResultClick(event, workspace)}
-              onMouseDown={(event) => {
-                event.preventDefault();
-              }}
-              onMouseEnter={() => model.handleSearchResultPointerEnter(key)}
-              role="option"
-            >
+            <ResultOption accessibleName={`${entry.label}, ${description}`} entry={entry} key={entry.key} label={entry.label} model={model}>
               <div className="document-search-result-match">
-                <HighlightedText query={model.searchQuery} text={label} />
+                <HighlightedText query={model.searchQuery} text={entry.label} />
               </div>
               <div className="document-search-result-body">{description}</div>
-            </li>
+            </ResultOption>
           );
         })}
-        {model.hasMoreWorkspaceResults ? <Truncation count={model.workspaceResults.length} /> : null}
+        {model.hasMoreWorkspaceResults ? <Truncation count={workspaces.length} /> : null}
       </ol>
     </section>
   );

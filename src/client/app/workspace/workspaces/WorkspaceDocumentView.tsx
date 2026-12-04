@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useUserDataRuntime } from '#client/app/user-data/user-data';
 import { IconMarkdown, IconShare } from '@tabler/icons-react';
 import { Button, ToggleButton, Tooltip, TooltipTrigger } from 'react-aria-components';
@@ -101,13 +101,9 @@ function WorkspaceDocument({ workspace, workspaces, zoomed, onClose, onDeleted, 
   const search = useDocumentSearchModel({
     focusEditorInput,
     setZoomNoteId: requestZoomNoteId,
-    workspaces: { entries: otherWorkspaces, open: onOpenWorkspace },
+    workspaces: { entries: otherWorkspaces, label, open: onOpenWorkspace },
   });
-  const { searchInputRef } = search;
-  useDocumentSearchShortcut(useCallback(() => {
-    searchInputRef.current?.focus();
-    searchInputRef.current?.select();
-  }, [searchInputRef]));
+  useDocumentSearchShortcut(search.focusSearch);
   let activeMenuTarget = menuTarget;
   if (zoomed) activeMenuTarget = 'note';
   else if (search.searchModeActive) activeMenuTarget = 'header';
@@ -184,7 +180,7 @@ function WorkspaceDocument({ workspace, workspaces, zoomed, onClose, onDeleted, 
           </ActionTooltip>
         </div>
       )}
-      <DocumentSearchResults documentLabel={label} model={search} />
+      <DocumentSearchResults model={search} />
       <div className={paneLayout}>
         <div
           className="document-editor-pane"
