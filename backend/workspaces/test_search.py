@@ -100,6 +100,18 @@ class SearchTests(TestCase):
                 self.assertEqual(self.texts("jan"), ["due 5 Jan 2026"])
                 workspace.delete()
 
+    def test_a_query_across_a_link_matches_the_link_as_shown(self):
+        for document, query in (
+            ("- foo[bar](https://example.com)baz\n", "barbaz"),
+            ('- foo[bar](https://example.com "title")baz\n', "barbaz"),
+            ("- foo[bar][ref]baz\n\n[ref]: https://example.com\n", "barbaz"),
+            ("- foo[b [a] r](https://example.com)baz\n", "rbaz"),
+        ):
+            with self.subTest(document):
+                workspace = self.workspace("Linked", {"README.md": document})
+                self.assertEqual(len(matched(self.found(query))), 1)
+                workspace.delete()
+
     def test_a_note_kept_as_written_matches_its_source(self):
         # Test documents can't hold an autolink, so the shared cases leave it out.
         self.workspace("Personal", {"README.md": "- see <https://example.com/page>\n"})
@@ -225,6 +237,14 @@ class SearchTests(TestCase):
         self.assertEqual(self.texts("match"), ["match open", "match shared"])
         self.assertEqual(self.texts("match", exclude=open_one.pk), ["match shared"])
 
+    def test_the_excluded_workspace_is_left_out_from_any_start(self):
+        open_one = self.workspace("Open", {"README.md": "- match\n"})
+
+        for start in (open_one.pk, f"{open_one.pk}/README.md"):
+            with self.subTest(start):
+                root = self.found("match", start, exclude=open_one.pk)
+                self.assertEqual((root["children"], root["moreMatches"]), ([], False))
+
     def test_a_query_without_tokens_matches_nothing(self):
         self.workspace("Personal", {"README.md": "- alpha\n"})
 
@@ -293,6 +313,13 @@ class MultiFileSearchTests(TestCase):
         self.assertEqual((a["text"], folder["kind"]), ("a", "folder"))
         self.assertEqual([child["text"] for child in folder["children"]], ["b"])
         self.assertEqual(len(matched(listed)), 2)
+
+    def test_the_excluded_workspace_is_left_out_from_its_folders(self):
+        personal = workspace(self.owner, "Personal", {"notes/b.md": "- match in b\n"})
+
+        root = notes.read(self.owner, f"{personal.pk}/notes", query="match", exclude=personal.pk)
+
+        self.assertEqual(root["children"], [])
 
 
 class SearchApiTests(TestCase):

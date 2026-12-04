@@ -29,8 +29,10 @@ OPEN = {"bold": "**", "italic": "*", "strike": "~~", "underline": "<u>"}
 CLOSE = {"bold": "**", "italic": "*", "strike": "~~", "underline": "</u>"}
 DATE = re.compile(r"^date:(\d{4})-(\d{2})-(\d{2})$")
 UNDERLINE = re.compile(r"</?u>")
-# A date link anywhere in a text, whose label reading replaces.
-_DATE_LINK = re.compile(r"\[[^\]]*\]\((date:[^)]*)\)")
+# An inline link anywhere in a text, which reads as its label, or a date link's date.
+_LINK = re.compile(r"\[([^\]]*)\]\(([^)]*)\)")
+# What a link _LINK doesn't spell leaves, such as a reference or a nested label.
+_UNREAD_LINK = re.compile(r"\]\(|\]\[|date:")
 # What Markdown spells beside the editor text without changing its letters: punctuation such as
 # emphasis and escapes, and whitespace.
 _IGNORED = str.maketrans("", "", string.punctuation + string.whitespace)
@@ -1260,8 +1262,10 @@ def _letters(text):
     return text.lower().translate(_IGNORED)
 
 
-def _date_link_label(match):
-    found = _date(match[1])
+def _link_label(match):
+    if "date:" not in match[2]:
+        return match[1]
+    found = _date(match[2])
     return _date_label(found) if found else match[0]
 
 
@@ -1276,10 +1280,9 @@ def could_contain(content, tokens):
     missing = [token for token in tokens if _letters(token) not in written]
     if not missing:
         return True
-    labelled = _DATE_LINK.sub(_date_link_label, UNDERLINE.sub("", text))
-    if "date:" in labelled:
-        # A date link spelled otherwise, such as with a title or a reference, still reads as its
-        # label, which only parsing finds.
+    labelled = _LINK.sub(_link_label, UNDERLINE.sub("", text))
+    if _UNREAD_LINK.search(labelled):
+        # A link spelled otherwise still reads as its label, which only parsing finds.
         return True
     # Text that only looks like markup, such as `&amp` or a code span's `<u>`, stays as written,
     # so this reading is tried beside the one above rather than in its place.

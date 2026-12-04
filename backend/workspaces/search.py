@@ -38,7 +38,8 @@ def read(root, query, exclude, limit, child_limit):
             "document.",
         )
     search = _Search(tokenize(query), exclude, limit, child_limit)
-    node = search.context(root) if search.tokens else None
+    excluded = root.kind != "account" and root.call.ref("") == exclude
+    node = search.context(root) if search.tokens and not excluded else None
     if node is None:
         node = _shown(root)
         node["children"] = []
