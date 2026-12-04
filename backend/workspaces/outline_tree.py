@@ -1,8 +1,9 @@
 """Outline trees with cache IDs (docs/architecture.md, under Outline tree and Workspace document
-state): the cache IDs Apply gives a tree's notes, and a document's current tree."""
+state): the cache IDs Track and Apply give a tree's notes, and a document's current tree."""
 
 import copy
 import json
+from array import array
 
 from django.db import transaction
 
@@ -33,9 +34,11 @@ def same(tree, other):
 
 def current(tree, reading):
     """A document's current tree, given its file's `reading` and the tree its cache row holds, if
-    any: that tree while it reads as the file, or else the reading with the cache IDs matching it
-    to that tree gives."""
-    return tree if tree is not None and same(tree, reading) else match(reading, tree)
+    any: that tree while it reads as the file, or else the reading with the cache IDs tracking it
+    from that tree gives, settled as Apply matches it to that tree."""
+    if tree is None:
+        return match(reading)
+    return tree if same(tree, reading) else match(track(tree, reading), tree)
 
 
 def kept(workspace, reading, version):
@@ -192,6 +195,105 @@ class _Matching:
         if holder is not None and holder is not item:
             self.set_cache_id(holder, self.fresh())
         self.set_cache_id(item, note_id)
+
+
+# Past this many cells, comparing the changed middle would cost too much memory per edit.
+MAX_DIFF_CELLS = 4_000_000
+
+
+def track(base, tree):
+    """`tree`, read from an edit of the text `base` was written as, with the cache IDs of the notes
+    it continues, mirroring trackCacheIds in src/headless/outline-tree/track.ts."""
+    base_notes = list(in_order(base["children"]))
+    result = copy.deepcopy(tree)
+    notes = list(in_order(result["children"]))
+    pairs = _pair(base_notes, notes)
+    for index, note in enumerate(notes):
+        source = pairs.get(index)
+        note["cacheId"] = None if source is None else base_notes[source]["cacheId"]
+    return result
+
+
+def _key(note):
+    # A written ID names a note whatever its content, so it stands for the note in the comparison.
+    note_id = note.get("id") if note["kind"] != "body" else None
+    return f"id:{note_id}" if note_id is not None else _content(note)
+
+
+def _pair(before, after):
+    """For each new note, by position in document order, the old note it continues."""
+    old_keys = [_key(note) for note in before]
+    new_keys = [_key(note) for note in after]
+    pairs = {}
+    head = 0
+    while head < len(old_keys) and head < len(new_keys) and old_keys[head] == new_keys[head]:
+        pairs[head] = head
+        head += 1
+    tail = 0
+    while (
+        tail < len(old_keys) - head
+        and tail < len(new_keys) - head
+        and old_keys[-1 - tail] == new_keys[-1 - tail]
+    ):
+        pairs[len(new_keys) - 1 - tail] = len(old_keys) - 1 - tail
+        tail += 1
+    old = old_keys[head : len(old_keys) - tail]
+    cur = new_keys[head : len(new_keys) - tail]
+    gaps = []
+    if old and cur and len(old) * len(cur) <= MAX_DIFF_CELLS:
+        width = len(cur) + 1
+        lcs = array("I", bytes(4 * (len(old) + 1) * width))
+        for i in range(len(old) - 1, -1, -1):
+            row, below = i * width, (i + 1) * width
+            for j in range(len(cur) - 1, -1, -1):
+                if old[i] == cur[j]:
+                    lcs[row + j] = lcs[below + j + 1] + 1
+                else:
+                    lcs[row + j] = max(lcs[below + j], lcs[row + j + 1])
+        anchors = []
+        i = j = 0
+        while i < len(old) and j < len(cur):
+            if old[i] == cur[j]:
+                anchors.append((i, j))
+                i += 1
+                j += 1
+            elif lcs[(i + 1) * width + j] >= lcs[i * width + j + 1]:
+                i += 1
+            else:
+                j += 1
+        previous = (-1, -1)
+        for anchor in [*anchors, (len(old), len(cur))]:
+            gaps.append(
+                (head + previous[0] + 1, head + anchor[0], head + previous[1] + 1, head + anchor[1])
+            )
+            if anchor[0] < len(old):
+                pairs[head + anchor[1]] = head + anchor[0]
+            previous = anchor
+    paired_old = set(pairs.values())
+    unpaired_old = {}
+    for index, old_key in enumerate(old_keys):
+        if index not in paired_old:
+            unpaired_old.setdefault(old_key, []).append(index)
+    for index, new_key in enumerate(new_keys):
+        same_key = None if index in pairs else unpaired_old.get(new_key)
+        if same_key:
+            source = same_key.pop(0)
+            pairs[index] = source
+            paired_old.add(source)
+    # Content matches come first, so a moved note is never displaced by one rewritten in its place.
+    for old_start, old_end, new_start, new_end in gaps:
+        for kind in ("outline", "body"):
+            removed = [
+                i
+                for i in range(old_start, old_end)
+                if i not in paired_old and before[i]["kind"] == kind
+            ]
+            added = [
+                j for j in range(new_start, new_end) if j not in pairs and after[j]["kind"] == kind
+            ]
+            if len(removed) == len(added):
+                pairs.update(zip(added, removed, strict=True))
+    return pairs
 
 
 def in_order(notes):

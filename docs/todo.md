@@ -186,15 +186,6 @@ Gaps:
 - **Partial room saves.** Outside development and tests, the editor's
   configuration only reports a load error, so a workspace room whose state
   doesn't load whole reads, and saves to its file, as what loaded.
-- **Cache IDs through recovery.** [Workspace document state](architecture.md#workspace-document-state)
-  gives a file changed by Set content, or outside RemDo, the cache IDs that
-  matching its tree to the cache row's gives, as [Apply](architecture.md#outline-tree) matches. That keeps a
-  note whose text is unchanged among its siblings, but a note the file edits
-  or moves to another parent is recreated, losing its fold state and its cache
-  ID, which its zoom URL and reference hold when it has no `id::`. A spike
-  measured 29% of cache IDs lost after 20 edits. [Track](architecture.md#outline-tree) keeps
-  them except notes both moved and edited, or edited beside an inserted or
-  deleted note, but Set content and loading a changed file don't use it yet.
 
 After cutover:
 
