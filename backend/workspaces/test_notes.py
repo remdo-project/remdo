@@ -991,6 +991,16 @@ class SingleFileWorkspaceTests(TestCase):
         self.assertEqual([notes.read(self.owner, ref)["text"] for ref in refs], ["- a", "- b"])
         self.assertEqual(notes.read(self.owner, f"{self.workspace.pk}_twin")["text"], "- a")
 
+    def test_insert_and_read_give_a_new_note_the_same_reference(self):
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n")})
+
+        result = notes.call(self.owner, [{"op": "insert", "parent": self.readme, "text": "- b\n"}])
+
+        [inserted] = result["results"][0]["refs"]
+        children = notes.read(self.owner, self.readme, depth=1)["children"]
+        self.assertEqual(inserted, children[1]["ref"])
+        self.assertRegex(inserted, rf"^{self.workspace.pk}_[A-Za-z0-9]+$")
+
     def test_a_reference_no_note_holds_is_not_found(self):
         content = b"- a\n    - id:: twin\n- b\n"
         store.commit(self.workspace, self.owner, "", {"README.md": (None, content)})

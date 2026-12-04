@@ -592,14 +592,6 @@ def _text_runs(runs):
             yield from _text_runs(run.runs)
 
 
-def own_json(note):
-    """A note's own fields of its outline tree JSON, without its children: a body's blocks, or an
-    outline note's name and runs."""
-    if note.kind == "body":
-        return {"blocks": json.loads(_blocks_text(note))}
-    return {"name": note.name, "runs": [_run_json(run) for run in note.runs]}
-
-
 def blocks_json(lines):
     """The tree's blocks for a body's lines."""
     return [[_run_json(run) for run in block] for block in body_blocks(lines)]

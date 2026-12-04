@@ -6,6 +6,7 @@ from .core import OPERATIONS
 from .service import AccountRoot
 
 KINDS = [AccountRoot.kind, *WORKSPACE_KINDS]
+MARKER_KINDS = ["bullet", "number", "heading"]
 
 
 def versions(**kwargs):
@@ -18,7 +19,7 @@ class NoteChildrenField(serializers.ListField):
 
 
 class NoteMarkerSerializer(serializers.Serializer):
-    kind = serializers.ChoiceField(["bullet", "number", "heading"])
+    kind = serializers.ChoiceField(MARKER_KINDS)
     number = serializers.IntegerField(allow_null=True)
     headingLevel = serializers.IntegerField(allow_null=True)
     checkbox = serializers.BooleanField()

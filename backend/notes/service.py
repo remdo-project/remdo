@@ -43,8 +43,8 @@ class AccountRoot:
 class AccountCall(Call):
     """A call on the account root itself, such as creating a workspace."""
 
-    def __init__(self, user):
-        super().__init__(user)
+    def __init__(self, user, read_runs=False):
+        super().__init__(user, read_runs)
         self.root = AccountRoot(self)
         self.created = []
 
@@ -66,13 +66,11 @@ class AccountCall(Call):
 
 def read(user, ref=None, depth=1, content=False, runs=False):
     """Read the note `ref` names, resolved from the user's account root."""
-    account = AccountCall(user)
-    account.read_runs = runs
+    account = AccountCall(user, read_runs=runs)
     workspace_id = account.parsed(ref, "ref")[0]
     if workspace_id is None:
         return account.root.read(depth, content)
-    call = workspaces.open_call(user, workspace_id)
-    call.read_runs = runs
+    call = workspaces.open_call(user, workspace_id, read_runs=runs)
     return call.note(ref, "ref").read(depth, content)
 
 
