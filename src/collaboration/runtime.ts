@@ -3,7 +3,6 @@ import { HocuspocusProvider, HocuspocusProviderWebsocket, WebSocketStatus } from
 import { trace } from '#platform/log';
 import { createLocalPersistence } from './local-persistence';
 import type { LocalPersistence } from './local-persistence';
-import { AuthorizationError, COLLABORATION_AUTHORIZATION_REJECTED } from '#platform/net/authorization-error';
 import { CollaborationUnavailableError, DocumentAccessDeniedError, LOAD_REFUSED } from '#platform/net/collaboration-errors';
 import { decodePersistenceMessage } from '#platform/net/persistence-barrier';
 import * as Y from 'yjs';
@@ -30,7 +29,7 @@ export interface MinimalProviderEvents {
 export type LocalPersistenceStatus = 'disabled' | 'loading' | 'enabled' | 'error';
 
 /** Why the hub refused a connection for good: `load-refused` when it can't load a workspace room's file. */
-export type ConnectionDenial = 'authorization' | 'access' | 'load-refused';
+export type ConnectionDenial = 'access' | 'load-refused';
 
 export interface CollaborationSessionProvider extends CollaborationProviderInstance {
   synced?: boolean;
@@ -163,7 +162,6 @@ interface CollaborationEndpointOptions {
 }
 
 const DENIALS: Record<ConnectionDenial, string> = {
-  authorization: 'RemDo no longer accepts this authorization. Reconnect RemDo.',
   access: 'Document access denied.',
   'load-refused': 'The document\'s file can\'t be opened.',
 };
@@ -313,9 +311,7 @@ export function createProviderFactory({ visibleOrigin, accountId, WebSocketPolyf
       }
       websocket.disconnect();
       status = 'error';
-      const denial: ConnectionDenial = reason === COLLABORATION_AUTHORIZATION_REJECTED
-        ? 'authorization'
-        : reason === LOAD_REFUSED ? 'load-refused' : 'access';
+      const denial: ConnectionDenial = reason === LOAD_REFUSED ? 'load-refused' : 'access';
       network.notify('connection-error', { reason: DENIALS[denial], denial });
     });
     function pageHide() {
@@ -521,7 +517,6 @@ function createConnectionError(payload: unknown): Error {
     const { reason, denial } = payload as { reason?: unknown; denial?: unknown };
     if (typeof reason === 'string' && reason.length > 0) {
       const message = `Failed to connect to collaboration server: ${reason}`;
-      if (denial === 'authorization') return new AuthorizationError(message);
       if (denial === 'access' || denial === 'load-refused') return new DocumentAccessDeniedError(message);
       return new CollaborationUnavailableError(message);
     }

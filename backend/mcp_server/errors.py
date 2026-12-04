@@ -10,6 +10,10 @@ UNCONFIRMED = (
     "Check with list_documents before retrying."
 )
 
+DOCUMENT_UNCONFIRMED = (
+    "Document changes are unconfirmed and may still be saved. Check the document before retrying "
+    "to avoid duplicate changes."
+)
 WORKSPACE_UNCONFIRMED = (
     "RemDo did not confirm whether the change took effect. Read the notes again before retrying."
 )
@@ -24,19 +28,10 @@ def result(value):
     return types.CallToolResult(content=[types.TextContent(type="text", text=text)])
 
 
-def failure(error, app_origin):
-    metadata = None
-    if error.reconnect:
-        metadata = {
-            "mcp/www_authenticate": [
-                f'Bearer resource_metadata="{app_origin}/.well-known/oauth-protected-resource/mcp", '
-                'error="invalid_token", error_description="Reconnect RemDo."'
-            ]
-        }
+def failure(error):
     # Invalid arguments may contain lone UTF-16 surrogates; diagnostics must be UTF-8.
     text = f"{error.code}: {error}".encode("utf-8", errors="backslashreplace").decode("utf-8")
     return types.CallToolResult(
         is_error=True,
         content=[types.TextContent(type="text", text=text)],
-        _meta=metadata,
     )

@@ -72,7 +72,7 @@ function highlightSegments(text: string, query: string): HighlightSegment[] {
   return segments;
 }
 
-function HighlightedText({ query, text }: { query: string; text: string }) {
+export function HighlightedText({ query, text }: { query: string; text: string }) {
   return (
     <>
       {highlightSegments(text, query).map((segment) => (

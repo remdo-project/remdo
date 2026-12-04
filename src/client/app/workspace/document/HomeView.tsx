@@ -4,7 +4,8 @@ import type { ChangeEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as 
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { DocumentNote, DocumentSourceNote } from '#note-sdk';
 import { useCoarsePointer } from '#client/browser/useCoarsePointer';
-import { matchesPathQuery, tokenizeQuery } from '#client/search/query-match';
+import { rankNameMatches } from '#client/search/name-rank';
+import { tokenizeQuery } from '#client/search/query-match';
 import { formatNavigationLabel } from '#client/ui/navigation-label';
 import { useDocumentSearchShortcut } from '../useDocumentSearchShortcut';
 import { isWorkspaceEntry } from '../workspaces/use-workspaces';
@@ -40,9 +41,7 @@ const MODIFIER_KEYS = new Set([
 const documentIdOf = (element: Element | null) => element?.closest<HTMLElement>('[data-home-row]')?.dataset.homeRow;
 
 function filterHomeDocuments(documents: readonly HomeEntry[], query: string): HomeEntry[] {
-  return documents.filter((document) => (
-    matchesPathQuery([formatNavigationLabel(document.getText(), Number.POSITIVE_INFINITY)], query)
-  ));
+  return rankNameMatches(documents, query, (document) => formatNavigationLabel(document.getText(), Number.POSITIVE_INFINITY));
 }
 
 function DocumentGroup({

@@ -1,6 +1,7 @@
 import { Container } from '@mantine/core';
 import { useEffect, useRef, useState } from 'react';
 import { useLoaderData, useLocation, useNavigate } from 'react-router-dom';
+import { createDocumentPath } from '#document-routes';
 import type { ParsedDocumentRef } from '#document-routes';
 import DocumentRoute from './DocumentRoute';
 import { useNoteRouteNavigation, useZoomRequestId } from './note-route-navigation';
@@ -28,7 +29,8 @@ export default function NoteRoute() {
     || sessionState.status === 'offline-remembered';
   if (knowable && choice?.docId !== docId) setChoice({ docId, workspace: workspace !== undefined });
   const isWorkspace = choice?.docId === docId ? choice.workspace : null;
-  useDocumentSearchShortcut(isWorkspace === false ? null : navigateHomeToSearch);
+  // Once the URL is decided, the workspace's view or the editor document's route takes it.
+  useDocumentSearchShortcut(isWorkspace === null ? navigateHomeToSearch : null);
   // Delete refreshes the list before the view closes, which isn't the workspace leaving. The key
   // is kept first because the list's observers hear of the refresh only on a later task, and
   // stops matching once another navigation supersedes the close.
@@ -54,8 +56,10 @@ export default function NoteRoute() {
           // Its entry leaves history, so Back doesn't return to a workspace that's gone.
           void navigate('/', { replace: true });
         }}
+        onOpenWorkspace={(entry) => { void navigate(createDocumentPath(entry.getId())); }}
         onZoomNoteIdChange={navigateToZoomNote}
         workspace={workspace}
+        workspaces={workspaces.workspaces}
         zoomNoteId={noteId}
         zoomRequestId={zoomRequestId}
       />

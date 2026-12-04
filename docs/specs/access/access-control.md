@@ -245,14 +245,13 @@ document URL served over HTTPS. A registered `http` redirect URI on `localhost`,
 grant on an ephemeral local port. Staff and superuser accounts cannot grant or use
 delegated access, including a grant made before promotion.
 
-A delegated access token authenticates as its user on the RemDo API and on
-[collaboration connections](../../architecture.md#collaboration-credentials-and-paths),
-under that user's current [access](#sources), without a
-browser origin. The [MCP server](../integrations/mcp.md) accepts only tokens
-with the `openid` scope and issued for it as their target resource
-([RFC 8707](https://www.rfc-editor.org/rfc/rfc8707)); the API and
-collaboration connections accept a token whatever its resource, so the MCP
-server acts with the token it received. Account pages, sign-out,
+A delegated access token authenticates as its user on the RemDo API, under
+that user's current [access](#sources), without a browser origin; it opens no
+[collaboration connection](../../architecture.md#collaboration-credentials-and-paths).
+The [MCP server](../integrations/mcp.md) accepts only tokens with the `openid`
+scope and issued for it as their target resource
+([RFC 8707](https://www.rfc-editor.org/rfc/rfc8707)); the API accepts a token
+whatever its resource. Account pages, sign-out,
 administration, and connected-app
 management accept only the browser session. Access tokens are short-lived; the
 application renews them with a refresh token that each renewal replaces.

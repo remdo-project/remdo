@@ -462,6 +462,8 @@ class Workspace(Container):
     @classmethod
     def name_for(cls, call, text):
         call.encoded(text, "text")
+        if "\x00" in text:
+            call.refuse("INVALID_ARGUMENT", "text: a workspace name can't hold a NUL character.")
         if not text.strip() or len(text) > WORKSPACE_NAME_MAX_LENGTH:
             call.refuse(
                 "INVALID_ARGUMENT",
@@ -774,6 +776,18 @@ class Document(File):
             self.change(tree, "FAILED_PRECONDITION", NO_ID_PLACE)
         return {"ref": self.call.id_ref(note_id), "id": note_id}
 
+    def identify(self, cache_ids):
+        """Give the notes holding `cache_ids`, none with an ID of its own, IDs in one change."""
+        tree, _ = _edited(self.outline)
+        ids = []
+        for cache_id in cache_ids:
+            tree, node = _edited(tree, cache_id)
+            note_id = cache_id if not self.call.holders(cache_id) else self.call.new_id()
+            node["id"] = node["cacheId"] = note_id
+            ids.append(note_id)
+        self.change(tree, "FAILED_PRECONDITION", NO_ID_PLACE)
+        return ids
+
     def own_id(self, owner):
         """The ID of the document or one of its notes, unless it has none or shares it."""
         if owner.id is not None and len(self.call.holders(owner.id)) == 1:
@@ -948,11 +962,7 @@ class TextNote(Note):
     def ensure_id(self, operation):
         note_id = self.document.own_id(self.note)
         if note_id is None:
-            cache_id = self.cache_id
-            note_id = cache_id if not self.call.holders(cache_id) else self.call.new_id()
-            tree, node = _edited(self.document.outline, cache_id)
-            node["id"] = node["cacheId"] = note_id
-            self.document.change(tree, "FAILED_PRECONDITION", NO_ID_PLACE)
+            [note_id] = self.document.identify([self.cache_id])
         return {"ref": self.call.id_ref(note_id), "id": note_id}
 
 
