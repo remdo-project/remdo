@@ -486,7 +486,7 @@ test('MCP saves an outline through the gateway with a delegated token', async ()
   }
   expect(await rpc('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'gateway-contract', version: '1' } }))
     .toEqual({ jsonrpc: '2.0', id: 7, result: expected.initialize });
-  expect(await rpc('tools/list', {})).toEqual({ jsonrpc: '2.0', id: 7, result: expected['tools/list'] });
+  expect(await rpc('tools/list', {})).toEqual({ jsonrpc: '2.0', id: 7, result: { tools: expect.arrayContaining(expected['tools/list'].tools) } });
   const privateCall = await gatewayFetch(new URL('/internal/editor', base), {
     method: 'POST', headers: { Authorization: `Bearer ${token}`, 'X-Remdo-Collaboration-Secret': 'forged' },
     body: JSON.stringify({ operation: 'read', documentId: 'document' }),

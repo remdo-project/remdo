@@ -3,7 +3,6 @@ from django.views.decorators.cache import never_cache
 from documents.notices import notify_document_list_changed
 from documents.serializers import ShareDocumentErrorSerializer
 from drf_spectacular.utils import OpenApiResponse, extend_schema
-from notes.views import CanUseWorkspaces
 from rest_framework import exceptions, generics, permissions
 from rest_framework.response import Response
 
@@ -16,7 +15,7 @@ from .serializers import (
 
 
 class WorkspacesView(generics.GenericAPIView):
-    permission_classes = [permissions.IsAuthenticated, CanUseWorkspaces]
+    permission_classes = [permissions.IsAuthenticated]
 
     # Other users' workspaces are missing, as note operations refuse them.
     def get_queryset(self):

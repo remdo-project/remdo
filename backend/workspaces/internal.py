@@ -9,7 +9,6 @@ from django.db import transaction
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.views.decorators.http import require_GET, require_http_methods
-from notes.service import can_use_workspaces
 
 from . import outline_tree, store, text_format
 from .models import FILE_MAX_BYTES, DocumentState, Workspace
@@ -27,7 +26,6 @@ def authorize(request, workspace_id):
         request.headers.get("Origin") not in settings.CSRF_TRUSTED_ORIGINS
         or not user.is_authenticated
         or user.pk not in workspace.audience()
-        or not can_use_workspaces(user)
     ):
         return HttpResponse(status=403)
     return JsonResponse({"userId": str(user.pk)})

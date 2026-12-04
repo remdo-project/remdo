@@ -22,7 +22,7 @@ export interface HomeViewProps {
   onSelectDocument: (docId: string) => void;
   onSelectWorkspace?: (workspace: WorkspaceEntry) => void;
   onCreateDocument: () => void;
-  onCreateWorkspace?: () => void;
+  onCreateWorkspace: () => void;
   onUploadDocument: (file: File) => void;
 }
 
@@ -354,11 +354,9 @@ export function HomeView({
           >
             Upload document
           </button>
-          {onCreateWorkspace && (
-            <button className="remdo-account-button" onClick={onCreateWorkspace} type="button">
-              New workspace
-            </button>
-          )}
+          <button className="remdo-account-button" onClick={onCreateWorkspace} type="button">
+            New workspace
+          </button>
           <button
             className="remdo-account-button remdo-account-button-primary"
             onClick={onCreateDocument}

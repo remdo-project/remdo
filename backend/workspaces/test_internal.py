@@ -4,7 +4,6 @@ from unittest.mock import patch
 
 from accounts.models import User
 from django.conf import settings
-from django.contrib.auth.models import Permission
 from django.db import DatabaseError
 from django.test import Client, TestCase, override_settings
 
@@ -25,11 +24,8 @@ class WorkspaceRoomTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.owner = User.objects.create_user("owner@example.test")
-        cls.owner.user_permissions.add(Permission.objects.get(codename="use_workspaces"))
         cls.other = User.objects.create_user("other@example.test")
-        cls.other.user_permissions.add(Permission.objects.get(codename="use_workspaces"))
         cls.member = User.objects.create_user("member@example.test", first_name="Mia")
-        cls.member.user_permissions.add(Permission.objects.get(codename="use_workspaces"))
 
     def setUp(self):
         self.workspace = Workspace.objects.create(name="Notes", owner=self.owner)
@@ -62,7 +58,7 @@ class WorkspaceRoomTests(TestCase):
     def readme(self):
         return store.read(self.workspace, "README.md")
 
-    def test_only_the_owner_and_members_with_workspaces_may_open_the_room(self):
+    def test_only_the_owner_and_members_may_open_the_room(self):
         def authorize(user):
             self.client.force_login(user)
             return self.client.get(
@@ -72,9 +68,6 @@ class WorkspaceRoomTests(TestCase):
         self.assertEqual(authorize(self.owner).json(), {"userId": str(self.owner.pk)})
         self.assertEqual(authorize(self.member).json(), {"userId": str(self.member.pk)})
         self.assertEqual(authorize(self.other).status_code, 403)
-        self.owner.user_permissions.clear()
-        self.owner = User.objects.get(pk=self.owner.pk)
-        self.assertEqual(authorize(self.owner).status_code, 403)
 
     def test_integrations_and_operators_cannot_open_the_room(self):
         with patch("accounts.delegated.delegated_user", return_value=self.owner):

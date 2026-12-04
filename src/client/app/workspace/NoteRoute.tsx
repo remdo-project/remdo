@@ -24,7 +24,7 @@ export default function NoteRoute() {
   const location = useLocation();
   // Decided once per URL, so a list that changes later doesn't swap the editor out.
   const [choice, setChoice] = useState<{ docId: string; workspace: boolean } | null>(null);
-  const knowable = workspace !== undefined || workspaces.listed || workspaces.listError !== null
+  const knowable = workspaces.listed || workspaces.listUnavailable
     || sessionState.status === 'offline-remembered';
   if (knowable && choice?.docId !== docId) setChoice({ docId, workspace: workspace !== undefined });
   const isWorkspace = choice?.docId === docId ? choice.workspace : null;
