@@ -5,8 +5,8 @@
     > Body has **rich text** and a [note link](note:checkDone)\
     > Second body line\
     > Third body line
-- Folded parent
-    - Hidden child
+- Parent note
+    - Child note
 - Numbered steps
     1. First step
     2. Second step

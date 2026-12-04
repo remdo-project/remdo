@@ -94,6 +94,6 @@ class FixtureWorkspacesTests(TestCase):
         )
 
         flat, shared = (Workspace.objects.get(name=name) for name in ("fixture: flat", "Shared"))
-        self.assertEqual((flat.name, flat.owner), ("fixture: flat", owner))
+        self.assertEqual(flat.owner, owner)
         self.assertEqual(store.read(flat, store.README).content, b"- note1\n")
         self.assertEqual(list(shared.members.values_list("user", flat=True)), [member.pk])

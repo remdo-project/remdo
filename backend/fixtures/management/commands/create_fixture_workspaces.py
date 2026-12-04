@@ -7,6 +7,8 @@ from django.db import transaction
 from workspaces import store
 from workspaces.models import Workspace, WorkspaceMember
 
+FIXTURE_MESSAGE = "Seed a development fixture"
+
 
 class Command(BaseCommand):
     help = (
@@ -18,14 +20,15 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, **options):
-        workspaces = json.load(options.get("stdin", sys.stdin))
+        workspaces = json.load(options.get("stdin", sys.stdin.buffer))
         emails = {fixture["email"] for fixture in workspaces}
         emails.update(email for fixture in workspaces for email in fixture.get("members", []))
         users = {user.email: user for user in User.objects.filter(email__in=emails)}
         for fixture in workspaces:
             owner = users[fixture["email"]]
             workspace = Workspace.objects.create(owner=owner, name=fixture["name"])
-            store.commit(workspace, owner, "", {store.README: (None, fixture["readme"].encode())})
+            readme = fixture["readme"].encode()
+            store.commit(workspace, owner, FIXTURE_MESSAGE, {store.README: (None, readme)})
             WorkspaceMember.objects.bulk_create(
                 WorkspaceMember(workspace=workspace, user=users[email])
                 for email in fixture.get("members", [])
