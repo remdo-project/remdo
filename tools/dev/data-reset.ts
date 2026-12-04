@@ -3,7 +3,8 @@ import process from 'node:process';
 
 import { config } from '#config';
 import { INTERNAL_SERVICE_HOST } from '#platform/net/origins';
-import { listFixtureNames, readFixtureState } from '#tools/fixtures';
+import { buildFixtureState } from '#tests-common/markdown-fixture';
+import { listFixtureNames, readFixtureMarkdown } from '#tools/fixtures';
 import { waitForPortOpen } from '../lib/net';
 import { resetDevelopmentData } from './reset-development-data';
 
@@ -16,9 +17,10 @@ async function main(): Promise<void> {
   }
   const collabReady = waitForPortOpen(INTERNAL_SERVICE_HOST, config.env.COLLAB_SERVER_PORT);
   const fixtureNames = await listFixtureNames();
-  const fixtures = new Map(await Promise.all(
-    fixtureNames.map(async (name) => [name, await readFixtureState(name)] as const),
+  const markdown = new Map(await Promise.all(
+    fixtureNames.map(async (name) => [name, await readFixtureMarkdown(name)] as const),
   ));
+  const fixtures = new Map(Array.from(markdown, ([name, text]) => [name, buildFixtureState(text)] as const));
   console.info(`Found ${fixtures.size} fixtures.`);
 
   if (!(await collabReady)) {
@@ -26,8 +28,8 @@ async function main(): Promise<void> {
       `Development collaboration service did not become ready on port ${config.env.COLLAB_SERVER_PORT}.`,
     );
   }
-  const result = await resetDevelopmentData(fixtures);
-  console.info(`Seeded ${result.documentCount} documents across ${result.userCount} users.`);
+  const result = await resetDevelopmentData(fixtures, markdown);
+  console.info(`Seeded ${result.documentCount} documents and ${result.workspaceCount} workspaces across ${result.userCount} users.`);
 }
 
 void main().catch((error) => {

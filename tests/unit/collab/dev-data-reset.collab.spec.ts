@@ -35,7 +35,7 @@ describe('development fixture setup', { timeout: 60_000 }, () => {
       const second = await readFixtureState('flat');
       expect(await resetDevelopmentData(new Map([
         ['reset-contract', initial], ['second-fixture', second],
-      ]))).toEqual({ documentCount: 4, userCount: 2 });
+      ]), new Map())).toEqual({ documentCount: 4, workspaceCount: 0, userCount: 2 });
       await authenticateDjangoTestUser(user, baseURL, STABLE_AUTH_USERS.user);
       const userDocuments = await documents(user);
       expect(userDocuments.map(({ title }) => title).sort()).toEqual([
@@ -53,7 +53,7 @@ describe('development fixture setup', { timeout: 60_000 }, () => {
       await authenticateDjangoTestUser(charlie, baseURL, unrelated);
 
       const restored = await readFixtureState('flat');
-      await resetDevelopmentData(new Map([['reset-contract', restored]]));
+      await resetDevelopmentData(new Map([['reset-contract', restored]]), new Map());
       expect((await admin.get('/api/current-user')).status()).toBe(403);
       expect(await documents(charlie)).toContainEqual(expect.objectContaining({ id: preserved, title: 'Keep' }));
       expect(await readContent(preserved)).toEqual(fixtureComparableState(initial, preserved).root);

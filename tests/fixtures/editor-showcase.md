@@ -6,7 +6,6 @@
     > Second body line\
     > Third body line
 - Folded parent
-    - folded:: true
     - Hidden child
 - Numbered steps
     1. First step
