@@ -106,6 +106,27 @@ it('opens an editor document when the workspace list doesn\'t load', async () =>
   expect(await screen.findByText('editor document')).toBeInTheDocument();
 });
 
+it('opens a listed workspace when only its sharing fails to load', async () => {
+  serveWorkspaces([{ id: 'trip', text: 'Trip', sharedBy: null, members: [] }]);
+  const serve = globalThis.fetch;
+  let listRead: () => void = () => {};
+  const listReady = new Promise<void>((resolve) => { listRead = resolve; });
+  vi.stubGlobal('fetch', vi.fn(async (request: Request) => {
+    const { pathname } = new URL(request.url);
+    if (pathname === '/api/workspaces') return new Response(null, { status: 500 });
+    if (pathname === '/api/notes/me') await listReady;
+    return serve(request);
+  }));
+  renderRoute('/n/trip');
+  await waitFor(() => expect(client.getQueryState([...NOTES_QUERY_KEY, 'sharing'])?.status).toBe('error'));
+  await act(() => new Promise((resolve) => { setTimeout(resolve, 0); }));
+
+  listRead();
+
+  expect(await screen.findByText('workspace trip zoomed to null')).toBeInTheDocument();
+  expect(screen.queryByText('editor document')).toBeNull();
+});
+
 it('keeps an open editor document when the list later lists its ID', async () => {
   const { server } = serveWorkspaces([]);
   renderRoute('/n/trip');
