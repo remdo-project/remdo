@@ -19,7 +19,7 @@ export function serveWorkspaces(
   share: (workspaceId: string, email: string) => Promise<Response> = async () => new Response(null, { status: 404 }),
 ) {
   const server = { workspaces };
-  writeStoredCurrentUserBootstrap(JSON.stringify({ userId: 'alice', canUseWorkspaces: true }));
+  writeStoredCurrentUserBootstrap(JSON.stringify({ userId: 'alice' }));
   const added = vi.fn(async (workspaceId: string, email: string) => {
     const response = await share(workspaceId, email);
     if (response.ok) {
@@ -32,7 +32,7 @@ export function serveWorkspaces(
   vi.stubGlobal('fetch', vi.fn(async (request: Request) => {
     const { pathname } = new URL(request.url);
     if (pathname === '/api/config') return Response.json({ csrfCookieName: 'csrftoken' });
-    if (pathname === '/api/current-user') return Response.json({ userId: 'alice', canUseWorkspaces: true });
+    if (pathname === '/api/current-user') return Response.json({ userId: 'alice' });
     if (pathname === '/api/notes/me') {
       return Response.json({
         ref: 'me', kind: 'account', text: 'alice@example.test', operations: ['read', 'insert'],

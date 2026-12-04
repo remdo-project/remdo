@@ -18,10 +18,10 @@ function wrapper({ children }: { children: ReactNode }) {
   return <TestAccountProvider client={client}>{children}</TestAccountProvider>;
 }
 
-function serveAccount(canUseWorkspaces = true) {
+function serveAccount() {
   const fetch = vi.fn(async (request: Request) => {
     const { pathname } = new URL(request.url);
-    if (pathname === '/api/current-user') return Response.json({ userId: 'alice', canUseWorkspaces });
+    if (pathname === '/api/current-user') return Response.json({ userId: 'alice' });
     return pathname === '/api/workspaces' ? Response.json([]) : Response.json({
     ref: 'me', kind: 'account', text: 'a@example.test', operations: ['read', 'insert'],
     children: [{
@@ -34,8 +34,8 @@ function serveAccount(canUseWorkspaces = true) {
   return fetch;
 }
 
-it('lists the account workspaces when the current user can use them', async () => {
-  writeStoredCurrentUserBootstrap(JSON.stringify({ userId: 'alice', canUseWorkspaces: true }));
+it('lists the account\'s workspaces', async () => {
+  writeStoredCurrentUserBootstrap(JSON.stringify({ userId: 'alice' }));
   serveAccount();
 
   const { result } = renderHook(useWorkspaces, { wrapper });
@@ -45,43 +45,32 @@ it('lists the account workspaces when the current user can use them', async () =
   expect(workspace!.getText()).toBe('Trip');
 });
 
-it('reads no notes for a user without workspace access', async () => {
-  writeStoredCurrentUserBootstrap(JSON.stringify({ userId: 'alice', canUseWorkspaces: false }));
-  const fetch = serveAccount(false);
-
-  const { result } = renderHook(useWorkspaces, { wrapper });
-
-  expect(result.current).toMatchObject({ workspaces: [], enabled: false, loading: false });
-  await waitFor(() => expect(fetch).toHaveBeenCalled());
-  expect(fetch.mock.calls.map(([request]) => new URL(request.url).pathname)).toEqual(['/api/current-user']);
-});
-
-it('reports loading until a first sign-in learns the account can use workspaces', async () => {
-  let reportAccess!: () => void;
-  const reported = new Promise<void>((resolve) => { reportAccess = resolve; });
+it('reports loading until the account\'s list arrives', async () => {
+  let reportList!: () => void;
+  const reported = new Promise<void>((resolve) => { reportList = resolve; });
   const fetch = serveAccount();
   const served = fetch.getMockImplementation()!;
   fetch.mockImplementation(async (request: Request) => {
-    if (new URL(request.url).pathname === '/api/current-user') await reported;
+    if (new URL(request.url).pathname === '/api/notes/me') await reported;
     return served(request);
   });
 
   const { result } = renderHook(useWorkspaces, { wrapper });
 
   expect(result.current).toMatchObject({ workspaces: [], loading: true });
-  reportAccess();
+  reportList();
   await waitFor(() => expect(result.current.workspaces).toHaveLength(1));
   expect(result.current.loading).toBe(false);
 });
 
 it('resolves a change once the listed workspaces reflect it', async () => {
-  writeStoredCurrentUserBootstrap(JSON.stringify({ userId: 'alice', canUseWorkspaces: true }));
+  writeStoredCurrentUserBootstrap(JSON.stringify({ userId: 'alice' }));
   let name = 'Trip';
   let reads = 0;
   vi.stubGlobal('fetch', vi.fn(async (request: Request) => {
     const { pathname } = new URL(request.url);
     if (pathname === '/api/config') return Response.json({ csrfCookieName: 'csrftoken' });
-    if (pathname === '/api/current-user') return Response.json({ userId: 'alice', canUseWorkspaces: true });
+    if (pathname === '/api/current-user') return Response.json({ userId: 'alice' });
     if (pathname === '/api/workspaces') return Response.json([]);
     if (request.method === 'POST') {
       name = 'Lisbon';
@@ -106,7 +95,7 @@ it('resolves a change once the listed workspaces reflect it', async () => {
 });
 
 it('keeps a newer list a notice read while the change confirmed it', async () => {
-  writeStoredCurrentUserBootstrap(JSON.stringify({ userId: 'alice', canUseWorkspaces: true }));
+  writeStoredCurrentUserBootstrap(JSON.stringify({ userId: 'alice' }));
   let name = 'Trip';
   let reads = 0;
   const account = (text: string) => Response.json({
@@ -119,7 +108,7 @@ it('keeps a newer list a notice read while the change confirmed it', async () =>
   vi.stubGlobal('fetch', vi.fn(async (request: Request) => {
     const { pathname } = new URL(request.url);
     if (pathname === '/api/config') return Response.json({ csrfCookieName: 'csrftoken' });
-    if (pathname === '/api/current-user') return Response.json({ userId: 'alice', canUseWorkspaces: true });
+    if (pathname === '/api/current-user') return Response.json({ userId: 'alice' });
     if (pathname === '/api/workspaces') return Response.json([]);
     if (request.method === 'POST') {
       name = 'Lisbon';
@@ -143,7 +132,7 @@ it('keeps a newer list a notice read while the change confirmed it', async () =>
 });
 
 it('leaves the cache alone when the session ends during a member addition', async () => {
-  writeStoredCurrentUserBootstrap(JSON.stringify({ userId: 'alice', canUseWorkspaces: true }));
+  writeStoredCurrentUserBootstrap(JSON.stringify({ userId: 'alice' }));
   const runtime = createUserDataRuntime('alice', client);
   let answer!: () => void;
   const answered = new Promise<void>((resolve) => { answer = resolve; });

@@ -1,7 +1,6 @@
 from unittest.mock import patch
 
 from accounts.models import User
-from django.contrib.auth.models import Permission
 from django.core.cache import cache
 from django.test import TestCase, override_settings
 
@@ -11,12 +10,9 @@ from .models import Workspace, WorkspaceMember
 class WorkspaceSharingTests(TestCase):
     @classmethod
     def setUpTestData(cls):
-        use_workspaces = Permission.objects.get(codename="use_workspaces")
         cls.owner = User.objects.create_user("owner@example.test", first_name="Olga")
         cls.member = User.objects.create_user("member@example.test", first_name="Mia")
         cls.other = User.objects.create_user("other@example.test")
-        for user in (cls.owner, cls.member, cls.other):
-            user.user_permissions.add(use_workspaces)
 
     def setUp(self):
         self.workspace = Workspace.objects.create(name="Team", owner=self.owner)
@@ -88,10 +84,3 @@ class WorkspaceSharingTests(TestCase):
 
         self.assertEqual(limited.status_code, 429)
         self.assertFalse(self.workspace.members.exists())
-
-    def test_users_without_workspaces_cant_list_them(self):
-        self.member.user_permissions.clear()
-        WorkspaceMember.objects.create(workspace=self.workspace, user=self.member)
-        self.client.force_login(self.member)
-
-        self.assertEqual(self.client.get("/api/workspaces").status_code, 403)

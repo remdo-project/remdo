@@ -66,7 +66,13 @@ describe('mcp compatibility over HTTP', { timeout: COLLAB_LONG_TIMEOUT_MS }, () 
       capabilities: {},
       clientInfo: { name: 'compatibility-test', version: '1' },
     })).toEqual({ jsonrpc: '2.0', id: 7, result: expected.initialize });
-    expect(await rpc('tools/list', {})).toEqual({ jsonrpc: '2.0', id: 7, result: expected['tools/list'] });
+    // ChatGPT's published tools stay as recorded; the note tools follow them.
+    const published = expected['tools/list'].tools;
+    const { result: { tools } } = await rpc('tools/list', {}) as { result: { tools: Array<{ name: string }> } };
+    expect(tools.slice(0, published.length)).toEqual(published);
+    expect(tools.slice(published.length).map(({ name }) => name)).toEqual([
+      'read_note', 'insert_note', 'delete_note', 'move_note', 'set_note_text', 'ensure_note_id', 'set_note_content',
+    ]);
   });
 
   it('accepts initialized notifications without requiring a session identifier', async () => {

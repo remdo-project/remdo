@@ -1,7 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { QueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
-import { getCachedCurrentUserBootstrap } from '#client/app/user-data/current-user-bootstrap';
 import { NOTES_QUERY_KEY } from '#client/app/user-data/stored-user-data';
 import { useUserDataRuntime } from '#client/app/user-data/user-data';
 import { api, requireData } from '#platform/http/api-client';
@@ -156,20 +155,13 @@ function workspaceEntry(
   };
 }
 
-/**
- * The account's workspaces, empty for an account without workspace access, which the
- * current-user bootstrap reports. The account's change notice keeps them current.
- */
+/** The account's workspaces, which the account's change notice keeps current. */
 export function useWorkspaces() {
   const client = useQueryClient();
   const runtime = useUserDataRuntime();
-  const { lifetime, userId } = runtime;
-  const bootstrap = useQuery(runtime.bootstrapQuery);
-  const cached = getCachedCurrentUserBootstrap();
-  const access = bootstrap.data ?? (cached?.userId === userId ? cached : undefined);
-  const enabled = access?.canUseWorkspaces === true;
-  const query = useQuery({ queryKey: ACCOUNT_QUERY, enabled, queryFn: ({ signal }) => readAccount(signal) });
-  const sharing = useQuery({ queryKey: SHARING_QUERY, enabled, queryFn: ({ signal }) => readSharing(signal) });
+  const { lifetime } = runtime;
+  const query = useQuery({ queryKey: ACCOUNT_QUERY, queryFn: ({ signal }) => readAccount(signal) });
+  const sharing = useQuery({ queryKey: SHARING_QUERY, queryFn: ({ signal }) => readSharing(signal) });
   const workspaces = useMemo(() => {
     const listed = sharing.data ?? [];
     const byId = new Map(listed.map((entry) => [entry.id, entry]));
@@ -183,17 +175,13 @@ export function useWorkspaces() {
   };
   return {
     workspaces,
-    enabled,
-    // Whether the account's list is known, empty without access, even while sharing still loads.
-    listed: access !== undefined && (!enabled || query.data !== undefined),
-    // Access is unknown until the bootstrap reports it, so an empty list isn't final before then.
-    loading: access ? enabled && (query.isPending || sharing.isPending) : bootstrap.isPending,
+    // Whether the account's list is known, even while sharing still loads.
+    listed: query.data !== undefined,
+    loading: query.isPending || sharing.isPending,
     // Whether the account's list itself failed, apart from its sharing.
-    listError: query.error ?? (access ? null : bootstrap.error),
-    error: query.error ?? sharing.error ?? (access ? null : bootstrap.error),
+    listError: query.error,
+    error: query.error ?? sharing.error,
     retry: () => {
-      if (!access) void bootstrap.refetch();
-      if (!enabled) return;
       void query.refetch();
       void sharing.refetch();
     },

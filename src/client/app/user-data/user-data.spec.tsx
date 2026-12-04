@@ -91,9 +91,13 @@ it('keeps Home usable while a source document list is unavailable and retries th
   const runtime = createUserDataRuntime('alice', client);
   let release!: (response: Response) => void;
   let listing = new Promise<Response>(resolve => { release = resolve; });
-  vi.stubGlobal('fetch', vi.fn((request: Request) => new URL(request.url).pathname === '/api/current-user'
-    ? Promise.resolve(Response.json({ userId: 'alice' }))
-    : listing));
+  vi.stubGlobal('fetch', vi.fn((request: Request) => {
+    const { pathname } = new URL(request.url);
+    if (pathname === '/api/current-user') return Promise.resolve(Response.json({ userId: 'alice' }));
+    if (pathname === '/api/workspaces') return Promise.resolve(Response.json([]));
+    if (pathname === '/api/notes/me') return Promise.resolve(Response.json({ ref: 'me', kind: 'account', text: 'alice', operations: ['read'], children: [] }));
+    return listing;
+  }));
   const Wrapper = wrapperFor(runtime);
   const view = render(<Wrapper><TestMantineProvider><MemoryRouter><Home /></MemoryRouter></TestMantineProvider></Wrapper>);
 
@@ -195,7 +199,7 @@ it('reports on Home a workspace that is no longer available', async () => {
   const runtime = createUserDataRuntime('alice', client);
   vi.stubGlobal('fetch', vi.fn(async (request: Request) => {
     const path = new URL(request.url).pathname;
-    if (path === '/api/current-user') return Response.json({ userId: 'alice', canUseWorkspaces: true });
+    if (path === '/api/current-user') return Response.json({ userId: 'alice' });
     if (path === '/api/notes/me') return Response.json({ ref: 'me', kind: 'account', text: 'alice@example.test', operations: ['read'], children: [] });
     return Response.json([]);
   }));

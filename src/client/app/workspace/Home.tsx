@@ -66,7 +66,7 @@ export default function Home() {
         sources={sources}
         workspaces={workspaces.workspaces}
         onCreateDocument={() => setCreateDialogOpen(true)}
-        onCreateWorkspace={workspaces.enabled ? () => setCreateWorkspaceOpen(true) : undefined}
+        onCreateWorkspace={() => setCreateWorkspaceOpen(true)}
         onSelectDocument={openDocument}
         onSelectWorkspace={(workspace) => openDocument(workspace.getId())}
         onUploadDocument={(file) => { void actions.uploadDocument(file); }}

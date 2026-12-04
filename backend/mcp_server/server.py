@@ -197,25 +197,14 @@ def create_app():
                 unconfirmed if writes else UNAVAILABLE,
             ) from error
 
-    async def workspaces_allowed(user):
-        return await run_database(notes.can_use_workspaces, user)
-
     async def list_tools(ctx, params):
-        try:
-            allowed = await workspaces_allowed(ctx.request.state.mcp_user)
-        except OperationError as error:
-            # Users without workspaces, such as directory reviewers, still get their tools.
-            report(error)
-            allowed = False
-        return types.ListToolsResult(tools=[*tools, *note_tools] if allowed else tools)
+        return types.ListToolsResult(tools=[*tools, *note_tools])
 
     # Validate here so errors keep RemDo's coded tool envelope, including a field path.
     async def call_tool(ctx, params):
         name, arguments = params.name, params.arguments or {}
         try:
-            if name not in validators or (
-                name in note_tool_names and not await workspaces_allowed(ctx.request.state.mcp_user)
-            ):
+            if name not in validators:
                 raise OperationError("INVALID_ARGUMENT", f"Tool {name} not found")
             validation = next(validators[name].iter_errors(arguments), None)
             if validation:
