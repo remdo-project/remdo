@@ -15,6 +15,10 @@ candidates and opening a result: notes within a document, documents on Home.
   produces no flat results.
 - **`No notes`:** the empty-state label shown when the current query is empty
   and the active document has no search candidates.
+- **Name order:** the order of names matching a query: names beginning with
+  the query's tokens in order, separated by single spaces, then names in which
+  every token begins a word, then the rest. Comparison ignores case and
+  whitespace runs, and names of equal rank keep their listed order.
 
 ## Scope and boundaries
 
@@ -126,8 +130,9 @@ labeled **Search documents**. The document list is its result list, shown whethe
 or not the search box has focus, so Search Mode does not apply.
 
 1. The query is tokenized as for notes. A document matches when every token is a
-   case-insensitive substring of its full name. Matches keep the
-   list's order, and an empty query lists every document. When a non-empty query
+   case-insensitive substring of its full name. Matches appear in
+   [name order](#definitions) within each of the list's groups, and an empty
+   query lists every document. When a non-empty query
    matches nothing, Home shows **No documents match** in place of the list.
 2. The highlighted document is the [active row](./home.md#active-row). When input has chosen no row, a
    non-empty query highlights the first match, cued as keyboard-chosen, and an
