@@ -186,10 +186,13 @@ Gaps:
   The file then saves the nearest shape it holds, a list item or the heading's
   child, while the editor keeps showing what was typed and the source pane
   turns read-only.
-- **Slow saves of large documents.** A live save of a 10,000-note document
-  takes about 2 seconds of Python CPU in the hub's write path, mostly the text
-  edit and two reads, and Django's synchronous views run one at a time, so it
-  holds up other users' requests.
+- **Slow saves of large documents.** A live save that changes a 10,000-note
+  document's text takes about 2 seconds of Python CPU in the hub's write path,
+  mostly reading three texts: the room's, the file's and the edit's. Django's
+  synchronous views run one at a time, so it holds up other users' requests
+  (see Server capacity under load). Keeping each file version's parsed text, as
+  its reading is kept, would skip the file's read; whether that cache is shared
+  depends on how saves stop blocking each other, threads or processes.
 - **Partial room saves.** Outside development and tests, the editor's
   configuration only reports a load error, so a workspace room whose state
   doesn't load whole reads, and saves to its file, as what loaded.
