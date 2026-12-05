@@ -22,8 +22,8 @@ The [OpenAI plugin](openai-plugin.md) distributes the hosted MCP connection for 
 The server exposes tools that list, create, and rename the user's documents,
 read a document or one note's subtree, append notes, and set a note's child
 [list type](../outliner/list-types.md#type-conversion). They act on
-[workspaces](../outliner/note-model.md#note-kinds) through
-[note operations](../outliner/note-operations.md): a document is a workspace,
+[notebooks](../outliner/note-model.md#note-kinds) through
+[note operations](../outliner/note-operations.md): a document is a notebook,
 holding the notes of its document.
 
 The server also offers one tool per
@@ -31,11 +31,11 @@ The server also offers one tool per
 such as `read_note`, `insert_note` and `delete_note`. Each applies one
 operation and addresses notes by
 [reference](../outliner/note-model.md#note-kinds), so reading `me` lists the
-user's workspaces.
+user's notebooks.
 
-- A document's title is its workspace's name: 1 to 200 characters, not all
+- A document's title is its notebook's name: 1 to 200 characters, not all
   whitespace.
-- A tool addresses a document by its workspace ID as its `documentId`, and a
+- A tool addresses a document by its notebook ID as its `documentId`, and a
   note with an [ID](../outliner/note-ids.md) by its
   [`noteAddress`](../outliner/note-ids.md#global-addresses). Results that
   identify documents or notes include their URLs.

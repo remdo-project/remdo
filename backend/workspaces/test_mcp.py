@@ -42,7 +42,7 @@ class WorkspaceMcpTests(McpClient, TransactionTestCase):
 
     async def test_an_agent_creates_reads_and_changes_a_document(self):
         inserted = await self.call_json(
-            "insert_note", {"kind": "workspace", "text": "Plan", "content": "- a\n"}
+            "insert_note", {"kind": "notebook", "text": "Plan", "content": "- a\n"}
         )
         [workspace] = inserted["results"]
         account = await self.call_json("read_note", {"depth": 2})
@@ -69,7 +69,7 @@ class WorkspaceMcpTests(McpClient, TransactionTestCase):
 
     async def test_an_agent_reads_the_notes_matching_a_query(self):
         await self.call_json(
-            "insert_note", {"kind": "workspace", "text": "Plan", "content": "- a\n- b\n"}
+            "insert_note", {"kind": "notebook", "text": "Plan", "content": "- a\n- b\n"}
         )
 
         account = await self.call_json("read_note", {"query": "b", "limit": 1})
@@ -87,7 +87,7 @@ class WorkspaceMcpTests(McpClient, TransactionTestCase):
 
     async def test_an_agent_links_a_note_and_edits_it_by_its_id(self):
         inserted = await self.call_json(
-            "insert_note", {"kind": "workspace", "text": "Plan", "content": "- a\n- b\n"}
+            "insert_note", {"kind": "notebook", "text": "Plan", "content": "- a\n- b\n"}
         )
         [workspace] = inserted["results"]
         document = await self.call_json(
@@ -106,7 +106,7 @@ class WorkspaceMcpTests(McpClient, TransactionTestCase):
 
     async def test_an_agent_inserts_moves_and_deletes_notes(self):
         inserted = await self.call_json(
-            "insert_note", {"kind": "workspace", "text": "Plan", "content": "- a\n"}
+            "insert_note", {"kind": "notebook", "text": "Plan", "content": "- a\n"}
         )
         [workspace] = inserted["results"]
         readme = f"{workspace['ref']}/README.md"
@@ -120,12 +120,12 @@ class WorkspaceMcpTests(McpClient, TransactionTestCase):
         self.assertEqual(content.decode(), "- c\n- a\n")
 
     async def test_a_tool_runs_only_its_own_operation(self):
-        result = await self.call("insert_note", {"op": "delete", "kind": "workspace", "text": "x"})
+        result = await self.call("insert_note", {"op": "delete", "kind": "notebook", "text": "x"})
 
         self.assertTrue(self.error_text(result).startswith("INVALID_ARGUMENT: "))
 
     async def test_an_agent_creates_a_workspace(self):
-        await self.call_json("insert_note", {"kind": "workspace", "text": "Team"})
+        await self.call_json("insert_note", {"kind": "notebook", "text": "Team"})
 
         account = await self.call_json("read_note", {})
         self.assertEqual([child["text"] for child in account["children"]], ["New Document", "Team"])

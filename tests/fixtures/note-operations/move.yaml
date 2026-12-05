@@ -1,4 +1,4 @@
-# Each case: a workspace document's text before, operations whose targets, parents and siblings name
+# Each case: a notebook document's text before, operations whose targets, parents and siblings name
 # notes by their text (or README.md for the document), then the text after or the refusal's code.
 
 - name: a note moves first among its siblings

@@ -37,7 +37,7 @@ contract.
    - **View:** acts on the current [zoom boundary](./zoom.md#definitions).
 2. Actions follow the target's [note kind](./note-model.md#note-kinds) and capabilities. Editor-note and
    child-list-type actions require an editor-note target; document actions
-   require a document target. View actions require an open document view. A
+   require a document target. View actions require a document view. A
    header supplies its represented note as the target, subject to the
    [header's structural boundary](./location-header.md#structural-boundary).
 3. Note actions:
@@ -47,8 +47,8 @@ contract.
    - Fold/Unfold per [Folding](./folding.md), hidden when single-note folding is
      unavailable, shortcut `F` when the menu is open.
    - Zoom per [Zoom](./zoom.md), shortcut `Z`.
-   - Rename… and Delete… for a workspace, per [Workspace actions](./home.md#workspace-actions), and
-     Share… for one the current user owns, per [Workspace sharing](../access/access-control.md#workspace-sharing).
+   - Rename… and Delete… for a notebook, per [Notebook actions](./home.md#notebook-actions), and
+     Share… for one the current user owns, per [Notebook sharing](../access/access-control.md#notebook-sharing).
 4. Children actions:
    - Child list type actions per [List types](./list-types.md#type-conversion):
      bulleted list, numbered list and check list, each shown when it would

@@ -157,7 +157,7 @@ class McpTests(McpClient, TransactionTestCase):
             (
                 "create_document",
                 {"title": "x" * 201},
-                "title: a workspace name has 1 to 200 characters",
+                "title: a notebook name has 1 to 200 characters",
             ),
         ]:
             with (

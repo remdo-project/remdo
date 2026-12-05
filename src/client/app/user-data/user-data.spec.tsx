@@ -7,8 +7,8 @@ import { createUserDataRuntime, NOTES_QUERY_KEY, resetUserDataRuntime } from './
 import UserDataRuntimeBoundary from './UserDataRuntimeBoundary';
 import { getCachedCurrentUserBootstrap } from './current-user-bootstrap';
 import { UserDataContext } from './user-data';
-import Home from '#client/app/workspace/Home';
-import { WORKSPACE_UNAVAILABLE_STATE } from '#client/app/workspace/workspaces/workspace-unavailable';
+import Home from '#client/app/notebook/Home';
+import { NOTEBOOK_UNAVAILABLE_STATE } from '#client/app/notebook/notebooks/notebook-unavailable';
 import { TestMantineProvider } from '#tests';
 
 vi.mock('#client/app/session/client', () => ({
@@ -35,12 +35,12 @@ it('stores the current-user bootstrap once the account runtime starts', async ()
   await vi.waitFor(() => expect(getCachedCurrentUserBootstrap()).toEqual({ userId: 'alice' }));
 });
 
-const accountListing = (workspaces: { ref: string; text: string }[]) => Response.json({
+const accountListing = (notebooks: { ref: string; text: string }[]) => Response.json({
   ref: 'me', kind: 'account', text: 'alice@example.test', operations: ['read'],
-  children: workspaces.map(({ ref, text }) => ({ ref, kind: 'workspace', text, operations: ['read'], version: 'v' })),
+  children: notebooks.map(({ ref, text }) => ({ ref, kind: 'notebook', text, operations: ['read'], version: 'v' })),
 });
 
-it('keeps Home usable while the workspace list is unavailable and retries the failed listing', async () => {
+it('keeps Home usable while the notebook list is unavailable and retries the failed listing', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const runtime = createUserDataRuntime('alice', client);
   let release!: (response: Response) => void;
@@ -48,7 +48,7 @@ it('keeps Home usable while the workspace list is unavailable and retries the fa
   vi.stubGlobal('fetch', vi.fn((request: Request) => {
     const { pathname } = new URL(request.url);
     if (pathname === '/api/current-user') return Promise.resolve(Response.json({ userId: 'alice' }));
-    if (pathname === '/api/workspaces') return Promise.resolve(Response.json([]));
+    if (pathname === '/api/notebooks') return Promise.resolve(Response.json([]));
     return listing;
   }));
   const Wrapper = wrapperFor(runtime);
@@ -58,7 +58,7 @@ it('keeps Home usable while the workspace list is unavailable and retries the fa
   expect(screen.getByRole('heading', { name: 'Home' })).toBeInTheDocument();
   expect(screen.queryByRole('alert')).toBeNull();
   await act(async () => release(new Response(null, { status: 503 })));
-  expect(await screen.findByRole('alert')).toHaveTextContent('Could not load workspaces');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not load notebooks');
 
   listing = Promise.resolve(accountListing([{ ref: 'research', text: 'Research' }]));
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
@@ -66,7 +66,7 @@ it('keeps Home usable while the workspace list is unavailable and retries the fa
   expect(screen.queryByRole('alert')).toBeNull();
 });
 
-it('keeps listed workspaces visible through a Home refresh failure and retries with current names', async () => {
+it('keeps listed notebooks visible through a Home refresh failure and retries with current names', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const runtime = createUserDataRuntime('alice', client);
   let unavailable = false;
@@ -75,7 +75,7 @@ it('keeps listed workspaces visible through a Home refresh failure and retries w
     const { pathname } = new URL(request.url);
     if (pathname === '/api/current-user') return Response.json({ userId: 'alice' });
     if (unavailable) return new Response(null, { status: 503 });
-    return pathname === '/api/workspaces' ? Response.json([]) : accountListing([{ ref: 'research', text }]);
+    return pathname === '/api/notebooks' ? Response.json([]) : accountListing([{ ref: 'research', text }]);
   }));
   const Wrapper = wrapperFor(runtime);
   const view = render(<Wrapper><TestMantineProvider><MemoryRouter><Home /></MemoryRouter></TestMantineProvider></Wrapper>);
@@ -84,7 +84,7 @@ it('keeps listed workspaces visible through a Home refresh failure and retries w
 
   unavailable = true;
   await act(async () => { await client.refetchQueries({ queryKey: NOTES_QUERY_KEY }); });
-  expect(await screen.findByRole('alert')).toHaveTextContent('Could not load workspaces');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not load notebooks');
   expect(screen.getByRole('button', { name: 'Research' })).toBeInTheDocument();
 
   unavailable = false;
@@ -94,7 +94,7 @@ it('keeps listed workspaces visible through a Home refresh failure and retries w
   expect(screen.queryByRole('alert')).toBeNull();
 });
 
-it('reports on Home a workspace that is no longer available', async () => {
+it('reports on Home a notebook that is no longer available', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const runtime = createUserDataRuntime('alice', client);
   vi.stubGlobal('fetch', vi.fn(async (request: Request) => {
@@ -108,7 +108,7 @@ it('reports on Home a workspace that is no longer available', async () => {
     <Wrapper>
       <TestMantineProvider>
         <MemoryRouter>
-          <Link state={WORKSPACE_UNAVAILABLE_STATE} to="/">Open gone</Link>
+          <Link state={NOTEBOOK_UNAVAILABLE_STATE} to="/">Open gone</Link>
           <Home />
         </MemoryRouter>
       </TestMantineProvider>
@@ -118,6 +118,6 @@ it('reports on Home a workspace that is no longer available', async () => {
 
   fireEvent.click(screen.getByRole('link', { name: 'Open gone' }));
 
-  expect(await screen.findByRole('alert')).toHaveTextContent('This workspace is no longer available.');
+  expect(await screen.findByRole('alert')).toHaveTextContent('This notebook is no longer available.');
   expect(screen.getByRole('heading', { name: 'Home' })).toBeInTheDocument();
 });

@@ -5,16 +5,16 @@ import { $requireRootContentList } from '#client/editor/outline/schema';
 import { getContentSiblings } from '#client/editor/outline/list-structure';
 import { markerState } from '#client/editor/outline/note-state';
 import { $setState } from 'lexical';
-import { createLexicalOpenDocumentRuntime } from './lexical-open-document';
+import { createLexicalEditorSessionRuntime } from './lexical-editor-session';
 
 describe('document note in an opened editor', () => {
   it('exposes real parents between editor notes and the document content', meta({ fixture: 'tree-list-types' }), ({ remdo }) => {
     const docId = remdo.getCollabDocId();
-    const runtime = createLexicalOpenDocumentRuntime({ editor: remdo.editor, docId });
+    const runtime = createLexicalEditorSessionRuntime({ editor: remdo.editor, docId });
     onTestFinished(runtime.dispose);
     runtime.start();
     runtime.setSourceReady(true);
-    const { root, noteRef } = runtime.openDocument;
+    const { root, noteRef } = runtime.editorSession;
     const parent = noteRef('note2').getParent();
     expect(parent.getKind()).toBe('editor-note');
     expect(parent.as('editor-note').getText()).toBe('note1');
@@ -26,9 +26,9 @@ describe('document note in an opened editor', () => {
   });
 
   it('observes root children and independent readiness without loading missing data', meta({ fixture: 'flat' }), async ({ remdo }) => {
-    const runtime = createLexicalOpenDocumentRuntime({ editor: remdo.editor, docId: remdo.getCollabDocId() });
+    const runtime = createLexicalEditorSessionRuntime({ editor: remdo.editor, docId: remdo.getCollabDocId() });
     onTestFinished(runtime.dispose);
-    const root = runtime.openDocument.root;
+    const root = runtime.editorSession.root;
     const changed = vi.fn();
     onTestFinished(root.subscribe(changed));
     runtime.start();
@@ -59,11 +59,11 @@ describe('document note in an opened editor', () => {
   });
 
   it('lets root subscribers perform another content operation after a child-list change', meta({ fixture: 'flat' }), async ({ remdo }) => {
-    const runtime = createLexicalOpenDocumentRuntime({ editor: remdo.editor, docId: remdo.getCollabDocId() });
+    const runtime = createLexicalEditorSessionRuntime({ editor: remdo.editor, docId: remdo.getCollabDocId() });
     onTestFinished(runtime.dispose);
     runtime.start();
     runtime.setSourceReady(true);
-    const root = runtime.openDocument.root;
+    const root = runtime.editorSession.root;
     let appended = false;
     let followup: Promise<string[]> | undefined;
     onTestFinished(root.subscribe(() => {
@@ -80,7 +80,7 @@ describe('document note in an opened editor', () => {
 
   it('expires one opened reference permanently while other references to the document remain usable', meta({ fixture: 'flat' }), async ({ remdo }) => {
     const open = () => {
-      const runtime = createLexicalOpenDocumentRuntime({ editor: remdo.editor, docId: remdo.getCollabDocId() });
+      const runtime = createLexicalEditorSessionRuntime({ editor: remdo.editor, docId: remdo.getCollabDocId() });
       onTestFinished(runtime.dispose);
       runtime.start();
       runtime.setSourceReady(true);
@@ -88,7 +88,7 @@ describe('document note in an opened editor', () => {
     };
     const first = open();
     const second = open();
-    const oldRoot = first.openDocument.root;
+    const oldRoot = first.editorSession.root;
     const changed = vi.fn();
     const stop = oldRoot.subscribe(changed);
     first.dispose();
@@ -97,9 +97,9 @@ describe('document note in an opened editor', () => {
     expect(oldRoot.getChildren).toThrow(NoteUnavailableError);
     expect(oldRoot.content.getChildren).toThrow(NoteUnavailableError);
     await expect(oldRoot.content.appendChildren([{ text: 'Must not write' }])).rejects.toThrow(NoteUnavailableError);
-    expect(second.openDocument.root.content.getChildren()[0]!.getText()).toBe('note1');
+    expect(second.editorSession.root.content.getChildren()[0]!.getText()).toBe('note1');
 
-    const reopened = open().openDocument.root;
+    const reopened = open().editorSession.root;
     expect(reopened.getId()).toBe(oldRoot.getId());
     expect(reopened).not.toBe(oldRoot);
     expect(reopened.content.getChildren()[0]!.getText()).toBe('note1');
@@ -109,7 +109,7 @@ describe('document note in an opened editor', () => {
   });
 
   it('gives content-only hosts a document identity without inventing metadata', meta({ fixture: 'flat' }), ({ remdo }) => {
-    const root = remdo.openDocument.root;
+    const root = remdo.editorSession.root;
     expect(root.getId()).toBe(remdo.getCollabDocId());
     expect(root.getKind()).toBe('document');
     expect(root.getParent).toThrow(NoteUnavailableError);

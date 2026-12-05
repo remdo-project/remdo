@@ -2,7 +2,7 @@ import { expect, isolatedTest as test } from '#editor/fixtures';
 import { editorLocator, homeSearch, homeView, homeZoomBreadcrumb, openDocumentFromHome } from '#editor/locators';
 import { ensureReady, load, waitForSynced } from './_support/bridge';
 import { createEditorDocumentPath } from './_support/routes';
-import { callNotes, createUserWorkspace } from '../_support/documents';
+import { callNotes, createUserNotebook } from '../_support/documents';
 
 const tintedRowCount = (rows: ReturnType<typeof homeView>) => rows.evaluateAll(
   (items) => items.filter((item) => getComputedStyle(item).backgroundColor !== 'rgba(0, 0, 0, 0)').length,
@@ -11,7 +11,7 @@ const tintedRowCount = (rows: ReturnType<typeof homeView>) => rows.evaluateAll(
 test.describe('Home', () => {
   test('keeps one row action visible through hover, keyboard and overlays', async ({ page, editor }) => {
     await editor.load('basic');
-    await createUserWorkspace(page, 'Another document');
+    await createUserNotebook(page, 'Another document');
     await homeZoomBreadcrumb(page).click();
     const home = homeView(page);
     const rows = home.getByRole('listitem');
@@ -64,7 +64,7 @@ test.describe('Home', () => {
   test('keeps one active row through search keys, hover and scrolling', async ({ page, editor }) => {
     await page.setViewportSize({ width: 1000, height: 500 });
     await editor.load('basic');
-    await callNotes(page, Array.from({ length: 8 }, (_, index) => ({ op: 'insert' as const, parent: 'me', kind: 'workspace', text: `Document ${index + 1}` })));
+    await callNotes(page, Array.from({ length: 8 }, (_, index) => ({ op: 'insert' as const, parent: 'me', kind: 'notebook', text: `Document ${index + 1}` })));
     await homeZoomBreadcrumb(page).click();
     const home = homeView(page);
     const rows = home.getByRole('listitem');
@@ -229,7 +229,7 @@ test.describe('Home', () => {
     const home = homeView(page);
     const [heading, create, row] = [
       await home.getByRole('heading', { name: 'Home', level: 1 }).boundingBox(),
-      await home.getByRole('button', { name: 'New workspace', exact: true }).boundingBox(),
+      await home.getByRole('button', { name: 'New notebook', exact: true }).boundingBox(),
       await home.getByRole('listitem').first().boundingBox(),
     ];
 
@@ -278,13 +278,13 @@ test.describe('Home', () => {
     await expect(editorLocator(page)).toBeVisible();
   });
 
-  test('creates a workspace from Home and returns to Home with Back', async ({ page, editor }) => {
+  test('creates a notebook from Home and returns to Home with Back', async ({ page, editor }) => {
     await editor.load('basic');
     await homeZoomBreadcrumb(page).click();
     const home = homeView(page);
-    await home.getByRole('button', { name: 'New workspace', exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: 'New workspace' });
-    const input = dialog.getByRole('textbox', { name: 'Workspace name' });
+    await home.getByRole('button', { name: 'New notebook', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'New notebook' });
+    const input = dialog.getByRole('textbox', { name: 'Notebook name' });
     await expect(input).toBeFocused();
     await expect(page).toHaveURL('/');
     await input.press('Enter');
@@ -303,10 +303,10 @@ test.describe('Home', () => {
     const home = homeView(page);
     await expect(home.locator(`[data-home-document-ref="${editor.docId}"]`)).toBeVisible();
     const initialCount = await home.getByRole('listitem').count();
-    const trigger = home.getByRole('button', { name: 'New workspace', exact: true });
+    const trigger = home.getByRole('button', { name: 'New notebook', exact: true });
     await trigger.click();
-    const dialog = page.getByRole('dialog', { name: 'New workspace' });
-    const input = dialog.getByRole('textbox', { name: 'Workspace name' });
+    const dialog = page.getByRole('dialog', { name: 'New notebook' });
+    const input = dialog.getByRole('textbox', { name: 'Notebook name' });
     await expect(input).toBeFocused();
     const suggestion = await input.inputValue();
     expect(await input.evaluate((element: HTMLInputElement) => [element.selectionStart, element.selectionEnd]))
@@ -358,11 +358,11 @@ test.describe('Home', () => {
       } else await route.continue();
     });
 
-    await home.getByRole('button', { name: 'New workspace', exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: 'New workspace' });
-    const input = dialog.getByRole('textbox', { name: 'Workspace name' });
+    await home.getByRole('button', { name: 'New notebook', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'New notebook' });
+    const input = dialog.getByRole('textbox', { name: 'Notebook name' });
     await input.fill('Retry from keyboard');
-    await dialog.getByRole('button', { name: 'Create workspace' }).press('Enter');
+    await dialog.getByRole('button', { name: 'Create notebook' }).press('Enter');
     await expect.poll(() => attempts).toBe(1);
     await expect(dialog.getByRole('status')).toHaveText('Creating…');
     await expect(input).toBeFocused();
@@ -386,7 +386,7 @@ test.describe('Home', () => {
 
   test('keeps the content of each document when switching between documents through Home', async ({ page, captureCreatedDoc }) => {
     const sourceTitle = `Source Document ${Date.now()}`;
-    const sourceId = await createUserWorkspace(page, sourceTitle);
+    const sourceId = await createUserNotebook(page, sourceTitle);
     await seedDocument(page, sourceId, 'tree-complex');
 
     await page.goto(createEditorDocumentPath(sourceId));
@@ -395,8 +395,8 @@ test.describe('Home', () => {
 
     const createdDocId = await captureCreatedDoc(page, async () => {
       await homeZoomBreadcrumb(page).click();
-      await homeView(page).getByRole('button', { name: 'New workspace', exact: true }).click();
-      await page.getByRole('dialog', { name: 'New workspace' }).getByRole('button', { name: 'Create workspace' }).click();
+      await homeView(page).getByRole('button', { name: 'New notebook', exact: true }).click();
+      await page.getByRole('dialog', { name: 'New notebook' }).getByRole('button', { name: 'Create notebook' }).click();
     });
     await expect(page).toHaveURL(createEditorDocumentPath(createdDocId));
     await ensureReady(page);

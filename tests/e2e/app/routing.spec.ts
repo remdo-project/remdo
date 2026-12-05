@@ -8,7 +8,7 @@ import {
   unauthenticatedTest,
 } from '#e2e/fixtures';
 import type { Page } from '#e2e/fixtures';
-import { createUserWorkspace } from '../_support/documents';
+import { createUserNotebook } from '../_support/documents';
 
 const homeSearch = (page: Page) => page.getByRole('combobox', { name: 'Search documents' });
 
@@ -67,7 +67,7 @@ test.describe('Routing', () => {
   });
 
   test('keeps Home and a document at distinct reloadable URLs', async ({ page }) => {
-    const documentPath = `/n/${await createUserWorkspace(page, 'Routing document')}`;
+    const documentPath = `/n/${await createUserNotebook(page, 'Routing document')}`;
 
     await page.goto('/');
     await expectPath(page, '/');
@@ -86,9 +86,9 @@ test.describe('Routing', () => {
   });
 
   test('opens server-rendered About from Home and document navigation', async ({ page }) => {
-    const workspace = await createUserWorkspace(page, 'About navigation');
+    const notebook = await createUserNotebook(page, 'About navigation');
 
-    for (const path of ['/', `/n/${workspace}`]) {
+    for (const path of ['/', `/n/${notebook}`]) {
       await page.goto(path);
       await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'About', exact: true }).click();
       await expectPath(page, '/about/');
@@ -97,7 +97,7 @@ test.describe('Routing', () => {
     }
   });
 
-  test('reloads Home while its workspace listing is pending', async ({ page }) => {
+  test('reloads Home while its notebook listing is pending', async ({ page }) => {
     const accountList = /\/api\/notes\/me(?:\?|$)/u;
     await page.route(accountList, () => {});
     const listRequested = page.waitForRequest(accountList);
@@ -107,7 +107,7 @@ test.describe('Routing', () => {
     await page.unroute(accountList);
     await page.reload();
     await expect(homeSearch(page)).toBeFocused();
-    await expect(page.getByRole('list', { name: 'Workspaces', exact: true })
+    await expect(page.getByRole('list', { name: 'Notebooks', exact: true })
       .getByRole('button', { name: 'New Document', exact: true })).toBeVisible();
   });
 

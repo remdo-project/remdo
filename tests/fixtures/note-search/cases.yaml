@@ -1,6 +1,6 @@
 # Each case: a document's text, a query, and each note it matches, in document order: its text, or
 # its text and body.
-# The editor's document search and the workspace note search both run them, so the server matches
+# The editor's document search and the notebook note search both run them, so the server matches
 # notes as the editor does (docs/specs/outliner/search.md, Behavior 5). Dates stay out: the editor
 # labels them in the reader's locale.
 

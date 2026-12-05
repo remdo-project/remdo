@@ -28,7 +28,7 @@ it('uses the rotated CSRF token independently of cookie names', () => {
 
 it.each([
   'https://another-source.example/api/notes',
-  `${resolveApiServerOrigin()}/internal/collaboration/workspaces/workspace/authorize`,
+  `${resolveApiServerOrigin()}/internal/collaboration/notebooks/notebook/authorize`,
 ])('does not send fixture credentials outside the local API: %s', (url) => {
   const request = withTestAuthentication(url, undefined, {
     cookie: 'session=authenticated',

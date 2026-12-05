@@ -12,7 +12,7 @@ const listed = async (client: APIRequestContext) => {
   return account.children!.filter(child => child.text !== 'New Document');
 };
 const sharing = async (client: APIRequestContext) =>
-  await (await client.get('/api/workspaces', { failOnStatusCode: true })).json() as components['schemas']['WorkspaceSharing'][];
+  await (await client.get('/api/notebooks', { failOnStatusCode: true })).json() as components['schemas']['NotebookSharing'][];
 
 it('recreates known account data without carrying over edits or added grants', async () => {
   const first = await createAccountFixture();
@@ -21,10 +21,10 @@ it('recreates known account data without carrying over edits or added grants', a
     const headers = { 'X-CSRFToken': await authenticateDjangoTestUser(writer, resolveApiServerOrigin(), first.owner) };
     await writer.post('/api/notes', {
       headers,
-      data: { operations: [{ op: 'setText', target: first.workspaces.privateOutline.id, text: 'Changed in one test' }], expected: {}, dryRun: false },
+      data: { operations: [{ op: 'setText', target: first.notebooks.privateOutline.id, text: 'Changed in one test' }], expected: {}, dryRun: false },
       failOnStatusCode: true,
     });
-    await writer.post(`/api/workspaces/${first.workspaces.privateOutline.id}/access`, {
+    await writer.post(`/api/notebooks/${first.notebooks.privateOutline.id}/access`, {
       headers, data: { email: first.recipient.email }, failOnStatusCode: true,
     });
   } finally {
@@ -36,19 +36,19 @@ it('recreates known account data without carrying over edits or added grants', a
   const reader = await request.newContext({ baseURL: resolveApiServerOrigin() });
   try {
     await authenticateDjangoTestUser(client, resolveApiServerOrigin(), next.owner);
-    const workspaces = await listed(client);
-    expect(workspaces.map(workspace => workspace.text).sort()).toEqual(['Private outline', 'Shared outline']);
-    expect(workspaces.map(workspace => workspace.ref)).not.toContain(first.workspaces.privateOutline.id);
+    const notebooks = await listed(client);
+    expect(notebooks.map(notebook => notebook.text).sort()).toEqual(['Private outline', 'Shared outline']);
+    expect(notebooks.map(notebook => notebook.ref)).not.toContain(first.notebooks.privateOutline.id);
     const owned = await sharing(client);
-    expect(owned.find(workspace => workspace.id === next.workspaces.privateOutline.id)!.members).toEqual([]);
-    expect(owned.find(workspace => workspace.id === next.workspaces.sharedOutline.id)!.members)
+    expect(owned.find(notebook => notebook.id === next.notebooks.privateOutline.id)!.members).toEqual([]);
+    expect(owned.find(notebook => notebook.id === next.notebooks.sharedOutline.id)!.members)
       .toEqual([expect.objectContaining({ email: next.recipient.email, name: 'User' })]);
     const ownerSession = await (await client.get('/api/auth/browser/v1/auth/session')).json();
     expect(ownerSession).toMatchObject({ data: { user: { is_staff: false } } });
 
     await authenticateDjangoTestUser(reader, resolveApiServerOrigin(), next.recipient);
-    expect((await listed(reader)).map(workspace => workspace.text)).toEqual(['Shared outline']);
-    expect((await sharing(reader)).find(workspace => workspace.id === next.workspaces.sharedOutline.id)!.sharedBy)
+    expect((await listed(reader)).map(notebook => notebook.text)).toEqual(['Shared outline']);
+    expect((await sharing(reader)).find(notebook => notebook.id === next.notebooks.sharedOutline.id)!.sharedBy)
       .toEqual(expect.objectContaining({ email: next.owner.email, name: 'User' }));
     const recipientSession = await (await reader.get('/api/auth/browser/v1/auth/session')).json();
     expect(recipientSession).toMatchObject({ data: { user: { is_staff: false } } });

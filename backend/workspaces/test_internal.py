@@ -31,8 +31,8 @@ class WorkspaceRoomTests(TestCase):
         self.workspace = Workspace.objects.create(name="Notes", owner=self.owner)
         WorkspaceMember.objects.create(workspace=self.workspace, user=self.member)
         self.client = Client(enforce_csrf_checks=True)
-        self.authorize_url = f"/internal/collaboration/workspaces/{self.workspace.pk}/authorize"
-        self.content = f"/internal/collaboration/workspaces/{self.workspace.pk}/content"
+        self.authorize_url = f"/internal/collaboration/notebooks/{self.workspace.pk}/authorize"
+        self.content = f"/internal/collaboration/notebooks/{self.workspace.pk}/content"
         self.headers = {"HTTP_X_REMDO_COLLABORATION_SECRET": settings.COLLAB_INTERNAL_SECRET}
 
     def load(self):

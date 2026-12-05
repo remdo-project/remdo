@@ -65,7 +65,7 @@ export function isDocumentUnsynced(docId: string): boolean {
   if (!storage) {
     return false;
   }
-  // Rooms such as `workspace:<id>` hold the separator, so a document ID like `workspace` would match their keys.
+  // Rooms such as `notebook:<id>` hold the separator, so a document ID like `notebook` would match their keys.
   const documentPrefix = `${KEY_PREFIX}${encodeURIComponent(docId)}:`;
   return unsyncedKeys(storage).some(key => key.startsWith(documentPrefix));
 }

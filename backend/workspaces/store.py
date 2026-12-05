@@ -186,7 +186,7 @@ def list_paths(workspace, folder=""):
 
 def commit(workspace, author, message, changes, folders=None, continuing=False):
     """Apply `changes` as one new revision on top of the head, or, for a continuing commit such
-    as a live document's save, add them to the open head (docs/specs/workspaces/store.md).
+    as a live document's save, add them to the open head (docs/specs/notebooks/store.md).
 
     `changes` maps each path to `(expected, content)`: `expected` is the blob ID the caller
     read, or None for a file it saw missing, and `content` is the new bytes, or None to delete

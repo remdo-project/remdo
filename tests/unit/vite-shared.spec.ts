@@ -54,7 +54,7 @@ describe('vite shared config', () => {
       expect(await logo.text()).toBe('<svg/>');
       const siteAsset = await fetch(new URL('/site-assets/asset.txt', origin));
       expect(await siteAsset.text()).toBe('site asset');
-      for (const url of ['/internal/collaboration/workspaces/private/authorize', '/%69nternal/collaboration/workspaces/private/content']) {
+      for (const url of ['/internal/collaboration/notebooks/private/authorize', '/%69nternal/collaboration/notebooks/private/content']) {
         const before = receivedHeaders.length;
         const response = await fetch(new URL(url, origin));
         expect(response.status).toBe(404);

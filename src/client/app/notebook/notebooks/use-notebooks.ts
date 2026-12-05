@@ -1,0 +1,220 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import type { QueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { NothingStoredError, NOTES_QUERY_KEY, storedNotebookList, storeNotebookList } from '#client/app/user-data/stored-user-data';
+import { useUserDataRuntime } from '#client/app/user-data/user-data';
+import { api, requireData } from '#platform/http/api-client';
+import type { components } from '#platform/http/api-schema';
+import { callNotes, readNote } from './notes-api';
+import type { NoteOperation, NoteRead } from './notes-api';
+
+const ACCOUNT_QUERY = [...NOTES_QUERY_KEY, 'me'] as const;
+// Under the notes key, so the account's change notice rereads it with the list.
+const SHARING_QUERY = [...NOTES_QUERY_KEY, 'sharing'] as const;
+/** Mirrors WORKSPACE_NAME_MAX_LENGTH in backend/workspaces/models.py. */
+export const NOTEBOOK_NAME_MAX_LENGTH = 200;
+
+type NotebookSharing = components['schemas']['NotebookSharing'];
+export type NotebookMember = components['schemas']['NotebookMember'];
+export type NotebookContact = components['schemas']['DocumentContact'];
+export type NotebookSharingStatus = 'private' | 'shared-by-you' | 'shared-with-you';
+
+export interface NotebookEntry {
+  getId: () => string;
+  getText: () => string;
+  canRename: () => boolean;
+  /** Whether the user owns the notebook, so can add members; false until sharing loads. */
+  canShareWith: () => boolean;
+  canDelete: () => boolean;
+  /** Who else has access, from the user's side; null until sharing loads. */
+  getSharing: () => NotebookSharingStatus | null;
+  /** The members, in the order they were added; listed for the owner only. */
+  getMembers: () => readonly NotebookMember[];
+  /** People to suggest as members, from the user's other notebooks. */
+  getSharingSuggestions: () => readonly NotebookContact[];
+  rename: (name: string) => Promise<void>;
+  delete: () => Promise<void>;
+  shareWith: (email: string) => Promise<NotebookMember>;
+}
+
+const ADD_FAILED = 'Could not add access. Try again.';
+
+interface Account {
+  client: QueryClient;
+  userId: string;
+  lifetime: AbortSignal;
+}
+
+const readAccount = (signal?: AbortSignal) => readNote('me', { depth: 1 }, signal);
+
+// Called only for a list that becomes the query's data, so storage never holds an older one.
+function keep({ userId, lifetime }: Account, list: NoteRead) {
+  if (!lifetime.aborted) storeNotebookList(userId, list);
+  return list;
+}
+
+function storedAccount(stored: unknown): NoteRead | null {
+  const children = (stored as { children?: unknown } | null)?.children;
+  const listed = Array.isArray(children) && children.every((notebook: Partial<Record<keyof NoteRead, unknown>> | null) => (
+    typeof notebook?.ref === 'string' && typeof notebook.text === 'string' && Array.isArray(notebook.operations)
+  ));
+  return listed ? stored as NoteRead : null;
+}
+
+async function readAccountOrStored(account: Account, signal: AbortSignal) {
+  let list: NoteRead;
+  try {
+    list = await readAccount(signal);
+  } catch (error) {
+    return storedNotebookList(account.userId, error, storedAccount);
+  }
+  return keep(account, list);
+}
+
+const readSharing = async (signal?: AbortSignal) => requireData(await api.GET('/api/notebooks', { signal }));
+
+// The list is read outside the query, which a notice's reread could cancel and resolve with
+// the old list, so a change resolves only once the list reflects it.
+async function confirm<T>(
+  { client, lifetime }: Account,
+  queryKey: readonly unknown[],
+  read: (signal: AbortSignal) => Promise<T>,
+  kept?: (list: T) => void,
+) {
+  await client.cancelQueries({ queryKey });
+  const landed = () => client.getQueryState(queryKey)?.dataUpdatedAt;
+  const before = landed();
+  try {
+    const list = await read(lifetime);
+    // A query read landing meanwhile started after the change, so it is at least as new.
+    if (landed() === before && !lifetime.aborted) {
+      client.setQueryData(queryKey, list);
+      kept?.(list);
+    }
+  } catch {
+    // A failed reread must not turn the change's outcome into a failure.
+    if (!lifetime.aborted) void client.invalidateQueries({ queryKey });
+  }
+}
+
+async function change(account: Account, operation: NoteOperation, alsoSharing = false) {
+  try {
+    return await callNotes([operation], account.lifetime);
+  } finally {
+    await Promise.all([
+      confirm(account, ACCOUNT_QUERY, readAccount, (list) => keep(account, list)),
+      alsoSharing && confirm(account, SHARING_QUERY, readSharing),
+    ]);
+  }
+}
+
+async function share(account: Account, notebookId: string, email: string): Promise<NotebookMember> {
+  const result = await api.POST('/api/notebooks/{notebook_id}/access', {
+    params: { path: { notebook_id: notebookId } }, body: { email }, signal: account.lifetime,
+  }).catch((error: unknown) => {
+    if (account.lifetime.aborted) throw error;
+    throw new Error(ADD_FAILED);
+  });
+  if (result.response.status === 404) throw new Error('This notebook is no longer available.');
+  if (result.response.status === 429) throw new Error('Too many attempts. Try again later.');
+  if (result.response.status === 400) {
+    throw new Error(result.error?.email?.[0] ?? 'That email was rejected. Check the address and try again.');
+  }
+  if (!result.data) throw new Error(ADD_FAILED);
+  await confirm(account, SHARING_QUERY, readSharing);
+  return result.data;
+}
+
+/** Members of the user's notebooks, then owners of notebooks shared with them, each by name. */
+function sharingSuggestions(listed: readonly NotebookSharing[], sharing: NotebookSharing) {
+  const excluded = new Set(sharing.members.map(({ memberUserId }) => memberUserId));
+  const contacts = new Map<string, { contact: NotebookContact; outgoing: boolean }>();
+  for (const { sharedBy, members } of listed) {
+    if (sharedBy) {
+      if (!contacts.has(sharedBy.userId)) contacts.set(sharedBy.userId, { contact: sharedBy, outgoing: false });
+      continue;
+    }
+    for (const { memberUserId: userId, email, name } of members) {
+      contacts.set(userId, { contact: { userId, email, name }, outgoing: true });
+    }
+  }
+  return [...contacts.values()]
+    .filter(({ contact }) => !excluded.has(contact.userId))
+    .sort((a, b) => (
+      Number(b.outgoing) - Number(a.outgoing)
+      || (a.contact.name || a.contact.email).localeCompare(b.contact.name || b.contact.email)
+      || a.contact.email.localeCompare(b.contact.email)
+    ))
+    .map(({ contact }) => contact);
+}
+
+function sharingStatus(sharing: NotebookSharing | undefined): NotebookSharingStatus | null {
+  if (!sharing) return null;
+  if (sharing.sharedBy) return 'shared-with-you';
+  return sharing.members.length > 0 ? 'shared-by-you' : 'private';
+}
+
+function notebookEntry(
+  account: Account,
+  notebook: NoteRead,
+  listed: readonly NotebookSharing[],
+  sharing: NotebookSharing | undefined,
+): NotebookEntry {
+  const { ref, text, operations } = notebook;
+  const owned = sharing?.sharedBy === null;
+  let suggestions: readonly NotebookContact[] | undefined;
+  return {
+    getId: () => ref,
+    getText: () => text,
+    canRename: () => operations.includes('setText'),
+    canShareWith: () => owned,
+    canDelete: () => operations.includes('delete'),
+    getSharing: () => sharingStatus(sharing),
+    getMembers: () => sharing?.members ?? [],
+    getSharingSuggestions: () => sharing && owned ? suggestions ??= sharingSuggestions(listed, sharing) : [],
+    rename: async (name) => { await change(account, { op: 'setText', target: ref, text: name }); },
+    delete: async () => { await change(account, { op: 'delete', target: ref, withChildren: true }); },
+    shareWith: (email) => share(account, ref, email),
+  };
+}
+
+/** The account's notebooks, which the account's change notice keeps current. */
+export function useNotebooks() {
+  const client = useQueryClient();
+  const { userId, lifetime } = useUserDataRuntime();
+  const account = useMemo(() => ({ client, userId, lifetime }), [client, userId, lifetime]);
+  const query = useQuery({
+    queryKey: ACCOUNT_QUERY,
+    queryFn: ({ signal }) => readAccountOrStored(account, signal),
+    // Offline, the read runs, so it can fall back to the stored list.
+    networkMode: 'always',
+    refetchOnReconnect: true,
+  });
+  const sharing = useQuery({ queryKey: SHARING_QUERY, queryFn: ({ signal }) => readSharing(signal) });
+  const notebooks = useMemo(() => {
+    const listed = sharing.data ?? [];
+    const byId = new Map(listed.map((entry) => [entry.id, entry]));
+    return query.data?.children?.map((notebook) => notebookEntry(account, notebook, listed, byId.get(notebook.ref))) ?? [];
+  }, [account, query.data, sharing.data]);
+  const create = async (name: string) => {
+    // The new notebook's sharing names its owner, who can share it.
+    const result = await change(account, { op: 'insert', parent: 'me', kind: 'notebook', text: name }, true);
+    return String(result.results[0]?.ref);
+  };
+  return {
+    notebooks,
+    // Whether the account's list is known, even while sharing still loads.
+    listed: query.data !== undefined,
+    refreshing: query.isFetching,
+    loading: query.isPending || sharing.isPending,
+    // Unlike error, ignores sharing.
+    listUnavailable: query.error !== null,
+    // Offline with nothing stored, only reconnecting can load the list.
+    error: (query.error instanceof NothingStoredError ? null : query.error) ?? sharing.error,
+    retry: () => {
+      void query.refetch();
+      void sharing.refetch();
+    },
+    create,
+  };
+}

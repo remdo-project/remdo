@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { meta, readOutline } from '#tests';
 import { renderRemdoEditor } from './_support/render-editor';
 import { createCollabPeer } from './_support/remdo-peers';
-import { createTestWorkspace } from './_support/workspaces';
+import { createTestNotebook } from './_support/notebooks';
 import { COLLAB_LONG_TIMEOUT_MS } from './_support/timeouts';
 
 function installAnalytics() {
@@ -46,7 +46,7 @@ describe('document edit analytics', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
   it('does not report a document that was only opened', async () => {
     const track = installAnalytics();
 
-    const { api, unmount } = await renderRemdoEditor(await createTestWorkspace());
+    const { api, unmount } = await renderRemdoEditor(await createTestNotebook());
     try {
       await api.waitForSynced();
       expect(track).not.toHaveBeenCalled();

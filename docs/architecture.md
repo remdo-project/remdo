@@ -56,7 +56,7 @@ on its [signed-out screen](specs/access/access-control.md#authenticated-app-acce
 remembered session state hides the header links. “Logout” opens the
 [sign-out confirmation](specs/access/access-control.md#logout).
 
-The signed-in app header places the [Shared with you](specs/outliner/home.md#shared-workspaces) bell between
+The signed-in app header places the [Shared with you](specs/outliner/home.md#shared-notebooks) bell between
 About and the session action.
 
 The footer links the [privacy policy](../content/pages/privacy.md), the
@@ -97,7 +97,7 @@ PostgreSQL runs as a separate service with its own lifecycle.
 ## Routing and Origin Boundary
 
 Browser collaboration uses the current same-origin collaboration endpoint for
-document WebSockets and the account's change stream for its workspace list.
+document WebSockets and the account's change stream for its notebook list.
 Django
 validates browser origins against the [configured trusted origins](specs/access/access-control.md#csrf-protection).
 
@@ -149,7 +149,7 @@ automatically, and a timeout does not imply cancellation or rollback.
 
 ### Outline tree
 
-Node converts a workspace [document](specs/outliner/note-model.md#note-kinds)'s
+Node converts a notebook [document](specs/outliner/note-model.md#note-kinds)'s
 Yjs state to and from its outline tree: the [text format](format.md)'s note
 model as JSON, which Python reads from text and writes as text. The tree holds
 the document's ID and children, each outline note's marker, checkbox, name,
@@ -217,23 +217,23 @@ Collaboration and local-persistence layers may key document state by canonical `
 
 ### App metadata
 
-Server-owned account and [workspace](specs/workspaces/store.md) records used for application reads and
+Server-owned account and [notebook](specs/notebooks/store.md) records used for application reads and
 collaboration authorization.
 
 - Storage: Django models and migrations own the server persistence boundary.
-  Request handlers authorize from ORM-backed identity, workspace ownership, and
+  Request handlers authorize from ORM-backed identity, notebook ownership, and
   membership. Browser-facing app resources use authenticated HTTP reads and
   established server-state cache tooling.
-- Change notices: after committing a change to the workspaces an account can
+- Change notices: after committing a change to the notebooks an account can
   access, made through the RemDo API, Django notifies the [Collab Hub](#collab-hub) of each
   account whose list the change affects. A notice carries no document data.
 - User bootstrap: `/api/current-user` returns the account identity consumed
   under [Authenticated App Access](specs/access/access-control.md#authenticated-app-access). `/api/notes/me` lists the
-  caller's workspaces.
+  caller's notebooks.
 - Client metadata caches are scoped by server origin and account identity.
   Ending a session clears its metadata and cancels pending reads; a late
   response cannot populate the next account's cache.
-- Cached bootstrap data and the cached workspace list stand in only for a read
+- Cached bootstrap data and the cached notebook list stand in only for a read
   that cannot reach the server. They are revalidated on online reads and
   reconnection; using the offline fallback does not make them indefinitely fresh.
 
@@ -244,25 +244,25 @@ Hocuspocus forwards the cookie and browser origin to Django before loading each
 requested document. Reconnecting repeats authorization; an established
 connection retains its authorization until disconnect.
 
-Private authorization, workspace content load/store, and workspace-list and workspace
+Private authorization, notebook content load/store, and notebook-list and notebook
 change notices are loopback-only and require the internal collaboration secret.
 Public gateways block internal routes and remove internal credential headers
-from browser traffic. The hub opens only workspace rooms, and only for browser
+from browser traffic. The hub opens only notebook rooms, and only for browser
 sessions.
 
 ## Runtime Persistence Boundary
 
-Django owns [workspace](specs/workspaces/store.md) files and their history, as Git objects, in the
-[configured database](specs/runtime/configuration.md#database). A missing workspace or a database
+Django owns [notebook](specs/notebooks/store.md) files and their history, as Git objects, in the
+[configured database](specs/runtime/configuration.md#database). A missing notebook or a database
 failure does not become an empty document.
 
-### Workspace document state
+### Notebook document state
 
-A workspace's document is the hub room `workspace:<id>`, open to its owner's
+A notebook's document is the hub room `notebook:<id>`, open to its owner's
 and members' browser sessions; integrations change it through
 [note operations](specs/outliner/note-operations.md). Its cache row holds the document's Yjs
 state, with the file version it builds on, and its tree; it is deleted with its
-workspace. The document's current tree is the
+notebook. The document's current tree is the
 row's tree when that reads as the current file, and otherwise the file's tree
 with the cache IDs [Track](#outline-tree) gives it from the row's tree, if
 any, then matched to that tree as [Apply](#outline-tree) matches; the row
@@ -277,8 +277,8 @@ keeps the cache IDs this gives, and the file is unchanged.
   reads as an empty document, and loading writes no file. **Deterministic.**
 - **Save:** a [save](#collab-hub) [writes](#outline-tree) the tree as the
   document's file, as a
-  [continuing commit](specs/workspaces/store.md#commits) by the user who last
-  edited the room, or by the workspace's owner when that user is unknown or no
+  [continuing commit](specs/notebooks/store.md#commits) by the user who last
+  edited the room, or by the notebook's owner when that user is unknown or no
   longer has access, and the tree and state it was read from with that file's
   version, in one transaction: both land or neither does. A save that leaves
   the file unchanged updates only the row, and one whose kept lines would put
@@ -318,11 +318,11 @@ state. The runtime uses Hocuspocus, with Django as its sole database accessor.
 
 The hub saves complete binary Yjs state and serializes saves per document.
 Temporary save failures retain dirty state for retries; dirty documents remain
-loaded. A deleted workspace terminates its room's connections and releases
+loaded. A deleted notebook terminates its room's connections and releases
 the cached state without retrying or acknowledging a commit.
-The hub relays each workspace-list change notice, best effort, to the notified
+The hub relays each notebook-list change notice, best effort, to the notified
 account's connected browser sessions; the
-[workspace list](specs/outliner/home.md#signed-in-behavior) recovers
+[notebook list](specs/outliner/home.md#signed-in-behavior) recovers
 missed notices on reconnect.
 Graceful shutdown attempts every loaded document save while Django remains
 available and reports any persistence failure.
@@ -362,7 +362,7 @@ headless consumers attach only the network provider.
   outages can extend that window.
 
 A [host without a
-viewer](specs/outliner/open-document.md#operations-and-ownership), such as the
+viewer](specs/outliner/editor-session.md#operations-and-ownership), such as the
 [MCP server](specs/integrations/mcp.md), reports a write complete only after a
 persistence barrier, requested after synchronization while the document remains
 attached. Any connection authorized for the document may request it over that
@@ -381,8 +381,8 @@ may still be saved, and retrying before checking the document may duplicate them
 - A locally cached document opens at its canonical URL, remains editable, and
   persists local edits for synchronization after reconnect. Document-local
   navigation and search remain available.
-- A workspace opens at its [URL](specs/outliner/note-ids.md) when the account's
-  workspace list, cached from its last online read, lists it.
+- A notebook opens at its [URL](specs/outliner/note-ids.md) when the account's
+  notebook list, cached from its last online read, lists it.
 - A document without a local copy stays at its canonical URL and shows a
   non-editable offline empty state until its content can load.
 - A route that cannot establish session state preserves its requested browser

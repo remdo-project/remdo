@@ -68,7 +68,7 @@ def list_documents(user):
 
 
 def create_document(user, title):
-    [created] = changed(user, [{"op": "insert", "kind": "workspace", "text": title}], "title")[
+    [created] = changed(user, [{"op": "insert", "kind": "notebook", "text": title}], "title")[
         "results"
     ]
     return {"id": created["ref"], "title": title}

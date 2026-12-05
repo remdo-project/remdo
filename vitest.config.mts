@@ -15,7 +15,7 @@ const directlyRunsSkillTests = process.argv.some(argument =>
 // These tests exercise Node boundaries and do not need a DOM or an editor.
 const nodeTests = [
   'tests/unit/collab/account-fixture.collab.spec.ts',
-  'tests/unit/collab/workspace-room.collab.spec.ts',
+  'tests/unit/collab/notebook-room.collab.spec.ts',
   'tests/unit/collab/editor-import.collab.spec.ts',
   'plugins/openai/package.spec.ts',
   'tools/demo/*.spec.ts',
@@ -86,11 +86,10 @@ const domTests = [
   'src/client/app/session/*.spec.{ts,tsx}',
   'src/client/app/shell/app-frame-analytics.spec.tsx',
   'src/client/app/shell/error-reporting.spec.ts',
-  'src/client/app/sharing/*.spec.tsx',
   'src/client/app/user-data/*.spec.{ts,tsx}',
-  'src/client/app/workspace/document/home-view.spec.tsx',
-  'src/client/app/workspace/search-result-row.spec.tsx',
-  'src/client/app/workspace/workspaces/*.spec.tsx',
+  'src/client/app/notebook/document/home-view.spec.tsx',
+  'src/client/app/notebook/search-result-row.spec.tsx',
+  'src/client/app/notebook/notebooks/*.spec.tsx',
   'src/client/dev/*.spec.tsx',
   'src/client/ui/*.spec.tsx',
 ];

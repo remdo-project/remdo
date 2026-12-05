@@ -64,7 +64,7 @@ the document's only editor note when it is an
 described note supplies its plain text and optionally its checked state, its
 children, and the list type of those children. A line break in any described
 text makes the append
-[ineligible](./open-document.md#operations-and-ownership).
+[ineligible](./editor-session.md#operations-and-ownership).
 
 - The append resolves with the directly appended notes'
   [`noteId`](./note-ids.md#creation) values in order, or with none for an empty

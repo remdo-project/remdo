@@ -3,12 +3,12 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { NOTES_QUERY_KEY } from '#client/app/user-data/stored-user-data';
-import { serveWorkspaces, TestAccountProvider, TestMantineProvider } from '#tests';
-import type { TestWorkspace } from '#tests';
+import { serveNotebooks, TestAccountProvider, TestMantineProvider } from '#tests';
+import type { TestNotebook } from '#tests';
 import { SharedDocumentsButton } from './SharedDocumentsButton';
 
 const OLGA = { userId: 'olga', email: 'olga@example.test', name: 'Olga' };
-const BOB = { workspaceId: 'mineShared', memberUserId: 'bob', email: 'bob@example.test', name: 'Bob' };
+const BOB = { notebookId: 'mineShared', memberUserId: 'bob', email: 'bob@example.test', name: 'Bob' };
 let client: QueryClient;
 let host: HTMLElement;
 
@@ -48,8 +48,8 @@ afterEach(() => {
 });
 
 describe('shared with you bell', () => {
-  it('lists only workspaces owned by others and opens one at its URL', async () => {
-    serveWorkspaces([
+  it('lists only notebooks owned by others and opens one at its URL', async () => {
+    serveNotebooks([
       { id: 'mine', text: 'Private plan', sharedBy: null, members: [] },
       { id: 'mineShared', text: 'My shared plan', sharedBy: null, members: [BOB] },
       { id: 'received', text: 'Team notes', sharedBy: OLGA, members: [] },
@@ -67,20 +67,20 @@ describe('shared with you bell', () => {
   });
 
   it('shows an empty list only after loading', async () => {
-    serveWorkspaces([{ id: 'mine', text: 'Private plan', sharedBy: null, members: [] }]);
+    serveNotebooks([{ id: 'mine', text: 'Private plan', sharedBy: null, members: [] }]);
     renderButton();
     await screen.findByRole('button', { name: 'Shared with you' });
     expect(globalThis.fetch).not.toHaveBeenCalled();
 
     const panel = await openPanel();
 
-    expect(within(panel).getByText('Loading workspaces…')).toBeInTheDocument();
+    expect(within(panel).getByText('Loading notebooks…')).toBeInTheDocument();
     expect(await within(panel).findByText('Nothing shared with you yet.')).toBeInTheDocument();
   });
 
   it('reports an unavailable listing, keeps cached entries, and retries on request', async () => {
-    const workspaces: TestWorkspace[] = [{ id: 'received', text: 'Cached shared notes', sharedBy: OLGA, members: [] }];
-    serveWorkspaces(workspaces);
+    const notebooks: TestNotebook[] = [{ id: 'received', text: 'Cached shared notes', sharedBy: OLGA, members: [] }];
+    serveNotebooks(notebooks);
     renderButton();
     const panel = await openPanel();
     await within(panel).findByRole('link', { name: /Cached shared notes/u });
@@ -89,7 +89,7 @@ describe('shared with you bell', () => {
 
     await act(() => client.invalidateQueries({ queryKey: NOTES_QUERY_KEY }));
 
-    expect(await within(panel).findByRole('alert')).toHaveTextContent('Could not load workspaces.');
+    expect(await within(panel).findByRole('alert')).toHaveTextContent('Could not load notebooks.');
     expect(within(panel).getByRole('link', { name: /Cached shared notes/u })).toBeInTheDocument();
     expect(within(panel).queryByText('Nothing shared with you yet.')).toBeNull();
     failing.mockClear();

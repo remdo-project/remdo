@@ -13,7 +13,7 @@ import { collectLexicalDocumentSearchResults } from './lexical-document-search';
 
 const ALL = { query: '', limit: 10, childPreviewLimit: 2 };
 
-// The workspace note search (backend/workspaces/test_search.py) runs the same cases.
+// The notebook note search (backend/workspaces/test_search.py) runs the same cases.
 const sharedCases = parse(readFileSync('tests/fixtures/note-search/cases.yaml', 'utf8')) as Array<{
   name: string;
   document: string;

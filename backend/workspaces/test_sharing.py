@@ -16,7 +16,7 @@ class WorkspaceSharingTests(TestCase):
 
     def setUp(self):
         self.workspace = Workspace.objects.create(name="Team", owner=self.owner)
-        self.access = f"/api/workspaces/{self.workspace.pk}/access"
+        self.access = f"/api/notebooks/{self.workspace.pk}/access"
 
     def share(self, user, email):
         self.client.force_login(user)
@@ -24,13 +24,13 @@ class WorkspaceSharingTests(TestCase):
 
     def listing(self, user):
         self.client.force_login(user)
-        response = self.client.get("/api/workspaces")
+        response = self.client.get("/api/notebooks")
         self.assertEqual(response.status_code, 200)
         return [entry for entry in response.json() if entry["id"] == self.workspace.pk]
 
     def test_the_owner_adds_a_member_by_email_once(self):
         added = {
-            "workspaceId": self.workspace.pk,
+            "notebookId": self.workspace.pk,
             "memberUserId": str(self.member.pk),
             "email": "member@example.test",
             "name": "Mia",
@@ -63,7 +63,7 @@ class WorkspaceSharingTests(TestCase):
                 400,
                 {"email": ["No account with this email exists on this server."]},
             ),
-            (self.owner, "owner@example.test", 400, {"email": ["You already own this workspace."]}),
+            (self.owner, "owner@example.test", 400, {"email": ["You already own this notebook."]}),
         ):
             with self.subTest(user=user.email, email=email):
                 response = self.share(user, email)

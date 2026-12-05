@@ -2,17 +2,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asCollaborationProviderEvents, createProviderFactory, waitForSync } from '#collaboration/runtime';
 import type { ProviderFactoryResult } from '#collaboration/runtime';
 import { resolveCollabServerOrigin } from '#platform/net/origins';
-import { workspaceRoom } from '#platform/net/workspace-room';
+import { notebookRoom } from '#platform/net/notebook-room';
 import { installAuthenticatedApiFetch } from './_support/auth';
 import { COLLAB_LONG_TIMEOUT_MS } from './_support/timeouts';
-import { createWorkspace } from './_support/workspaces';
+import { createNotebook } from './_support/notebooks';
 
 const providers: ProviderFactoryResult[] = [];
 let restoreAuthentication: (() => void) | undefined;
 
 async function createRoom() {
   restoreAuthentication ??= await installAuthenticatedApiFetch();
-  return workspaceRoom(await createWorkspace(''));
+  return notebookRoom(await createNotebook(''));
 }
 
 function createProvider(room: string) {

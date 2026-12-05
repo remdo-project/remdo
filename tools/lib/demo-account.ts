@@ -1,7 +1,7 @@
 import type { components } from '#platform/http/api-schema';
 
 type Config = components['schemas']['Config'];
-type WorkspaceSharing = components['schemas']['WorkspaceSharing'];
+type NotebookSharing = components['schemas']['NotebookSharing'];
 type CallResult = components['schemas']['CallResult'];
 type OperationRequest = components['schemas']['OperationRequest'];
 
@@ -62,21 +62,21 @@ export interface DemoReset {
   sharedRemaining: number;
 }
 
-/** Deletes the account's own workspaces, then creates one empty workspace named `emptyWorkspace` unless it is false. */
+/** Deletes the account's own notebooks, then creates one empty notebook named `emptyNotebook` unless it is false. */
 export async function resetDemoAccount(
   origin: string,
   account: DemoAccount,
-  { emptyWorkspace = 'New Document' }: { emptyWorkspace?: string | false } = {},
+  { emptyNotebook = 'New Document' }: { emptyNotebook?: string | false } = {},
 ): Promise<DemoReset> {
   const session = new Session(origin);
   await session.refreshCsrfToken();
   await session.request('POST', '/api/auth/browser/v1/auth/login', account);
   await session.refreshCsrfToken();
 
-  const workspaces = await (await session.request('GET', '/api/workspaces')).json() as WorkspaceSharing[];
-  const owned = workspaces.filter((workspace) => workspace.sharedBy === null);
-  // A call changes one source, and each workspace is its own source, as is the account root.
-  for (const workspace of owned) await session.call([{ op: 'delete', target: workspace.id, withChildren: true }]);
-  if (emptyWorkspace !== false) await session.call([{ op: 'insert', parent: 'me', kind: 'workspace', text: emptyWorkspace }]);
-  return { deleted: owned.length, sharedRemaining: workspaces.length - owned.length };
+  const notebooks = await (await session.request('GET', '/api/notebooks')).json() as NotebookSharing[];
+  const owned = notebooks.filter((notebook) => notebook.sharedBy === null);
+  // A call changes one source, and each notebook is its own source, as is the account root.
+  for (const notebook of owned) await session.call([{ op: 'delete', target: notebook.id, withChildren: true }]);
+  if (emptyNotebook !== false) await session.call([{ op: 'insert', parent: 'me', kind: 'notebook', text: emptyNotebook }]);
+  return { deleted: owned.length, sharedRemaining: notebooks.length - owned.length };
 }

@@ -2,7 +2,7 @@ import { expect, test } from '#editor/fixtures';
 import { attachPageGuards } from '#e2e/fixtures';
 import { ensureReady, waitForSynced } from '#editor/bridge';
 import { editorLocator, setCaretAtText } from '#editor/locators';
-import { createUserWorkspace } from '../_support/documents';
+import { createUserNotebook } from '../_support/documents';
 import { createEditorDocumentPath } from './_support/routes';
 
 test.describe('note links', () => {
@@ -382,7 +382,7 @@ test.describe('note links', () => {
     const destinationContext = await newEditorContext();
     const destinationPage = await destinationContext.newPage();
     try {
-      const destinationDocId = await createUserWorkspace(destinationPage, `Destination ${Date.now()}`);
+      const destinationDocId = await createUserNotebook(destinationPage, `Destination ${Date.now()}`);
       await destinationPage.goto(createEditorDocumentPath(destinationDocId));
       await editorLocator(destinationPage).locator('.editor-input').first().waitFor();
       await ensureReady(destinationPage);

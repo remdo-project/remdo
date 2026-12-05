@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { runMobileAction } from './actions';
 
-function createOpenDocument() {
+function createEditorSession() {
   const operations = {
     indent: vi.fn(),
     outdent: vi.fn(),
@@ -13,7 +13,7 @@ function createOpenDocument() {
     undo: vi.fn(),
     redo: vi.fn(),
   };
-  const openDocument = {
+  const editorSession = {
     focus: { canToggleFold: () => false, toggleFold: operations.toggleFocusedFold },
     selection: {
       canDelete: () => false,
@@ -26,24 +26,24 @@ function createOpenDocument() {
     },
     history: { canUndo: () => false, canRedo: () => false, undo: operations.undo, redo: operations.redo },
   };
-  return { operations, openDocument };
+  return { operations, editorSession };
 }
 
 describe('mobile toolbar action delegation', () => {
   it('maps the toolbar inventory to named SDK operations', () => {
-    const { operations, openDocument } = createOpenDocument();
+    const { operations, editorSession } = createEditorSession();
     const openNoteMenu = vi.fn();
 
-    runMobileAction(openDocument, 'indent', openNoteMenu);
-    runMobileAction(openDocument, 'outdent', openNoteMenu);
-    runMobileAction(openDocument, 'moveUp', openNoteMenu);
-    runMobileAction(openDocument, 'moveDown', openNoteMenu);
-    runMobileAction(openDocument, 'done', openNoteMenu);
-    runMobileAction(openDocument, 'fold', openNoteMenu);
-    runMobileAction(openDocument, 'delete', openNoteMenu);
-    runMobileAction(openDocument, 'undo', openNoteMenu);
-    runMobileAction(openDocument, 'redo', openNoteMenu);
-    runMobileAction(openDocument, 'menu', openNoteMenu);
+    runMobileAction(editorSession, 'indent', openNoteMenu);
+    runMobileAction(editorSession, 'outdent', openNoteMenu);
+    runMobileAction(editorSession, 'moveUp', openNoteMenu);
+    runMobileAction(editorSession, 'moveDown', openNoteMenu);
+    runMobileAction(editorSession, 'done', openNoteMenu);
+    runMobileAction(editorSession, 'fold', openNoteMenu);
+    runMobileAction(editorSession, 'delete', openNoteMenu);
+    runMobileAction(editorSession, 'undo', openNoteMenu);
+    runMobileAction(editorSession, 'redo', openNoteMenu);
+    runMobileAction(editorSession, 'menu', openNoteMenu);
 
     expect(operations.indent).toHaveBeenCalledOnce();
     expect(operations.outdent).toHaveBeenCalledOnce();

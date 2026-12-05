@@ -106,10 +106,10 @@ declare only the note IDs tests rely on. A test sets up any state test
 documents don't hold, such as a deliberately invalid editor schema.
 
 Account workflows reuse the [account fixture](../../tests/_support/account-fixture.ts), with ordinary owner and recipient
-accounts, workspaces holding known fixtures, and preset sharing. Each test gets
-an isolated copy and explicitly chooses which user signs in and which workspace
-opens. Use the shared workspace for read examples and the private workspace when
-exercising sharing. Add a role or workspace to the fixture only when a concrete
+accounts, notebooks holding known fixtures, and preset sharing. Each test gets
+an isolated copy and explicitly chooses which user signs in and which notebook
+opens. Use the shared notebook for read examples and the private notebook when
+exercising sharing. Add a role or notebook to the fixture only when a concrete
 scenario needs it; a scenario whose assertions the preset data would disturb
 creates its own account.
 

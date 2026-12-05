@@ -1,6 +1,6 @@
 # Keyboard reference
 
-The keyboard reference lists the shortcuts of an open document view. Other
+The keyboard reference lists the shortcuts of a document view. Other
 owners define the bindings; it owns only availability, grouping, and platform
 presentation.
 

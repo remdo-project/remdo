@@ -20,7 +20,7 @@ async function exported(states: Record<string, string>): Promise<{ trees?: Recor
   return JSON.parse(stdout.trim().split('\n').at(-1)!);
 }
 
-describe('the migration to workspaces', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
+describe('the migration to notebooks', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
   it('exports editor documents as the exporter\'s stored cases expect', async () => {
     const passing = cases.filter((c) => c.tree);
 

@@ -40,7 +40,7 @@ class DocumentListNoticeTests(TestCase):
     def share(self):
         with self.captureOnCommitCallbacks(execute=True):
             response = self.client.post(
-                f"/api/workspaces/{self.workspace.pk}/access",
+                f"/api/notebooks/{self.workspace.pk}/access",
                 json.dumps({"email": self.member.email}),
                 content_type="application/json",
             )

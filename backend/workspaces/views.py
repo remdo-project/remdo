@@ -8,9 +8,9 @@ from rest_framework.response import Response
 
 from .models import Workspace, WorkspaceMember
 from .serializers import (
-    ShareWorkspaceSerializer,
-    WorkspaceMemberSerializer,
-    WorkspaceSharingSerializer,
+    NotebookMemberSerializer,
+    NotebookSharingSerializer,
+    ShareNotebookSerializer,
 )
 
 
@@ -24,7 +24,7 @@ class WorkspacesView(generics.GenericAPIView):
 
 @method_decorator(never_cache, name="dispatch")
 class WorkspaceSharingListView(generics.ListAPIView, WorkspacesView):
-    serializer_class = WorkspaceSharingSerializer
+    serializer_class = NotebookSharingSerializer
 
     def get_queryset(self):
         return super().get_queryset().select_related("owner").prefetch_related("members__user")
@@ -32,12 +32,12 @@ class WorkspaceSharingListView(generics.ListAPIView, WorkspacesView):
 
 @method_decorator(never_cache, name="dispatch")
 class WorkspaceShareView(WorkspacesView):
-    lookup_url_kwarg = "workspace_id"
-    serializer_class = ShareWorkspaceSerializer
+    lookup_url_kwarg = "notebook_id"
+    serializer_class = ShareNotebookSerializer
 
     @extend_schema(
         responses={
-            200: WorkspaceMemberSerializer,
+            200: NotebookMemberSerializer,
             400: ShareDocumentErrorSerializer,
             429: OpenApiResponse(description="Too many lookups; try again later."),
         }
@@ -45,7 +45,7 @@ class WorkspaceShareView(WorkspacesView):
     def post(self, request, *args, **kwargs):
         workspace = self.get_object()
         if workspace.owner_id != request.user.pk:
-            raise exceptions.PermissionDenied("Only the workspace's owner adds members.")
+            raise exceptions.PermissionDenied("Only the notebook's owner adds members.")
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         member, created = WorkspaceMember.objects.get_or_create(
@@ -53,4 +53,4 @@ class WorkspaceShareView(WorkspacesView):
         )
         if created:
             notify_document_list_changed({workspace.owner_id, member.user_id})
-        return Response(WorkspaceMemberSerializer(member).data)
+        return Response(NotebookMemberSerializer(member).data)
