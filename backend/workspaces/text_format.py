@@ -646,8 +646,10 @@ def from_json(data):
 
 def _note_from_json(data):
     if data["kind"] == "body":
-        blocks = [[_run_from_json(run) for run in block] for block in data["blocks"]]
-        return Note("body", body_source(blocks), cache_id=data["cacheId"])
+        blocks = [_paragraph([_run_from_json(run) for run in block]) for block in data["blocks"]]
+        return Note(
+            "body", body_source([block for block in blocks if block]), cache_id=data["cacheId"]
+        )
     marker = data["marker"]
     kind = marker["kind"]
     return Note(
@@ -655,11 +657,27 @@ def _note_from_json(data):
         marker=(kind, marker[MARKER_FIELDS[kind]]) if kind in MARKER_FIELDS else (kind,),
         checkbox=data["checkbox"],
         name=data["name"],
-        runs=[_run_from_json(run) for run in data["runs"]],
+        runs=_text([_run_from_json(run) for run in data["runs"]]),
         id=data["id"],
         children=[_note_from_json(child) for child in data["children"]],
         cache_id=data["cacheId"],
     )
+
+
+# Tools write marks moved off surrounding whitespace (docs/format.md), so runs a tree holds are
+# written as the format reads them, whether or not Node normalized them.
+def _text(runs):
+    if any(run.kind == "verbatim" for run in runs):
+        return runs
+    return _trim(_normalize(runs))
+
+
+def _paragraph(runs):
+    """A break ending a paragraph would write a literal backslash."""
+    runs = _text(runs)
+    while runs and runs[-1].kind == "break":
+        runs = _trim(runs[:-1])
+    return runs
 
 
 def _run_from_json(data):

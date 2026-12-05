@@ -393,6 +393,25 @@ class OutlineTreeTests(SimpleTestCase):
     def test_a_document_reads_as_the_shared_tree(self):
         self.assertEqual(text_format.to_json(text_format.read(self.source)), self.tree)
 
+    def test_runs_node_didnt_normalize_are_written_as_the_format_reads_them(self):
+        def text(value, *marks):
+            return {"kind": "text", "text": value, "marks": list(marks)}
+
+        brk = {"kind": "break"}
+        tree = text_format.to_json(text_format.read("- x\n- y\n"))
+        first, second = tree["children"]
+        first["runs"] = [text(" a ", "bold"), text("b ")]
+        second["children"] = [
+            {"kind": "body", "blocks": [[text("c"), brk], [brk]], "cacheId": None}
+        ]
+
+        written = text_format.write(text_format.from_json(tree))
+
+        self.assertEqual(written, "- **a** b\n- y\n    > c\n")
+        first["runs"] = [text("a", "bold"), text(" b")]
+        second["children"][0]["blocks"] = [[text("c")]]
+        self.assertEqual(text_format.to_json(text_format.read(written)), tree)
+
     def test_the_test_document_reads_as_its_shared_tree(self):
         fixture = REPO / "tests/fixtures/outline-tree/test-document"
         self.assertEqual(
