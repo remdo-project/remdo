@@ -150,13 +150,12 @@ deploys to production:
 Steps, in order:
 
 1. **Cleanup.** Editor documents remain in the migration and a read-only
-   admin. Remove those, give the
-   remaining kinds note operations or retire them, rename what remains of the
-   editor session to the editor session, update the published OpenAI plugin as
-   the MCP change needs, and remove the [format](format.md)'s note on existing
-   documents. The plugin's review cases expect deletion to be impossible, so a
-   new package version with cases for the note tools must be accepted before
-   those tools pass OpenAI's checks.
+   admin. Remove those, give the remaining kinds note operations or retire
+   them, update the published OpenAI plugin as the MCP change needs, and
+   remove the [format](format.md)'s note on existing documents. The plugin's
+   review cases expect deletion to be impossible, so a new package version
+   with cases for the note tools must be accepted before those tools pass
+   OpenAI's checks.
 2. **Cutover.** Back up production, stop it, deploy, and check before writes
    reopen; until then a problem rolls back by restoring the backup and
    reverting `main`.
@@ -455,8 +454,9 @@ removal; an accepted interface change must still keep ChatGPT's published contra
   [editor showcase](../src/note-sdk/note-sdk-showcase.spec.ts) with each
   changed decision. Before closing the SDK work, reconcile those artifacts with
   the final choices and explicitly track any remaining gaps. With account
-  metadata gone, an editor session root's name, parent, rename and delete have no
-  source and read as unavailable; decide whether the root keeps them.
+  metadata gone, the name, parent, rename and delete of an editor session's
+  document root have no source and read as unavailable; decide whether the
+  root keeps them.
   Add external-source and saved-filter consumer examples when real host support
   exists.
 

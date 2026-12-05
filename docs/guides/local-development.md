@@ -74,7 +74,7 @@ User is a regular user. Sign in with `admin@example.test` / `admin-password-1234
 or `user@example.test` / `user-password-1234`. Restarting preserves accounts and
 documents. The app opens allauth's sign-in page at `/accounts/login/`. After
 logout, choose **Sign in** to open that page again. Use `/admin/` to manage
-accounts and Home to create or editor sessions. Shutdown waits for the services
+accounts and Home to create or open documents. Shutdown waits for the services
 to stop and keeps Django available for
 [collaboration's final saves](../architecture.md#collab-hub).
 

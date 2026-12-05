@@ -67,7 +67,7 @@ afterEach(() => {
   hydration.ready = false;
 });
 
-describe('editor editor session readiness', () => {
+describe('editor session readiness', () => {
   it('lends a committed searchable document after hydration', async () => {
     const view = render(<EditorWithConsumer />);
     expect(screen.getByTestId('editor-session-search-result')).toHaveTextContent('unavailable');
