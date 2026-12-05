@@ -114,8 +114,13 @@ def _save(request, workspace):
 @transaction.atomic
 def _write(workspace, base, state, tree, canonical, loading, author):
     """Save the room's `tree`, whose text is `canonical`, as an edit by the user ID `author`."""
-    document = text_format.read(canonical)
-    reading = text_format.to_json(document)
+    # Opening a room writes no file even when applying the file doesn't read back the same, and a
+    # tree already reading as its base file needs no text read; both skip parsing the text.
+    known = _readings.get((workspace.pk, base))
+    unchanged = loading or (known is not None and outline_tree.same(tree, known))
+    if not unchanged:
+        document = text_format.read(canonical)
+        reading = text_format.to_json(document)
     locked = Workspace.objects.select_for_update().get(pk=workspace.pk)
     version = store.version(locked, README)
     # A save whose reply was lost is stale on its retry, and the room's merge of its own state
@@ -123,9 +128,8 @@ def _write(workspace, base, state, tree, canonical, loading, author):
     if version != base:
         current = outline_tree.kept(locked, _reading(locked, version), version)
         return JsonResponse({"version": version, "tree": current}, status=409)
-    # A save that reads as the file leaves it alone, and opening a room writes no file even when
-    # applying the file doesn't read back the same.
-    if not loading and reading != _reading(locked, version):
+    # A save that reads as the file leaves it alone.
+    if not unchanged and reading != _reading(locked, version):
         source = _file(locked, version).decode()
         content = text_format.edit(document, source, text_format.read(source), canonical)
         content = content[0].encode()
