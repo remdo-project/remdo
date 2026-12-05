@@ -19,7 +19,6 @@ export const envSchema = {
   COLLAB_ENABLED: boolish,
   COLLAB_SERVER_PORT: port,
   API_SERVER_PORT: port,
-  DEV_DOCUMENT_ID: str,
   COLLAB_INTERNAL_SECRET: str,
   // Django's SECRET_KEY; tools/env.defaults.sh supplies the development value.
   AUTH_SECRET: str,
@@ -34,5 +33,5 @@ export const envSchema = {
 export type EnvKey = keyof typeof envSchema;
 
 // Browser-exposed keys (mirrors the previous spec's client:true flags). Keep in sync with envSchema above.
-export const CLIENT_KEY_LIST = ['COLLAB_ENABLED', 'DEV_DOCUMENT_ID', 'BUILD_REVISION'] as const satisfies readonly EnvKey[];
+export const CLIENT_KEY_LIST = ['COLLAB_ENABLED', 'BUILD_REVISION'] as const satisfies readonly EnvKey[];
 export type ClientKey = (typeof CLIENT_KEY_LIST)[number];
