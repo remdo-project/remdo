@@ -103,6 +103,8 @@ def _save(request, workspace):
         state = base64.b64decode(data["state"])
         canonical = text_format.write(text_format.from_json(data["tree"]))
         base = data["version"]
+        if not isinstance(base, str | None):
+            raise TypeError
     except KeyError, TypeError, ValueError, AttributeError:
         return _refuse("MALFORMED")
     if len(canonical.encode()) > FILE_MAX_BYTES:

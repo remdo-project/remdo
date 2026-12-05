@@ -271,16 +271,21 @@ class WorkspaceRoomTests(TestCase):
         ):
             too_large = self.save(tree_of("- longer than eight bytes\n"), version)
             malformed = self.save({"id": None}, version)
+            malformed_version = self.save(tree_of("- a\n"), [version])
             store.commit(self.workspace, self.owner, "agent", {"README.md": (version, b"\xff\n")})
             unreadable = self.client.get(self.content, **self.headers)
 
+        codes = ("TOO_LARGE", "MALFORMED", "MALFORMED", "UNREADABLE")
         self.assertEqual(
-            [(r.status_code, r.json()) for r in (too_large, malformed, unreadable)],
-            [(422, {"code": code}) for code in ("TOO_LARGE", "MALFORMED", "UNREADABLE")],
+            [
+                (r.status_code, r.json())
+                for r in (too_large, malformed, malformed_version, unreadable)
+            ],
+            [(422, {"code": code}) for code in codes],
         )
         self.assertEqual(
             [call.kwargs["tags"] for call in report.call_args_list],
-            [{"workspace.refusal": code} for code in ("TOO_LARGE", "MALFORMED", "UNREADABLE")],
+            [{"workspace.refusal": code} for code in codes],
         )
         self.assertEqual(len(store.history(self.workspace)), 2)
         self.assertFalse(DocumentState.objects.exists())
