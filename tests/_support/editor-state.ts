@@ -1,6 +1,6 @@
 import type { SerializedEditorState, SerializedLexicalNode } from 'lexical';
 
-import { transformSerializedEditorState } from '#client/editor/runtime/serialized-editor-state';
+import { transformSerializedEditorState } from '#tools/serialized-editor-state';
 
 /**
  * Drops elements' `textFormat` and `textStyle`: the format Lexical's selection handling gives the next
