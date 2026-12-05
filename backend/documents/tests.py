@@ -10,6 +10,8 @@ from django.core.management import call_command
 from django.test import Client, SimpleTestCase, TestCase, override_settings
 from workspaces.models import Workspace
 
+from .models import Document
+
 
 class ConfigurationTests(SimpleTestCase):
     def test_public_configuration_identifies_running_build(self):
@@ -202,6 +204,19 @@ class DocumentFlowTests(TestCase):
         self.assertEqual(
             self.sign_in("created@example.test", "Created-account-password-123").status_code, 200
         )
+
+    def test_admin_deletes_an_account_that_still_owns_an_editor_document(self):
+        Document.objects.create(owner=self.other)
+        admin_user = User.objects.create_superuser("admin@example.test", "Admin-password-123")
+        self.client.force_login(admin_user)
+        token = self.client.get("/api/config").json()["csrfToken"]
+        response = self.client.post(
+            f"/admin/accounts/user/{self.other.pk}/delete/",
+            {"post": "yes", "csrfmiddlewaretoken": token},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(User.objects.filter(pk=self.other.pk).exists())
+        self.assertFalse(Document.objects.filter(owner_id=self.other.pk).exists())
 
     def test_private_signup_is_not_enabled_by_installing_allauth(self):
         response = self.post(
