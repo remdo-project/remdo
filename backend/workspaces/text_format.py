@@ -453,16 +453,16 @@ def _normalize(runs):
                             break
                         segment[i][1].discard(mark)
                 index = end
-        pieces = []  # runs, or [marks, characters] for text, joined once at the end
-        for char, marks in segment:
-            if not isinstance(char, str):
-                pieces.append(char)
+        pieces = []  # runs, or [marks, texts] joined once at the end
+        for text, marks in segment:
+            if not isinstance(text, str):
+                pieces.append(text)
                 continue
             key = tuple(sorted(marks))
             if pieces and isinstance(pieces[-1], list) and pieces[-1][0] == key:
-                pieces[-1][1].append(char)
+                pieces[-1][1].append(text)
             else:
-                pieces.append([key, [char]])
+                pieces.append([key, [text]])
         out.extend(
             Run("text", "".join(piece[1]), piece[0]) if isinstance(piece, list) else piece
             for piece in pieces
@@ -471,7 +471,11 @@ def _normalize(runs):
 
     for run in runs:
         if run.kind == "text":
-            segment.extend((char, set(run.marks)) for char in run.text)
+            # Only a text's edge whitespace can lose a mark, so the rest stays whole.
+            core = run.text.strip()
+            start = len(run.text) - len(run.text.lstrip())
+            parts = (run.text[:start], core, run.text[start + len(core) :])
+            segment.extend((part, set(run.marks)) for part in parts if part)
         elif run.kind == "link":
             run.runs = _normalize(run.runs)
             # A link whose label carries a mark doesn't end that mark's span around it.
