@@ -435,34 +435,22 @@ def body_source(blocks):
 def _normalize(runs):
     """Whitespace at the edge of a marked span carries no mark, as tools move marks off it."""
     out = []
+    # [text, marks] pieces, and links as [link, the marks of its whole label]
     segment = []
 
     def flush():
         for mark in MARK_ORDER:
-            index = 0
-            while index < len(segment):
-                if mark not in segment[index][1]:
-                    index += 1
-                    continue
-                end = index
-                while end < len(segment) and mark in segment[end][1]:
-                    end += 1
-                for edge in (range(index, end), range(end - 1, index - 1, -1)):
-                    for i in edge:
-                        if not (isinstance(segment[i][0], str) and segment[i][0].isspace()):
-                            break
-                        segment[i][1].discard(mark)
-                index = end
-        pieces = []  # runs, or [marks, characters] for text, joined once at the end
-        for char, marks in segment:
-            if not isinstance(char, str):
-                pieces.append(char)
+            _unmark_edges(segment, mark)
+        pieces = []  # runs, or [marks, texts] joined once at the end
+        for item, marks in segment:
+            if not isinstance(item, str):
+                pieces.append(item)
                 continue
             key = tuple(sorted(marks))
             if pieces and isinstance(pieces[-1], list) and pieces[-1][0] == key:
-                pieces[-1][1].append(char)
+                pieces[-1][1].append(item)
             else:
-                pieces.append([key, [char]])
+                pieces.append([key, [item]])
         out.extend(
             Run("text", "".join(piece[1]), piece[0]) if isinstance(piece, list) else piece
             for piece in pieces
@@ -471,16 +459,53 @@ def _normalize(runs):
 
     for run in runs:
         if run.kind == "text":
-            segment.extend((char, set(run.marks)) for char in run.text)
+            if run.text:
+                segment.append([run.text, set(run.marks)])
         elif run.kind == "link":
             run.runs = _normalize(run.runs)
             # A link whose label carries a mark doesn't end that mark's span around it.
-            segment.append((run, _shared_marks(run)))
+            segment.append([run, _shared_marks(run)])
         else:
             flush()
             out.append(run)
     flush()
     return out
+
+
+def _unmark_edges(segment, mark):
+    """Take `mark` off the whitespace at both edges of each span of `segment` it marks, splitting
+    the pieces that whitespace starts or ends."""
+    index = 0
+    while index < len(segment):
+        if mark not in segment[index][1]:
+            index += 1
+            continue
+        end = index
+        while end < len(segment) and mark in segment[end][1]:
+            end += 1
+        for i in range(index, end):
+            text, marks = segment[i]
+            if not isinstance(text, str):
+                break
+            edge = len(text) - len(text.lstrip())
+            if edge < len(text):
+                if edge:
+                    segment[i : i + 1] = [[text[:edge], marks - {mark}], [text[edge:], marks]]
+                    end += 1
+                break
+            marks.discard(mark)
+        for i in range(end - 1, index - 1, -1):
+            text, marks = segment[i]
+            if not isinstance(text, str):
+                break
+            edge = len(text) - len(text.rstrip())
+            if edge < len(text):
+                if edge:
+                    segment[i : i + 1] = [[text[:-edge], marks], [text[-edge:], marks - {mark}]]
+                    end += 1
+                break
+            marks.discard(mark)
+        index = end
 
 
 def _shared_marks(link):
