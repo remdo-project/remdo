@@ -385,7 +385,13 @@ def _runs(tokens, content, breaks=False):
                 target = link.runs
         elif token.type == "link_close":
             target = top
-    return _trim(_normalize(top))
+    return _as_read(top)
+
+
+def _as_read(runs):
+    """Runs as the format reads them. Tools write marks moved off surrounding whitespace
+    (docs/format.md), so a tree's runs get this too, whether or not Node normalized them."""
+    return _trim(_normalize(runs))
 
 
 def body_blocks(lines):
@@ -434,6 +440,11 @@ def body_source(blocks):
 
 def _normalize(runs):
     """Whitespace at the edge of a marked span carries no mark, as tools move marks off it."""
+    for run in runs:
+        if run.kind == "link":
+            run.runs = _normalize(run.runs)
+    if _is_normal(runs):
+        return list(runs)
     out = []
     segment = []
 
@@ -477,7 +488,6 @@ def _normalize(runs):
             parts = (run.text[:start], core, run.text[start + len(core) :])
             segment.extend((part, set(run.marks)) for part in parts if part)
         elif run.kind == "link":
-            run.runs = _normalize(run.runs)
             # A link whose label carries a mark doesn't end that mark's span around it.
             segment.append((run, _shared_marks(run)))
         else:
@@ -485,6 +495,22 @@ def _normalize(runs):
             out.append(run)
     flush()
     return out
+
+
+def _is_normal(runs):
+    """Whether `_normalize` would leave `runs` as they are: no empty text, no neighbours with the
+    same marks, and no marked text with whitespace at its edge, which most runs are."""
+    previous = None
+    for run in runs:
+        if run.kind != "text":
+            previous = None
+            continue
+        if not run.text or (previous is not None and previous.marks == run.marks):
+            return False
+        if set(run.marks) & set(MARK_ORDER) and run.text != run.text.strip():
+            return False
+        previous = run
+    return True
 
 
 def _shared_marks(link):
@@ -646,10 +672,12 @@ def from_json(data):
 
 def _note_from_json(data):
     if data["kind"] == "body":
-        blocks = [_paragraph([_run_from_json(run) for run in block]) for block in data["blocks"]]
-        return Note(
-            "body", body_source([block for block in blocks if block]), cache_id=data["cacheId"]
-        )
+        blocks = [
+            runs
+            for block in data["blocks"]
+            if (runs := _body_block([_run_from_json(run) for run in block]))
+        ]
+        return Note("body", body_source(blocks), cache_id=data["cacheId"])
     marker = data["marker"]
     kind = marker["kind"]
     return Note(
@@ -657,24 +685,16 @@ def _note_from_json(data):
         marker=(kind, marker[MARKER_FIELDS[kind]]) if kind in MARKER_FIELDS else (kind,),
         checkbox=data["checkbox"],
         name=data["name"],
-        runs=_text([_run_from_json(run) for run in data["runs"]]),
+        runs=_as_read([_run_from_json(run) for run in data["runs"]]),
         id=data["id"],
         children=[_note_from_json(child) for child in data["children"]],
         cache_id=data["cacheId"],
     )
 
 
-# Tools write marks moved off surrounding whitespace (docs/format.md), so runs a tree holds are
-# written as the format reads them, whether or not Node normalized them.
-def _text(runs):
-    if any(run.kind == "verbatim" for run in runs):
-        return runs
-    return _trim(_normalize(runs))
-
-
-def _paragraph(runs):
+def _body_block(runs):
     """A break ending a paragraph would write a literal backslash."""
-    runs = _text(runs)
+    runs = _as_read(runs)
     while runs and runs[-1].kind == "break":
         runs = _trim(runs[:-1])
     return runs

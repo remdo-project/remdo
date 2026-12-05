@@ -427,7 +427,7 @@ class OutlineTreeTests(SimpleTestCase):
         for case in cases:
             with self.subTest(runs=case["runs"]):
                 runs = [text_format._run_from_json(run) for run in case["runs"]]
-                normalized = text_format._trim(text_format._normalize(runs))
+                normalized = text_format._as_read(runs)
                 self.assertEqual(
                     [text_format._run_json(run) for run in normalized], case["normalized"]
                 )
