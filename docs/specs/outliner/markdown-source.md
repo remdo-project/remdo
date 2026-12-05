@@ -1,13 +1,13 @@
 # Markdown source
 
-The Markdown source pane shows a workspace's document as its file in the
+The Markdown source pane shows a notebook's document as its file in the
 [RemDo text format](../../format.md), beside the outline, and keeps the two in
 step both ways. Every note, [bodies](./body.md) included, stays fully editable
 in the outline without it.
 
 ## Opening
 
-1. A workspace document's [location header](./location-header.md#actions) has
+1. A notebook document's [location header](./location-header.md#actions) has
    an icon-only **Markdown source** toggle that opens and closes the pane. The
    pane sits beside the outline, or below it on narrow screens. Editor
    documents have no pane.

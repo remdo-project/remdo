@@ -106,7 +106,7 @@ class DelegatedAccessTests(TestCase):
 
     def authorize_collaboration(self, token, workspace):
         return self.client.get(
-            f"/internal/collaboration/workspaces/{workspace.pk}/authorize",
+            f"/internal/collaboration/notebooks/{workspace.pk}/authorize",
             headers={
                 "X-Remdo-Collaboration-Secret": settings.COLLAB_INTERNAL_SECRET,
                 **self.bearer(token),

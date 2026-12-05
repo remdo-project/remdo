@@ -1,8 +1,8 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { workspaceRoom } from '#platform/net/workspace-room';
-import { createSeparateTestWorkspace } from '#tests-collab/workspaces';
+import { notebookRoom } from '#platform/net/notebook-room';
+import { createSeparateTestNotebook } from '#tests-collab/notebooks';
 import { EditorViewProvider, useEditorSession } from '#client/editor/view/EditorViewProvider';
 import Editor from './Editor';
 import { TestMantineProvider } from '#tests';
@@ -53,14 +53,14 @@ function EditorWithConsumer() {
     <TestMantineProvider>
       <EditorViewProvider docId={hydration.docId} onZoomNoteIdChange={() => {}}>
         <ImmediateSearchConsumer />
-        <Editor docId={hydration.docId} room={workspaceRoom(hydration.docId)} accountId={undefined} statusPortalRoot={null} onSelectHome={() => {}} />
+        <Editor docId={hydration.docId} room={notebookRoom(hydration.docId)} accountId={undefined} statusPortalRoot={null} onSelectHome={() => {}} />
       </EditorViewProvider>
     </TestMantineProvider>
   );
 }
 
 beforeEach(async () => {
-  hydration.docId = await createSeparateTestWorkspace();
+  hydration.docId = await createSeparateTestNotebook();
 });
 
 afterEach(() => {

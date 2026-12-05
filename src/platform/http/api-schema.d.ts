@@ -52,6 +52,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/notebooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["notebooks_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notebooks/{notebook_id}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["notebooks_access_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notes": {
         parameters: {
             query?: never;
@@ -110,38 +142,6 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["text_format_write_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/workspaces": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["workspaces_list"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/workspaces/{workspace_id}/access": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["workspaces_access_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -280,7 +280,7 @@ export interface components {
         Health: {
             ok: boolean;
         };
-        Note: components["schemas"]["AccountNote"] | components["schemas"]["WorkspaceNote"] | components["schemas"]["FolderNote"] | components["schemas"]["FileNote"] | components["schemas"]["DocumentNote"] | components["schemas"]["OutlineNote"] | components["schemas"]["BodyNote"];
+        Note: components["schemas"]["AccountNote"] | components["schemas"]["NotebookNote"] | components["schemas"]["FolderNote"] | components["schemas"]["FileNote"] | components["schemas"]["DocumentNote"] | components["schemas"]["OutlineNote"] | components["schemas"]["BodyNote"];
         NoteMarker: {
             kind: components["schemas"]["NoteMarkerKindEnum"];
             number: number | null;
@@ -294,6 +294,32 @@ export interface components {
          * @enum {string}
          */
         NoteMarkerKindEnum: "bullet" | "number" | "heading";
+        NotebookMember: {
+            readonly notebookId: string;
+            readonly memberUserId: string;
+            /** Format: email */
+            readonly email: string;
+            readonly name: string;
+        };
+        NotebookNote: {
+            moreMatches?: boolean;
+            ref: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "notebook";
+            text: string;
+            operations: string[];
+            hasChildren?: boolean;
+            children?: components["schemas"]["Note"][];
+            version: string | null;
+        };
+        NotebookSharing: {
+            readonly id: string;
+            readonly sharedBy: components["schemas"]["DocumentContact"] | null;
+            readonly members: components["schemas"]["NotebookMember"][];
+        };
         /**
          * @description * `insert` - insert
          *     * `move` - move
@@ -365,35 +391,9 @@ export interface components {
         ShareDocumentError: {
             email?: string[];
         };
-        ShareWorkspaceRequest: {
+        ShareNotebookRequest: {
             /** Format: email */
             email: string;
-        };
-        WorkspaceMember: {
-            readonly workspaceId: string;
-            readonly memberUserId: string;
-            /** Format: email */
-            readonly email: string;
-            readonly name: string;
-        };
-        WorkspaceNote: {
-            moreMatches?: boolean;
-            ref: string;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            kind: "workspace";
-            text: string;
-            operations: string[];
-            hasChildren?: boolean;
-            children?: components["schemas"]["Note"][];
-            version: string | null;
-        };
-        WorkspaceSharing: {
-            readonly id: string;
-            readonly sharedBy: components["schemas"]["DocumentContact"] | null;
-            readonly members: components["schemas"]["WorkspaceMember"][];
         };
         WriteRequestRequest: {
             tree: unknown;
@@ -467,6 +467,65 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Health"];
                 };
+            };
+        };
+    };
+    notebooks_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotebookSharing"][];
+                };
+            };
+        };
+    };
+    notebooks_access_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareNotebookRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotebookMember"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareDocumentError"];
+                };
+            };
+            /** @description Too many lookups; try again later. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -621,65 +680,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Writing"];
                 };
-            };
-        };
-    };
-    workspaces_list: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WorkspaceSharing"][];
-                };
-            };
-        };
-    };
-    workspaces_access_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                workspace_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ShareWorkspaceRequest"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WorkspaceMember"];
-                };
-            };
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ShareDocumentError"];
-                };
-            };
-            /** @description Too many lookups; try again later. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };

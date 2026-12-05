@@ -1,7 +1,7 @@
 import type { components } from '#platform/http/api-schema';
 
 type Config = components['schemas']['Config'];
-type WorkspaceSharing = components['schemas']['WorkspaceSharing'];
+type NotebookSharing = components['schemas']['NotebookSharing'];
 type CallResult = components['schemas']['CallResult'];
 type OperationRequest = components['schemas']['OperationRequest'];
 
@@ -62,21 +62,21 @@ export interface DemoReset {
   sharedRemaining: number;
 }
 
-/** Deletes the account's own workspaces, then creates one empty workspace named `emptyWorkspace` unless it is false. */
+/** Deletes the account's own notebooks, then creates one empty notebook named `emptyNotebook` unless it is false. */
 export async function resetDemoAccount(
   origin: string,
   account: DemoAccount,
-  { emptyWorkspace = 'New Document' }: { emptyWorkspace?: string | false } = {},
+  { emptyNotebook = 'New Document' }: { emptyNotebook?: string | false } = {},
 ): Promise<DemoReset> {
   const session = new Session(origin);
   await session.refreshCsrfToken();
   await session.request('POST', '/api/auth/browser/v1/auth/login', account);
   await session.refreshCsrfToken();
 
-  const workspaces = await (await session.request('GET', '/api/workspaces')).json() as WorkspaceSharing[];
-  const owned = workspaces.filter((workspace) => workspace.sharedBy === null);
-  const operations: OperationRequest[] = owned.map((workspace) => ({ op: 'delete', target: workspace.id, withChildren: true }));
-  if (emptyWorkspace !== false) operations.push({ op: 'insert', parent: 'me', kind: 'workspace', text: emptyWorkspace });
+  const notebooks = await (await session.request('GET', '/api/notebooks')).json() as NotebookSharing[];
+  const owned = notebooks.filter((notebook) => notebook.sharedBy === null);
+  const operations: OperationRequest[] = owned.map((notebook) => ({ op: 'delete', target: notebook.id, withChildren: true }));
+  if (emptyNotebook !== false) operations.push({ op: 'insert', parent: 'me', kind: 'notebook', text: emptyNotebook });
   if (operations.length > 0) await session.call(operations);
-  return { deleted: owned.length, sharedRemaining: workspaces.length - owned.length };
+  return { deleted: owned.length, sharedRemaining: notebooks.length - owned.length };
 }

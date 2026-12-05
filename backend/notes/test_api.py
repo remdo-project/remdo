@@ -51,7 +51,7 @@ class NotesApiTests(TestCase):
                 shape = NOTE_SHAPES[note["kind"]](data=note)
                 self.assertTrue(shape.is_valid(), shape.errors)
                 self.assertLessEqual(set(note), set(shape.fields))
-        kinds = {"account", "workspace", "document", "outlineNote", "body"}
+        kinds = {"account", "notebook", "document", "outlineNote", "body"}
         self.assertEqual({note["kind"] for note in notes}, kinds)
 
     def test_only_signed_in_users_reach_notes(self):
@@ -59,11 +59,11 @@ class NotesApiTests(TestCase):
 
         self.assertEqual(self.read("me").status_code, 403)
         self.assertEqual(
-            self.call([{"op": "insert", "kind": "workspace", "text": "x"}]).status_code, 403
+            self.call([{"op": "insert", "kind": "notebook", "text": "x"}]).status_code, 403
         )
 
     def test_the_app_creates_reads_saves_and_deletes_a_workspace(self):
-        created = self.call([{"op": "insert", "parent": "me", "kind": "workspace", "text": "Trip"}])
+        created = self.call([{"op": "insert", "parent": "me", "kind": "notebook", "text": "Trip"}])
         self.assertEqual(created.status_code, 200, created.json())
         [result] = created.json()["results"]
         readme = f"{result['ref']}/README.md"

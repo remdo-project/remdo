@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import type { Page } from '@playwright/test';
 import { allowUnauthorizedNetwork, expect, guardedTest as test, signOutFromHeader, withPageGuards } from '#e2e/fixtures';
-import { createUserWorkspace } from '../_support/documents';
+import { createUserNotebook } from '../_support/documents';
 import {
   allowOfflineDisconnectedConsoleIssue,
   waitForEditableEditor,
@@ -25,8 +25,8 @@ async function signIn(page: Page, email = ownerEmail) {
 }
 
 async function warmDocument(page: Page, title: string) {
-  const workspace = await createUserWorkspace(page, title);
-  await page.goto(`/n/${workspace}`);
+  const notebook = await createUserNotebook(page, title);
+  await page.goto(`/n/${notebook}`);
   await waitForEditableEditor(page);
   await page.locator('.editor-input').click();
   await page.keyboard.type(title);
@@ -34,7 +34,7 @@ async function warmDocument(page: Page, title: string) {
   await waitForServiceWorkerControl(page);
   await expect(page.locator('.editor-input')).toContainText(title);
   await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Saved to server.*Server connected/u);
-  return workspace;
+  return notebook;
 }
 
 test.beforeAll(async ({ request }, workerInfo) => {
@@ -101,10 +101,10 @@ test('reopens persisted content offline and delivers offline edits after reconne
   }
 });
 
-test('reopens a workspace offline at its URL and saves offline edits after reconnect', async ({ page, context }) => {
+test('reopens a notebook offline at its URL and saves offline edits after reconnect', async ({ page, context }) => {
   await signIn(page);
-  const workspace = await createUserWorkspace(page, 'Offline workspace', '- Packing list\n');
-  await page.goto(`/n/${workspace}`);
+  const notebook = await createUserNotebook(page, 'Offline notebook', '- Packing list\n');
+  await page.goto(`/n/${notebook}`);
   await waitForEditableEditor(page);
   await expect(page.locator('.editor-input')).toContainText('Packing list');
   await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Saved to server.*Server connected/u);
@@ -113,8 +113,8 @@ test('reopens a workspace offline at its URL and saves offline edits after recon
   await page.close();
 
   await withOfflinePage(context, async (offline) => {
-    await offline.goto(`/n/${workspace}`);
-    await expect(offline.getByRole('heading', { level: 1, name: 'Offline workspace' })).toBeVisible();
+    await offline.goto(`/n/${notebook}`);
+    await expect(offline.getByRole('heading', { level: 1, name: 'Offline notebook' })).toBeVisible();
     await waitForEditableEditor(offline);
     await expect(offline.locator('.editor-input')).toContainText('Packing list');
     await offline.locator('.editor-input').click();
@@ -125,15 +125,15 @@ test('reopens a workspace offline at its URL and saves offline edits after recon
     await expect(offline.locator('.collab-status')).toHaveAttribute('aria-label', /Saved to server.*Server connected/u);
   });
   await expect.poll(async () => {
-    const read = await context.request.get(`/api/notes/${encodeURIComponent(`${workspace}/README.md`)}?content=true`);
+    const read = await context.request.get(`/api/notes/${encodeURIComponent(`${notebook}/README.md`)}?content=true`);
     return (await read.json() as { content?: string }).content;
   }, { timeout: 30_000 }).toBe('- Packing list packed offline\n');
 });
 
 test('offline logout discards edits across tabs and isolates the next account', async ({ page, context }, testInfo) => {
   await signIn(page);
-  const storedWorkspaceList = () => page.evaluate(() => localStorage.getItem('remdo-workspace-list'));
-  await expect.poll(storedWorkspaceList).not.toBeNull();
+  const storedNotebookList = () => page.evaluate(() => localStorage.getItem('remdo-notebook-list'));
+  await expect.poll(storedNotebookList).not.toBeNull();
   const docId = await warmDocument(page, 'Owner private content');
   const peer = await context.newPage();
   await withPageGuards(peer, async () => {
@@ -160,7 +160,7 @@ test('offline logout discards edits across tabs and isolates the next account', 
       await page.reload();
       await expect(page.locator('.editor-input')).toHaveCount(0);
       await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
-      expect(await storedWorkspaceList()).toBeNull();
+      expect(await storedNotebookList()).toBeNull();
     } finally {
       await context.setOffline(false);
     }
@@ -184,14 +184,14 @@ test('offline logout discards edits across tabs and isolates the next account', 
   // The starter document proves this account's listing rendered; bootstrap alone
   // completes before it, which would make the absence check vacuous.
   await expect(
-    page.getByRole('list', { name: 'Workspaces', exact: true })
+    page.getByRole('list', { name: 'Notebooks', exact: true })
       .getByRole('button', { name: 'New Document', exact: true }),
   ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Owner private content', exact: true })).toHaveCount(0);
   await page.close();
   await withOfflinePage(context, async (offline) => {
     await offline.goto(`/n/${docId}`);
-    await expect(offline.getByRole('alert', { name: 'This workspace is no longer available.' })).toBeVisible();
+    await expect(offline.getByRole('alert', { name: 'This notebook is no longer available.' })).toBeVisible();
     await expect(offline.locator('.editor-input')).toHaveCount(0);
     await expect(offline.getByText('Owner private content', { exact: true })).toHaveCount(0);
   });
@@ -260,14 +260,14 @@ test('native admin logout clears cached content and peer editors before another 
 
   await signIn(page, otherEmail);
   await expect(
-    page.getByRole('list', { name: 'Workspaces', exact: true })
+    page.getByRole('list', { name: 'Notebooks', exact: true })
       .getByRole('button', { name: 'New Document', exact: true }),
   ).toBeVisible();
   await expect(page.getByRole('button', { name: title, exact: true })).toHaveCount(0);
   await page.close();
   await withOfflinePage(context, async (offline) => {
     await offline.goto(`/n/${docId}`);
-    await expect(offline.getByRole('alert', { name: 'This workspace is no longer available.' })).toBeVisible();
+    await expect(offline.getByRole('alert', { name: 'This notebook is no longer available.' })).toBeVisible();
     await expect(offline.locator('.editor-input')).toHaveCount(0);
     await expect(offline.getByText(title, { exact: true })).toHaveCount(0);
   });

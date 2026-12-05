@@ -1,4 +1,4 @@
-# Each case: a workspace document's text before, operations whose targets, parents and siblings name
+# Each case: a notebook document's text before, operations whose targets, parents and siblings name
 # notes by their text (or README.md for the document), then the text after or the refusal's code.
 
 - name: notes go last under the document by default
@@ -112,7 +112,7 @@
   before: |
     - a
   operations:
-    - {op: insert, parent: README.md, kind: workspace, text: Plan}
+    - {op: insert, parent: README.md, kind: notebook, text: Plan}
   refused: INVALID_ARGUMENT
 
 - name: a numbered note continues the list it lands in

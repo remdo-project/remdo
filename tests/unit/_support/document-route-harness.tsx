@@ -5,7 +5,7 @@ import * as React from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { vi } from 'vitest';
 import type { Mock } from 'vitest';
-import { serveWorkspaces, TestMantineProvider } from '#tests';
+import { serveNotebooks, TestMantineProvider } from '#tests';
 import type {
   EditorSession,
   EditorNote,
@@ -16,14 +16,14 @@ import type {
 } from '#note-sdk';
 import { createDocumentNote } from '../../../src/note-sdk/create-document-note';
 import { createNoteAs } from '../../../src/note-sdk/handle-utils';
-import type { NotePathItem } from '#client/editor/view/workspace';
+import type { NotePathItem } from '#client/editor/view/notebook';
 import {
   useEditorViewActions,
   useRegisterEditorSession,
   useZoomNoteId,
 } from '#client/editor/view/EditorViewProvider';
-import Home from '#client/app/workspace/Home';
-import NoteRoute from '#client/app/workspace/NoteRoute';
+import Home from '#client/app/notebook/Home';
+import NoteRoute from '#client/app/notebook/NoteRoute';
 import { createDocumentPath, parseDocumentRef } from '#document-routes';
 
 vi.mock('#client/app/user-data/user-data', async () => {
@@ -217,14 +217,14 @@ export function resetDocumentRouteHarness() {
   availabilityCallbacks = {};
   zoomPaths = {};
   document.title = 'RemDo';
-  serveRouteWorkspaces();
+  serveRouteNotebooks();
 }
 
-const ROUTE_WORKSPACES = ['routeDoc', 'testDoc', 'other'];
+const ROUTE_NOTEBOOKS = ['routeDoc', 'testDoc', 'other'];
 
-/** Serves the account's workspaces, by default one for each document ID the route tests open. */
-export function serveRouteWorkspaces(workspaces = ROUTE_WORKSPACES.map((id) => ({ id, text: id }))) {
-  return serveWorkspaces(workspaces.map((workspace) => ({ sharedBy: null, members: [], ...workspace })));
+/** Serves the account's notebooks, by default one for each document ID the route tests open. */
+export function serveRouteNotebooks(notebooks = ROUTE_NOTEBOOKS.map((id) => ({ id, text: id }))) {
+  return serveNotebooks(notebooks.map((notebook) => ({ sharedBy: null, members: [], ...notebook })));
 }
 
 export function renderDocumentRouteWithResult(initialEntry: string = createDocumentPath('routeDoc')) {

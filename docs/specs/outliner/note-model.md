@@ -35,7 +35,7 @@ Adapters preserve these guarantees whenever they create, import, or export notes
 ## Definitions
 
 - **Document:** an outline edited as a unit: an editor document, or a
-  [Document](#note-kinds) note, a `.md` file in a workspace.
+  [Document](#note-kinds) note, a `.md` file in a notebook.
 - **Editor document:** a document containing an editor outline.
 - **Account root:** the [source](#sources) owned by one account and backed by its
   account record, listing the sources the account can access.
@@ -80,9 +80,9 @@ adapter implements its kind.
 
 - Sources nest. The [account root](#definitions) is the top source of an
   account's tree.
-- Account roots and [workspaces](#note-kinds) are sources.
+- Account roots and [notebooks](#note-kinds) are sources.
 - A [call](./note-operations.md#calls) stays within one source, and a note's
-  [reference](./note-ids.md#ids-in-workspaces) takes the form its source's kind
+  [reference](./note-ids.md#ids-in-notebooks) takes the form its source's kind
   defines.
 
 ## Note kinds
@@ -92,15 +92,15 @@ the capabilities they expose, including whether they are addressable, can own
 children, or can be [selected structurally](./selection.md). Each kind's owner
 defines its additional capabilities.
 
-An account's root, its [workspaces](../workspaces/store.md) and their documents
+An account's root, its [notebooks](../notebooks/store.md) and their documents
 form a tree of notes of the kinds below, which share the
 [note operations](./note-operations.md). A kind's text is what
 [Set text](./note-operations.md#operations) changes.
 
 - **Account root:** the signed-in account's [account root](#definitions). Its
-  children include the account's workspaces, ordered by name. Its text is the
+  children include the account's notebooks, ordered by name. Its text is the
   account's email address.
-- **Workspace:** the [source](#sources) of every note in it. Its one child is
+- **Notebook:** the [source](#sources) of every note in it. Its one child is
   its document, `README.md`, which reads as an empty document while the file is
   missing; the first change creates it. Its text is its name, independent of
   the file's.
@@ -116,14 +116,14 @@ form a tree of notes of the kinds below, which share the
 Changing a note's text never changes its kind.
 
 A reference is a string that Read returns for every note and callers pass back
-unchanged; [Note IDs](./note-ids.md#ids-in-workspaces) spells its forms. An
+unchanged; [Note IDs](./note-ids.md#ids-in-notebooks) spells its forms. An
 ID reference survives renames and moves; a path reference names whatever is at
 that path. Read returns a note's ID reference when it has an ID.
 **Deterministic.**
 
 ## Future
 
-- **Multi-file workspaces:** folders, plain files and several documents in one
-  workspace, listed as the workspace's children by name, with a listing in
+- **Multi-file notebooks:** folders, plain files and several documents in one
+  notebook, listed as the notebook's children by name, with a listing in
   place of a missing `README.md`. Renaming a file rewrites the links to it, and
   a check reports broken links.

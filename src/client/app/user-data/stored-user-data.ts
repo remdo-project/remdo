@@ -3,7 +3,7 @@ import { DOCUMENT_LIST_CHANGED, DOCUMENT_LIST_PATH, DOCUMENT_LIST_SILENCE_LIMIT_
 import { hasRememberedSession } from '#client/app/session/client';
 import { isLikelyFetchUnavailableError } from '#client/browser/fetch-unavailable';
 import { currentUserBootstrapQuery, getCachedCurrentUserBootstrap } from './current-user-bootstrap';
-import { readStoredWorkspaceList, writeStoredWorkspaceList } from './current-user-bootstrap-storage';
+import { readStoredNotebookList, writeStoredNotebookList } from './current-user-bootstrap-storage';
 
 /** The root of every notes query, which the account's change notice rereads. */
 export const NOTES_QUERY_KEY = ['notes'] as const;
@@ -16,13 +16,13 @@ const MAX_REOPEN_DELAY_MS = 60_000;
 export class NothingStoredError extends Error {}
 
 /**
- * The workspace list `accept` takes from storage, standing in for a read that `error` failed, as the
+ * The notebook list `accept` takes from storage, standing in for a read that `error` failed, as the
  * bootstrap's offline fallback does; otherwise throws.
  */
-export function storedWorkspaceList<T>(userId: string, error: unknown, accept: (stored: unknown) => T | null): T {
+export function storedNotebookList<T>(userId: string, error: unknown, accept: (stored: unknown) => T | null): T {
   if (!isLikelyFetchUnavailableError(error) || !hasRememberedSession()) throw error;
-  const stored = accept(readStoredWorkspaceList(userId));
-  if (stored === null) throw navigator.onLine ? error : new NothingStoredError('No workspace list is stored for offline use.', { cause: error });
+  const stored = accept(readStoredNotebookList(userId));
+  if (stored === null) throw navigator.onLine ? error : new NothingStoredError('No notebook list is stored for offline use.', { cause: error });
   return stored;
 }
 
@@ -30,12 +30,12 @@ export function storedWorkspaceList<T>(userId: string, error: unknown, accept: (
  * A session the server refuses ends without ending the runtime, and another tab may sign in as
  * someone else, so a read landing after either stores nothing.
  */
-export function storeWorkspaceList(userId: string, list: unknown): void {
+export function storeNotebookList(userId: string, list: unknown): void {
   const signedIn = getCachedCurrentUserBootstrap()?.userId ?? userId;
-  if (hasRememberedSession() && signedIn === userId) writeStoredWorkspaceList(userId, list);
+  if (hasRememberedSession() && signedIn === userId) writeStoredNotebookList(userId, list);
 }
 
-// A route decides from the workspace list, so it mustn't wait out retries that can't succeed.
+// A route decides from the notebook list, so it mustn't wait out retries that can't succeed.
 const retry = (failures: number, error: unknown) => failures < 3 && !(error instanceof NothingStoredError);
 
 export function createUserDataRuntime(userId: string, client = new QueryClient({ defaultOptions: { queries: { retry } } })) {

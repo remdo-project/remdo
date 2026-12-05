@@ -18,7 +18,7 @@ from .models import WORKSPACE_NAME_MAX_LENGTH
 
 DOCUMENT_SUFFIX = ".md"
 README = store.README
-MISSING_WORKSPACE = "The workspace is not available. Read the account root for them."
+MISSING_WORKSPACE = "The notebook is not available. Read the account root for them."
 PATH_CACHE_REF = re.compile(rf"(.+{re.escape(DOCUMENT_SUFFIX)})/({text_format.NOTE_ID.pattern})")
 
 
@@ -207,7 +207,7 @@ class Tree:
 
     def kind(self, path):
         if path == "":
-            return "workspace"
+            return "notebook"
         if path in self.files:
             return "document" if path.endswith(DOCUMENT_SUFFIX) else "file"
         return "folder" if self.namespace.is_folder(path) else None
@@ -447,7 +447,7 @@ class Container(Note):
 
 
 class Workspace(Container):
-    kind = "workspace"
+    kind = "notebook"
 
     @property
     def operations(self):
@@ -1197,7 +1197,7 @@ class WorkspaceCall(Call):
                     {self.ref(path): version for path, version in error.occupants.items()},
                 ) from error
             if README in changes:
-                relay(f"/internal/workspaces/{self.workspace.pk}/changed", {})
+                relay(f"/internal/notebooks/{self.workspace.pk}/changed", {})
         if dry_run:
             self.tree.load_blobs(
                 before for before, content in changes.values() if before and content is not None

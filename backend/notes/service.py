@@ -15,7 +15,7 @@ class AccountRoot:
 
     kind = "account"
     operations = ("read", "insert")
-    holds = {"workspace": workspaces.Workspace}
+    holds = {"notebook": workspaces.Workspace}
 
     def __init__(self, call):
         self.call = call

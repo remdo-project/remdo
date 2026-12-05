@@ -19,13 +19,13 @@ import {
   DOCUMENT_LIST_KEEPALIVE_INTERVAL_MS,
   DOCUMENT_LIST_PATH,
 } from '#platform/net/document-list-socket';
-import { workspaceRoom, workspaceOfRoom as workspaceOf } from '#platform/net/workspace-room';
+import { notebookRoom, notebookOfRoom as notebookOf } from '#platform/net/notebook-room';
 
 export const INTERNAL_SECRET_HEADER = 'X-Remdo-Collaboration-Secret';
 
-const WORKSPACE_NOTICE = /^\/internal\/workspaces\/([^/]+)\/changed$/u;
+const NOTEBOOK_NOTICE = /^\/internal\/notebooks\/([^/]+)\/changed$/u;
 
-interface WorkspaceContent { version: string | null; state?: string | null; tree?: OutlineDocument }
+interface NotebookContent { version: string | null; state?: string | null; tree?: OutlineDocument }
 
 // A file taken into a room is already in its row, so taking it schedules no save.
 const TAKEN = { source: 'local', skipStoreHooks: true } as const;
@@ -50,7 +50,7 @@ class DocumentDeleted extends Error {
   constructor() { super('collaboration.document-deleted'); }
 }
 
-// Django refused a workspace room's file for good: a save, retried only after another edit, or a
+// Django refused a notebook room's file for good: a save, retried only after another edit, or a
 // load, whose `reason` stops its clients reconnecting.
 class FileRefused extends Error {
   readonly reason = LOAD_REFUSED;
@@ -75,10 +75,10 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
     }
   }, DOCUMENT_LIST_KEEPALIVE_INTERVAL_MS);
   const queuedSaves = new Map<Document, Promise<void>>();
-  // A loaded workspace room's file version, which its Yjs state holds.
-  const workspaceVersions = new WeakMap<Document, string | null>();
-  // The user ID of a workspace room's latest editor, who authors its next save.
-  const workspaceEditors = new WeakMap<Document, string>();
+  // A loaded notebook room's file version, which its Yjs state holds.
+  const notebookVersions = new WeakMap<Document, string | null>();
+  // The user ID of a notebook room's latest editor, who authors its next save.
+  const notebookEditors = new WeakMap<Document, string>();
   const queuedTakes = new Map<Document, Promise<void>>();
   const warnedClientIds = new WeakSet<Document>();
   // By room name, so a client joining a room reloaded since its save was refused still learns it.
@@ -91,9 +91,9 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
     const expected = Buffer.from(secret);
     return received.length === expected.length && timingSafeEqual(received, expected);
   };
-  // onAuthenticate admits only workspace rooms.
+  // onAuthenticate admits only notebook rooms.
   const endpoint = (room: string, operation: string) =>
-    new URL(`/internal/collaboration/workspaces/${encodeURIComponent(workspaceOf(room)!)}/${operation}`, apiOrigin);
+    new URL(`/internal/collaboration/notebooks/${encodeURIComponent(notebookOf(room)!)}/${operation}`, apiOrigin);
   const internalHeaders = { [INTERNAL_SECRET_HEADER]: secret, Host: new URL(appOrigin).host };
 
   // A WebSocket, unlike a long-lived HTTP response, holds none of the browser's
@@ -153,7 +153,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
     response.writeHead(204).end();
   }
 
-  function putWorkspace(name: string, doc: Y.Doc, version: string | null, load: boolean, author?: string) {
+  function putNotebook(name: string, doc: Y.Doc, version: string | null, load: boolean, author?: string) {
     const { tree, state } = saveTree(doc);
     return requestDjango(endpoint(name, 'content'), {
       method: 'PUT',
@@ -164,14 +164,14 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
   }
 
   /**
-   * Save a workspace room's tree as its file, with its state. A file changed since the state's
+   * Save a notebook room's tree as its file, with its state. A file changed since the state's
    * version is first taken into the room, and the save tried again.
    */
-  async function saveWorkspaceRoom(document: Document) {
+  async function saveNotebookRoom(document: Document) {
     for (;;) {
-      const response = await putWorkspace(document.name, document, workspaceVersions.get(document) ?? null, false, workspaceEditors.get(document));
+      const response = await putNotebook(document.name, document, notebookVersions.get(document) ?? null, false, notebookEditors.get(document));
       if (response.status !== 409) {
-        if (response.ok) workspaceVersions.set(document, (JSON.parse(response.body.toString()) as WorkspaceContent).version);
+        if (response.ok) notebookVersions.set(document, (JSON.parse(response.body.toString()) as NotebookContent).version);
         return response;
       }
       await takeFile(document);
@@ -183,9 +183,9 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
    * with the file applied and saved. Concurrent typing merges as another client's would.
    */
   async function takeFile(document: Document) {
-    const { state, version } = await loadWorkspaceState(document.name, Y.encodeStateVector(document));
+    const { state, version } = await loadNotebookState(document.name, Y.encodeStateVector(document));
     Y.applyUpdate(document, state, TAKEN);
-    workspaceVersions.set(document, version);
+    notebookVersions.set(document, version);
   }
 
   // As with saves, a take not yet started covers every change before it starts.
@@ -216,7 +216,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
     }
     const savedRevision = dirty.get(document);
     try {
-      const response = await saveWorkspaceRoom(document);
+      const response = await saveNotebookRoom(document);
       if (response.status === 404) throw new DocumentDeleted();
       if (response.status === 422) throw new FileRefused(response.body);
       if (!response.ok) throw new Error('collaboration.store-failed');
@@ -246,40 +246,40 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
   }
 
   /**
-   * A workspace room's state, as its row holds it, with the current file applied and saved when the
+   * A notebook room's state, as its row holds it, with the current file applied and saved when the
    * row doesn't hold it, so every load or take after one change gives the same state.
    */
-  async function loadWorkspaceState(name: string, known?: Uint8Array) {
-    const loaded = JSON.parse((await loadContent(name)).toString()) as WorkspaceContent;
+  async function loadNotebookState(name: string, known?: Uint8Array) {
+    const loaded = JSON.parse((await loadContent(name)).toString()) as NotebookContent;
     const doc = new Y.Doc();
     if (loaded.state) Y.applyUpdate(doc, Buffer.from(loaded.state, 'base64'));
     let { version, tree } = loaded;
     while (tree) {
       applyTree(doc, tree);
-      const response = await putWorkspace(name, doc, version, true).catch(() => null);
+      const response = await putNotebook(name, doc, version, true).catch(() => null);
       if (response?.status === 422) throw new FileRefused(response.body);
       if (!response || (!response.ok && response.status !== 409)) throw new CollaborationUnavailable('collaboration.load-failed');
-      ({ version, tree } = JSON.parse(response.body.toString()) as WorkspaceContent);
+      ({ version, tree } = JSON.parse(response.body.toString()) as NotebookContent);
     }
     const state = Y.encodeStateAsUpdate(doc, known);
     doc.destroy();
     return { state, version };
   }
 
-  async function loadWorkspaceRoom(document: Document) {
-    const { state, version } = await loadWorkspaceState(document.name);
-    workspaceVersions.set(document, version);
+  async function loadNotebookRoom(document: Document) {
+    const { state, version } = await loadNotebookState(document.name);
+    notebookVersions.set(document, version);
     return state;
   }
 
-  async function takeNotice(request: IncomingMessage, response: ServerResponse, workspace: string) {
+  async function takeNotice(request: IncomingMessage, response: ServerResponse, notebook: string) {
     if (!holdsSecret(request)) {
       response.writeHead(403).end();
       return;
     }
     request.resume();
     response.writeHead(202).end();
-    const room = workspaceRoom(workspace);
+    const room = notebookRoom(notebook);
     let document: Document | undefined;
     try {
       // A room still loading may have read the file before the change.
@@ -361,7 +361,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
     debounce: 1000,
     maxDebounce: 5000,
     extensions: [new Database({
-      fetch: ({ document }) => loadWorkspaceRoom(document),
+      fetch: ({ document }) => loadNotebookRoom(document),
       store: async ({ document }) => {
         try {
           await writeState(document);
@@ -386,7 +386,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
       }
     },
     async onAuthenticate({ documentName, requestHeaders }) {
-      if (workspaceOf(documentName) === null) throw new Error('collaboration.access-denied');
+      if (notebookOf(documentName) === null) throw new Error('collaboration.access-denied');
       const headers = { ...internalHeaders, Cookie: requestHeaders.get('cookie') ?? '', Origin: requestHeaders.get('origin') ?? '' };
       let response: Awaited<ReturnType<typeof requestDjango>>;
       try {
@@ -420,7 +420,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
       if (deleted.has(document) || transactionOrigin === TAKEN) return;
       dirty.set(document, ++revision);
       const userId: string | undefined = context?.userId;
-      if (userId) workspaceEditors.set(document, userId);
+      if (userId) notebookEditors.set(document, userId);
     },
     async beforeUnloadDocument({ document }) {
       if (dirty.has(document)) {
@@ -429,7 +429,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
       }
     },
     async onRequest({ request, response }) {
-      const notice = WORKSPACE_NOTICE.exec(request.url ?? '');
+      const notice = NOTEBOOK_NOTICE.exec(request.url ?? '');
       if (request.url === '/ready' && request.method === 'GET') {
         response.writeHead(stopping ? 503 : 200).end();
       } else if (request.url === '/internal/document-list-changed' && request.method === 'POST') {

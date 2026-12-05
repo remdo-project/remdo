@@ -1,8 +1,8 @@
 """Public MCP tool declarations."""
 
 # TODO: TOOLS are the document tools ChatGPT's published plugin exposes, which published.py serves
-# from workspaces until a new package version retires them (docs/todo.md, under ChatGPT's
-# published contract). Then remove TOOLS and published.py, and rewrite INSTRUCTIONS for workspaces.
+# from notebooks until a new package version retires them (docs/todo.md, under ChatGPT's
+# published contract). Then remove TOOLS and published.py, and rewrite INSTRUCTIONS for notebooks.
 # Probe: delete TOOLS, then the MCP contract tests fail only on the removed tools.
 INSTRUCTIONS = "RemDo is an outliner: each document is a tree of single-line notes. Save content as an outline, not prose: a few short topic titles at the top level, with supporting details nested under the note they support, so each parent summarizes its children and the outline reads well when folded. Give each topic or conversation its own descriptively titled document, and read a document before adding to it or relying on it."
 
@@ -181,8 +181,8 @@ TOOLS = [
 REF = {
     "type": "string",
     "description": "A note reference, as read_note returns it: `me` for the account root, "
-    "which lists the user's workspaces, a workspace ID, `<workspaceId>/README.md` for a "
-    "workspace's document, or `<workspaceId>_<id>` for a note or document. Pass back the "
+    "which lists the user's notebooks, a notebook ID, `<notebookId>/README.md` for a "
+    "notebook's document, or `<notebookId>_<id>` for a note or document. Pass back the "
     "`ref` read_note returned.",
 }
 EXPECTED = {
@@ -249,7 +249,7 @@ NOTE_TOOLS = [
         "read_note",
         "Read note",
         "Read a note: the account root (`me`, the default), which lists the "
-        "workspaces, a workspace, whose one child is its Markdown document README.md, that "
+        "notebooks, a notebook, whose one child is its Markdown document README.md, that "
         "document, or one of its outline notes and bodies. Returns its kind, text (a name, or "
         "a note's lines as written), the operations it offers, its version, an outline note's "
         "marker and whether it is checked, and its children to the given depth. A note without "
@@ -280,12 +280,12 @@ NOTE_TOOLS = [
                 "description": "Return only the notes leading to outline notes matching every "
                 "word, case ignored: each match is marked `matched`, with its bodies and first "
                 "children, and the note read says whether more match. Starts at `me`, a "
-                "workspace, a folder or a document; notes come with their runs, and depth and "
+                "notebook, a folder or a document; notes come with their runs, and depth and "
                 "content don't apply.",
             },
             "exclude": {
                 "type": "string",
-                "description": "With a query, a workspace ID whose notes to leave out.",
+                "description": "With a query, a notebook ID whose notes to leave out.",
             },
             "limit": {
                 "type": "integer",
@@ -307,9 +307,9 @@ NOTE_TOOLS = [
     declare_note_tool(
         "insert_note",
         "Insert note",
-        "Create a workspace under the account root (`me`, the default parent), optionally with "
+        "Create a notebook under the account root (`me`, the default parent), optionally with "
         "its document's Markdown content; or insert outline notes and bodies, written as a "
-        "Markdown fragment, under a workspace document or one of its outline notes. Each call "
+        "Markdown fragment, under a notebook document or one of its outline notes. Each call "
         "creates new notes, including retries. Returns the new notes' references.",
         {
             "parent": {
@@ -318,14 +318,14 @@ NOTE_TOOLS = [
             },
             "kind": {
                 "type": "string",
-                "enum": ["workspace"],
-                "description": "Needed for a workspace; notes in a document take theirs from text.",
+                "enum": ["notebook"],
+                "description": "Needed for a notebook; notes in a document take theirs from text.",
             },
             "text": {
                 "type": "string",
-                "description": "A workspace's name, or the notes' Markdown, without IDs.",
+                "description": "A notebook's name, or the notes' Markdown, without IDs.",
             },
-            "content": {"type": "string", "description": "The workspace document's content."},
+            "content": {"type": "string", "description": "The notebook document's content."},
             "contentEncoding": CONTENT_ENCODING,
             **POSITION,
             "dryRun": DRY_RUN,
@@ -336,8 +336,8 @@ NOTE_TOOLS = [
     declare_note_tool(
         "delete_note",
         "Delete note",
-        "Delete a workspace with its document and history, or an outline note or body of a "
-        "workspace document. A note with children needs withChildren.",
+        "Delete a notebook with its document and history, or an outline note or body of a "
+        "notebook document. A note with children needs withChildren.",
         {
             "target": {**REF, "description": "The note to delete."},
             "withChildren": {
@@ -364,14 +364,14 @@ NOTE_TOOLS = [
     declare_note_tool(
         "set_note_text",
         "Set note text",
-        "Change a note's text: rename a workspace, or rewrite an outline note's line (marker, "
+        "Change a note's text: rename a notebook, or rewrite an outline note's line (marker, "
         "checkbox, name and text) or a body's Markdown, as written, keeping its children and ID. "
         "Text that would add, remove or move notes, or change any note's kind or ID, is refused.",
         {
             "target": {**REF, "description": "The note to change."},
             "text": {
                 "type": "string",
-                "description": "The new text: a workspace's name, or a note's lines as written.",
+                "description": "The new text: a notebook's name, or a note's lines as written.",
             },
             "replacements": REPLACEMENTS,
             "dryRun": DRY_RUN,
@@ -381,9 +381,9 @@ NOTE_TOOLS = [
     declare_note_tool(
         "ensure_note_id",
         "Ensure note ID",
-        "Return the ID of a workspace document or one of its outline notes, writing a new one "
-        "into the document when the note has none. A `note:<id>` link in the same workspace, "
-        "or the reference `<workspaceId>_<id>`, reaches the note through edits and moves; the "
+        "Return the ID of a notebook document or one of its outline notes, writing a new one "
+        "into the document when the note has none. A `note:<id>` link in the same notebook, "
+        "or the reference `<notebookId>_<id>`, reaches the note through edits and moves; the "
         "reference read_note gives a note without an ID may not.",
         {
             "target": {**REF, "description": "The note whose ID to return."},
@@ -395,7 +395,7 @@ NOTE_TOOLS = [
     declare_note_tool(
         "set_note_content",
         "Set note content",
-        "Replace a workspace document's content, whole or by exact replacements. Saving a "
+        "Replace a notebook document's content, whole or by exact replacements. Saving a "
         "document for the first time creates it.",
         {
             "target": {**REF, "description": "The document to change."},

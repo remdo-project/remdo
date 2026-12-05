@@ -9,7 +9,7 @@ import type { NewNote } from '#note-sdk';
 import { asCollaborationProviderEvents, createProviderFactory, waitForSync } from '#collaboration/runtime';
 import { createTestAuthAccount, TEST_AUTH_ACCOUNT } from '#tests-common/auth-account';
 import { INTERNAL_SERVICE_HOST, resolveCollabServerOrigin } from '#platform/net/origins';
-import { workspaceRoom } from '#platform/net/workspace-room';
+import { notebookRoom } from '#platform/net/notebook-room';
 import { ensureCollabTestUser } from './_support/auth';
 import { COLLAB_LONG_TIMEOUT_MS } from './_support/timeouts';
 
@@ -56,17 +56,17 @@ function stableNoteIds(outline: string): string {
   });
 }
 
-// The workspace's file, read as the note tools read it.
+// The notebook's file, read as the note tools read it.
 async function storedText(client: Client, documentId: string): Promise<string> {
   const { value } = await call(client, 'read_note', { ref: `${documentId}/README.md`, depth: 0, content: true });
   return (value as { content?: string }).content ?? '';
 }
 
-// Joins the workspace room as another session of the signed-in account whose
+// Joins the notebook room as another session of the signed-in account whose
 // cursor sits in the outline, as an open editor's does.
 async function joinWithCursor(documentId: string): Promise<void> {
   const factory = createProviderFactory({ visibleOrigin: resolveCollabServerOrigin() });
-  const { provider, doc } = factory(workspaceRoom(documentId), new Map());
+  const { provider, doc } = factory(notebookRoom(documentId), new Map());
   onTestFinished(() => {
     provider.destroy();
     doc.destroy();

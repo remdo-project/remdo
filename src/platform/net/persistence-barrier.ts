@@ -1,6 +1,6 @@
 /**
  * Stateless messages between a client and the hub over an authorized document connection: the
- * collaboration persistence barrier, and why a workspace room's file holds none of its edits since
+ * collaboration persistence barrier, and why a notebook room's file holds none of its edits since
  * its last save, or `null` once one succeeds.
  */
 export type PersistenceMessage =

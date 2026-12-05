@@ -18,7 +18,7 @@ import {
 import HomeRoute from './HomeRoute';
 import SignOutRoute from '#client/app/session/SignOutRoute';
 import OnlineGate from '#client/app/session/OnlineGate';
-import NoteRoute from '#client/app/workspace/NoteRoute';
+import NoteRoute from '#client/app/notebook/NoteRoute';
 import { getCachedCurrentUserBootstrap } from '#client/app/user-data/current-user-bootstrap';
 import {
   createDocumentPath,

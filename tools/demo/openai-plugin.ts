@@ -4,7 +4,7 @@ import type { Browser } from 'playwright';
 import type { components } from '#platform/http/api-schema';
 import { resetDemoAccount } from '../lib/demo-account';
 import { provisionDjangoUser } from '../lib/django-user';
-import { createFixtureWorkspaces } from '../lib/fixture-workspace';
+import { createFixtureNotebooks } from '../lib/fixture-notebook';
 import { readFixtureMarkdown } from '../lib/fixtures';
 import { CodexTerminal, requireDocumentRead, requireSuccessfulTools, resultText } from './codex';
 import type { ToolCall } from './codex';
@@ -39,15 +39,15 @@ export async function prepare(browser: Browser, timing: Timing, origin: string):
   };
   const privateDocumentId = negative[2]!.prompt.match(/document '([^']+)'/)![1]!;
   await provisionDjangoUser(PRIVATE_OWNER);
-  await resetDemoAccount(origin, PRIVATE_OWNER, { emptyWorkspace: false });
-  await createFixtureWorkspaces([{
+  await resetDemoAccount(origin, PRIVATE_OWNER, { emptyNotebook: false });
+  await createFixtureNotebooks([{
     email: PRIVATE_OWNER.email, id: privateDocumentId, name: 'Private access fixture', readme: await readFixtureMarkdown('flat'),
   }]);
   const privateContext = await signIn(browser, origin, PRIVATE_OWNER);
   const privateUrl = new URL(`/n/${privateDocumentId}`, origin).href;
   await confirmStoredOutline(browser, privateContext, privateUrl, PRIVATE_OUTLINE);
   await provisionDjangoUser(ACCOUNT);
-  await resetDemoAccount(origin, ACCOUNT, { emptyWorkspace: 'Plugin walkthrough' });
+  await resetDemoAccount(origin, ACCOUNT, { emptyNotebook: 'Plugin walkthrough' });
   const context = await signIn(browser, origin, ACCOUNT);
   const main = new Pane(await context.newPage(), timing, origin);
   const terminalPane = new Pane(await context.newPage(), timing, origin);

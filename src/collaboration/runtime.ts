@@ -28,7 +28,7 @@ export interface MinimalProviderEvents {
 
 export type LocalPersistenceStatus = 'disabled' | 'loading' | 'enabled' | 'error';
 
-/** Why the hub refused a connection for good: `load-refused` when it can't load a workspace room's file. */
+/** Why the hub refused a connection for good: `load-refused` when it can't load a notebook room's file. */
 export type ConnectionDenial = 'access' | 'load-refused';
 
 export interface CollaborationSessionProvider extends CollaborationProviderInstance {
@@ -36,7 +36,7 @@ export interface CollaborationSessionProvider extends CollaborationProviderInsta
   hasLocalChanges?: boolean;
   status: CollaborationProviderConnectionStatus;
   localPersistenceStatus?: LocalPersistenceStatus;
-  /** Django's code for why a workspace room's file holds none of its edits since its last save. */
+  /** Django's code for why a notebook room's file holds none of its edits since its last save. */
   saveRefusal?: string | null;
 }
 

@@ -1,6 +1,6 @@
 import { expect, isolatedTest as test } from '#editor/fixtures';
 import { editorLocator, noteRow as row, setCaretAtText, zoomBreadcrumbs } from '#editor/locators';
-import { createUserWorkspace } from '../_support/documents';
+import { createUserNotebook } from '../_support/documents';
 import { openNoteMenu } from './_support/menu';
 import { createEditorDocumentPath } from './_support/routes';
 
@@ -56,9 +56,9 @@ test.describe('Document layout', () => {
   });
 
   test('keeps a long unbroken document name inside the header on narrow screens', async ({ page }) => {
-    const workspace = await createUserWorkspace(page, 'W'.repeat(60));
+    const notebook = await createUserNotebook(page, 'W'.repeat(60));
     await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto(createEditorDocumentPath(workspace));
+    await page.goto(createEditorDocumentPath(notebook));
     await editorLocator(page).locator('.editor-input').first().waitFor();
 
     const crumb = zoomBreadcrumbs(page).locator('[data-zoom-crumb="document"]');

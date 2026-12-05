@@ -29,27 +29,27 @@ test('places the shared-documents bell and keeps normal link spacing on sign-out
   expect(signOutLogoutBounds!.left - signOutAboutBounds!.right).toBeCloseTo(headerGap, 0);
 });
 
-test('owner shares a workspace with a local account; the member edits and an unrelated account is refused', async ({ page, browser, contextOptions }, testInfo) => {
+test('owner shares a notebook with a local account; the member edits and an unrelated account is refused', async ({ page, browser, contextOptions }, testInfo) => {
   test.slow();
   const recipient = createTestAuthAccount();
   const peerContext = await createAuthenticatedContext(browser, contextOptions, recipient);
   const strangerContext = await createAuthenticatedContext(browser, contextOptions);
   try {
     await page.goto('/');
-    await page.getByRole('button', { name: 'New workspace', exact: true }).click();
-    const create = page.getByRole('dialog', { name: 'New workspace' });
-    await create.getByRole('textbox', { name: 'Workspace name' }).fill('Team plan');
-    await create.getByRole('button', { name: 'Create workspace' }).click();
+    await page.getByRole('button', { name: 'New notebook', exact: true }).click();
+    const create = page.getByRole('dialog', { name: 'New notebook' });
+    await create.getByRole('textbox', { name: 'Notebook name' }).fill('Team plan');
+    await create.getByRole('button', { name: 'Create notebook' }).click();
     const editor = page.getByRole('textbox', { name: 'Outline' });
     await expect(editor).toHaveAttribute('contenteditable', 'true');
     await ensureReady(page);
     await page.keyboard.type('Owner content');
     await waitForSynced(page);
-    const shareButton = page.getByRole('button', { name: /^Share workspace —/u });
-    await expect(shareButton).toHaveAccessibleName('Share workspace — Private · Only you have access');
+    const shareButton = page.getByRole('button', { name: /^Share notebook —/u });
+    await expect(shareButton).toHaveAccessibleName('Share notebook — Private · Only you have access');
     await expect.poll(() => shareButton.locator('svg path').first().evaluate(node => getComputedStyle(node).fill)).toBe('none');
 
-    // The toolbar acts on the whole workspace even when a note is zoomed.
+    // The toolbar acts on the whole notebook even when a note is zoomed.
     const noteMenu = await openNoteMenu(page, 'Owner content');
     await noteMenu.item('zoom').click();
     await expect(page.locator('.location-header')).toHaveCount(0);
@@ -111,7 +111,7 @@ test('owner shares a workspace with a local account; the member edits and an unr
     await expect(shareButton).toBeFocused();
 
     await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('button', { name: 'Home' }).click();
-    const row = page.getByRole('list', { name: 'Workspaces', exact: true })
+    const row = page.getByRole('list', { name: 'Notebooks', exact: true })
       .getByRole('listitem').filter({ hasText: 'Team plan' });
     const rowButton = row.getByRole('button', { name: 'Team plan', exact: true });
     await expect(rowButton).toHaveAccessibleDescription('');
@@ -123,7 +123,7 @@ test('owner shares a workspace with a local account; the member edits and an unr
     await shareDialog.getByRole('combobox', { name: 'Add a person by email', exact: true }).press('Enter');
     // The member appears without reopening the dialog.
     await expect(shareDialog.getByText(recipient.email, { exact: true })).toBeVisible();
-    await expect(shareDialog.getByRole('status')).toHaveText(`${recipient.email} has access. They can edit this workspace. No email was sent.`);
+    await expect(shareDialog.getByRole('status')).toHaveText(`${recipient.email} has access. They can edit this notebook. No email was sent.`);
     await shareDialog.getByRole('button', { name: 'Close', exact: true }).filter({ hasText: /^Close$/u }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(rowButton).toHaveAccessibleDescription('Shared by you');
@@ -135,24 +135,24 @@ test('owner shares a workspace with a local account; the member edits and an unr
 
     await rowButton.click();
     await ensureReady(page);
-    await expect(shareButton).toHaveAccessibleName('Share workspace — Shared by you · 2 people have access');
+    await expect(shareButton).toHaveAccessibleName('Share notebook — Shared by you · 2 people have access');
     await expect.poll(() => shareButton.locator('svg path').first().evaluate(node => getComputedStyle(node).fill)).not.toBe('none');
 
     const peer = await peerContext.newPage();
     await withPageGuards(peer, async () => {
       await peer.goto('/');
-      await expect(peer.getByRole('list', { name: 'Workspaces', exact: true })
+      await expect(peer.getByRole('list', { name: 'Notebooks', exact: true })
         .getByRole('button', { name: 'Team plan', exact: true })).toHaveAccessibleDescription('Shared with you');
       await peer.getByRole('button', { name: 'Shared with you', exact: true }).click();
-      const sharedWorkspaces = peer.getByRole('dialog', { name: 'Shared with you', exact: true });
-      const receivedLink = sharedWorkspaces.getByRole('link', { name: /Team plan/u });
-      await expect(sharedWorkspaces.getByRole('link')).toHaveCount(1);
+      const sharedNotebooks = peer.getByRole('dialog', { name: 'Shared with you', exact: true });
+      const receivedLink = sharedNotebooks.getByRole('link', { name: /Team plan/u });
+      await expect(sharedNotebooks.getByRole('link')).toHaveCount(1);
       await receivedLink.click();
-      await expect(sharedWorkspaces).toHaveCount(0);
+      await expect(sharedNotebooks).toHaveCount(0);
       await expect(peer.getByRole('heading', { name: 'Team plan', level: 1 })).toBeVisible();
       const peerEditor = peer.getByRole('textbox', { name: 'Outline' });
       await ensureReady(peer);
-      const peerShareButton = peer.getByRole('button', { name: 'View workspace access — Shared with you · You can edit', exact: true });
+      const peerShareButton = peer.getByRole('button', { name: 'View notebook access — Shared with you · You can edit', exact: true });
       await expect.poll(() => peerShareButton.locator('svg path').first().evaluate(node => getComputedStyle(node).fill)).not.toBe('none');
       await peerShareButton.click();
       const ownAccess = peer.getByRole('dialog', { name: 'Share “Team plan”', exact: true });
@@ -168,19 +168,19 @@ test('owner shares a workspace with a local account; the member edits and an unr
       await waitForSynced(peer);
       await expect(editor).toContainText('Owner content and member content');
 
-      // The bell opened the workspace at its URL, so returning to that entry reopens it.
+      // The bell opened the notebook at its URL, so returning to that entry reopens it.
       await peer.goto('/sign-out');
       await peer.goBack();
       await expect(peer.getByRole('heading', { name: 'Team plan', level: 1 })).toBeVisible();
     }, testInfo);
 
-    const listing = await strangerContext.request.get('/api/workspaces');
+    const listing = await strangerContext.request.get('/api/notebooks');
     // Without the status check an error response satisfies the absence assertion.
     expect(listing.status()).toBe(200);
     const account = await page.request.get('/api/notes/me').then(response => response.json()) as { children: { ref: string; text: string }[] };
-    const workspaceId = account.children.find(({ text }) => text === 'Team plan')!.ref;
-    expect((await listing.json() as { id: string }[]).map(({ id }) => id)).not.toContain(workspaceId);
-    expect((await strangerContext.request.get(`/api/notes/${workspaceId}`)).status()).toBe(404);
+    const notebookId = account.children.find(({ text }) => text === 'Team plan')!.ref;
+    expect((await listing.json() as { id: string }[]).map(({ id }) => id)).not.toContain(notebookId);
+    expect((await strangerContext.request.get(`/api/notes/${notebookId}`)).status()).toBe(404);
   } finally {
     await peerContext.close();
     await strangerContext.close();

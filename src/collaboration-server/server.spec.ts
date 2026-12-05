@@ -30,12 +30,12 @@ let stores: Uint8Array[];
 let persisted: Uint8Array;
 let holdStore: Promise<void> | undefined;
 let releaseStore: (() => void) | undefined;
-let workspaceSaves: Array<string | null>;
-let workspaceAuthors: Array<string | null>;
-let workspaceReplies: Array<{ status: number; body: unknown } | 'dropped'>;
-let workspaceLoads: Array<{ status: number; body: unknown } | 'dropped'>;
-let workspaceLoadCount: number;
-let holdWorkspaceLoad: Promise<void> | undefined;
+let notebookSaves: Array<string | null>;
+let notebookAuthors: Array<string | null>;
+let notebookReplies: Array<{ status: number; body: unknown } | 'dropped'>;
+let notebookLoads: Array<{ status: number; body: unknown } | 'dropped'>;
+let notebookLoadCount: number;
+let holdNotebookLoad: Promise<void> | undefined;
 let origin: string;
 const clients: HocuspocusProvider[] = [];
 let runtime: ReturnType<typeof createCollaborationServer>;
@@ -60,8 +60,8 @@ const backend = createServer((request, response) => {
       else response.writeHead(403).end();
       return;
     }
-    const workspace = request.url!.split('/')[4]!;
-    if (workspace === deletedDocument) {
+    const notebook = request.url!.split('/')[4]!;
+    if (notebook === deletedDocument) {
       response.writeHead(404).end();
       return;
     }
@@ -72,9 +72,9 @@ const backend = createServer((request, response) => {
       return;
     }
     if (request.method === 'GET') {
-      workspaceLoadCount++;
-      await holdWorkspaceLoad;
-      const load = workspaceLoads.shift() ?? { status: 200, body: { version: 'v1', state: null } };
+      notebookLoadCount++;
+      await holdNotebookLoad;
+      const load = notebookLoads.shift() ?? { status: 200, body: { version: 'v1', state: null } };
       if (load === 'dropped') request.socket.destroy();
       else response.writeHead(load.status).end(JSON.stringify(load.body));
       return;
@@ -84,15 +84,15 @@ const backend = createServer((request, response) => {
     const { state: encoded, version, author } = JSON.parse(Buffer.concat(chunks).toString()) as { state: string; version: string | null; author: string | null };
     const state = new Uint8Array(Buffer.from(encoded, 'base64'));
     stores.push(state);
-    workspaceSaves.push(version);
-    workspaceAuthors.push(author);
+    notebookSaves.push(version);
+    notebookAuthors.push(author);
     await holdStore;
-    const reply = workspaceReplies.shift() ?? { status: workspace === failedDocument ? 503 : storeStatus, body: { version } };
+    const reply = notebookReplies.shift() ?? { status: notebook === failedDocument ? 503 : storeStatus, body: { version } };
     if (reply === 'dropped') {
       request.socket.destroy();
       return;
     }
-    if (reply.status === 200) { persisted = state; savedDocuments.set(workspace, state); }
+    if (reply.status === 200) { persisted = state; savedDocuments.set(notebook, state); }
     response.writeHead(reply.status).end(JSON.stringify(reply.body));
   })();
 });
@@ -111,12 +111,12 @@ beforeEach(async () => {
   persisted = new Uint8Array();
   holdStore = undefined;
   releaseStore = undefined;
-  workspaceSaves = [];
-  workspaceAuthors = [];
-  workspaceReplies = [];
-  workspaceLoads = [];
-  workspaceLoadCount = 0;
-  holdWorkspaceLoad = undefined;
+  notebookSaves = [];
+  notebookAuthors = [];
+  notebookReplies = [];
+  notebookLoads = [];
+  notebookLoadCount = 0;
+  holdNotebookLoad = undefined;
   backend.listen(0, '127.0.0.1');
   await once(backend, 'listening');
   runtime = createCollaborationServer({
@@ -152,7 +152,7 @@ class SignedInSocket extends WebSocket {
   constructor(url: string) { super(url, { headers: signedIn }); }
 }
 
-function connect(name = 'workspace:document', headers: Record<string, string> = signedIn) {
+function connect(name = 'notebook:document', headers: Record<string, string> = signedIn) {
   class HeaderSocket extends WebSocket {
     constructor(url: string) {
       super(url, { headers });
@@ -190,12 +190,12 @@ it('denies authorization before loading any document content', async () => {
     provider.on('authenticationFailed', ({ reason }: { reason: string }) => resolve(reason));
   });
   expect(failure).toBe('permission-denied');
-  expect(workspaceLoadCount).toBe(0);
+  expect(notebookLoadCount).toBe(0);
   expect(provider.synced).toBe(false);
   expectDiagnostics(['[onAuthenticate]']);
 });
 
-it('denies a room that names no workspace without asking Django', async () => {
+it('denies a room that names no notebook without asking Django', async () => {
   const provider = connect('document');
   const failure = await new Promise<string>(resolve => {
     provider.on('authenticationFailed', ({ reason }: { reason: string }) => resolve(reason));
@@ -215,9 +215,9 @@ it('refuses a connection carrying the internal secret without a browser origin',
 });
 
 it('does not fabricate an empty synchronized document after a failed load', async () => {
-  workspaceLoads = [{ status: 404, body: {} }];
+  notebookLoads = [{ status: 404, body: {} }];
   const provider = connect();
-  await expect.poll(() => workspaceLoadCount).toBeGreaterThan(0);
+  await expect.poll(() => notebookLoadCount).toBeGreaterThan(0);
   await expect.poll(() => runtime.server.hocuspocus.loadingDocuments.size).toBe(0);
   expect(provider.synced).toBe(false);
   expect(runtime.server.hocuspocus.documents.size).toBe(0);
@@ -236,7 +236,7 @@ it('rejects an unsuccessful persistence request and persists the same edits afte
   storeStatus = 200;
   expect(await persist(provider)).toBe('persisted');
   expect(text(persisted)).toBe('recover me');
-  expect(runtime.server.hocuspocus.documents.has('workspace:document')).toBe(true);
+  expect(runtime.server.hocuspocus.documents.has('notebook:document')).toBe(true);
 });
 
 it('retains dirty content after disconnect and retries storage after a failure', async () => {
@@ -247,11 +247,11 @@ it('retains dirty content after disconnect and retries storage after a failure',
   storeStatus = 503;
   provider.configuration.websocketProvider.disconnect();
   await expect.poll(() => stores.length).toBeGreaterThan(0);
-  expect(runtime.server.hocuspocus.documents.has('workspace:document')).toBe(true);
+  expect(runtime.server.hocuspocus.documents.has('notebook:document')).toBe(true);
   storeStatus = 200;
   await expect.poll(() => persisted.length, { timeout: 3000 }).toBeGreaterThan(0);
   expect(text(persisted)).toBe('offline database');
-  await expect.poll(() => runtime.server.hocuspocus.documents.has('workspace:document')).toBe(false);
+  await expect.poll(() => runtime.server.hocuspocus.documents.has('notebook:document')).toBe(false);
   expectDiagnostics(['[onStoreDocument]', 'Caught error during storeDocumentHooks. Document stays in memory to avoid data loss']);
 });
 
@@ -297,9 +297,9 @@ function expectDiagnostics(messages: string[]) {
 }
 
 it('attempts every document save during shutdown even when an earlier save fails', async () => {
-  const bad = connect('workspace:bad');
+  const bad = connect('notebook:bad');
   await expect.poll(() => bad.synced).toBe(true);
-  const good = connect('workspace:good');
+  const good = connect('notebook:good');
   await expect.poll(() => good.synced).toBe(true);
   bad.document.getText('text').insert(0, 'unavailable');
   good.document.getText('text').insert(0, 'must survive shutdown');
@@ -320,7 +320,7 @@ it('retires deleted documents instead of retrying missing content or claiming a 
   expect(await persist(provider)).toBe('failed');
   await disconnected;
   provider.configuration.websocketProvider.disconnect();
-  await expect.poll(() => runtime.server.hocuspocus.documents.has('workspace:document')).toBe(false);
+  await expect.poll(() => runtime.server.hocuspocus.documents.has('notebook:document')).toBe(false);
   const reconnect = connect();
   const denied = await new Promise<string>(resolve => reconnect.on('authenticationFailed', ({ reason }: { reason: string }) => resolve(reason)));
   expect(denied).toBe('permission-denied');
@@ -332,7 +332,7 @@ it('recovers a document connection after a temporary authorization service outag
   const { provider, doc } = createProviderFactory({
     visibleOrigin: origin,
     WebSocketPolyfill: SignedInSocket as unknown as typeof globalThis.WebSocket,
-  })('workspace:document', new Map());
+  })('notebook:document', new Map());
   runtimeCleanup.push(() => { provider.destroy(); doc.destroy(); });
   void provider.connect();
   await expect.poll(() => authorizations).toBeGreaterThan(0);
@@ -342,18 +342,18 @@ it('recovers a document connection after a temporary authorization service outag
 });
 
 it.each([503, 'dropped'] as const)('recovers a runtime connection after a temporary document load failure (%s)', async (failure) => {
-  workspaceLoads = Array.from({ length: 10 }, () => failure === 'dropped' ? failure : { status: failure, body: {} });
+  notebookLoads = Array.from({ length: 10 }, () => failure === 'dropped' ? failure : { status: failure, body: {} });
   const { provider, doc } = createProviderFactory({
     visibleOrigin: origin,
     WebSocketPolyfill: SignedInSocket as unknown as typeof globalThis.WebSocket,
-  })('workspace:document', new Map());
+  })('notebook:document', new Map());
   runtimeCleanup.push(() => { provider.destroy(); doc.destroy(); });
   void provider.connect();
   const ready = waitForSync(asCollaborationProviderEvents(provider)).catch((error: Error) => error);
-  await expect.poll(() => workspaceLoadCount).toBeGreaterThan(0);
+  await expect.poll(() => notebookLoadCount).toBeGreaterThan(0);
   expect(provider.synced).toBe(false);
   expect(stores).toHaveLength(0);
-  workspaceLoads = [{ status: 200, body: { version: 'v1', state: stateWith('saved before the outage') } }];
+  notebookLoads = [{ status: 200, body: { version: 'v1', state: stateWith('saved before the outage') } }];
   const result = await ready;
   expectDiagnostics(['[onLoadDocument]']);
   expect(result).toBeUndefined();
@@ -393,11 +393,11 @@ it.each([
   { authorize: 200, load: 404, diagnostic: '[onLoadDocument]' },
 ])('keeps denied or missing documents terminal ($diagnostic)', async ({ authorize, load, diagnostic }) => {
   authorizeStatus = authorize;
-  workspaceLoads = [{ status: load, body: {} }];
+  notebookLoads = [{ status: load, body: {} }];
   const { provider, doc } = createProviderFactory({
     visibleOrigin: origin,
     WebSocketPolyfill: SignedInSocket as unknown as typeof globalThis.WebSocket,
-  })('workspace:document', new Map());
+  })('notebook:document', new Map());
   runtimeCleanup.push(() => { provider.destroy(); doc.destroy(); });
   void provider.connect();
   await expect.poll(() => provider.status).toBe('error');
@@ -436,10 +436,10 @@ it('backs off repeated store failures and resets the delay after recovery', asyn
   }
 });
 
-it('unloads a workspace room whose save is refused once its clients leave', async () => {
-  const provider = connect('workspace:ws');
+it('unloads a notebook room whose save is refused once its clients leave', async () => {
+  const provider = connect('notebook:ws');
   await expect.poll(() => provider.synced).toBe(true);
-  workspaceReplies = Array.from({ length: 10 }, () => ({ status: 422, body: { code: 'TOO_LARGE' } }));
+  notebookReplies = Array.from({ length: 10 }, () => ({ status: 422, body: { code: 'TOO_LARGE' } }));
   provider.document.getText('text').insert(0, 'typed');
   await expect.poll(() => provider.unsyncedChanges).toBe(0);
   provider.destroy();
@@ -447,26 +447,26 @@ it('unloads a workspace room whose save is refused once its clients leave', asyn
   await expect.poll(() => runtime.server.hocuspocus.documents.size).toBe(0);
 });
 
-it('tries a refused workspace save again only after another edit', async () => {
+it('tries a refused notebook save again only after another edit', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout'] });
-  const provider = connect('workspace:ws');
+  const provider = connect('notebook:ws');
   await vi.waitFor(() => expect(provider.synced).toBe(true));
-  workspaceReplies = Array.from({ length: 10 }, () => ({ status: 422, body: { code: 'TOO_LARGE' } }));
+  notebookReplies = Array.from({ length: 10 }, () => ({ status: 422, body: { code: 'TOO_LARGE' } }));
   provider.document.getText('text').insert(0, 'typed');
   expect(await persist(provider)).toBe('failed');
   await vi.advanceTimersByTimeAsync(10_000);
-  const refusedSaves = workspaceSaves.length;
+  const refusedSaves = notebookSaves.length;
   await vi.advanceTimersByTimeAsync(60_000);
-  expect(workspaceSaves.length).toBe(refusedSaves);
+  expect(notebookSaves.length).toBe(refusedSaves);
 
-  workspaceReplies = [];
+  notebookReplies = [];
   provider.document.getText('text').insert(0, 'more ');
   expect(await persist(provider)).toBe('persisted');
 });
 
-it('names the user whose edit a workspace room saves as its author', async () => {
-  const ann = connect('workspace:ws', { cookie: 'user=ann', origin: 'http://remdo.test' });
-  const bob = connect('workspace:ws', { cookie: 'user=bob', origin: 'http://remdo.test' });
+it('names the user whose edit a notebook room saves as its author', async () => {
+  const ann = connect('notebook:ws', { cookie: 'user=ann', origin: 'http://remdo.test' });
+  const bob = connect('notebook:ws', { cookie: 'user=bob', origin: 'http://remdo.test' });
   await expect.poll(() => ann.synced && bob.synced).toBe(true);
 
   ann.document.getText('text').insert(0, 'ann ');
@@ -474,14 +474,14 @@ it('names the user whose edit a workspace room saves as its author', async () =>
   bob.document.getText('text').insert(0, 'bob ');
   expect(await persist(bob)).toBe('persisted');
 
-  expect(workspaceAuthors).toEqual(['ann', 'bob']);
+  expect(notebookAuthors).toEqual(['ann', 'bob']);
 });
 
-function workspaceClient() {
+function notebookClient() {
   const session = new CollabSession({
     enabled: true,
     docId: 'ws',
-    room: 'workspace:ws',
+    room: 'notebook:ws',
     providerFactory: createProviderFactory({
       visibleOrigin: origin,
       WebSocketPolyfill: SignedInSocket as unknown as typeof globalThis.WebSocket,
@@ -489,35 +489,35 @@ function workspaceClient() {
   });
   const docs = new Map<string, Y.Doc>();
   session.attach(docs);
-  const doc = docs.get('workspace:ws')!;
+  const doc = docs.get('notebook:ws')!;
   const provider = session.getProvider() as unknown as HocuspocusProvider & { connect: () => Promise<void> };
   runtimeCleanup.push(() => { session.destroy(); doc.destroy(); });
   void provider.connect();
   return { session, provider, doc };
 }
 
-it('tells a workspace room\'s clients why its save was refused until a save succeeds', async () => {
-  const typist = workspaceClient();
+it('tells a notebook room\'s clients why its save was refused until a save succeeds', async () => {
+  const typist = notebookClient();
   await expect.poll(() => typist.provider.synced).toBe(true);
   expect(typist.session.snapshot().saveRefusal).toBeNull();
-  workspaceReplies = Array.from({ length: 10 }, () => ({ status: 422, body: { code: 'TOO_LARGE' } }));
+  notebookReplies = Array.from({ length: 10 }, () => ({ status: 422, body: { code: 'TOO_LARGE' } }));
   typist.doc.getText('text').insert(0, 'typed');
   expect(await persist(typist.provider)).toBe('failed');
   expect(typist.session.snapshot().saveRefusal).toBe('TOO_LARGE');
 
-  const joining = workspaceClient();
+  const joining = notebookClient();
   await expect.poll(() => joining.session.snapshot().saveRefusal).toBe('TOO_LARGE');
 
-  workspaceReplies = [];
+  notebookReplies = [];
   typist.doc.getText('text').insert(0, 'more ');
   expect(await persist(typist.provider)).toBe('persisted');
   await expect.poll(() => [typist.session.snapshot().saveRefusal, joining.session.snapshot().saveRefusal]).toEqual([null, null]);
 });
 
 it('keeps a refused save shown to a client reconnecting to its reloaded room until the room saves', async () => {
-  const { session, provider, doc } = workspaceClient();
+  const { session, provider, doc } = notebookClient();
   await expect.poll(() => provider.synced).toBe(true);
-  workspaceReplies = Array.from({ length: 10 }, () => ({ status: 422, body: { code: 'TOO_LARGE' } }));
+  notebookReplies = Array.from({ length: 10 }, () => ({ status: 422, body: { code: 'TOO_LARGE' } }));
   doc.getText('text').insert(0, 'typed');
   expect(await persist(provider)).toBe('failed');
   provider.disconnect();
@@ -526,82 +526,82 @@ it('keeps a refused save shown to a client reconnecting to its reloaded room unt
   void provider.connect();
   await expect.poll(() => provider.synced).toBe(true);
   expect(session.snapshot().saveRefusal).toBe('TOO_LARGE');
-  workspaceReplies = [];
+  notebookReplies = [];
   expect(await persist(provider)).toBe('persisted');
   await expect.poll(() => session.snapshot().saveRefusal).toBeNull();
 });
 
 it('shows a refused take of a changed file until a take holds the file again', async () => {
-  const { session, provider } = workspaceClient();
+  const { session, provider } = notebookClient();
   await expect.poll(() => provider.synced).toBe(true);
-  workspaceLoads = [{ status: 422, body: { code: 'UNREADABLE' } }];
+  notebookLoads = [{ status: 422, body: { code: 'UNREADABLE' } }];
 
-  expect((await noticeWorkspace('ws')).status).toBe(202);
+  expect((await noticeNotebook('ws')).status).toBe(202);
   await expect.poll(() => session.snapshot().saveRefusal).toBe('UNREADABLE');
 
-  workspaceLoads = [{ status: 200, body: { version: 'v3', state: stateWith('fixed') } }];
-  expect((await noticeWorkspace('ws')).status).toBe(202);
+  notebookLoads = [{ status: 200, body: { version: 'v3', state: stateWith('fixed') } }];
+  expect((await noticeNotebook('ws')).status).toBe(202);
   await expect.poll(() => session.snapshot().saveRefusal).toBeNull();
   expect(provider.document.getText('file').toString()).toBe('fixed');
 });
 
 it('keeps a refused save shown when a take of a changed file leaves the refused edits in the room', async () => {
-  const { session, provider, doc } = workspaceClient();
+  const { session, provider, doc } = notebookClient();
   await expect.poll(() => provider.synced).toBe(true);
-  workspaceReplies = Array.from({ length: 2 }, () => ({ status: 422, body: { code: 'TOO_LARGE' } }));
+  notebookReplies = Array.from({ length: 2 }, () => ({ status: 422, body: { code: 'TOO_LARGE' } }));
   doc.getText('text').insert(0, 'typed');
   expect(await persist(provider)).toBe('failed');
-  const refusedSaves = workspaceSaves.length;
+  const refusedSaves = notebookSaves.length;
 
-  workspaceLoads = [{ status: 200, body: { version: 'v3', state: stateWith('changed') } }];
-  expect((await noticeWorkspace('ws')).status).toBe(202);
-  await expect.poll(() => workspaceSaves.length).toBe(refusedSaves + 1);
+  notebookLoads = [{ status: 200, body: { version: 'v3', state: stateWith('changed') } }];
+  expect((await noticeNotebook('ws')).status).toBe(202);
+  await expect.poll(() => notebookSaves.length).toBe(refusedSaves + 1);
   expect(doc.getText('file').toString()).toBe('changed');
   expect(session.snapshot().saveRefusal).toBe('TOO_LARGE');
 });
 
-it('stops a client reconnecting to a workspace room whose file Django refuses to load', async () => {
+it('stops a client reconnecting to a notebook room whose file Django refuses to load', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout'] });
-  workspaceLoads = Array.from({ length: 10 }, () => ({ status: 422, body: { code: 'UNREADABLE' } }));
-  const { session } = workspaceClient();
+  notebookLoads = Array.from({ length: 10 }, () => ({ status: 422, body: { code: 'UNREADABLE' } }));
+  const { session } = notebookClient();
 
   await vi.waitFor(() => expect(session.snapshot().denial).toBe('load-refused'));
   expect(session.snapshot().connectionStatus).toBe('error');
   await vi.advanceTimersByTimeAsync(60_000);
-  expect(workspaceLoadCount).toBe(1);
+  expect(notebookLoadCount).toBe(1);
   expectDiagnostics(['[onLoadDocument]']);
 });
 
 it('refuses a stale save whose file Django refuses to load, trying again only after another edit', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout'] });
-  const { session, provider, doc } = workspaceClient();
+  const { session, provider, doc } = notebookClient();
   await vi.waitFor(() => expect(provider.synced).toBe(true));
-  workspaceReplies = [{ status: 409, body: { version: 'v2' } }];
-  workspaceLoads = Array.from({ length: 10 }, () => ({ status: 422, body: { code: 'UNREADABLE' } }));
+  notebookReplies = [{ status: 409, body: { version: 'v2' } }];
+  notebookLoads = Array.from({ length: 10 }, () => ({ status: 422, body: { code: 'UNREADABLE' } }));
   doc.getText('text').insert(0, 'typed');
 
   expect(await persist(provider)).toBe('failed');
   expect(session.snapshot().saveRefusal).toBe('UNREADABLE');
-  const loads = workspaceLoadCount;
+  const loads = notebookLoadCount;
   await vi.advanceTimersByTimeAsync(60_000);
-  expect(workspaceLoadCount).toBe(loads);
+  expect(notebookLoadCount).toBe(loads);
 });
 
-it('keeps the file version a workspace room applied when the save after it fails', async () => {
-  const provider = connect('workspace:ws');
+it('keeps the file version a notebook room applied when the save after it fails', async () => {
+  const provider = connect('notebook:ws');
   await expect.poll(() => provider.synced).toBe(true);
   provider.document.getText('text').insert(0, 'typed');
   await expect.poll(() => provider.unsyncedChanges).toBe(0);
-  workspaceReplies = [{ status: 409, body: { version: 'v2', tree: { id: null, children: [] } } }, 'dropped'];
-  workspaceLoads = [{ status: 200, body: { version: 'v2', state: null } }];
+  notebookReplies = [{ status: 409, body: { version: 'v2', tree: { id: null, children: [] } } }, 'dropped'];
+  notebookLoads = [{ status: 200, body: { version: 'v2', state: null } }];
   expect(await persist(provider)).toBe('failed');
 
   expect(await persist(provider)).toBe('persisted');
-  expect(workspaceSaves.slice(0, 3)).toEqual(['v1', 'v2', 'v2']);
+  expect(notebookSaves.slice(0, 3)).toEqual(['v1', 'v2', 'v2']);
 });
 
-function noticeWorkspace(workspace: string, headers: Record<string, string> = { [INTERNAL_SECRET_HEADER]: secret }) {
-  return fetch(`${origin}/internal/workspaces/${workspace}/changed`, { method: 'POST', headers, body: '{}' });
+function noticeNotebook(notebook: string, headers: Record<string, string> = { [INTERNAL_SECRET_HEADER]: secret }) {
+  return fetch(`${origin}/internal/notebooks/${notebook}/changed`, { method: 'POST', headers, body: '{}' });
 }
 
 function stateWith(value: string) {
@@ -610,49 +610,49 @@ function stateWith(value: string) {
   return Buffer.from(Y.encodeStateAsUpdate(doc)).toString('base64');
 }
 
-it('merges a changed file into an open workspace room at once, keeping what its clients typed', async () => {
-  const provider = connect('workspace:ws');
+it('merges a changed file into an open notebook room at once, keeping what its clients typed', async () => {
+  const provider = connect('notebook:ws');
   await expect.poll(() => provider.synced).toBe(true);
   provider.document.getText('text').insert(0, 'typed');
   await expect.poll(() => provider.unsyncedChanges).toBe(0);
-  workspaceLoads = [{ status: 200, body: { version: 'v2', state: stateWith('from file') } }];
+  notebookLoads = [{ status: 200, body: { version: 'v2', state: stateWith('from file') } }];
 
-  expect((await noticeWorkspace('ws')).status).toBe(202);
+  expect((await noticeNotebook('ws')).status).toBe(202);
 
   await expect.poll(() => provider.document.getText('file').toString()).toBe('from file');
   expect(provider.document.getText('text').toString()).toBe('typed');
   expect(await persist(provider)).toBe('persisted');
-  expect(workspaceSaves.at(-1)).toBe('v2');
+  expect(notebookSaves.at(-1)).toBe('v2');
 });
 
-it('refuses a workspace notice without the internal secret and ignores one for a closed room', async () => {
-  expect((await noticeWorkspace('ws', {})).status).toBe(403);
-  expect((await noticeWorkspace('ws')).status).toBe(202);
-  expect(workspaceLoadCount).toBe(0);
+it('refuses a notebook notice without the internal secret and ignores one for a closed room', async () => {
+  expect((await noticeNotebook('ws', {})).status).toBe(403);
+  expect((await noticeNotebook('ws')).status).toBe(202);
+  expect(notebookLoadCount).toBe(0);
 });
 
-it('merges a file changed while its workspace room was still loading', async () => {
+it('merges a file changed while its notebook room was still loading', async () => {
   const held = createDeferred();
-  holdWorkspaceLoad = held.promise;
-  const provider = connect('workspace:ws');
-  await expect.poll(() => workspaceLoadCount).toBe(1);
-  workspaceLoads = [{ status: 200, body: { version: 'v1', state: null } }, { status: 200, body: { version: 'v2', state: stateWith('from file') } }];
+  holdNotebookLoad = held.promise;
+  const provider = connect('notebook:ws');
+  await expect.poll(() => notebookLoadCount).toBe(1);
+  notebookLoads = [{ status: 200, body: { version: 'v1', state: null } }, { status: 200, body: { version: 'v2', state: stateWith('from file') } }];
 
-  expect((await noticeWorkspace('ws')).status).toBe(202);
-  holdWorkspaceLoad = undefined;
+  expect((await noticeNotebook('ws')).status).toBe(202);
+  holdNotebookLoad = undefined;
   held.resolve();
 
   await expect.poll(() => provider.document.getText('file').toString()).toBe('from file');
 });
 
-it('unloads a workspace room whose clients leave while it takes a changed file', async () => {
-  const provider = connect('workspace:ws');
+it('unloads a notebook room whose clients leave while it takes a changed file', async () => {
+  const provider = connect('notebook:ws');
   await expect.poll(() => provider.synced).toBe(true);
   const held = createDeferred();
-  holdWorkspaceLoad = held.promise;
-  workspaceLoads = [{ status: 200, body: { version: 'v2', state: stateWith('from file') } }];
-  expect((await noticeWorkspace('ws')).status).toBe(202);
-  await expect.poll(() => workspaceLoadCount).toBe(2);
+  holdNotebookLoad = held.promise;
+  notebookLoads = [{ status: 200, body: { version: 'v2', state: stateWith('from file') } }];
+  expect((await noticeNotebook('ws')).status).toBe(202);
+  await expect.poll(() => notebookLoadCount).toBe(2);
 
   provider.destroy();
   await expect.poll(() => runtime.server.hocuspocus.getConnectionsCount()).toBe(0);
@@ -661,13 +661,13 @@ it('unloads a workspace room whose clients leave while it takes a changed file',
   await expect.poll(() => runtime.server.hocuspocus.documents.size).toBe(0);
 });
 
-it('closes a workspace room deleted while its stale save takes the file', async () => {
-  const provider = connect('workspace:ws');
+it('closes a notebook room deleted while its stale save takes the file', async () => {
+  const provider = connect('notebook:ws');
   await expect.poll(() => provider.synced).toBe(true);
   provider.document.getText('text').insert(0, 'typed');
   await expect.poll(() => provider.unsyncedChanges).toBe(0);
-  workspaceReplies = [{ status: 409, body: { version: 'v2' } }];
-  workspaceLoads = [{ status: 404, body: {} }];
+  notebookReplies = [{ status: 409, body: { version: 'v2' } }];
+  notebookLoads = [{ status: 404, body: {} }];
   const disconnected = new Promise<void>(resolve => provider.on('close', () => resolve()));
 
   expect(await persist(provider)).toBe('failed');
@@ -677,40 +677,40 @@ it('closes a workspace room deleted while its stale save takes the file', async 
 });
 
 it('retries a failed take, so idle clients see the file', async () => {
-  const provider = connect('workspace:ws');
+  const provider = connect('notebook:ws');
   await expect.poll(() => provider.synced).toBe(true);
-  workspaceLoads = [{ status: 503, body: {} }, { status: 200, body: { version: 'v2', state: stateWith('from file') } }];
-  workspaceReplies = [{ status: 409, body: { version: 'v2' } }];
+  notebookLoads = [{ status: 503, body: {} }, { status: 200, body: { version: 'v2', state: stateWith('from file') } }];
+  notebookReplies = [{ status: 409, body: { version: 'v2' } }];
 
-  expect((await noticeWorkspace('ws')).status).toBe(202);
+  expect((await noticeNotebook('ws')).status).toBe(202);
 
   await expect.poll(() => provider.document.getText('file').toString(), { timeout: 5000 }).toBe('from file');
 });
 
-it('closes a workspace room a notice finds deleted', async () => {
-  const provider = connect('workspace:ws');
+it('closes a notebook room a notice finds deleted', async () => {
+  const provider = connect('notebook:ws');
   await expect.poll(() => provider.synced).toBe(true);
-  workspaceLoads = [{ status: 404, body: {} }];
+  notebookLoads = [{ status: 404, body: {} }];
   const disconnected = new Promise<void>(resolve => provider.on('close', () => resolve()));
 
-  expect((await noticeWorkspace('ws')).status).toBe(202);
+  expect((await noticeNotebook('ws')).status).toBe(202);
 
   await disconnected;
 });
 
 it('takes a file whose notice it failed to take when its next save is stale', async () => {
-  const provider = connect('workspace:ws');
+  const provider = connect('notebook:ws');
   await expect.poll(() => provider.synced).toBe(true);
-  workspaceLoads = [{ status: 503, body: {} }, { status: 200, body: { version: 'v2', state: stateWith('from file') } }];
-  expect((await noticeWorkspace('ws')).status).toBe(202);
-  await expect.poll(() => workspaceLoadCount).toBe(2);
+  notebookLoads = [{ status: 503, body: {} }, { status: 200, body: { version: 'v2', state: stateWith('from file') } }];
+  expect((await noticeNotebook('ws')).status).toBe(202);
+  await expect.poll(() => notebookLoadCount).toBe(2);
 
-  workspaceReplies = [{ status: 409, body: { version: 'v2' } }];
+  notebookReplies = [{ status: 409, body: { version: 'v2' } }];
   provider.document.getText('text').insert(0, 'typed');
   expect(await persist(provider)).toBe('persisted');
 
   expect(provider.document.getText('file').toString()).toBe('from file');
-  expect(workspaceSaves.at(-1)).toBe('v2');
+  expect(notebookSaves.at(-1)).toBe('v2');
 });
 
 function openDocumentListSocket(headers: Record<string, string>) {
@@ -732,7 +732,7 @@ async function notifyDocumentListChanged(userIds: string[], headers = { [INTERNA
 }
 
 it('warns once when a room\'s state holds more than 5000 client IDs', async () => {
-  const provider = connect('workspace:ws');
+  const provider = connect('notebook:ws');
   await expect.poll(() => provider.synced).toBe(true);
   const clients = Array.from({ length: 5001 }, (_, index) => {
     const doc = new Y.Doc();
@@ -745,7 +745,7 @@ it('warns once when a room\'s state holds more than 5000 client IDs', async () =
   provider.document.getText('text').insert(0, 'more');
   expect(await persist(provider)).toBe('persisted');
 
-  expect(vi.mocked(console.warn).mock.calls).toEqual([['collaboration.many-client-ids', 'workspace:ws', 5001]]);
+  expect(vi.mocked(console.warn).mock.calls).toEqual([['collaboration.many-client-ids', 'notebook:ws', 5001]]);
   vi.mocked(console.warn).mockClear();
 });
 

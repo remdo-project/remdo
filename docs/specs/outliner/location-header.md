@@ -12,8 +12,8 @@ editing depend on the location:
 - Home displays the read-only heading **Home**.
 - A [document root](./note-model.md#definitions) displays its own text as a read-only document name.
   [Rename](#document-rename) changes that name through an explicit submission.
-  A workspace's document takes its [workspace's](./note-model.md#note-kinds)
-  text as its name, and Rename changes the workspace's text.
+  A notebook's document takes its [notebook's](./note-model.md#note-kinds)
+  text as its name, and Rename changes the notebook's text.
 - A zoomed [editor note](./note-model.md#note-kinds) displays its own rich content as an editable heading. It
   supports the same inline content as any editor note, including
   [inline formatting](./inline-formatting.md) and [note links](./links.md). Edits apply in place through ordinary document
@@ -25,15 +25,15 @@ Editable content and heading semantics remain separately exposed to assistive te
 
 A document view's header has a [quick action menu](./menu.md) button. Home actions follow [Home](./home.md#document-actions).
 
-A workspace's document view adds the icon-only [Markdown source](./markdown-source.md#opening) toggle.
+A notebook's document view adds the icon-only [Markdown source](./markdown-source.md#opening) toggle.
 
-A workspace's document toolbar adds an icon-only **Share** control after status
+A notebook's document toolbar adds an icon-only **Share** control after status
 and the [keyboard reference](./keyboard-reference.md) when present. It opens the
-workspace's [sharing surface](../access/access-control.md#workspace-sharing) at every zoom level. Closing restores
+notebook's [sharing surface](../access/access-control.md#notebook-sharing) at every zoom level. Closing restores
 focus to its invoking control, or the current location heading when the
 control is gone.
 
-The Share icon uses outlined connections for private workspaces and filled,
+The Share icon uses outlined connections for private notebooks and filled,
 accented connections when other people have access. Its tooltip and accessible
 name distinguish **Private**, **Shared by you** with a count of the owner and
 members, and **Shared with you** with editing access. The location heading

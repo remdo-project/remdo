@@ -11,7 +11,7 @@ from . import text_format
 
 LIMIT = 5
 CHILD_LIMIT = 2
-STARTS = ("account", "workspace", "folder", "document")
+STARTS = ("account", "notebook", "folder", "document")
 
 
 def tokenize(query):
@@ -61,7 +61,7 @@ class _Search:
         outline notes above it."""
         if self.more:
             return None
-        if note.kind == "workspace":
+        if note.kind == "notebook":
             if note.ref() == self.exclude:
                 return None
             found = self.found

@@ -6,16 +6,16 @@ import { getTestBridgeRegistry } from '#client/editor/dev/testBridgeRegistry';
 import { readFixtureMarkdown } from '#tools/fixtures';
 import { $startTestDocument } from '#tests-common/test-document';
 import { config } from '#config';
-import { serveWorkspaces, TestMantineProvider } from '#tests';
-import Home from '#client/app/workspace/Home';
-import NoteRoute from '#client/app/workspace/NoteRoute';
-import { createTestWorkspace } from '../collab/_support/workspaces';
+import { serveNotebooks, TestMantineProvider } from '#tests';
+import Home from '#client/app/notebook/Home';
+import NoteRoute from '#client/app/notebook/NoteRoute';
+import { createTestNotebook } from '../collab/_support/notebooks';
 
-// Keep the real router, workspace, and editor together: these races cross all
+// Keep the real router, notebook, and editor together: these races cross all
 // three boundaries. Only route completion is held, without relying on timers.
 export async function renderZoomNavigation(initialNoteId: string | null = 'note1') {
-  const docId = await createTestWorkspace();
-  if (!config.env.COLLAB_ENABLED) serveWorkspaces([{ id: docId, text: 'Navigation', sharedBy: null, members: [] }]);
+  const docId = await createTestNotebook();
+  if (!config.env.COLLAB_ENABLED) serveNotebooks([{ id: docId, text: 'Navigation', sharedBy: null, members: [] }]);
   let pendingRoute: { noteId: string | null; promise: Promise<void> } | undefined;
   const loader = async (noteId: string | null) => {
     if (pendingRoute?.noteId === noteId) {
