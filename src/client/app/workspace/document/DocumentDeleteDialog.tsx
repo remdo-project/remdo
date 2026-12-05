@@ -1,21 +1,18 @@
 import { Alert, Button, Group, Stack, Text } from '@mantine/core';
 import { useState } from 'react';
-import type { DocumentNote } from '#note-sdk';
+import type { WorkspaceEntry } from '../workspaces/use-workspaces';
 import { RemdoDialog } from '#client/ui/RemdoDialog';
 
 export function DocumentDeleteDialog({
-  description = 'The document and its content are deleted for everyone it is shared with. This cannot be undone.',
   note,
   onClose,
   onDeleted,
 }: {
-  description?: string;
-  note: Pick<DocumentNote, 'getText' | 'delete'>;
+  note: Pick<WorkspaceEntry, 'getText' | 'delete'>;
   onClose: () => void;
   onDeleted?: () => void;
 }) {
-  // Read once: the live note throws once its document leaves the list.
-  const [name] = useState(() => note.getText());
+  const name = note.getText();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -35,7 +32,7 @@ export function DocumentDeleteDialog({
   return (
     <RemdoDialog isDismissable={!pending} onClose={onClose} title={`Delete “${name}”?`}>
       <Stack gap="md">
-        <Text>{description}</Text>
+        <Text>The workspace's document and its history are deleted. This cannot be undone.</Text>
         {error && <Alert color="red" role="alert" variant="light">{error}</Alert>}
         {pending && <span role="status">Deleting…</span>}
         <Group gap={8} justify="flex-end">

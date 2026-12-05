@@ -111,7 +111,7 @@ test('owner shares a workspace with a local account; the member edits and an unr
     await expect(shareButton).toBeFocused();
 
     await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('button', { name: 'Home' }).click();
-    const row = page.getByRole('group', { name: 'Current Server', exact: true })
+    const row = page.getByRole('list', { name: 'Workspaces', exact: true })
       .getByRole('listitem').filter({ hasText: 'Team plan' });
     const rowButton = row.getByRole('button', { name: 'Team plan', exact: true });
     await expect(rowButton).toHaveAccessibleDescription('');
@@ -141,7 +141,7 @@ test('owner shares a workspace with a local account; the member edits and an unr
     const peer = await peerContext.newPage();
     await withPageGuards(peer, async () => {
       await peer.goto('/');
-      await expect(peer.getByRole('group', { name: 'Current Server', exact: true })
+      await expect(peer.getByRole('list', { name: 'Workspaces', exact: true })
         .getByRole('button', { name: 'Team plan', exact: true })).toHaveAccessibleDescription('Shared with you');
       await peer.getByRole('button', { name: 'Shared with you', exact: true }).click();
       const sharedWorkspaces = peer.getByRole('dialog', { name: 'Shared with you', exact: true });
@@ -177,9 +177,9 @@ test('owner shares a workspace with a local account; the member edits and an unr
     const listing = await strangerContext.request.get('/api/workspaces');
     // Without the status check an error response satisfies the absence assertion.
     expect(listing.status()).toBe(200);
-    expect(await listing.json()).toEqual([]);
     const account = await page.request.get('/api/notes/me').then(response => response.json()) as { children: { ref: string; text: string }[] };
     const workspaceId = account.children.find(({ text }) => text === 'Team plan')!.ref;
+    expect((await listing.json() as { id: string }[]).map(({ id }) => id)).not.toContain(workspaceId);
     expect((await strangerContext.request.get(`/api/notes/${workspaceId}`)).status()).toBe(404);
   } finally {
     await peerContext.close();

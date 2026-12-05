@@ -1,13 +1,13 @@
 import type { Page } from '@playwright/test';
 import { expect, setExpectedConsoleIssues, test } from '#e2e/fixtures';
 import { createDocumentPath } from '#document-routes';
-import type { components } from '#platform/http/api-schema';
 import { ensureReady } from '../editor/_support/bridge';
 import { clearZoom, noteRow, setCaretAtText, zoomBreadcrumbs } from '../editor/_support/locators';
 import { openNoteMenu } from '../editor/_support/menu';
+import { accountWorkspaces, callNotes } from '../_support/documents';
 
-async function accountWorkspaces(page: Page): Promise<Array<{ ref: string }>> {
-  return ((await (await page.request.get('/api/notes/me')).json()) as { children: Array<{ ref: string }> }).children;
+async function workspaceRef(page: Page, name: string): Promise<string> {
+  return (await accountWorkspaces(page)).find(({ text }) => text === name)!.ref;
 }
 
 async function readme(page: Page, workspace: string): Promise<string> {
@@ -17,21 +17,11 @@ async function readme(page: Page, workspace: string): Promise<string> {
 
 async function openWorkspace(page: Page, name: string) {
   await page.goto('/');
-  await page.getByRole('group', { name: 'Current Server', exact: true }).getByRole('button', { name, exact: true }).click();
+  await page.getByRole('list', { name: 'Workspaces', exact: true }).getByRole('button', { name, exact: true }).click();
   const outline = page.getByRole('textbox', { name: 'Outline' });
   await expect(outline).toHaveAttribute('contenteditable', 'true');
   await ensureReady(page);
   return outline;
-}
-
-async function call(
-  page: Page,
-  operations: Array<components['schemas']['OperationRequest']>,
-  expected: Record<string, string | null> = {},
-) {
-  const response = await page.request.post('/api/notes', { data: { operations, expected, dryRun: false } });
-  await expect(response).toBeOK();
-  return await response.json() as components['schemas']['CallResult'];
 }
 
 test('a workspace opens from Home as its document, saves, renames and deletes', async ({ page }) => {
@@ -47,13 +37,13 @@ test('a workspace opens from Home as its document, saves, renames and deletes', 
   await ensureReady(page);
   // The caret lands in the outline, as in an editor document.
   await page.keyboard.type('Flights');
-  const workspace = (await accountWorkspaces(page))[0]!.ref;
+  const workspace = await workspaceRef(page, 'Lisbon trip');
   // The hub saves up to five seconds after an edit, then Django commits the file.
   await expect.poll(() => readme(page, workspace), { timeout: 15_000 }).toBe('- Flights\n');
 
   await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('button', { name: 'Home' }).click();
-  const currentServer = page.getByRole('group', { name: 'Current Server', exact: true });
-  await currentServer.getByRole('button', { name: 'Lisbon trip', exact: true }).click();
+  const workspaceList = page.getByRole('list', { name: 'Workspaces', exact: true });
+  await workspaceList.getByRole('button', { name: 'Lisbon trip', exact: true }).click();
   await expect(outline.locator('li.list-item').filter({ hasText: 'Flights' })).toHaveCount(1);
 
   await page.getByRole('button', { name: 'Actions for Lisbon trip' }).click();
@@ -64,18 +54,18 @@ test('a workspace opens from Home as its document, saves, renames and deletes', 
   await expect(page.getByRole('heading', { name: 'Lisbon 2027', level: 1 })).toBeVisible();
 
   await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('button', { name: 'Home' }).click();
-  const row = currentServer.getByRole('listitem').filter({ hasText: 'Lisbon 2027' });
+  const row = workspaceList.getByRole('listitem').filter({ hasText: 'Lisbon 2027' });
   await row.hover();
   await row.getByRole('button', { name: 'Actions for Lisbon 2027' }).click();
   await page.getByRole('menuitem', { name: 'Delete…' }).click();
   await page.getByRole('dialog', { name: 'Delete “Lisbon 2027”?' }).getByRole('button', { name: 'Delete' }).click();
 
-  await expect(currentServer.getByRole('button', { name: 'Lisbon 2027' })).toHaveCount(0);
-  expect(await accountWorkspaces(page)).toEqual([]);
+  await expect(workspaceList.getByRole('button', { name: 'Lisbon 2027' })).toHaveCount(0);
+  expect((await accountWorkspaces(page)).map(({ text }) => text)).toEqual(['New Document']);
 });
 
 test('a workspace opens at its URL, and a note in it at its zoom URL', async ({ page }) => {
-  const created = await call(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'Lisbon', content: '- Day one\n    - Alfama\n- Day two\n' }]);
+  const created = await callNotes(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'Lisbon', content: '- Day one\n    - Alfama\n- Day two\n' }]);
   const workspace = String(created.results[0]!.ref);
   await openWorkspace(page, 'Lisbon');
   await expect(page).toHaveURL(createDocumentPath(workspace));
@@ -99,7 +89,7 @@ test('a workspace opens at its URL, and a note in it at its zoom URL', async ({ 
 });
 
 test('a workspace document searches its notes, then on Cmd/Ctrl+K the names of other workspaces', async ({ page }) => {
-  const created = await call(page, [
+  const created = await callNotes(page, [
     { op: 'insert', parent: 'me', kind: 'workspace', text: 'Porto', content: '- Day one\n    - Ribeira\n- Day two\n' },
     { op: 'insert', parent: 'me', kind: 'workspace', text: 'Porto wine tour' },
   ]);
@@ -145,21 +135,21 @@ test('a workspace document searches its notes, then on Cmd/Ctrl+K the names of o
 
 test('Home follows a workspace made elsewhere', async ({ page }) => {
   await page.goto('/');
-  const currentServer = page.getByRole('group', { name: 'Current Server', exact: true });
+  const workspaceList = page.getByRole('list', { name: 'Workspaces', exact: true });
   await expect(page.getByRole('button', { name: 'New workspace', exact: true })).toBeVisible();
 
-  await call(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'From an agent', content: '- a\n' }]);
-  await currentServer.getByRole('button', { name: 'From an agent', exact: true }).click();
+  await callNotes(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'From an agent', content: '- a\n' }]);
+  await workspaceList.getByRole('button', { name: 'From an agent', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Outline' }).locator('li.list-item').filter({ hasText: 'a' })).toHaveCount(1);
 });
 
 test('a workspace document opens as an editable outline of its Markdown', async ({ page }) => {
-  await call(page, [{
+  await callNotes(page, [{
     op: 'insert', parent: 'me', kind: 'workspace', text: 'Outline',
     content: '# Trip\n\nFour days.\n\n1. Alfama\n2. Belém\n- [x] Book flights\n',
   }]);
   await page.goto('/');
-  await page.getByRole('group', { name: 'Current Server', exact: true }).getByRole('button', { name: 'Outline', exact: true }).click();
+  await page.getByRole('list', { name: 'Workspaces', exact: true }).getByRole('button', { name: 'Outline', exact: true }).click();
 
   const outline = page.getByRole('textbox', { name: 'Outline' });
   await expect(outline).toHaveAttribute('contenteditable', 'true');
@@ -173,7 +163,7 @@ test('a workspace document opens as an editable outline of its Markdown', async 
 });
 
 test('a workspace document keeps what was typed while its room was unreachable and saves it once reachable', async ({ page }) => {
-  const created = await call(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'Offline', content: '- a\n' }]);
+  const created = await callNotes(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'Offline', content: '- a\n' }]);
   const workspace = String(created.results[0]!.ref);
   let reachable = true;
   const connections: Array<{ close: () => Promise<void> }> = [];
@@ -185,8 +175,8 @@ test('a workspace document keeps what was typed while its room was unreachable a
     connections.push(socket, socket.connectToServer());
   });
   await page.goto('/');
-  const currentServer = page.getByRole('group', { name: 'Current Server', exact: true });
-  await currentServer.getByRole('button', { name: 'Offline', exact: true }).click();
+  const workspaceList = page.getByRole('list', { name: 'Workspaces', exact: true });
+  await workspaceList.getByRole('button', { name: 'Offline', exact: true }).click();
   await expect(noteRow(page, 'a')).toHaveCount(1);
   await ensureReady(page);
 
@@ -195,7 +185,7 @@ test('a workspace document keeps what was typed while its room was unreachable a
   await setCaretAtText(page, 'a', Number.POSITIVE_INFINITY);
   await page.keyboard.type(' typed offline');
   await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('button', { name: 'Home' }).click();
-  await currentServer.getByRole('button', { name: 'Offline', exact: true }).click();
+  await workspaceList.getByRole('button', { name: 'Offline', exact: true }).click();
   await expect(noteRow(page, 'a typed offline')).toHaveCount(1);
 
   reachable = true;
@@ -204,8 +194,8 @@ test('a workspace document keeps what was typed while its room was unreachable a
 });
 
 test('the Markdown source pane follows the outline and edits it', async ({ page }) => {
-  await call(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'Source', content: '- Flights\n' }]);
-  const workspace = (await accountWorkspaces(page))[0]!.ref;
+  await callNotes(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'Source', content: '- Flights\n' }]);
+  const workspace = await workspaceRef(page, 'Source');
   const outline = await openWorkspace(page, 'Source');
 
   await page.getByRole('button', { name: 'Markdown source', exact: true }).click();
@@ -226,8 +216,8 @@ test('the Markdown source pane follows the outline and edits it', async ({ page 
 });
 
 test('the Markdown source pane keeps written IDs and applies typing when closed', async ({ page }) => {
-  await call(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'IDs', content: '- Flights\n- Hotel\n' }]);
-  const workspace = (await accountWorkspaces(page))[0]!.ref;
+  await callNotes(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'IDs', content: '- Flights\n- Hotel\n' }]);
+  const workspace = await workspaceRef(page, 'IDs');
   const outline = await openWorkspace(page, 'IDs');
   const toggle = page.getByRole('button', { name: 'Markdown source', exact: true });
   await toggle.click();
@@ -253,7 +243,7 @@ test('the Markdown source pane keeps written IDs and applies typing when closed'
 });
 
 test('the Markdown source pane edits a document with bodies', async ({ page }) => {
-  await call(page, [{
+  await callNotes(page, [{
     op: 'insert', parent: 'me', kind: 'workspace', text: 'Bodies',
     content: '# Trip\n\nFour **days**, see [map](https://example.com).\n\n1. Alfama\n2. Belém\n- [x] Book flights\n',
   }]);
@@ -274,7 +264,7 @@ test('the Markdown source pane edits a document with bodies', async ({ page }) =
 });
 
 test('the Markdown source pane keeps a collaborator\'s structural change', async ({ page }) => {
-  await call(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'Shared', content: '- One\n- Two\n- Three\n' }]);
+  await callNotes(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'Shared', content: '- One\n- Two\n- Three\n' }]);
   const outline = await openWorkspace(page, 'Shared');
   await page.getByRole('button', { name: 'Markdown source', exact: true }).click();
   const source = page.getByRole('textbox', { name: 'Markdown' });
@@ -307,7 +297,7 @@ test('the Markdown source pane keeps a collaborator\'s structural change', async
 });
 
 test('the Markdown source pane keeps a note it edits folded', async ({ page }) => {
-  await call(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'Folds', content: '- Trip\n    - Day one\n- Flights\n' }]);
+  await callNotes(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'Folds', content: '- Trip\n    - Day one\n- Flights\n' }]);
   const outline = await openWorkspace(page, 'Folds');
   await setCaretAtText(page, 'Trip', 0);
   const menu = await openNoteMenu(page, 'Trip', { anchor: 'caret', openMethod: 'shortcut' });
@@ -328,7 +318,7 @@ test('the Markdown source pane keeps a note it edits folded', async ({ page }) =
 });
 
 test('the Markdown source pane retries loading the file at the next outline edit', async ({ page }) => {
-  await call(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'Retry', content: '- Flights\n' }]);
+  await callNotes(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'Retry', content: '- Flights\n' }]);
   const outline = await openWorkspace(page, 'Retry');
   await page.route(/README\.md/, (route) => route.abort(), { times: 1 });
   setExpectedConsoleIssues(page, ['net::ERR_FAILED'], { mode: 'contains' });

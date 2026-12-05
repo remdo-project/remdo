@@ -78,9 +78,6 @@ urlpatterns = [
     path("api/config", views.ConfigView.as_view()),
     path("api/current-user", views.CurrentUserView.as_view()),
     path("api/mcp/current-user", mcp_user),
-    path("api/documents", views.DocumentListCreateView.as_view()),
-    path("api/documents/<str:document_id>", views.DocumentView.as_view()),
-    path("api/documents/<str:document_id>/access", views.DocumentShareView.as_view()),
     path("api/workspaces", workspaces.WorkspaceSharingListView.as_view()),
     path("api/workspaces/<str:workspace_id>/access", workspaces.WorkspaceShareView.as_view()),
     path("api/notes", notes.CallView.as_view()),
@@ -88,8 +85,6 @@ urlpatterns = [
     path("api/text-format/read", text_format_api.ReadView.as_view()),
     path("api/text-format/write", text_format_api.WriteView.as_view()),
     path("internal/collaboration/session", internal.session_user),
-    path("internal/collaboration/documents/<str:document_id>/authorize", internal.authorize),
-    path("internal/collaboration/documents/<str:document_id>/content", internal.content),
     path(
         "internal/collaboration/workspaces/<str:workspace_id>/authorize",
         internal.internal_only(workspace_rooms.authorize),

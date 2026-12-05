@@ -27,7 +27,6 @@ const nodeTests = [
   'src/client/editor/runtime/serialized-editor-state.spec.ts',
 
   'src/document-routes/document-routes.spec.ts',
-  'src/note-sdk/note-sdk-core.spec.ts',
   'src/client/search/query-match.spec.ts',
   'src/client/ui/navigation-label.spec.ts',
   'src/client/editor/mobile-toolbar/mobile-toolbar-actions.spec.ts',
@@ -67,7 +66,6 @@ const nodeTests = [
 
 // These tests need a DOM but not the shared RemDo editor fixture.
 const domTests = [
-  'tests/unit/collab/note-sdk-showcase.collab.spec.ts',
   'src/client/editor/outline/selection/selection-tree.spec.ts',
   'src/client/editor/outline/selection/selection-rungs.spec.ts',
   'src/client/editor/dev/vanilla-lexical-editor.spec.tsx',

@@ -5,7 +5,6 @@ import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary';
 import { ListPlugin } from '@lexical/react/LexicalListPlugin';
 import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
 import { useCallback, useEffect, useState } from 'react';
-import type { DocumentNote } from '#note-sdk';
 import { editorExtension } from '#client/editor/runtime/config';
 import { CollaborationPlugin, useDocumentUnavailable } from '#client/editor/runtime/collaboration';
 import type { DocumentUnavailable } from '#client/editor/runtime/collaboration';
@@ -36,7 +35,6 @@ import { InlineSelectionToolbarPlugin } from '#client/editor/features/inline-for
 import { InlineFormattingPlugin } from '#client/editor/features/inline-formatting/InlineFormattingPlugin';
 import { DesktopEditingToolbar } from './DesktopEditingToolbar';
 import { useCoarsePointer } from '#client/browser/useCoarsePointer';
-import { PendingDocumentImportPlugin } from '#client/editor/runtime/PendingDocumentImportPlugin';
 import { DocumentEditAnalyticsPlugin } from '#client/editor/runtime/DocumentEditAnalyticsPlugin';
 import { MarkdownSourcePlugin } from '#client/editor/features/markdown-source/MarkdownSourcePlugin';
 import type { MarkdownSourcePane } from '#client/editor/features/markdown-source/MarkdownSourcePlugin';
@@ -48,12 +46,10 @@ interface EditorProps {
   docId: string;
   /** The collaboration room holding the document; `docId` by default. */
   room?: string;
-  metadataNote?: DocumentNote;
   accountId: string | undefined;
   onSelectHome: () => void;
   statusPortalRoot: HTMLElement | null;
   editingToolbarPortalRoot?: HTMLElement | null;
-  onPendingDocumentImportError?: (error: Error) => void;
   /** Shows the document's Markdown beside the outline, kept in step both ways. */
   markdownSource?: MarkdownSourcePane | null;
 }
@@ -61,11 +57,9 @@ interface EditorProps {
 export default function Editor({
   docId,
   room,
-  metadataNote,
   accountId,
   statusPortalRoot,
   editingToolbarPortalRoot,
-  onPendingDocumentImportError,
   onSelectHome,
   markdownSource,
 }: EditorProps) {
@@ -76,10 +70,8 @@ export default function Editor({
         <CollaborationPlugin docId={docId} room={room} accountId={accountId}>
           <EditorRuntime
             docId={docId}
-            metadataNote={metadataNote}
             statusPortalRoot={statusPortalRoot}
             editingToolbarPortalRoot={editingToolbarPortalRoot}
-            onPendingDocumentImportError={onPendingDocumentImportError}
             onSelectHome={onSelectHome}
             markdownSource={markdownSource}
           />
@@ -99,17 +91,15 @@ const UNAVAILABLE: Record<DocumentUnavailable, { title: string; lines: string[] 
 
 function EditorRuntime({
   docId,
-  metadataNote,
   statusPortalRoot,
   editingToolbarPortalRoot = null,
-  onPendingDocumentImportError,
   onSelectHome,
   markdownSource,
 }: Omit<EditorProps, 'room' | 'accountId'>) {
   const [editor] = useLexicalComposerContext();
   const coarse = useCoarsePointer();
   const [schemaReady, setSchemaReady] = useState(false);
-  const openDocument = useLexicalOpenDocument({ editor, docId, metadataNote, ready: schemaReady });
+  const openDocument = useLexicalOpenDocument({ editor, docId, ready: schemaReady });
   const registerOpenDocument = useRegisterOpenDocument();
   const unavailable = useDocumentUnavailable();
   const handleSchemaReadyChange = useCallback((ready: boolean) => {
@@ -173,9 +163,6 @@ function EditorRuntime({
               <NoteCheckedDisplayPlugin />
               <NoteMarkerPlugin />
               <ListPlugin hasStrictIndent />
-              {onPendingDocumentImportError ? (
-                <PendingDocumentImportPlugin onError={onPendingDocumentImportError} />
-              ) : null}
               <DevEditorSeam openDocument={openDocument} />
               {markdownSource && <MarkdownSourcePlugin {...markdownSource} />}
             </>

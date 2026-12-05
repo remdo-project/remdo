@@ -18,13 +18,15 @@ it('loads CSRF configuration before the first mutation after an offline launch',
     }
     expect(request.method).toBe('POST');
     expect(request.headers.get('X-CSRFToken')).toBe('token');
-    return Response.json({ id: 'reconnected', title: 'After reconnect' }, { status: 201 });
+    return Response.json({ results: [{ ref: 'reconnected' }], changes: [], revision: null, dryRun: false });
   }));
   const { api, getApiConfig, requireData } = await import('./api-client');
   await expect(getApiConfig()).rejects.toThrow('Failed to fetch');
   offline = false;
-  const result = await api.POST('/api/documents', { body: { title: 'After reconnect' } });
-  expect(requireData(result).id).toBe('reconnected');
+  const result = await api.POST('/api/notes', {
+    body: { operations: [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'After reconnect' }], dryRun: false },
+  });
+  expect(requireData(result)).toMatchObject({ results: [{ ref: 'reconnected' }] });
 });
 
 it('shares recovered configuration with React without another request', async () => {

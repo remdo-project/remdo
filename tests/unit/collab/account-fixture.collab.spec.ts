@@ -1,4 +1,5 @@
 import { request } from 'playwright';
+import type { APIRequestContext } from 'playwright';
 import { expect, it } from 'vitest';
 import { createAccountFixture } from '#tests-common/account-fixture';
 import { authenticateDjangoTestUser } from '#tests-common/django-auth';
@@ -6,16 +7,24 @@ import { resolveApiServerOrigin } from '#platform/net/origins';
 import { SUBPROCESS_TEST_TIMEOUT_MS } from '../_support/timeouts';
 import type { components } from '#platform/http/api-schema';
 
+const listed = async (client: APIRequestContext) => {
+  const account = await (await client.get('/api/notes/me', { failOnStatusCode: true })).json() as components['schemas']['Note'];
+  return account.children!.filter(child => child.text !== 'New Document');
+};
+const sharing = async (client: APIRequestContext) =>
+  await (await client.get('/api/workspaces', { failOnStatusCode: true })).json() as components['schemas']['WorkspaceSharing'][];
+
 it('recreates known account data without carrying over edits or added grants', async () => {
   const first = await createAccountFixture();
   const writer = await request.newContext({ baseURL: resolveApiServerOrigin() });
   try {
-    const csrfToken = await authenticateDjangoTestUser(writer, resolveApiServerOrigin(), first.owner);
-    const headers = { 'X-CSRFToken': csrfToken };
-    await writer.put(`/api/documents/${first.documents.privateOutline.id}`, {
-      headers, data: { title: 'Changed in one test' }, failOnStatusCode: true,
+    const headers = { 'X-CSRFToken': await authenticateDjangoTestUser(writer, resolveApiServerOrigin(), first.owner) };
+    await writer.post('/api/notes', {
+      headers,
+      data: { operations: [{ op: 'setText', target: first.workspaces.privateOutline.id, text: 'Changed in one test' }], expected: {}, dryRun: false },
+      failOnStatusCode: true,
     });
-    await writer.post(`/api/documents/${first.documents.privateOutline.id}/access`, {
+    await writer.post(`/api/workspaces/${first.workspaces.privateOutline.id}/access`, {
       headers, data: { email: first.recipient.email }, failOnStatusCode: true,
     });
   } finally {
@@ -27,20 +36,19 @@ it('recreates known account data without carrying over edits or added grants', a
   const reader = await request.newContext({ baseURL: resolveApiServerOrigin() });
   try {
     await authenticateDjangoTestUser(client, resolveApiServerOrigin(), next.owner);
-    const response = await client.get('/api/documents', { failOnStatusCode: true });
-    const documents = await response.json() as components['schemas']['Document'][];
-    expect(documents.map(document => document.title).sort()).toEqual(['New Document', 'Private outline', 'Shared outline']);
-    expect(documents.map(document => document.id)).not.toContain(first.documents.privateOutline.id);
-    expect(documents.find(document => document.id === next.documents.privateOutline.id)!.access).toEqual([]);
-    expect(documents.find(document => document.id === next.documents.sharedOutline.id)!.access)
+    const workspaces = await listed(client);
+    expect(workspaces.map(workspace => workspace.text).sort()).toEqual(['Private outline', 'Shared outline']);
+    expect(workspaces.map(workspace => workspace.ref)).not.toContain(first.workspaces.privateOutline.id);
+    const owned = await sharing(client);
+    expect(owned.find(workspace => workspace.id === next.workspaces.privateOutline.id)!.members).toEqual([]);
+    expect(owned.find(workspace => workspace.id === next.workspaces.sharedOutline.id)!.members)
       .toEqual([expect.objectContaining({ email: next.recipient.email, name: 'User' })]);
     const ownerSession = await (await client.get('/api/auth/browser/v1/auth/session')).json();
     expect(ownerSession).toMatchObject({ data: { user: { is_staff: false } } });
 
     await authenticateDjangoTestUser(reader, resolveApiServerOrigin(), next.recipient);
-    const received = await (await reader.get('/api/documents', { failOnStatusCode: true })).json() as components['schemas']['Document'][];
-    expect(received.map(document => document.title).sort()).toEqual(['New Document', 'Shared outline']);
-    expect(received.find(document => document.id === next.documents.sharedOutline.id)!.sharedBy)
+    expect((await listed(reader)).map(workspace => workspace.text)).toEqual(['Shared outline']);
+    expect((await sharing(reader)).find(workspace => workspace.id === next.workspaces.sharedOutline.id)!.sharedBy)
       .toEqual(expect.objectContaining({ email: next.owner.email, name: 'User' }));
     const recipientSession = await (await reader.get('/api/auth/browser/v1/auth/session')).json();
     expect(recipientSession).toMatchObject({ data: { user: { is_staff: false } } });

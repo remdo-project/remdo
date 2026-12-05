@@ -1,5 +1,6 @@
 import { expect } from 'vitest';
 import { config } from '#config';
+import { createUniqueNoteId } from '#domain/notes/ids';
 import type { components } from '#platform/http/api-schema';
 import { resolveApiServerOrigin } from '#platform/net/origins';
 
@@ -30,4 +31,9 @@ export async function createWorkspace(content: string, text = 'Test workspace') 
 /** A new workspace for a test's editors; without collaboration, the local document they share. */
 export async function createTestWorkspace() {
   return config.env.COLLAB_ENABLED ? await createWorkspace('') : config.env.DEV_DOCUMENT_ID;
+}
+
+/** A new workspace no other editor of the test shares, with or without collaboration. */
+export async function createSeparateTestWorkspace() {
+  return config.env.COLLAB_ENABLED ? await createWorkspace('') : createUniqueNoteId();
 }

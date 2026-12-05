@@ -88,7 +88,7 @@ class McpTests(McpClient, TransactionTestCase):
                 # persistent setting exhausted PostgreSQL during repeated requests.
                 for _ in range(8):
                     responses = await asyncio.gather(
-                        *[client.get("/api/documents", headers=self.headers) for _ in range(16)]
+                        *[client.get("/api/notes/me", headers=self.headers) for _ in range(16)]
                     )
                     for response in responses:
                         self.assertEqual(response.status_code, 200, response.text)

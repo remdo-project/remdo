@@ -79,7 +79,6 @@ export function serveWorkspaces(
 }
 
 export const testWorkspaceEntry = (id: string, text: string, sharing: WorkspaceSharingStatus | null = null): WorkspaceEntry => ({
-  kind: 'workspace',
   getId: () => id,
   getText: () => text,
   canRename: () => true,

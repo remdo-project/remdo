@@ -1,7 +1,8 @@
 import { expect, guardedTest as test, allowUnauthorizedNetwork, setExpectedConsoleIssues, signOutFromHeader } from '#e2e/fixtures';
 import { createTestAuthAccount } from '#tests-common/auth-account';
 import { provisionDjangoUser } from '../../../tools/lib/django-user';
-import { createFixtureDocument } from '../../../tools/lib/fixture-document';
+import { createAuthenticatedContext } from '../_support/auth-context';
+import { createUserWorkspace } from '../_support/documents';
 import type { Page } from '@playwright/test';
 
 // Colors follow each surface's palette, so only typography and control
@@ -27,15 +28,18 @@ async function sharedSignIn(page: Page) {
 
 // Use the actual native form so redirect and browser-storage behavior are covered together.
 for (const width of [1280, 390]) {
-  test(`native sign-in preserves a document target, logout, and account isolation at ${width}px`, async ({ page }) => {
+  test(`native sign-in preserves a document target, logout, and account isolation at ${width}px`, async ({ browser, contextOptions, page }) => {
     // Two accounts and two sign-ins that each cold-load the app.
     test.slow();
     await page.setViewportSize({ width, height: 900 });
     const alice = createTestAuthAccount();
     const bob = createTestAuthAccount();
-    await provisionDjangoUser({ ...alice, admin: true });
-    await provisionDjangoUser(bob);
-    const id = await createFixtureDocument({ email: alice.email, title: 'Alice private document' });
+    const [, aliceContext] = await Promise.all([
+      provisionDjangoUser(bob),
+      createAuthenticatedContext(browser, contextOptions, alice),
+    ]);
+    const id = await createUserWorkspace(aliceContext, 'Alice private document');
+    await aliceContext.close();
     await page.goto(`/n/${id}`);
     await page.waitForURL(/\/accounts\/login\//u);
     await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Sign in', exact: true }).click();
@@ -73,10 +77,10 @@ for (const width of [1280, 390]) {
     await page.waitForURL('/');
     // Signing in as the second account cold-loads the app shell again.
     await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible({ timeout: 15_000 });
-    // Anchor on Bob's own starter document so the listing has resolved; the
+    // Anchor on Bob's own starter workspace so the listing has resolved; the
     // heading alone renders before it, making the absence check vacuous.
     await expect(
-      page.getByRole('group', { name: 'Current Server', exact: true })
+      page.getByRole('list', { name: 'Workspaces', exact: true })
         .getByRole('button', { name: 'New Document', exact: true }),
     ).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole('button', { name: 'Alice private document', exact: true })).toHaveCount(0);

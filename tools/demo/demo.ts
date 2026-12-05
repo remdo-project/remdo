@@ -16,8 +16,8 @@ export async function prepare(browser: Browser, timing: Timing, origin: string):
   await provisionDjangoUser({ ...ACCOUNT, name: 'Demo' });
   await provisionDjangoUser({ ...TEAMMATE, name: 'Ben' });
   const mcp = { url: new URL('/mcp', origin).href, token: await mcpToken(ACCOUNT.email) };
-  await resetDemoAccount(origin, ACCOUNT, { emptyDocument: 'Demo video' });
-  await resetDemoAccount(origin, TEAMMATE, { emptyDocument: false });
+  await resetDemoAccount(origin, ACCOUNT, { emptyWorkspace: 'Demo video' });
+  await resetDemoAccount(origin, TEAMMATE, { emptyWorkspace: false });
 
   const context = await signIn(browser, origin, ACCOUNT);
   const main = new Pane(await context.newPage(), timing, origin);

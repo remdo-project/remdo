@@ -481,7 +481,7 @@
   gap: 0.75rem;
 }
 
-.home-group + .home-group {
+.home-doc-list + .home-group {
   margin-top: 2rem;
 }
 
@@ -620,10 +620,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
-}
-
-.home-upload-input {
-  display: none;
 }
 
 @media (max-width: 48em) {

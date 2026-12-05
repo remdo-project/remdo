@@ -69,6 +69,32 @@ class WorkspaceRoomTests(TestCase):
         self.assertEqual(authorize(self.member).json(), {"userId": str(self.member.pk)})
         self.assertEqual(authorize(self.other).status_code, 403)
 
+    def test_a_browser_session_opens_the_room_only_from_a_trusted_origin(self):
+        self.client.force_login(self.owner)
+        for origin in ("", "https://attacker.example", "null"):
+            response = self.client.get(self.authorize_url, HTTP_ORIGIN=origin, **self.headers)
+            self.assertEqual(response.status_code, 403, origin)
+
+    def test_every_operation_requires_the_internal_secret(self):
+        self.client.force_login(self.owner)
+        for secret in ("", "wrong", "é"):
+            headers = {"HTTP_X_REMDO_COLLABORATION_SECRET": secret}
+            responses = [
+                self.client.get(self.authorize_url, HTTP_ORIGIN="https://app.example", **headers),
+                self.client.get(self.content, **headers),
+                self.client.put(self.content, "{}", content_type="application/json", **headers),
+            ]
+            self.assertEqual([response.status_code for response in responses], [403] * 3, secret)
+        self.assertFalse(DocumentState.objects.exists())
+
+    def test_a_save_must_be_json_and_content_takes_only_loads_and_saves(self):
+        response = self.client.put(
+            self.content, b"state", content_type="application/octet-stream", **self.headers
+        )
+        self.assertEqual(response.status_code, 415)
+        self.assertEqual(self.client.post(self.content, **self.headers).status_code, 405)
+        self.assertFalse(DocumentState.objects.exists())
+
     def test_integrations_and_operators_cannot_open_the_room(self):
         with patch("accounts.delegated.delegated_user", return_value=self.owner):
             bearer = self.client.get(

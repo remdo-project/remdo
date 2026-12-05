@@ -106,8 +106,8 @@ come back. Umami's tracking code does not use cookies.
 
 Umami receives basic usage information such as page views, referrer URLs,
 browser, operating system, device type and country. RemDo also sends a small set
-of explicit product events: opening the signed-in app, creating or importing a
-document, editing a document and using search. It does not send document or note
+of explicit product events: opening the signed-in app, editing a document and
+using search. It does not send document or note
 contents, document titles or identifiers, filenames, or search text. Document
 routes are reduced to a generic route before the statistics are sent.
 

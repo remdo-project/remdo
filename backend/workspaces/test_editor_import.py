@@ -70,7 +70,7 @@ class EditorImportTests(TestCase):
 
         with self.assertRaisesMessage(ImportFailed, broken.pk):
             import_documents(failing)
-        self.assertFalse(Workspace.objects.exists())
+        self.assertFalse(Workspace.objects.filter(pk__in=Document.objects.values("pk")).exists())
 
     def test_fail_writing_nothing_when_a_title_is_longer_than_a_workspace_name(self):
         self.document("Fine", "- a\n")
@@ -78,4 +78,4 @@ class EditorImportTests(TestCase):
 
         with self.assertRaisesMessage(ImportFailed, long.pk):
             import_documents(export)
-        self.assertFalse(Workspace.objects.exists())
+        self.assertFalse(Workspace.objects.filter(pk__in=Document.objects.values("pk")).exists())

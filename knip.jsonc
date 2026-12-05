@@ -39,8 +39,8 @@
     // `!` marks the production graph used by `knip --production`.
     "src/**/*.{ts,tsx,mts}!",
     "!src/**/*.spec.{ts,tsx,mts}!",
-    // Only fixture seeding (tools/lib/fixture-document.ts) opens headless editors.
-    "!src/{headless/headless-editor,collaboration/persistence-barrier}.ts!",
+    // Only tests request a persistence barrier.
+    "!src/collaboration/persistence-barrier.ts!",
     "config/{index.ts,env/**/*.ts}!",
     "tests/**/*.{ts,tsx,mts}",
     "config/{_internal,eslint,playwright,vite}/**/*.{ts,tsx,mts}",

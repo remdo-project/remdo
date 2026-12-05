@@ -14,9 +14,8 @@ host's current open document. Their kind and identity remain readable.
 
 An open document exposes the document root and resolves editor notes by
 document-local note ID; cross-document identity for addressable editor notes
-uses the global [`noteAddress`](./note-ids.md#definitions). The document root
-is the same logical [document note](./user-data.md) exposed through account metadata.
-Its Content collection note is reachable from it. The Content
+uses the global [`noteAddress`](./note-ids.md#definitions). The document
+root's Content collection note is reachable from it. The Content
 collection and each editor note support [children reads](./note-model.md#collections), which return references
 to their current direct editor children in order, and
 [appending](./insertion.md#appending-notes). Creating a live reference
@@ -24,14 +23,13 @@ neither requires the note to exist nor creates it. Value reads resolve the
 current committed note; an unavailable note or server produces an identifiable
 unavailable-note error, distinct from unexpected read failures.
 
-Document metadata and editor content are independently available. A usable
-document reference returns its Content collection reference even when that
-collection's contents are unavailable. Synchronous reads use locally available
+A usable document reference returns its Content collection reference even when
+that collection's contents are unavailable. Synchronous reads use locally available
 state; the host owns asynchronous acquisition.
 
 A parent read returns a reference to the editor note's current parent, or the
 Content collection for a top-level note. Both collections return the document as
-their parent. The document's outer parent follows the [user-data hierarchy](./user-data.md#hierarchy).
+their parent.
 
 Informative: A retained reference stays useful across edits and deletion/undo.
 Its values are fresh when read; previously returned values do not update
@@ -47,8 +45,7 @@ Observation is scoped to the document note, a collection, an addressed editor
 note, including its parent identity and children, or action capabilities and
 signals that the relevant state should be reread. Addressed references and current
 action capabilities are readable without subscribing. Document-note observation
-covers metadata and its collections, including their independent availability and
-operation eligibility.
+covers its collections, including their availability.
 Each subscription is
 independent, can be released repeatedly, and may remain active through
 unavailability or a failed read to observe recovery. Notifications include
@@ -57,15 +54,14 @@ values remain false. Listeners may safely invoke open-document operations.
 
 ## Operations and ownership
 
-Mutations target document metadata ([user data operations](./user-data.md#operations)),
-the Content collection, an addressed editor note, the currently focused note,
-the current selection, the current view, or document history. Mutations of the
-Content collection or an addressed note are independent of the current view. An
-asynchronous editor-content mutation resolves once reads reflect its change,
-which does not imply collaboration or persistence. It rejects with an
-ineligible-operation error, leaving the document unchanged, when its target is
-unavailable or ineligible; for an unavailable note, that error is the
-unavailable-note error. A synchronous mutation no-ops instead.
+Mutations target the Content collection, an addressed editor note, the currently
+focused note, the current selection, the current view, or document history.
+Mutations of the Content collection or an addressed note are independent of the
+current view. An asynchronous editor-content mutation resolves once reads
+reflect its change, which does not imply collaboration or persistence. It
+rejects with an ineligible-operation error, leaving the document unchanged, when
+its target is unavailable or ineligible; for an unavailable note, that error is
+the unavailable-note error. A synchronous mutation no-ops instead.
 
 Changing the document name leaves editor content unchanged.
 

@@ -1,9 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { TestMantineProvider } from '#tests';
+import { TestMantineProvider, testWorkspaceEntry } from '#tests';
 import { DocumentMenu } from './DocumentMenu';
 
-const documentNote = ({ canRename = false, canShareWith = false, canDelete = false } = {}) => ({
+const workspace = ({ canRename = false, canShareWith = false, canDelete = false } = {}) => ({
+  ...testWorkspaceEntry('ideas', 'Ideas'),
   canRename: () => canRename,
   canShareWith: () => canShareWith,
   canDelete: () => canDelete,
@@ -16,7 +17,7 @@ const renderMenu = (props: Partial<Parameters<typeof DocumentMenu>[0]> = {}) => 
     <TestMantineProvider>
       <DocumentMenu
         label="Ideas"
-        note={documentNote({ canRename: true, canShareWith: true, canDelete: true })}
+        note={workspace({ canRename: true, canShareWith: true, canDelete: true })}
         onDelete={vi.fn()}
         onRename={vi.fn()}
         onShare={vi.fn()}
@@ -49,7 +50,7 @@ describe('document menu', () => {
   });
 
   it('keeps the view actions for a viewer with no document capability', async () => {
-    renderMenu({ note: documentNote(), view: openView() });
+    renderMenu({ note: workspace(), view: openView() });
     await openMenu();
 
     expect(itemNames()).toEqual(['Zoom out', 'Fold to level [0-9]']);

@@ -5,11 +5,10 @@ import * as React from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { vi } from 'vitest';
 import type { Mock } from 'vitest';
-import { TestMantineProvider, resetTestUserData } from '#tests';
+import { serveWorkspaces, TestMantineProvider } from '#tests';
 import type {
   OpenDocument,
   OpenDocumentNote,
-  DocumentNote,
   NoteId,
   EditorNoteSnapshot,
   NoteMarkerView,
@@ -23,8 +22,8 @@ import {
   useRegisterOpenDocument,
   useZoomNoteId,
 } from '#client/editor/view/EditorViewProvider';
-import DocumentRoute from '#client/app/workspace/DocumentRoute';
 import Home from '#client/app/workspace/Home';
+import NoteRoute from '#client/app/workspace/NoteRoute';
 import { createDocumentPath, parseDocumentRef } from '#document-routes';
 
 vi.mock('#client/app/user-data/user-data', async () => {
@@ -66,7 +65,6 @@ function defaultResults(): SearchResult[] {
 
 interface MockEditorProps {
   docId: string;
-  metadataNote?: DocumentNote;
 }
 
 let mockEditorInstanceCounter = 0;
@@ -75,10 +73,7 @@ let documentAvailability: Record<string, boolean> = {};
 let availabilityCallbacks: Record<string, () => void> = {};
 let zoomPaths: Record<string, Record<string, NotePathItem[]>> = {};
 
-function MockEditor({
-  docId,
-  metadataNote,
-}: MockEditorProps) {
+function MockEditor({ docId }: MockEditorProps) {
   const zoomNoteId = useZoomNoteId();
   const { setZoomPath } = useEditorViewActions();
   const registerOpenDocument = useRegisterOpenDocument();
@@ -87,7 +82,6 @@ function MockEditor({
   const openDocument = React.useMemo<OpenDocument>(() => {
     const noOp = () => {};
     const root = createDocumentNote(docId, {
-      metadata: metadataNote,
       content: {
         getChildren: () => [],
         getChildListType: () => 'bullet',
@@ -138,7 +132,7 @@ function MockEditor({
       },
       history: { canUndo: () => false, canRedo: () => false, undo: noOp, redo: noOp },
     };
-  }, [docId, metadataNote]);
+  }, [docId]);
 
   React.useEffect(() => {
     setZoomPath(zoomNoteId ? zoomPaths[docId]?.[zoomNoteId] ?? [] : []);
@@ -217,17 +211,24 @@ export function setMockZoomPath(docId: string, noteId: string, path: NotePathIte
 }
 
 export function resetDocumentRouteHarness() {
-  resetTestUserData();
   mockEditorInstanceCounter = 0;
   documentSearches = {};
   documentAvailability = {};
   availabilityCallbacks = {};
   zoomPaths = {};
   document.title = 'RemDo';
+  serveRouteWorkspaces();
+}
+
+const ROUTE_WORKSPACES = ['routeDoc', 'testDoc', 'other'];
+
+/** Serves the account's workspaces, by default one for each document ID the route tests open. */
+export function serveRouteWorkspaces(workspaces = ROUTE_WORKSPACES.map((id) => ({ id, text: id }))) {
+  return serveWorkspaces(workspaces.map((workspace) => ({ sharedBy: null, members: [], ...workspace })));
 }
 
 export function renderDocumentRouteWithResult(initialEntry: string = createDocumentPath('routeDoc')) {
-  const routeElement = <DocumentRoute />;
+  const routeElement = <NoteRoute />;
   const hydrateFallbackElement = <div aria-hidden="true" />;
   const router = createMemoryRouter(
     [

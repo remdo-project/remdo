@@ -5,16 +5,17 @@ import { createDocumentPath, parseDocumentRef } from '#document-routes';
 import { getTestBridgeRegistry } from '#client/editor/dev/testBridgeRegistry';
 import { readFixtureMarkdown } from '#tools/fixtures';
 import { $startTestDocument } from '#tests-common/test-document';
-import { TestMantineProvider, getTestUserData } from '#tests';
-import DocumentRoute from '#client/app/workspace/DocumentRoute';
+import { config } from '#config';
+import { serveWorkspaces, TestMantineProvider } from '#tests';
 import Home from '#client/app/workspace/Home';
-import { createCollabTestDocument } from '../collab/_support/documents';
+import NoteRoute from '#client/app/workspace/NoteRoute';
+import { createTestWorkspace } from '../collab/_support/workspaces';
 
 // Keep the real router, workspace, and editor together: these races cross all
 // three boundaries. Only route completion is held, without relying on timers.
 export async function renderZoomNavigation(initialNoteId: string | null = 'note1') {
-  const docId = (await getTestUserData().documents.create('Navigation')).getId();
-  await createCollabTestDocument(docId);
+  const docId = await createTestWorkspace();
+  if (!config.env.COLLAB_ENABLED) serveWorkspaces([{ id: docId, text: 'Navigation', sharedBy: null, members: [] }]);
   let pendingRoute: { noteId: string | null; promise: Promise<void> } | undefined;
   const loader = async (noteId: string | null) => {
     if (pendingRoute?.noteId === noteId) {
@@ -29,7 +30,7 @@ export async function renderZoomNavigation(initialNoteId: string | null = 'note1
     },
     {
       path: '/n/:docRef',
-      element: <DocumentRoute />,
+      element: <NoteRoute />,
       hydrateFallbackElement: <div />,
       loader: ({ params }) => loader(parseDocumentRef(params.docRef)!.noteId),
     },

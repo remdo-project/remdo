@@ -19,9 +19,7 @@ export type WorkspaceMember = components['schemas']['WorkspaceMember'];
 export type WorkspaceContact = components['schemas']['DocumentContact'];
 export type WorkspaceSharingStatus = 'private' | 'shared-by-you' | 'shared-with-you';
 
-/** A workspace as Home lists it: rows, menus and dialogs treat it like a document. */
 export interface WorkspaceEntry {
-  readonly kind: 'workspace';
   getId: () => string;
   getText: () => string;
   canRename: () => boolean;
@@ -37,10 +35,6 @@ export interface WorkspaceEntry {
   rename: (name: string) => Promise<void>;
   delete: () => Promise<void>;
   shareWith: (email: string) => Promise<WorkspaceMember>;
-}
-
-export function isWorkspaceEntry(entry: object): entry is WorkspaceEntry {
-  return 'kind' in entry && entry.kind === 'workspace';
 }
 
 const ADD_FAILED = 'Could not add access. Try again.';
@@ -170,7 +164,6 @@ function workspaceEntry(
   const owned = sharing?.sharedBy === null;
   let suggestions: readonly WorkspaceContact[] | undefined;
   return {
-    kind: 'workspace',
     getId: () => ref,
     getText: () => text,
     canRename: () => operations.includes('setText'),
@@ -212,6 +205,7 @@ export function useWorkspaces() {
     workspaces,
     // Whether the account's list is known, even while sharing still loads.
     listed: query.data !== undefined,
+    refreshing: query.isFetching,
     loading: query.isPending || sharing.isPending,
     // Unlike error, ignores sharing.
     listUnavailable: query.error !== null,

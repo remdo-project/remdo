@@ -38,9 +38,7 @@ Adapters preserve these guarantees whenever they create, import, or export notes
   [Document](#note-kinds) note, a `.md` file in a workspace.
 - **Editor document:** a document containing an editor outline.
 - **Account root:** the [source](#sources) owned by one account and backed by its
-  account record, listing the sources the account can access. The
-  [User Data root](./user-data.md#hierarchy) is the signed-in account's account
-  root.
+  account record, listing the sources the account can access.
 - **Document order:** the depth-first, pre-order traversal of editor notes in
   the structural tree.
 - **Previous note / next note:** adjacent editor notes in document order. View
@@ -53,8 +51,6 @@ Adapters preserve these guarantees whenever they create, import, or export notes
 - **Document root note:** the document itself. Its content text is the document
   name. An editor document root is not directly selectable and has a Content
   collection note as its child, which owns the top-level editor notes.
-  An editor document's account-level parent follows the
-  [user-data hierarchy](./user-data.md#hierarchy).
 - **Subtree:** a note and all its descendants. Structural moves preserve
   subtrees as indivisible units.
 - **Note path:** the ordered chain of editor notes from a top-level note through
@@ -84,7 +80,7 @@ adapter implements its kind.
 
 - Sources nest. The [account root](#definitions) is the top source of an
   account's tree.
-- Account roots, [workspaces](#note-kinds) and editor documents are sources.
+- Account roots and [workspaces](#note-kinds) are sources.
 - A [call](./note-operations.md#calls) stays within one source, and a note's
   [reference](./note-ids.md#ids-in-workspaces) takes the form its source's kind
   defines.

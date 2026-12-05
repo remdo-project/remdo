@@ -27,7 +27,7 @@ async function main(): Promise<void> {
     );
   }
   const result = await resetDevelopmentData(markdown);
-  console.info(`Seeded ${result.documentCount} documents and ${result.workspaceCount} workspaces across ${result.userCount} users.`);
+  console.info(`Seeded ${result.workspaceCount} workspaces across ${result.userCount} users.`);
 }
 
 void main().catch((error) => {

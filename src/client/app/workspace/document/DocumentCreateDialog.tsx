@@ -1,6 +1,5 @@
 import { Button as FormButton, Group, Stack, TextInput } from '@mantine/core';
 import { useRef, useState } from 'react';
-import { DOCUMENT_TITLE_MAX_LENGTH } from '#domain/documents/user-data';
 import { RemdoDialog } from '#client/ui/RemdoDialog';
 import { WORKSPACE_NAME_MAX_LENGTH } from '../workspaces/use-workspaces';
 
@@ -15,17 +14,14 @@ function suggestName(base: string, existingNames: readonly string[]): string {
 
 export function DocumentCreateDialog({
   existingNames,
-  kind = 'document',
   onClose,
   onCreate,
 }: {
   existingNames: readonly string[];
-  kind?: 'document' | 'workspace';
   onClose: () => void;
   onCreate: (title: string) => Promise<void>;
 }) {
-  const Kind = kind[0]!.toUpperCase() + kind.slice(1);
-  const [draft, setDraft] = useState(() => suggestName(`New ${Kind}`, existingNames));
+  const [draft, setDraft] = useState(() => suggestName('New Workspace', existingNames));
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const pendingRef = useRef(false);
@@ -37,7 +33,7 @@ export function DocumentCreateDialog({
     inputRef.current?.focus();
     const title = draft.trim();
     if (!title) {
-      setError(`Enter a ${kind} name.`);
+      setError('Enter a workspace name.');
       return;
     }
     pendingRef.current = true;
@@ -47,14 +43,14 @@ export function DocumentCreateDialog({
       await onCreate(title);
       onClose();
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : `Could not create the ${kind}. Try again.`);
+      setError(failure instanceof Error ? failure.message : 'Could not create the workspace. Try again.');
       pendingRef.current = false;
       setPending(false);
     }
   };
 
   return (
-    <RemdoDialog isDismissable={!pending} onClose={onClose} title={`New ${kind}`}>
+    <RemdoDialog isDismissable={!pending} onClose={onClose} title="New workspace">
       <form onSubmit={(event) => { event.preventDefault(); void submit(); }}>
         <Stack gap="md">
           <TextInput
@@ -63,8 +59,8 @@ export function DocumentCreateDialog({
             error={error}
             errorProps={{ role: 'alert' }}
             inputWrapperOrder={['label', 'input', 'description', 'error']}
-            label={`${Kind} name`}
-            maxLength={kind === 'workspace' ? WORKSPACE_NAME_MAX_LENGTH : DOCUMENT_TITLE_MAX_LENGTH}
+            label="Workspace name"
+            maxLength={WORKSPACE_NAME_MAX_LENGTH}
             onChange={(event) => { setDraft(event.currentTarget.value); setError(null); }}
             onFocus={(event) => {
               if (selectedOnOpenRef.current) return;
@@ -81,7 +77,7 @@ export function DocumentCreateDialog({
           {pending && <span role="status">Creating…</span>}
           <Group gap={8} justify="flex-end">
             <FormButton disabled={pending} onClick={onClose} variant="default">Cancel</FormButton>
-            <FormButton disabled={pending} type="submit">Create {kind}</FormButton>
+            <FormButton disabled={pending} type="submit">Create workspace</FormButton>
           </Group>
         </Stack>
       </form>

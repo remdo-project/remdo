@@ -20,9 +20,9 @@ sign-in](../runtime/configuration.md#email-delivery). The
 [deployment account bootstrap](../runtime/configuration.md#deployment-accounts)
 creates the configured accounts at startup, and operators create further
 accounts through Django administration. Password signup is closed.
-Creating an account also creates one empty [editor document](../outliner/note-model.md#definitions) titled **New Document**.
-Account and document creation succeed together. Later account updates and reads
-leave the document inventory unchanged.
+Creating an account also creates one empty [workspace](../workspaces/store.md#definitions) titled **New Document**.
+Account and workspace creation succeed together. Later account updates and reads
+leave the account's workspaces unchanged.
 
 Google sign-in requests account selection on every attempt. It signs in to the
 account it is linked to. Otherwise it uses only
@@ -68,8 +68,8 @@ caller-supplied forwarding values.
 Sign-in remembers the session across browser restarts without a remember-me
 choice, subject to session expiry and logout.
 
-The server's user role and [document registry](../../architecture.md#document-registry) are the
-authorization sources of truth. Session UI and [client metadata caches](../../architecture.md#document-registry) may expose
+The server's user role and [app metadata](../../architecture.md#app-metadata) are the
+authorization sources of truth. Session UI and [client metadata caches](../../architecture.md#app-metadata) may expose
 their results but do not authorize a request.
 
 The client metadata runtime starts only inside the authenticated app. Login,
@@ -126,30 +126,20 @@ receiving source's users need not have direct access to the exposing source.
 
 The following rules apply to each user authenticated by the server.
 
-Every source has one owner. An editor document may have zero or more
-direct grants; a new one has none. Its URL only locates it; ownership or a grant
-authorizes access. An [account root](../outliner/note-model.md#definitions) takes no direct grants and
+Every source has one owner. An [account root](../outliner/note-model.md#definitions) takes no direct grants and
 cannot be renamed or deleted. A [workspace](../workspaces/store.md#definitions)
 may have zero or more members; a new one has none. Its owner and members can
 read and change it through the app and its integrations, only its owner can
 delete it, and other users are refused as if it didn't exist. **Deterministic.**
 
-Only the owner can grant an editor document or add a member to a workspace.
-Sharing identifies the recipient by email; a grant or membership is created only
+Only the owner can add a member to a workspace.
+Sharing identifies the recipient by email; a membership is created only
 when that email matches an account on the source's server, and gives that user
 full access. Only the owner receives the recipient list.
 A recipient also receives the owner's email and available display name.
 
-The rest of this section, except [Workspace sharing](#workspace-sharing),
-applies to editor documents.
-
-Users with full document access may [rename the document](../outliner/location-header.md#document-rename). The document's server authorizes
-each submission using the caller's current access; client metadata caches do not
-authorize changes.
-
-Django authorizes each [collaboration connection](../../architecture.md#collaboration-credentials-and-paths) using its credential.
-Owners and direct grantees receive full document access; other
-users are denied before document content loads.
+Django authorizes each [collaboration connection](../../architecture.md#collaboration-credentials-and-paths) to a workspace's document
+using its browser session; other users are denied before document content loads.
 
 ### Workspace sharing
 
@@ -183,18 +173,16 @@ caller and current members. Outgoing or mutual connections precede
 incoming-only connections, with each group ordered by display name or email.
 Choosing a suggestion fills the address; **Add access** adds the member.
 
-### Document deletion
+### Workspace deletion
 
-Only the owner can delete a document, from that document's [quick action menu](../outliner/menu.md),
-after a confirmation that names the document and states that deletion cannot
-be undone. Deletion removes the document for every user; RemDo keeps no trash or
-restore path. Deleting a document that is already
-gone succeeds. An owner may delete their last document.
+The owner deletes a workspace through [Workspace actions](../outliner/home.md#workspace-actions). Deletion removes
+the workspace for every user; RemDo keeps no trash or restore path. An owner may
+delete their last workspace.
 
-An open session of a deleted document discards edits the server has not
+An open session of a deleted workspace discards edits the server has not
 acknowledged, without asking, and leaves for [Home](../outliner/home.md) with a notice that
-the document was deleted. A device discards its local copy of a deleted document
-once the server reports the document gone.
+the workspace is unavailable. A device discards its local copy of a deleted
+workspace's document once the server reports the workspace gone.
 
 ## Admin Role
 

@@ -3,7 +3,6 @@ import type { SerializedEditorState, SerializedLexicalNode } from 'lexical';
 import { normalizeNoteIdOrThrow } from '#domain/notes/ids';
 import type { SerializedNoteLinkNode } from '#client/editor/features/links/note-link-node';
 import { transformSerializedEditorState } from '#client/editor/runtime/serialized-editor-state';
-import { stripEditorStateDefaults } from '#tools/editor-state-defaults';
 
 /** Drops each note link's document ID where it names the current document, as fixtures store links. */
 export function prepareEditorStateForPersistence(
@@ -37,8 +36,4 @@ export function withoutTypingFormat(state: SerializedEditorState): SerializedEdi
   return transformSerializedEditorState(state, (node) => Object.fromEntries(
     Object.entries(node).filter(([key]) => key !== 'textFormat' && key !== 'textStyle'),
   ) as SerializedLexicalNode);
-}
-
-export function fixtureComparableState(state: SerializedEditorState, documentId: string): SerializedEditorState {
-  return withoutTypingFormat(stripEditorStateDefaults(prepareEditorStateForPersistence(state, documentId)));
 }

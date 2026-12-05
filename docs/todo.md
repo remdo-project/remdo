@@ -50,8 +50,8 @@ implementation.
   searching other workspaces cached offline.
 - **Unopened documents.** Settle host-owned acquisition of non-current documents,
   content retention, and offline availability under the [open-document read boundary](specs/outliner/open-document.md#state-and-observation).
-  Reassess persisted user-data handles and document-specific kinds
-  against the [document registry](architecture.md#document-registry) and [offline inventory](architecture.md#future). The retired
+  Reassess document-specific kinds
+  against the [app metadata](architecture.md#app-metadata) and [offline inventory](architecture.md#future). The retired
   projection-backed implementation remains historical evidence. Once decided,
   align the [note model](specs/outliner/note-model.md), architecture, and links owners.
 - **Workspace note search gaps.** [Read with a query](specs/outliner/note-operations.md#read-with-a-query)
@@ -68,7 +68,7 @@ implementation.
   selected and how aggregate membership reports duplicate, partial, or
   unavailable coverage. Preserve the [single-parent and membership distinction](specs/outliner/note-model.md#invariants),
   global document identity, and each server's authorization boundary; the
-  [account hierarchy](specs/outliner/user-data.md#hierarchy) does not establish a federation or authentication protocol.
+  [account root](specs/outliner/note-model.md#note-kinds) does not establish a federation or authentication protocol.
 - **External sources.** Test the [adapter direction](principles.md#multi-origin-direction) against calendar entries and
   email: find, address, link, and use their context while their content remains
   in its original source. Use concrete examples to settle identity, navigation,
@@ -80,8 +80,8 @@ implementation.
   A calendar spike fit the note contract with no new availability state: an
   unreachable source is unavailable and a removed event is known absent. It
   stood alone as its own root, so a real connector still settles identity,
-  navigation, and placement under [User Data](specs/outliner/user-data.md#hierarchy), whose children and server
-  shape are fixed to documents.
+  navigation, and placement under the [account root](specs/outliner/note-model.md#note-kinds), whose children
+  are workspaces.
 
 ### Document exposure
 
@@ -149,9 +149,12 @@ deploys to production:
 
 Steps, in order:
 
-1. **Cleanup.** Remove editor documents from everything but the migration:
-   their models' use, old routes, sources and
-   sharing rules, and the fixture builder, which only seeding still uses. Give the
+1. **Cleanup.** Editor documents remain in the migration, a read-only admin,
+   and the editor's loading and repair of saved editor states: link `docId`
+   rehydration, the persisted-JSON rules of [note IDs](specs/outliner/note-ids.md) and
+   [links](specs/outliner/links.md), missing-`noteId` load repair and the test bridge's
+   serialized-state loading. The editor session still defaults its room to the
+   document ID. Remove those, give the
    remaining kinds note operations or retire them, rename what remains of the
    open document to the editor session, update the published OpenAI plugin as
    the MCP change needs, and remove the [format](format.md)'s note on existing
@@ -174,6 +177,10 @@ Steps, in order:
 
 Gaps:
 
+- **OpenAI walkthrough.** `pnpm demo:record openai-plugin` scripts the review
+  cases written for the editor-document tools, while the MCP tools act on
+  workspaces, so it fails until the new package version's review cases replace
+  its script.
 - **Shapes a workspace file can't hold.** Gestures can still put a heading
   under a list item, or a note right after a heading at that heading's level.
   The file then saves the nearest shape it holds, a list item or the heading's
@@ -230,19 +237,7 @@ Code items assume no contract change:
 1. **Provider adapter.** The neutral provider-event vocabulary abstracts over
    a single provider. Narrow it only where the resulting bridge is clearer;
    preserve acknowledgement tracking and independent cache/network lifetimes.
-2. **Single-source document residue.** Production supplies exactly one hard-coded
-   document source, leaving statically false branches in the toolbar's label
-   qualification, the source-local action split, and the workspace source
-   lookup. Removing the dead branches is independent of the visible grouping in
-   the Current Server decision below.
-3. **Duplicated server contract types.** The hand-written user-document
-   interface mirrors a serializer that the generated API schema already
-   describes, following the precedent already used for the current-user
-   payload. Aligning optionality removes a hand-maintained drift risk.
-4. **Test-only flexibility in product code.** The collection-source input
-   normalization exists so tests can pass plain arrays; production always passes
-   a live source.
-5. **Repeated internal-service constants and helpers.** The container port pair
+2. **Repeated internal-service constants and helpers.** The container port pair
    is hard-coded in three places after its configuration helper lost its
    Y-Sweet job; three credential-injecting WebSocket subclasses differ only by
    header; and an origin-printing script spawns a runtime to echo a value its
@@ -259,19 +254,14 @@ Decisions requiring a contract owner's judgement:
    requires accepting that an undeletable database leaves readable data on the
    device, which is a [privacy-first](principles.md#non-negotiables) decision
    rather than cleanup. Decide the threat model before the implementation.
-2. **Current Server grouping.** Collapsing the remaining server abstraction
-   depends on whether [Home](specs/outliner/home.md) keeps a visible server
-   grouping and its current-server document action. Decide Home's shape first;
-   the [multi-origin direction](principles.md#multi-origin-direction) does not
-   require the present implementation.
-3. **Collaboration database access boundary.** Routing content load and store
+2. **Collaboration database access boundary.** Routing content load and store
    through Django costs a bespoke loopback HTTP client preserving the canonical
    host, paired constant-time secret checks, and gateway header stripping.
    Direct database access from the collaboration server would remove that
    plumbing but place credentials in a second writer, which the
    [architecture test](principles.md#architecture-test) disfavors. The narrower
    question is whether the canonical-host workaround still earns its place.
-4. **Withdrawn federation vocabulary.** [Architecture](architecture.md) still
+3. **Withdrawn federation vocabulary.** [Architecture](architecture.md) still
    presents source-server and multi-hub vocabulary as current architecture
    although its implementation, specifications, and tests were withdrawn. Trim
    it to the retained principle and let the [linking redesign](#cross-server-linking-redesign)
@@ -444,8 +434,8 @@ removal; an accepted interface change must still keep ChatGPT's published contra
   Avoid a runtime descriptor framework and a generic property API; add untyped
   properties only if user-defined types become a product feature.
 
-- **Non-editor sources.** [Account roots](specs/outliner/note-model.md#definitions) keep their `user-data`
-  kind, and no consumer reads ownership yet. Use the [external-source examples](#cross-source-discovery) to
+- **Non-editor sources.** [Account roots](specs/outliner/note-model.md#definitions) have no SDK kind, and no
+  consumer reads ownership yet. Use the [external-source examples](#cross-source-discovery) to
   test the same role for a scope such as a mailbox or calendar. Settle which
   account root owns an aggregate across servers, and the owner under the
   [no-login mode](specs/access/access-control.md#future). Additional runtime kinds remain undecided.
@@ -456,10 +446,12 @@ removal; an accepted interface change must still keep ChatGPT's published contra
 
   Keep model and API choices open to revision throughout this SDK initiative.
   Revisit them when consumer evidence reveals friction or a better fit, and
-  update the design guidance, affected behavior owners, and executable showcases
-  ([editor](../src/note-sdk/note-sdk-showcase.spec.ts), [account](../tests/unit/collab/note-sdk-showcase.collab.spec.ts)) with each
+  update the design guidance, affected behavior owners, and the executable
+  [editor showcase](../src/note-sdk/note-sdk-showcase.spec.ts) with each
   changed decision. Before closing the SDK work, reconcile those artifacts with
-  the final choices and explicitly track any remaining gaps.
+  the final choices and explicitly track any remaining gaps. With account
+  metadata gone, an open document root's name, parent, rename and delete have no
+  source and read as unavailable; decide whether the root keeps them.
   Add external-source and saved-filter consumer examples when real host support
   exists.
 
@@ -481,7 +473,7 @@ removal; an accepted interface change must still keep ChatGPT's published contra
   document's ownership boundaries. Preserve each operation's owning behavior
   while reconsidering the SDK shape.
 
-  Keep resource reads aligned with the [document registry](architecture.md#document-registry) and choose tools
+  Keep resource reads aligned with the [app metadata](architecture.md#app-metadata) and choose tools
   against a concrete consumer and the [performance work](#performance). Coordinate
   resource-read changes with the [offline document-inventory follow-up](architecture.md#future), and
   non-current-document access and
@@ -522,14 +514,6 @@ removal; an accepted interface change must still keep ChatGPT's published contra
   bindings and the other owners' keys, with checks that press what the
   reference shows.
 
-- **Document import completion.** After applying an uploaded state,
-  `PendingDocumentImportPlugin` waits for an editor update from note-ID
-  normalization. A normalization that changes nothing commits no update, so for
-  an export whose notes already carry IDs the wait does not settle and the
-  following `session.awaitSynced()` never runs. Decide whether a successful
-  import means the state is applied or synced, then wait on that signal. The
-  `document-imported` analytics event currently fires once the state is applied.
-
 ### UX direction
 
 These proposals guide the next UX slices; unresolved choices remain proposals
@@ -567,16 +551,9 @@ concrete unmet need.
   [Access Scope](specs/access/access-control.md#access-scope) before implementing them. Direct-grant revocation is
   also unbuilt; consider it when extending sharing management.
 
-- **Document deletion in open sessions.** [Document deletion](specs/access/access-control.md#document-deletion) ships from
-  Home row menus and the document-root header menu, and the deleting session
-  leaves for Home without the deletion notice, but other sessions do not learn
-  of it as specified. Django
-  notifies the collaboration hub only of document-list changes; the hub closes
-  a deleted document's connections only when its next store fails, and hub
-  authorization maps a missing document to the same denial as refused access.
-  An open editor
-  therefore shows a connection error instead of leaving for Home, which has no
-  notice surface. Devices keep their encrypted local copy, since local
+- **Workspace deletion in open sessions.** [Workspace deletion](specs/access/access-control.md#workspace-deletion) sends the
+  hub no notice for the deleted workspace's room, which it closes only when a
+  later save fails. Devices keep their encrypted local copy, since local
   persistence has no per-document purge.
 
 - **Contextual menus across desktop and touch.** Keep the [note menu](specs/outliner/menu.md) available

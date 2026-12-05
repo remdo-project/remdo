@@ -86,16 +86,14 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
   let revision = 0;
   let stopping = false;
   let server: Server;
-  const authorizedOperator = (value: string | undefined) => {
-    const received = Buffer.from(value ?? '');
+  const holdsSecret = (request: IncomingMessage) => {
+    const received = Buffer.from((request.headers[INTERNAL_SECRET_HEADER.toLowerCase()] as string | undefined) ?? '');
     const expected = Buffer.from(secret);
     return received.length === expected.length && timingSafeEqual(received, expected);
   };
-  const endpoint = (room: string, operation: string) => {
-    const workspace = workspaceOf(room);
-    const path = workspace === null ? `documents/${encodeURIComponent(room)}` : `workspaces/${encodeURIComponent(workspace)}`;
-    return new URL(`/internal/collaboration/${path}/${operation}`, apiOrigin);
-  };
+  // onAuthenticate admits only workspace rooms.
+  const endpoint = (room: string, operation: string) =>
+    new URL(`/internal/collaboration/workspaces/${encodeURIComponent(workspaceOf(room)!)}/${operation}`, apiOrigin);
   const internalHeaders = { [INTERNAL_SECRET_HEADER]: secret, Host: new URL(appOrigin).host };
 
   // A WebSocket, unlike a long-lived HTTP response, holds none of the browser's
@@ -142,7 +140,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
   }
 
   async function relayDocumentListNotice(request: IncomingMessage, response: ServerResponse) {
-    if (!authorizedOperator(request.headers[INTERNAL_SECRET_HEADER.toLowerCase()] as string | undefined)) {
+    if (!holdsSecret(request)) {
       response.writeHead(403).end();
       return;
     }
@@ -218,14 +216,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
     }
     const savedRevision = dirty.get(document);
     try {
-      const response = workspaceOf(document.name) === null
-        ? await requestDjango(endpoint(document.name, 'content'), {
-          method: 'PUT',
-          headers: { ...internalHeaders, 'Content-Type': 'application/octet-stream' },
-          body: Buffer.from(Y.encodeStateAsUpdate(document)),
-          signal: AbortSignal.timeout(DJANGO_REQUEST_TIMEOUT_MS),
-        })
-        : await saveWorkspaceRoom(document);
+      const response = await saveWorkspaceRoom(document);
       if (response.status === 404) throw new DocumentDeleted();
       if (response.status === 422) throw new FileRefused(response.body);
       if (!response.ok) throw new Error('collaboration.store-failed');
@@ -248,7 +239,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
   }
 
   function showSaveRefusal(document: Document, code: string | null) {
-    if (workspaceOf(document.name) === null || (saveRefusals.get(document.name) ?? null) === code) return;
+    if ((saveRefusals.get(document.name) ?? null) === code) return;
     if (code === null) saveRefusals.delete(document.name);
     else saveRefusals.set(document.name, code);
     document.broadcastStateless(encodePersistenceMessage({ type: 'save-refused', code }));
@@ -259,7 +250,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
    * row doesn't hold it, so every load or take after one change gives the same state.
    */
   async function loadWorkspaceState(name: string, known?: Uint8Array) {
-    const loaded = JSON.parse((await loadContent(endpoint(name, 'content'))).toString()) as WorkspaceContent;
+    const loaded = JSON.parse((await loadContent(name)).toString()) as WorkspaceContent;
     const doc = new Y.Doc();
     if (loaded.state) Y.applyUpdate(doc, Buffer.from(loaded.state, 'base64'));
     let { version, tree } = loaded;
@@ -282,7 +273,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
   }
 
   async function takeNotice(request: IncomingMessage, response: ServerResponse, workspace: string) {
-    if (!authorizedOperator(request.headers[INTERNAL_SECRET_HEADER.toLowerCase()] as string | undefined)) {
+    if (!holdsSecret(request)) {
       response.writeHead(403).end();
       return;
     }
@@ -308,10 +299,10 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
     if (document) await server.hocuspocus.unloadDocument(document);
   }
 
-  async function loadContent(url: URL) {
+  async function loadContent(name: string) {
     let response: Awaited<ReturnType<typeof requestDjango>>;
     try {
-      response = await requestDjango(url, { headers: internalHeaders, signal: AbortSignal.timeout(DJANGO_REQUEST_TIMEOUT_MS) });
+      response = await requestDjango(endpoint(name, 'content'), { headers: internalHeaders, signal: AbortSignal.timeout(DJANGO_REQUEST_TIMEOUT_MS) });
     } catch {
       throw new CollaborationUnavailable('collaboration.load-failed');
     }
@@ -370,11 +361,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
     debounce: 1000,
     maxDebounce: 5000,
     extensions: [new Database({
-      fetch: async ({ document, documentName }) => {
-        if (workspaceOf(documentName) !== null) return loadWorkspaceRoom(document);
-        const bytes = new Uint8Array(await loadContent(endpoint(documentName, 'content')));
-        return bytes.length ? bytes : null;
-      },
+      fetch: ({ document }) => loadWorkspaceRoom(document),
       store: async ({ document }) => {
         try {
           await writeState(document);
@@ -391,9 +378,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
         // eslint-disable-next-line no-throw-literal
         throw null;
       }
-      if (stopping || request.url !== '/collaboration'
-        || (!request.headers.origin
-          && !authorizedOperator(request.headers[INTERNAL_SECRET_HEADER.toLowerCase()] as string | undefined))) {
+      if (stopping || request.url !== '/collaboration' || !request.headers.origin) {
         socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
         // Hocuspocus uses an empty rejection to stop its default handler.
         // eslint-disable-next-line no-throw-literal
@@ -401,13 +386,8 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
       }
     },
     async onAuthenticate({ documentName, requestHeaders }) {
-      const operator = authorizedOperator(requestHeaders.get(INTERNAL_SECRET_HEADER) ?? undefined);
-      const headers: Record<string, string> = { ...internalHeaders };
-      if (operator) headers['X-Remdo-Collaboration-Operator'] = '1';
-      else {
-        headers.Cookie = requestHeaders.get('cookie') ?? '';
-        headers.Origin = requestHeaders.get('origin') ?? '';
-      }
+      if (workspaceOf(documentName) === null) throw new Error('collaboration.access-denied');
+      const headers = { ...internalHeaders, Cookie: requestHeaders.get('cookie') ?? '', Origin: requestHeaders.get('origin') ?? '' };
       let response: Awaited<ReturnType<typeof requestDjango>>;
       try {
         response = await requestDjango(endpoint(documentName, 'authorize'), {
@@ -418,16 +398,13 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
       }
       if ([403, 404].includes(response.status)) throw new Error('collaboration.access-denied');
       if (!response.ok) throw new CollaborationUnavailable();
-      if (workspaceOf(documentName) === null) return { operator };
       const { userId } = JSON.parse(response.body.toString()) as { userId?: string };
-      return { operator, userId };
+      return { userId };
     },
     // A client that missed the save changing it, such as one reconnecting, still learns the state.
     async connected({ connection }) {
-      if (workspaceOf(connection.document.name) !== null) {
-        const code = saveRefusals.get(connection.document.name) ?? null;
-        connection.sendStateless(encodePersistenceMessage({ type: 'save-refused', code }));
-      }
+      const code = saveRefusals.get(connection.document.name) ?? null;
+      connection.sendStateless(encodePersistenceMessage({ type: 'save-refused', code }));
     },
     async onStateless({ connection, document, payload }) {
       const message = decodePersistenceMessage(payload);
@@ -443,7 +420,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
       if (deleted.has(document) || transactionOrigin === TAKEN) return;
       dirty.set(document, ++revision);
       const userId: string | undefined = context?.userId;
-      if (userId && workspaceOf(document.name) !== null) workspaceEditors.set(document, userId);
+      if (userId) workspaceEditors.set(document, userId);
     },
     async beforeUnloadDocument({ document }) {
       if (dirty.has(document)) {

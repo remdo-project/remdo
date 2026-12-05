@@ -23,8 +23,8 @@ function KeyCap({ label }: { label: string }) {
     : <Kbd>{label}</Kbd>;
 }
 
-function ReferenceGroups({ commandKFinds }: { commandKFinds: boolean }) {
-  return referenceGroups(IS_APPLE ? 'mac' : 'other', commandKFinds).map((group) => (
+function ReferenceGroups() {
+  return referenceGroups(IS_APPLE ? 'mac' : 'other').map((group) => (
     <div className="keyboard-reference-group" key={group.title}>
       <h3 className="keyboard-reference-group-title">{group.title}</h3>
       {group.note && <p className="keyboard-reference-group-note">{group.note}</p>}
@@ -45,7 +45,7 @@ function ReferenceGroups({ commandKFinds }: { commandKFinds: boolean }) {
   ));
 }
 
-function KeyboardReferencePanel({ id, onClose, commandKFinds }: { id: string; onClose: () => void; commandKFinds: boolean }) {
+function KeyboardReferencePanel({ id, onClose }: { id: string; onClose: () => void }) {
   return (
     <div
       className="keyboard-reference-panel"
@@ -62,14 +62,14 @@ function KeyboardReferencePanel({ id, onClose, commandKFinds }: { id: string; on
           <Button aria-label="Close" className="remdo-dialog-close" onPress={onClose}>{'×'}</Button>
         </div>
         <div className="keyboard-reference-list">
-          <ReferenceGroups commandKFinds={commandKFinds} />
+          <ReferenceGroups />
         </div>
       </Dialog>
     </div>
   );
 }
 
-function KeyboardReferenceControl({ onClose, commandKFinds }: { onClose: () => void; commandKFinds: boolean }) {
+function KeyboardReferenceControl({ onClose }: { onClose: () => void }) {
   const panelId = useId();
   const [open, setOpen] = useState(false);
   const close = () => {
@@ -79,7 +79,7 @@ function KeyboardReferenceControl({ onClose, commandKFinds }: { onClose: () => v
 
   return (
     <div className="keyboard-reference">
-      {open && <KeyboardReferencePanel commandKFinds={commandKFinds} id={panelId} onClose={close} />}
+      {open && <KeyboardReferencePanel id={panelId} onClose={close} />}
       <Button
         aria-controls={open ? panelId : undefined}
         aria-expanded={open}
@@ -96,11 +96,8 @@ function KeyboardReferenceControl({ onClose, commandKFinds }: { onClose: () => v
   );
 }
 
-/**
- * `onClose` returns DOM focus to the editor whenever the reference closes. `commandKFinds` is set
- * where `Cmd/Ctrl+K` focuses the document's own search box rather than opening Home's.
- */
-export function KeyboardReference({ onClose, commandKFinds = false }: { onClose: () => void; commandKFinds?: boolean }) {
+/** `onClose` returns DOM focus to the editor whenever the reference closes. */
+export function KeyboardReference({ onClose }: { onClose: () => void }) {
   const isCoarsePointer = useCoarsePointer();
-  return isCoarsePointer ? null : <KeyboardReferenceControl commandKFinds={commandKFinds} onClose={onClose} />;
+  return isCoarsePointer ? null : <KeyboardReferenceControl onClose={onClose} />;
 }

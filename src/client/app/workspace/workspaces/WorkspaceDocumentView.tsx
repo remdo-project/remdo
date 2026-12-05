@@ -129,7 +129,7 @@ function WorkspaceDocument({ workspace, workspaces, zoomed, onClose, onDeleted, 
     <div className="document-editor-shell" data-menu-target={activeMenuTarget} ref={shellRef}>
       <DocumentToolbar
         documentLabel={label}
-        keyboardReference={<KeyboardReference commandKFinds onClose={focusEditorInput} />}
+        keyboardReference={<KeyboardReference onClose={focusEditorInput} />}
         onSelectHome={onClose}
         onSelectNoteId={requestZoomNoteId}
         onStatusHostChange={setStatusHost}

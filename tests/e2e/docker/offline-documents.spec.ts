@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import type { Page } from '@playwright/test';
 import { allowUnauthorizedNetwork, expect, guardedTest as test, signOutFromHeader, withPageGuards } from '#e2e/fixtures';
-import { createUserDocument, createUserWorkspace } from '../_support/documents';
+import { createUserWorkspace } from '../_support/documents';
 import {
   allowOfflineDisconnectedConsoleIssue,
   waitForEditableEditor,
@@ -25,8 +25,8 @@ async function signIn(page: Page, email = ownerEmail) {
 }
 
 async function warmDocument(page: Page, title: string) {
-  const document = await createUserDocument(page, title);
-  await page.goto(`/n/${document.id}`);
+  const workspace = await createUserWorkspace(page, title);
+  await page.goto(`/n/${workspace}`);
   await waitForEditableEditor(page);
   await page.locator('.editor-input').click();
   await page.keyboard.type(title);
@@ -34,7 +34,7 @@ async function warmDocument(page: Page, title: string) {
   await waitForServiceWorkerControl(page);
   await expect(page.locator('.editor-input')).toContainText(title);
   await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Saved to server.*Server connected/u);
-  return document.id;
+  return workspace;
 }
 
 test.beforeAll(async ({ request }, workerInfo) => {
@@ -184,14 +184,14 @@ test('offline logout discards edits across tabs and isolates the next account', 
   // The starter document proves this account's listing rendered; bootstrap alone
   // completes before it, which would make the absence check vacuous.
   await expect(
-    page.getByRole('group', { name: 'Current Server', exact: true })
+    page.getByRole('list', { name: 'Workspaces', exact: true })
       .getByRole('button', { name: 'New Document', exact: true }),
   ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Owner private content', exact: true })).toHaveCount(0);
   await page.close();
   await withOfflinePage(context, async (offline) => {
     await offline.goto(`/n/${docId}`);
-    await expect(offline.locator('.editor-offline-empty-state')).toBeVisible();
+    await expect(offline.getByRole('alert', { name: 'This workspace is no longer available.' })).toBeVisible();
     await expect(offline.locator('.editor-input')).toHaveCount(0);
     await expect(offline.getByText('Owner private content', { exact: true })).toHaveCount(0);
   });
@@ -260,14 +260,14 @@ test('native admin logout clears cached content and peer editors before another 
 
   await signIn(page, otherEmail);
   await expect(
-    page.getByRole('group', { name: 'Current Server', exact: true })
+    page.getByRole('list', { name: 'Workspaces', exact: true })
       .getByRole('button', { name: 'New Document', exact: true }),
   ).toBeVisible();
   await expect(page.getByRole('button', { name: title, exact: true })).toHaveCount(0);
   await page.close();
   await withOfflinePage(context, async (offline) => {
     await offline.goto(`/n/${docId}`);
-    await expect(offline.locator('.editor-offline-empty-state')).toBeVisible();
+    await expect(offline.getByRole('alert', { name: 'This workspace is no longer available.' })).toBeVisible();
     await expect(offline.locator('.editor-input')).toHaveCount(0);
     await expect(offline.getByText(title, { exact: true })).toHaveCount(0);
   });

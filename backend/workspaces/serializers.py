@@ -1,6 +1,8 @@
-from documents.serializers import DocumentContactSerializer, ShareDocumentSerializer
+from allauth.core import ratelimit
+from django.contrib.auth import get_user_model
+from documents.serializers import DocumentContactSerializer
 from drf_spectacular.utils import extend_schema_field
-from rest_framework import serializers
+from rest_framework import exceptions, serializers
 
 from .models import Workspace, WorkspaceMember
 
@@ -37,5 +39,17 @@ class WorkspaceSharingSerializer(serializers.ModelSerializer):
         fields = ["id", "sharedBy", "members"]
 
 
-class ShareWorkspaceSerializer(ShareDocumentSerializer):
-    owned_message = "You already own this workspace."
+class ShareWorkspaceSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+
+    def validate_email(self, value):
+        # Each lookup reveals whether an address has an account on this server.
+        if not ratelimit.consume(self.context["request"], action="share_lookup"):
+            raise exceptions.Throttled()
+        try:
+            user = get_user_model().objects.get(email=value.lower())
+        except get_user_model().DoesNotExist:
+            raise serializers.ValidationError("No account with this email exists on this server.")
+        if user.pk == self.context["request"].user.pk:
+            raise serializers.ValidationError("You already own this workspace.")
+        return user

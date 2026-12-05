@@ -52,11 +52,11 @@ def record_verified_address(user):
 
 
 @receiver(post_save, sender=User)
-def create_starter_document(sender, instance, created, raw, **kwargs):
+def create_starter_workspace(sender, instance, created, raw, **kwargs):
     if created and not raw:
-        from documents.models import Document
+        from workspaces.models import Workspace
 
-        Document.objects.create(owner=instance, title="New Document")
+        Workspace.objects.create(owner=instance, name="New Document")
 
 
 # Pruning on each sign-in keeps the session table bounded without a scheduled job.

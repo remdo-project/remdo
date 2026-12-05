@@ -28,13 +28,12 @@ import type { SerializedNoteLinkNode } from '#client/editor/features/links/note-
 import type { SerializedNoteListItemNode } from '#client/editor/runtime/serialized-note-types';
 import type { RemdoTestApi } from '#client/editor/dev';
 import { collectOutlineNoteIds, flattenOutline } from '#tests-common/outline';
-import { createUniqueNoteId } from '#domain/notes/ids';
 import { getNoteBody } from '#client/editor/outline/selection/body-region';
 import { $getOrCreateChildList } from '#client/editor/outline/list-structure';
 import { $addNoteBody } from '#client/editor/features/note-body/note-body-ops';
 import { $getNoteId, noteIdState } from '#client/editor/runtime/note-ids/note-id-state';
 import { renderRemdoEditor } from '#tests-collab/render-editor';
-import { createCollabTestDocument } from '#tests-collab/documents';
+import { createSeparateTestWorkspace } from '#tests-collab/workspaces';
 import { linkedNotesState } from '#tests-common/editor-states';
 
 function findSerializedListItem(node: SerializedLexicalNode, noteId: string): SerializedNoteListItemNode | null {
@@ -321,9 +320,8 @@ describe('note ids on paste', () => {
       expect(sameDocClipboardLink.docId).toBe(sourceDocId);
       expect(crossDocClipboardLink.docId).toBe('otherDoc');
 
-      const destinationDocId = createUniqueNoteId();
-      await createCollabTestDocument(destinationDocId);
-      const { api: destination, unmount } = await renderRemdoEditor(destinationDocId, { room: destinationDocId });
+      const destinationDocId = await createSeparateTestWorkspace();
+      const { api: destination, unmount } = await renderRemdoEditor(destinationDocId);
       try {
         const insertionNoteId = readOutline(destination).at(-1)!.noteId;
         await placeCaretAtNote(destination, { id: insertionNoteId }, Number.POSITIVE_INFINITY);

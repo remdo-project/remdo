@@ -160,9 +160,9 @@ focus, so Search Mode does not apply.
 
 1. The query is tokenized as for notes. A document matches when every token is a
    case-insensitive substring of its full name. Matches appear in
-   [name order](#definitions) within each of the list's groups, and an empty
+   [name order](#definitions), and an empty
    query lists every document. A non-empty query also lists the workspaces'
-   matching notes after the groups, under **Notes**, as
+   matching notes after them, under **Notes**, as
    [Read with a query](./note-operations.md#read-with-a-query) returns them:
    the first five, each row shown as a
    [note result's](#result-row-context) with its workspace's name starting

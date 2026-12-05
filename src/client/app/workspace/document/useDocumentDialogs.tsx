@@ -1,6 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import type { DocumentNote } from '#note-sdk';
-import { isWorkspaceEntry, WORKSPACE_NAME_MAX_LENGTH } from '../workspaces/use-workspaces';
 import type { WorkspaceEntry } from '../workspaces/use-workspaces';
 import { DocumentDeleteDialog } from './DocumentDeleteDialog';
 import { DocumentRenameDialog } from './DocumentRenameDialog';
@@ -9,11 +7,9 @@ import { WorkspaceShareDialog } from '../workspaces/WorkspaceShareDialog';
 type DialogKind = 'delete' | 'rename' | 'share';
 interface Target {
   kind: DialogKind;
-  note: DocumentNote | WorkspaceEntry;
+  note: WorkspaceEntry;
   trigger: HTMLButtonElement | null;
 }
-
-const WORKSPACE_DELETION = "The workspace's document and its history are deleted. This cannot be undone.";
 
 export function useDocumentDialogs(fallbackRef: { current: HTMLElement | null }, onDeleted?: () => void) {
   const [target, setTarget] = useState<Target | null>(null);
@@ -41,7 +37,7 @@ export function useDocumentDialogs(fallbackRef: { current: HTMLElement | null },
     requestAnimationFrame(() => fallbackRef.current?.focus({ preventScroll: true }));
   };
 
-  const open = (kind: DialogKind) => (note: DocumentNote | WorkspaceEntry, trigger: HTMLButtonElement | null) => {
+  const open = (kind: DialogKind) => (note: WorkspaceEntry, trigger: HTMLButtonElement | null) => {
     setTarget({ kind, note, trigger });
   };
 
@@ -52,7 +48,6 @@ export function useDocumentDialogs(fallbackRef: { current: HTMLElement | null },
     documentDialog: target && {
       delete: (
         <DocumentDeleteDialog
-          description={isWorkspaceEntry(target.note) ? WORKSPACE_DELETION : undefined}
           key={target.note.getId()}
           note={target.note}
           onClose={close}
@@ -62,12 +57,11 @@ export function useDocumentDialogs(fallbackRef: { current: HTMLElement | null },
       rename: (
         <DocumentRenameDialog
           key={target.note.getId()}
-          maxLength={isWorkspaceEntry(target.note) ? WORKSPACE_NAME_MAX_LENGTH : undefined}
           note={target.note}
           onClose={close}
         />
       ),
-      share: isWorkspaceEntry(target.note) && (
+      share: (
         <WorkspaceShareDialog key={target.note.getId()} onClose={close} workspaceId={target.note.getId()} />
       ),
     }[target.kind],

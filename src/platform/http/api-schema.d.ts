@@ -36,54 +36,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/documents": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["documents_list"];
-        put?: never;
-        post: operations["documents_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/documents/{document_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["documents_update"];
-        post?: never;
-        delete: operations["documents_destroy"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/documents/{document_id}/access": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["documents_access_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -273,22 +225,6 @@ export interface components {
         CurrentUser: {
             readonly userId: string;
         };
-        Document: {
-            readonly id: string;
-            /** @default  */
-            title: string;
-            readonly shareable: boolean;
-            readonly deletable: boolean;
-            readonly access: components["schemas"]["DocumentAccess"][];
-            readonly sharedBy: components["schemas"]["DocumentContact"] | null;
-        };
-        DocumentAccess: {
-            readonly documentId: string;
-            readonly granteeUserId: string;
-            /** Format: email */
-            readonly email: string;
-            readonly name: string;
-        };
         DocumentContact: {
             readonly userId: string;
             /** Format: email */
@@ -311,10 +247,6 @@ export interface components {
             content?: string;
             contentEncoding?: components["schemas"]["ContentEncodingEnum"];
             outlineChildCount?: number;
-        };
-        DocumentRequest: {
-            /** @default  */
-            title: string;
         };
         FileNote: {
             ref: string;
@@ -426,23 +358,12 @@ export interface components {
                 [key: string]: string | null;
             };
         };
-        RenameDocument: {
-            readonly id: string;
-            title: string;
-        };
-        RenameDocumentRequest: {
-            title: string;
-        };
         ReplacementRequest: {
             old: string;
             new: string;
         };
         ShareDocumentError: {
             email?: string[];
-        };
-        ShareDocumentRequest: {
-            /** Format: email */
-            email: string;
         };
         ShareWorkspaceRequest: {
             /** Format: email */
@@ -527,133 +448,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CurrentUser"];
                 };
-            };
-        };
-    };
-    documents_list: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Document"][];
-                };
-            };
-        };
-    };
-    documents_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["DocumentRequest"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Document"];
-                };
-            };
-        };
-    };
-    documents_update: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                document_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RenameDocumentRequest"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RenameDocument"];
-                };
-            };
-        };
-    };
-    documents_destroy: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                document_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No response body */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    documents_access_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                document_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ShareDocumentRequest"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DocumentAccess"];
-                };
-            };
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ShareDocumentError"];
-                };
-            };
-            /** @description Too many lookups; try again later. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };

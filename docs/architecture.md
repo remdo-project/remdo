@@ -97,8 +97,8 @@ PostgreSQL runs as a separate service with its own lifecycle.
 ## Routing and Origin Boundary
 
 Browser collaboration uses the current same-origin collaboration endpoint for
-document WebSockets and the account's change stream for its document list
-and workspaces. Django
+document WebSockets and the account's change stream for its workspace list.
+Django
 validates browser origins against the [configured trusted origins](specs/access/access-control.md#csrf-protection).
 
 ### Gateway
@@ -215,24 +215,21 @@ the base namespacing mechanism.
 
 Collaboration and local-persistence layers may key document state by canonical `docId`.
 
-### Document registry
+### App metadata
 
-Server-owned document metadata store used for application reads and
+Server-owned account and [workspace](specs/workspaces/store.md) records used for application reads and
 collaboration authorization.
 
-- Metadata: owner user id, title, and user-specific access grants.
 - Storage: Django models and migrations own the server persistence boundary.
-  Request handlers authorize from ORM-backed identity and document metadata.
-- Data boundary: the registry is the durable source for document ownership,
-  access-critical metadata, and the current per-user document list. Yjs
-  documents hold collaborative editor content. Browser-facing app resources
-  use authenticated HTTP reads and established server-state cache tooling.
-- Change notices: after committing a document-list change made through the
-  RemDo API, the registry notifies the [Collab Hub](#collab-hub) of each
+  Request handlers authorize from ORM-backed identity, workspace ownership, and
+  membership. Browser-facing app resources use authenticated HTTP reads and
+  established server-state cache tooling.
+- Change notices: after committing a change to the workspaces an account can
+  access, made through the RemDo API, Django notifies the [Collab Hub](#collab-hub) of each
   account whose list the change affects. A notice carries no document data.
 - User bootstrap: `/api/current-user` returns the account identity consumed
-  under [Authenticated App Access](specs/access/access-control.md#authenticated-app-access). `/api/documents` lists the
-  caller's accessible documents.
+  under [Authenticated App Access](specs/access/access-control.md#authenticated-app-access). `/api/notes/me` lists the
+  caller's workspaces.
 - Client metadata caches are scoped by server origin and account identity.
   Ending a session clears its metadata and cancels pending reads; a late
   response cannot populate the next account's cache.
@@ -247,29 +244,25 @@ Hocuspocus forwards the cookie and browser origin to Django before loading each
 requested document. Reconnecting repeats authorization; an established
 connection retains its authorization until disconnect.
 
-Private authorization, binary content load/store, and registry and workspace
+Private authorization, workspace content load/store, and workspace-list and workspace
 change notices are loopback-only and require the internal collaboration secret.
 Public gateways block internal routes and remove internal credential headers
-from browser traffic. Operator tools use the internal credential without a
-browser session, and may open only registered documents.
+from browser traffic. The hub opens only workspace rooms, and only for browser
+sessions.
 
 ## Runtime Persistence Boundary
 
-Django owns document metadata and editor documents' binary Yjs state in the
-[configured database](specs/runtime/configuration.md#database).
-Each editor document's content is stored separately from metadata queries and is
-deleted with its registry entry. An existing editor document without saved content
-starts empty; missing registry entries and database failures do not become empty
-documents. [Workspace](specs/workspaces/store.md) files and their history live in
-the same database, as Git objects.
+Django owns [workspace](specs/workspaces/store.md) files and their history, as Git objects, in the
+[configured database](specs/runtime/configuration.md#database). A missing workspace or a database
+failure does not become an empty document.
 
 ### Workspace document state
 
-A workspace's document is the hub room `workspace:<id>`, named apart from
-editor documents, and open to its owner's and members' browser sessions;
-integrations change it through [note operations](specs/outliner/note-operations.md). Its cache row
-holds the document's Yjs state, with the file version it builds on, and its
-tree; it is deleted with its workspace. The document's current tree is the
+A workspace's document is the hub room `workspace:<id>`, open to its owner's
+and members' browser sessions; integrations change it through
+[note operations](specs/outliner/note-operations.md). Its cache row holds the document's Yjs
+state, with the file version it builds on, and its tree; it is deleted with its
+workspace. The document's current tree is the
 row's tree when that reads as the current file, and otherwise the file's tree
 with the cache IDs [Track](#outline-tree) gives it from the row's tree, if
 any, then matched to that tree as [Apply](#outline-tree) matches; the row
@@ -325,11 +318,11 @@ state. The runtime uses Hocuspocus, with Django as its sole database accessor.
 
 The hub saves complete binary Yjs state and serializes saves per document.
 Temporary save failures retain dirty state for retries; dirty documents remain
-loaded. A missing registry row terminates its document connections and releases
+loaded. A deleted workspace terminates its room's connections and releases
 the cached state without retrying or acknowledging a commit.
-The hub relays each registry change notice, best effort, to the notified
+The hub relays each workspace-list change notice, best effort, to the notified
 account's connected browser sessions; the
-[document list](specs/outliner/user-data.md#state-and-observation) recovers
+[workspace list](specs/outliner/home.md#signed-in-behavior) recovers
 missed notices on reconnect.
 Graceful shutdown attempts every loaded document save while Django remains
 available and reports any persistence failure.

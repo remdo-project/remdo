@@ -2,10 +2,10 @@ import { useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { Button, Header, Menu, MenuItem, MenuSection, MenuTrigger, Popover } from 'react-aria-components';
 import type { OpenDocument } from '#note-sdk';
+import type { WorkspaceEntry } from '../workspaces/use-workspaces';
 import { hasDocumentActions } from './document-actions';
-import type { MenuNote } from './document-actions';
 
-export function DocumentMenu<Note extends MenuNote>({
+export function DocumentMenu({
   label,
   note,
   onDelete,
@@ -14,16 +14,16 @@ export function DocumentMenu<Note extends MenuNote>({
   view,
 }: {
   label: string;
-  note: Note;
-  onDelete: (note: Note, trigger: HTMLButtonElement | null) => void;
-  onRename: (note: Note, trigger: HTMLButtonElement | null) => void;
-  onShare?: (note: Note, trigger: HTMLButtonElement | null) => void;
+  note: WorkspaceEntry;
+  onDelete: (note: WorkspaceEntry, trigger: HTMLButtonElement | null) => void;
+  onRename: (note: WorkspaceEntry, trigger: HTMLButtonElement | null) => void;
+  onShare: (note: WorkspaceEntry, trigger: HTMLButtonElement | null) => void;
   view?: OpenDocument['view'];
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const canRename = note.canRename();
-  const canShare = note.canShareWith?.() === true;
+  const canShare = note.canShareWith();
   const canDelete = note.canDelete();
   const hasActions = hasDocumentActions(note);
   if (!hasActions && !view) return null;
@@ -59,7 +59,7 @@ export function DocumentMenu<Note extends MenuNote>({
                   </MenuItem>
                 )}
                 {canShare && (
-                  <MenuItem onAction={() => onShare?.(note, triggerRef.current)}>
+                  <MenuItem onAction={() => onShare(note, triggerRef.current)}>
                     Share…
                   </MenuItem>
                 )}

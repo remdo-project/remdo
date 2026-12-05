@@ -1,6 +1,5 @@
 import { Buffer } from 'node:buffer';
 import { createServer } from 'node:http';
-import type { IncomingMessage, ServerResponse } from 'node:http';
 import { connect as connectSocket } from 'node:net';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
@@ -19,14 +18,10 @@ import { createDeferred } from '../../tests/unit/_support/deferred';
 const secret = config.env.COLLAB_INTERNAL_SECRET;
 let authorizeStatus: number;
 let sessionStatus: number | 'reset';
-let loadStatus: number | 'dropped';
-let holdLoad: Promise<void> | undefined;
-let releaseLoad: (() => void) | undefined;
 let storeStatus: number;
 let failedDocument: string | undefined;
 let deletedDocument: string | undefined;
 let savedDocuments: Map<string, Uint8Array>;
-let loaded: number;
 let authorizations: number;
 let sessionHeaders: Array<Record<string, string | string[] | undefined>>;
 let holdSession: Promise<void> | undefined;
@@ -38,7 +33,7 @@ let releaseStore: (() => void) | undefined;
 let workspaceSaves: Array<string | null>;
 let workspaceAuthors: Array<string | null>;
 let workspaceReplies: Array<{ status: number; body: unknown } | 'dropped'>;
-let workspaceLoads: Array<{ status: number; body: unknown }>;
+let workspaceLoads: Array<{ status: number; body: unknown } | 'dropped'>;
 let workspaceLoadCount: number;
 let holdWorkspaceLoad: Promise<void> | undefined;
 let origin: string;
@@ -65,70 +60,50 @@ const backend = createServer((request, response) => {
       else response.writeHead(403).end();
       return;
     }
-    const name = request.url!.split('/')[4]!;
-    if (name === deletedDocument) {
+    const workspace = request.url!.split('/')[4]!;
+    if (workspace === deletedDocument) {
       response.writeHead(404).end();
       return;
     }
-    if (request.url!.startsWith('/internal/collaboration/workspaces/')) {
-      await answerWorkspace(request, response);
+    if (request.url!.endsWith('/authorize')) {
+      authorizations++;
+      const userId = /user=(\w+)/u.exec(request.headers.cookie ?? '')?.[1];
+      response.writeHead(authorizeStatus).end(JSON.stringify(userId ? { userId } : {}));
       return;
     }
-    if (request.url?.endsWith('/authorize')) {
-      authorizations++;
-      response.writeHead(authorizeStatus).end('{}');
-    } else if (request.method === 'GET') {
-      loaded++;
-      await holdLoad;
-      if (loadStatus === 'dropped') request.socket.destroy();
-      else response.writeHead(loadStatus).end(persisted);
-    } else {
-      const chunks: Buffer[] = [];
-      for await (const chunk of request) chunks.push(Buffer.from(chunk));
-      const state = new Uint8Array(Buffer.concat(chunks));
-      stores.push(state);
-      await holdStore;
-      const status = name === failedDocument ? 503 : storeStatus;
-      if (status === 204) { persisted = state; savedDocuments.set(name, state); }
-      response.writeHead(status).end();
+    if (request.method === 'GET') {
+      workspaceLoadCount++;
+      await holdWorkspaceLoad;
+      const load = workspaceLoads.shift() ?? { status: 200, body: { version: 'v1', state: null } };
+      if (load === 'dropped') request.socket.destroy();
+      else response.writeHead(load.status).end(JSON.stringify(load.body));
+      return;
     }
+    const chunks: Buffer[] = [];
+    for await (const chunk of request) chunks.push(Buffer.from(chunk));
+    const { state: encoded, version, author } = JSON.parse(Buffer.concat(chunks).toString()) as { state: string; version: string | null; author: string | null };
+    const state = new Uint8Array(Buffer.from(encoded, 'base64'));
+    stores.push(state);
+    workspaceSaves.push(version);
+    workspaceAuthors.push(author);
+    await holdStore;
+    const reply = workspaceReplies.shift() ?? { status: workspace === failedDocument ? 503 : storeStatus, body: { version } };
+    if (reply === 'dropped') {
+      request.socket.destroy();
+      return;
+    }
+    if (reply.status === 200) { persisted = state; savedDocuments.set(workspace, state); }
+    response.writeHead(reply.status).end(JSON.stringify(reply.body));
   })();
 });
-
-async function answerWorkspace(request: IncomingMessage, response: ServerResponse) {
-  if (request.url!.endsWith('/authorize')) {
-    const userId = /user=(\w+)/u.exec(request.headers.cookie ?? '')?.[1];
-    response.writeHead(200).end(JSON.stringify(userId ? { userId } : {}));
-    return;
-  }
-  if (request.method === 'GET') {
-    workspaceLoadCount++;
-    await holdWorkspaceLoad;
-    const load = workspaceLoads.shift() ?? { status: 200, body: { version: 'v1', state: null } };
-    response.writeHead(load.status).end(JSON.stringify(load.body));
-    return;
-  }
-  const chunks: Buffer[] = [];
-  for await (const chunk of request) chunks.push(Buffer.from(chunk));
-  const { version, author } = JSON.parse(Buffer.concat(chunks).toString()) as { version: string | null; author: string | null };
-  workspaceSaves.push(version);
-  workspaceAuthors.push(author);
-  const reply = workspaceReplies.shift() ?? { status: 200, body: { version } };
-  if (reply === 'dropped') request.socket.destroy();
-  else response.writeHead(reply.status).end(JSON.stringify(reply.body));
-}
 
 beforeEach(async () => {
   authorizeStatus = 200;
   sessionStatus = 200;
-  loadStatus = 200;
-  holdLoad = undefined;
-  releaseLoad = undefined;
-  storeStatus = 204;
+  storeStatus = 200;
   failedDocument = undefined;
   deletedDocument = undefined;
   savedDocuments = new Map();
-  loaded = 0;
   authorizations = 0;
   sessionHeaders = [];
   holdSession = undefined;
@@ -156,9 +131,8 @@ beforeEach(async () => {
 
 afterEach(async () => {
   vi.useRealTimers();
-  releaseLoad?.();
   releaseStore?.();
-  storeStatus = 204;
+  storeStatus = 200;
   failedDocument = undefined;
   deletedDocument = undefined;
   for (const cleanup of runtimeCleanup.splice(0)) cleanup();
@@ -172,8 +146,14 @@ afterEach(async () => {
   await new Promise<void>((resolve, reject) => backend.close(error => error ? reject(error) : resolve()));
 });
 
-function connect(name = 'document', headers: Record<string, string> = { [INTERNAL_SECRET_HEADER]: secret }) {
-  class OperatorSocket extends WebSocket {
+const signedIn = { cookie: 'user=owner', origin: 'http://remdo.test' };
+
+class SignedInSocket extends WebSocket {
+  constructor(url: string) { super(url, { headers: signedIn }); }
+}
+
+function connect(name = 'workspace:document', headers: Record<string, string> = signedIn) {
+  class HeaderSocket extends WebSocket {
     constructor(url: string) {
       super(url, { headers });
     }
@@ -181,7 +161,7 @@ function connect(name = 'document', headers: Record<string, string> = { [INTERNA
   const provider = new HocuspocusProvider({
     websocketProvider: new HocuspocusProviderWebsocket({
       url: `${origin.replace('http:', 'ws:')}/collaboration`,
-      WebSocketPolyfill: OperatorSocket,
+      WebSocketPolyfill: HeaderSocket,
     }),
     name,
     document: new Y.Doc(),
@@ -210,15 +190,34 @@ it('denies authorization before loading any document content', async () => {
     provider.on('authenticationFailed', ({ reason }: { reason: string }) => resolve(reason));
   });
   expect(failure).toBe('permission-denied');
-  expect(loaded).toBe(0);
+  expect(workspaceLoadCount).toBe(0);
   expect(provider.synced).toBe(false);
   expectDiagnostics(['[onAuthenticate]']);
 });
 
+it('denies a room that names no workspace without asking Django', async () => {
+  const provider = connect('document');
+  const failure = await new Promise<string>(resolve => {
+    provider.on('authenticationFailed', ({ reason }: { reason: string }) => resolve(reason));
+  });
+  expect(failure).toBe('permission-denied');
+  expect(authorizations).toBe(0);
+  expectDiagnostics(['[onAuthenticate]']);
+});
+
+it('refuses a connection carrying the internal secret without a browser origin', async () => {
+  const socket = new WebSocket(`${origin.replace('http:', 'ws:')}/collaboration`, { headers: { [INTERNAL_SECRET_HEADER]: secret } });
+  const rejected = once(socket, 'unexpected-response');
+  socket.on('error', () => {});
+  const [, response] = await rejected;
+  expect(response.statusCode).toBe(403);
+  socket.terminate();
+});
+
 it('does not fabricate an empty synchronized document after a failed load', async () => {
-  loadStatus = 404;
+  workspaceLoads = [{ status: 404, body: {} }];
   const provider = connect();
-  await expect.poll(() => loaded).toBeGreaterThan(0);
+  await expect.poll(() => workspaceLoadCount).toBeGreaterThan(0);
   await expect.poll(() => runtime.server.hocuspocus.loadingDocuments.size).toBe(0);
   expect(provider.synced).toBe(false);
   expect(runtime.server.hocuspocus.documents.size).toBe(0);
@@ -234,10 +233,10 @@ it('rejects an unsuccessful persistence request and persists the same edits afte
   storeStatus = 503;
   expect(await persist(provider)).toBe('failed');
   expect(persisted).toHaveLength(0);
-  storeStatus = 204;
+  storeStatus = 200;
   expect(await persist(provider)).toBe('persisted');
   expect(text(persisted)).toBe('recover me');
-  expect(runtime.server.hocuspocus.documents.has('document')).toBe(true);
+  expect(runtime.server.hocuspocus.documents.has('workspace:document')).toBe(true);
 });
 
 it('retains dirty content after disconnect and retries storage after a failure', async () => {
@@ -248,11 +247,11 @@ it('retains dirty content after disconnect and retries storage after a failure',
   storeStatus = 503;
   provider.configuration.websocketProvider.disconnect();
   await expect.poll(() => stores.length).toBeGreaterThan(0);
-  expect(runtime.server.hocuspocus.documents.has('document')).toBe(true);
-  storeStatus = 204;
+  expect(runtime.server.hocuspocus.documents.has('workspace:document')).toBe(true);
+  storeStatus = 200;
   await expect.poll(() => persisted.length, { timeout: 3000 }).toBeGreaterThan(0);
   expect(text(persisted)).toBe('offline database');
-  await expect.poll(() => runtime.server.hocuspocus.documents.has('document')).toBe(false);
+  await expect.poll(() => runtime.server.hocuspocus.documents.has('workspace:document')).toBe(false);
   expectDiagnostics(['[onStoreDocument]', 'Caught error during storeDocumentHooks. Document stays in memory to avoid data loss']);
 });
 
@@ -298,9 +297,9 @@ function expectDiagnostics(messages: string[]) {
 }
 
 it('attempts every document save during shutdown even when an earlier save fails', async () => {
-  const bad = connect('bad');
+  const bad = connect('workspace:bad');
   await expect.poll(() => bad.synced).toBe(true);
-  const good = connect('good');
+  const good = connect('workspace:good');
   await expect.poll(() => good.synced).toBe(true);
   bad.document.getText('text').insert(0, 'unavailable');
   good.document.getText('text').insert(0, 'must survive shutdown');
@@ -321,7 +320,7 @@ it('retires deleted documents instead of retrying missing content or claiming a 
   expect(await persist(provider)).toBe('failed');
   await disconnected;
   provider.configuration.websocketProvider.disconnect();
-  await expect.poll(() => runtime.server.hocuspocus.documents.has('document')).toBe(false);
+  await expect.poll(() => runtime.server.hocuspocus.documents.has('workspace:document')).toBe(false);
   const reconnect = connect();
   const denied = await new Promise<string>(resolve => reconnect.on('authenticationFailed', ({ reason }: { reason: string }) => resolve(reason)));
   expect(denied).toBe('permission-denied');
@@ -329,14 +328,11 @@ it('retires deleted documents instead of retrying missing content or claiming a 
 });
 
 it('recovers a document connection after a temporary authorization service outage', async () => {
-  class OperatorSocket extends WebSocket {
-    constructor(url: string) { super(url, { headers: { [INTERNAL_SECRET_HEADER]: secret } }); }
-  }
   authorizeStatus = 503;
   const { provider, doc } = createProviderFactory({
     visibleOrigin: origin,
-    WebSocketPolyfill: OperatorSocket as unknown as typeof globalThis.WebSocket,
-  })('document', new Map());
+    WebSocketPolyfill: SignedInSocket as unknown as typeof globalThis.WebSocket,
+  })('workspace:document', new Map());
   runtimeCleanup.push(() => { provider.destroy(); doc.destroy(); });
   void provider.connect();
   await expect.poll(() => authorizations).toBeGreaterThan(0);
@@ -346,29 +342,22 @@ it('recovers a document connection after a temporary authorization service outag
 });
 
 it.each([503, 'dropped'] as const)('recovers a runtime connection after a temporary document load failure (%s)', async (failure) => {
-  class OperatorSocket extends WebSocket {
-    constructor(url: string) { super(url, { headers: { [INTERNAL_SECRET_HEADER]: secret } }); }
-  }
-  loadStatus = failure;
-  const saved = new Y.Doc();
-  saved.getText('text').insert(0, 'saved before the outage');
-  persisted = Y.encodeStateAsUpdate(saved);
-  saved.destroy();
+  workspaceLoads = Array.from({ length: 10 }, () => failure === 'dropped' ? failure : { status: failure, body: {} });
   const { provider, doc } = createProviderFactory({
     visibleOrigin: origin,
-    WebSocketPolyfill: OperatorSocket as unknown as typeof globalThis.WebSocket,
-  })('document', new Map());
+    WebSocketPolyfill: SignedInSocket as unknown as typeof globalThis.WebSocket,
+  })('workspace:document', new Map());
   runtimeCleanup.push(() => { provider.destroy(); doc.destroy(); });
   void provider.connect();
   const ready = waitForSync(asCollaborationProviderEvents(provider)).catch((error: Error) => error);
-  await expect.poll(() => loaded).toBeGreaterThan(0);
+  await expect.poll(() => workspaceLoadCount).toBeGreaterThan(0);
   expect(provider.synced).toBe(false);
   expect(stores).toHaveLength(0);
-  loadStatus = 200;
+  workspaceLoads = [{ status: 200, body: { version: 'v1', state: stateWith('saved before the outage') } }];
   const result = await ready;
   expectDiagnostics(['[onLoadDocument]']);
   expect(result).toBeUndefined();
-  expect(doc.getText('text').toString()).toBe('saved before the outage');
+  expect(doc.getText('file').toString()).toBe('saved before the outage');
 });
 
 it('refuses new connections once it starts stopping, while a save still runs', async () => {
@@ -384,14 +373,12 @@ it('refuses new connections once it starts stopping, while a save still runs', a
   const stopping = runtime.stop().then(() => { stopped = true; });
   try {
     expect((await fetch(`${origin}/ready`)).status).toBe(503);
-    for (const headers of [{ [INTERNAL_SECRET_HEADER]: secret }, { Origin: 'http://remdo.test', Cookie: 'user=owner' }]) {
-      const socket = new WebSocket(`${origin.replace('http:', 'ws:')}/collaboration`, { headers });
-      const rejected = once(socket, 'unexpected-response');
-      socket.on('error', () => {});
-      const [, response] = await rejected;
-      expect(response.statusCode).toBe(403);
-      socket.terminate();
-    }
+    const socket = new WebSocket(`${origin.replace('http:', 'ws:')}/collaboration`, { headers: signedIn });
+    const rejected = once(socket, 'unexpected-response');
+    socket.on('error', () => {});
+    const [, response] = await rejected;
+    expect(response.statusCode).toBe(403);
+    socket.terminate();
     expect(stopped).toBe(false);
   } finally {
     barrier.resolve();
@@ -405,15 +392,12 @@ it.each([
   { authorize: 403, load: 200, diagnostic: '[onAuthenticate]' },
   { authorize: 200, load: 404, diagnostic: '[onLoadDocument]' },
 ])('keeps denied or missing documents terminal ($diagnostic)', async ({ authorize, load, diagnostic }) => {
-  class OperatorSocket extends WebSocket {
-    constructor(url: string) { super(url, { headers: { [INTERNAL_SECRET_HEADER]: secret } }); }
-  }
   authorizeStatus = authorize;
-  loadStatus = load;
+  workspaceLoads = [{ status: load, body: {} }];
   const { provider, doc } = createProviderFactory({
     visibleOrigin: origin,
-    WebSocketPolyfill: OperatorSocket as unknown as typeof globalThis.WebSocket,
-  })('document', new Map());
+    WebSocketPolyfill: SignedInSocket as unknown as typeof globalThis.WebSocket,
+  })('workspace:document', new Map());
   runtimeCleanup.push(() => { provider.destroy(); doc.destroy(); });
   void provider.connect();
   await expect.poll(() => provider.status).toBe('error');
@@ -440,7 +424,7 @@ it('backs off repeated store failures and resets the delay after recovery', asyn
     expect(stores).toHaveLength(3);
     await vi.advanceTimersByTimeAsync(1000);
     await vi.waitFor(() => expect(stores).toHaveLength(4));
-    storeStatus = 204;
+    storeStatus = 200;
     expect(await persist(provider)).toBe('persisted');
     expect(text(persisted)).toBe('retry with backoff');
     storeStatus = 503;
@@ -494,15 +478,12 @@ it('names the user whose edit a workspace room saves as its author', async () =>
 });
 
 function workspaceClient() {
-  class OperatorSocket extends WebSocket {
-    constructor(url: string) { super(url, { headers: { [INTERNAL_SECRET_HEADER]: secret } }); }
-  }
   const session = new CollabSession({
     enabled: true,
     docId: 'workspace:ws',
     providerFactory: createProviderFactory({
       visibleOrigin: origin,
-      WebSocketPolyfill: OperatorSocket as unknown as typeof globalThis.WebSocket,
+      WebSocketPolyfill: SignedInSocket as unknown as typeof globalThis.WebSocket,
     }),
   });
   const docs = new Map<string, Y.Doc>();

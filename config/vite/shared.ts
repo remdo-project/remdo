@@ -19,7 +19,6 @@ const collabServerTarget = resolveCollabServerOrigin();
 const stripInternalHeaders: ProxyOptions['configure'] = (proxy) => {
   const strip = (request: { removeHeader: (name: string) => void }) => {
     request.removeHeader('X-Remdo-Collaboration-Secret');
-    request.removeHeader('X-Remdo-Collaboration-Operator');
   };
   proxy.on('proxyReq', strip);
   proxy.on('proxyReqWs', strip);

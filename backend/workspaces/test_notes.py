@@ -534,6 +534,9 @@ class SingleFileWorkspaceTests(TestCase):
         self.workspace = Workspace.objects.create(name="Trip", owner=self.owner)
         self.readme = f"{self.workspace.pk}/README.md"
 
+    def listed(self, account):
+        return [child for child in account["children"] if child["ref"] == self.workspace.pk]
+
     def set_content(self, content, version):
         return notes.call(
             self.owner,
@@ -597,7 +600,7 @@ class SingleFileWorkspaceTests(TestCase):
         )
         [plain] = notes.read(self.owner, self.readme, depth=2)["children"]
         self.assertNotIn("runs", plain)
-        [workspace] = notes.read(self.owner, "me", depth=3, runs=True)["children"]
+        [workspace] = self.listed(notes.read(self.owner, "me", depth=3, runs=True))
         self.assertEqual(workspace["children"][0]["children"][0]["name"], "status")
 
     def test_a_note_without_a_checkbox_is_checked_when_all_its_text_is_struck(self):
@@ -672,7 +675,7 @@ class SingleFileWorkspaceTests(TestCase):
         store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- id:: doc\n")})
 
         with mock.patch.object(source.text_format, "read", wraps=source.text_format.read) as read:
-            [workspace] = notes.read(self.owner, "me", depth=2)["children"]
+            [workspace] = self.listed(notes.read(self.owner, "me", depth=2))
 
         self.assertEqual(read.call_count, 0)
         self.assertEqual(workspace["children"][0]["ref"], self.readme)
@@ -916,7 +919,7 @@ class SingleFileWorkspaceTests(TestCase):
             call.run([{"op": "setText", "target": self.workspace.pk, "text": "Renamed"}], False)
 
         self.assertEqual(refusal.exception.code, "NOT_FOUND")
-        self.assertFalse(Workspace.objects.exists())
+        self.assertFalse(Workspace.objects.filter(pk=self.workspace.pk).exists())
 
     def test_a_call_reading_content_a_live_save_dropped_meanwhile_is_refused(self):
         store.commit(
@@ -1085,7 +1088,7 @@ class SingleFileWorkspaceTests(TestCase):
                 (refusal.exception.code, str(refusal.exception)),
                 ("INVALID_ARGUMENT", "content: a document is UTF-8 text."),
             )
-        self.assertEqual(Workspace.objects.count(), 1)
+        self.assertFalse(Workspace.objects.filter(name="Bytes").exists())
 
     def test_a_workspace_adds_and_renames_no_files(self):
         self.set_content("- a\n", None)
