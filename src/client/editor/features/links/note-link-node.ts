@@ -23,7 +23,7 @@ interface NoteLinkRef {
 export type SerializedNoteLinkNode = Spread<
   {
     docId: string;
-    noteId?: string;
+    noteId: string;
   },
   SerializedLinkNode
 >;
