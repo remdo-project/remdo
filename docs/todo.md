@@ -149,10 +149,8 @@ deploys to production:
 
 Steps, in order:
 
-1. **Cleanup.** Editor documents remain in the migration and a read-only
-   admin. Remove those, give the remaining kinds note operations or retire
-   them, update the published OpenAI plugin as the MCP change needs, and
-   remove the [format](format.md)'s note on existing documents. The plugin's
+1. **Cleanup.** Give the remaining kinds note operations or retire them, and
+   update the published OpenAI plugin as the MCP change needs. The plugin's
    review cases expect deletion to be impossible, so a new package version
    with cases for the note tools must be accepted before those tools pass
    OpenAI's checks.
@@ -165,7 +163,8 @@ Steps, in order:
    - ChatGPT's submitted MCP tools keep their names and schemas, acting on
      notebooks, until a new package version retires them.
 3. **Migration removal.** The next release deletes the migration, the
-   exporter, what it imports and editor documents' tables. Then rename the
+   exporter and what it imports, and editor documents' tables and their
+   read-only admin, which stays for checking the cutover. Then rename the
    Django `workspaces` app, its models, tables and Python names to notebooks,
    and the Sentry event for refused room loads and saves, accepting that its
    issues regroup; the migration runs the live models, so they keep the old
