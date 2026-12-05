@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { workspaceRoom } from '#platform/net/workspace-room';
 import { createSeparateTestWorkspace } from '#tests-collab/workspaces';
-import { EditorViewProvider, useOpenDocument } from '#client/editor/view/EditorViewProvider';
+import { EditorViewProvider, useEditorSession } from '#client/editor/view/EditorViewProvider';
 import Editor from './Editor';
 import { TestMantineProvider } from '#tests';
 
@@ -26,26 +26,26 @@ vi.mock('./DevEditorSeam', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./DevEditorSeam')>();
   return {
     // Match production for this editor without disabling the harness's bridge.
-    DevEditorSeam: (props: Parameters<typeof actual.DevEditorSeam>[0]) => props.openDocument.documentId === hydration.docId
+    DevEditorSeam: (props: Parameters<typeof actual.DevEditorSeam>[0]) => props.editorSession.documentId === hydration.docId
       ? null
       : <actual.DevEditorSeam {...props} />,
   };
 });
 
-/** Requests data immediately when the real host lends its openDocument. */
+/** Requests data immediately when the real host lends its editorSession. */
 function ImmediateSearchConsumer() {
-  const openDocument = useOpenDocument();
+  const editorSession = useEditorSession();
   const [result, setResult] = useState('unavailable');
   useEffect(() => {
-    if (!openDocument) {
+    if (!editorSession) {
       return;
     }
-    void openDocument.search({ query: '', limit: 10, childPreviewLimit: 2 }).then(
+    void editorSession.search({ query: '', limit: 10, childPreviewLimit: 2 }).then(
       ({ flatResults }) => setResult(String(flatResults.length)),
       () => setResult('failed'),
     );
-  }, [openDocument]);
-  return <output data-testid="open-document-search-result">{result}</output>;
+  }, [editorSession]);
+  return <output data-testid="editor-session-search-result">{result}</output>;
 }
 
 function EditorWithConsumer() {
@@ -67,10 +67,10 @@ afterEach(() => {
   hydration.ready = false;
 });
 
-describe('editor open document readiness', () => {
+describe('editor editor session readiness', () => {
   it('lends a committed searchable document after hydration', async () => {
     const view = render(<EditorWithConsumer />);
-    expect(screen.getByTestId('open-document-search-result')).toHaveTextContent('unavailable');
+    expect(screen.getByTestId('editor-session-search-result')).toHaveTextContent('unavailable');
 
     act(() => {
       hydration.ready = true;
@@ -78,7 +78,7 @@ describe('editor open document readiness', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByTestId('open-document-search-result')).toHaveTextContent('1');
+      expect(screen.getByTestId('editor-session-search-result')).toHaveTextContent('1');
     });
   });
 });

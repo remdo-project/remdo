@@ -1,12 +1,12 @@
 # Desktop editing toolbar
 
 The desktop toolbar exposes document-editing actions above the outline. It uses
-the current selection and history of the [open document](./open-document.md); each
+the current selection and history of the [editor session](./editor-session.md); each
 action's owner defines its operation.
 
 ## Presence and layout
 
-The toolbar is present in an open document's editing view on devices outside the
+The toolbar is present in an editor session's editing view on devices outside the
 [touch toolbar's presence](./mobile-toolbar.md#presence). It remains visible when
 there is no eligible formatting selection. Home and an unavailable document have
 no editing toolbar.

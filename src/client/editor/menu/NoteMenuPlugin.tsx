@@ -1,7 +1,7 @@
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { COMMAND_PRIORITY_LOW, SELECTION_CHANGE_COMMAND, mergeRegister } from 'lexical';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { OpenDocument, NoteId } from '#note-sdk';
+import type { EditorSession, NoteId } from '#note-sdk';
 import { OPEN_NOTE_MENU_COMMAND } from '#client/editor/foundation/commands';
 import { useCoarsePointer } from '#client/browser/useCoarsePointer';
 import { focusEditorRoot } from '#client/editor/runtime/focus';
@@ -21,7 +21,7 @@ interface NoteMenuState {
 
 const DOUBLE_SHIFT_WINDOW_MS = 500;
 
-export function NoteMenuPlugin({ openDocument }: { openDocument: OpenDocument }) {
+export function NoteMenuPlugin({ editorSession }: { editorSession: EditorSession }) {
   const [editor] = useLexicalComposerContext();
   const coarsePointer = useCoarsePointer();
   const popupToken = useRef(Symbol('note-menu')).current;
@@ -221,7 +221,7 @@ export function NoteMenuPlugin({ openDocument }: { openDocument: OpenDocument })
     );
   }, [closeMenu, editor, popupToken, setMenuState]);
 
-  const note = useMemo(() => menu ? openDocument.noteRef(menu.noteId) : null, [menu, openDocument]);
+  const note = useMemo(() => menu ? editorSession.noteRef(menu.noteId) : null, [menu, editorSession]);
 
   if (!portalRoot || !menu) {
     return null;
@@ -256,8 +256,8 @@ export function NoteMenuPlugin({ openDocument }: { openDocument: OpenDocument })
     >
       <NoteMenu
         note={note!}
-        view={openDocument.view}
-        selection={openDocument.selection}
+        view={editorSession.view}
+        selection={editorSession.selection}
         editorRoot={rootElement}
         closeMenu={closeMenu}
         focusRoot={focusRoot}

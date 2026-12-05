@@ -7,7 +7,7 @@ import { useVisualViewportBottom } from '#client/browser/useVisualViewportBottom
 import type { MobileActionId } from './actions';
 import { runMobileAction } from './actions';
 import { useToolbarCapabilities } from './useToolbarCapabilities';
-import type { ToolbarCapabilities, ToolbarOpenDocument } from './useToolbarCapabilities';
+import type { ToolbarCapabilities, ToolbarEditorSession } from './useToolbarCapabilities';
 import type { LaidOutAction } from './toolbar-layout';
 import { resolveToolbarLayout } from './toolbar-layout';
 
@@ -35,7 +35,7 @@ function disabledIds(capabilities: ToolbarCapabilities): Set<MobileActionId> {
 }
 
 interface MobileActionToolbarProps {
-  openDocument: ToolbarOpenDocument;
+  editorSession: ToolbarEditorSession;
   portalRoot: Element | null;
   focusEditor: () => void;
   openNoteMenu: () => void;
@@ -51,13 +51,13 @@ export function MobileActionToolbar(props: MobileActionToolbarProps) {
 }
 
 function VisibleMobileActionToolbar({
-  openDocument,
+  editorSession,
   portalRoot,
   focusEditor,
   openNoteMenu,
 }: MobileActionToolbarProps & { portalRoot: Element }) {
   const visualViewportBottom = useVisualViewportBottom();
-  const capabilities = useToolbarCapabilities(openDocument);
+  const capabilities = useToolbarCapabilities(editorSession);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [fade, setFade] = useState<{ start: boolean; end: boolean }>({ start: false, end: false });
 
@@ -105,7 +105,7 @@ function VisibleMobileActionToolbar({
     if (action.disabled) {
       return;
     }
-    runMobileAction(openDocument, action.id, openNoteMenu);
+    runMobileAction(editorSession, action.id, openNoteMenu);
     focusEditor();
   };
 

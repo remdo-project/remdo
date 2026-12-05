@@ -15,7 +15,7 @@ import {
   useState,
 } from 'react';
 import type { DocumentSearchResults, SearchResult } from '#note-sdk';
-import { useOpenDocument } from '#client/editor/view/EditorViewProvider';
+import { useEditorSession } from '#client/editor/view/EditorViewProvider';
 import { CHILD_PREVIEW_LIMIT, SEARCH_RESULT_LIMIT } from '#client/search/limits';
 import { rankNameMatches } from '#client/search/name-rank';
 import { useWorkspaceNoteSearch } from './workspaces/workspace-note-search';
@@ -141,12 +141,12 @@ export function useDocumentSearchModel({
 
   // The host registers only an available document. A request belongs to one
   // opening/query/source, so an older completion cannot restore stale results.
-  const openDocument = useOpenDocument();
+  const editorSession = useEditorSession();
   const request = useMemo(
-    () => searchModeRequested && openDocument
+    () => searchModeRequested && editorSession
       ? { query: searchQuery }
       : null,
-    [openDocument, searchModeRequested, searchQuery],
+    [editorSession, searchModeRequested, searchQuery],
   );
   const [response, setResponse] = useState<{
     request: NonNullable<typeof request>;
@@ -154,7 +154,7 @@ export function useDocumentSearchModel({
   } | null>(null);
 
   useEffect(() => {
-    if (!request || !openDocument) {
+    if (!request || !editorSession) {
       return;
     }
     let current = true;
@@ -163,7 +163,7 @@ export function useDocumentSearchModel({
         setResponse({ request, results });
       }
     };
-    void openDocument.search({
+    void editorSession.search({
       query: request.query,
       limit: SEARCH_RESULT_LIMIT,
       childPreviewLimit: CHILD_PREVIEW_LIMIT,
@@ -171,7 +171,7 @@ export function useDocumentSearchModel({
     return () => {
       current = false;
     };
-  }, [openDocument, request]);
+  }, [editorSession, request]);
 
   const searchResults = request && response?.request === request ? response.results : null;
   const searchResultsPending = request !== null && response?.request !== request;
@@ -184,7 +184,7 @@ export function useDocumentSearchModel({
     const ranked = rankNameMatches(workspaceEntries, searchQuery, (entry) => formatNavigationLabel(entry.getText(), Number.POSITIVE_INFINITY));
     return { entries: ranked.slice(0, SEARCH_RESULT_LIMIT), hasMore: ranked.length > SEARCH_RESULT_LIMIT };
   }, [searchQuery, searchResults, workspaceEntries]);
-  // Joins once the open document answers too, so a fast server can't take the first place.
+  // Joins once the editor session answers too, so a fast server can't take the first place.
   const workspaceNoteSearch = useWorkspaceNoteSearch(
     searchQuery,
     workspaces.current,

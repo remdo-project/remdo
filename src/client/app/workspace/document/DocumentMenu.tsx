@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { Button, Header, Menu, MenuItem, MenuSection, MenuTrigger, Popover } from 'react-aria-components';
-import type { OpenDocument } from '#note-sdk';
+import type { EditorSession } from '#note-sdk';
 import type { WorkspaceEntry } from '../workspaces/use-workspaces';
 import { hasDocumentActions } from './document-actions';
 
@@ -18,7 +18,7 @@ export function DocumentMenu({
   onDelete: (note: WorkspaceEntry, trigger: HTMLButtonElement | null) => void;
   onRename: (note: WorkspaceEntry, trigger: HTMLButtonElement | null) => void;
   onShare: (note: WorkspaceEntry, trigger: HTMLButtonElement | null) => void;
-  view?: OpenDocument['view'];
+  view?: EditorSession['view'];
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);

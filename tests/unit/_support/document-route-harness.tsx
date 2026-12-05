@@ -7,8 +7,8 @@ import { vi } from 'vitest';
 import type { Mock } from 'vitest';
 import { serveWorkspaces, TestMantineProvider } from '#tests';
 import type {
-  OpenDocument,
-  OpenDocumentNote,
+  EditorSession,
+  EditorNote,
   NoteId,
   EditorNoteSnapshot,
   NoteMarkerView,
@@ -19,7 +19,7 @@ import { createNoteAs } from '../../../src/note-sdk/handle-utils';
 import type { NotePathItem } from '#client/editor/view/workspace';
 import {
   useEditorViewActions,
-  useRegisterOpenDocument,
+  useRegisterEditorSession,
   useZoomNoteId,
 } from '#client/editor/view/EditorViewProvider';
 import Home from '#client/app/workspace/Home';
@@ -68,7 +68,7 @@ interface MockEditorProps {
 }
 
 let mockEditorInstanceCounter = 0;
-let documentSearches: Record<string, Mock<OpenDocument['search']>> = {};
+let documentSearches: Record<string, Mock<EditorSession['search']>> = {};
 let documentAvailability: Record<string, boolean> = {};
 let availabilityCallbacks: Record<string, () => void> = {};
 let zoomPaths: Record<string, Record<string, NotePathItem[]>> = {};
@@ -76,10 +76,10 @@ let zoomPaths: Record<string, Record<string, NotePathItem[]>> = {};
 function MockEditor({ docId }: MockEditorProps) {
   const zoomNoteId = useZoomNoteId();
   const { setZoomPath } = useEditorViewActions();
-  const registerOpenDocument = useRegisterOpenDocument();
+  const registerEditorSession = useRegisterEditorSession();
   const [, refreshAvailability] = React.useReducer((value: number) => value + 1, 0);
   const available = documentAvailability[docId] ?? true;
-  const openDocument = React.useMemo<OpenDocument>(() => {
+  const editorSession = React.useMemo<EditorSession>(() => {
     const noOp = () => {};
     const root = createDocumentNote(docId, {
       content: {
@@ -95,7 +95,7 @@ function MockEditor({ docId }: MockEditorProps) {
       subscribeCapabilities: () => noOp,
       root,
       noteRef: (noteId) => {
-        const note: OpenDocumentNote = {
+        const note: EditorNote = {
           getId: () => noteId,
           getKind: () => 'editor-note',
           as: createNoteAs(noteId, () => 'editor-note', () => note),
@@ -140,9 +140,9 @@ function MockEditor({ docId }: MockEditorProps) {
 
   React.useEffect(() => {
     if (available) {
-      return registerOpenDocument(openDocument);
+      return registerEditorSession(editorSession);
     }
-  }, [available, registerOpenDocument, openDocument]);
+  }, [available, registerEditorSession, editorSession]);
 
   React.useEffect(() => {
     availabilityCallbacks[docId] = refreshAvailability;
@@ -196,8 +196,8 @@ vi.mock('#client/editor/features/zoom/ZoomBreadcrumbs', () => ({
   ZoomBreadcrumbs: MockZoomBreadcrumbs,
 }));
 
-export function mockDocumentSearch(docId: string): Mock<OpenDocument['search']> {
-  return documentSearches[docId] ??= vi.fn<OpenDocument['search']>()
+export function mockDocumentSearch(docId: string): Mock<EditorSession['search']> {
+  return documentSearches[docId] ??= vi.fn<EditorSession['search']>()
     .mockResolvedValue({ flatResults: defaultResults(), hasMore: false });
 }
 

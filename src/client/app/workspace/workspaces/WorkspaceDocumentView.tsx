@@ -8,7 +8,7 @@ import { useDocumentSearchModel } from '#client/app/workspace/useDocumentSearchM
 import { useDocumentSearchShortcut } from '#client/app/workspace/useDocumentSearchShortcut';
 import Editor from '#client/editor/shell/Editor';
 import { KeyboardReference } from '#client/editor/shell/KeyboardReference';
-import { EditorViewProvider, useEditorViewActions, useOpenDocument, useZoomPath } from '#client/editor/view/EditorViewProvider';
+import { EditorViewProvider, useEditorViewActions, useEditorSession, useZoomPath } from '#client/editor/view/EditorViewProvider';
 import { APP_TITLE, formatNavigationLabel } from '#client/ui/navigation-label';
 import { workspaceRoom } from '#platform/net/workspace-room';
 import { DocumentMenu } from '../document/DocumentMenu';
@@ -74,7 +74,7 @@ function WorkspaceDocument({ workspace, workspaces, zoomed, onClose, onDeleted, 
   const { requestZoomNoteId } = useEditorViewActions();
   const { userId } = useUserDataRuntime();
   const zoomPath = useZoomPath();
-  const openDocument = useOpenDocument();
+  const editorSession = useEditorSession();
   const { documentDialog, openDelete, openRename, openShare } = useDocumentDialogs(headingRef, onDeleted);
   const id = workspace.getId();
   const readReadme = async (signal: AbortSignal) => {
@@ -161,7 +161,7 @@ function WorkspaceDocument({ workspace, workspaces, zoomed, onClose, onDeleted, 
               onDelete={openDelete}
               onRename={openRename}
               onShare={openShare}
-              view={openDocument?.view}
+              view={editorSession?.view}
             />
             <h1 className="location-header-title" ref={headingRef} tabIndex={-1}>
               {formatNavigationLabel(name, Number.POSITIVE_INFINITY)}

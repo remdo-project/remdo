@@ -3,14 +3,14 @@ export type {
   ChildPreview,
   DocumentSearchOptions,
   DocumentSearchResults,
-  OpenDocument,
+  EditorSession,
   NoteListType,
   NoteMarkerView,
-  OpenDocumentNote,
+  EditorNote,
   EditorNoteSnapshot,
   NewNote,
   SearchResult,
-} from './open-document';
+} from './editor-session';
 export type { DocumentNote } from './documents';
 export { NoteUnavailableError } from './note-unavailable-error';
 export { IneligibleOperationError } from './ineligible-operation-error';

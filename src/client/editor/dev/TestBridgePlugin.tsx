@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import type { AnyLexicalCommand, LexicalEditor, EditorUpdateOptions, SerializedEditorState } from 'lexical';
 import { $createTextNode, $getRoot, $isTextNode } from 'lexical';
-import type { OpenDocument } from '#note-sdk';
+import type { EditorSession } from '#note-sdk';
 import { assertEditorSchema } from './schema/assertEditorSchema';
 import { useCollaborationStatus } from '#client/editor/runtime/collaboration';
 import { markSchemaValidationSkipOnce } from '#client/editor/foundation/schema-validation-skip-once';
@@ -118,7 +118,7 @@ function awaitEditorOutcome(editor: LexicalEditor, timeoutMs = 1000) {
 function createTestBridgeApi(
   editor: LexicalEditor,
   collab: ReturnType<typeof useCollaborationStatus>,
-  openDocument: OpenDocument,
+  editorSession: EditorSession,
 ) {
   const ensureHydrated = async () => {
     if (!collab.enabled || collab.hydrated) return;
@@ -214,7 +214,7 @@ function createTestBridgeApi(
   };
 
   return {
-    openDocument,
+    editorSession,
     editor,
     mutate,
     validate,
@@ -229,13 +229,13 @@ function createTestBridgeApi(
 
 export type RemdoTestApi = ReturnType<typeof createTestBridgeApi>;
 
-export function TestBridgePlugin({ openDocument }: { openDocument: OpenDocument }) {
+export function TestBridgePlugin({ editorSession }: { editorSession: EditorSession }) {
   const [editor] = useLexicalComposerContext();
   const collab = useCollaborationStatus();
 
   const api = useMemo(
-    () => createTestBridgeApi(editor, collab, openDocument),
-    [collab, editor, openDocument],
+    () => createTestBridgeApi(editor, collab, editorSession),
+    [collab, editor, editorSession],
   );
 
   useEffect(() => {

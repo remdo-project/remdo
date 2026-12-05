@@ -49,7 +49,7 @@ implementation.
   wanted: recent workspaces for an empty query, fuzzy name matching, and
   searching other workspaces cached offline.
 - **Unopened documents.** Settle host-owned acquisition of non-current documents,
-  content retention, and offline availability under the [open-document read boundary](specs/outliner/open-document.md#state-and-observation).
+  content retention, and offline availability under the [editor-session read boundary](specs/outliner/editor-session.md#state-and-observation).
   Reassess document-specific kinds
   against the [app metadata](architecture.md#app-metadata) and [offline inventory](architecture.md#future). The retired
   projection-backed implementation remains historical evidence. Once decided,
@@ -152,7 +152,7 @@ Steps, in order:
 1. **Cleanup.** Editor documents remain in the migration and a read-only
    admin. Remove those, give the
    remaining kinds note operations or retire them, rename what remains of the
-   open document to the editor session, update the published OpenAI plugin as
+   editor session to the editor session, update the published OpenAI plugin as
    the MCP change needs, and remove the [format](format.md)'s note on existing
    documents. The plugin's review cases expect deletion to be impossible, so a
    new package version with cases for the note tools must be accepted before
@@ -351,7 +351,7 @@ RemDo document, minimal but useful for real work.
   tool-selection cases remain live client checks.
 
 - Let the [MCP server](specs/integrations/mcp.md) set a note's content text
-  and delete a note, which first need [open document](specs/outliner/open-document.md)
+  and delete a note, which first need [editor session](specs/outliner/editor-session.md)
   operations addressing a note. Appending cannot add a body, although reading
   returns bodies. For documents in workspaces, [note operations](specs/outliner/note-operations.md)
   cover setting text and deleting a note.
@@ -455,17 +455,17 @@ removal; an accepted interface change must still keep ChatGPT's published contra
   [editor showcase](../src/note-sdk/note-sdk-showcase.spec.ts) with each
   changed decision. Before closing the SDK work, reconcile those artifacts with
   the final choices and explicitly track any remaining gaps. With account
-  metadata gone, an open document root's name, parent, rename and delete have no
+  metadata gone, an editor session root's name, parent, rename and delete have no
   source and read as unavailable; decide whether the root keeps them.
   Add external-source and saved-filter consumer examples when real host support
   exists.
 
 - **Note-centered SDK consumer boundary.** The
-  [open document](specs/outliner/open-document.md) now owns the first
+  [editor session](specs/outliner/editor-session.md) now owns the first
   settled slice around the shared [note model](specs/outliner/note-model.md):
   addressed-note access and observation, observable action capabilities, and
   semantic operations. [Search](specs/outliner/search.md) requests results through
-  the open document. The [mobile toolbar](specs/outliner/mobile-toolbar.md) and [quick action menu](specs/outliner/menu.md) consume its
+  the editor session. The [mobile toolbar](specs/outliner/mobile-toolbar.md) and [quick action menu](specs/outliner/menu.md) consume its
   capabilities and operations; editor bindings resolve menu targets to stable
   note identity.
 

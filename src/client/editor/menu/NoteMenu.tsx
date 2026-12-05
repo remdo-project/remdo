@@ -2,7 +2,7 @@ import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useEffect } from 'react';
 import { Header, Menu, MenuItem, MenuSection } from 'react-aria-components';
 import { IneligibleOperationError } from '#note-sdk';
-import type { NoteListType, OpenDocument, OpenDocumentNote } from '#note-sdk';
+import type { NoteListType, EditorSession, EditorNote } from '#note-sdk';
 import { useZoomNoteId } from '#client/editor/view/EditorViewProvider';
 import { useNoteMenuState } from './useNoteMenuState';
 import { handleNoteMenuShortcut } from './note-menu-shortcuts';
@@ -30,9 +30,9 @@ const renderShortcutLabel = (label: string, shortcut: string) => {
 };
 
 interface NoteMenuProps {
-  note: OpenDocumentNote;
-  view: OpenDocument['view'];
-  selection: OpenDocument['selection'];
+  note: EditorNote;
+  view: EditorSession['view'];
+  selection: EditorSession['selection'];
   editorRoot: HTMLElement | null;
   closeMenu: () => void;
   focusRoot: () => void;

@@ -362,7 +362,7 @@ headless consumers attach only the network provider.
   outages can extend that window.
 
 A [host without a
-viewer](specs/outliner/open-document.md#operations-and-ownership), such as the
+viewer](specs/outliner/editor-session.md#operations-and-ownership), such as the
 [MCP server](specs/integrations/mcp.md), reports a write complete only after a
 persistence barrier, requested after synchronization while the document remains
 attached. Any connection authorized for the document may request it over that

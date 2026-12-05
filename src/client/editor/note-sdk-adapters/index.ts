@@ -1,1 +1,1 @@
-export { useLexicalOpenDocument } from './lexical-open-document';
+export { useLexicalEditorSession } from './lexical-editor-session';

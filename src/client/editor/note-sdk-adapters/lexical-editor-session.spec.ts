@@ -31,21 +31,21 @@ import { $requireRootContentList } from '#client/editor/outline/schema';
 import { $resolveViewRoot, setViewRoot } from '#client/editor/outline/view-root';
 import { editorNodes } from '#client/editor/runtime/nodes';
 import { noteIdState } from '#client/editor/runtime/note-ids/note-id-state';
-import { createLexicalOpenDocumentRuntime } from './lexical-open-document';
+import { createLexicalEditorSessionRuntime } from './lexical-editor-session';
 
 async function flushObservations(): Promise<void> {
   await Promise.resolve();
   await Promise.resolve();
 }
 
-// The open document observes these deprecated commands; see the TODO(deps) in lexical-open-document.ts.
+// The editor session observes these deprecated commands; see the TODO(deps) in lexical-editor-session.ts.
 function setCanUndo(editor: LexicalEditor, available: boolean): void {
-  // eslint-disable-next-line ts/no-deprecated -- tracked by the TODO(deps) in lexical-open-document.ts.
+  // eslint-disable-next-line ts/no-deprecated -- tracked by the TODO(deps) in lexical-editor-session.ts.
   editor.dispatchCommand(CAN_UNDO_COMMAND, available);
 }
 
 function setCanRedo(editor: LexicalEditor, available: boolean): void {
-  // eslint-disable-next-line ts/no-deprecated -- tracked by the TODO(deps) in lexical-open-document.ts.
+  // eslint-disable-next-line ts/no-deprecated -- tracked by the TODO(deps) in lexical-editor-session.ts.
   editor.dispatchCommand(CAN_REDO_COMMAND, available);
 }
 
@@ -62,40 +62,40 @@ function $setSingleNoteDocument(noteId: string, text: string): void {
 
 const SEARCH_ALL = { query: '', limit: 10, childPreviewLimit: 2 };
 
-describe('lexical open document', () => {
+describe('lexical editor session', () => {
   it('reads current focus, selection, and history capabilities without subscribing', meta({ fixture: 'tree' }), async ({ remdo }) => {
-    const runtime = createLexicalOpenDocumentRuntime({ editor: remdo.editor, docId: remdo.getCollabDocId() });
+    const runtime = createLexicalEditorSessionRuntime({ editor: remdo.editor, docId: remdo.getCollabDocId() });
     runtime.start();
     runtime.setSourceReady(true);
     onTestFinished(runtime.dispose);
-    const { openDocument } = runtime;
+    const { editorSession } = runtime;
 
     await placeCaretAtNote(remdo, 'note1');
-    expect(openDocument.focus.canToggleFold()).toBe(false);
-    expect(openDocument.selection.canDelete()).toBe(true);
+    expect(editorSession.focus.canToggleFold()).toBe(false);
+    expect(editorSession.selection.canDelete()).toBe(true);
     await placeCaretAtNote(remdo, 'note2');
-    expect(openDocument.focus.canToggleFold()).toBe(true);
+    expect(editorSession.focus.canToggleFold()).toBe(true);
 
     setCanUndo(remdo.editor, true);
     setCanRedo(remdo.editor, true);
-    expect(openDocument.history.canUndo()).toBe(true);
-    expect(openDocument.history.canRedo()).toBe(true);
+    expect(editorSession.history.canUndo()).toBe(true);
+    expect(editorSession.history.canRedo()).toBe(true);
 
-    const unsubscribe = openDocument.subscribeCapabilities(() => {});
+    const unsubscribe = editorSession.subscribeCapabilities(() => {});
     unsubscribe();
     await placeCaretAtNote(remdo, 'note3');
     setCanUndo(remdo.editor, false);
-    expect(openDocument.focus.canToggleFold()).toBe(false);
-    expect(openDocument.history.canUndo()).toBe(false);
+    expect(editorSession.focus.canToggleFold()).toBe(false);
+    expect(editorSession.history.canUndo()).toBe(false);
   });
 
-  it('returns false for open-document and note capabilities while their source is unavailable', meta({ fixture: 'flat' }), ({ remdo }) => {
-    const runtime = createLexicalOpenDocumentRuntime({ editor: remdo.editor, docId: remdo.getCollabDocId() });
+  it('returns false for editor-session and note capabilities while their source is unavailable', meta({ fixture: 'flat' }), ({ remdo }) => {
+    const runtime = createLexicalEditorSessionRuntime({ editor: remdo.editor, docId: remdo.getCollabDocId() });
     onTestFinished(runtime.dispose);
-    const { openDocument } = runtime;
-    const note = openDocument.noteRef('note1');
+    const { editorSession } = runtime;
+    const note = editorSession.noteRef('note1');
     const reads = [
-      openDocument.focus.canToggleFold, openDocument.selection.canDelete, openDocument.history.canUndo, openDocument.history.canRedo,
+      editorSession.focus.canToggleFold, editorSession.selection.canDelete, editorSession.history.canUndo, editorSession.history.canRedo,
       note.canToggleFold, note.canToggleChecked, note.canSetChildListType,
     ];
 
@@ -103,8 +103,8 @@ describe('lexical open document', () => {
     const stop = runtime.start();
     for (const read of reads) expect(read()).toBe(false);
     runtime.setSourceReady(true);
-    expect(openDocument.focus.canToggleFold()).toBe(false);
-    expect(openDocument.history.canUndo()).toBe(false);
+    expect(editorSession.focus.canToggleFold()).toBe(false);
+    expect(editorSession.history.canUndo()).toBe(false);
     stop();
     for (const read of reads) expect(read()).toBe(false);
     runtime.dispose();
@@ -113,10 +113,10 @@ describe('lexical open document', () => {
   });
 
   it('observes unavailable-source recovery without losing history state', meta({ fixture: 'flat' }), async ({ remdo }) => {
-    const runtime = createLexicalOpenDocumentRuntime({ editor: remdo.editor, docId: remdo.getCollabDocId() });
+    const runtime = createLexicalEditorSessionRuntime({ editor: remdo.editor, docId: remdo.getCollabDocId() });
     onTestFinished(runtime.dispose);
     const values: boolean[] = [];
-    runtime.openDocument.subscribeCapabilities(() => values.push(runtime.openDocument.history.canUndo()));
+    runtime.editorSession.subscribeCapabilities(() => values.push(runtime.editorSession.history.canUndo()));
     runtime.start();
     setCanUndo(remdo.editor, true);
     runtime.setSourceReady(true);
@@ -124,20 +124,20 @@ describe('lexical open document', () => {
     expect(values).toEqual([true]);
 
     runtime.setSourceReady(false);
-    expect(runtime.openDocument.history.canUndo()).toBe(false);
+    expect(runtime.editorSession.history.canUndo()).toBe(false);
     runtime.setSourceReady(true);
-    expect(runtime.openDocument.history.canUndo()).toBe(true);
+    expect(runtime.editorSession.history.canUndo()).toBe(true);
     await flushObservations();
     expect(values).toEqual([true, false, true]);
   });
 
   it('notifies source recovery even when capability values stay false', meta({ fixture: 'flat' }), async ({ remdo }) => {
-    const runtime = createLexicalOpenDocumentRuntime({ editor: remdo.editor, docId: remdo.getCollabDocId() });
+    const runtime = createLexicalEditorSessionRuntime({ editor: remdo.editor, docId: remdo.getCollabDocId() });
     onTestFinished(runtime.dispose);
     runtime.start();
     runtime.setSourceReady(true);
     const values: boolean[] = [];
-    runtime.openDocument.subscribeCapabilities(() => values.push(runtime.openDocument.focus.canToggleFold()));
+    runtime.editorSession.subscribeCapabilities(() => values.push(runtime.editorSession.focus.canToggleFold()));
 
     runtime.setSourceReady(false);
     expect(values).toEqual([false]);
@@ -147,13 +147,13 @@ describe('lexical open document', () => {
   });
 
   it('keeps registrations independent and repeated cleanup cannot remove a later subscription', meta({ fixture: 'flat' }), async ({ remdo }) => {
-    const runtime = createLexicalOpenDocumentRuntime({ editor: remdo.editor, docId: remdo.getCollabDocId() });
+    const runtime = createLexicalEditorSessionRuntime({ editor: remdo.editor, docId: remdo.getCollabDocId() });
     runtime.start();
     runtime.setSourceReady(true);
     onTestFinished(runtime.dispose);
     const listener = vi.fn();
-    const first = runtime.openDocument.subscribeCapabilities(listener);
-    const second = runtime.openDocument.subscribeCapabilities(listener);
+    const first = runtime.editorSession.subscribeCapabilities(listener);
+    const second = runtime.editorSession.subscribeCapabilities(listener);
     first();
     first();
     setCanUndo(remdo.editor, true);
@@ -161,7 +161,7 @@ describe('lexical open document', () => {
     expect(listener).toHaveBeenCalledOnce();
 
     second();
-    const third = runtime.openDocument.subscribeCapabilities(listener);
+    const third = runtime.editorSession.subscribeCapabilities(listener);
     second();
     setCanUndo(remdo.editor, false);
     await flushObservations();
@@ -170,25 +170,25 @@ describe('lexical open document', () => {
     setCanUndo(remdo.editor, true);
     await flushObservations();
     expect(listener).toHaveBeenCalledTimes(2);
-    expect(runtime.openDocument.history.canUndo()).toBe(true);
+    expect(runtime.editorSession.history.canUndo()).toBe(true);
   });
 
   it('preserves unexpected read failures and observes recovery from a failed initial read', meta({ fixture: 'tree' }), async ({ remdo }) => {
-    const runtime = createLexicalOpenDocumentRuntime({ editor: remdo.editor, docId: remdo.getCollabDocId() });
+    const runtime = createLexicalEditorSessionRuntime({ editor: remdo.editor, docId: remdo.getCollabDocId() });
     runtime.start();
     runtime.setSourceReady(true);
     onTestFinished(runtime.dispose);
     await placeCaretAtNote(remdo, 'note2');
     const failure = new Error('Capability read failed');
     const read = vi.spyOn(remdo.editor.getEditorState(), 'read').mockImplementation(() => { throw failure; });
-    expect(runtime.openDocument.focus.canToggleFold).toThrow(failure);
-    expect(runtime.openDocument.selection.canDelete).toThrow(failure);
-    const note = runtime.openDocument.noteRef('note2');
+    expect(runtime.editorSession.focus.canToggleFold).toThrow(failure);
+    expect(runtime.editorSession.selection.canDelete).toThrow(failure);
+    const note = runtime.editorSession.noteRef('note2');
     for (const read of [note.canToggleFold, note.canToggleChecked, note.canSetChildListType]) {
       expect(read).toThrow(failure);
     }
     const values: boolean[] = [];
-    const unsubscribe = runtime.openDocument.subscribeCapabilities(() => values.push(runtime.openDocument.focus.canToggleFold()));
+    const unsubscribe = runtime.editorSession.subscribeCapabilities(() => values.push(runtime.editorSession.focus.canToggleFold()));
     onTestFinished(unsubscribe);
 
     read.mockRestore();
@@ -198,15 +198,15 @@ describe('lexical open document', () => {
   });
 
   it('notifies existing listeners when a capability read fails and recovers', meta({ fixture: 'tree' }), async ({ remdo }) => {
-    const runtime = createLexicalOpenDocumentRuntime({ editor: remdo.editor, docId: remdo.getCollabDocId() });
+    const runtime = createLexicalEditorSessionRuntime({ editor: remdo.editor, docId: remdo.getCollabDocId() });
     runtime.start();
     runtime.setSourceReady(true);
     onTestFinished(runtime.dispose);
     await placeCaretAtNote(remdo, 'note2');
     const values: unknown[] = [];
-    const unsubscribe = runtime.openDocument.subscribeCapabilities(() => {
+    const unsubscribe = runtime.editorSession.subscribeCapabilities(() => {
       try {
-        values.push(runtime.openDocument.focus.canToggleFold());
+        values.push(runtime.editorSession.focus.canToggleFold());
       } catch (error) {
         values.push(error);
       }
@@ -225,62 +225,62 @@ describe('lexical open document', () => {
   });
 
   it('allows a capability listener to invoke an operation after publication', meta({ fixture: 'tree' }), async ({ remdo }) => {
-    const runtime = createLexicalOpenDocumentRuntime({ editor: remdo.editor, docId: remdo.getCollabDocId() });
+    const runtime = createLexicalEditorSessionRuntime({ editor: remdo.editor, docId: remdo.getCollabDocId() });
     runtime.start();
     runtime.setSourceReady(true);
     onTestFinished(runtime.dispose);
     await placeCaretAtNote(remdo, 'note1');
-    const unsubscribe = runtime.openDocument.subscribeCapabilities(() => {
-      if (runtime.openDocument.focus.canToggleFold()) {
+    const unsubscribe = runtime.editorSession.subscribeCapabilities(() => {
+      if (runtime.editorSession.focus.canToggleFold()) {
         unsubscribe();
-        runtime.openDocument.focus.toggleFold();
+        runtime.editorSession.focus.toggleFold();
       }
     });
     onTestFinished(unsubscribe);
 
     await placeCaretAtNote(remdo, 'note2');
-    await waitFor(() => expect(runtime.openDocument.noteRef('note2').getFolded()).toBe(true));
+    await waitFor(() => expect(runtime.editorSession.noteRef('note2').getFolded()).toBe(true));
   });
 
   it('reads the document root list type', meta({ fixture: 'tree-ordered-root' }), ({ remdo }) => {
-    expect(remdo.openDocument.root.content.getChildListType()).toBe('number');
+    expect(remdo.editorSession.root.content.getChildListType()).toBe('number');
   });
 
   it('reads parent references past bodies and returns the root for top-level notes', meta({ fixture: 'tree-list-types' }), async ({ remdo }) => {
     await remdo.mutate(() => {
       $addNoteBody($getNoteByText('note1')).append($createTextNode('Parent details'));
     });
-    const { openDocument } = remdo;
-    const parent = openDocument.noteRef('note2').getParent();
+    const { editorSession } = remdo;
+    const parent = editorSession.noteRef('note2').getParent();
 
     expect(parent.getChildren().map((note) => note.getId())).toEqual(['note2']);
     expect(parent.getChildListType()).toBe('number');
-    expect(openDocument.noteRef('note1').getParent()).toBe(openDocument.root.content);
-    expect(openDocument.noteRef('missing').getParent).toThrow(NoteUnavailableError);
+    expect(editorSession.noteRef('note1').getParent()).toBe(editorSession.root.content);
+    expect(editorSession.noteRef('missing').getParent).toThrow(NoteUnavailableError);
   });
 
   it('observes a change of parent while a retained parent reference keeps its identity', meta({ fixture: 'tree-list-types' }), async ({ remdo }) => {
-    const { openDocument } = remdo;
-    const note = openDocument.noteRef('note2');
+    const { editorSession } = remdo;
+    const note = editorSession.noteRef('note2');
     const previousParent = note.getParent();
     const listener = vi.fn();
     onTestFinished(note.subscribe(listener));
 
     await placeCaretAtNote(remdo, 'note2');
-    openDocument.selection.moveDown();
+    editorSession.selection.moveDown();
 
     await waitFor(() => expect(listener).toHaveBeenCalledOnce());
     expect(note.getParent().getChildren().map((child) => child.getId())).toEqual(['note2', 'note4']);
     expect(note.getParent().getChildListType()).toBe('check');
     expect(previousParent.getChildren()).toEqual([]);
 
-    openDocument.selection.outdent();
+    editorSession.selection.outdent();
     await waitFor(() => expect(listener).toHaveBeenCalledTimes(2));
-    expect(note.getParent()).toBe(openDocument.root.content);
+    expect(note.getParent()).toBe(editorSession.root.content);
   });
 
   it('reads addressed-note values without subscribing', meta({ fixture: 'tree' }), async ({ remdo }) => {
-    const runtime = createLexicalOpenDocumentRuntime({
+    const runtime = createLexicalEditorSessionRuntime({
       editor: remdo.editor,
       docId: remdo.getCollabDocId(),
     });
@@ -288,7 +288,7 @@ describe('lexical open document', () => {
     runtime.setSourceReady(true);
     onTestFinished(() => runtime.dispose());
 
-    const note = runtime.openDocument.noteRef('note2');
+    const note = runtime.editorSession.noteRef('note2');
 
     expect(note.getText()).toBe('note2');
     expect(note.getBody()).toBeNull();
@@ -302,21 +302,21 @@ describe('lexical open document', () => {
   });
 
   it('rejects search until the runtime starts and the source is ready', meta({ fixture: 'basic' }), async ({ remdo }) => {
-    const runtime = createLexicalOpenDocumentRuntime({
+    const runtime = createLexicalEditorSessionRuntime({
       editor: remdo.editor,
       docId: remdo.getCollabDocId(),
     });
     onTestFinished(() => runtime.dispose());
-    await expect(runtime.openDocument.search(SEARCH_ALL)).rejects.toThrow('not available');
+    await expect(runtime.editorSession.search(SEARCH_ALL)).rejects.toThrow('not available');
     runtime.start();
-    await expect(runtime.openDocument.search(SEARCH_ALL)).rejects.toThrow('not available');
+    await expect(runtime.editorSession.search(SEARCH_ALL)).rejects.toThrow('not available');
     runtime.setSourceReady(true);
-    const results = await runtime.openDocument.search(SEARCH_ALL);
+    const results = await runtime.editorSession.search(SEARCH_ALL);
     expect(results.flatResults.map(({ note }) => note.id)).toEqual(['note1', 'note2', 'note3']);
   });
 
   it('does not publish capabilities when focus moves between notes with equal capabilities', meta({ fixture: 'flat' }), async ({ remdo }) => {
-    const runtime = createLexicalOpenDocumentRuntime({
+    const runtime = createLexicalEditorSessionRuntime({
       editor: remdo.editor,
       docId: remdo.getCollabDocId(),
     });
@@ -324,29 +324,29 @@ describe('lexical open document', () => {
     runtime.setSourceReady(true);
     onTestFinished(() => runtime.dispose());
     const listener = vi.fn();
-    runtime.openDocument.subscribeCapabilities(listener);
+    runtime.editorSession.subscribeCapabilities(listener);
 
     await placeCaretAtNote(remdo, 'note1');
     await flushObservations();
-    expect(runtime.openDocument.selection.canDelete()).toBe(true);
+    expect(runtime.editorSession.selection.canDelete()).toBe(true);
     listener.mockClear();
 
     await placeCaretAtNote(remdo, 'note3');
     await flushObservations();
 
-    expect(runtime.openDocument.selection.canDelete()).toBe(true);
+    expect(runtime.editorSession.selection.canDelete()).toBe(true);
     expect(listener).not.toHaveBeenCalled();
   });
 
   it('re-resolves a stable note ID after editor-state replacement', meta({ fixture: 'tree' }), async ({ remdo }) => {
-    const runtime = createLexicalOpenDocumentRuntime({
+    const runtime = createLexicalEditorSessionRuntime({
       editor: remdo.editor,
       docId: remdo.getCollabDocId(),
     });
     runtime.start();
     runtime.setSourceReady(true);
     onTestFinished(() => runtime.dispose());
-    const note = runtime.openDocument.noteRef('note2');
+    const note = runtime.editorSession.noteRef('note2');
 
     const serialized = remdo.getEditorState();
     const replacement = remdo.editor.parseEditorState(JSON.stringify(serialized));
@@ -362,7 +362,7 @@ describe('lexical open document', () => {
   });
 
   it('publishes focus, fold, deletion, view, and eager history capability', meta({ fixture: 'tree-complex' }), async ({ remdo }) => {
-    const runtime = createLexicalOpenDocumentRuntime({
+    const runtime = createLexicalEditorSessionRuntime({
       editor: remdo.editor,
       docId: remdo.getCollabDocId(),
     });
@@ -376,23 +376,23 @@ describe('lexical open document', () => {
     // History events are cached for a toolbar that subscribes later.
     setCanUndo(remdo.editor, true);
     const capabilityListener = vi.fn();
-    runtime.openDocument.subscribeCapabilities(capabilityListener);
+    runtime.editorSession.subscribeCapabilities(capabilityListener);
     await placeCaretAtNote(remdo, 'note2');
-    expect(runtime.openDocument.focus.canToggleFold()).toBe(true);
-    expect(runtime.openDocument.selection.canDelete()).toBe(true);
-    expect(runtime.openDocument.history.canUndo()).toBe(true);
-    expect(runtime.openDocument.history.canRedo()).toBe(false);
+    expect(runtime.editorSession.focus.canToggleFold()).toBe(true);
+    expect(runtime.editorSession.selection.canDelete()).toBe(true);
+    expect(runtime.editorSession.history.canUndo()).toBe(true);
+    expect(runtime.editorSession.history.canRedo()).toBe(false);
     await flushObservations();
 
     capabilityListener.mockClear();
     setViewRoot(remdo.editor, getNoteKey(remdo, 'note2'));
 
     await waitFor(() => expect(capabilityListener).toHaveBeenCalledOnce());
-    expect(runtime.openDocument.focus.canToggleFold()).toBe(false);
+    expect(runtime.editorSession.focus.canToggleFold()).toBe(false);
   });
 
   it('delegates semantic operations and rejects ineligible addressed folding', meta({ fixture: 'tree-complex' }), async ({ remdo }) => {
-    const runtime = createLexicalOpenDocumentRuntime({
+    const runtime = createLexicalEditorSessionRuntime({
       editor: remdo.editor,
       docId: remdo.getCollabDocId(),
     });
@@ -401,20 +401,20 @@ describe('lexical open document', () => {
     onTestFinished(() => runtime.dispose());
 
     await placeCaretAtNote(remdo, 'note5');
-    runtime.openDocument.selection.toggleChecked();
+    runtime.editorSession.selection.toggleChecked();
     await waitFor(() => {
       expect(remdo.editor.read(() => $getNoteChecked($getNoteByText('note5')))).toBe(true);
     });
 
-    await runtime.openDocument.noteRef('note6').toggleFold();
-    await expect(runtime.openDocument.noteRef('note7').toggleFold()).rejects.toThrow(IneligibleOperationError);
-    await expect(runtime.openDocument.noteRef('missing').toggleFold()).rejects.toThrow(NoteUnavailableError);
-    expect(runtime.openDocument.noteRef('note6').getFolded()).toBe(true);
-    expect(runtime.openDocument.noteRef('note7').getFolded()).toBe(false);
+    await runtime.editorSession.noteRef('note6').toggleFold();
+    await expect(runtime.editorSession.noteRef('note7').toggleFold()).rejects.toThrow(IneligibleOperationError);
+    await expect(runtime.editorSession.noteRef('missing').toggleFold()).rejects.toThrow(NoteUnavailableError);
+    expect(runtime.editorSession.noteRef('note6').getFolded()).toBe(true);
+    expect(runtime.editorSession.noteRef('note7').getFolded()).toBe(false);
   });
 
   it('searches the current hierarchy after moving and deleting notes', meta({ fixture: 'basic' }), async ({ remdo }) => {
-    const runtime = createLexicalOpenDocumentRuntime({
+    const runtime = createLexicalEditorSessionRuntime({
       editor: remdo.editor,
       docId: remdo.getCollabDocId(),
     });
@@ -423,30 +423,30 @@ describe('lexical open document', () => {
     onTestFinished(() => runtime.dispose());
 
     await placeCaretAtNote(remdo, 'note3');
-    runtime.openDocument.selection.indent();
+    runtime.editorSession.selection.indent();
     await waitFor(async () => {
-      const { flatResults } = await runtime.openDocument.search(SEARCH_ALL);
+      const { flatResults } = await runtime.editorSession.search(SEARCH_ALL);
       expect(flatResults.map(({ path }) => path.map(({ id }) => id))).toEqual([
         ['note1'], ['note1', 'note2'], ['note1', 'note3'],
       ]);
     });
 
-    runtime.openDocument.selection.moveUp();
+    runtime.editorSession.selection.moveUp();
     await waitFor(async () => {
-      const { flatResults } = await runtime.openDocument.search(SEARCH_ALL);
+      const { flatResults } = await runtime.editorSession.search(SEARCH_ALL);
       expect(flatResults.map(({ note }) => note.id)).toEqual(['note1', 'note3', 'note2']);
     });
 
-    runtime.openDocument.selection.delete();
+    runtime.editorSession.selection.delete();
     await waitFor(async () => {
-      const { flatResults } = await runtime.openDocument.search(SEARCH_ALL);
+      const { flatResults } = await runtime.editorSession.search(SEARCH_ALL);
       expect(flatResults.map(({ note }) => note.id)).toEqual(['note1', 'note2']);
       expect(flatResults[0]!.note.children?.noteIds).toEqual(['note2']);
     });
   });
 
   it('reads committed addressed-note values immediately after an awaited mutation', meta({ fixture: 'tree' }), async ({ remdo }) => {
-    const runtime = createLexicalOpenDocumentRuntime({
+    const runtime = createLexicalEditorSessionRuntime({
       editor: remdo.editor,
       docId: remdo.getCollabDocId(),
     });
@@ -454,11 +454,11 @@ describe('lexical open document', () => {
     runtime.setSourceReady(true);
     onTestFinished(() => runtime.dispose());
 
-    const note = runtime.openDocument.noteRef('note2');
+    const note = runtime.editorSession.noteRef('note2');
     expect(note.getId()).toBe('note2');
     expect(note.getText()).toBe('note2');
     expect(note.getFolded()).toBe(false);
-    const missing = runtime.openDocument.noteRef('missing');
+    const missing = runtime.editorSession.noteRef('missing');
     expect(missing.getText).toThrow(NoteUnavailableError);
     expect(missing.getFolded).toThrow(NoteUnavailableError);
     expect(missing.getId()).toBe('missing');
@@ -473,14 +473,14 @@ describe('lexical open document', () => {
   });
 
   it('notifies an addressed-note subscriber only when that note changes', meta({ fixture: 'tree' }), async ({ remdo }) => {
-    const runtime = createLexicalOpenDocumentRuntime({
+    const runtime = createLexicalEditorSessionRuntime({
       editor: remdo.editor,
       docId: remdo.getCollabDocId(),
     });
     runtime.start();
     runtime.setSourceReady(true);
     onTestFinished(() => runtime.dispose());
-    const note = runtime.openDocument.noteRef('note2');
+    const note = runtime.editorSession.noteRef('note2');
     const listener = vi.fn();
     onTestFinished(note.subscribe(listener));
 
@@ -517,7 +517,7 @@ describe('lexical open document', () => {
   });
 
   it('keeps later subscriptions active when an earlier cleanup is repeated', meta({ fixture: 'tree' }), async ({ remdo }) => {
-    const note = remdo.openDocument.noteRef('note2');
+    const note = remdo.editorSession.noteRef('note2');
     const unsubscribe = note.subscribe(() => {});
     onTestFinished(unsubscribe);
     unsubscribe();
@@ -533,9 +533,9 @@ describe('lexical open document', () => {
 
   it('independently releases subscriptions using the same callback and note ID', meta({ fixture: 'tree' }), async ({ remdo }) => {
     const listener = vi.fn();
-    const unsubscribe = remdo.openDocument.noteRef('note2').subscribe(listener);
+    const unsubscribe = remdo.editorSession.noteRef('note2').subscribe(listener);
     onTestFinished(unsubscribe);
-    onTestFinished(remdo.openDocument.noteRef('note2').subscribe(listener));
+    onTestFinished(remdo.editorSession.noteRef('note2').subscribe(listener));
     unsubscribe();
 
     await remdo.updateNoteText('note2', 'changed');
@@ -545,7 +545,7 @@ describe('lexical open document', () => {
   });
 
   it('keeps addressed eligibility and edits independent of the view', meta({ fixture: 'tree' }), async ({ remdo }) => {
-    const note = remdo.openDocument.noteRef('note2');
+    const note = remdo.editorSession.noteRef('note2');
     const listener = vi.fn();
     onTestFinished(note.subscribe(listener));
     onTestFinished(() => setViewRoot(remdo.editor, null));
@@ -559,112 +559,112 @@ describe('lexical open document', () => {
   });
 
   it('edits addressed notes outside the zoom boundary while selection toggling stays inside', meta({ fixture: 'tree-complex', viewProps: { zoomNoteId: 'note2' } }), async ({ remdo }) => {
-    const openDocument = remdo.openDocument;
-    await openDocument.noteRef('note6').toggleFold();
-    expect(openDocument.noteRef('note6').getFolded()).toBe(true);
-    await openDocument.noteRef('note1').setChildListType('number');
-    expect(openDocument.noteRef('note1').getChildListType()).toBe('number');
-    await openDocument.noteRef('note5').toggleChecked();
-    expect(openDocument.noteRef('note5').getChecked()).toBe(true);
+    const editorSession = remdo.editorSession;
+    await editorSession.noteRef('note6').toggleFold();
+    expect(editorSession.noteRef('note6').getFolded()).toBe(true);
+    await editorSession.noteRef('note1').setChildListType('number');
+    expect(editorSession.noteRef('note1').getChildListType()).toBe('number');
+    await editorSession.noteRef('note5').toggleChecked();
+    expect(editorSession.noteRef('note5').getChecked()).toBe(true);
 
-    openDocument.selection.toggleChecked({ noteId: 'note6' });
+    editorSession.selection.toggleChecked({ noteId: 'note6' });
     await flushObservations();
-    expect(openDocument.noteRef('note6').getChecked()).toBe(false);
+    expect(editorSession.noteRef('note6').getChecked()).toBe(false);
   });
 
   it('allows addressed edits on the zoom root and its descendants', meta({ fixture: 'tree-complex', viewProps: { zoomNoteId: 'note1' } }), async ({ remdo }) => {
-    const openDocument = remdo.openDocument;
-    await openDocument.noteRef('note1').setChildListType('number');
-    expect(openDocument.noteRef('note1').getChildListType()).toBe('number');
+    const editorSession = remdo.editorSession;
+    await editorSession.noteRef('note1').setChildListType('number');
+    expect(editorSession.noteRef('note1').getChildListType()).toBe('number');
 
-    await openDocument.noteRef('note2').toggleFold();
-    expect(openDocument.noteRef('note2').getFolded()).toBe(true);
-    await openDocument.noteRef('note3').toggleChecked();
-    expect(openDocument.noteRef('note3').getChecked()).toBe(true);
+    await editorSession.noteRef('note2').toggleFold();
+    expect(editorSession.noteRef('note2').getFolded()).toBe(true);
+    await editorSession.noteRef('note3').toggleChecked();
+    expect(editorSession.noteRef('note3').getChecked()).toBe(true);
 
-    await openDocument.noteRef('note1').toggleChecked();
+    await editorSession.noteRef('note1').toggleChecked();
     expect(['note1', 'note2', 'note3', 'note4', 'note5', 'note6', 'note7']
-      .map((id) => openDocument.noteRef(id).getChecked()))
+      .map((id) => editorSession.noteRef(id).getChecked()))
       .toEqual([true, true, true, true, false, false, false]);
   });
 
   it('zooms by stable note ID and applies fold levels within the current view', meta({ fixture: 'tree-complex' }), async ({ remdo }) => {
-    const openDocument = remdo.openDocument;
-    openDocument.noteRef('note2').zoom();
+    const editorSession = remdo.editorSession;
+    editorSession.noteRef('note2').zoom();
     await waitFor(() => {
       expect(remdo.editor.read(() => $resolveViewRoot(remdo.editor)?.getKey())).toBe(getNoteKey(remdo, 'note2'));
       expect(remdo).toMatchSelection({ state: 'caret', note: 'note3' });
     });
 
-    openDocument.view.zoomOut();
+    editorSession.view.zoomOut();
     await waitFor(() => {
       expect(remdo.editor.read(() => $resolveViewRoot(remdo.editor)?.getKey())).toBe(getNoteKey(remdo, 'note1'));
       expect(remdo).toMatchSelection({ state: 'caret', note: 'note2' });
     });
-    openDocument.view.foldToLevel(1);
-    await waitFor(() => expect(openDocument.noteRef('note2').getFolded()).toBe(true));
-    expect(openDocument.noteRef('note1').getFolded()).toBe(false);
-    expect(openDocument.noteRef('note6').getFolded()).toBe(false);
+    editorSession.view.foldToLevel(1);
+    await waitFor(() => expect(editorSession.noteRef('note2').getFolded()).toBe(true));
+    expect(editorSession.noteRef('note1').getFolded()).toBe(false);
+    expect(editorSession.noteRef('note6').getFolded()).toBe(false);
 
-    openDocument.view.foldToLevel(0);
-    await waitFor(() => expect(openDocument.noteRef('note2').getFolded()).toBe(false));
-    openDocument.noteRef('note6').zoom();
+    editorSession.view.foldToLevel(0);
+    await waitFor(() => expect(editorSession.noteRef('note2').getFolded()).toBe(false));
+    editorSession.noteRef('note6').zoom();
     await waitFor(() => {
       expect(remdo.editor.read(() => $resolveViewRoot(remdo.editor)?.getKey())).toBe(getNoteKey(remdo, 'note6'));
     });
-    openDocument.noteRef('missing').zoom();
+    editorSession.noteRef('missing').zoom();
     expect(remdo.editor.read(() => $resolveViewRoot(remdo.editor)?.getKey())).toBe(getNoteKey(remdo, 'note6'));
   });
 
   it('distinguishes an addressed subtree from selection-aware checked targeting', meta({ fixture: 'tree-complex' }), async ({ remdo }) => {
-    const openDocument = remdo.openDocument;
+    const editorSession = remdo.editorSession;
     await selectNoteRange(remdo, 'note2', 'note4');
-    await openDocument.noteRef('note6').toggleChecked();
-    expect(['note2', 'note3', 'note4', 'note6', 'note7'].map((id) => openDocument.noteRef(id).getChecked()))
+    await editorSession.noteRef('note6').toggleChecked();
+    expect(['note2', 'note3', 'note4', 'note6', 'note7'].map((id) => editorSession.noteRef(id).getChecked()))
       .toEqual([false, false, false, true, true]);
 
     // An addressed operation never widens to other selected notes.
-    await openDocument.noteRef('note3').toggleChecked();
-    expect(['note1', 'note2', 'note3', 'note4', 'note5'].map((id) => openDocument.noteRef(id).getChecked()))
+    await editorSession.noteRef('note3').toggleChecked();
+    expect(['note1', 'note2', 'note3', 'note4', 'note5'].map((id) => editorSession.noteRef(id).getChecked()))
       .toEqual([false, false, true, false, false]);
 
-    openDocument.selection.toggleChecked({ noteId: 'note3' });
+    editorSession.selection.toggleChecked({ noteId: 'note3' });
     await waitFor(() => {
-      expect(['note1', 'note2', 'note3', 'note4', 'note5'].map((id) => openDocument.noteRef(id).getChecked()))
+      expect(['note1', 'note2', 'note3', 'note4', 'note5'].map((id) => editorSession.noteRef(id).getChecked()))
         .toEqual([false, true, true, true, false]);
     });
-    openDocument.selection.toggleChecked({ noteId: 'note6' });
+    editorSession.selection.toggleChecked({ noteId: 'note6' });
     await waitFor(() => {
-      expect(['note2', 'note3', 'note4', 'note6', 'note7'].map((id) => openDocument.noteRef(id).getChecked()))
+      expect(['note2', 'note3', 'note4', 'note6', 'note7'].map((id) => editorSession.noteRef(id).getChecked()))
         .toEqual([true, true, true, false, false]);
     });
     expect(remdo).toMatchSelection({ state: 'structural', notes: ['note2', 'note3', 'note4'] });
   });
 
   it('converts only the addressed child list and preserves checked state and deeper lists', meta({ fixture: 'tree-complex' }), async ({ remdo }) => {
-    const openDocument = remdo.openDocument;
-    const parent = openDocument.noteRef('note1');
+    const editorSession = remdo.editorSession;
+    const parent = editorSession.noteRef('note1');
     const listener = vi.fn();
     onTestFinished(parent.subscribe(listener));
-    await openDocument.noteRef('note3').toggleChecked();
+    await editorSession.noteRef('note3').toggleChecked();
     await placeCaretAtNote(remdo, 'note6');
-    const deeper = openDocument.noteRef('note2').getChildListType();
+    const deeper = editorSession.noteRef('note2').getChildListType();
 
     await parent.setChildListType('number');
     expect(parent.getChildListType()).toBe('number');
-    expect(openDocument.noteRef('note2').getChildListType()).toBe(deeper);
-    expect(openDocument.noteRef('note6').getChildListType()).toBe('bullet');
-    expect(openDocument.noteRef('note3').getChecked()).toBe(true);
+    expect(editorSession.noteRef('note2').getChildListType()).toBe(deeper);
+    expect(editorSession.noteRef('note6').getChildListType()).toBe('bullet');
+    expect(editorSession.noteRef('note3').getChecked()).toBe(true);
     expect(remdo).toMatchSelection({ state: 'caret', note: 'note6' });
     await waitFor(() => expect(listener).toHaveBeenCalledOnce());
 
-    await expect(openDocument.noteRef('note3').setChildListType('check')).rejects.toThrow(IneligibleOperationError);
-    expect(openDocument.noteRef('note3').getChildListType()).toBeNull();
-    expect(openDocument.noteRef('note3').canSetChildListType()).toBe(false);
+    await expect(editorSession.noteRef('note3').setChildListType('check')).rejects.toThrow(IneligibleOperationError);
+    expect(editorSession.noteRef('note3').getChildListType()).toBeNull();
+    expect(editorSession.noteRef('note3').canSetChildListType()).toBe(false);
   });
 
   it('notifies on checked-state changes and disappearance, with identifiable missing-note reads', meta({ fixture: 'tree' }), async ({ remdo }) => {
-    const note = remdo.openDocument.noteRef('note2');
+    const note = remdo.editorSession.noteRef('note2');
     const listener = vi.fn();
     onTestFinished(note.subscribe(listener));
     await note.toggleChecked();
@@ -672,7 +672,7 @@ describe('lexical open document', () => {
     expect(note.getChecked()).toBe(true);
 
     await placeCaretAtNote(remdo, 'note2');
-    remdo.openDocument.selection.delete();
+    remdo.editorSession.selection.delete();
     await waitFor(() => expect(listener).toHaveBeenCalledTimes(2));
     for (const read of [note.getParent, note.getText, note.getFolded, note.getChecked, note.getChildListType]) {
       expect(read).toThrow(NoteUnavailableError);
@@ -683,14 +683,14 @@ describe('lexical open document', () => {
     const afterDeletion = remdo.getEditorState();
     await expect(note.toggleChecked()).rejects.toThrow(IneligibleOperationError);
     await expect(note.setChildListType('check')).rejects.toThrow(IneligibleOperationError);
-    remdo.openDocument.selection.toggleChecked({ noteId: 'note2' });
+    remdo.editorSession.selection.toggleChecked({ noteId: 'note2' });
     expect(remdo.getEditorState()).toEqual(afterDeletion);
   });
 
   it('notifies when the source becomes unavailable and readable again', meta({ fixture: 'tree' }), async ({ remdo }) => {
-    const runtime = createLexicalOpenDocumentRuntime({ editor: remdo.editor, docId: remdo.getCollabDocId() });
+    const runtime = createLexicalEditorSessionRuntime({ editor: remdo.editor, docId: remdo.getCollabDocId() });
     onTestFinished(runtime.dispose);
-    const note = runtime.openDocument.noteRef('note2');
+    const note = runtime.editorSession.noteRef('note2');
     expect(note.getText).toThrow(NoteUnavailableError);
     expect(note.getParent).toThrow(NoteUnavailableError);
     const stop = runtime.start();
@@ -712,18 +712,18 @@ describe('lexical open document', () => {
     expect(note.getFolded()).toBe(false);
     expect(note.getChecked()).toBe(false);
     expect(note.getChildListType()).toBe('bullet');
-    expect(note.getParent()).toBe(runtime.openDocument.root.content);
+    expect(note.getParent()).toBe(runtime.editorSession.root.content);
     stop();
     expect(note.getText).toThrow(NoteUnavailableError);
     expect(note.getParent).toThrow(NoteUnavailableError);
   });
 
   it('keeps a retained reference observable through deletion and undo until cleanup', meta({ fixture: 'flat' }), async ({ remdo }) => {
-    const runtime = createLexicalOpenDocumentRuntime({ editor: remdo.editor, docId: remdo.getCollabDocId() });
+    const runtime = createLexicalEditorSessionRuntime({ editor: remdo.editor, docId: remdo.getCollabDocId() });
     runtime.start();
     runtime.setSourceReady(true);
     onTestFinished(runtime.dispose);
-    const note = runtime.openDocument.noteRef('note2');
+    const note = runtime.editorSession.noteRef('note2');
     const observed: (string | undefined)[] = [];
     const eligibility: boolean[] = [];
     const unsubscribe = note.subscribe(() => {
@@ -738,17 +738,17 @@ describe('lexical open document', () => {
     onTestFinished(unsubscribe);
 
     await placeCaretAtNote(remdo, 'note2');
-    runtime.openDocument.selection.delete();
+    runtime.editorSession.selection.delete();
     await waitFor(() => expect(observed).toEqual([undefined]));
     expect(eligibility).toEqual([false]);
     expect(note.getText).toThrow(NoteUnavailableError);
     expect(note.getParent).toThrow(NoteUnavailableError);
 
-    runtime.openDocument.history.undo();
+    runtime.editorSession.history.undo();
     await waitFor(() => expect(observed).toEqual([undefined, 'note2']));
     expect(eligibility).toEqual([false, true]);
     expect(note.getText()).toBe('note2');
-    expect(note.getParent()).toBe(runtime.openDocument.root.content);
+    expect(note.getParent()).toBe(runtime.editorSession.root.content);
 
     await remdo.updateNoteText('note2', 'restored note');
     await waitFor(() => expect(observed).toEqual([undefined, 'note2', 'restored note']));
@@ -766,7 +766,7 @@ describe('lexical open document', () => {
   });
 
   it('maps each named operation to its semantic editor command', meta({ fixture: 'tree-complex' }), async ({ remdo }) => {
-    const runtime = createLexicalOpenDocumentRuntime({
+    const runtime = createLexicalEditorSessionRuntime({
       editor: remdo.editor,
       docId: remdo.getCollabDocId(),
     });
@@ -776,40 +776,40 @@ describe('lexical open document', () => {
     const dispatch = vi.spyOn(remdo.editor, 'dispatchCommand');
 
     dispatch.mockClear();
-    runtime.openDocument.selection.indent();
+    runtime.editorSession.selection.indent();
     expect(dispatch).toHaveBeenCalledWith(INDENT_NOTES_COMMAND, undefined);
 
     dispatch.mockClear();
-    runtime.openDocument.selection.outdent();
+    runtime.editorSession.selection.outdent();
     expect(dispatch).toHaveBeenCalledWith(OUTDENT_NOTES_COMMAND, undefined);
 
     dispatch.mockClear();
-    runtime.openDocument.selection.moveUp();
+    runtime.editorSession.selection.moveUp();
     expect(dispatch).toHaveBeenCalledWith(REORDER_NOTES_UP_COMMAND, undefined);
 
     dispatch.mockClear();
-    runtime.openDocument.selection.moveDown();
+    runtime.editorSession.selection.moveDown();
     expect(dispatch).toHaveBeenCalledWith(REORDER_NOTES_DOWN_COMMAND, undefined);
 
     dispatch.mockClear();
-    runtime.openDocument.selection.toggleChecked();
+    runtime.editorSession.selection.toggleChecked();
     expect(dispatch).toHaveBeenCalledWith(SET_NOTE_CHECKED_COMMAND, { state: 'toggle' });
 
     dispatch.mockClear();
-    runtime.openDocument.selection.delete();
+    runtime.editorSession.selection.delete();
     expect(dispatch).toHaveBeenCalledWith(DELETE_SELECTED_NOTES_COMMAND, undefined);
 
     dispatch.mockClear();
-    runtime.openDocument.history.undo();
+    runtime.editorSession.history.undo();
     expect(dispatch).toHaveBeenCalledWith(UNDO_COMMAND, undefined);
 
     dispatch.mockClear();
-    runtime.openDocument.history.redo();
+    runtime.editorSession.history.redo();
     expect(dispatch).toHaveBeenCalledWith(REDO_COMMAND, undefined);
 
     await placeCaretAtNote(remdo, 'note6');
     dispatch.mockClear();
-    runtime.openDocument.focus.toggleFold();
+    runtime.editorSession.focus.toggleFold();
     expect(dispatch).toHaveBeenCalledWith(SET_NOTE_FOLD_COMMAND, {
       state: 'toggle',
       noteItemKey: getNoteKey(remdo, 'note6'),
@@ -817,7 +817,7 @@ describe('lexical open document', () => {
   });
 
   it('allows a subscriber to invoke a fresh SDK mutation after publication', meta({ fixture: 'tree' }), async ({ remdo }) => {
-    const runtime = createLexicalOpenDocumentRuntime({
+    const runtime = createLexicalEditorSessionRuntime({
       editor: remdo.editor,
       docId: remdo.getCollabDocId(),
     });
@@ -828,22 +828,22 @@ describe('lexical open document', () => {
     const listener = vi.fn(() => {
       if (armed) {
         armed = false;
-        void runtime.openDocument.noteRef('note2').toggleFold();
+        void runtime.editorSession.noteRef('note2').toggleFold();
       }
     });
-    runtime.openDocument.noteRef('note1').subscribe(listener);
+    runtime.editorSession.noteRef('note1').subscribe(listener);
     armed = true;
 
     await placeCaretAtNote(remdo, 'note1');
     await typeText(remdo, '!');
 
     await waitFor(() => {
-      expect(runtime.openDocument.noteRef('note2').getFolded()).toBe(true);
+      expect(runtime.editorSession.noteRef('note2').getFolded()).toBe(true);
     });
   });
 
   it('withdraws capabilities and rejects search until the source becomes ready again', meta({ fixture: 'basic' }), async ({ remdo }) => {
-    const runtime = createLexicalOpenDocumentRuntime({
+    const runtime = createLexicalEditorSessionRuntime({
       editor: remdo.editor,
       docId: remdo.getCollabDocId(),
     });
@@ -851,62 +851,62 @@ describe('lexical open document', () => {
     runtime.setSourceReady(true);
     onTestFinished(() => runtime.dispose());
     await placeCaretAtNote(remdo, 'note3');
-    runtime.openDocument.subscribeCapabilities(() => {});
-    expect(runtime.openDocument.history.canUndo).not.toThrow();
+    runtime.editorSession.subscribeCapabilities(() => {});
+    expect(runtime.editorSession.history.canUndo).not.toThrow();
 
     runtime.setSourceReady(false);
-    await expect(runtime.openDocument.search(SEARCH_ALL)).rejects.toThrow('not available');
-    expect(runtime.openDocument.history.canUndo()).toBe(false);
-    await expect(runtime.openDocument.noteRef('note1').toggleFold()).rejects.toThrow(IneligibleOperationError);
-    expect(runtime.openDocument.root.content.getChildren).toThrow(NoteUnavailableError);
-    expect(runtime.openDocument.root.content.getChildListType).toThrow(NoteUnavailableError);
+    await expect(runtime.editorSession.search(SEARCH_ALL)).rejects.toThrow('not available');
+    expect(runtime.editorSession.history.canUndo()).toBe(false);
+    await expect(runtime.editorSession.noteRef('note1').toggleFold()).rejects.toThrow(IneligibleOperationError);
+    expect(runtime.editorSession.root.content.getChildren).toThrow(NoteUnavailableError);
+    expect(runtime.editorSession.root.content.getChildListType).toThrow(NoteUnavailableError);
 
     await typeText(remdo, 'fresh ');
     runtime.setSourceReady(true);
 
-    const { flatResults } = await runtime.openDocument.search({ ...SEARCH_ALL, query: 'fresh' });
+    const { flatResults } = await runtime.editorSession.search({ ...SEARCH_ALL, query: 'fresh' });
     expect(flatResults.map(({ note }) => note.text)).toEqual(['fresh note3']);
-    expect(runtime.openDocument.history.canUndo).not.toThrow();
+    expect(runtime.editorSession.history.canUndo).not.toThrow();
   });
 
   it('retains history capability changes across a stop and restart', meta({ fixture: 'flat' }), ({ remdo }) => {
-    const runtime = createLexicalOpenDocumentRuntime({
+    const runtime = createLexicalEditorSessionRuntime({
       editor: remdo.editor,
       docId: remdo.getCollabDocId(),
     });
     const stop = runtime.start();
     runtime.setSourceReady(true);
     onTestFinished(() => runtime.dispose());
-    runtime.openDocument.subscribeCapabilities(() => {});
-    expect(runtime.openDocument.history.canUndo).not.toThrow();
+    runtime.editorSession.subscribeCapabilities(() => {});
+    expect(runtime.editorSession.history.canUndo).not.toThrow();
 
     stop();
     setCanUndo(remdo.editor, true);
-    expect(runtime.openDocument.history.canUndo()).toBe(false);
+    expect(runtime.editorSession.history.canUndo()).toBe(false);
 
     runtime.start();
-    expect(runtime.openDocument.history.canUndo()).toBe(true);
+    expect(runtime.editorSession.history.canUndo()).toBe(true);
   });
 
   it('surfaces invalid source state and reads a later valid state', meta({
     expectedConsoleIssues: ['runtime.invariant Root must contain exactly one top-level list node'],
   }), async () => {
     const mounted = createMountedLexicalEditor({
-      namespace: 'open-document-error-recovery',
+      namespace: 'editor-session-error-recovery',
       nodes: editorNodes,
       onError: (error) => { throw error; },
     });
     onTestFinished(mounted.dispose);
     mounted.editor.update(() => $setSingleNoteDocument('first', 'First'), { discrete: true });
-    const runtime = createLexicalOpenDocumentRuntime({
+    const runtime = createLexicalEditorSessionRuntime({
       editor: mounted.editor,
       docId: 'document',
     });
     runtime.start();
     runtime.setSourceReady(true);
     onTestFinished(() => runtime.dispose());
-    expect((await runtime.openDocument.search(SEARCH_ALL)).flatResults[0]!.note.text).toBe('First');
-    const note = runtime.openDocument.noteRef('first');
+    expect((await runtime.editorSession.search(SEARCH_ALL)).flatResults[0]!.note.text).toBe('First');
+    const note = runtime.editorSession.noteRef('first');
     const observed: unknown[] = [];
     const unsubscribe = note.subscribe(() => {
       try {
@@ -918,7 +918,7 @@ describe('lexical open document', () => {
     onTestFinished(unsubscribe);
 
     mounted.editor.update(() => $getRoot().clear(), { discrete: true });
-    await expect(runtime.openDocument.search(SEARCH_ALL)).rejects.toThrow('Missing document root list');
+    await expect(runtime.editorSession.search(SEARCH_ALL)).rejects.toThrow('Missing document root list');
     await waitFor(() => {
       expect(observed.at(-1)).toEqual(expect.objectContaining({
         message: 'Outline schema invariant: Root must contain exactly one top-level list node',
@@ -928,7 +928,7 @@ describe('lexical open document', () => {
 
     mounted.editor.update(() => $setSingleNoteDocument('first', 'First'), { discrete: true });
     await waitFor(() => expect(observed.at(-1)).toBe('First'));
-    expect((await runtime.openDocument.search(SEARCH_ALL)).flatResults[0]!.note.text).toBe('First');
+    expect((await runtime.editorSession.search(SEARCH_ALL)).flatResults[0]!.note.text).toBe('First');
     unsubscribe();
   });
 
@@ -936,17 +936,17 @@ describe('lexical open document', () => {
     expectedConsoleIssues: ['runtime.invariant Root must contain exactly one top-level list node'],
   }), async () => {
     const mounted = createMountedLexicalEditor({
-      namespace: 'open-document-subscribe-recovery',
+      namespace: 'editor-session-subscribe-recovery',
       nodes: editorNodes,
       onError: (error) => { throw error; },
     });
     onTestFinished(mounted.dispose);
     mounted.editor.update(() => $setSingleNoteDocument('first', 'First'), { discrete: true });
-    const runtime = createLexicalOpenDocumentRuntime({ editor: mounted.editor, docId: 'document' });
+    const runtime = createLexicalEditorSessionRuntime({ editor: mounted.editor, docId: 'document' });
     runtime.start();
     runtime.setSourceReady(true);
     onTestFinished(runtime.dispose);
-    const note = runtime.openDocument.noteRef('first');
+    const note = runtime.editorSession.noteRef('first');
     mounted.editor.update(() => $getRoot().clear(), { discrete: true });
 
     const recovered: string[] = [];
@@ -961,7 +961,7 @@ describe('lexical open document', () => {
     it(`rejects failed addressed operations when the host rethrows: ${rethrow}`, meta({ fixture: 'tree' }), async ({ remdo }) => {
       const errors: Error[] = [];
       const mounted = createMountedLexicalEditor({
-        namespace: 'open-document-operation-error',
+        namespace: 'editor-session-operation-error',
         nodes: editorNodes,
         onError: (error) => {
           errors.push(error);
@@ -970,7 +970,7 @@ describe('lexical open document', () => {
       });
       onTestFinished(mounted.dispose);
       mounted.editor.setEditorState(mounted.editor.parseEditorState(remdo.editor.getEditorState().toJSON()));
-      const runtime = createLexicalOpenDocumentRuntime({ editor: mounted.editor, docId: 'document' });
+      const runtime = createLexicalEditorSessionRuntime({ editor: mounted.editor, docId: 'document' });
       runtime.start();
       runtime.setSourceReady(true);
       onTestFinished(runtime.dispose);
@@ -978,7 +978,7 @@ describe('lexical open document', () => {
       const before = mounted.editor.getEditorState().toJSON();
       const unreadable = { get text(): string { throw failure; } };
       let outcome: unknown = 'pending';
-      const mutation = runtime.openDocument.noteRef('note2').appendChildren([unreadable]);
+      const mutation = runtime.editorSession.noteRef('note2').appendChildren([unreadable]);
       void mutation.then(() => { outcome = 'resolved'; }, (error: unknown) => { outcome = error; });
       await flushObservations();
       expect(outcome).toBe(failure);
@@ -987,61 +987,61 @@ describe('lexical open document', () => {
 
       mounted.editor.update(() => $setSingleNoteDocument('first', 'Later edit'), { discrete: true });
       await expect(mutation).rejects.toBe(failure);
-      expect(runtime.openDocument.noteRef('first').getText()).toBe('Later edit');
+      expect(runtime.editorSession.noteRef('first').getText()).toBe('Later edit');
     });
   }
 
   it('rejects addressed operations and makes others inert after stop and dispose', meta({ fixture: 'tree' }), async ({ remdo }) => {
-    const runtime = createLexicalOpenDocumentRuntime({
+    const runtime = createLexicalEditorSessionRuntime({
       editor: remdo.editor,
       docId: remdo.getCollabDocId(),
     });
     const stop = runtime.start();
     runtime.setSourceReady(true);
     await placeCaretAtNote(remdo, 'note2');
-    runtime.openDocument.subscribeCapabilities(() => {});
-    expect(runtime.openDocument.history.canUndo).not.toThrow();
+    runtime.editorSession.subscribeCapabilities(() => {});
+    expect(runtime.editorSession.history.canUndo).not.toThrow();
     const dispatch = vi.spyOn(remdo.editor, 'dispatchCommand');
     dispatch.mockClear();
 
     stop();
-    await expect(runtime.openDocument.search(SEARCH_ALL)).rejects.toThrow('not available');
-    expect(runtime.openDocument.history.canUndo()).toBe(false);
-    await expect(runtime.openDocument.noteRef('note2').toggleFold()).rejects.toThrow(IneligibleOperationError);
-    await expect(runtime.openDocument.noteRef('note2').toggleChecked()).rejects.toThrow(IneligibleOperationError);
-    await expect(runtime.openDocument.noteRef('note2').setChildListType('check')).rejects.toThrow(IneligibleOperationError);
-    await expect(runtime.openDocument.root.content.appendChildren([{ text: 'new' }])).rejects.toThrow(IneligibleOperationError);
-    runtime.openDocument.noteRef('note2').zoom();
-    runtime.openDocument.view.zoomOut();
-    runtime.openDocument.view.foldToLevel(1);
-    runtime.openDocument.selection.toggleChecked({ noteId: 'note2' });
-    runtime.openDocument.selection.indent();
-    runtime.openDocument.selection.outdent();
-    runtime.openDocument.selection.moveUp();
-    runtime.openDocument.selection.moveDown();
-    runtime.openDocument.selection.toggleChecked();
-    runtime.openDocument.selection.delete();
-    runtime.openDocument.history.undo();
-    runtime.openDocument.history.redo();
+    await expect(runtime.editorSession.search(SEARCH_ALL)).rejects.toThrow('not available');
+    expect(runtime.editorSession.history.canUndo()).toBe(false);
+    await expect(runtime.editorSession.noteRef('note2').toggleFold()).rejects.toThrow(IneligibleOperationError);
+    await expect(runtime.editorSession.noteRef('note2').toggleChecked()).rejects.toThrow(IneligibleOperationError);
+    await expect(runtime.editorSession.noteRef('note2').setChildListType('check')).rejects.toThrow(IneligibleOperationError);
+    await expect(runtime.editorSession.root.content.appendChildren([{ text: 'new' }])).rejects.toThrow(IneligibleOperationError);
+    runtime.editorSession.noteRef('note2').zoom();
+    runtime.editorSession.view.zoomOut();
+    runtime.editorSession.view.foldToLevel(1);
+    runtime.editorSession.selection.toggleChecked({ noteId: 'note2' });
+    runtime.editorSession.selection.indent();
+    runtime.editorSession.selection.outdent();
+    runtime.editorSession.selection.moveUp();
+    runtime.editorSession.selection.moveDown();
+    runtime.editorSession.selection.toggleChecked();
+    runtime.editorSession.selection.delete();
+    runtime.editorSession.history.undo();
+    runtime.editorSession.history.redo();
     expect(dispatch).not.toHaveBeenCalled();
 
     runtime.dispose();
     runtime.start();
     runtime.setSourceReady(true);
-    await expect(runtime.openDocument.search(SEARCH_ALL)).rejects.toThrow('not available');
-    runtime.openDocument.history.undo();
+    await expect(runtime.editorSession.search(SEARCH_ALL)).rejects.toThrow('not available');
+    runtime.editorSession.history.undo();
     expect(dispatch).not.toHaveBeenCalled();
   });
 
   describe('note insertion', () => {
     it('appends a described subtree under a parent and at the document end', meta({ fixture: 'tree' }), async ({ remdo }) => {
-      const openDocument = remdo.openDocument;
-      const [summary] = await openDocument.noteRef('note1').appendChildren([{
+      const editorSession = remdo.editorSession;
+      const [summary] = await editorSession.noteRef('note1').appendChildren([{
         text: 'Summary',
         childListType: 'check',
         children: [{ text: 'Done', checked: true }, { text: 'Open' }],
       }]);
-      const [first, second] = await openDocument.root.content.appendChildren([{ text: 'First' }, { text: 'Second' }]);
+      const [first, second] = await editorSession.root.content.appendChildren([{ text: 'First' }, { text: 'Second' }]);
 
       expect(remdo).toMatchOutline(`
         - note1
@@ -1053,23 +1053,23 @@ describe('lexical open document', () => {
         - First
         - Second
       `);
-      expect(openDocument.noteRef('note1').getChildListType()).toBe('bullet');
-      expect(openDocument.noteRef(summary!).getChildListType()).toBe('check');
-      expect(openDocument.root.content.getChildren().map((note) => note.getId())).toEqual(['note1', 'note2', first, second]);
-      expect(openDocument.noteRef(summary!).getChildren().map((note) => note.getText())).toEqual(['Done', 'Open']);
+      expect(editorSession.noteRef('note1').getChildListType()).toBe('bullet');
+      expect(editorSession.noteRef(summary!).getChildListType()).toBe('check');
+      expect(editorSession.root.content.getChildren().map((note) => note.getId())).toEqual(['note1', 'note2', first, second]);
+      expect(editorSession.noteRef(summary!).getChildren().map((note) => note.getText())).toEqual(['Done', 'Open']);
     });
 
     it('replaces an empty document placeholder with appended top-level notes', meta({ fixture: 'flat' }), async ({ remdo }) => {
       await remdo.mutate(() => $setSingleNoteDocument('blank', ''));
       await placeCaretAtNote(remdo, { id: 'blank' });
 
-      const [first, second] = await remdo.openDocument.root.content.appendChildren([{ text: 'First' }, { text: 'Second' }]);
+      const [first, second] = await remdo.editorSession.root.content.appendChildren([{ text: 'First' }, { text: 'Second' }]);
 
       expect(remdo).toMatchOutline(`
         - First
         - Second
       `);
-      expect(remdo.openDocument.root.content.getChildren().map((note) => note.getId())).toEqual([first, second]);
+      expect(remdo.editorSession.root.content.getChildren().map((note) => note.getId())).toEqual([first, second]);
       expect(remdo).toMatchSelection({ state: 'caret', note: first! });
     });
 
@@ -1081,38 +1081,38 @@ describe('lexical open document', () => {
           $createListItemNode().append($createListNode('bullet')),
         ));
       }, { discrete: true });
-      const runtime = createLexicalOpenDocumentRuntime({ editor, docId: 'headless' });
+      const runtime = createLexicalEditorSessionRuntime({ editor, docId: 'headless' });
       runtime.start();
       runtime.setSourceReady(true);
       onTestFinished(runtime.dispose);
 
-      const [first] = await runtime.openDocument.root.content.appendChildren([{ text: 'First' }]);
+      const [first] = await runtime.editorSession.root.content.appendChildren([{ text: 'First' }]);
 
       expect(editor.getEditorState().read(() => $requireRootContentList().getChildren().map((item) => item.getTextContent())))
         .toEqual(['First']);
-      expect(runtime.openDocument.root.content.getChildren().map((note) => note.getId())).toEqual([first]);
+      expect(runtime.editorSession.root.content.getChildren().map((note) => note.getId())).toEqual([first]);
     });
 
     it('keeps a sole empty note that has a body or receives the append', meta({ fixture: 'flat' }), async ({ remdo }) => {
       await remdo.mutate(() => $setSingleNoteDocument('blank', ''));
-      const [child] = await remdo.openDocument.noteRef('blank').appendChildren([{ text: 'Child' }]);
+      const [child] = await remdo.editorSession.noteRef('blank').appendChildren([{ text: 'Child' }]);
       expect(remdo).toMatchOutline(`
         -
             - id:: blank
             - Child
       `);
-      expect(remdo.openDocument.noteRef('blank').getChildren().map((note) => note.getId())).toEqual([child]);
+      expect(remdo.editorSession.noteRef('blank').getChildren().map((note) => note.getId())).toEqual([child]);
 
       await remdo.mutate(() => {
         $setSingleNoteDocument('blank', '');
         $addNoteBody($getNoteById('blank')).append($createTextNode('details'));
       });
-      const [appended] = await remdo.openDocument.root.content.appendChildren([{ text: 'Appended' }]);
-      expect(remdo.openDocument.root.content.getChildren().map((note) => note.getId())).toEqual(['blank', appended]);
+      const [appended] = await remdo.editorSession.root.content.appendChildren([{ text: 'Appended' }]);
+      expect(remdo.editorSession.root.content.getChildren().map((note) => note.getId())).toEqual(['blank', appended]);
     });
 
     it('notifies a subscriber of the parent when its children change', meta({ fixture: 'tree' }), async ({ remdo }) => {
-      const parent = remdo.openDocument.noteRef('note2');
+      const parent = remdo.editorSession.noteRef('note2');
       const listener = vi.fn();
       onTestFinished(parent.subscribe(listener));
 
@@ -1123,8 +1123,8 @@ describe('lexical open document', () => {
     });
 
     it('keeps the existing child list type, fold state, and caret', meta({ fixture: 'tree' }), async ({ remdo }) => {
-      const openDocument = remdo.openDocument;
-      const parent = openDocument.noteRef('note2');
+      const editorSession = remdo.editorSession;
+      const parent = editorSession.noteRef('note2');
       await parent.setChildListType('number');
       await parent.toggleFold();
       await placeCaretAtNote(remdo, 'note1');
@@ -1137,10 +1137,10 @@ describe('lexical open document', () => {
     });
 
     it('undoes a whole insertion at once', meta({ fixture: 'flat' }), async ({ remdo }) => {
-      const openDocument = remdo.openDocument;
-      await openDocument.noteRef('note1').appendChildren([{ text: 'parent', children: [{ text: 'child' }] }]);
+      const editorSession = remdo.editorSession;
+      await editorSession.noteRef('note1').appendChildren([{ text: 'parent', children: [{ text: 'child' }] }]);
 
-      openDocument.history.undo();
+      editorSession.history.undo();
 
       await waitFor(() => expect(remdo).toMatchOutline(`
         - note1
@@ -1150,14 +1150,14 @@ describe('lexical open document', () => {
     });
 
     it('rejects an unavailable parent or line break without changing the document', meta({ fixture: 'tree' }), async ({ remdo }) => {
-      const openDocument = remdo.openDocument;
+      const editorSession = remdo.editorSession;
       const before = remdo.getEditorState();
 
-      await expect(openDocument.noteRef('missing').appendChildren([{ text: 'orphan' }]))
+      await expect(editorSession.noteRef('missing').appendChildren([{ text: 'orphan' }]))
         .rejects.toThrow(IneligibleOperationError);
-      await expect(openDocument.root.content.appendChildren([{ text: 'valid', children: [{ text: 'two\nlines' }] }]))
+      await expect(editorSession.root.content.appendChildren([{ text: 'valid', children: [{ text: 'two\nlines' }] }]))
         .rejects.toThrow(IneligibleOperationError);
-      await expect(openDocument.noteRef('note1').appendChildren([])).resolves.toEqual([]);
+      await expect(editorSession.noteRef('note1').appendChildren([])).resolves.toEqual([]);
 
       expect(remdo.getEditorState()).toEqual(before);
     });
@@ -1165,20 +1165,20 @@ describe('lexical open document', () => {
     it('appends, folds, and converts lists through an editor without browser plugins', async () => {
       const editor = createEditor(editorConfig);
       editor.update(() => $setSingleNoteDocument('rootnote', 'Root'), { discrete: true });
-      const runtime = createLexicalOpenDocumentRuntime({ editor, docId: 'headless' });
+      const runtime = createLexicalEditorSessionRuntime({ editor, docId: 'headless' });
       runtime.start();
       runtime.setSourceReady(true);
       onTestFinished(runtime.dispose);
 
-      const [parent] = await runtime.openDocument.noteRef('rootnote').appendChildren([
+      const [parent] = await runtime.editorSession.noteRef('rootnote').appendChildren([
         { text: 'Parent', children: [{ text: 'Child' }] },
       ]);
 
-      const { flatResults } = await runtime.openDocument.search({ ...SEARCH_ALL, query: 'Child' });
+      const { flatResults } = await runtime.editorSession.search({ ...SEARCH_ALL, query: 'Child' });
       expect(flatResults[0]!.path.map(({ id, text }) => [id === parent, text]))
         .toEqual([[false, 'Root'], [true, 'Parent'], [false, 'Child']]);
 
-      const parentNote = runtime.openDocument.noteRef(parent!);
+      const parentNote = runtime.editorSession.noteRef(parent!);
       await parentNote.toggleFold();
       await parentNote.setChildListType('number');
       expect(parentNote.getFolded()).toBe(true);

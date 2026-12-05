@@ -1,18 +1,18 @@
 import type { ReactElement } from 'react';
-import type { OpenDocument } from '#note-sdk';
+import type { EditorSession } from '#note-sdk';
 
 import { SchemaValidationPlugin } from './SchemaValidationPlugin';
 import { TreeViewPlugin } from './TreeViewPlugin';
 import { TestBridgePlugin } from './TestBridgePlugin';
 import { ProhibitNestedLexicalUpdatesPlugin } from './ProhibitNestedLexicalUpdatesPlugin';
 
-export function DevPlugin({ openDocument }: { openDocument: OpenDocument }): ReactElement {
+export function DevPlugin({ editorSession }: { editorSession: EditorSession }): ReactElement {
   return (
     <>
       <ProhibitNestedLexicalUpdatesPlugin />
       <SchemaValidationPlugin />
       <TreeViewPlugin />
-      <TestBridgePlugin openDocument={openDocument} />
+      <TestBridgePlugin editorSession={editorSession} />
     </>
   );
 }

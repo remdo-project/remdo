@@ -25,7 +25,7 @@ candidates and opening a result: notes within a document, documents on Home.
 1. The note scope covers all [editor notes](./note-model.md#note-kinds) in the active
    document, including descendants hidden by [folding](./folding.md) and notes
    outside the current [zoom boundary](./zoom.md#definitions). Its note data comes
-   from the active [open document](./open-document.md). In a
+   from the active [editor session](./editor-session.md). In a
    [workspace](./note-model.md#note-kinds)'s document view it also covers the
    user's other workspaces, which match a non-empty query on their name as a
    document does in [Document scope](#document-scope), and their editor notes,

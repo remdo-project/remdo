@@ -64,7 +64,7 @@ A collection is a note kind that lists ordered notes through the shared
 returning null when it is known absent. A collection can compute its children
 without changing their parents. The collection determines listing order.
 Unavailable contents produce the
-[unavailable-note error](./open-document.md#state-and-observation) rather than an empty list.
+[unavailable-note error](./editor-session.md#state-and-observation) rather than an empty list.
 
 Listing a note does not imply ownership or support for insertion, reordering, or
 deletion. Structural operations follow containment; recursive navigation handles

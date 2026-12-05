@@ -37,7 +37,7 @@ contract.
    - **View:** acts on the current [zoom boundary](./zoom.md#definitions).
 2. Actions follow the target's [note kind](./note-model.md#note-kinds) and capabilities. Editor-note and
    child-list-type actions require an editor-note target; document actions
-   require a document target. View actions require an open document view. A
+   require a document target. View actions require an editor session view. A
    header supplies its represented note as the target, subject to the
    [header's structural boundary](./location-header.md#structural-boundary).
 3. Note actions:

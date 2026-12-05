@@ -5,7 +5,7 @@ import { useCallback, useRef, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import { FocusScope, useFocusManager } from 'react-aria';
 import { Button, Toolbar } from 'react-aria-components';
-import type { OpenDocument } from '#note-sdk';
+import type { EditorSession } from '#note-sdk';
 import { ActionTooltip } from '#client/ui/ActionTooltip';
 import { useCoarsePointer } from '#client/browser/useCoarsePointer';
 import { TOGGLE_INLINE_FORMAT_COMMAND } from '#client/editor/foundation/commands';
@@ -46,12 +46,12 @@ function ActionButton({ label, keys, disabled = false, onPress, children }: {
   );
 }
 
-export function DesktopEditingToolbarPlugin({ openDocument }: { openDocument: OpenDocument }) {
+export function DesktopEditingToolbarPlugin({ editorSession }: { editorSession: EditorSession }) {
   const coarse = useCoarsePointer();
-  return coarse ? null : <FocusScope><DesktopEditingToolbar openDocument={openDocument} /></FocusScope>;
+  return coarse ? null : <FocusScope><DesktopEditingToolbar editorSession={editorSession} /></FocusScope>;
 }
 
-function DesktopEditingToolbar({ openDocument }: { openDocument: OpenDocument }) {
+function DesktopEditingToolbar({ editorSession }: { editorSession: EditorSession }) {
   const [editor] = useLexicalComposerContext();
   const focusManager = useFocusManager()!;
   const toolbarRef = useRef<HTMLDivElement | null>(null);
@@ -63,8 +63,8 @@ function DesktopEditingToolbar({ openDocument }: { openDocument: OpenDocument })
     return hasNativeEditorSelection(root) || (doc.hasFocus() && toolbarRef.current.contains(doc.activeElement));
   }, [editor]);
   const { editable, target } = useInlineFormattingState(editor, isActive);
-  const canUndo = useSyncExternalStore(openDocument.subscribeCapabilities, openDocument.history.canUndo, openDocument.history.canUndo);
-  const canRedo = useSyncExternalStore(openDocument.subscribeCapabilities, openDocument.history.canRedo, openDocument.history.canRedo);
+  const canUndo = useSyncExternalStore(editorSession.subscribeCapabilities, editorSession.history.canUndo, editorSession.history.canUndo);
+  const canRedo = useSyncExternalStore(editorSession.subscribeCapabilities, editorSession.history.canRedo, editorSession.history.canRedo);
   const mod = IS_APPLE ? 'Meta' : 'Control';
   const chords = noteChordsForPlatform(IS_APPLE);
   const run = (operation: () => void) => () => {
@@ -92,10 +92,10 @@ function DesktopEditingToolbar({ openDocument }: { openDocument: OpenDocument })
         onMouseDownCapture={event => event.preventDefault()}
       >
         <div role="group" aria-label="History" className="desktop-editing-toolbar__group">
-          <ActionButton label="Undo" keys={`${mod}+Z`} disabled={!editable || !canUndo} onPress={run(openDocument.history.undo)}>
+          <ActionButton label="Undo" keys={`${mod}+Z`} disabled={!editable || !canUndo} onPress={run(editorSession.history.undo)}>
             <IconArrowBackUp size={18} aria-hidden="true" />
           </ActionButton>
-          <ActionButton label="Redo" keys={`${mod}+Shift+Z`} disabled={!editable || !canRedo} onPress={run(openDocument.history.redo)}>
+          <ActionButton label="Redo" keys={`${mod}+Shift+Z`} disabled={!editable || !canRedo} onPress={run(editorSession.history.redo)}>
             <IconArrowForwardUp size={18} aria-hidden="true" />
           </ActionButton>
         </div>
@@ -111,24 +111,24 @@ function DesktopEditingToolbar({ openDocument }: { openDocument: OpenDocument })
         </div>
         <span className="desktop-editing-toolbar__divider" aria-hidden="true" />
         <div role="group" aria-label="Indentation" className="desktop-editing-toolbar__group">
-          <ActionButton label="Outdent" keys="Shift+Tab" disabled={!editable} onPress={run(openDocument.selection.outdent)}>
+          <ActionButton label="Outdent" keys="Shift+Tab" disabled={!editable} onPress={run(editorSession.selection.outdent)}>
             <IconIndentDecrease size={18} aria-hidden="true" />
           </ActionButton>
-          <ActionButton label="Indent" keys="Tab" disabled={!editable} onPress={run(openDocument.selection.indent)}>
+          <ActionButton label="Indent" keys="Tab" disabled={!editable} onPress={run(editorSession.selection.indent)}>
             <IconIndentIncrease size={18} aria-hidden="true" />
           </ActionButton>
         </div>
         <span className="desktop-editing-toolbar__divider" aria-hidden="true" />
         <div role="group" aria-label="Movement" className="desktop-editing-toolbar__group">
-          <ActionButton label="Move up" keys={shortcut(chords.moveUp)} disabled={!editable} onPress={run(openDocument.selection.moveUp)}>
+          <ActionButton label="Move up" keys={shortcut(chords.moveUp)} disabled={!editable} onPress={run(editorSession.selection.moveUp)}>
             <IconArrowUp size={18} aria-hidden="true" />
           </ActionButton>
-          <ActionButton label="Move down" keys={shortcut(chords.moveDown)} disabled={!editable} onPress={run(openDocument.selection.moveDown)}>
+          <ActionButton label="Move down" keys={shortcut(chords.moveDown)} disabled={!editable} onPress={run(editorSession.selection.moveDown)}>
             <IconArrowDown size={18} aria-hidden="true" />
           </ActionButton>
         </div>
         <span className="desktop-editing-toolbar__divider" aria-hidden="true" />
-        <ActionButton label="Toggle checked" keys={shortcut(chords.toggleChecked)} disabled={!editable} onPress={run(openDocument.selection.toggleChecked)}>
+        <ActionButton label="Toggle checked" keys={shortcut(chords.toggleChecked)} disabled={!editable} onPress={run(editorSession.selection.toggleChecked)}>
           <IconCheck size={18} aria-hidden="true" />
         </ActionButton>
       </Toolbar>

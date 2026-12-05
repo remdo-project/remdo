@@ -23,7 +23,7 @@ describe('local user data cleanup', () => {
   it('leaves ciphertext unreadable and reports blocked deletion', async () => {
     localStorage.setItem(`${LOCAL_PERSISTENCE_KEY_PREFIX}account`, 'secret');
     vi.stubGlobal('indexedDB', {
-      databases: async () => [{ name: 'remdo-encrypted-v1-open-document' }],
+      databases: async () => [{ name: 'remdo-encrypted-v1-editor-session' }],
       deleteDatabase: () => ({
         addEventListener: (event: string, listener: () => void) => { if (event === 'blocked') listener(); },
       }),

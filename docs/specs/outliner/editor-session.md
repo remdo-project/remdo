@@ -1,18 +1,18 @@
-# Open document
+# Editor session
 
-An open document is the adapter-neutral contract between consumers and
+An editor session is the adapter-neutral contract between consumers and
 one opened [editor document](./note-model.md#definitions). It exposes the [document root](./note-model.md#definitions), [editor notes](./note-model.md#note-kinds), [search](./search.md),
 action capabilities, and semantic operations. The application host owns its
 lifetime and exposes it only while the committed document is usable. Each
-operation's behavioral owner retains its semantics. A disposed open document
+operation's behavioral owner retains its semantics. A disposed editor session
 and its references do not revive when a document is reopened; consumers use the
-host's current open document. Their kind and identity remain readable.
+host's current editor session. Their kind and identity remain readable.
 
 [SDK design](../../dev/sdk.md) owns contributor guidance and external design references.
 
 ## State and observation
 
-An open document exposes the document root and resolves editor notes by
+An editor session exposes the document root and resolves editor notes by
 document-local note ID; cross-document identity for addressable editor notes
 uses the global [`noteAddress`](./note-ids.md#definitions). The document
 root's Content collection note is reachable from it. The Content
@@ -50,7 +50,7 @@ Each subscription is
 independent, can be released repeatedly, and may remain active through
 unavailability or a failed read to observe recovery. Notifications include
 changes in target or server availability and read failures, even when capability
-values remain false. Listeners may safely invoke open-document operations.
+values remain false. Listeners may safely invoke editor-session operations.
 
 ## Operations and ownership
 
@@ -65,7 +65,7 @@ the unavailable-note error. A synchronous mutation no-ops instead.
 
 Changing the document name leaves editor content unchanged.
 
-A host without a viewer exposes the same open document. Its focus, selection,
+A host without a viewer exposes the same editor session. Its focus, selection,
 and history are empty and its view is the whole document, so their capability
 reads return false and their synchronous operations no-op.
 

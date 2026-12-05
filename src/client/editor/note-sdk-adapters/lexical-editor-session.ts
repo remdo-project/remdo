@@ -13,10 +13,10 @@ import {
 } from 'lexical';
 import { useEffect, useMemo } from 'react';
 import type {
-  OpenDocument,
+  EditorSession,
   NewNote,
   NoteId,
-  OpenDocumentNote,
+  EditorNote,
   NoteListType,
 } from '#note-sdk';
 import { IneligibleOperationError, NoteUnavailableError } from '#note-sdk';
@@ -51,12 +51,12 @@ import { $resolveViewRoot, subscribeViewRoot } from '#client/editor/outline/view
 import { collectLexicalDocumentSearchResults } from './lexical-document-search';
 import { $appendNewNotes, hasLineBreak } from './lexical-note-insertion';
 
-interface LexicalOpenDocumentSource {
+interface LexicalEditorSessionSource {
   editor: LexicalEditor;
   docId: string;
 }
 
-interface UseLexicalOpenDocumentOptions extends LexicalOpenDocumentSource {
+interface UseLexicalEditorSessionOptions extends LexicalEditorSessionSource {
   ready?: boolean;
 }
 
@@ -81,8 +81,8 @@ interface RootValues {
   childIds: readonly NoteId[];
 }
 
-export interface LexicalOpenDocumentRuntime {
-  openDocument: OpenDocument;
+export interface LexicalEditorSessionRuntime {
+  editorSession: EditorSession;
   start: () => () => void;
   setSourceReady: (ready: boolean) => void;
   dispose: () => void;
@@ -124,10 +124,10 @@ function addressedNoteValuesEqual(
       && left.body === right.body);
 }
 
-export function createLexicalOpenDocumentRuntime({
+export function createLexicalEditorSessionRuntime({
   editor,
   docId,
-}: LexicalOpenDocumentSource): LexicalOpenDocumentRuntime {
+}: LexicalEditorSessionSource): LexicalEditorSessionRuntime {
   const documentLifetime = new AbortController();
   const rootListeners = new Set<() => void>();
   let rootValues: RootValues | null | undefined = null;
@@ -526,9 +526,9 @@ export function createLexicalOpenDocumentRuntime({
     },
   });
 
-  function createNoteRef(noteId: NoteId): OpenDocumentNote {
+  function createNoteRef(noteId: NoteId): EditorNote {
     const kind = () => 'editor-note' as const;
-    const handle: OpenDocumentNote = {
+    const handle: EditorNote = {
       getId: () => noteId,
       getKind: kind,
       as: createNoteAs(noteId, kind, () => handle),
@@ -592,7 +592,7 @@ export function createLexicalOpenDocumentRuntime({
     return Object.freeze(handle);
   }
 
-  const openDocument: OpenDocument = {
+  const editorSession: EditorSession = {
     documentId: docId,
     search: async (options) => {
       if (disposed || !started || !sourceReady) {
@@ -731,18 +731,18 @@ export function createLexicalOpenDocumentRuntime({
     }
   };
 
-  return { dispose, openDocument, setSourceReady, start };
+  return { dispose, editorSession, setSourceReady, start };
 }
 
-export function useLexicalOpenDocument({
+export function useLexicalEditorSession({
   editor,
   docId,
   ready: sourceReady = false,
-}: UseLexicalOpenDocumentOptions): OpenDocument {
+}: UseLexicalEditorSessionOptions): EditorSession {
   const lifecycle = useMemo(
     () => ({
       generation: 0,
-      runtime: createLexicalOpenDocumentRuntime({ editor, docId }),
+      runtime: createLexicalEditorSessionRuntime({ editor, docId }),
     }),
     [docId, editor],
   );
@@ -762,5 +762,5 @@ export function useLexicalOpenDocument({
     };
   }, [lifecycle, runtime]);
   useEffect(() => runtime.setSourceReady(sourceReady), [runtime, sourceReady]);
-  return runtime.openDocument;
+  return runtime.editorSession;
 }

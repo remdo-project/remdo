@@ -12,7 +12,7 @@ export function DocumentEditAnalyticsPlugin(): null {
   useEffect(() => {
     let reported = false;
     return editor.registerCommand(
-      // eslint-disable-next-line ts/no-deprecated -- collaboration still dispatches it; see the TODO(deps) in lexical-open-document.ts.
+      // eslint-disable-next-line ts/no-deprecated -- collaboration still dispatches it; see the TODO(deps) in lexical-editor-session.ts.
       CAN_UNDO_COMMAND,
       (canUndo) => {
         if (canUndo && !reported) {

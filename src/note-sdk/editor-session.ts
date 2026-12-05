@@ -70,16 +70,16 @@ export interface NewNote {
 }
 
 /**
- * A live, stable-ID reference to one editor note in the open document.
+ * A live, stable-ID reference to one editor note in the editor session.
  * Value reads throw NoteUnavailableError when the note or source is unavailable.
  * Capability reads return false in those states; unexpected read failures propagate.
  * Operations reject with IneligibleOperationError when they cannot apply.
  */
-export interface OpenDocumentNote extends AddressableNote<'editor-note'> {
+export interface EditorNote extends AddressableNote<'editor-note'> {
   /** The current editor parent, or the Content collection for a top-level note. */
-  readonly getParent: () => OpenDocumentNote | DocumentNote['content'];
+  readonly getParent: () => EditorNote | DocumentNote['content'];
   /** References to the current direct children in order. */
-  readonly getChildren: () => readonly OpenDocumentNote[];
+  readonly getChildren: () => readonly EditorNote[];
   /** How the children read, or null when there are none. */
   readonly getChildListType: () => NoteListType | null;
   /** The list types setting the children to would change them, none for a leaf. */
@@ -108,12 +108,12 @@ export interface OpenDocumentNote extends AddressableNote<'editor-note'> {
 }
 
 /**
- * RemDo's adapter-neutral API for one open document. Framework transactions,
+ * RemDo's adapter-neutral API for one editor session. Framework transactions,
  * commands, storage keys, and observation mechanics stay behind its adapter.
  * Current capability reads need no subscription and return false when the source
  * is unavailable. Unexpected read failures propagate.
  */
-export interface OpenDocument {
+export interface EditorSession {
   readonly documentId: string;
   /** Notifies when action eligibility, source availability, or read failures may have changed. */
   readonly subscribeCapabilities: (listener: () => void) => () => void;
@@ -123,7 +123,7 @@ export interface OpenDocument {
   /** The document note, with metadata and top-level editor children available to this host. */
   readonly root: DocumentNote;
   /** Returns a live reference without checking existence or creating a note. */
-  readonly noteRef: (noteId: NoteId) => OpenDocumentNote;
+  readonly noteRef: (noteId: NoteId) => EditorNote;
   readonly view: {
     zoomOut: () => void;
     /** Applies a level from 0 (unfold) through 9 within the current zoom boundary. */
