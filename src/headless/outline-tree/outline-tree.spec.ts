@@ -13,7 +13,7 @@ import { editorConfig } from '#client/editor/runtime/config';
 import { $getNoteId, noteIdState } from '#client/editor/runtime/note-ids/note-id-state';
 import { $applyTree, bodyText, noteText } from './apply';
 import { $readTree } from './read';
-import { normalizeRuns, trimRuns } from './runs';
+import { isSpace, normalizeRuns, trim, trimEnd, trimRuns, trimStart } from './runs';
 import * as Y from 'yjs';
 import type { Document, OutlineNote, Run, TreeNote } from './tree';
 import { applyTree, readTree, saveTree } from './yjs';
@@ -278,6 +278,13 @@ describe('normalizing runs', () => {
 
   it.each(cases)('normalizes $runs', ({ runs, normalized }) => {
     expect(trimRuns(normalizeRuns(runs))).toEqual(normalized);
+  });
+
+  it('trims the format\'s whitespace and keeps U+FEFF, as JavaScript\'s trim does but for U+FEFF', () => {
+    const chars = Array.from({ length: 0x10000 }, (_, code) => String.fromCharCode(code));
+    expect(chars.filter((char) => char.trim() === '')).toEqual([...chars.filter(isSpace), '\uFEFF']);
+    expect(trim(' \uFEFF\u3000a\u3000\uFEFF ')).toBe('\uFEFF\u3000a\u3000\uFEFF');
+    expect([trimStart('\u3000\uFEFFa '), trimEnd(' a\uFEFF\u3000')]).toEqual(['\uFEFFa ', ' a\uFEFF']);
   });
 });
 

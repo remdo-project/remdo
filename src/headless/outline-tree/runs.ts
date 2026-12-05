@@ -7,19 +7,25 @@ import type { Mark, Run } from './tree';
 const WHITESPACE = '\t\n\v\f\r \u00A0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200A\u2028\u2029\u202F\u205F\u3000';
 export const isSpace = (char: string) => WHITESPACE.includes(char);
 
+// JavaScript's trim strips exactly the format's whitespace and U+FEFF (outline-tree.spec.ts), so
+// only text holding U+FEFF needs the slower scan.
+const hasBom = (text: string) => text.includes('\uFEFF');
+
 export function trimStart(text: string): string {
+  if (!hasBom(text)) return text.trimStart();
   let start = 0;
   while (start < text.length && isSpace(text[start]!)) start += 1;
   return text.slice(start);
 }
 
 export function trimEnd(text: string): string {
+  if (!hasBom(text)) return text.trimEnd();
   let end = text.length;
   while (end > 0 && isSpace(text[end - 1]!)) end -= 1;
   return text.slice(0, end);
 }
 
-export const trim = (text: string) => trimEnd(trimStart(text));
+export const trim = (text: string) => (hasBom(text) ? trimEnd(trimStart(text)) : text.trim());
 
 // `[^\n]` rather than `.`, which also stops at U+2028 and U+2029 where Python's `.` doesn't.
 const NAME = new RegExp(`^([^\n]*?[^\\\\${WHITESPACE}])::(?: |$)`);
