@@ -45,7 +45,7 @@ class WorkspaceShareView(WorkspacesView):
     def post(self, request, *args, **kwargs):
         workspace = self.get_object()
         if workspace.owner_id != request.user.pk:
-            raise exceptions.PermissionDenied("Only the workspace's owner adds members.")
+            raise exceptions.PermissionDenied("Only the notebook's owner adds members.")
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         member, created = WorkspaceMember.objects.get_or_create(

@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import type { ChildPreview as SearchChildPreview, EditorNoteSnapshot, SearchResult } from '#note-sdk';
-import { noteMarkerAttributes } from '#client/editor/view/notebook';
+import { noteMarkerAttributes } from '#client/editor/view/app-surface';
 import { bodySnippet } from '#client/search/body-snippet';
 import { queryMatchRanges } from '#client/search/query-match';
 import { UNTITLED_LABEL, formatNavigationLabel, normalizeNavigationLabel } from '#client/ui/navigation-label';

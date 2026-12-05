@@ -34,7 +34,7 @@ def read(root, query, exclude, limit, child_limit):
     if root.kind not in STARTS:
         raise Refusal(
             "INVALID_ARGUMENT",
-            "query: a Read with a query starts at the account root, a workspace, a folder or a "
+            "query: a Read with a query starts at the account root, a notebook, a folder or a "
             "document.",
         )
     search = _Search(tokenize(query), exclude, limit, child_limit)

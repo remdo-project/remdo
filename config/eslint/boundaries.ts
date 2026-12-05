@@ -83,7 +83,7 @@ export const editorBoundaries = {
       allow: { to: { element: { type: ['foundation'] } } } },
     { from: { element: { type: 'triggers' } },
       allow: { to: { element: { type: ['outline', 'runtime'] } } } },
-    // Notebook re-exports editor APIs for the app.
+    // The app surface re-exports editor APIs for the app.
     { from: { element: { type: 'view' } },
       allow: { to: { element: { type: ['outline', 'features-zoom', 'runtime'] } } } },
     { from: { element: { type: 'menu' } },

@@ -56,7 +56,7 @@ Rename follows [Sources](../access/access-control.md#sources) and changes only t
 - **Commit.** Submission requires acceptance by the server that owns the document;
   an unavailable server retains the draft for retry without queuing the rename.
   Concurrent renames resolve to the last server-accepted whole name. Users with
-  access see it in editor session views and lists after synchronization.
+  access see it in document views and lists after synchronization.
 - **Return.** Closing follows the [menu's focus restoration](./menu.md#behavior) and preserves the
   current destination and Home browsing position when still available.
 

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { ZoomBreadcrumbs } from '#client/editor/view/notebook';
-import type { NotePathItem } from '#client/editor/view/notebook';
+import { ZoomBreadcrumbs } from '#client/editor/view/app-surface';
+import type { NotePathItem } from '#client/editor/view/app-surface';
 
 export default function DocumentToolbar({
   documentLabel,

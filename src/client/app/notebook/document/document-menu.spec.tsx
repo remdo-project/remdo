@@ -35,7 +35,7 @@ const openMenu = async () => {
 const itemNames = () => screen.getAllByRole('menuitem').map((item) => item.textContent);
 
 describe('document menu', () => {
-  it('offers only document actions without an editor session view', async () => {
+  it('offers only document actions without a document view', async () => {
     renderMenu();
     await openMenu();
 

@@ -16,7 +16,7 @@ import type {
 } from '#note-sdk';
 import { createDocumentNote } from '../../../src/note-sdk/create-document-note';
 import { createNoteAs } from '../../../src/note-sdk/handle-utils';
-import type { NotePathItem } from '#client/editor/view/notebook';
+import type { NotePathItem } from '#client/editor/view/app-surface';
 import {
   useEditorViewActions,
   useRegisterEditorSession,

@@ -463,11 +463,11 @@ class Workspace(Container):
     def name_for(cls, call, text):
         call.encoded(text, "text")
         if "\x00" in text:
-            call.refuse("INVALID_ARGUMENT", "text: a workspace name can't hold a NUL character.")
+            call.refuse("INVALID_ARGUMENT", "text: a notebook name can't hold a NUL character.")
         if not text.strip() or len(text) > WORKSPACE_NAME_MAX_LENGTH:
             call.refuse(
                 "INVALID_ARGUMENT",
-                f"text: a workspace name has 1 to {WORKSPACE_NAME_MAX_LENGTH} characters.",
+                f"text: a notebook name has 1 to {WORKSPACE_NAME_MAX_LENGTH} characters.",
             )
         return text
 
@@ -487,7 +487,7 @@ class Workspace(Container):
     def delete(self, operation):
         if not operation.get("withChildren"):
             self.call.refuse(
-                "INVALID_ARGUMENT", "A workspace holds its document; set withChildren to delete it."
+                "INVALID_ARGUMENT", "A notebook holds its document; set withChildren to delete it."
             )
         self.call.deleted = True
         return {"ref": self.call.ref("")}
@@ -505,7 +505,7 @@ class Movable(Note):
     def move(self, operation):
         parent = self.call.note(operation["parent"], "parent")
         if not isinstance(parent, Container):
-            self.call.refuse("INVALID_ARGUMENT", "parent: only a workspace or folder holds notes.")
+            self.call.refuse("INVALID_ARGUMENT", "parent: only a notebook or folder holds notes.")
         self.call.unordered(parent, operation)
         if parent.path == self.path or (parent.path and store.under(parent.path, self.path)):
             self.call.refuse("INVALID_ARGUMENT", "parent: a folder can't move into itself.")
@@ -1035,7 +1035,7 @@ class WorkspaceCall(Call):
 
     def apply(self, operation):
         if self.deleted:
-            self.refuse("INVALID_ARGUMENT", "The workspace was deleted earlier in this call.")
+            self.refuse("INVALID_ARGUMENT", "The notebook was deleted earlier in this call.")
         return super().apply(operation)
 
     def expected_paths(self, expected):

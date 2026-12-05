@@ -6,7 +6,7 @@ action's owner defines its operation.
 
 ## Presence and layout
 
-The toolbar is present in an editor session's editing view on devices outside the
+The toolbar is present in a document view on devices outside the
 [touch toolbar's presence](./mobile-toolbar.md#presence). It remains visible when
 there is no eligible formatting selection. Home and an unavailable document have
 no editing toolbar.
