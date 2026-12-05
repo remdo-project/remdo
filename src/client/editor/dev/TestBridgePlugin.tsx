@@ -209,7 +209,6 @@ function createTestBridgeApi(
 
   const bridge = {
     applySerializedState,
-    replaceDocument: applySerializedState,
     waitForCollaborationReady,
     clear,
   };

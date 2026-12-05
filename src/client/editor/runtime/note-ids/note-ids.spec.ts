@@ -1,22 +1,20 @@
 import { $createListItemNode, $createListNode } from '@lexical/list';
-import type { ListItemNode } from '@lexical/list';
-import { $createParagraphNode, $createTextNode, $getRoot, $setState } from 'lexical';
+import { $createParagraphNode, $createTextNode, $getRoot, $setState, createEditor } from 'lexical';
 import type { SerializedEditorState } from 'lexical';
 import { describe, expect, it, vi } from 'vitest';
 
 import { brokenEditorStates } from '#tests-common/broken-editor-states';
-import { collectOutlineNoteIds } from '#tests-common/outline';
+import { collectOutlineNoteIds, extractOutlineFromEditorState } from '#tests-common/outline';
 import {
   placeCaretAtNote,
   pressKey,
   readOutline,
   meta,
-  createMountedLexicalEditor,
 } from '#tests';
 import { createNoteIdAvoiding } from '#domain/notes/ids';
-import { $getNoteId, noteIdState } from '#client/editor/runtime/note-ids/note-id-state';
+import { noteIdState } from '#client/editor/runtime/note-ids/note-id-state';
 import { $normalizeNoteIdsOnLoad } from '#client/editor/runtime/note-ids/note-id-normalization';
-import { editorNodes } from '#client/editor/runtime/nodes';
+import { editorConfig } from '#client/editor/runtime/config';
 import { REORDER_NOTES_DOWN_COMMAND } from '#client/editor/foundation/commands';
 
 
@@ -76,22 +74,19 @@ describe('note ids', () => {
 
 describe('note id normalization on load', () => {
   function normalizeOnLoad(state: SerializedEditorState) {
-    const { editor, dispose } = createMountedLexicalEditor({ namespace: 'note-id-normalization', nodes: editorNodes });
+    const editor = createEditor(editorConfig);
     editor.setEditorState(editor.parseEditorState(state));
     editor.update(() => $normalizeNoteIdsOnLoad($getRoot(), 'doc'), { discrete: true });
-    const notes = editor.read(() => $getRoot().getAllTextNodes().map((node) => ({
-      text: node.getTextContent(),
-      noteId: $getNoteId(node.getParentOrThrow() as ListItemNode),
-    })));
-    dispose();
-    return notes;
+    return extractOutlineFromEditorState(editor.getEditorState().toJSON());
   }
 
   it(
     'backfills missing noteIds while preserving content order',
     meta({ expectedConsoleIssues: ['runtime.invariant note-id-normalized missing-note-id path=0'] }),
     () => {
-      expect(normalizeOnLoad(brokenEditorStates.missingNoteId)).toEqual([{ text: 'note1', noteId: expect.any(String) }]);
+      const [note] = normalizeOnLoad(brokenEditorStates.missingNoteId);
+      expect(note?.text).toBe('note1');
+      expect(note?.noteId).toEqual(expect.any(String));
     }
   );
 
@@ -100,8 +95,9 @@ describe('note id normalization on load', () => {
     meta({ expectedConsoleIssues: ['runtime.invariant note-id-normalized duplicate-note-id path=1'] }),
     () => {
       const [first, second] = normalizeOnLoad(brokenEditorStates.duplicateNoteId);
-      expect(first).toEqual({ text: 'note1', noteId: 'duplicated' });
-      expect(second).toEqual({ text: 'note2', noteId: expect.any(String) });
+      expect([first?.text, second?.text]).toEqual(['note1', 'note2']);
+      expect(first?.noteId).toBe('duplicated');
+      expect(second?.noteId).toEqual(expect.any(String));
       expect(second?.noteId).not.toBe('duplicated');
     }
   );

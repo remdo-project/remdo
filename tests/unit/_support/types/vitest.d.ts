@@ -10,7 +10,6 @@ interface RemdoTaskMeta {
   editorState?: SerializedEditorState;
   /** A test document the editor starts from, written in the test rather than as a fixture. */
   document?: string;
-  fixtureSchemaBypass?: boolean;
   expectedConsoleIssues?: string[];
   viewProps?: EditorViewBindings;
 }

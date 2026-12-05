@@ -1,7 +1,7 @@
 import { ListItemNode } from '@lexical/list';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { $getRoot, $setState, mergeRegister } from 'lexical';
-import { useEffect, useRef } from 'react';
+import { $getRoot, $setState } from 'lexical';
+import { useEffect } from 'react';
 import { createUniqueNoteId } from '#domain/notes/ids';
 import { $getNoteId, noteIdState } from '#client/editor/runtime/note-ids/note-id-state';
 import { isChildrenWrapper } from '#client/editor/outline/list-structure';
@@ -20,25 +20,14 @@ function $ensureNoteId(item: ListItemNode) {
 export function NoteIdPlugin() {
   const [editor] = useLexicalComposerContext();
   const { hydrated, docEpoch, docId } = useCollaborationStatus();
-  const readyRef = useRef(false);
-
   useEffect(() => {
-    readyRef.current = true;
-
     if (hydrated) {
       editor.update(() => {
         $normalizeNoteIdsOnLoad($getRoot(), docId);
       }, { tag: NOTE_ID_NORMALIZE_TAG });
     }
 
-    return mergeRegister(
-      editor.registerNodeTransform(ListItemNode, (node) => {
-        if (!readyRef.current) {
-          return;
-        }
-        $ensureNoteId(node);
-      }),
-    );
+    return editor.registerNodeTransform(ListItemNode, $ensureNoteId);
   }, [editor, hydrated, docEpoch, docId]);
 
   return null;
