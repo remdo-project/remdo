@@ -164,8 +164,8 @@ Steps, in order:
    - ChatGPT's submitted MCP tools keep their names and schemas, acting on
      notebooks, until a new package version retires them.
 3. **Migration removal.** The next release deletes the migration, the
-   exporter and what it imports, editor documents' tables, and their read-only
-   admin, kept until then to check the cutover. Then rename the
+   exporter and what it imports, editor documents' tables, and their admin,
+   kept until then to check the cutover. Then rename the
    Django `workspaces` app, its models, tables and Python names to notebooks,
    and the Sentry event for refused room loads and saves, accepting that its
    issues regroup; the migration runs the live models, so they keep the old
