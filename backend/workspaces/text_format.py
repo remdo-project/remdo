@@ -26,7 +26,7 @@ WHITESPACE = (
 NAME = re.compile(rf"^(.*?[^\\{re.escape(WHITESPACE)}])::(?: |$)")
 PROPERTY = re.compile(r"^id::(?: |$)")
 # A quote line without `>` continues a paragraph lazily, so its indent is not content.
-QUOTE = re.compile(r"^\s*(?:>\s?)?")
+QUOTE = re.compile(r"^[ \t]*(?:>[ \t]?)?")
 CHECKBOX = re.compile(r"^\[([ xX])\](?:[ \t]+|$)")
 MARKS = {"strong": "bold", "em": "italic", "s": "strike"}
 MARK_ORDER = ("bold", "italic", "strike", "underline")
@@ -331,7 +331,7 @@ def _runs(tokens, content, breaks=False):
         # A hard break keeps the text on its lines; other continuation lines join into one.
         if unmodelled.type == "hardbreak":
             lines = content.strip(WHITESPACE).split("\n")
-            source = "\n".join(line.lstrip(WHITESPACE) for line in lines)
+            source = "\n".join(line.lstrip(" \t") for line in lines)
         else:
             source = re.sub(rf"\n[{re.escape(WHITESPACE)}]*", " ", content).strip(WHITESPACE)
         return [Run("verbatim", source)]
@@ -1063,7 +1063,9 @@ class _Writer:
                 text = text.replace("::", "\\::", 1)
             continued = indent + " " * max(4, len(marker) + 1)
             first_line, *more = text.split("\n")
-            self.put(f"{indent}{marker} {box}{first_line}".rstrip(WHITESPACE))
+            head = f"{indent}{marker} {box}{first_line}"
+            # A verbatim first line's trailing spaces can be the hard break that keeps it verbatim.
+            self.put(head if more else head.rstrip(WHITESPACE))
             for line in more:
                 self.put(continued + line)
         width = _item_indent(self.out[start].lstrip().expandtabs(4))

@@ -21,7 +21,8 @@ export function trimEnd(text: string): string {
 
 export const trim = (text: string) => trimEnd(trimStart(text));
 
-const NAME = new RegExp(`^(.*?[^\\\\${WHITESPACE}])::(?: |$)`);
+// `[^\n]` rather than `.`, which also stops at U+2028 and U+2029 where Python's `.` doesn't.
+const NAME = new RegExp(`^([^\n]*?[^\\\\${WHITESPACE}])::(?: |$)`);
 const NOT_PLAIN = /[*_`[\]<&\\]/;
 const EDGE_MARKS: readonly Mark[] = ['bold', 'italic', 'strike', 'underline'];
 const PROPERTIES = new Set(['id']);
@@ -155,5 +156,5 @@ export function withStrike(runs: readonly Run[], struck: boolean): Run[] {
 
 /** Verbatim source as the reader keeps it: continuation lines start at their text. */
 export function trimVerbatim(source: string): string {
-  return trim(source).split('\n').map(trimStart).join('\n');
+  return trim(source).split('\n').map((line) => line.replace(/^[ \t]+/, '')).join('\n');
 }

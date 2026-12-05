@@ -413,6 +413,17 @@ describe('applying to an editor', () => {
     ]);
   });
 
+  // Python's reader reads the same notes from their text (test_text_format.py).
+  it('keeps a verbatim line\'s whitespace outside spaces and tabs, and a name holding U+2028', () => {
+    const tree: Document = {
+      id: null,
+      children: [note([{ kind: 'verbatim', text: 'a\\\n\u3000b' }]), note('c', { name: 'a\u2028b' })],
+    };
+    const editor = editorWith(tree);
+
+    expect(withoutCacheIds(editor.getEditorState().read($readTree))).toEqual(withoutCacheIds(tree));
+  });
+
   it('gives a written ID to the note writing it, renewing the note that held it only as its cache ID', () => {
     const editor = editorWith({ id: null, children: [note('cached', { cacheId: 'abc' })] });
     editor.update(() => $setNoteFolded($item('abc'), true), { discrete: true });

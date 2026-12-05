@@ -427,6 +427,37 @@ class OutlineTreeTests(SimpleTestCase):
         brk = {"kind": "break"}
         self.assertEqual(body["blocks"], [[text[0], brk, text[1], brk, text[2], brk, text[3]]])
 
+    def test_a_quoted_body_keeps_other_spaces_after_its_marker_and_on_a_lazy_line(self):
+        tree = text_format.to_json(
+            text_format.read("- n\n    > a\\\n    >\u3000b\\\n    \u3000c\n")
+        )
+
+        [body] = tree["children"][0]["children"]
+        lines = [
+            {"kind": "text", "text": each, "marks": []} for each in ("a", "\u3000b", "\u3000c")
+        ]
+        brk = {"kind": "break"}
+        self.assertEqual(body["blocks"], [[lines[0], brk, lines[1], brk, lines[2]]])
+
+    def test_a_verbatim_note_keeps_its_lines_and_their_hard_breaks(self):
+        # The editor reads the same notes (src/headless/outline-tree/outline-tree.spec.ts).
+        for text, runs in [
+            ("- a\\\n  \u3000b\n", [{"kind": "verbatim", "text": "a\\\n\u3000b"}]),
+            ("- a  \n  b\n", [{"kind": "verbatim", "text": "a  \nb"}]),
+        ]:
+            with self.subTest(text=text):
+                tree = text_format.to_json(text_format.read(text))
+                self.assertEqual(tree["children"][0]["runs"], runs)
+                tree["children"][0]["cacheId"] = None
+                written = text_format.write(text_format.from_json(tree))
+                self.assertEqual(text_format.to_json(text_format.read(written)), tree)
+
+    def test_a_name_may_hold_a_line_separator(self):
+        [note] = text_format.to_json(text_format.read("- a\u2028b:: c\n"))["children"]
+        self.assertEqual(
+            (note["name"], note["runs"]), ("a\u2028b", [{"kind": "text", "text": "c", "marks": []}])
+        )
+
     def test_whitespace_is_what_the_parser_trims(self):
         # Normalized runs read back from their text only while the parser trims the same set.
         self.assertEqual(set(text_format.WHITESPACE), set(MD_TRIM_CHARS))
