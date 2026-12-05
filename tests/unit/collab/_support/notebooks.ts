@@ -28,9 +28,11 @@ export async function createNotebook(content: string, text = 'Test notebook') {
   return String(created.results[0]!.ref);
 }
 
+const LOCAL_DOCUMENT_ID = 'localDocument';
+
 /** A new notebook for a test's editors; without collaboration, the local document they share. */
 export async function createTestNotebook() {
-  return config.env.COLLAB_ENABLED ? await createNotebook('') : config.env.DEV_DOCUMENT_ID;
+  return config.env.COLLAB_ENABLED ? await createNotebook('') : LOCAL_DOCUMENT_ID;
 }
 
 /** A new notebook no other editor of the test shares, with or without collaboration. */

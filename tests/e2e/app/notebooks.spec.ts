@@ -35,7 +35,7 @@ test('a notebook opens from Home as its document, saves, renames and deletes', a
   const outline = page.getByRole('textbox', { name: 'Outline' });
   await expect(outline).toHaveAttribute('contenteditable', 'true');
   await ensureReady(page);
-  // The caret lands in the outline, as in an editor document.
+  // The caret lands in the outline.
   await page.keyboard.type('Flights');
   const notebook = await notebookRef(page, 'Lisbon trip');
   // The hub saves up to five seconds after an edit, then Django commits the file.
