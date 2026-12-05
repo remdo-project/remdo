@@ -103,14 +103,15 @@ def _save(request, workspace):
         state = base64.b64decode(data["state"])
         canonical = text_format.write(text_format.from_json(data["tree"]))
         base = data["version"]
-        if not isinstance(base, str | None):
+        author = data.get("author")
+        if not isinstance(base, str | None) or not isinstance(author, str | None):
             raise TypeError
     except KeyError, TypeError, ValueError, AttributeError:
         return _refuse("MALFORMED")
     if len(canonical.encode()) > FILE_MAX_BYTES:
         return _refuse("TOO_LARGE")
     loading = data.get("load") is True
-    return _write(workspace, base, state, data["tree"], canonical, loading, data.get("author"))
+    return _write(workspace, base, state, data["tree"], canonical, loading, author)
 
 
 @transaction.atomic

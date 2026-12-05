@@ -272,14 +272,15 @@ class WorkspaceRoomTests(TestCase):
             too_large = self.save(tree_of("- longer than eight bytes\n"), version)
             malformed = self.save({"id": None}, version)
             malformed_version = self.save(tree_of("- a\n"), [version])
+            malformed_author = self.save(tree_of("- b\n"), version, author=[str(self.owner.pk)])
             store.commit(self.workspace, self.owner, "agent", {"README.md": (version, b"\xff\n")})
             unreadable = self.client.get(self.content, **self.headers)
 
-        codes = ("TOO_LARGE", "MALFORMED", "MALFORMED", "UNREADABLE")
+        codes = ("TOO_LARGE", "MALFORMED", "MALFORMED", "MALFORMED", "UNREADABLE")
         self.assertEqual(
             [
                 (r.status_code, r.json())
-                for r in (too_large, malformed, malformed_version, unreadable)
+                for r in (too_large, malformed, malformed_version, malformed_author, unreadable)
             ],
             [(422, {"code": code}) for code in codes],
         )
