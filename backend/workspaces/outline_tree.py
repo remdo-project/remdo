@@ -198,7 +198,9 @@ class _Matching:
         self.set_cache_id(item, note_id)
 
 
-# Past this many cells, comparing the changed middle would cost too much time per edit.
+# The changed middle is compared as an old-notes × new-notes table; past this many entries only
+# notes with unchanged content keep their cache IDs. It must equal MAX_DIFF_CELLS in
+# src/headless/outline-tree/track.ts, so both pair the same notes.
 MAX_DIFF_CELLS = 4_000_000
 
 
