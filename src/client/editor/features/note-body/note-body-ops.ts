@@ -2,6 +2,7 @@ import type { ListItemNode } from '@lexical/list';
 import { $createListItemNode } from '@lexical/list';
 import { $createLineBreakNode, $getSelection, $isLineBreakNode, $isRangeSelection, $isTextNode } from 'lexical';
 import type { LexicalEditor, LexicalNode } from 'lexical';
+import { trim } from '../../../../headless/outline-tree/runs';
 import { $isCaretOnElementEdgeVisualLine } from '#client/editor/outline/selection/visual-line';
 
 import { $prependChildItems, getContentSiblings, getPreviousContentSibling, isBodyItem } from '#client/editor/outline/list-structure';
@@ -155,11 +156,11 @@ export function $removeNoteBody(body: ListItemNode): void {
 
 /** True when the body has no text content (after trimming whitespace). */
 export function isNoteBodyEmpty(body: ListItemNode): boolean {
-  return body.getTextContent().trim().length === 0;
+  return trim(body.getTextContent()) === '';
 }
 
 function isBlank(node: LexicalNode | null): boolean {
-  return $isLineBreakNode(node) || ($isTextNode(node) && node.getTextContent().trim() === '');
+  return $isLineBreakNode(node) || ($isTextNode(node) && trim(node.getTextContent()) === '');
 }
 
 /** Join `bodies`' texts, in order, into `into`, one of them, as paragraphs, removing the others; an empty body adds no text. */
