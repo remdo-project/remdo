@@ -10,7 +10,7 @@ import { $resolveRootContentList } from '#client/editor/outline/schema';
 import { getNestedList } from '#client/editor/outline/selection/tree';
 import { $getNoteId } from '#client/editor/runtime/note-ids/note-id-state';
 import { $getDocumentTextId, $hasTextId } from '#client/editor/runtime/note-ids/text-id-state';
-import { isPlainText, normalizeRuns, splitName, trimRuns, trimVerbatim, withStrike } from './runs';
+import { isPlainText, normalizeRuns, splitName, trim, trimRuns, trimVerbatim, withStrike } from './runs';
 import type { Document, Mark, Marker, OutlineNote, Run, TreeNote } from './tree';
 
 export const FORMAT_MARKS: ReadonlyArray<[TextFormatType, Mark]> = [
@@ -114,7 +114,7 @@ export function $bodyBlocks(nodes: readonly LexicalNode[]): Run[][] {
   let paragraph: LexicalNode[][] = [];
   const flushSource = () => {
     const text = source.join('\n').replace(/\n+$/, '');
-    if (text.trim()) blocks.push([{ kind: 'verbatim', text }]);
+    if (trim(text)) blocks.push([{ kind: 'verbatim', text }]);
     source = [];
   };
   const flushParagraph = () => {

@@ -34,5 +34,25 @@
       { "kind": "text", "text": " ", "marks": ["bold"] }
     ],
     "normalized": [{ "kind": "text", "text": "on ", "marks": [] }, { "kind": "date", "date": "2026-11-01" }]
+  },
+  {
+    "runs": [{ "kind": "text", "text": "a\u000b", "marks": ["bold"] }, { "kind": "text", "text": "b", "marks": [] }],
+    "normalized": [{ "kind": "text", "text": "a", "marks": ["bold"] }, { "kind": "text", "text": "\u000bb", "marks": [] }]
+  },
+  {
+    "runs": [{ "kind": "text", "text": "a\u3000", "marks": ["bold"] }, { "kind": "text", "text": "b", "marks": [] }],
+    "normalized": [{ "kind": "text", "text": "a", "marks": ["bold"] }, { "kind": "text", "text": "\u3000b", "marks": [] }]
+  },
+  {
+    "runs": [{ "kind": "text", "text": "a\u0085", "marks": ["bold"] }, { "kind": "text", "text": "b", "marks": [] }],
+    "normalized": [{ "kind": "text", "text": "a\u0085", "marks": ["bold"] }, { "kind": "text", "text": "b", "marks": [] }]
+  },
+  {
+    "runs": [{ "kind": "text", "text": "a\ufeff", "marks": ["bold"] }, { "kind": "text", "text": "b", "marks": [] }],
+    "normalized": [{ "kind": "text", "text": "a\ufeff", "marks": ["bold"] }, { "kind": "text", "text": "b", "marks": [] }]
+  },
+  {
+    "runs": [{ "kind": "text", "text": "\u2028\u001fa\u0085\u3000", "marks": [] }],
+    "normalized": [{ "kind": "text", "text": "\u001fa\u0085", "marks": [] }]
   }
 ]

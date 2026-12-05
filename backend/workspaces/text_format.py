@@ -18,7 +18,12 @@ from markdown_it import MarkdownIt
 # Deep enough for any outline people write; the parser's default of 20 levels drops content
 # nested past nine list levels, which would leave part of a document unread.
 MAX_NESTING = 400
-NAME = re.compile(r"^(.*?[^\\\s])::(?: |$)")
+# The format's whitespace (docs/format.md), as WHITESPACE in src/headless/outline-tree/runs.ts.
+WHITESPACE = (
+    "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008"
+    "\u2009\u200a\u2028\u2029\u202f\u205f\u3000"
+)
+NAME = re.compile(rf"^(.*?[^\\{re.escape(WHITESPACE)}])::(?: |$)")
 PROPERTY = re.compile(r"^id::(?: |$)")
 # A quote line without `>` continues a paragraph lazily, so its indent is not content.
 QUOTE = re.compile(r"^\s*(?:>\s?)?")
@@ -303,7 +308,7 @@ class _Reader:
         name = _looks_named(content)
         if name:
             note.name = name.group(1)
-            tokens = _strip_prefix(tokens, re.compile(re.escape(note.name) + r"::\s?"))
+            tokens = _strip_prefix(tokens, re.compile(re.escape(note.name) + ":: ?"))
             content = content[name.end() :]
         note.runs = _runs(tokens, content)
 
@@ -325,7 +330,8 @@ def _runs(tokens, content, breaks=False):
     if unmodelled:
         # A hard break keeps the text on its lines; other continuation lines join into one.
         if unmodelled.type == "hardbreak":
-            source = "\n".join(line.lstrip() for line in content.strip().split("\n"))
+            lines = content.strip(WHITESPACE).split("\n")
+            source = "\n".join(line.lstrip(WHITESPACE) for line in lines)
         else:
             source = re.sub(r"\n\s*", " ", content).strip()
         return [Run("verbatim", source)]
@@ -399,7 +405,7 @@ def body_blocks(lines):
 
     def verbatim(stop):
         text = "\n".join(lines[source_first:stop]).strip("\n")
-        if text.strip():
+        if text.strip(WHITESPACE):
             blocks.append([Run("verbatim", text)])
 
     index = 0
@@ -449,7 +455,7 @@ def _normalize(runs):
                     end += 1
                 for edge in (range(index, end), range(end - 1, index - 1, -1)):
                     for i in edge:
-                        if not (isinstance(segment[i][0], str) and segment[i][0].isspace()):
+                        if not (isinstance(segment[i][0], str) and segment[i][0] in WHITESPACE):
                             break
                         segment[i][1].discard(mark)
                 index = end
@@ -491,9 +497,9 @@ def _shared_marks(link):
 def _trim(runs):
     """Whitespace at a text's edges isn't Text, but a code span's own spaces are its content."""
     if runs and runs[0].kind == "text" and "code" not in runs[0].marks:
-        runs[0].text = runs[0].text.lstrip()
+        runs[0].text = runs[0].text.lstrip(WHITESPACE)
     if runs and runs[-1].kind == "text" and "code" not in runs[-1].marks:
-        runs[-1].text = runs[-1].text.rstrip()
+        runs[-1].text = runs[-1].text.rstrip(WHITESPACE)
     return [run for run in runs if run.kind != "text" or run.text]
 
 
@@ -585,19 +591,12 @@ def _note_json(note):
     }
 
 
-# What String.prototype.trim removes, which str.strip's default doesn't match.
-JS_WHITESPACE = (
-    "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008"
-    "\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
-)
-
-
 def is_checked(note):
     """Whether an outline note is checked: its checkbox says so, or it has none and all its text,
     dates aside, is struck through, as isStruck in src/headless/outline-tree/runs.ts reads it."""
     if note.checkbox is not None:
         return note.checkbox == "checked"
-    texts = [run for run in _text_runs(note.runs) if run.text.strip(JS_WHITESPACE)]
+    texts = [run for run in _text_runs(note.runs) if run.text.strip(WHITESPACE)]
     return bool(texts) and all("strike" in run.marks for run in texts)
 
 
@@ -698,7 +697,7 @@ def _joined_name(name, text):
     """joinName in src/headless/outline-tree/runs.ts: text that would read as named keeps a
     backslash before its `::`."""
     if name is not None:
-        return f"{name}:: {text}".rstrip()
+        return f"{name}:: {text}".rstrip(WHITESPACE)
     named = _looks_named(text)
     return f"{named.group(1)}\\{text[len(named.group(1)) :]}" if named else text
 
@@ -966,11 +965,11 @@ class _Writer:
         for index in range(written.line, self.spellings.ends[id(written)]):
             line = self.spellings.lines[index]
             kept = line[min(old, len(_leading(line))) :]
-            self.put(indent + kept if line.strip() else "", index)
+            self.put(indent + kept if line.strip(WHITESPACE) else "", index)
 
     def put_kept(self, written, lines, indent):
         for index, line in enumerate(lines, written.span[0]):
-            self.put(indent + line if line.strip() else "", index)
+            self.put(indent + line if line.strip(WHITESPACE) else "", index)
 
     def put_id_line(self, note_id, written, indent="", separate=False):
         if written is not None and written.id == note_id and written.id_line is not None:
@@ -1030,7 +1029,7 @@ class _Writer:
                     text = _note_text(child)
                     # Trailing `#`s after a space would read as the heading's closing sequence.
                     text = re.sub(r"(^|[ \t])(#+)([ \t]*)$", r"\1\\\2\3", text)
-                    self.put(f"{'#' * child.marker[1]} {text}".rstrip())
+                    self.put(f"{'#' * child.marker[1]} {text}".rstrip(WHITESPACE))
                 self.owner_children(child.children, child.id, written)
                 numbering.previous = None
                 content_column = None
@@ -1064,7 +1063,7 @@ class _Writer:
                 text = text.replace("::", "\\::", 1)
             continued = indent + " " * max(4, len(marker) + 1)
             first_line, *more = text.split("\n")
-            self.put(f"{indent}{marker} {box}{first_line}".rstrip())
+            self.put(f"{indent}{marker} {box}{first_line}".rstrip(WHITESPACE))
             for line in more:
                 self.put(continued + line)
         width = _item_indent(self.out[start].lstrip().expandtabs(4))
@@ -1183,7 +1182,7 @@ def _quoted(source):
 def _note_text(note):
     text = write_runs(note.runs, line_start=True)
     if note.name is not None:
-        return f"{note.name}:: {text}".rstrip()
+        return f"{note.name}:: {text}".rstrip(WHITESPACE)
     return text.replace("::", "\\::", 1) if _looks_named(text) else text
 
 

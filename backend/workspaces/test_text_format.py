@@ -413,6 +413,17 @@ class OutlineTreeTests(SimpleTestCase):
                     [text_format._run_json(run) for run in normalized], case["normalized"]
                 )
 
+    def test_normalized_runs_read_back_from_the_text_written_for_them(self):
+        # The parser applies its own whitespace at mark and text edges; normalized runs must agree.
+        cases = json.loads((REPO / "tests/fixtures/outline-tree/runs.json").read_text("utf8"))
+        for case in cases:
+            with self.subTest(runs=case["normalized"]):
+                tree = text_format.to_json(text_format.read("- x\n"))
+                tree["children"][0]["runs"] = case["normalized"]
+                text = text_format.write(text_format.from_json(tree))
+                [note] = text_format.to_json(text_format.read(text))["children"]
+                self.assertEqual(note["runs"], case["normalized"])
+
     def test_cache_ids_survive_the_json(self):
         document = text_format.Document(
             children=[
