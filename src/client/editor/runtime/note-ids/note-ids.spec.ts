@@ -1,5 +1,7 @@
 import { $createListItemNode, $createListNode } from '@lexical/list';
+import type { ListItemNode } from '@lexical/list';
 import { $createParagraphNode, $createTextNode, $getRoot, $setState } from 'lexical';
+import type { SerializedEditorState } from 'lexical';
 import { describe, expect, it, vi } from 'vitest';
 
 import { brokenEditorStates } from '#tests-common/broken-editor-states';
@@ -9,9 +11,12 @@ import {
   pressKey,
   readOutline,
   meta,
+  createMountedLexicalEditor,
 } from '#tests';
 import { createNoteIdAvoiding } from '#domain/notes/ids';
-import { noteIdState } from '#client/editor/runtime/note-ids/note-id-state';
+import { $getNoteId, noteIdState } from '#client/editor/runtime/note-ids/note-id-state';
+import { $normalizeNoteIdsOnLoad } from '#client/editor/runtime/note-ids/note-id-normalization';
+import { editorNodes } from '#client/editor/runtime/nodes';
 import { REORDER_NOTES_DOWN_COMMAND } from '#client/editor/foundation/commands';
 
 
@@ -70,35 +75,33 @@ describe('note ids', () => {
 });
 
 describe('note id normalization on load', () => {
+  function normalizeOnLoad(state: SerializedEditorState) {
+    const { editor, dispose } = createMountedLexicalEditor({ namespace: 'note-id-normalization', nodes: editorNodes });
+    editor.setEditorState(editor.parseEditorState(state));
+    editor.update(() => $normalizeNoteIdsOnLoad($getRoot(), 'doc'), { discrete: true });
+    const notes = editor.read(() => $getRoot().getAllTextNodes().map((node) => ({
+      text: node.getTextContent(),
+      noteId: $getNoteId(node.getParentOrThrow() as ListItemNode),
+    })));
+    dispose();
+    return notes;
+  }
+
   it(
     'backfills missing noteIds while preserving content order',
-    meta({
-      editorState: brokenEditorStates.missingNoteId,
-      fixtureSchemaBypass: true,
-      expectedConsoleIssues: ['runtime.invariant note-id-normalized missing-note-id path=0'],
-    }),
-    async ({ remdo }) => {
-      const outline = readOutline(remdo);
-      expect(outline).toHaveLength(1);
-      expect(outline[0]?.text).toBe('note1');
-      expect(outline[0]?.noteId).toEqual(expect.any(String));
+    meta({ expectedConsoleIssues: ['runtime.invariant note-id-normalized missing-note-id path=0'] }),
+    () => {
+      expect(normalizeOnLoad(brokenEditorStates.missingNoteId)).toEqual([{ text: 'note1', noteId: expect.any(String) }]);
     }
   );
 
   it(
     'resolves duplicate noteIds while preserving the first occurrence',
-    meta({
-      editorState: brokenEditorStates.duplicateNoteId,
-      fixtureSchemaBypass: true,
-      expectedConsoleIssues: ['runtime.invariant note-id-normalized duplicate-note-id path=1'],
-    }),
-    async ({ remdo }) => {
-      const outline = readOutline(remdo);
-      expect(outline.map((note) => note.text)).toEqual(['note1', 'note2']);
-
-      const [first, second] = outline;
-      expect(first?.noteId).toBe('duplicated');
-      expect(second?.noteId).toEqual(expect.any(String));
+    meta({ expectedConsoleIssues: ['runtime.invariant note-id-normalized duplicate-note-id path=1'] }),
+    () => {
+      const [first, second] = normalizeOnLoad(brokenEditorStates.duplicateNoteId);
+      expect(first).toEqual({ text: 'note1', noteId: 'duplicated' });
+      expect(second).toEqual({ text: 'note2', noteId: expect.any(String) });
       expect(second?.noteId).not.toBe('duplicated');
     }
   );
