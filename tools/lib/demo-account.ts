@@ -75,8 +75,8 @@ export async function resetDemoAccount(
 
   const notebooks = await (await session.request('GET', '/api/notebooks')).json() as NotebookSharing[];
   const owned = notebooks.filter((notebook) => notebook.sharedBy === null);
-  const operations: OperationRequest[] = owned.map((notebook) => ({ op: 'delete', target: notebook.id, withChildren: true }));
-  if (emptyNotebook !== false) operations.push({ op: 'insert', parent: 'me', kind: 'notebook', text: emptyNotebook });
-  if (operations.length > 0) await session.call(operations);
+  // A call changes one source, and each notebook is its own source, as is the account root.
+  for (const notebook of owned) await session.call([{ op: 'delete', target: notebook.id, withChildren: true }]);
+  if (emptyNotebook !== false) await session.call([{ op: 'insert', parent: 'me', kind: 'notebook', text: emptyNotebook }]);
   return { deleted: owned.length, sharedRemaining: notebooks.length - owned.length };
 }

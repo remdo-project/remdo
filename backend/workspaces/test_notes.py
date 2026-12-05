@@ -780,6 +780,14 @@ class SingleFileWorkspaceTests(TestCase):
         self.assertEqual(refusal.exception.code, "FAILED_PRECONDITION")
         self.assertEqual(store.read(self.workspace, "README.md").content, b"- a2\n- b2\n")
 
+    def test_set_content_keeps_the_references_of_the_notes_it_continues(self):
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n- b\n- c\n- d\n")})
+        (a, b, c, d), read = self.read_notes()
+
+        self.set_content("- a\n- b, edited\n- d\n- c\n", read)
+
+        self.assertEqual(self.read_notes()[0], [a, b, d, c])
+
     def test_a_note_set_content_removed_keeps_its_reference_gone_when_its_text_returns(self):
         store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n- b\n")})
         (_, b), read = self.read_notes()

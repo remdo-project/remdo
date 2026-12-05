@@ -264,9 +264,9 @@ and members' browser sessions; integrations change it through
 state, with the file version it builds on, and its tree; it is deleted with its
 notebook. The document's current tree is the
 row's tree when that reads as the current file, and otherwise the file's tree
-with notes matched to the row's tree, if any, as [Apply](#outline-tree)
-matches them; the row keeps the cache IDs this gives, and the file is
-unchanged.
+with the cache IDs [Track](#outline-tree) gives it from the row's tree, if
+any, then matched to that tree as [Apply](#outline-tree) matches; the row
+keeps the cache IDs this gives, and the file is unchanged.
 
 - **Load:** when the row's state builds on the document's current file
   version, the room loads it. Otherwise, with no row or after the file changed

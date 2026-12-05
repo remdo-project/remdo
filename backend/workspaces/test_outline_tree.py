@@ -17,6 +17,17 @@ def notes_of(tree):
     return list(outline_tree.in_order(tree["children"]))
 
 
+def with_cache_ids(text):
+    tree = tree_of(text)
+    for index, note in enumerate(notes_of(tree)):
+        note["cacheId"] = note.get("id") or f"n{index}"
+    return tree
+
+
+def cache_ids(tree):
+    return [note["cacheId"] for note in notes_of(tree)]
+
+
 class MatchTests(SimpleTestCase):
     """Matching a read tree's notes to a base tree's, as Apply matches them."""
 
@@ -25,16 +36,14 @@ class MatchTests(SimpleTestCase):
         cases = yaml.safe_load((REPO / "tests/fixtures/outline-tree/match.yaml").read_text("utf8"))
         for case in cases:
             with self.subTest(case["name"]):
-                base = tree_of(case["base"])
-                for index, note in enumerate(notes_of(base)):
-                    note["cacheId"] = note.get("id") or f"n{index}"
-                ids = [note["cacheId"] for note in notes_of(base)]
+                base = with_cache_ids(case["base"])
+                ids = cache_ids(base)
 
                 read = tree_of(case["read"])
                 read["id"] = case.get("documentId")
                 matched = outline_tree.match(read, base)
 
-                taken = [note["cacheId"] for note in notes_of(matched)]
+                taken = cache_ids(matched)
                 self.assertEqual(
                     [ids.index(cache_id) if cache_id in ids else None for cache_id in taken],
                     case["takes"],
@@ -66,20 +75,49 @@ class MatchTests(SimpleTestCase):
         self.assertTrue(all(note["cacheId"] for note in notes_of(matched)))
 
 
+class TrackTests(SimpleTestCase):
+    def test_the_shared_cases(self):
+        # The same cases run on trackCacheIds (src/headless/outline-tree/track.spec.ts).
+        cases = yaml.safe_load((REPO / "tests/fixtures/outline-tree/track.yaml").read_text("utf8"))
+        for case in cases:
+            with self.subTest(case["name"]):
+                base = with_cache_ids(case["base"])
+                ids = cache_ids(base)
+
+                taken = cache_ids(outline_tree.track(base, tree_of(case["read"])))
+
+                self.assertEqual(
+                    [None if each is None else ids.index(each) for each in taken], case["takes"]
+                )
+
+    def test_unchanged_notes_keep_their_cache_ids_between_edits_too_far_apart_to_compare(self):
+        count = 2100
+        # Every tenth note is empty, so unchanged notes share content too.
+        texts = ["" if index % 10 == 5 else f"n{index}" for index in range(count)]
+        base = with_cache_ids("".join(f"- {text}\n" for text in texts))
+        edited = ["first, edited", *texts[1:-1], "last, edited"]
+
+        tracked = outline_tree.track(base, tree_of("".join(f"- {text}\n" for text in edited)))
+
+        self.assertEqual(cache_ids(tracked)[1:-1], [f"n{index}" for index in range(1, count - 1)])
+
+
 class CurrentTreeTests(SimpleTestCase):
     def test_a_row_tree_that_reads_as_the_file_is_the_current_tree(self):
         tree = outline_tree.match(tree_of("- a\n"))
 
         self.assertIs(outline_tree.current(tree, tree_of("- a\n")), tree)
 
-    def test_a_row_tree_that_doesnt_read_as_the_file_gives_its_cache_ids_to_the_files_reading(self):
-        tree = outline_tree.match(tree_of("- a\n- b\n"))
+    def test_a_file_edited_since_the_row_tree_keeps_the_cache_ids_of_the_notes_it_continues(self):
+        tree = outline_tree.match(tree_of("- a\n- b\n    - child\n- c\n"))
 
-        current = outline_tree.current(tree, tree_of("- a\n- c\n"))
+        current = outline_tree.current(tree, tree_of("- a\n- b, edited\n- c\n    - child\n"))
 
-        self.assertEqual(outline_tree.stripped(current), tree_of("- a\n- c\n"))
-        self.assertEqual(current["children"][0]["cacheId"], tree["children"][0]["cacheId"])
-        self.assertNotEqual(current["children"][1]["cacheId"], tree["children"][1]["cacheId"])
+        a, b, child, c = cache_ids(tree)
+        self.assertEqual(
+            outline_tree.stripped(current), tree_of("- a\n- b, edited\n- c\n    - child\n")
+        )
+        self.assertEqual(cache_ids(current), [a, b, c, child])
 
 
 class KeptTreeTests(TestCase):

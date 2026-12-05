@@ -152,7 +152,7 @@ describe('notebook rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
     }
   });
 
-  it('keep the cache IDs of notes an outside change to the file leaves alone', async () => {
+  it('keep the cache IDs of notes an outside change to the file continues, an edited one too', async () => {
     const notebook = await createNotebook('- a\n- b\n- c\n');
     const room = await open(notebook);
     try {
@@ -163,9 +163,7 @@ describe('notebook rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
       await room.persisted();
 
       await expect.poll(() => texts(readTree(room.doc))).toEqual(['a', 'b by agent', 'c']);
-      const after = cacheIds(readTree(room.doc));
-      expect([after[0], after[2]]).toEqual([before[0], before[2]]);
-      expect(after[1]).not.toBe(before[1]);
+      expect(cacheIds(readTree(room.doc))).toEqual(before);
     } finally {
       room.close();
     }

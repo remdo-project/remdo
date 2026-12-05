@@ -1,0 +1,161 @@
+# Each case tracks a tree read from an edit of a document's text to the tree the text was written
+# from (docs/architecture.md, under Outline tree):
+# - base: the text the base tree was written as; its notes hold the cache IDs n0, n1, … in document
+#   order, or the ID their text writes;
+# - read: the edited text the read tree comes from;
+# - takes: for each note of the read tree, in document order, the index of the base note whose
+#   cache ID it takes, or null for none.
+
+- name: an edited note keeps its cache ID
+  base: |
+    - One
+    - Two
+    - Three
+  read: |
+    - One
+    - Two, edited
+    - Three
+  takes: [0, 1, 2]
+
+- name: a note rewritten in place keeps its cache ID
+  base: |
+    - One
+    - Two
+    - Three
+  read: |
+    - One
+    - Unrelated
+    - Three
+  takes: [0, 1, 2]
+
+- name: an inserted note takes none, and those after it keep theirs
+  base: |
+    - One
+    - Two
+    - Three
+  read: |
+    - One
+    - New
+    - Two
+    - Three
+  takes: [0, null, 1, 2]
+
+- name: no notes pair where more were added than removed
+  base: |
+    - One
+    - Two
+    - Three
+  read: |
+    - One
+    - X
+    - Y
+    - Three
+  takes: [0, null, null, 2]
+
+- name: a note moved unchanged keeps its cache ID
+  base: |
+    - One
+    - Two
+    - Three
+  read: |
+    - Two
+    - Three
+    - One
+  takes: [1, 2, 0]
+
+- name: notes swapped unchanged keep theirs
+  base: |
+    - A
+    - B
+    - C
+    - D
+  read: |
+    - D
+    - B
+    - C
+    - A
+  takes: [3, 1, 2, 0]
+
+- name: a moved note keeps its own cache ID rather than giving it to a note inserted in its place
+  base: |
+    - One
+    - Two
+    - Three
+    - Four
+  read: |
+    - One
+    - New
+    - Three
+    - Four
+    - Two
+  takes: [0, null, 2, 3, 1]
+
+- name: notes rewritten in place pair by kind
+  base: |
+    - One
+        > Details
+    - Two
+  read: |
+    - One
+    - Three
+        > Details, edited
+  takes: [0, 2, 1]
+
+- name: a note indented under its sibling keeps its cache ID, as do its children
+  base: |
+    - One
+    - Two
+        - Child
+  read: |
+    - One
+        - New
+        - Two
+            - Child
+  takes: [0, null, 1, 2]
+
+- name: a note moved unchanged to another parent keeps its cache ID
+  base: |
+    - One
+        - Child
+    - Two
+  read: |
+    - One
+    - Two
+        - Child
+  takes: [0, 2, 1]
+
+- name: notes pair by written ID whatever their content
+  base: |
+    - P
+    - A
+        - id:: foo
+    - B
+    - Q
+  read: |
+    - P
+    - B, edited
+    - A, edited
+        - id:: foo
+    - Q
+  takes: [0, null, 1, 3]
+
+- name: a cache ID goes only to a note of the same kind
+  base: |
+    - One
+        > Details
+  read: |
+    - One
+        - Details
+  takes: [0, null]
+
+- name: a duplicated note's cache ID goes to one note
+  base: |
+    - One
+    - Two
+    - Three
+  read: |
+    - One
+    - One
+    - Two
+    - Three
+  takes: [0, null, 1, 2]

@@ -185,22 +185,16 @@ Gaps:
   The file then saves the nearest shape it holds, a list item or the heading's
   child, while the editor keeps showing what was typed and the source pane
   turns read-only.
-- **Slow saves of large documents.** A live save of a 10,000-note document
-  takes about 2 seconds of Python CPU in the hub's write path, mostly the text
-  edit and two reads, and Django's synchronous views run one at a time, so it
-  holds up other users' requests.
+- **Slow saves of large documents.** A live save that changes a 10,000-note
+  document's text takes about 2 seconds of Python CPU in the hub's write path,
+  mostly reading three texts: the room's, the file's and the edit's. Django's
+  synchronous views run one at a time, so it holds up other users' requests
+  (see Server capacity under load). Keeping each file version's parsed text, as
+  its reading is kept, would skip the file's read; whether that cache is shared
+  depends on how saves stop blocking each other, threads or processes.
 - **Partial room saves.** Outside development and tests, the editor's
   configuration only reports a load error, so a notebook room whose state
   doesn't load whole reads, and saves to its file, as what loaded.
-- **Cache IDs through recovery.** [Notebook document state](architecture.md#notebook-document-state)
-  gives a file changed by Set content, or outside RemDo, the cache IDs that
-  matching its tree to the cache row's gives, as [Apply](architecture.md#outline-tree) matches. That keeps a
-  note whose text is unchanged among its siblings, but a note the file edits
-  or moves to another parent is recreated, losing its fold state and its cache
-  ID, which its zoom URL and reference hold when it has no `id::`. A spike
-  measured 29% of cache IDs lost after 20 edits. [Track](architecture.md#outline-tree) keeps
-  them except notes both moved and edited, or edited beside an inserted or
-  deleted note, but Set content and loading a changed file don't use it yet.
 
 After cutover:
 
