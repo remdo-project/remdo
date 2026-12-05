@@ -204,7 +204,7 @@ class WorkspaceRoomTests(TestCase):
         self.assertEqual(response.json()["version"], version)
         self.assertEqual(self.readme().content, b"- one\n")
 
-    def test_a_load_after_the_file_changed_includes_its_tree_with_the_saved_cache_ids(self):
+    def test_a_load_after_the_file_changed_keeps_the_cache_ids_of_the_notes_it_continues(self):
         saved = tree_of("- one\n- two\n")
         for note, cache_id in zip(saved["children"], ("c1", "c2"), strict=True):
             note["cacheId"] = cache_id
@@ -216,8 +216,7 @@ class WorkspaceRoomTests(TestCase):
         loaded = self.load()
 
         self.assertEqual(outline_tree.stripped(loaded["tree"]), tree_of("- one\n- agent\n"))
-        self.assertEqual(loaded["tree"]["children"][0]["cacheId"], "c1")
-        self.assertNotIn(loaded["tree"]["children"][1]["cacheId"], (None, "c2"))
+        self.assertEqual([note["cacheId"] for note in loaded["tree"]["children"]], ["c1", "c2"])
         self.assertEqual(loaded["version"], self.readme().blob_hash)
 
     def test_loads_keep_the_cache_ids_they_give(self):
