@@ -48,10 +48,12 @@ RemDo currently includes:
 - stable, addressable note and document identities;
 - links between notes and documents;
 - document search and structural navigation;
+- notes kept as Markdown in notebooks, with their history, that agents can
+  read and change as text over MCP;
 - realtime collaborative editing;
 - offline editing with local persistence;
-- authenticated users and document ownership;
-- document sharing between users on the same server;
+- authenticated users and notebook ownership;
+- notebook sharing between users on the same server;
 - PWA support;
 - self-hosted Docker deployment;
 - deployment on Render.
@@ -94,14 +96,16 @@ The current application uses:
 - **IndexedDB** for local/offline document persistence;
 - **Django + django-allauth** for authentication and administration;
 - **Django REST Framework** for application APIs;
-- **Django ORM + SQLite/PostgreSQL** for server-owned metadata;
+- **Django ORM + SQLite/PostgreSQL** for server-owned data, notebook files
+  and their history included;
 - **TanStack Query** for account-scoped browser metadata caches;
 - **Caddy** for the production gateway;
 - **Vite** for the web application and PWA build;
 - **Vitest + Playwright** for testing.
 
-A RemDo instance owns its users and documents. Django owns identity, document
-metadata, and access decisions; Yjs holds collaborative document content.
+A RemDo instance owns its users and notebooks. Django owns identity, access
+decisions, and notebooks' files with their history; Yjs holds the live state of
+a document being edited.
 
 See [Architecture](docs/architecture.md) for the detailed boundaries and
 terminology.

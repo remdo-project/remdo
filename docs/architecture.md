@@ -201,7 +201,8 @@ and the Markdown between them as written. Fold state stays out of it.
 
 ### Document identity
 
-`docId` is RemDo's canonical document identity. It is intended to be globally
+`docId` is RemDo's canonical document identity: a notebook's ID, which its
+document carries. It is intended to be globally
 unique across RemDo servers and hubs. Server, source-server, and hub context
 select where a document is located and which authority issues access, but they
 are not part of canonical document identity.

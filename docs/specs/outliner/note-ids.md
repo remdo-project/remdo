@@ -11,8 +11,9 @@ notebook; the other sections cover editor notes.
 - **noteId:** an opaque identifier that uniquely identifies a note within a
   single document.
 - **documentId:** a runtime identifier for the active document, injected by the
-  environment (for example browser routing or a headless tool). Document identity
-  is globally unique as defined in [Architecture](../../architecture.md#document-identity).
+  environment (for example browser routing or a headless tool). A notebook's
+  document has its notebook's ID. Document identity is globally unique as
+  defined in [Architecture](../../architecture.md#document-identity).
 - **noteAddress:** a globally unique address composed from a document ID and a noteId.
 - **Addressable note:** any non-root note that appears as a content list item in
   the outline (the document root note, owned by [Note model](./note-model.md#definitions), is not addressable).

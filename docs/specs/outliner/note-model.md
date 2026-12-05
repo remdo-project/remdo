@@ -34,9 +34,10 @@ Adapters preserve these guarantees whenever they create, import, or export notes
 
 ## Definitions
 
-- **Document:** an outline edited as a unit: an editor document, or a
-  [Document](#note-kinds) note, a `.md` file in a notebook.
-- **Editor document:** a document containing an editor outline.
+- **Document:** an outline edited as a unit: a [Document](#note-kinds) note, a
+  `.md` file in a notebook.
+- **Editor document:** a document opened in the editor, its outline held as
+  editor notes.
 - **Account root:** the [source](#sources) owned by one account and backed by its
   account record, listing the sources the account can access.
 - **Document order:** the depth-first, pre-order traversal of editor notes in
