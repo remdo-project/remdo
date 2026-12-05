@@ -3,13 +3,11 @@ import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext
 import type { AnyLexicalCommand, LexicalEditor, EditorUpdateOptions, SerializedEditorState } from 'lexical';
 import { $createTextNode, $getRoot, $isTextNode } from 'lexical';
 import type { OpenDocument } from '#note-sdk';
-import { prepareEditorStateForRuntime } from '#client/editor/runtime/editor-state-persistence';
 import { assertEditorSchema } from './schema/assertEditorSchema';
 import { useCollaborationStatus } from '#client/editor/runtime/collaboration';
 import { markSchemaValidationSkipOnce } from '#client/editor/foundation/schema-validation-skip-once';
-import { $normalizeNoteIdsOnLoad } from '#client/editor/runtime/note-ids/note-id-normalization';
 import { $findNoteById } from '#client/editor/outline/note-traversal';
-import { TEST_BRIDGE_LOAD_TAG, TEST_BRIDGE_MUTATE_TAG } from '#client/editor/foundation/update-tags';
+import { TEST_BRIDGE_MUTATE_TAG } from '#client/editor/foundation/update-tags';
 import { getTestBridgeRegistry } from './testBridgeRegistry';
 
 type EditorOutcome =
@@ -148,22 +146,12 @@ function createTestBridgeApi(
 
   const applySerializedState = async (input: string, options?: ApplySerializedStateOptions) => {
     await ensureHydrated();
-    const runtimeState = prepareEditorStateForRuntime(JSON.parse(input) as SerializedEditorState, collab.docId);
-    const parsed = editor.parseEditorState(runtimeState);
+    const parsed = editor.parseEditorState(JSON.parse(input) as SerializedEditorState);
     await withOutcome('setEditorState', 'update', () => {
       if (options?.skipSchemaValidationOnce) {
         markSchemaValidationSkipOnce(editor);
       }
-      editor.setEditorState(parsed, { tag: TEST_BRIDGE_LOAD_TAG });
-    }, { skipSchemaValidation: options?.skipSchemaValidationOnce });
-
-    // The load is tagged, so the ListItemNode transform skips id assignment; normalization is
-    // what backfills missing ids. It must run for every load, not just a schema-bypassed one,
-    // or a document with a note lacking a noteId stays id-less.
-    await withOutcome('normalizeNoteIds', 'any', () => {
-      editor.update(() => {
-        $normalizeNoteIdsOnLoad($getRoot(), collab.docId);
-      });
+      editor.setEditorState(parsed);
     }, { skipSchemaValidation: options?.skipSchemaValidationOnce });
   };
 

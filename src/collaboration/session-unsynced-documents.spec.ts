@@ -15,6 +15,7 @@ function createSession(docId: string) {
   mock.synced = true;
   const session = new CollabSession({
     docId,
+    room: docId,
     enabled: true,
     providerFactory: createMockProviderFactory(mock),
   });
@@ -43,6 +44,7 @@ describe('collaboration session unsynced document ledger', () => {
     mock.hasLocalChanges = true;
     const session = new CollabSession({
       docId,
+      room: docId,
       enabled: true,
       providerFactory: createMockProviderFactory(mock),
     });
@@ -58,6 +60,7 @@ describe('collaboration session unsynced document ledger', () => {
     const mock = createMockProvider();
     const session = new CollabSession({
       docId,
+      room: docId,
       enabled: true,
       providerFactory: createMockProviderFactory(mock),
     });
@@ -78,6 +81,7 @@ describe('collaboration session unsynced document ledger', () => {
     const mock = createMockProvider();
     const session = new CollabSession({
       docId,
+      room: docId,
       enabled: true,
       providerFactory: createMockProviderFactory(mock),
     });
@@ -109,6 +113,7 @@ describe('collaboration session unsynced document ledger', () => {
     const mock = createMockProvider();
     const session = new CollabSession({
       docId: 'shared-doc',
+      room: 'shared-doc',
       enabled: true,
       providerFactory: createMockProviderFactory(mock),
     });
@@ -132,6 +137,7 @@ describe('collaboration session unsynced document ledger', () => {
     const mock = createMockProvider();
     const session = new CollabSession({
       docId: 'shared-doc',
+      room: 'shared-doc',
       enabled: true,
       providerFactory: createMockProviderFactory(mock),
     });
@@ -152,6 +158,7 @@ describe('collaboration session unsynced document ledger', () => {
     const mock = createMockProvider();
     const session = new CollabSession({
       docId: 'doc-a',
+      room: 'doc-a',
       enabled: true,
       providerFactory: createMockProviderFactory(mock),
     });

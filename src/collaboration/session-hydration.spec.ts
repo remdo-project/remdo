@@ -17,6 +17,7 @@ describe('collaboration session hydration', () => {
     const mock = createMockProvider();
     const session = new CollabSession({
       docId: 'cachedDoc',
+      room: 'cachedDoc',
       enabled: true,
       providerFactory: createMockProviderFactory(mock),
     });

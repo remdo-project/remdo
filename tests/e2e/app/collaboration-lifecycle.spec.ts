@@ -239,7 +239,7 @@ test('keeps offline edits unsaved until reconnect acknowledges the complete docu
     }
     const connection = createProviderFactory({ WebSocketPolyfill: OrderedSocket })(docId, new Map());
     const { provider, doc } = connection;
-    const session = new CollabSession({ enabled: true, docId, providerFactory: () => connection });
+    const session = new CollabSession({ enabled: true, docId, room: docId, providerFactory: () => connection });
     session.attach(new Map());
     try {
       await provider.connect();

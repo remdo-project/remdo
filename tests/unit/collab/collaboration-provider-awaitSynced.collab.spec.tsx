@@ -12,7 +12,7 @@ describe('collaboration session awaitSynced', { timeout: COLLAB_LONG_TIMEOUT_MS 
     const docMap = new Map<string, Y.Doc>([[docId, new Y.Doc()]]);
     const mock: MockProvider = createMockProvider();
     const factory = createMockProviderFactory(mock);
-    const session = new CollabSession({ enabled: true, docId, providerFactory: factory });
+    const session = new CollabSession({ enabled: true, docId, room: docId, providerFactory: factory });
     session.attach(docMap);
     return { session, mock };
   };

@@ -480,7 +480,8 @@ it('names the user whose edit a workspace room saves as its author', async () =>
 function workspaceClient() {
   const session = new CollabSession({
     enabled: true,
-    docId: 'workspace:ws',
+    docId: 'ws',
+    room: 'workspace:ws',
     providerFactory: createProviderFactory({
       visibleOrigin: origin,
       WebSocketPolyfill: SignedInSocket as unknown as typeof globalThis.WebSocket,
