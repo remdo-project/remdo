@@ -8,8 +8,8 @@ import {
   forEachSerializedNode,
   getSerializedNodeChildren,
   getSerializedRootNodes,
-} from '../../../../tests/unit/_support/lib/serialized';
-import { transformSerializedEditorState } from '#client/editor/runtime/serialized-editor-state';
+} from './_support/lib/serialized';
+import { transformSerializedEditorState } from '#tools/serialized-editor-state';
 
 type NodeWithChildren = SerializedLexicalNode & { children: SerializedLexicalNode[] };
 

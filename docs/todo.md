@@ -149,12 +149,8 @@ deploys to production:
 
 Steps, in order:
 
-1. **Cleanup.** Editor documents remain in the migration, a read-only admin,
-   and the editor's loading and repair of saved editor states: link `docId`
-   rehydration, the persisted-JSON rules of [note IDs](specs/outliner/note-ids.md) and
-   [links](specs/outliner/links.md), missing-`noteId` load repair and the test bridge's
-   serialized-state loading. The editor session still defaults its room to the
-   document ID. Remove those, give the
+1. **Cleanup.** Editor documents remain in the migration and a read-only
+   admin. Remove those, give the
    remaining kinds note operations or retire them, rename what remains of the
    open document to the editor session, update the published OpenAI plugin as
    the MCP change needs, and remove the [format](format.md)'s note on existing
@@ -584,6 +580,12 @@ concrete unmet need.
   [coverage policy](dev/testing.md#coverage) and drop or simplify
   change-detector, duplicate, and setup-revalidating tests. Waiting avoids
   conflicts with that branch.
+- **Dev runtime lifecycle flakes in CI.** `tests/unit/dev-runtime-lifecycle.spec.ts`
+  fails intermittently on CI runners while passing locally. On 2026-12-05 the
+  `pnpm run dev` restart in "cleans up after a terminal interrupt" didn't write
+  its listener files within the 15-second poll, and "drains collaboration
+  before Django" exited with an unexpected code on SIGTERM. Find what slows or
+  reorders start-up and shutdown under CI load before changing the waits.
 - **Upstream ast-grep project-config validation.** Contribute upstream support
   for rejecting unknown project-config keys or shipping version-matched schemas
   with `@ast-grep/cli`, then replace the repository-owned config validator with

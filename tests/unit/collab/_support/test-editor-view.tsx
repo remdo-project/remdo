@@ -9,7 +9,7 @@ export function TestEditorView({
   viewProps = {},
 }: {
   docId: string;
-  room?: string;
+  room: string;
   viewProps?: EditorViewBindings;
 }) {
   const controlledZoomNoteId = viewProps.zoomNoteId;

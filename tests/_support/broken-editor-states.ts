@@ -2,8 +2,7 @@ import { editorState, note, text, wrapper } from './editor-states';
 
 /**
  * Invalid editor states, which test documents can't hold, shared by schema-check and load-time repair
- * tests: the shapes older saves, imports, other writers or merged concurrent edits can hand the
- * editor.
+ * tests: the shapes other writers or merged concurrent edits can hand the editor.
  */
 export const brokenEditorStates = {
   missingNoteId: editorState(note(undefined, 1, [text('note1')])),

@@ -1,7 +1,6 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { config } from '#config';
 import { workspaceRoom } from '#platform/net/workspace-room';
 import { createSeparateTestWorkspace } from '#tests-collab/workspaces';
 import { EditorViewProvider, useOpenDocument } from '#client/editor/view/EditorViewProvider';
@@ -54,7 +53,7 @@ function EditorWithConsumer() {
     <TestMantineProvider>
       <EditorViewProvider docId={hydration.docId} onZoomNoteIdChange={() => {}}>
         <ImmediateSearchConsumer />
-        <Editor docId={hydration.docId} room={config.env.COLLAB_ENABLED ? workspaceRoom(hydration.docId) : undefined} accountId={undefined} statusPortalRoot={null} onSelectHome={() => {}} />
+        <Editor docId={hydration.docId} room={workspaceRoom(hydration.docId)} accountId={undefined} statusPortalRoot={null} onSelectHome={() => {}} />
       </EditorViewProvider>
     </TestMantineProvider>
   );

@@ -23,8 +23,7 @@ const nodeTests = [
   'src/headless/outline-tree/outline-tree.spec.ts',
   'src/headless/editor-export.spec.ts',
   'tests/unit/editor-state-defaults.spec.ts',
-  'src/client/editor/runtime/editor-state-persistence.spec.ts',
-  'src/client/editor/runtime/serialized-editor-state.spec.ts',
+  'tests/unit/serialized-editor-state.spec.ts',
 
   'src/document-routes/document-routes.spec.ts',
   'src/client/search/query-match.spec.ts',

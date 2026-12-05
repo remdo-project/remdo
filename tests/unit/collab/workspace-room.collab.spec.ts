@@ -312,7 +312,8 @@ describe('workspace rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
     await writeLatin1(workspace);
     const session = new CollabSession({
       enabled: true,
-      docId: workspaceRoom(workspace),
+      docId: workspace,
+      room: workspaceRoom(workspace),
       providerFactory: createProviderFactory({ visibleOrigin: resolveCollabServerOrigin() }),
     });
     const docs = new Map();

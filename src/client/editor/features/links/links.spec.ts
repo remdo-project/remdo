@@ -16,7 +16,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { $isNoteLinkNode } from '#client/editor/features/links/note-link-node';
 import type { RemdoTestApi } from '#client/editor/dev';
 import { getNoteBody } from '#client/editor/outline/selection/body-region';
-import { linkedNotesState } from '#tests-common/editor-states';
 
 async function pastePlainText(remdo: RemdoTestApi, text: string) {
   const transfer = createDataTransfer();
@@ -544,21 +543,6 @@ describe('note links (docs/specs/outliner/links.md)', () => {
       const note = $getNoteById('note1');
       const linkNode = note.getChildren().find($isLinkNode)!;
       expect(linkNode.getTextContent()).toBe('note2');
-    });
-  });
-
-  it('rehydrates same-document fixture links with current docId in runtime state', meta({ editorState: linkedNotesState }), async ({ remdo }) => {
-    remdo.validate(() => {
-      const note = $getNoteById('note1');
-      const links = note.getChildren().filter($isNoteLinkNode);
-      const sameDocLink = links[0]!;
-      const crossDocLink = links[1]!;
-
-      expect(sameDocLink.getNoteId()).toBe('note2');
-      expect(sameDocLink.getDocId()).toBe(remdo.getCollabDocId());
-
-      expect(crossDocLink.getNoteId()).toBe('remoteNote');
-      expect(crossDocLink.getDocId()).toBe('otherDoc');
     });
   });
 

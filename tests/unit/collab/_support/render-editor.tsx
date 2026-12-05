@@ -4,7 +4,6 @@ import { getTestBridgeRegistry } from '#client/editor/dev/testBridgeRegistry';
 import type { EditorViewBindings } from '#client/editor/view/EditorViewProvider';
 import { TestEditorView } from './test-editor-view';
 import { TestMantineProvider } from '#tests';
-import { config } from '#config';
 import { workspaceRoom } from '#platform/net/workspace-room';
 
 /**
@@ -26,7 +25,7 @@ export async function renderRemdoEditor(
 
   const { unmount } = render(
     <TestMantineProvider>
-      <TestEditorView docId={docId} room={config.env.COLLAB_ENABLED ? workspaceRoom(docId) : undefined} viewProps={viewProps} />
+      <TestEditorView docId={docId} room={workspaceRoom(docId)} viewProps={viewProps} />
     </TestMantineProvider>
   );
 

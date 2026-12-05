@@ -44,8 +44,7 @@ import './Editor.css';
 
 interface EditorProps {
   docId: string;
-  /** The collaboration room holding the document; `docId` by default. */
-  room?: string;
+  room: string;
   accountId: string | undefined;
   onSelectHome: () => void;
   statusPortalRoot: HTMLElement | null;

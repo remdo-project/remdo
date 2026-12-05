@@ -16,7 +16,7 @@ export function CollaborationPlugin({
 }: {
   children?: ReactNode;
   docId: string;
-  room?: string;
+  room: string;
   accountId?: string;
 }) {
   return (

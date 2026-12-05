@@ -36,7 +36,7 @@ aroundEach<TestContext>(async (run, ctx) => {
       fixture: meta.fixture,
       editorState: meta.editorState,
       document: meta.document,
-      fixtureOptions: meta.fixtureSchemaBypass ? { skipSchemaValidationOnce: true } : undefined,
+      fixtureOptions: meta.editorState ? { skipSchemaValidationOnce: true } : undefined,
     };
     const hasStart = starts.length === 1;
     setExpectedConsoleIssues(meta.expectedConsoleIssues ?? null);

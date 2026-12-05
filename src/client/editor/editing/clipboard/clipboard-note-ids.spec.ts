@@ -34,7 +34,7 @@ import { $addNoteBody } from '#client/editor/features/note-body/note-body-ops';
 import { $getNoteId, noteIdState } from '#client/editor/runtime/note-ids/note-id-state';
 import { renderRemdoEditor } from '#tests-collab/render-editor';
 import { createSeparateTestWorkspace } from '#tests-collab/workspaces';
-import { linkedNotesState } from '#tests-common/editor-states';
+import { $linkNotes } from '#tests-common/linked-notes';
 
 function findSerializedListItem(node: SerializedLexicalNode, noteId: string): SerializedNoteListItemNode | null {
   return findSerializedNode([node], (candidate): candidate is SerializedNoteListItemNode => (
@@ -306,9 +306,10 @@ describe('note ids on paste', () => {
 
   it(
     'regenerates noteIds for a cross-document cut while preserving source link targets',
-    meta({ editorState: linkedNotesState }),
+    meta({ fixture: 'flat' }),
     async ({ remdo }) => {
       const sourceDocId = remdo.getCollabDocId();
+      await remdo.mutate(() => $linkNotes(sourceDocId));
       await selectStructuralNotes(remdo, { id: 'note1' });
       const clipboardPayload = (await cutSelection(remdo)) as { nodes?: SerializedLexicalNode[] };
 
