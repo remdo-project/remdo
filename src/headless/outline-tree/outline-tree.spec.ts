@@ -396,6 +396,23 @@ describe('applying to an editor', () => {
     }));
   });
 
+  // Python's reader reads the same body from its text (test_text_format.py).
+  it('keeps a body line\'s whitespace outside the format\'s set, and other spaces after a hard break', () => {
+    const editor = editorWith({ id: null, children: [{ kind: 'body', blocks: [[text('placeholder')]], cacheId: null }] });
+    const cacheId = editor.getEditorState().read($readTree).children[0]!.cacheId!;
+    editor.update(() => {
+      $item(cacheId).clear().append(
+        $createTextNode('a'), $createLineBreakNode(), $createTextNode('\u3000b'), $createLineBreakNode(),
+        $createTextNode('\uFEFF'), $createLineBreakNode(), $createTextNode('c'),
+      );
+    }, { discrete: true });
+
+    const [body] = editor.getEditorState().read($readTree).children;
+    expect(body?.kind === 'body' && body.blocks).toEqual([
+      [text('a'), { kind: 'break' }, text('\u3000b'), { kind: 'break' }, text('\uFEFF'), { kind: 'break' }, text('c')],
+    ]);
+  });
+
   it('gives a written ID to the note writing it, renewing the note that held it only as its cache ID', () => {
     const editor = editorWith({ id: null, children: [note('cached', { cacheId: 'abc' })] });
     editor.update(() => $setNoteFolded($item('abc'), true), { discrete: true });

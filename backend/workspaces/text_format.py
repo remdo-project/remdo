@@ -333,7 +333,7 @@ def _runs(tokens, content, breaks=False):
             lines = content.strip(WHITESPACE).split("\n")
             source = "\n".join(line.lstrip(WHITESPACE) for line in lines)
         else:
-            source = re.sub(r"\n\s*", " ", content).strip()
+            source = re.sub(rf"\n[{re.escape(WHITESPACE)}]*", " ", content).strip(WHITESPACE)
         return [Run("verbatim", source)]
     top = []
     target = top
@@ -370,7 +370,7 @@ def _runs(tokens, content, breaks=False):
             push(" ")
         elif token.type == "hardbreak":
             # An empty line can't sit inside a paragraph in the editor, so breaks in a row are one.
-            while len(top) > 1 and top[-1].kind == "text" and not top[-1].text.strip():
+            while len(top) > 1 and top[-1].kind == "text" and not top[-1].text.strip(WHITESPACE):
                 if top[-2].kind != "break":
                     break
                 top.pop()

@@ -5,6 +5,7 @@ from pathlib import Path
 
 import yaml
 from django.test import SimpleTestCase
+from markdown_it.common.utils import MD_TRIM_CHARS
 
 from . import text_format
 
@@ -412,6 +413,23 @@ class OutlineTreeTests(SimpleTestCase):
                 self.assertEqual(
                     [text_format._run_json(run) for run in normalized], case["normalized"]
                 )
+
+    def test_a_body_keeps_whitespace_outside_the_set_and_other_spaces_after_a_hard_break(self):
+        # The editor reads the same body (src/headless/outline-tree/outline-tree.spec.ts).
+        tree = text_format.to_json(
+            text_format.read("- n\n    > a\\\n    > \u3000b\\\n    > \ufeff\\\n    > c\n")
+        )
+
+        [body] = tree["children"][0]["children"]
+        text = [
+            {"kind": "text", "text": each, "marks": []} for each in ("a", "\u3000b", "\ufeff", "c")
+        ]
+        brk = {"kind": "break"}
+        self.assertEqual(body["blocks"], [[text[0], brk, text[1], brk, text[2], brk, text[3]]])
+
+    def test_whitespace_is_what_the_parser_trims(self):
+        # Normalized runs read back from their text only while the parser trims the same set.
+        self.assertEqual(set(text_format.WHITESPACE), set(MD_TRIM_CHARS))
 
     def test_normalized_runs_read_back_from_the_text_written_for_them(self):
         # The parser applies its own whitespace at mark and text edges; normalized runs must agree.

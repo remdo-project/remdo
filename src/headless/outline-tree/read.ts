@@ -127,7 +127,7 @@ export function $bodyBlocks(nodes: readonly LexicalNode[]): Run[][] {
     if (isSource[index]) {
       flushParagraph();
       source.push(line.map((node) => node.getTextContent()).join(''));
-    } else if (line.every((node) => $isTextNode(node) && !node.getTextContent().trim())) {
+    } else if (line.every((node) => $isTextNode(node) && !trim(node.getTextContent()))) {
       flushParagraph();
       if (source.length > 0) source.push('');
     } else {
@@ -147,7 +147,8 @@ export function $bodyBlocks(nodes: readonly LexicalNode[]): Run[][] {
 function asWrittenLines(runs: readonly Run[]): Run[] {
   const lines = runs.flatMap((run, index): Run[] => {
     if (run.kind !== 'text' || run.marks.includes('code') || runs[index - 1]?.kind !== 'break') return [run];
-    const text = run.text.trimStart();
+    // The parser skips only spaces and tabs after a hard break.
+    const text = run.text.replace(/^[ \t]+/, '');
     return text ? [{ ...run, text }] : [];
   });
   while (lines.at(-1)?.kind === 'break') lines.pop();

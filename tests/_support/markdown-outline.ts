@@ -1,5 +1,6 @@
 import MarkdownIt from 'markdown-it';
 import type { Token } from 'markdown-it';
+import { trim } from '../../src/headless/outline-tree/runs';
 
 /** A note a test expects, read from Markdown in the RemDo text format. */
 export interface MarkdownNote {
@@ -322,14 +323,14 @@ export function readBodyBlocks(lines: string[]): Array<{ inline: Token[] } | { v
   let sourceFirst = 0;
   const verbatim = (stop: number) => {
     const text = lines.slice(sourceFirst, stop).join('\n').replace(/^\n+|\n+$/g, '');
-    if (text.trim()) blocks.push({ verbatim: text });
+    if (trim(text)) blocks.push({ verbatim: text });
   };
   for (let index = 0; index < tokens.length;) {
     const token = tokens[index]!;
     const close = token.nesting === 1 ? closeOf(tokens, index) : index;
     const inline = token.type === 'paragraph_open' ? tokens[index + 1]!.children ?? [] : null;
     // A paragraph reading as no text is source, as Python's reader keeps it.
-    if (inline && !inline.some(isUnmodelledInBody) && inline.some((each) => (each.type === 'text' || each.type === 'code_inline') && each.content.trim())) {
+    if (inline && !inline.some(isUnmodelledInBody) && inline.some((each) => (each.type === 'text' || each.type === 'code_inline') && trim(each.content))) {
       const [first, stop] = token.map!;
       verbatim(first);
       blocks.push({ inline });

@@ -4,10 +4,8 @@ import type { Mark, Run } from './tree';
 // text so a tree read from the editor matches what its written text reads back as.
 
 /** The format's whitespace (docs/format.md), as WHITESPACE in backend/workspaces/text_format.py. */
-export const WHITESPACE = '\t\n\v\f\r \u00A0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200A\u2028\u2029\u202F\u205F\u3000';
-export const WHITESPACE_CLASS = `[${WHITESPACE}]`;
-
-export const isSpace = (char: string) => char !== '' && WHITESPACE.includes(char);
+const WHITESPACE = '\t\n\v\f\r \u00A0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200A\u2028\u2029\u202F\u205F\u3000';
+export const isSpace = (char: string) => WHITESPACE.includes(char);
 
 export function trimStart(text: string): string {
   let start = 0;
