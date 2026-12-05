@@ -166,8 +166,10 @@ Steps, in order:
      notebooks, until a new package version retires them.
 3. **Migration removal.** The next release deletes the migration, the
    exporter, what it imports and editor documents' tables. Then rename the
-   Django `workspaces` app, its models, tables and Python names to notebooks;
-   the migration runs the live models, so they keep the old name until then.
+   Django `workspaces` app, its models, tables and Python names to notebooks,
+   and the Sentry event for refused room loads and saves, accepting that its
+   issues regroup; the migration runs the live models, so they keep the old
+   name until then.
 4. **Tracking cleanup.** Fold into their owners or remove what this migration
    made obsolete in this record, the [legacy backlog](legacy-backlog.md) and the format's
    Follow-up, then delete this section.
