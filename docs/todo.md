@@ -190,6 +190,14 @@ Gaps:
   takes about 2 seconds of Python CPU in the hub's write path, mostly the text
   edit and two reads, and Django's synchronous views run one at a time, so it
   holds up other users' requests.
+- **Indentation whitespace.** Python's reader measures indentation and blank
+  lines with `str.strip`, which counts U+00A0, U+3000, U+0085 and U+001C to
+  U+001F as space where Markdown counts only spaces and tabs, so a body line
+  starting with one, or holding only U+0085, loses it. Its writer's kept-spelling
+  helpers share those rules and change with them.
+- **U+FEFF in the test harness.** The JavaScript `markdown-it` that test
+  documents parse with strips U+FEFF from paragraph edges, where Python's reader
+  and the editor keep it as text, so a test document can't spell one there.
 - **Partial room saves.** Outside development and tests, the editor's
   configuration only reports a load error, so a workspace room whose state
   doesn't load whole reads, and saves to its file, as what loaded.
