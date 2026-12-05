@@ -75,8 +75,8 @@ export async function resetDemoAccount(
 
   const workspaces = await (await session.request('GET', '/api/workspaces')).json() as WorkspaceSharing[];
   const owned = workspaces.filter((workspace) => workspace.sharedBy === null);
-  const operations: OperationRequest[] = owned.map((workspace) => ({ op: 'delete', target: workspace.id, withChildren: true }));
-  if (emptyWorkspace !== false) operations.push({ op: 'insert', parent: 'me', kind: 'workspace', text: emptyWorkspace });
-  if (operations.length > 0) await session.call(operations);
+  // A call changes one source, and each workspace is its own source, as is the account root.
+  for (const workspace of owned) await session.call([{ op: 'delete', target: workspace.id, withChildren: true }]);
+  if (emptyWorkspace !== false) await session.call([{ op: 'insert', parent: 'me', kind: 'workspace', text: emptyWorkspace }]);
   return { deleted: owned.length, sharedRemaining: workspaces.length - owned.length };
 }
