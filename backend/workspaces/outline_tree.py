@@ -1,4 +1,4 @@
-"""Outline trees with cache IDs (docs/architecture.md, under Outline tree and Workspace document
+"""Outline trees with cache IDs (docs/architecture.md, under Outline tree and Notebook document
 state): the cache IDs Apply gives a tree's notes, and a document's current tree."""
 
 import copy

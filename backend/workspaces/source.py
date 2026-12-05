@@ -2,7 +2,7 @@
 
 A workspace holds one document, README.md, until multi-file workspaces return. A document's
 outline notes and bodies are read in the text format, with the cache IDs of its current tree
-(docs/architecture.md, under Workspace document state), and an operation on them changes that
+(docs/architecture.md, under Notebook document state), and an operation on them changes that
 tree, written as an edit of the file.
 """
 
