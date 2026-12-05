@@ -205,6 +205,7 @@ export function useWorkspaces() {
     workspaces,
     // Whether the account's list is known, even while sharing still loads.
     listed: query.data !== undefined,
+    refreshing: query.isFetching,
     loading: query.isPending || sharing.isPending,
     // Unlike error, ignores sharing.
     listUnavailable: query.error !== null,

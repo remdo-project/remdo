@@ -24,7 +24,8 @@ export default function NoteRoute() {
   // is kept first because the list's observers hear of the refresh only on a later task, and
   // stops matching once another navigation supersedes the close.
   const deletedAtKeyRef = useRef<string | null>(null);
-  const gone = workspaces.listed && !workspace;
+  // A cached list may predate the workspace, so only the read since opening decides it's gone.
+  const gone = workspaces.listed && !workspaces.refreshing && !workspace;
 
   useEffect(() => {
     if (gone && deletedAtKeyRef.current !== location.key) {

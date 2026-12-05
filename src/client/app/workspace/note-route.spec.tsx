@@ -165,6 +165,20 @@ it('opens a workspace created since the list was last read', async () => {
   expect(await screen.findByText('workspace trip zoomed to null')).toBeInTheDocument();
 });
 
+it('opens a workspace the list cached before it was created', async () => {
+  const { server } = serveWorkspaces([]);
+  const router = renderRoute('/n/other');
+  expect(await screen.findByText('Home {"workspaceUnavailable":true}')).toBeInTheDocument();
+
+  server.workspaces = [{ id: 'trip', text: 'Trip', sharedBy: null, members: [] }];
+  await act(() => router.navigate('/n/trip'));
+
+  expect(await screen.findByText('workspace trip zoomed to null')).toBeInTheDocument();
+  // Outlasts Home's loader, which would hold a redirect back.
+  await act(() => new Promise((resolve) => { setTimeout(resolve, 100); }));
+  expect(router.state.location.pathname).toBe('/n/trip');
+});
+
 it('opens a listed workspace when only its sharing fails to load', async () => {
   serveWorkspaces([{ id: 'trip', text: 'Trip', sharedBy: null, members: [] }]);
   const serve = globalThis.fetch;
