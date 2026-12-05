@@ -149,12 +149,8 @@ deploys to production:
 
 Steps, in order:
 
-1. **Cleanup.** Editor documents remain in the migration, a read-only admin,
-   and the editor's loading and repair of saved editor states: link `docId`
-   rehydration, the persisted-JSON rules of [note IDs](specs/outliner/note-ids.md) and
-   [links](specs/outliner/links.md), missing-`noteId` load repair and the test bridge's
-   serialized-state loading. The editor session still defaults its room to the
-   document ID. Remove those, give the
+1. **Cleanup.** Editor documents remain in the migration and a read-only
+   admin. Remove those, give the
    remaining kinds note operations or retire them, rename what remains of the
    open document to the editor session, update the published OpenAI plugin as
    the MCP change needs, and remove the [format](format.md)'s note on existing

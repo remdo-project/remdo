@@ -26,8 +26,7 @@ workspace; the other sections cover editor notes.
 4. An addressable note's `noteId` must not equal the active `documentId`.
 5. `noteId` values are stable for the lifetime of a note and do not change on
    edits, reorders, indent/outdent, or moves.
-6. `noteId` values round-trip through adapters and persisted JSON boundaries
-   unchanged for addressable notes.
+6. `noteId` values round-trip through adapters unchanged for addressable notes.
 
 ## Lifecycle
 
@@ -79,11 +78,8 @@ Behavioral clipboard rules (capture, removal, placement, and focus) live in
 - When a note is deleted, its `noteId` is no longer in use. Reuse is not
   intentionally enforced.
 
-## Persisted JSON and normalization
+## Normalization on load
 
-- [Persisted JSON state](./links.md#definitions) must include `noteId` for addressable notes.
-- Persisted JSON state must not persist the active document ID as document-level
-  identity.
 - On load, any missing or duplicate `noteId` values, or a `noteId` equal to the
   active `documentId`, must be normalized before the document is exposed to the
   app: keep existing unique IDs and assign fresh IDs to missing or colliding
