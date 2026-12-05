@@ -72,7 +72,6 @@ remdo_configure_environment() {
   unset _remdo_port_base_offset
 
   : "${COLLAB_ENABLED:=true}"
-  : "${DEV_DOCUMENT_ID:=devDoc}"
   : "${CI:=false}"
   : "${DATA_DIR:=${REMDO_ROOT%/}/data}"
   case "${DATA_DIR}" in
@@ -96,7 +95,7 @@ remdo_configure_environment() {
     remdo_assert_browser_safe_port "${VITEST_PORT}"
   fi
 
-  export NODE_ENV HOST PUBLIC_HOST PORT_BASE PORT DATA_DIR COLLAB_ENABLED DEV_DOCUMENT_ID CI TMPDIR
+  export NODE_ENV HOST PUBLIC_HOST PORT_BASE PORT DATA_DIR COLLAB_ENABLED CI TMPDIR
   export VITEST_PORT COLLAB_SERVER_PORT API_SERVER_PORT
   export AUTH_SECRET COLLAB_INTERNAL_SECRET APP_ORIGIN
   if [ "$1" = production ]; then

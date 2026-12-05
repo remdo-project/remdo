@@ -8,7 +8,8 @@ class DocumentAdmin(admin.ModelAdmin):
     list_display = ("id", "title", "owner")
     search_fields = ("title", "owner__email")
 
-    # Editor documents stay only until the text-format migration moves them.
+    # Kept to check the text-format cutover, without adding or editing; deleting an account still
+    # deletes its documents. The migration's removal deletes this admin.
     def has_add_permission(self, request):
         return False
 
