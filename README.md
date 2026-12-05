@@ -96,8 +96,7 @@ The current application uses:
 - **IndexedDB** for local/offline document persistence;
 - **Django + django-allauth** for authentication and administration;
 - **Django REST Framework** for application APIs;
-- **Django ORM + SQLite/PostgreSQL** for server-owned data, notebook files
-  and their history included;
+- **Django ORM + SQLite/PostgreSQL** for server-owned data;
 - **TanStack Query** for account-scoped browser metadata caches;
 - **Caddy** for the production gateway;
 - **Vite** for the web application and PWA build;

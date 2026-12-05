@@ -207,7 +207,7 @@ unique across RemDo servers and hubs. Server, source-server, and hub context
 select where a document is located and which authority issues access, but they
 are not part of canonical document identity.
 
-Each server that creates document IDs must allocate random IDs with enough
+Each server that creates notebooks must allocate their IDs randomly, with enough
 entropy to make cross-server collisions negligible without coordination with
 other servers. Local registries still reject collisions within one server.
 Cross-server collision detection at source-link, import, or projection
