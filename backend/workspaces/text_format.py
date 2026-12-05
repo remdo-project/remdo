@@ -333,7 +333,7 @@ def _runs(tokens, content, breaks=False):
             lines = content.strip(WHITESPACE).split("\n")
             source = "\n".join(line.lstrip(" \t") for line in lines)
         else:
-            source = re.sub(rf"\n[{re.escape(WHITESPACE)}]*", " ", content).strip(WHITESPACE)
+            source = re.sub(r"\n[ \t]*", " ", content).strip(WHITESPACE)
         return [Run("verbatim", source)]
     top = []
     target = top
@@ -1065,7 +1065,8 @@ class _Writer:
             first_line, *more = text.split("\n")
             head = f"{indent}{marker} {box}{first_line}"
             # A verbatim first line's trailing spaces can be the hard break that keeps it verbatim.
-            self.put(head if more else head.rstrip(WHITESPACE))
+            verbatim = [run.kind for run in note.runs] == ["verbatim"]
+            self.put(head if more and verbatim else head.rstrip(WHITESPACE))
             for line in more:
                 self.put(continued + line)
         width = _item_indent(self.out[start].lstrip().expandtabs(4))

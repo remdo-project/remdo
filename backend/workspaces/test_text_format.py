@@ -452,6 +452,19 @@ class OutlineTreeTests(SimpleTestCase):
                 written = text_format.write(text_format.from_json(tree))
                 self.assertEqual(text_format.to_json(text_format.read(written)), tree)
 
+    def test_a_verbatim_note_joins_lines_without_a_hard_break_past_spaces_and_tabs_only(self):
+        [note] = text_format.to_json(text_format.read("- <http://x>\n  \u3000b\n"))["children"]
+        self.assertEqual(note["runs"], [{"kind": "verbatim", "text": "<http://x> \u3000b"}])
+
+    def test_text_across_lines_is_not_written_as_a_hard_break(self):
+        tree = text_format.to_json(text_format.read("- x\n"))
+        tree["children"][0]["runs"] = [{"kind": "text", "text": "a  \nb", "marks": []}]
+
+        written = text_format.write(text_format.from_json(tree))
+
+        [note] = text_format.to_json(text_format.read(written))["children"]
+        self.assertEqual(note["runs"], [{"kind": "text", "text": "a b", "marks": []}])
+
     def test_a_name_may_hold_a_line_separator(self):
         [note] = text_format.to_json(text_format.read("- a\u2028b:: c\n"))["children"]
         self.assertEqual(
