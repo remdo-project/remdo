@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { expect, guardedTest as test, setExpectedConsoleIssues } from '#e2e/fixtures';
 import type { APIRequestContext } from '@playwright/test';
-import { waitForHealth } from './_support/helpers';
+import { waitForEditableEditor, waitForHealth } from './_support/helpers';
 import { request } from '@playwright/test';
 import * as Y from 'yjs';
 import { once } from 'node:events';
@@ -208,7 +208,7 @@ test('production launcher serves login, collaboration, and persistent data throu
   await page.getByRole('button', { name: 'New workspace', exact: true }).click();
   await page.getByRole('dialog', { name: 'New workspace' }).getByRole('button', { name: 'Create workspace' }).click();
   const editor = page.locator('.editor-input');
-  await expect(editor).toBeVisible();
+  await waitForEditableEditor(page);
   await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Server connected/u);
   await editor.click();
   await page.keyboard.type('Persisted through Django production restart');
