@@ -6,7 +6,7 @@ import type { EditorViewBindings } from '#client/editor/view/EditorViewProvider'
 interface RemdoTaskMeta {
   /** A fixture's test document by name. */
   fixture?: string;
-  /** An editor state the editor starts from, for the shapes test documents don't hold. */
+  /** A broken editor state the editor starts from, past the schema check, for shapes test documents can't hold. */
   editorState?: SerializedEditorState;
   /** A test document the editor starts from, written in the test rather than as a fixture. */
   document?: string;
