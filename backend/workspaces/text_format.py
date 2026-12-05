@@ -513,6 +513,12 @@ def _is_normal(runs):
     return True
 
 
+def _carried_marks(run):
+    if run.kind == "text":
+        return set(run.marks)
+    return _shared_marks(run) if run.kind == "link" else set()
+
+
 def _shared_marks(link):
     texts = [run for run in link.runs if run.kind == "text"]
     return set.intersection(*(set(run.marks) for run in texts)) - {"code"} if texts else set()
@@ -1235,19 +1241,32 @@ def write_runs(runs, line_start=False):
     at_start = line_start
     after_break = False
 
-    def retarget(wanted):
-        while any(mark not in wanted for mark in open_marks):
+    def reach(mark, start):
+        end = start
+        while end < len(runs) and mark in _carried_marks(runs[end]):
+            end += 1
+        return end
+
+    def close(kept):
+        while any(mark not in kept for mark in open_marks):
             out.append(CLOSE[open_marks.pop()])
-        for mark in MARK_ORDER:
-            if mark in wanted and mark not in open_marks:
-                out.append(OPEN[mark])
-                open_marks.append(mark)
+
+    def retarget(wanted, index=None):
+        close(wanted)
+        opening = [mark for mark in MARK_ORDER if mark in wanted and mark not in open_marks]
+        # The mark reaching furthest opens outermost, so the others close inside it rather than
+        # closing it and reopening it next to the whitespace a mark ends at.
+        if index is not None and len(opening) > 1:
+            opening.sort(key=lambda mark: -reach(mark, index))
+        for mark in opening:
+            out.append(OPEN[mark])
+            open_marks.append(mark)
 
     for index, run in enumerate(runs):
         if run.kind == "link":
             following = runs[index + 1] if index + 1 < len(runs) else None
             continuing = set(following.marks) if following and following.kind == "text" else set()
-            retarget(_shared_marks(run) & (set(open_marks) | continuing))
+            retarget(_shared_marks(run) & (set(open_marks) | continuing), index)
             href = f"<{run.href}>" if re.search(r"[\s()<>]", run.href) else run.href
             label = [
                 dataclasses.replace(
@@ -1256,11 +1275,38 @@ def write_runs(runs, line_start=False):
                 for inner in run.runs
             ]
             out.append(f"[{write_runs(label)}]({href})")
+        elif run.kind == "text" and "code" in run.marks:
+            retarget(set(run.marks), index)
+            out.append(_code(run.text))
         elif run.kind == "text":
-            retarget(set(run.marks))
-            out.append(
-                _code(run.text) if "code" in run.marks else _escape(run.text, at_start, after_break)
+            # A mark opening before whitespace or closing after it reads as literal text, so marks
+            # change around a text's edge whitespace, which then carries only the marks kept.
+            wanted = set(run.marks)
+            changes_at_lead = (
+                bool(open_marks or wanted) and run.text[:1].isspace() and set(open_marks) != wanted
             )
+            kept = wanted
+            if wanted and run.text[-1:].isspace():
+                following = runs[index + 1] if index + 1 < len(runs) else None
+                kept = wanted & (_carried_marks(following) if following else set())
+            changes_at_trail = kept != wanted
+            if not (changes_at_lead or changes_at_trail):
+                retarget(wanted, index)
+                out.append(_escape(run.text, at_start, after_break))
+                at_start = after_break = False
+                continue
+            core = run.text.strip()
+            start = len(run.text) - len(run.text.lstrip())
+            lead, trail = run.text[:start], run.text[start + len(core) :]
+            if lead:
+                close(wanted)
+                out.append(lead)
+            if core:
+                retarget(wanted, index)
+                out.append(_escape(core, at_start and not lead, after_break and not lead))
+            if trail:
+                close(kept)
+                out.append(trail)
         elif run.kind == "break":
             # A mark can't close at a line's start, so it closes before the break.
             retarget(set())
