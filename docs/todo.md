@@ -150,7 +150,7 @@ deploys to production:
 Steps, in order:
 
 1. **Cleanup.** Give the [editor session](specs/outliner/editor-session.md)'s
-   kinds (document, editor note and collection) note operations or retire
+   kinds (its document root, editor note and collection) note operations or retire
    them, and update the published OpenAI plugin as the MCP change needs. The
    plugin's review cases expect deletion to be impossible, so a new package
    version with cases for the note tools must be accepted before those tools

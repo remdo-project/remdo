@@ -19,7 +19,7 @@ structure.
 Adapters preserve these guarantees whenever they create, import, or export notes:
 
 - Addressability is kind-specific. An editor note or a [body](./body.md) carries a unique
-  [`noteId`](./note-ids.md) within its tree. A [document](#note-kinds) carries its separate
+  [`noteId`](./note-ids.md) within its tree. A [document](#note-kinds) carries its notebook's
   [`docId`](../../architecture.md#document-identity).
 - A contained note has exactly one canonical parent, independent of the route
   used to reach it. Its parent lists it among its children.
@@ -123,4 +123,5 @@ that path. Read returns a note's ID reference when it has an ID.
 - **Multi-file notebooks:** folders, plain files and several documents in one
   notebook, listed as the notebook's children by name, with a listing in
   place of a missing `README.md`. Renaming a file rewrites the links to it, and
-  a check reports broken links.
+  a check reports broken links. Each document then needs a
+  [docId](../../architecture.md#document-identity) of its own.
