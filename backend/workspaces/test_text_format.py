@@ -166,6 +166,9 @@ class RoundTripTests(SimpleTestCase):
         )
         self.assertEqual(written, "- twice\n    - id:: first\n- bad\n")
 
+    def test_an_id_ending_in_a_character_outside_the_format_whitespace_is_invalid(self):
+        self.assertIsNone(text_format.read("- a\n    - id:: k3x9\u0085\n").children[0].id)
+
     def test_canonical_spelling(self):
         cases = {
             "* a\n* b\n": "- a\n- b\n",

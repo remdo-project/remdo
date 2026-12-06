@@ -178,7 +178,7 @@ function readList(
         if (name === 'id' && stated.has(name)) throw new Error(`A note's later id:: lines state nothing; it already has ${frame.note!.id}.`);
         if (frame.note && !stated.has(name)) {
           const text = plainText(withoutCheckbox(tokens[index + 2]!.children ?? [], box));
-          const value = text.slice(text.indexOf('::') + 2).trim();
+          const value = trim(text.slice(text.indexOf('::') + 2));
           if (name === 'id' && !/^\S+$/.test(value)) throw new Error('An id:: line holds one ID.');
           if (name === 'id') frame.note.id = value;
           if (name === 'folded' && value === 'true') frame.note.folded = true;
@@ -253,10 +253,10 @@ function readBody(tokens: Token[], open: number, frame: Frame, lines: string[]):
   }
   const [start, end] = tokens[open]!.map!;
   const source = lines.slice(start, end);
-  if (source.some((line) => !/^\s*>/.test(line))) {
+  if (source.some((line) => !/^[ \t]*>/.test(line))) {
     throw new Error('Every body line starts with >, on its own line below the note\'s text.');
   }
-  frame.item!.bodySource = source.map((line) => line.replace(/^\s*> ?/, ''));
+  frame.item!.bodySource = source.map((line) => line.replace(/^[ \t]*> ?/, ''));
   note.body = frame.item!.bodySource.join('\n');
   frame.textRead = true;
   return closeOf(tokens, open);

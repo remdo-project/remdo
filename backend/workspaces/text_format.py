@@ -262,7 +262,7 @@ class _Reader:
             self.identified.add(id(owner))
             owner.id_line = line
             text = _plain(_strip_prefix(inline.children or [], CHECKBOX))
-            value = text.partition("::")[2].strip()
+            value = text.partition("::")[2].strip(WHITESPACE)
             if NOTE_ID.fullmatch(value):
                 owner.id = value
 
@@ -467,7 +467,9 @@ def _normalize(runs):
                     end += 1
                 for edge in (range(index, end), range(end - 1, index - 1, -1)):
                     for i in edge:
-                        if not (isinstance(segment[i][0], str) and segment[i][0] in WHITESPACE):
+                        if not (
+                            isinstance(segment[i][0], str) and not segment[i][0].strip(WHITESPACE)
+                        ):
                             break
                         segment[i][1].discard(mark)
                 index = end
@@ -490,10 +492,7 @@ def _normalize(runs):
     for run in runs:
         if run.kind == "text":
             # Only a text's edge whitespace can lose a mark, so the rest stays whole.
-            core = run.text.strip(WHITESPACE)
-            start = len(run.text) - len(run.text.lstrip(WHITESPACE))
-            parts = (run.text[:start], core, run.text[start + len(core) :])
-            segment.extend((part, set(run.marks)) for part in parts if part)
+            segment.extend((part, set(run.marks)) for part in _edges(run.text) if part)
         elif run.kind == "link":
             # A link whose label carries a mark doesn't end that mark's span around it.
             segment.append((run, _shared_marks(run)))
@@ -502,6 +501,13 @@ def _normalize(runs):
             out.append(run)
     flush()
     return out
+
+
+def _edges(text):
+    """`text` as its leading whitespace, the rest, and its trailing whitespace."""
+    core = text.strip(WHITESPACE)
+    start = len(text) - len(text.lstrip(WHITESPACE))
+    return text[:start], core, text[start + len(core) :]
 
 
 def _is_normal(runs):
@@ -1022,11 +1028,11 @@ class _Writer:
         for index in range(written.line, self.spellings.ends[id(written)]):
             line = self.spellings.lines[index]
             kept = line[min(old, len(_leading(line))) :]
-            self.put(indent + kept if line.strip(WHITESPACE) else "", index)
+            self.put(indent + kept if line.strip() else "", index)
 
     def put_kept(self, written, lines, indent):
         for index, line in enumerate(lines, written.span[0]):
-            self.put(indent + line if line.strip(WHITESPACE) else "", index)
+            self.put(indent + line if line.strip() else "", index)
 
     def put_id_line(self, note_id, written, indent="", separate=False):
         if written is not None and written.id == note_id and written.id_line is not None:
@@ -1356,9 +1362,7 @@ def _spell(runs, line_start=False, reach=False, crossing=False, split=False):
             out.append(f"[{text}]({href})")
         elif run.kind == "text" and split and "code" not in run.marks:
             wanted = set(run.marks)
-            core = run.text.strip(WHITESPACE)
-            start = len(run.text) - len(run.text.lstrip(WHITESPACE))
-            lead, trail = run.text[:start], run.text[start + len(core) :]
+            lead, core, trail = _edges(run.text)
             if lead:
                 close(wanted)
                 out.append(lead)

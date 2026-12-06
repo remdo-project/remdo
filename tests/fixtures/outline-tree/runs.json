@@ -4,6 +4,10 @@
     "normalized": [{ "kind": "text", "text": "a", "marks": ["bold"] }]
   },
   {
+    "runs": [{ "kind": "text", "text": "a", "marks": [] }, { "kind": "text", "text": "  b", "marks": ["bold"] }],
+    "normalized": [{ "kind": "text", "text": "a  ", "marks": [] }, { "kind": "text", "text": "b", "marks": ["bold"] }]
+  },
+  {
     "runs": [{ "kind": "text", "text": "a", "marks": [] }, { "kind": "text", "text": "b", "marks": [] }],
     "normalized": [{ "kind": "text", "text": "ab", "marks": [] }]
   },
