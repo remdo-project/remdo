@@ -253,7 +253,7 @@ export class Pane {
   }
 
   private documentRow(title?: string): Locator {
-    const documents = this.page.getByRole('group', { name: 'Current Server', exact: true });
+    const documents = this.page.getByRole('list', { name: 'Notebooks', exact: true });
     return title === undefined
       ? documents.getByRole('button').filter({ hasText: /\S/ }).first()
       : documents.getByRole('button', { name: title, exact: true });

@@ -10,7 +10,8 @@ TOOLS = [
     {
         "name": "list_documents",
         "title": "List documents",
-        "description": "List the RemDo documents the user can access, with their documentIds and URLs.",
+        "description": "Superseded by read_note, reading `me`; use it instead. "
+        "List the RemDo documents the user can access, with their documentIds and URLs.",
         "inputSchema": {"type": "object", "properties": {}},
         "annotations": {
             "readOnlyHint": True,
@@ -24,7 +25,8 @@ TOOLS = [
     {
         "name": "create_document",
         "title": "Create document",
-        "description": "Create an empty RemDo document owned by the user and return its documentId and "
+        "description": "Superseded by insert_note; use it instead. "
+        "Create an empty RemDo document owned by the user and return its documentId and "
         "URL. Each call creates a new document, including retries.",
         "inputSchema": {
             "$schema": "http://json-schema.org/draft-07/schema#",
@@ -44,7 +46,8 @@ TOOLS = [
     {
         "name": "rename_document",
         "title": "Rename document",
-        "description": "Change the title of a RemDo document.",
+        "description": "Superseded by set_note_text; use it instead. "
+        "Change the title of a RemDo document.",
         "inputSchema": {
             "$schema": "http://json-schema.org/draft-07/schema#",
             "type": "object",
@@ -67,7 +70,8 @@ TOOLS = [
     {
         "name": "read_document",
         "title": "Read document",
-        "description": "Read a RemDo document, or one note and its descendants, as a nested Markdown "
+        "description": "Superseded by read_note; use it instead. "
+        "Read a RemDo document, or one note and its descendants, as a nested Markdown "
         "list. Each note links to its URL, whose last path segment is the noteAddress; a "
         "note without a link cannot be addressed until the document is opened in RemDo. A "
         "note's body follows it as an indented blockquote.",
@@ -106,7 +110,8 @@ TOOLS = [
     {
         "name": "append_children",
         "title": "Append notes",
-        "description": "Append notes as the last children of a note (by noteAddress) or as the last "
+        "description": "Superseded by insert_note; use it instead. "
+        "Append notes as the last children of a note (by noteAddress) or as the last "
         "top-level notes of a document (by documentId). Write an outline: short topic "
         "titles at the top level, supporting details nested beneath. Each call adds new "
         "notes, including retries.",
@@ -151,7 +156,8 @@ TOOLS = [
     {
         "name": "set_child_list_type",
         "title": "Set list type",
-        "description": "Convert the list holding a note's children to bullet, number, or check. Nested "
+        "description": "Superseded by set_note_text on each child; use it instead. "
+        "Convert the list holding a note's children to bullet, number, or check. Nested "
         "lists keep their own types. A note without children is refused.",
         "inputSchema": {
             "$schema": "http://json-schema.org/draft-07/schema#",
