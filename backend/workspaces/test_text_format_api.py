@@ -108,8 +108,10 @@ class TextFormatApiTests(TestCase):
             "blocks": [[{"kind": "text", "text": "c ", "marks": []}, {"kind": "break"}]],
             "cacheId": None,
         }
-        tree = {"id": None, "children": [{**outline(), "children": [body]}]}
-        self.assertTrue(self.post("write", {"tree": tree}).json()["faithful"])
+        breaks = {"kind": "body", "blocks": [[{"kind": "break"}]], "cacheId": None}
+        for child in (body, breaks):
+            tree = {"id": None, "children": [{**outline(), "children": [child]}]}
+            self.assertTrue(self.post("write", {"tree": tree}).json()["faithful"], child)
 
     def test_write_refuses_a_tree_nested_past_what_it_can_hold(self):
         self.assertEqual(self.post("write", {"tree": chain(5000)[0]}).status_code, 400)

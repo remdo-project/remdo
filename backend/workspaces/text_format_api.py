@@ -108,17 +108,22 @@ def respelled(tree):
 
     def copy(note):
         if note["kind"] != "outline":
-            return text_format.to_json(text_format.from_json({"id": None, "children": [note]}))[
+            [body] = text_format.to_json(text_format.from_json({"id": None, "children": [note]}))[
                 "children"
-            ][0]
+            ]
+            # A body with no text left is written as nothing.
+            return body if body["blocks"] else None
         # In document order, as outline_notes lists them: a note's text before its children's.
         return {
             **note,
             "runs": next(reads)["runs"],
-            "children": [copy(c) for c in note["children"]],
+            "children": copied(note["children"]),
         }
 
-    return {**tree, "children": [copy(note) for note in tree["children"]]}
+    def copied(notes):
+        return [note for note in map(copy, notes) if note is not None]
+
+    return {**tree, "children": copied(tree["children"])}
 
 
 class ReadView(NotesView):
