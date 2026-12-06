@@ -18,6 +18,7 @@ from mcp.server import streamable_http
 from mcp.server.lowlevel import NotificationOptions, Server
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 from notes import service as notes
+from notes.core import parse_ref
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import Response
@@ -139,6 +140,18 @@ def create_app():
         address = f"{document_id}_{note_id}" if note_id else document_id
         return f"{app_origin}/n/{address}"
 
+    def note_url(ref):
+        notebook_id, path, _ = parse_ref(ref)
+        return document_url(ref) if notebook_id and not path else None
+
+    def with_urls(note):
+        if "ref" in note and (url := note_url(note["ref"])):
+            note["url"] = url
+        if "refs" in note and any(urls := [note_url(ref) for ref in note["refs"]]):
+            note["urls"] = urls
+        for child in [*note.get("children", []), *note.get("results", [])]:
+            with_urls(child)
+
     def document_result(document):
         return {
             "documentId": document["id"],
@@ -181,6 +194,8 @@ def create_app():
                     writes=name != "read_note" and not arguments.get("dryRun", False),
                     unconfirmed=WORKSPACE_UNCONFIRMED,
                 )
+                if name != "delete_note" and not value.get("dryRun"):
+                    with_urls(value)
                 return result(value)
             user = request.state.mcp_user
             if name == "list_documents":

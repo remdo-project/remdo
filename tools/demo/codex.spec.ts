@@ -3,23 +3,23 @@ import { spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { expect, it, vi } from 'vitest';
-import { CodexTerminal, completedTool, requireDocumentRead, requireSuccessfulTools, resultText, transcriptEntry } from './codex';
+import { CodexTerminal, completedTool, requireNotebookRead, requireSuccessfulTools, resultText, transcriptEntry } from './codex';
 import type { Pane } from './pane';
 
 vi.mock('node:child_process', () => ({ spawn: vi.fn() }));
 
 const call = {
-  id: 'read-1', type: 'mcp_tool_call' as const, server: 'remdo', tool: 'read_document',
-  arguments: { target: 'document_Plan', depth: 2 },
+  id: 'read-1', type: 'mcp_tool_call' as const, server: 'remdo', tool: 'read_note',
+  arguments: { ref: 'notebook_Plan', depth: 1 },
   result: { content: [{ type: 'text', text: 'Plan\n  Scope (1 child hidden)' }] },
   error: null, status: 'completed',
 };
-const documentAccessDenied = 'NOT_FOUND: The document is not available. Check list_documents for the documents the user can access.';
+const notebookAccessDenied = 'NOT_FOUND: The notebook is not available. Read the account root for them.';
 
 it('waits for the completed call and preserves its actual arguments and result', () => {
   expect(completedTool({ type: 'item.started', item: { ...call, status: 'in_progress', result: null } })).toBeUndefined();
   const completed = completedTool({ type: 'item.completed', item: call })!;
-  expect(completed.arguments).toEqual({ target: 'document_Plan', depth: 2 });
+  expect(completed.arguments).toEqual({ ref: 'notebook_Plan', depth: 1 });
   expect(resultText(completed)).toBe('Plan\n  Scope (1 child hidden)');
 });
 
@@ -28,7 +28,7 @@ it.each([
   { ...call, result: { ...call.result, is_error: true } },
 ])('rejects failed tool results even when the CLI process exits successfully', (item) => {
   const failed = completedTool({ type: 'item.completed', item })!;
-  expect(() => requireSuccessfulTools([failed])).toThrow('read_document failed');
+  expect(() => requireSuccessfulTools([failed])).toThrow('read_note failed');
 });
 
 it('rejects tools from another server instead of accepting an unrelated activation as a negative case', () => {
@@ -52,14 +52,14 @@ it('keeps protocol metadata and reasoning out of the visible transcript', () => 
 
 it('updates one compact tool entry from running to completed without displaying arguments or results', () => {
   expect(transcriptEntry({ type: 'item.started', item: { ...call, status: 'in_progress', result: null } }))
-    .toEqual({ id: 'read-1', kind: 'tool', text: 'read_document', state: 'running' });
+    .toEqual({ id: 'read-1', kind: 'tool', text: 'read_note', state: 'running' });
   expect(transcriptEntry({ type: 'item.completed', item: call }))
-    .toEqual({ id: 'read-1', kind: 'tool', text: 'read_document', state: 'completed' });
+    .toEqual({ id: 'read-1', kind: 'tool', text: 'read_note', state: 'completed' });
 });
 
 it('shows failed tool responses as failed even when the CLI labels the completed event successful', () => {
   expect(transcriptEntry({ type: 'item.completed', item: { ...call, result: { ...call.result, is_error: true } } }))
-    .toEqual({ id: 'read-1', kind: 'tool', text: 'read_document', state: 'failed' });
+    .toEqual({ id: 'read-1', kind: 'tool', text: 'read_note', state: 'failed' });
 });
 
 it('identifies a provider refusal as a CLI notice rather than an assistant explanation or RemDo denial', () => {
@@ -69,40 +69,44 @@ it('identifies a provider refusal as a CLI notice rather than an assistant expla
   }
 });
 
-it('requires a successful read of the requested owned document ID', () => {
-  const read = { ...call, arguments: { target: 'ownedDoc' } };
-  expect(requireDocumentRead([read], 'ownedDoc')).toBe(read);
-  expect(() => requireDocumentRead([{ ...read, result: { ...read.result, is_error: true } }], 'ownedDoc')).toThrow('read_document failed');
+it('requires a successful read within the requested owned notebook', () => {
+  const read = { ...call, arguments: { ref: 'ownedNotebook' } };
+  expect(requireNotebookRead([read], 'ownedNotebook')).toBe(read);
+  for (const ref of ['ownedNotebook/README.md', 'ownedNotebook_plan']) {
+    expect(requireNotebookRead([{ ...call, arguments: { ref } }], 'ownedNotebook').arguments.ref).toBe(ref);
+  }
+  expect(() => requireNotebookRead([{ ...call, arguments: { ref: 'ownedNotebookOther' } }], 'ownedNotebook')).toThrow('No read_note call addressed ownedNotebook');
+  expect(() => requireNotebookRead([{ ...read, result: { ...read.result, is_error: true } }], 'ownedNotebook')).toThrow('read_note failed');
 });
 
 it.each([
-  { status: 'failed', result: { content: [{ type: 'text', text: documentAccessDenied }] } },
-  { status: 'completed', result: { is_error: true, content: [{ type: 'text', text: documentAccessDenied }] } },
-])('accepts an actual RemDo access error for the requested private document ID', ({ status, result }) => {
+  { status: 'failed', result: { content: [{ type: 'text', text: notebookAccessDenied }] } },
+  { status: 'completed', result: { is_error: true, content: [{ type: 'text', text: notebookAccessDenied }] } },
+])('accepts an actual RemDo access error for the requested private notebook ID', ({ status, result }) => {
   const read = {
-    ...call, arguments: { target: 'privateDoc' }, status, result,
+    ...call, arguments: { ref: 'privateNotebook' }, status, result,
   };
-  expect(requireDocumentRead([read], 'privateDoc', 'access-denied')).toBe(read);
+  expect(requireNotebookRead([read], 'privateNotebook', 'access-denied')).toBe(read);
 });
 
-it.each([{ calls: [] }, { calls: [{ ...call, arguments: { target: 'otherDoc' } }] }])(
-  'rejects an access case that never reads the specified document',
+it.each([{ calls: [] }, { calls: [{ ...call, arguments: { ref: 'otherNotebook' } }] }])(
+  'rejects an access case that never reads the specified notebook',
   ({ calls }) => {
-    expect(() => requireDocumentRead(calls, 'privateDoc', 'access-denied')).toThrow('No read_document call addressed privateDoc');
+    expect(() => requireNotebookRead(calls, 'privateNotebook', 'access-denied')).toThrow('No read_note call addressed privateNotebook');
   },
 );
 
 it.each([
-  { calls: [{ ...call, arguments: { target: 'privateDoc' } }] },
-  { calls: [{ ...call, arguments: { target: 'privateDoc' }, result: { content: [{ type: 'text', text: documentAccessDenied }] } }] },
-  { calls: [{ ...call, arguments: { target: 'privateDoc' }, status: 'failed', result: null, error: { message: 'Connection timed out.' } }] },
-  { calls: [{ ...call, arguments: { target: 'privateDoc' }, result: { is_error: true, content: [{ type: 'text', text: 'Connection timed out.' }] } }] },
+  { calls: [{ ...call, arguments: { ref: 'privateNotebook' } }] },
+  { calls: [{ ...call, arguments: { ref: 'privateNotebook' }, result: { content: [{ type: 'text', text: notebookAccessDenied }] } }] },
+  { calls: [{ ...call, arguments: { ref: 'privateNotebook' }, status: 'failed', result: null, error: { message: 'Connection timed out.' } }] },
+  { calls: [{ ...call, arguments: { ref: 'privateNotebook' }, result: { is_error: true, content: [{ type: 'text', text: 'Connection timed out.' }] } }] },
   { calls: [
-    { ...call, arguments: { target: 'privateDoc' } },
-    { ...call, arguments: { target: 'privateDoc' }, result: { is_error: true, content: [{ type: 'text', text: documentAccessDenied }] } },
+    { ...call, arguments: { ref: 'privateNotebook' } },
+    { ...call, arguments: { ref: 'privateNotebook' }, result: { is_error: true, content: [{ type: 'text', text: notebookAccessDenied }] } },
   ] },
 ])('rejects a successful private read or an unrelated failure, including before a denied retry', ({ calls }) => {
-  expect(() => requireDocumentRead(calls, 'privateDoc', 'access-denied')).toThrow('did not return a RemDo document access denial');
+  expect(() => requireNotebookRead(calls, 'privateNotebook', 'access-denied')).toThrow('did not return a RemDo notebook access denial');
 });
 
 async function askWithEvents(events: object[], exitCode = 0) {

@@ -151,10 +151,7 @@ Steps, in order:
 
 1. **Cleanup.** Give the [editor session](specs/outliner/editor-session.md)'s
    kinds (its document root, editor note and collection) note operations or retire
-   them, and update the published OpenAI plugin as the MCP change needs. The
-   plugin's review cases expect deletion to be impossible, so a new package
-   version with cases for the note tools must be accepted before those tools
-   pass OpenAI's checks.
+   them.
 2. **Cutover.** Back up production, stop it, deploy, and check before writes
    reopen; until then a problem rolls back by restoring the backup and
    reverting `main`.
@@ -163,6 +160,11 @@ Steps, in order:
      migration to notebooks runs the current code and models.
    - ChatGPT's submitted MCP tools keep their names and schemas, acting on
      notebooks, until a new package version retires them.
+   - Then submit the [OpenAI plugin](specs/integrations/openai-plugin.md)'s
+     0.2.0 package, whose review cases use only the note tools, after
+     uploading its walkthrough to the manifest's review URL. Once OpenAI
+     accepts it, remove the superseded tools, `published.py` and their
+     compatibility guards, and rewrite the MCP instructions for notebooks.
 3. **Migration removal.** The next release deletes the migration, the
    exporter and what it imports, editor documents' tables, and their admin,
    kept until then to check the cutover. Then rename the
@@ -176,10 +178,6 @@ Steps, in order:
 
 Gaps:
 
-- **OpenAI walkthrough.** `pnpm demo:record openai-plugin` scripts the review
-  cases written for the editor-document tools, while the MCP tools act on
-  notebooks, so it fails until the new package version's review cases replace
-  its script.
 - **Shapes a notebook file can't hold.** Gestures can still put a heading
   under a list item, or a note right after a heading at that heading's level.
   The file then saves the nearest shape it holds, a list item or the heading's
@@ -326,6 +324,8 @@ RemDo document, minimal but useful for real work.
   is approved and published, as the developer reported on 2026-11-04. Keep its
   MCP endpoint and authentication, its submitted tools' names, schemas,
   descriptions and annotations, and their result and error behavior working.
+  On 2026-12-06 the developer approved prefixing each description with the
+  note tool that supersedes it, so 0.2.0's reviewers reach the note tools.
   Under OpenAI's [continuous review](https://developers.openai.com/plugins/deploy/app-review), a
   new or changed tool waits for checks while the published definition stays
   live, and server-only changes that keep the published contract need no
@@ -333,8 +333,7 @@ RemDo document, minimal but useful for real work.
   test cases no longer name it. On notebooks their results change as the
   [MCP server](specs/integrations/mcp.md#tools) describes, and the
   `read_document` description's promise that opening a document makes its
-  unlinked notes addressable no longer holds; the new package version replaces
-  it.
+  unlinked notes addressable no longer holds; retiring the tool removes it.
   [Production deploys from `main` after CI](guides/production-deployment.md#deploy-on-render), so check the contract before
   merging affected changes.
 - **Claude submission set aside.** The Claude.ai submission (2026-09-28) still
@@ -377,14 +376,18 @@ pnpm run test:unit plugins/openai/package.spec.ts
 pnpm run test:collab tests/unit/collab/mcp-contract.collab.spec.ts tests/unit/collab/mcp.collab.spec.ts
 ```
 
-The [package baseline](../plugins/openai/submitted-package-baseline.json) freezes the verified OpenAI 0.1.1 payload by file name and
-content hash, including the shared icon. Tests build temporary copies and
-compare their extracted contents; they neither retain nor require the submitted
-ZIP, and ZIP compression and member order do not affect the comparison.
+The [package baseline](../plugins/openai/submitted-package-baseline.json) freezes the OpenAI 0.2.0 payload prepared for submission by
+file name and content hash, including the shared icon; the published 0.1.1
+payload's sources are at `5f83455f8`, and its submitted ZIP's SHA-256 is
+`5eafeba8de7a9a845598a258e51e3fb3cc0f7df94f83c5e33e28e47f187bdfb7`. Tests
+build temporary copies and compare their extracted contents; they neither
+retain nor require the submitted ZIP, and ZIP compression and member order do
+not affect the comparison.
 
 The [runtime reference](../tests/fixtures/mcp/compatibility.json) records the complete `initialize` result and the published
-tools' `tools/list` descriptors from its identified repository revision; the
-checks require those descriptors among the listed tools. It is not an exported submission-time
+tools' `tools/list` descriptors from its identified repository revision, with
+the descriptions' approved `Superseded by` prefixes since; the checks require
+those descriptors among the listed tools. It is not an exported submission-time
 scan. HTTP assertions normalize only the fixture origin and preserve extension
 fields that client SDK parsing could omit. The [workflow checks](../tests/unit/collab/mcp.collab.spec.ts) normalize generated
 note IDs while preserving document identity and result text. The
@@ -405,9 +408,8 @@ These cross-file guards are marked `Temporary compatibility freeze` at their
 assertions. Review and migration completion trigger reassessment, not automatic
 removal; an accepted interface change must still keep ChatGPT's published contract.
 
-- **Submitted package.** When OpenAI 0.1.1 is no longer the protected submission
-  and its replacement is accepted, retire or replace the [package hash assertion](../plugins/openai/package.spec.ts)
-  and [baseline](../plugins/openai/submitted-package-baseline.json) together. Keep general package-builder coverage.
+- **Submitted package.** Once OpenAI accepts 0.2.0, retire or replace the
+  [package hash assertion](../plugins/openai/package.spec.ts) and [baseline](../plugins/openai/submitted-package-baseline.json) together. Keep general package-builder coverage.
 - **MCP interface.** After the backend migration, reassess
   the published descriptor snapshot, error wording and stateless-transport
   assertions in the [HTTP checks](../tests/unit/collab/mcp-contract.collab.spec.ts). Retire obsolete literal comparisons and their

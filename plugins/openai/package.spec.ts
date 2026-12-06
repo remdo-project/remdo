@@ -40,7 +40,7 @@ function runPython(...args: string[]) {
   });
 }
 
-// Temporary compatibility freeze: this entire test pins the submitted OpenAI package.
+// Temporary compatibility freeze: this entire test pins the OpenAI package version up for submission.
 // Retirement: docs/todo.md#temporary-mcp-compatibility-guards.
 it('preserves the submitted OpenAI package contents', () => {
   const { root, script, output } = fixture({ preserveManifest: true });

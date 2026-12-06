@@ -3,6 +3,7 @@ from unittest.mock import patch
 
 from accounts.models import User
 from asgiref.sync import sync_to_async
+from django.conf import settings
 from django.db import DatabaseError
 from django.test import TransactionTestCase, override_settings
 from documents.test_mcp import McpClient
@@ -118,6 +119,34 @@ class WorkspaceMcpTests(McpClient, TransactionTestCase):
 
         content = (await sync_to_async(self.read)(workspace["ref"], "README.md")).content
         self.assertEqual(content.decode(), "- c\n- a\n")
+
+    async def test_results_link_notebooks_and_their_notes(self):
+        inserted = await self.call_json("insert_note", {"kind": "notebook", "text": "Plan"})
+        [workspace] = inserted["results"]
+
+        def url(ref):
+            return f"{settings.APP_ORIGIN}/n/{ref}"
+
+        readme = f"{workspace['ref']}/README.md"
+        notes = await self.call_json("insert_note", {"parent": readme, "text": "- a\n- b\n"})
+        [added] = notes["results"]
+        account = await self.call_json("read_note", {"depth": 3})
+        [listed] = [child for child in account["children"] if child["ref"] == workspace["ref"]]
+        [document] = listed["children"]
+        dry_run = await self.call_json(
+            "insert_note", {"parent": readme, "text": "- c\n", "dryRun": True}
+        )
+        deleted = await self.call_json("delete_note", {"target": added["refs"][0]})
+
+        added_urls = [url(ref) for ref in added["refs"]]
+        self.assertEqual(workspace["url"], url(workspace["ref"]))
+        self.assertEqual(added["urls"], added_urls)
+        self.assertNotIn("url", account)
+        self.assertEqual(listed["url"], url(workspace["ref"]))
+        self.assertNotIn("url", document)
+        self.assertEqual([child["url"] for child in document["children"]], added_urls)
+        self.assertNotIn("urls", dry_run["results"][0])
+        self.assertNotIn("url", deleted["results"][0])
 
     async def test_a_tool_runs_only_its_own_operation(self):
         result = await self.call("insert_note", {"op": "delete", "kind": "notebook", "text": "x"})
