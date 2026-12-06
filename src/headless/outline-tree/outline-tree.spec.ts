@@ -431,6 +431,16 @@ describe('applying to an editor', () => {
     expect(withoutCacheIds(editor.getEditorState().read($readTree))).toEqual(withoutCacheIds(tree));
   });
 
+  // Python's reader reads the same note from its text (test_text_format.py).
+  it('joins a verbatim note\'s lines when none ends in a hard break', () => {
+    const editor = editorWith({ id: null, children: [note([{ kind: 'verbatim', text: '<http://x>\\\\\n\u3000b \n\tc' }])] });
+
+    expect(withoutCacheIds(editor.getEditorState().read($readTree))).toEqual(withoutCacheIds({
+      id: null,
+      children: [note([{ kind: 'verbatim', text: '<http://x>\\\\ \u3000b  c' }])],
+    }));
+  });
+
   it('gives a written ID to the note writing it, renewing the note that held it only as its cache ID', () => {
     const editor = editorWith({ id: null, children: [note('cached', { cacheId: 'abc' })] });
     editor.update(() => $setNoteFolded($item('abc'), true), { discrete: true });

@@ -5,7 +5,7 @@ import type { Mark, Run } from './tree';
 
 /** The format's whitespace (docs/format.md), as WHITESPACE in backend/workspaces/text_format.py. */
 const WHITESPACE = '\t\n\v\f\r \u00A0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200A\u2028\u2029\u202F\u205F\u3000';
-export const isSpace = (char: string) => WHITESPACE.includes(char);
+export const isSpace = (char: string) => char.length === 1 && WHITESPACE.includes(char);
 
 // JavaScript's trim strips exactly the format's whitespace and U+FEFF (outline-tree.spec.ts), so
 // only text holding U+FEFF needs the slower scan.
@@ -160,7 +160,15 @@ export function withStrike(runs: readonly Run[], struck: boolean): Run[] {
   });
 }
 
-/** Verbatim source as the reader keeps it: continuation lines start at their text. */
+// Two spaces, or a backslash not itself escaped, ending a line before another.
+const HARD_BREAK = /(?: {2}|(?<!\\)(?:\\\\)*\\)\n/;
+
+/**
+ * Verbatim source as the reader keeps it: on its lines, each starting at its text, when one ends
+ * in a hard break, and otherwise joined into one line.
+ */
 export function trimVerbatim(source: string): string {
-  return trim(source).split('\n').map((line) => line.replace(/^[ \t]+/, '')).join('\n');
+  const text = trim(source);
+  if (!HARD_BREAK.test(text)) return trim(text.replace(/\n[ \t]*/g, ' '));
+  return text.split('\n').map((line) => line.replace(/^[ \t]+/, '')).join('\n');
 }

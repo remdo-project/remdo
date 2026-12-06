@@ -542,8 +542,10 @@ class OutlineTreeTests(SimpleTestCase):
                 self.assertEqual(text_format.to_json(text_format.read(written)), tree)
 
     def test_a_verbatim_note_joins_lines_without_a_hard_break_past_spaces_and_tabs_only(self):
-        [note] = text_format.to_json(text_format.read("- <http://x>\n  \u3000b\n"))["children"]
-        self.assertEqual(note["runs"], [{"kind": "verbatim", "text": "<http://x> \u3000b"}])
+        # The editor reads the same note (src/headless/outline-tree/outline-tree.spec.ts).
+        source = "- <http://x>\\\\\n  \u3000b \n  \tc\n"
+        [note] = text_format.to_json(text_format.read(source))["children"]
+        self.assertEqual(note["runs"], [{"kind": "verbatim", "text": "<http://x>\\\\ \u3000b  c"}])
 
     def test_text_across_lines_is_not_written_as_a_hard_break(self):
         tree = text_format.to_json(text_format.read("- x\n"))
