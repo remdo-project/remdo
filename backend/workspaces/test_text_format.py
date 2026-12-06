@@ -457,6 +457,7 @@ class OutlineTreeTests(SimpleTestCase):
             [brk],
             [text("d"), brk, text(" - e")],
             [text("f"), brk, text(" "), brk, text("g")],
+            [text("h"), brk, text("\u00a0i")],
         ]
         second["children"] = [{"kind": "body", "blocks": blocks, "cacheId": None}]
 
@@ -464,13 +465,15 @@ class OutlineTreeTests(SimpleTestCase):
 
         self.assertEqual(
             written,
-            "- **a** b\n- y\n    > c\n    >\n    > d\\\n    > \\- e\n    >\n    > f\\\n    > g\n",
+            "- **a** b\n- y\n    > c\n    >\n    > d\\\n    > \\- e\n    >\n    > f\\\n    > g\n"
+            "    >\n    > h\\\n    > \u00a0i\n",
         )
         first["runs"] = [text("a", "bold"), text(" b")]
         second["children"][0]["blocks"] = [
             [text("c")],
             [text("d"), brk, text("- e")],
             [text("f"), brk, text("g")],
+            [text("h"), brk, text("\u00a0i")],
         ]
         self.assertEqual(text_format.to_json(text_format.read(written)), tree)
 

@@ -527,10 +527,11 @@ def _shared_marks(link):
 
 def _trim(runs):
     """Whitespace at a text's edges isn't Text, but a code span's own spaces are its content."""
+    runs = list(runs)
     if runs and runs[0].kind == "text" and "code" not in runs[0].marks:
-        runs[0].text = runs[0].text.lstrip()
+        runs[0] = dataclasses.replace(runs[0], text=runs[0].text.lstrip())
     if runs and runs[-1].kind == "text" and "code" not in runs[-1].marks:
-        runs[-1].text = runs[-1].text.rstrip()
+        runs[-1] = dataclasses.replace(runs[-1], text=runs[-1].text.rstrip())
     return [run for run in runs if run.kind != "text" or run.text]
 
 
@@ -700,14 +701,14 @@ def _note_from_json(data):
 
 
 def _body_block(runs):
-    """A body paragraph's runs as they read: a line's leading whitespace outside code isn't text, so
-    breaks with only whitespace between them are one, and a break ending the paragraph would write
-    a literal backslash."""
+    """A body paragraph's runs as they read: the spaces and tabs starting a line outside code aren't
+    text, so breaks with only those between them are one, and a break ending the paragraph would
+    write a literal backslash."""
     block = []
     for run in _as_read(runs):
         after_break = bool(block) and block[-1].kind == "break"
         if after_break and run.kind == "text" and "code" not in run.marks:
-            run = dataclasses.replace(run, text=run.text.lstrip())
+            run = dataclasses.replace(run, text=run.text.lstrip(" \t"))
         if not (after_break and run.kind == "break") and not (run.kind == "text" and not run.text):
             block.append(run)
     while block and block[-1].kind == "break":
@@ -1246,8 +1247,8 @@ def _note_text(note):
 
 def write_runs(runs, line_start=False):
     """Runs' text, in the first spelling that reads back as them: marks nested in a fixed order,
-    or else in the orders crossing marks need. Failing that, the first whose letters keep their marks, losing
-    marks only on whitespace, rather than one that reads a delimiter as literal text."""
+    or else in the orders crossing marks need. Failing that, the first whose letters keep their
+    marks, losing marks only on whitespace, rather than one that reads a delimiter as literal text."""
     plain, crowded = _spell(runs, line_start)
     # Where no two marks change at one place, the spellings are the same.
     if not crowded:
