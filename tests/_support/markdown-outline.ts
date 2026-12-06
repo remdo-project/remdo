@@ -1,6 +1,6 @@
 import MarkdownIt from 'markdown-it';
 import type { Token } from 'markdown-it';
-import { trim } from '../../src/headless/outline-tree/runs';
+import { isSpace, trim } from '../../src/headless/outline-tree/runs';
 
 /** A note a test expects, read from Markdown in the RemDo text format. */
 export interface MarkdownNote {
@@ -179,7 +179,7 @@ function readList(
         if (frame.note && !stated.has(name)) {
           const text = plainText(withoutCheckbox(tokens[index + 2]!.children ?? [], box));
           const value = trim(text.slice(text.indexOf('::') + 2));
-          if (name === 'id' && !/^\S+$/.test(value)) throw new Error('An id:: line holds one ID.');
+          if (name === 'id' && (value === '' || [...value].some(isSpace))) throw new Error('An id:: line holds one ID.');
           if (name === 'id') frame.note.id = value;
           if (name === 'folded' && value === 'true') frame.note.folded = true;
         }
