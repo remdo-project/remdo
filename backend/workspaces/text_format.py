@@ -25,6 +25,7 @@ QUOTE = re.compile(r"^\s*(?:>\s?)?")
 CHECKBOX = re.compile(r"^\[([ xX])\](?:[ \t]+|$)")
 MARKS = {"strong": "bold", "em": "italic", "s": "strike"}
 MARK_ORDER = ("bold", "italic", "strike", "underline")
+DELIMITED = ("bold", "italic", "strike")
 OPEN = {"bold": "**", "italic": "*", "strike": "~~", "underline": "<u>"}
 CLOSE = {"bold": "**", "italic": "*", "strike": "~~", "underline": "</u>"}
 DATE = re.compile(r"^date:(\d{4})-(\d{2})-(\d{2})$")
@@ -385,7 +386,13 @@ def _runs(tokens, content, breaks=False):
                 target = link.runs
         elif token.type == "link_close":
             target = top
-    return _trim(_normalize(top))
+    return _as_read(top)
+
+
+def _as_read(runs):
+    """Runs as the format reads them. Tools write marks moved off surrounding whitespace
+    (docs/format.md), so a tree's runs get this too, whether or not Node normalized them."""
+    return _trim(_normalize(runs))
 
 
 def body_blocks(lines):
@@ -434,6 +441,11 @@ def body_source(blocks):
 
 def _normalize(runs):
     """Whitespace at the edge of a marked span carries no mark, as tools move marks off it."""
+    for run in runs:
+        if run.kind == "link":
+            run.runs = _normalize(run.runs)
+    if _is_normal(runs):
+        return list(runs)
     out = []
     segment = []
 
@@ -477,7 +489,6 @@ def _normalize(runs):
             parts = (run.text[:start], core, run.text[start + len(core) :])
             segment.extend((part, set(run.marks)) for part in parts if part)
         elif run.kind == "link":
-            run.runs = _normalize(run.runs)
             # A link whose label carries a mark doesn't end that mark's span around it.
             segment.append((run, _shared_marks(run)))
         else:
@@ -487,6 +498,28 @@ def _normalize(runs):
     return out
 
 
+def _is_normal(runs):
+    """Whether `_normalize` would leave `runs` as they are: no empty text, no neighbours with the
+    same marks, and no marked text with whitespace at its edge, which most runs are."""
+    previous = None
+    for run in runs:
+        if run.kind != "text":
+            previous = None
+            continue
+        if not run.text or (previous is not None and previous.marks == run.marks):
+            return False
+        if set(run.marks) & set(MARK_ORDER) and run.text != run.text.strip():
+            return False
+        previous = run
+    return True
+
+
+def _carried_marks(run):
+    if run.kind == "text":
+        return set(run.marks)
+    return _shared_marks(run) if run.kind == "link" else set()
+
+
 def _shared_marks(link):
     texts = [run for run in link.runs if run.kind == "text"]
     return set.intersection(*(set(run.marks) for run in texts)) - {"code"} if texts else set()
@@ -494,10 +527,11 @@ def _shared_marks(link):
 
 def _trim(runs):
     """Whitespace at a text's edges isn't Text, but a code span's own spaces are its content."""
+    runs = list(runs)
     if runs and runs[0].kind == "text" and "code" not in runs[0].marks:
-        runs[0].text = runs[0].text.lstrip()
+        runs[0] = dataclasses.replace(runs[0], text=runs[0].text.lstrip())
     if runs and runs[-1].kind == "text" and "code" not in runs[-1].marks:
-        runs[-1].text = runs[-1].text.rstrip()
+        runs[-1] = dataclasses.replace(runs[-1], text=runs[-1].text.rstrip())
     return [run for run in runs if run.kind != "text" or run.text]
 
 
@@ -646,7 +680,11 @@ def from_json(data):
 
 def _note_from_json(data):
     if data["kind"] == "body":
-        blocks = [[_run_from_json(run) for run in block] for block in data["blocks"]]
+        blocks = [
+            runs
+            for block in data["blocks"]
+            if (runs := _body_block([_run_from_json(run) for run in block]))
+        ]
         return Note("body", body_source(blocks), cache_id=data["cacheId"])
     marker = data["marker"]
     kind = marker["kind"]
@@ -655,11 +693,27 @@ def _note_from_json(data):
         marker=(kind, marker[MARKER_FIELDS[kind]]) if kind in MARKER_FIELDS else (kind,),
         checkbox=data["checkbox"],
         name=data["name"],
-        runs=[_run_from_json(run) for run in data["runs"]],
+        runs=_as_read([_run_from_json(run) for run in data["runs"]]),
         id=data["id"],
         children=[_note_from_json(child) for child in data["children"]],
         cache_id=data["cacheId"],
     )
+
+
+def _body_block(runs):
+    """A body paragraph's runs as they read: the spaces and tabs starting a line outside code aren't
+    text, so breaks with only those between them are one, and a break ending the paragraph would
+    write a literal backslash."""
+    block = []
+    for run in _as_read(runs):
+        after_break = bool(block) and block[-1].kind == "break"
+        if after_break and run.kind == "text" and "code" not in run.marks:
+            run = dataclasses.replace(run, text=run.text.lstrip(" \t"))
+        if not (after_break and run.kind == "break") and not (run.kind == "text" and not run.text):
+            block.append(run)
+    while block and block[-1].kind == "break":
+        block = _trim(block[:-1])
+    return block
 
 
 def _run_from_json(data):
@@ -1192,34 +1246,130 @@ def _note_text(note):
 
 
 def write_runs(runs, line_start=False):
+    """Runs' text, in the first spelling that reads back as them: marks nested in a fixed order,
+    or else in the orders crossing marks need. Failing that, the first whose letters keep their
+    marks, losing marks only on whitespace, rather than one that reads a delimiter as literal text."""
+    plain, crowded = _spell(runs, line_start)
+    # Where no two marks change at one place, the spellings are the same.
+    if not crowded:
+        return plain
+    spellings = dict.fromkeys(
+        [plain]
+        + [
+            _spell(runs, line_start, **options)[0]
+            for options in ({"reach": True}, {"crossing": True}, {"split": True})
+        ]
+    )
+    if len(spellings) == 1:
+        return plain
+    for text in spellings:
+        spellings[text] = _read_runs(text)
+        if spellings[text] == runs:
+            return text
+    wanted = _marked_letters(runs)
+    return next(
+        (text for text, read in spellings.items() if _marked_letters(read) == wanted), plain
+    )
+
+
+def _read_runs(text):
+    return _runs(_markdown.parseInline(text)[0].children, text, breaks=True)
+
+
+def _marked_letters(runs):
+    letters = []
+    for run in runs:
+        if run.kind == "text":
+            letters += [(char, None if char.isspace() else run.marks) for char in run.text]
+        elif run.kind == "link":
+            letters += [("link", run.href), *_marked_letters(run.runs)]
+        else:
+            letters.append(run)
+    return letters
+
+
+def _spell(runs, line_start=False, reach=False, crossing=False, split=False):
+    """Runs' text with marks nested in MARK_ORDER, underline innermost; or, `reach`, with the
+    delimiter reaching furthest outermost; or, `crossing`, that and underline, a tag that needn't
+    nest, apart from the delimiters; or, `split`, crossing and changing marks around a text's edge
+    whitespace."""
+    crossing = crossing or split
+    reach = reach or crossing
     out = []
-    open_marks = []
+    stack = []
+    tagged = False
+    crowded = False
     at_start = line_start
     after_break = False
 
-    def retarget(wanted):
-        while any(mark not in wanted for mark in open_marks):
-            out.append(CLOSE[open_marks.pop()])
-        for mark in MARK_ORDER:
-            if mark in wanted and mark not in open_marks:
+    def extent(mark, start):
+        end = start
+        while end < len(runs) and mark in _carried_marks(runs[end]):
+            end += 1
+        return end
+
+    def open_marks():
+        return {*stack, "underline"} if tagged else set(stack)
+
+    # Between the delimiters closing and those opening, the tag is the punctuation that lets each
+    # of them close or open next to a letter or whitespace.
+    def close(kept):
+        nonlocal tagged
+        while any(mark not in kept for mark in stack):
+            out.append(CLOSE[stack.pop()])
+        if tagged and "underline" not in kept:
+            tagged = False
+            out.append(CLOSE["underline"])
+
+    def retarget(wanted, index=0):
+        nonlocal tagged, crowded
+        before = len(out)
+        if stack or tagged:
+            close(wanted)
+        if wanted:
+            if crossing and not tagged and "underline" in wanted:
+                tagged = True
+                out.append(OPEN["underline"])
+            stacked = DELIMITED if crossing else MARK_ORDER
+            opening = [mark for mark in stacked if mark in wanted and mark not in stack]
+            if reach:
+                opening.sort(key=lambda mark: (mark == "underline", -extent(mark, index)))
+            for mark in opening:
                 out.append(OPEN[mark])
-                open_marks.append(mark)
+                stack.append(mark)
+        crowded = crowded or len(out) - before > 1
 
     for index, run in enumerate(runs):
         if run.kind == "link":
             following = runs[index + 1] if index + 1 < len(runs) else None
             continuing = set(following.marks) if following and following.kind == "text" else set()
-            retarget(_shared_marks(run) & (set(open_marks) | continuing))
+            retarget(_shared_marks(run) & (open_marks() | continuing), index)
             href = f"<{run.href}>" if re.search(r"[\s()<>]", run.href) else run.href
+            outer = open_marks()
             label = [
-                dataclasses.replace(
-                    inner, marks=tuple(m for m in inner.marks if m not in open_marks)
-                )
+                dataclasses.replace(inner, marks=tuple(m for m in inner.marks if m not in outer))
                 for inner in run.runs
             ]
-            out.append(f"[{write_runs(label)}]({href})")
+            text, label_crowded = _spell(label, reach=reach, crossing=crossing, split=split)
+            crowded = crowded or label_crowded
+            out.append(f"[{text}]({href})")
+        elif run.kind == "text" and split and "code" not in run.marks:
+            wanted = set(run.marks)
+            core = run.text.strip()
+            start = len(run.text) - len(run.text.lstrip())
+            lead, trail = run.text[:start], run.text[start + len(core) :]
+            if lead:
+                close(wanted)
+                out.append(lead)
+            if core:
+                retarget(wanted, index)
+                out.append(_escape(core, at_start and not lead, after_break and not lead))
+            if trail:
+                following = runs[index + 1] if index + 1 < len(runs) else None
+                close(wanted & (_carried_marks(following) if following else set()))
+                out.append(trail)
         elif run.kind == "text":
-            retarget(set(run.marks))
+            retarget(set(run.marks), index)
             out.append(
                 _code(run.text) if "code" in run.marks else _escape(run.text, at_start, after_break)
             )
@@ -1236,7 +1386,7 @@ def write_runs(runs, line_start=False):
             )
         at_start = after_break = False
     retarget(set())
-    return "".join(out)
+    return "".join(out), crowded
 
 
 def _code(text):
