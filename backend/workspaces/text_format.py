@@ -330,7 +330,7 @@ def _runs(tokens, content, breaks=False):
             break
     if unmodelled:
         # A hard break keeps the text on its lines; other continuation lines join into one.
-        if unmodelled.type == "hardbreak":
+        if any(token.type == "hardbreak" for token in tokens):
             lines = content.strip(WHITESPACE).split("\n")
             source = "\n".join(line.lstrip(" \t") for line in lines)
         else:

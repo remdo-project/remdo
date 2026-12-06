@@ -531,6 +531,8 @@ class OutlineTreeTests(SimpleTestCase):
         for text, runs in [
             ("- a\\\n  \u3000b\n", [{"kind": "verbatim", "text": "a\\\n\u3000b"}]),
             ("- a  \n  b\n", [{"kind": "verbatim", "text": "a  \nb"}]),
+            ("- <http://x>\\\n  b\n", [{"kind": "verbatim", "text": "<http://x>\\\nb"}]),
+            ("- ![x](y)  \n  b\n", [{"kind": "verbatim", "text": "![x](y)  \nb"}]),
         ]:
             with self.subTest(text=text):
                 tree = text_format.to_json(text_format.read(text))
