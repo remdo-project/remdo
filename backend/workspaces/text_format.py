@@ -700,11 +700,19 @@ def _note_from_json(data):
 
 
 def _body_block(runs):
-    """A break ending a paragraph would write a literal backslash."""
-    runs = _as_read(runs)
-    while runs and runs[-1].kind == "break":
-        runs = _trim(runs[:-1])
-    return runs
+    """A body paragraph's runs as they read: a line's leading whitespace outside code isn't text, so
+    breaks with only whitespace between them are one, and a break ending the paragraph would write
+    a literal backslash."""
+    block = []
+    for run in _as_read(runs):
+        after_break = bool(block) and block[-1].kind == "break"
+        if after_break and run.kind == "text" and "code" not in run.marks:
+            run = dataclasses.replace(run, text=run.text.lstrip())
+        if not (after_break and run.kind == "break") and not (run.kind == "text" and not run.text):
+            block.append(run)
+    while block and block[-1].kind == "break":
+        block = _trim(block[:-1])
+    return block
 
 
 def _run_from_json(data):

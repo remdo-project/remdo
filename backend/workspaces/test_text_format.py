@@ -452,15 +452,26 @@ class OutlineTreeTests(SimpleTestCase):
         tree = text_format.to_json(text_format.read("- x\n- y\n"))
         first, second = tree["children"]
         first["runs"] = [text(" a ", "bold"), text("b ")]
-        second["children"] = [
-            {"kind": "body", "blocks": [[text("c"), brk], [brk]], "cacheId": None}
+        blocks = [
+            [text("c"), brk],
+            [brk],
+            [text("d"), brk, text(" - e")],
+            [text("f"), brk, text(" "), brk, text("g")],
         ]
+        second["children"] = [{"kind": "body", "blocks": blocks, "cacheId": None}]
 
         written = text_format.write(text_format.from_json(tree))
 
-        self.assertEqual(written, "- **a** b\n- y\n    > c\n")
+        self.assertEqual(
+            written,
+            "- **a** b\n- y\n    > c\n    >\n    > d\\\n    > \\- e\n    >\n    > f\\\n    > g\n",
+        )
         first["runs"] = [text("a", "bold"), text(" b")]
-        second["children"][0]["blocks"] = [[text("c")]]
+        second["children"][0]["blocks"] = [
+            [text("c")],
+            [text("d"), brk, text("- e")],
+            [text("f"), brk, text("g")],
+        ]
         self.assertEqual(text_format.to_json(text_format.read(written)), tree)
 
     def test_the_test_document_reads_as_its_shared_tree(self):
