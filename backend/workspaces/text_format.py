@@ -1238,14 +1238,18 @@ def _note_text(note):
 
 def write_runs(runs, line_start=False):
     """Runs' text, in the first spelling that reads back as them: marks nested in a fixed order,
-    or else as crossing marks need. Failing that, the first whose letters keep their marks, losing
+    or else in the orders crossing marks need. Failing that, the first whose letters keep their marks, losing
     marks only on whitespace, rather than one that reads a delimiter as literal text."""
     plain, crowded = _spell(runs, line_start)
     # Where no two marks change at one place, the spellings are the same.
     if not crowded:
         return plain
     spellings = dict.fromkeys(
-        [plain, _spell(runs, line_start, crossing=True)[0], _spell(runs, line_start, split=True)[0]]
+        [plain]
+        + [
+            _spell(runs, line_start, **options)[0]
+            for options in ({"reach": True}, {"crossing": True}, {"split": True})
+        ]
     )
     if len(spellings) == 1:
         return plain
@@ -1275,11 +1279,13 @@ def _marked_letters(runs):
     return letters
 
 
-def _spell(runs, line_start=False, crossing=False, split=False):
-    """Runs' text with marks nested in MARK_ORDER, underline innermost; or, `crossing`, with the
-    delimiter reaching furthest outermost and underline, a tag that needn't nest, apart from the
-    delimiters; or, `split`, crossing too and changing marks around a text's edge whitespace."""
+def _spell(runs, line_start=False, reach=False, crossing=False, split=False):
+    """Runs' text with marks nested in MARK_ORDER, underline innermost; or, `reach`, with the
+    delimiter reaching furthest outermost; or, `crossing`, that and underline, a tag that needn't
+    nest, apart from the delimiters; or, `split`, crossing and changing marks around a text's edge
+    whitespace."""
     crossing = crossing or split
+    reach = reach or crossing
     out = []
     stack = []
     tagged = False
@@ -1287,7 +1293,7 @@ def _spell(runs, line_start=False, crossing=False, split=False):
     at_start = line_start
     after_break = False
 
-    def reach(mark, start):
+    def extent(mark, start):
         end = start
         while end < len(runs) and mark in _carried_marks(runs[end]):
             end += 1
@@ -1317,8 +1323,8 @@ def _spell(runs, line_start=False, crossing=False, split=False):
                 out.append(OPEN["underline"])
             stacked = DELIMITED if crossing else MARK_ORDER
             opening = [mark for mark in stacked if mark in wanted and mark not in stack]
-            if crossing:
-                opening.sort(key=lambda mark: -reach(mark, index))
+            if reach:
+                opening.sort(key=lambda mark: (mark == "underline", -extent(mark, index)))
             for mark in opening:
                 out.append(OPEN[mark])
                 stack.append(mark)
@@ -1335,7 +1341,7 @@ def _spell(runs, line_start=False, crossing=False, split=False):
                 dataclasses.replace(inner, marks=tuple(m for m in inner.marks if m not in outer))
                 for inner in run.runs
             ]
-            text, label_crowded = _spell(label, crossing=crossing, split=split)
+            text, label_crowded = _spell(label, reach=reach, crossing=crossing, split=split)
             crowded = crowded or label_crowded
             out.append(f"[{text}]({href})")
         elif run.kind == "text" and split and "code" not in run.marks:

@@ -136,6 +136,7 @@ class RoundTripTests(SimpleTestCase):
                 (" ", strike, underline),
                 ("h", italic, strike, underline),
             ],
+            [("b c", bold, italic), ("   ", italic), ("e", bold, italic, strike, underline)],
         ):
             with self.subTest(runs=runs):
                 written = _reread_runs(runs)
