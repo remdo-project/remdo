@@ -11,7 +11,7 @@ from . import text_format
 
 LIMIT = 5
 CHILD_LIMIT = 2
-STARTS = ("account", "workspace", "folder", "document")
+STARTS = ("account", "notebook", "folder", "document")
 
 
 def tokenize(query):
@@ -34,7 +34,7 @@ def read(root, query, exclude, limit, child_limit):
     if root.kind not in STARTS:
         raise Refusal(
             "INVALID_ARGUMENT",
-            "query: a Read with a query starts at the account root, a workspace, a folder or a "
+            "query: a Read with a query starts at the account root, a notebook, a folder or a "
             "document.",
         )
     search = _Search(tokenize(query), exclude, limit, child_limit)
@@ -61,7 +61,7 @@ class _Search:
         outline notes above it."""
         if self.more:
             return None
-        if note.kind == "workspace":
+        if note.kind == "notebook":
             if note.ref() == self.exclude:
                 return None
             found = self.found

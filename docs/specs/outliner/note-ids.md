@@ -3,8 +3,8 @@
 Addressable [editor notes](./note-model.md#note-kinds) have stable identity
 within a document; a global `noteAddress` combines document and note identity.
 [Links](./links.md) defines note-link runtime and persistence boundaries.
-[IDs in workspaces](#ids-in-workspaces) cover outline notes and documents in a
-workspace; the other sections cover editor notes.
+[IDs in notebooks](#ids-in-notebooks) cover outline notes and documents in a
+notebook; the other sections cover editor notes.
 
 ## Definitions
 
@@ -26,8 +26,7 @@ workspace; the other sections cover editor notes.
 4. An addressable note's `noteId` must not equal the active `documentId`.
 5. `noteId` values are stable for the lifetime of a note and do not change on
    edits, reorders, indent/outdent, or moves.
-6. `noteId` values round-trip through adapters and persisted JSON boundaries
-   unchanged for addressable notes.
+6. `noteId` values round-trip through adapters unchanged for addressable notes.
 
 ## Lifecycle
 
@@ -79,11 +78,8 @@ Behavioral clipboard rules (capture, removal, placement, and focus) live in
 - When a note is deleted, its `noteId` is no longer in use. Reuse is not
   intentionally enforced.
 
-## Persisted JSON and normalization
+## Normalization on load
 
-- [Persisted JSON state](./links.md#definitions) must include `noteId` for addressable notes.
-- Persisted JSON state must not persist the active document ID as document-level
-  identity.
 - On load, any missing or duplicate `noteId` values, or a `noteId` equal to the
   active `documentId`, must be normalized before the document is exposed to the
   app: keep existing unique IDs and assign fresh IDs to missing or colliding
@@ -117,18 +113,18 @@ Behavioral clipboard rules (capture, removal, placement, and focus) live in
 - A `noteAddress` is valid only while the referenced note exists in the referenced
   document.
 
-## IDs in workspaces
+## IDs in notebooks
 
-1. An outline note or [document](./note-model.md#note-kinds) in a workspace has
+1. An outline note or [document](./note-model.md#note-kinds) in a notebook has
    an ID only once a link points to it or a caller ensures one; the ID is
    written into its document's text, as the [text format](../../format.md)
    spells it.
-2. An ID is unique across its workspace and resolves there as a `note:` link;
-   a `note:` link holding a `<workspaceId>_<id>` reference resolves in that
-   workspace on the same server. A
+2. An ID is unique across its notebook and resolves there as a `note:` link;
+   a `note:` link holding a `<notebookId>_<id>` reference resolves in that
+   notebook on the same server. A
    note keeps its ID through every [note operation](./note-operations.md)
    except Delete and an Ensure ID that rule 5 renews, including a move to
-   another document in the same workspace. **Deterministic.**
+   another document in the same notebook. **Deterministic.**
 3. Inserted or copied notes start without an ID; a fragment carrying one is
    refused. **Deterministic.**
 4. A note's `id` [property](../../format.md#properties) belongs to the note,
@@ -142,15 +138,15 @@ Behavioral clipboard rules (capture, removal, placement, and focus) live in
    so a note sharing it, or holding it as its cache ID, gives way to the
    document. **Deterministic.**
 6. A [reference](./note-model.md#note-kinds) is `me` for the caller's account
-   root, `<workspaceId>` for a workspace, `<workspaceId>_<id>` for a note with
-   an ID no other note shares, and `<workspaceId>/<path>` for a folder or file.
-   Any other note of a workspace's document is `<workspaceId>_<cacheId>` with
+   root, `<notebookId>` for a notebook, `<notebookId>_<id>` for a note with
+   an ID no other note shares, and `<notebookId>/<path>` for a folder or file.
+   Any other note of a notebook's document is `<notebookId>_<cacheId>` with
    its cache ID, valid while the note keeps it; once it loses it, the reference
-   names whichever note holds that value, as the URL does. `<workspaceId>_<x>`
+   names whichever note holds that value, as the URL does. `<notebookId>_<x>`
    resolves to the note whose ID is `x` when no other note shares it, and
    otherwise to the note whose cache ID is `x`. **Deterministic.**
-7. A workspace opens at `/n/<workspaceId>`, and a note at
-   `/n/<workspaceId>_<id>` with its ID or, when it has none, its
+7. A notebook opens at `/n/<notebookId>`, and a note at
+   `/n/<notebookId>_<id>` with its ID or, when it has none, its
    [cache ID](../../architecture.md#outline-tree). The ID first written for a
    note is its cache ID, so its URL stays the same. A note keeps its cache ID
    through every note operation except Delete. A URL's cache ID resolves only

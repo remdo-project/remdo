@@ -1,7 +1,6 @@
 # RemDo text format
 
-Normative for [documents in workspaces](specs/outliner/note-model.md#note-kinds).
-Current specs stay authoritative for existing documents until they migrate.
+Normative for [documents in notebooks](specs/outliner/note-model.md#note-kinds).
 
 ## Purpose
 
@@ -74,7 +73,7 @@ An outline note holds:
 - ID:: optional and added lazily, such as when a note is first referenced
     > - An ID is the `id` [property](#properties), such as the one below
     > - A document's ID is a top-level note before its first heading
-    > - [Note IDs](specs/outliner/note-ids.md#ids-in-workspaces) own how notes
+    > - [Note IDs](specs/outliner/note-ids.md#ids-in-notebooks) own how notes
     >   sharing one resolve
     - id:: k3x9
 
@@ -104,7 +103,7 @@ Tools write:
 - Underline:: `<u>x</u>`
 - Date:: `[1 Nov 2026](date:2026-11-01)`: day, short English month and year
 - Note or document link:: `[x](note:k3x9)`, or `[x](note:Hq3vZp8Lmx_k3x9)` in
-  another workspace
+  another notebook
 - Other file link:: relative path, as in `[x](../assets/chart.png)`
 - Code block:: backtick fence
 - Hard line break:: trailing `\`

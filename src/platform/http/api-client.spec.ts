@@ -24,7 +24,7 @@ it('loads CSRF configuration before the first mutation after an offline launch',
   await expect(getApiConfig()).rejects.toThrow('Failed to fetch');
   offline = false;
   const result = await api.POST('/api/notes', {
-    body: { operations: [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'After reconnect' }], dryRun: false },
+    body: { operations: [{ op: 'insert', parent: 'me', kind: 'notebook', text: 'After reconnect' }], dryRun: false },
   });
   expect(requireData(result)).toMatchObject({ results: [{ ref: 'reconnected' }] });
 });

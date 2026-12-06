@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { createContext, use, useCallback, useMemo, useRef, useState } from 'react';
-import type { OpenDocument } from '#note-sdk';
+import type { EditorSession } from '#note-sdk';
 import { areNotePathsEqual } from '#client/editor/outline/note-traversal';
 import type { NotePathItem } from '#client/editor/outline/note-traversal';
 
@@ -20,8 +20,8 @@ const EditorViewContext = createContext<{
   requestZoomNoteId: (noteId: string | null) => void;
   isCurrentZoomRoute: () => boolean;
   setZoomPath: (path: NotePathItem[]) => void;
-  openDocument: OpenDocument | null;
-  registerOpenDocument: (openDocument: OpenDocument) => () => void;
+  editorSession: EditorSession | null;
+  registerEditorSession: (editorSession: EditorSession) => () => void;
 } | null>(null);
 
 export function EditorViewProvider({
@@ -69,15 +69,15 @@ export function EditorViewProvider({
     onZoomNoteIdChangeRef.current(noteId, latestZoomRequestIdRef.current);
   }, []);
 
-  const [registeredOpenDocument, setRegisteredOpenDocument] = useState<OpenDocument | null>(null);
-  const registerOpenDocument = useCallback((openDocument: OpenDocument) => {
-    setRegisteredOpenDocument(openDocument);
+  const [registeredEditorSession, setRegisteredEditorSession] = useState<EditorSession | null>(null);
+  const registerEditorSession = useCallback((editorSession: EditorSession) => {
+    setRegisteredEditorSession(editorSession);
     return () => {
-      setRegisteredOpenDocument((current) => current === openDocument ? null : current);
+      setRegisteredEditorSession((current) => current === editorSession ? null : current);
     };
   }, []);
-  const openDocument = registeredOpenDocument?.documentId === docId
-    ? registeredOpenDocument
+  const editorSession = registeredEditorSession?.documentId === docId
+    ? registeredEditorSession
     : null;
 
   const value = useMemo(() => ({
@@ -86,9 +86,9 @@ export function EditorViewProvider({
     requestZoomNoteId,
     isCurrentZoomRoute,
     setZoomPath,
-    openDocument,
-    registerOpenDocument,
-  }), [openDocument, isCurrentZoomRoute, registerOpenDocument, requestZoomNoteId, setZoomPath, zoomNoteId, zoomPath]);
+    editorSession,
+    registerEditorSession,
+  }), [editorSession, isCurrentZoomRoute, registerEditorSession, requestZoomNoteId, setZoomPath, zoomNoteId, zoomPath]);
 
   return (
     <EditorViewContext value={value}>{children}</EditorViewContext>
@@ -126,13 +126,13 @@ export function useEditorViewActions() {
 }
 
 // eslint-disable-next-line react-refresh/only-export-components -- Safe: hook exposes provider-owned editor view state.
-export function useRegisterOpenDocument() {
+export function useRegisterEditorSession() {
   const context = useEditorViewContext();
-  return context.registerOpenDocument;
+  return context.registerEditorSession;
 }
 
 // eslint-disable-next-line react-refresh/only-export-components -- Safe: hook reads provider-owned editor view state.
-export function useOpenDocument(): OpenDocument | null {
+export function useEditorSession(): EditorSession | null {
   const context = useEditorViewContext();
-  return context.openDocument;
+  return context.editorSession;
 }

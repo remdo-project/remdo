@@ -89,6 +89,14 @@ class EditorTextTests(SimpleTestCase):
                 self.assertEqual(text_format.editor_text(read), case["text"])
 
 
+def _reread_runs(runs):
+    """`runs`, given as text and marks, written as a note and read back."""
+    runs = [text_format.Run("text", text, tuple(sorted(marks))) for text, *marks in runs]
+    note = text_format.Note("outline", marker=("bullet",), runs=runs)
+    [back] = text_format.read(text_format.write(text_format.Document(None, [note]))).children
+    return [(run.text, run.marks) for run in back.runs]
+
+
 class RoundTripTests(SimpleTestCase):
     def assert_round_trips(self, source, name):
         written = text_format.write(text_format.read(source))
@@ -106,6 +114,49 @@ class RoundTripTests(SimpleTestCase):
 
     def test_escapes_marks_links_and_bodies_read_back_as_written(self):
         self.assert_round_trips(HOSTILE, "hostile")
+
+    def test_marks_ending_inside_another_or_across_it_read_back_as_written(self):
+        for source in (
+            "- ***a** b*\n",
+            "- ~~**a** b~~\n",
+            "- **<u>a</u>**<u> b</u>\n",
+            "- **b<u>c d</u>**<u> e</u>\n",
+            "- *~~<u>a</u>~~*<u>f</u>\n",
+        ):
+            with self.subTest(source=source):
+                self.assertEqual(text_format.write(text_format.read(source)), source)
+        bold, italic, strike, underline = "bold", "italic", "strike", "underline"
+        for runs in (
+            [("d", bold, strike), ("a", bold, italic, strike), ("f g", italic, strike)],
+            [("h d", italic, strike, underline), ("e", strike)],
+            [("d", italic, strike), ("b c", bold, strike), (" h", bold)],
+            [
+                ("h", bold, italic, underline),
+                (" ", bold, underline),
+                ("h", bold, strike, underline),
+                (" ", strike, underline),
+                ("h", italic, strike, underline),
+            ],
+            [("b c", bold, italic), ("   ", italic), ("e", bold, italic, strike, underline)],
+        ):
+            with self.subTest(runs=runs):
+                written = _reread_runs(runs)
+                self.assertEqual(written, [(text, tuple(sorted(marks))) for text, *marks in runs])
+
+    def test_marks_crossing_at_a_space_keep_their_letters(self):
+        # Strike over "b c" crosses bold over "c d", which Markdown can't nest: the space after
+        # "c" loses bold rather than a delimiter reading as literal text.
+        written = _reread_runs([("a ",), ("b ", "strike"), ("c", "bold", "strike"), (" d", "bold")])
+        self.assertEqual(
+            written,
+            [
+                ("a ", ()),
+                ("b ", ("strike",)),
+                ("c", ("bold", "strike")),
+                (" ", ()),
+                ("d", ("bold",)),
+            ],
+        )
 
     def test_ignored_and_invalid_id_lines_are_dropped(self):
         written = text_format.write(
@@ -394,6 +445,39 @@ class OutlineTreeTests(SimpleTestCase):
     def test_a_document_reads_as_the_shared_tree(self):
         self.assertEqual(text_format.to_json(text_format.read(self.source)), self.tree)
 
+    def test_runs_node_didnt_normalize_are_written_as_the_format_reads_them(self):
+        def text(value, *marks):
+            return {"kind": "text", "text": value, "marks": list(marks)}
+
+        brk = {"kind": "break"}
+        tree = text_format.to_json(text_format.read("- x\n- y\n"))
+        first, second = tree["children"]
+        first["runs"] = [text(" a ", "bold"), text("b ")]
+        blocks = [
+            [text("c"), brk],
+            [brk],
+            [text("d"), brk, text(" - e")],
+            [text("f"), brk, text(" "), brk, text("g")],
+            [text("h"), brk, text("\u00a0i")],
+        ]
+        second["children"] = [{"kind": "body", "blocks": blocks, "cacheId": None}]
+
+        written = text_format.write(text_format.from_json(tree))
+
+        self.assertEqual(
+            written,
+            "- **a** b\n- y\n    > c\n    >\n    > d\\\n    > \\- e\n    >\n    > f\\\n    > g\n"
+            "    >\n    > h\\\n    > \u00a0i\n",
+        )
+        first["runs"] = [text("a", "bold"), text(" b")]
+        second["children"][0]["blocks"] = [
+            [text("c")],
+            [text("d"), brk, text("- e")],
+            [text("f"), brk, text("g")],
+            [text("h"), brk, text("\u00a0i")],
+        ]
+        self.assertEqual(text_format.to_json(text_format.read(written)), tree)
+
     def test_the_test_document_reads_as_its_shared_tree(self):
         fixture = REPO / "tests/fixtures/outline-tree/test-document"
         self.assertEqual(
@@ -409,7 +493,7 @@ class OutlineTreeTests(SimpleTestCase):
         for case in cases:
             with self.subTest(runs=case["runs"]):
                 runs = [text_format._run_from_json(run) for run in case["runs"]]
-                normalized = text_format._trim(text_format._normalize(runs))
+                normalized = text_format._as_read(runs)
                 self.assertEqual(
                     [text_format._run_json(run) for run in normalized], case["normalized"]
                 )

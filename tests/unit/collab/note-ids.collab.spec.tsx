@@ -13,10 +13,29 @@ import { $createListItemNode } from '@lexical/list';
 import { describe, expect, it } from 'vitest';
 import { $createTextNode, $setState } from 'lexical';
 import { noteIdState } from '#client/editor/runtime/note-ids/note-id-state';
+import { brokenEditorStates } from '#tests-common/broken-editor-states';
 import { createCollabPeer } from './_support/remdo-peers';
 import { COLLAB_LONG_TIMEOUT_MS } from './_support/timeouts';
 
 describe('collaboration note ids', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
+  it(
+    'repairs duplicate note ids when the editor opens a room holding them',
+    meta({
+      editorState: brokenEditorStates.duplicateNoteId,
+      // The seeding editor's schema check reports the duplicate it writes to the room.
+      expectedConsoleIssues: [
+        'runtime.invariant duplicate-note-id path=1 noteId=duplicated',
+        'runtime.invariant note-id-normalized duplicate-note-id path=1',
+      ],
+    }),
+    async ({ remdo }) => {
+      const [first, second] = readOutline(remdo);
+      expect([first?.text, second?.text]).toEqual(['note1', 'note2']);
+      expect(first?.noteId).toBe('duplicated');
+      expect(second?.noteId).not.toBe('duplicated');
+    }
+  );
+
   it('preserves new note ids across clients', meta({ fixture: 'flat' }), async ({ remdo }) => {
     const secondary = await createCollabPeer(remdo);
 

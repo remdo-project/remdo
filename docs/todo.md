@@ -41,26 +41,26 @@ implementation.
   including documents on connected servers. Settle query coverage, freshness,
   access changes, and unavailable sources before choosing direct document
   loading or a derived search index. Coordinate the UI, [note-link picker](specs/outliner/links.md#future), and
-  [MCP](#claude-mcp-save-a-conversation-to-remdo) through shared SDK operations. Workspaces
-  come first: Home and a workspace's document view list other workspaces' notes
-  through [Read with a query](specs/outliner/note-operations.md#read-with-a-query). A workspace's view lists other
-  workspaces' names and notes only with its own note results, so they stay
+  [MCP](#claude-mcp-save-a-conversation-to-remdo) through shared SDK operations. Notebooks
+  come first: Home and a notebook's document view list other notebooks' notes
+  through [Read with a query](specs/outliner/note-operations.md#read-with-a-query). A notebook's view lists other
+  notebooks' names and notes only with its own note results, so they stay
   hidden while its document can't be searched; list them alone then. Later, if
-  wanted: recent workspaces for an empty query, fuzzy name matching, and
-  searching other workspaces cached offline.
+  wanted: recent notebooks for an empty query, fuzzy name matching, and
+  searching other notebooks cached offline.
 - **Unopened documents.** Settle host-owned acquisition of non-current documents,
-  content retention, and offline availability under the [open-document read boundary](specs/outliner/open-document.md#state-and-observation).
+  content retention, and offline availability under the [editor-session read boundary](specs/outliner/editor-session.md#state-and-observation).
   Reassess document-specific kinds
   against the [app metadata](architecture.md#app-metadata) and [offline inventory](architecture.md#future). The retired
   projection-backed implementation remains historical evidence. Once decided,
   align the [note model](specs/outliner/note-model.md), architecture, and links owners.
-- **Workspace note search gaps.** [Read with a query](specs/outliner/note-operations.md#read-with-a-query)
+- **Notebook note search gaps.** [Read with a query](specs/outliner/note-operations.md#read-with-a-query)
   reads a date as its label in the form `5 Jan 2026`, where a document's own
   [search](specs/outliner/search.md#behavior) reads the label in the reader's
-  locale, so a query on a date can match differently in each. A workspace
+  locale, so a query on a date can match differently in each. A notebook
   whose document changes while it is read is left out of the matches without
-  saying so. A match in a multi-file workspace's other documents shows no
-  document or folder in its crumbs, since only a workspace's README opens in
+  saying so. A match in a multi-file notebook's other documents shows no
+  document or folder in its crumbs, since only a notebook's README opens in
   the app. Each keystroke sends a read; an aborted one still scans on the
   server.
 - **Overlapping server inventories.** When server discovery can expose one
@@ -81,7 +81,7 @@ implementation.
   unreachable source is unavailable and a removed event is known absent. It
   stood alone as its own root, so a real connector still settles identity,
   navigation, and placement under the [account root](specs/outliner/note-model.md#note-kinds), whose children
-  are workspaces.
+  are notebooks.
 
 ### Document exposure
 
@@ -119,13 +119,13 @@ address has an account, and an account that later signs in with that verified
 address claims it. Google Docs visitor sharing, Notion guest invites, and
 Outline invitations work this way. Hiding the account's existence there gains
 privacy only if [email sign-in](specs/access/access-control.md#authenticated-app-access)
-stops revealing it too. Until then, [workspace sharing](specs/access/access-control.md#workspace-sharing)
+stops revealing it too. Until then, [notebook sharing](specs/access/access-control.md#notebook-sharing)
 rejects such addresses and rate limits additions.
 
 ### Text format migration
 
 Goal: every user's notes are documents in the [RemDo text format](format.md), kept in
-[workspaces](specs/workspaces/store.md) with their history. People edit them live in the editor, and agents
+[notebooks](specs/notebooks/store.md) with their history. People edit them live in the editor, and agents
 and integrations change them as text through [note operations](specs/outliner/note-operations.md). Moving existing
 editor documents loses no note, and afterwards nothing reads editor documents.
 
@@ -149,28 +149,27 @@ deploys to production:
 
 Steps, in order:
 
-1. **Cleanup.** Editor documents remain in the migration, a read-only admin,
-   and the editor's loading and repair of saved editor states: link `docId`
-   rehydration, the persisted-JSON rules of [note IDs](specs/outliner/note-ids.md) and
-   [links](specs/outliner/links.md), missing-`noteId` load repair and the test bridge's
-   serialized-state loading. The editor session still defaults its room to the
-   document ID. Remove those, give the
-   remaining kinds note operations or retire them, rename what remains of the
-   open document to the editor session, update the published OpenAI plugin as
-   the MCP change needs, and remove the [format](format.md)'s note on existing
-   documents. The plugin's review cases expect deletion to be impossible, so a
-   new package version with cases for the note tools must be accepted before
-   those tools pass OpenAI's checks.
+1. **Cleanup.** Give the [editor session](specs/outliner/editor-session.md)'s
+   kinds (its document root, editor note and collection) note operations or retire
+   them, and update the published OpenAI plugin as the MCP change needs. The
+   plugin's review cases expect deletion to be impossible, so a new package
+   version with cases for the note tools must be accepted before those tools
+   pass OpenAI's checks.
 2. **Cutover.** Back up production, stop it, deploy, and check before writes
    reopen; until then a problem rolls back by restoring the backup and
    reverting `main`.
    - Edits not synced before cutover are lost.
    - The release's image first migrates a fresh copy of production, since the
-     migration to workspaces runs the current code and models.
+     migration to notebooks runs the current code and models.
    - ChatGPT's submitted MCP tools keep their names and schemas, acting on
-     workspaces, until a new package version retires them.
+     notebooks, until a new package version retires them.
 3. **Migration removal.** The next release deletes the migration, the
-   exporter, what it imports and editor documents' tables.
+   exporter and what it imports, editor documents' tables, and their admin,
+   kept until then to check the cutover. Then rename the
+   Django `workspaces` app, its models, tables and Python names to notebooks,
+   and the Sentry event for refused room loads and saves, accepting that its
+   issues regroup; the migration runs the live models, so they keep the old
+   name until then.
 4. **Tracking cleanup.** Fold into their owners or remove what this migration
    made obsolete in this record, the [legacy backlog](legacy-backlog.md) and the format's
    Follow-up, then delete this section.
@@ -179,17 +178,20 @@ Gaps:
 
 - **OpenAI walkthrough.** `pnpm demo:record openai-plugin` scripts the review
   cases written for the editor-document tools, while the MCP tools act on
-  workspaces, so it fails until the new package version's review cases replace
+  notebooks, so it fails until the new package version's review cases replace
   its script.
-- **Shapes a workspace file can't hold.** Gestures can still put a heading
+- **Shapes a notebook file can't hold.** Gestures can still put a heading
   under a list item, or a note right after a heading at that heading's level.
   The file then saves the nearest shape it holds, a list item or the heading's
   child, while the editor keeps showing what was typed and the source pane
   turns read-only.
-- **Slow saves of large documents.** A live save of a 10,000-note document
-  takes about 2 seconds of Python CPU in the hub's write path, mostly the text
-  edit and two reads, and Django's synchronous views run one at a time, so it
-  holds up other users' requests.
+- **Slow saves of large documents.** A live save that changes a 10,000-note
+  document's text takes about 2 seconds of Python CPU in the hub's write path,
+  mostly reading three texts: the room's, the file's and the edit's. Django's
+  synchronous views run one at a time, so it holds up other users' requests
+  (see Server capacity under load). Keeping each file version's parsed text, as
+  its reading is kept, would skip the file's read; whether that cache is shared
+  depends on how saves stop blocking each other, threads or processes.
 - **Indentation whitespace.** Python's reader measures indentation and blank
   lines with `str.strip`, which counts U+00A0, U+3000, U+0085 and U+001C to
   U+001F as space where Markdown counts only spaces and tabs, so a body line
@@ -199,14 +201,14 @@ Gaps:
   documents parse with strips U+FEFF from paragraph edges, where Python's reader
   and the editor keep it as text, so a test document can't spell one there.
 - **Partial room saves.** Outside development and tests, the editor's
-  configuration only reports a load error, so a workspace room whose state
+  configuration only reports a load error, so a notebook room whose state
   doesn't load whole reads, and saves to its file, as what loaded.
 
 After cutover:
 
-- **Note layer.** `resolve(uri)` for `note:` across the account's workspaces.
+- **Note layer.** `resolve(uri)` for `note:` across the account's notebooks.
   Until then an
-  `@` note link in a workspace's document saves as an editor-document route
+  `@` note link in a notebook's document saves as an editor-document route
   rather than a `note:` link, and a link target without a scheme opens as
   `https://` plus the target rather than resolving against its document's file.
 - **Repair from the tree.** A file can't hold an invalid outline, so invalid
@@ -336,7 +338,7 @@ RemDo document, minimal but useful for real work.
   new or changed tool waits for checks while the published definition stays
   live, and server-only changes that keep the published contract need no
   review. Retiring a submitted tool needs a new package version whose review
-  test cases no longer name it. On workspaces their results change as the
+  test cases no longer name it. On notebooks their results change as the
   [MCP server](specs/integrations/mcp.md#tools) describes, and the
   `read_document` description's promise that opening a document makes its
   unlinked notes addressable no longer holds; the new package version replaces
@@ -354,9 +356,9 @@ RemDo document, minimal but useful for real work.
   tool-selection cases remain live client checks.
 
 - Let the [MCP server](specs/integrations/mcp.md) set a note's content text
-  and delete a note, which first need [open document](specs/outliner/open-document.md)
+  and delete a note, which first need [editor session](specs/outliner/editor-session.md)
   operations addressing a note. Appending cannot add a body, although reading
-  returns bodies. For documents in workspaces, [note operations](specs/outliner/note-operations.md)
+  returns bodies. For documents in notebooks, [note operations](specs/outliner/note-operations.md)
   cover setting text and deleting a note.
 - Expose [cross-document search](#cross-source-discovery) once server-side search spans a user's documents;
   searching a single document adds little over reading it whole.
@@ -458,17 +460,18 @@ removal; an accepted interface change must still keep ChatGPT's published contra
   [editor showcase](../src/note-sdk/note-sdk-showcase.spec.ts) with each
   changed decision. Before closing the SDK work, reconcile those artifacts with
   the final choices and explicitly track any remaining gaps. With account
-  metadata gone, an open document root's name, parent, rename and delete have no
-  source and read as unavailable; decide whether the root keeps them.
+  metadata gone, the name, parent, rename and delete of an editor session's
+  document root have no source and read as unavailable; decide whether the
+  root keeps them.
   Add external-source and saved-filter consumer examples when real host support
   exists.
 
 - **Note-centered SDK consumer boundary.** The
-  [open document](specs/outliner/open-document.md) now owns the first
+  [editor session](specs/outliner/editor-session.md) now owns the first
   settled slice around the shared [note model](specs/outliner/note-model.md):
   addressed-note access and observation, observable action capabilities, and
   semantic operations. [Search](specs/outliner/search.md) requests results through
-  the open document. The [mobile toolbar](specs/outliner/mobile-toolbar.md) and [quick action menu](specs/outliner/menu.md) consume its
+  the editor session. The [mobile toolbar](specs/outliner/mobile-toolbar.md) and [quick action menu](specs/outliner/menu.md) consume its
   capabilities and operations; editor bindings resolve menu targets to stable
   note identity.
 
@@ -559,8 +562,8 @@ concrete unmet need.
   [Access Scope](specs/access/access-control.md#access-scope) before implementing them. Direct-grant revocation is
   also unbuilt; consider it when extending sharing management.
 
-- **Workspace deletion in open sessions.** [Workspace deletion](specs/access/access-control.md#workspace-deletion) sends the
-  hub no notice for the deleted workspace's room, which it closes only when a
+- **Notebook deletion in open sessions.** [Notebook deletion](specs/access/access-control.md#notebook-deletion) sends the
+  hub no notice for the deleted notebook's room, which it closes only when a
   later save fails. Devices keep their encrypted local copy, since local
   persistence has no per-document purge.
 
@@ -589,6 +592,12 @@ concrete unmet need.
   [coverage policy](dev/testing.md#coverage) and drop or simplify
   change-detector, duplicate, and setup-revalidating tests. Waiting avoids
   conflicts with that branch.
+- **Dev runtime lifecycle flakes in CI.** `tests/unit/dev-runtime-lifecycle.spec.ts`
+  fails intermittently on CI runners while passing locally. On 2026-12-05 the
+  `pnpm run dev` restart in "cleans up after a terminal interrupt" didn't write
+  its listener files within the 15-second poll, and "drains collaboration
+  before Django" exited with an unexpected code on SIGTERM. Find what slows or
+  reorders start-up and shutdown under CI load before changing the waits.
 - **Upstream ast-grep project-config validation.** Contribute upstream support
   for rejecting unknown project-config keys or shipping version-matched schemas
   with `@ast-grep/cli`, then replace the repository-owned config validator with

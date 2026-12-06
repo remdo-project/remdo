@@ -486,7 +486,7 @@ class MultiFileNoteOperationTests(TestCase):
 
         node = notes.read(self.owner, self.ref(), depth=1)
 
-        self.assertEqual(node["kind"], "workspace")
+        self.assertEqual(node["kind"], "notebook")
         self.assertEqual(node["text"], "Personal")
         self.assertEqual(node["version"], store.list_paths(self.workspace).version)
         self.assertEqual(
@@ -665,7 +665,7 @@ class SingleFileWorkspaceTests(TestCase):
     def test_a_change_to_the_document_tells_its_room_once_it_commits(self):
         store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n")})
         version = store.read(self.workspace, "README.md").blob_hash
-        notice = f"{settings.COLLAB_SERVER_ORIGIN}/internal/workspaces/{self.workspace.pk}/changed"
+        notice = f"{settings.COLLAB_SERVER_ORIGIN}/internal/notebooks/{self.workspace.pk}/changed"
         content = [{"op": "setContent", "target": self.readme, "content": "- b\n"}]
 
         with mock.patch("documents.notices.urlopen") as urlopen:
@@ -854,7 +854,7 @@ class SingleFileWorkspaceTests(TestCase):
         for operation, field in (
             ({"parent": self.readme, **sibling, "text": "- b\n"}, "sibling"),
             ({**sibling, "text": "- b\n"}, "sibling"),
-            ({"kind": "workspace", "text": "Plan", "position": "first"}, "position"),
+            ({"kind": "notebook", "text": "Plan", "position": "first"}, "position"),
         ):
             with self.subTest(operation=operation), self.assertRaises(notes.Refusal) as refusal:
                 notes.call(self.owner, [{"op": "insert", **operation}])
@@ -1087,7 +1087,7 @@ class SingleFileWorkspaceTests(TestCase):
 
         for operation in (
             {"op": "setContent", "target": self.readme, **binary},
-            {"op": "insert", "parent": "me", "kind": "workspace", "text": "Bytes", **binary},
+            {"op": "insert", "parent": "me", "kind": "notebook", "text": "Bytes", **binary},
         ):
             with self.subTest(op=operation["op"]), self.assertRaises(notes.Refusal) as refusal:
                 notes.call(self.owner, [operation], {self.readme: None})

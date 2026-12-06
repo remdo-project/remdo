@@ -39,7 +39,7 @@ export interface MarkdownSourcePane {
 }
 
 /**
- * The open document's Markdown, kept in step with the outline both ways: outline changes are
+ * The document's Markdown, kept in step with the outline both ways: outline changes are
  * written through the text format's writer, and source edits are read by its reader and merged
  * into the document's room, which saves them to the file.
  */

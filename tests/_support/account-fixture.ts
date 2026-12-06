@@ -21,20 +21,20 @@ export async function createAccountFixture() {
   try {
     const headers = { 'X-CSRFToken': await authenticateDjangoTestUser(client, resolveApiServerOrigin(), owner) };
     const insert = async ({ title, fixture }: { title: string; fixture: string }) =>
-      ({ op: 'insert', parent: 'me', kind: 'workspace', text: title, content: await readFixtureMarkdown(fixture) });
+      ({ op: 'insert', parent: 'me', kind: 'notebook', text: title, content: await readFixtureMarkdown(fixture) });
     const response = await client.post('/api/notes', {
       headers,
       data: { operations: await Promise.all([insert(privateOutline), insert(sharedOutline)]), expected: {}, dryRun: false },
       failOnStatusCode: true,
     });
     const [privateId, sharedId] = (await response.json() as components['schemas']['CallResult']).results.map(({ ref }) => String(ref));
-    await client.post(`/api/workspaces/${sharedId}/access`, {
+    await client.post(`/api/notebooks/${sharedId}/access`, {
       headers, data: { email: recipient.email }, failOnStatusCode: true,
     });
     return {
       owner,
       recipient,
-      workspaces: {
+      notebooks: {
         privateOutline: { ...privateOutline, id: privateId },
         sharedOutline: { ...sharedOutline, id: sharedId },
       },

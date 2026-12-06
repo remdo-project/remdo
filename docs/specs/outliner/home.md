@@ -54,19 +54,19 @@ blur halo around the button.
 
 1. Home shows document navigation and actions, without a document editor or its
    toolbar. Its heading follows [Location header](./location-header.md).
-2. Home lists the user's [workspaces](./note-model.md#note-kinds) in one
+2. Home lists the user's [notebooks](./note-model.md#note-kinds) in one
    list, omitted when the user has none.
-3. Each listed workspace shows its name and opens its document when activated,
+3. Each listed notebook shows its name and opens its document when activated,
    landing on its [document-root view](./zoom.md#visibility-and-editing-boundary).
    While connected, the list reflects changes made elsewhere without user
    action; after reconnecting, it also reflects changes made while
-   disconnected. A workspace owned by another user, or owned by the user with
+   disconnected. A notebook owned by another user, or owned by the user with
    at least one [member](../access/access-control.md#sources), also shows a **Shared** marker beside its
    name. The marker adds **Shared with you** or **Shared by you** to the row's
    description, respectively, and shows the same text on hover, without changing
-   the row's accessible name. On a workspace the user owns, the marker is a
-   separate button that opens the workspace's
-   [sharing surface](../access/access-control.md#workspace-sharing).
+   the row's accessible name. On a notebook the user owns, the marker is a
+   separate button that opens the notebook's
+   [sharing surface](../access/access-control.md#notebook-sharing).
 4. Above the list, Home offers [document search](./search.md#document-scope),
    omitted with the list.
 
@@ -89,48 +89,48 @@ The document list has at most one **active row**, shown tinted. The
 4. While no row is active, the menu button rests on the last chosen row when it
    has actions, otherwise on the first row with actions.
 
-## Shared workspaces
+## Shared notebooks
 
 The **Shared with you** bell in the [signed-in app header](../../architecture.md#shared-presentation) opens a panel listing the
-current account's workspaces owned by others. Each entry names the
-workspace and opens its document; choosing one that is no longer available
+current account's notebooks owned by others. Each entry names the
+notebook and opens its document; choosing one that is no longer available
 reports that on Home. The panel reports an empty list only
 after loading, shows listing failures with Retry, and keeps available cached
 entries usable. It has no unread state or notification history.
 
 ## Document actions
 
-1. **New workspace** opens a naming dialog before
-   [inserting](./note-operations.md#operations) a workspace and opening its
+1. **New notebook** opens a naming dialog before
+   [inserting](./note-operations.md#operations) a notebook and opening its
    document.
 2. Each row with actions has a separate [quick action menu](./menu.md) button.
    Opening it targets that row without opening it. A row's actions match those
    on the document-root header; actions requiring an open outline are absent.
 
-New workspace remains directly visible on Home. The Home heading is not an
+New notebook remains directly visible on Home. The Home heading is not an
 action target.
 
-### New workspace
+### New notebook
 
-The dialog selects **New Workspace**, adding the first unused numeric suffix
-starting at **1** when taken. Suggestions compare listed workspace names,
-including shared workspaces, ignoring case and outer whitespace. Listing updates
+The dialog selects **New Notebook**, adding the first unused numeric suffix
+starting at **1** when taken. Suggestions compare listed notebook names,
+including shared notebooks, ignoring case and outer whitespace. Listing updates
 leave the draft intact.
 
-**Create workspace** or `Enter` submits, trimming outer whitespace and
+**Create notebook** or `Enter` submits, trimming outer whitespace and
 preserving interior spaces. Blank names receive an inline error; custom names
 may repeat existing names. `Enter` during input-method composition does not
 submit.
 
 **Cancel**, `Escape`, or dismissal discards the draft and restores focus to
-**New workspace**. Pending creation blocks editing, dismissal, and resubmission.
+**New notebook**. Pending creation blocks editing, dismissal, and resubmission.
 Failure retains the draft and input focus with an inline error for retry;
-success opens the new workspace's empty document and focuses its first note.
+success opens the new notebook's empty document and focuses its first note.
 
-### Workspace actions
+### Notebook actions
 
 1. **Rename…** follows [Document rename](./location-header.md#document-rename).
-2. **Delete…** confirms, naming the workspace and stating that deletion can't
+2. **Delete…** confirms, naming the notebook and stating that deletion can't
    be undone, then applies [Delete](./note-operations.md#operations) with its
    children. Failure reports its reason.
 

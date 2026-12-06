@@ -2,7 +2,7 @@ import { act, fireEvent, render, within } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setCoarsePointer } from '#tests';
 import { MobileActionToolbar } from './MobileActionToolbar';
-import type { ToolbarCapabilities, ToolbarOpenDocument } from './useToolbarCapabilities';
+import type { ToolbarCapabilities, ToolbarEditorSession } from './useToolbarCapabilities';
 
 const originalDocumentFonts = Object.getOwnPropertyDescriptor(document, 'fonts');
 
@@ -44,7 +44,7 @@ function readyCapabilities(options: Partial<ToolbarCapabilities> = {}): ToolbarC
   return { canToggleFold: false, canDelete: false, canUndo: false, canRedo: false, ...options };
 }
 
-function createOpenDocument(initialCapabilities: ToolbarCapabilities | Error) {
+function createEditorSession(initialCapabilities: ToolbarCapabilities | Error) {
   const capabilities = new MutableCapabilities(initialCapabilities);
   const operations = {
     indent: vi.fn(),
@@ -57,7 +57,7 @@ function createOpenDocument(initialCapabilities: ToolbarCapabilities | Error) {
     undo: vi.fn(),
     redo: vi.fn(),
   };
-  const openDocument: ToolbarOpenDocument = {
+  const editorSession: ToolbarEditorSession = {
     subscribeCapabilities: capabilities.subscribe,
     focus: { canToggleFold: () => capabilities.read().canToggleFold, toggleFold: operations.toggleFocusedFold },
     selection: {
@@ -75,10 +75,10 @@ function createOpenDocument(initialCapabilities: ToolbarCapabilities | Error) {
       undo: operations.undo, redo: operations.redo,
     },
   };
-  return { capabilities, operations, openDocument };
+  return { capabilities, operations, editorSession };
 }
 
-function renderToolbar(openDocument: ToolbarOpenDocument) {
+function renderToolbar(editorSession: ToolbarEditorSession) {
   const portalRoot = document.createElement('div');
   portalRoot.dataset.mobileToolbarTestRoot = '';
   document.body.append(portalRoot);
@@ -86,7 +86,7 @@ function renderToolbar(openDocument: ToolbarOpenDocument) {
   const openNoteMenu = vi.fn();
   const result = render(
     <MobileActionToolbar
-      openDocument={openDocument}
+      editorSession={editorSession}
       portalRoot={portalRoot}
       focusEditor={focusEditor}
       openNoteMenu={openNoteMenu}
@@ -123,22 +123,22 @@ describe('mobile action toolbar', () => {
 
   it('does not subscribe or render for a fine pointer', () => {
     setCoarsePointer(false);
-    const { capabilities, openDocument } = createOpenDocument(readyCapabilities());
+    const { capabilities, editorSession } = createEditorSession(readyCapabilities());
 
-    const { view } = renderToolbar(openDocument);
+    const { view } = renderToolbar(editorSession);
 
     expect(capabilities.subscriberCount).toBe(0);
     expect(view.queryByRole('toolbar', { name: 'Note actions' })).toBeNull();
   });
 
   it('reflects capability changes using the surface-specific hide and disable rules', () => {
-    const { capabilities, openDocument } = createOpenDocument(readyCapabilities({
+    const { capabilities, editorSession } = createEditorSession(readyCapabilities({
       canToggleFold: true,
       canDelete: true,
       canUndo: true,
       canRedo: false,
     }));
-    const { view } = renderToolbar(openDocument);
+    const { view } = renderToolbar(editorSession);
 
     expect(capabilities.subscriberCount).toBe(1);
     expect(view.getByRole('button', { name: 'Toggle fold' })).not.toHaveAttribute('aria-disabled');
@@ -157,11 +157,11 @@ describe('mobile action toolbar', () => {
   });
 
   it('delegates focus-targeted actions without reusing the earlier capability target', () => {
-    const { capabilities, operations, openDocument } = createOpenDocument(readyCapabilities({
+    const { capabilities, operations, editorSession } = createEditorSession(readyCapabilities({
       canToggleFold: true,
       canDelete: true,
     }));
-    const { focusEditor, openNoteMenu, view } = renderToolbar(openDocument);
+    const { focusEditor, openNoteMenu, view } = renderToolbar(editorSession);
 
     fireEvent.click(view.getByRole('button', { name: 'Indent' }));
     fireEvent.click(view.getByRole('button', { name: 'Toggle fold' }));
@@ -180,8 +180,8 @@ describe('mobile action toolbar', () => {
   });
 
   it('keeps unavailable capabilities unavailable without disabling always-enabled actions', () => {
-    const { operations, openDocument } = createOpenDocument(readyCapabilities());
-    const { focusEditor, view } = renderToolbar(openDocument);
+    const { operations, editorSession } = createEditorSession(readyCapabilities());
+    const { focusEditor, view } = renderToolbar(editorSession);
 
     expect(view.getByRole('button', { name: 'Toggle fold' })).toHaveAttribute('aria-disabled', 'true');
     expect(view.getByRole('button', { name: 'Delete' })).toHaveAttribute('aria-disabled', 'true');
@@ -193,8 +193,8 @@ describe('mobile action toolbar', () => {
   });
 
   it('disables conditional actions on a failed read and reflects recovery', () => {
-    const { capabilities, openDocument } = createOpenDocument(new Error('Capability read failed'));
-    const { result, view } = renderToolbar(openDocument);
+    const { capabilities, editorSession } = createEditorSession(new Error('Capability read failed'));
+    const { result, view } = renderToolbar(editorSession);
     expect(view.getByRole('button', { name: 'Toggle fold' })).toHaveAttribute('aria-disabled', 'true');
     expect(view.queryByRole('button', { name: 'Undo' })).toBeNull();
 

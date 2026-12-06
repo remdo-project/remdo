@@ -73,7 +73,7 @@ it('copies a list that reads as numbered into HTML as a numbered list', meta({ d
   await placeCaretAtNote(remdo, 'q', Number.POSITIVE_INFINITY);
   await pasteText(remdo, copied.getData('text/plain'), copied.getData('text/html'));
 
-  expect(remdo.openDocument.root.content.getChildren().map((note) => note.getChildListType())).toEqual(['number', null, 'number']);
+  expect(remdo.editorSession.root.content.getChildren().map((note) => note.getChildListType())).toEqual(['number', null, 'number']);
 });
 
 it('keeps the checkboxes of a numbered list copied into HTML', meta({ document: '- p\n    1. [x] a\n    2. [ ] b\n- q' }), async ({ remdo }) => {

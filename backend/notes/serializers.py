@@ -40,19 +40,19 @@ class AccountNoteSerializer(QueryStartMixin, NoteBaseSerializer):
     pass
 
 
-class WorkspaceItemSerializer(NoteBaseSerializer):
+class NotebookItemSerializer(NoteBaseSerializer):
     version = serializers.CharField(allow_null=True)
 
 
-class WorkspaceNoteSerializer(QueryStartMixin, WorkspaceItemSerializer):
+class NotebookNoteSerializer(QueryStartMixin, NotebookItemSerializer):
     pass
 
 
-class FolderNoteSerializer(QueryStartMixin, WorkspaceItemSerializer):
+class FolderNoteSerializer(QueryStartMixin, NotebookItemSerializer):
     pass
 
 
-class FileNoteSerializer(WorkspaceItemSerializer):
+class FileNoteSerializer(NotebookItemSerializer):
     content = serializers.CharField(allow_blank=True, required=False)
     contentEncoding = serializers.ChoiceField(["utf8", "base64"], required=False)
 
@@ -61,7 +61,7 @@ class DocumentNoteSerializer(QueryStartMixin, FileNoteSerializer):
     outlineChildCount = serializers.IntegerField(required=False)
 
 
-class OutlineNoteSerializer(WorkspaceItemSerializer):
+class OutlineNoteSerializer(NotebookItemSerializer):
     marker = NoteMarkerSerializer()
     checked = serializers.BooleanField()
     name = serializers.CharField(allow_null=True, required=False)
@@ -70,7 +70,7 @@ class OutlineNoteSerializer(WorkspaceItemSerializer):
     outlineChildCount = serializers.IntegerField(required=False)
 
 
-class BodyNoteSerializer(WorkspaceItemSerializer):
+class BodyNoteSerializer(NotebookItemSerializer):
     blocks = serializers.ListField(
         child=serializers.ListField(child=serializers.JSONField()), required=False
     )
@@ -78,7 +78,7 @@ class BodyNoteSerializer(WorkspaceItemSerializer):
 
 NOTE_SHAPES = {
     "account": AccountNoteSerializer,
-    "workspace": WorkspaceNoteSerializer,
+    "notebook": NotebookNoteSerializer,
     "folder": FolderNoteSerializer,
     "file": FileNoteSerializer,
     "document": DocumentNoteSerializer,

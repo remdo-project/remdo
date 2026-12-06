@@ -4,7 +4,7 @@ import type { TestContext } from 'vitest';
 import type { SerializedEditorState } from 'lexical';
 import { readFixtureMarkdown } from '#tools/fixtures';
 import { installAuthenticatedApiFetch } from '../../../../collab/_support/auth';
-import { createTestWorkspace } from '../../../../collab/_support/workspaces';
+import { createTestNotebook } from '../../../../collab/_support/notebooks';
 import { renderRemdoEditor } from '../../../../collab/_support/render-editor';
 import { $startTestDocument } from '#tests-common/test-document';
 import { setExpectedConsoleIssues } from '../assertions/console-allowlist';
@@ -36,12 +36,12 @@ aroundEach<TestContext>(async (run, ctx) => {
       fixture: meta.fixture,
       editorState: meta.editorState,
       document: meta.document,
-      fixtureOptions: meta.fixtureSchemaBypass ? { skipSchemaValidationOnce: true } : undefined,
+      fixtureOptions: meta.editorState ? { skipSchemaValidationOnce: true } : undefined,
     };
     const hasStart = starts.length === 1;
     setExpectedConsoleIssues(meta.expectedConsoleIssues ?? null);
 
-    const docId = await createTestWorkspace();
+    const docId = await createTestNotebook();
 
     const seedFixtureBeforeMount = config.env.COLLAB_ENABLED && hasStart;
 

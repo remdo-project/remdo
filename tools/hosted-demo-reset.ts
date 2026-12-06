@@ -18,8 +18,8 @@ async function main(): Promise<void> {
   }
   const account = demoAccount(origin, password);
   const { deleted, sharedRemaining } = await resetDemoAccount(origin, account);
-  const remaining = sharedRemaining > 0 ? `; ${sharedRemaining} workspace(s) shared by others remain` : '';
-  console.info(`Reset ${account.email}: deleted ${deleted} workspace(s), created 1 empty workspace${remaining}.`);
+  const remaining = sharedRemaining > 0 ? `; ${sharedRemaining} notebook(s) shared by others remain` : '';
+  console.info(`Reset ${account.email}: deleted ${deleted} notebook(s), created 1 empty notebook${remaining}.`);
 }
 
 try {

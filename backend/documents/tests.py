@@ -50,7 +50,7 @@ class DocumentFlowTests(TestCase):
 
     def authorize(self, workspace_id):
         return self.client.get(
-            f"/internal/collaboration/workspaces/{workspace_id}/authorize",
+            f"/internal/collaboration/notebooks/{workspace_id}/authorize",
             HTTP_X_REMDO_COLLABORATION_SECRET=settings.COLLAB_INTERNAL_SECRET,
             HTTP_ORIGIN="http://testserver",
         )
@@ -72,7 +72,7 @@ class DocumentFlowTests(TestCase):
 
     @staticmethod
     def insertion(name):
-        operation = {"op": "insert", "parent": "me", "kind": "workspace", "text": name}
+        operation = {"op": "insert", "parent": "me", "kind": "notebook", "text": name}
         return {"operations": [operation], "expected": {}, "dryRun": False}
 
     def test_sign_in_bootstrap_and_reopen(self):

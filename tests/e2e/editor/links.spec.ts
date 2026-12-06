@@ -2,9 +2,8 @@ import { expect, test } from '#editor/fixtures';
 import { attachPageGuards } from '#e2e/fixtures';
 import { ensureReady, waitForSynced } from '#editor/bridge';
 import { editorLocator, setCaretAtText } from '#editor/locators';
-import { createUserWorkspace } from '../_support/documents';
+import { createUserNotebook } from '../_support/documents';
 import { createEditorDocumentPath } from './_support/routes';
-import { linkedNotesState } from '#tests-common/editor-states';
 
 test.describe('note links', () => {
   test('inserts a note link from @ picker with Enter', async ({ page, editor }) => {
@@ -369,7 +368,11 @@ test.describe('note links', () => {
   });
 
   test('cross-document paste keeps link target doc from clipboard payload across isolated browser contexts', async ({ page, editor, newEditorContext }) => {
-    await editor.load(linkedNotesState);
+    await editor.load('flat');
+    await page.evaluate(async ({ docId, module }) => {
+      const { $linkNotes } = await import(module) as typeof import('#tests-common/linked-notes');
+      await globalThis.__remdoTestBridges!.list()[0]!.mutate(() => $linkNotes(docId));
+    }, { docId: editor.docId, module: '/tests/_support/linked-notes.ts' });
     await setCaretAtText(page, 'same ', 0);
     await page.keyboard.press('Shift+ArrowDown');
 
@@ -379,7 +382,7 @@ test.describe('note links', () => {
     const destinationContext = await newEditorContext();
     const destinationPage = await destinationContext.newPage();
     try {
-      const destinationDocId = await createUserWorkspace(destinationPage, `Destination ${Date.now()}`);
+      const destinationDocId = await createUserNotebook(destinationPage, `Destination ${Date.now()}`);
       await destinationPage.goto(createEditorDocumentPath(destinationDocId));
       await editorLocator(destinationPage).locator('.editor-input').first().waitFor();
       await ensureReady(destinationPage);

@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { expect, guardedTest as test, setExpectedConsoleIssues } from '#e2e/fixtures';
 import type { APIRequestContext } from '@playwright/test';
-import { waitForHealth } from './_support/helpers';
+import { waitForEditableEditor, waitForHealth } from './_support/helpers';
 import { request } from '@playwright/test';
 import * as Y from 'yjs';
 import { once } from 'node:events';
@@ -19,7 +19,7 @@ import { requestPersistence } from '#collaboration/persistence-barrier';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import mcpReference from '../../fixtures/mcp/compatibility.json' with { type: 'json' };
-import { workspaceRoom } from '#platform/net/workspace-room';
+import { notebookRoom } from '#platform/net/notebook-room';
 
 const container = process.env.DOCKER_TEST_CONTAINER!;
 const password = 'production-fixture-password-1234';
@@ -205,10 +205,10 @@ test('production launcher serves login, collaboration, and persistent data throu
   expect((await page.request.get('/django-static/admin/css/base.css')).status()).toBe(200);
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'New workspace', exact: true }).click();
-  await page.getByRole('dialog', { name: 'New workspace' }).getByRole('button', { name: 'Create workspace' }).click();
+  await page.getByRole('button', { name: 'New notebook', exact: true }).click();
+  await page.getByRole('dialog', { name: 'New notebook' }).getByRole('button', { name: 'Create notebook' }).click();
   const editor = page.locator('.editor-input');
-  await expect(editor).toBeVisible();
+  await waitForEditableEditor(page);
   await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Server connected/u);
   await editor.click();
   await page.keyboard.type('Persisted through Django production restart');
@@ -216,7 +216,7 @@ test('production launcher serves login, collaboration, and persistent data throu
   await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Saved to server.*Server connected/u);
   const documentUrl = page.url();
   const cookie = (await page.context().cookies()).map(({ name, value }) => `${name}=${value}`).join('; ');
-  const saved = await openRoom(origin, workspaceRoom(new URL(documentUrl).pathname.split('/').at(-1)!), { Origin: origin, Cookie: cookie });
+  const saved = await openRoom(origin, notebookRoom(new URL(documentUrl).pathname.split('/').at(-1)!), { Origin: origin, Cookie: cookie });
   try {
     await requestPersistence(saved.provider);
   } finally {
@@ -380,11 +380,11 @@ test(`${hostedMode ? 'PostgreSQL' : 'SQLite'} document content survives restart 
     const authedHeaders = await signIn(api);
     const created = await api.post('/api/notes', {
       headers: authedHeaders,
-      data: { operations: [{ op: 'insert', parent: 'me', kind: 'workspace', text: 'Database restart' }], expected: {}, dryRun: false },
+      data: { operations: [{ op: 'insert', parent: 'me', kind: 'notebook', text: 'Database restart' }], expected: {}, dryRun: false },
     });
     expect(created.status()).toBe(200);
     const docId = (await created.json() as { results: Array<{ ref: string }> }).results[0]!.ref;
-    const connect = (headers: Record<string, string>) => openRoom(apiOptions.baseURL, workspaceRoom(docId), {
+    const connect = (headers: Record<string, string>) => openRoom(apiOptions.baseURL, notebookRoom(docId), {
       ...apiOptions.extraHTTPHeaders, Cookie: headers.Cookie!,
     });
     const original = await connect(authedHeaders);

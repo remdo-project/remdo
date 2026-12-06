@@ -37,7 +37,7 @@ export function CollaborationProvider({
 }: {
   children: ReactNode;
   docId: string;
-  room?: string;
+  room: string;
   accountId?: string;
 }) {
   const value = useCollaborationRuntimeValue({ docId, room, accountId });
@@ -51,7 +51,7 @@ function useCollaborationRuntimeValue({
   accountId,
 }: {
   docId: string;
-  room?: string;
+  room: string;
   accountId?: string;
 }): CollaborationStatusValue {
   const enabled = config.env.COLLAB_ENABLED;

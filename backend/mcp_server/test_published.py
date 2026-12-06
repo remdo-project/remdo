@@ -16,7 +16,7 @@ class PublishedToolTests(TestCase):
         self.user = User.objects.create_user(email="published@example.test")
 
     def workspace(self, content=""):
-        operation = {"op": "insert", "kind": "workspace", "text": "Doc", "content": content}
+        operation = {"op": "insert", "kind": "notebook", "text": "Doc", "content": content}
         return notes.call(self.user, [operation])["results"][0]["ref"]
 
     def read(self, document_id, note_id=None, depth=math.inf):

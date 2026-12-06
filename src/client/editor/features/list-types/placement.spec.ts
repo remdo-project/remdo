@@ -46,19 +46,19 @@ describe('list types per note', () => {
   });
 
   it('numbers a check list\'s notes, keeping checked ones checked', meta({ document: '- p\n    - [ ] a\n    - [x] b' }), async ({ remdo }) => {
-    await remdo.openDocument.noteRef('p').setChildListType('number');
+    await remdo.editorSession.noteRef('p').setChildListType('number');
 
     expect(remdo).toMatchDocument('- p\n    1. a\n    2. ~~b~~');
   });
 
   it('turns a check list into bullets, keeping checked ones checked', meta({ document: '- p\n    - [ ] a\n    - [x] b' }), async ({ remdo }) => {
-    await remdo.openDocument.noteRef('p').setChildListType('bullet');
+    await remdo.editorSession.noteRef('p').setChildListType('bullet');
 
     expect(remdo).toMatchDocument('- p\n    - a\n    - ~~b~~');
   });
 
   it('turns numbered notes into a check list of bullets', meta({ document: '- p\n    1. a\n    2. [x] b' }), async ({ remdo }) => {
-    await remdo.openDocument.noteRef('p').setChildListType('check');
+    await remdo.editorSession.noteRef('p').setChildListType('check');
 
     expect(remdo).toMatchDocument('- p\n    - [ ] a\n    - [x] b');
   });
@@ -67,7 +67,7 @@ describe('list types per note', () => {
     await remdo.mutate(() => {
       $setState($getNoteByText('h'), markerState, 'heading:2');
     });
-    const parent = remdo.openDocument.noteRef('p');
+    const parent = remdo.editorSession.noteRef('p');
 
     expect(parent.getChildListType()).toBe('bullet');
     await parent.setChildListType('number');
@@ -75,7 +75,7 @@ describe('list types per note', () => {
   });
 
   it('places appended notes among the notes that remain after an empty placeholder goes', meta({ document: '-' }), async ({ remdo }) => {
-    await remdo.openDocument.root.content.appendChildren([{ text: 'a', checked: true }, { text: 'b' }]);
+    await remdo.editorSession.root.content.appendChildren([{ text: 'a', checked: true }, { text: 'b' }]);
 
     expect(remdo).toMatchDocument('- ~~a~~\n- b');
   });
@@ -103,7 +103,7 @@ describe('list types per note', () => {
   });
 
   it('notifies a parent\'s subscribers when the list types its children could take change', meta({ document: '- p\n    - [ ] a\n    - [ ] b' }), async ({ remdo }) => {
-    const parent = remdo.openDocument.noteRef('p');
+    const parent = remdo.editorSession.noteRef('p');
     expect(parent.getChildListTypeChanges()).toEqual(['bullet', 'number']);
     const listener = vi.fn();
     onTestFinished(parent.subscribe(listener));
@@ -115,13 +115,13 @@ describe('list types per note', () => {
   });
 
   it('appends a stated bullet list without the checkboxes placement would give it', meta({ document: '- [ ] a' }), async ({ remdo }) => {
-    await remdo.openDocument.root.content.appendChildren([{ text: 'p', childListType: 'bullet', children: [{ text: 'x' }, { text: 'y' }] }]);
+    await remdo.editorSession.root.content.appendChildren([{ text: 'p', childListType: 'bullet', children: [{ text: 'x' }, { text: 'y' }] }]);
 
     expect(remdo).toMatchDocument('- [ ] a\n- [ ] p\n    - x\n    - y');
   });
 
   it('places appended grandchildren by the list type stated for their parents', meta({ document: '- [ ] a' }), async ({ remdo }) => {
-    await remdo.openDocument.root.content.appendChildren([{ text: 'p', childListType: 'number', children: [{ text: 'x', children: [{ text: 'z' }] }] }]);
+    await remdo.editorSession.root.content.appendChildren([{ text: 'p', childListType: 'number', children: [{ text: 'x', children: [{ text: 'z' }] }] }]);
 
     expect(remdo).toMatchDocument('- [ ] a\n- [ ] p\n    1. x\n        1. z');
   });
@@ -170,7 +170,7 @@ describe('list types per note', () => {
   it('reads a note without a checkbox as checked when its text is all struck through, dates aside', meta({
     document: '- ~~a~~\n- ~~b~~ c\n- ~~d~~ [1 Nov 2026](date:2026-11-01)\n- [x] e',
   }), ({ remdo }) => {
-    expect(remdo.openDocument.root.content.getChildren().map((note) => note.getChecked())).toEqual([true, false, true, true]);
+    expect(remdo.editorSession.root.content.getChildren().map((note) => note.getChecked())).toEqual([true, false, true, true]);
     expect(remdo).toMatchDocument('- ~~a~~\n- ~~b~~ c\n- ~~d~~ [1 Nov 2026](date:2026-11-01)\n- [x] e');
   });
 });

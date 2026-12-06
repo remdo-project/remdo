@@ -1,23 +1,21 @@
 # Links
 
 RemDo-owned note links preserve stable note identity and remain distinct from
-generic external links. In a workspace's document, a note link is a `note:`
+generic external links. In a notebook's document, a note link is a `note:`
 link as the [text format](../../format.md) spells it, resolved as
-[Note IDs](./note-ids.md#ids-in-workspaces) defines.
+[Note IDs](./note-ids.md#ids-in-notebooks) defines.
 
 ## Definitions
 
 1. **Runtime editor state:** the in-memory Lexical node state used by editor
    behavior and rendering.
-2. **Persisted JSON state:** the JSON document shape written to/read from
-   long-lived storage boundaries, and built from Markdown fixtures.
-3. **Clipboard payload:** transient copy/cut payload (`application/x-lexical-editor`)
+2. **Clipboard payload:** transient copy/cut payload (`application/x-lexical-editor`)
    exchanged between editor contexts.
-4. **Collaboration state:** shared runtime state (for example Yjs-backed) that
+3. **Collaboration state:** shared runtime state (for example Yjs-backed) that
    must behave like runtime editor state while synced.
-5. **`docId`:** the note-link field carrying the target document's canonical
+4. **`docId`:** the note-link field carrying the target document's canonical
    [document identity](../../architecture.md#document-identity).
-6. **`noteId`:** the note-link field carrying the target note's [noteId](./note-ids.md#definitions).
+5. **`noteId`:** the note-link field carrying the target note's [noteId](./note-ids.md#definitions).
 
 ## Core behavior
 
@@ -57,14 +55,7 @@ link as the [text format](../../format.md) spells it, resolved as
 ## Identity Representation Boundaries
 
 1. Runtime editor state keeps note links fully qualified (`docId` + `noteId`).
-2. Persisted JSON state must omit `docId` when a link targets the active
-   document. This keeps document identity host-owned rather than embedded as
-   canonical content state.
-3. At persisted->runtime boundaries (load/import), hosts must rehydrate missing
-   same-document link `docId` values from the active `documentId` before
-   parsing/applying state into the editor runtime.
-4. Cross-document links keep explicit `docId` values unchanged across save/load.
-5. Note/document identity ownership rules remain defined in [Note IDs](./note-ids.md).
+2. Note/document identity ownership rules remain defined in [Note IDs](./note-ids.md).
 
 ## Query and ranking
 

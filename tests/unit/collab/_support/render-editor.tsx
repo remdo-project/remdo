@@ -4,12 +4,11 @@ import { getTestBridgeRegistry } from '#client/editor/dev/testBridgeRegistry';
 import type { EditorViewBindings } from '#client/editor/view/EditorViewProvider';
 import { TestEditorView } from './test-editor-view';
 import { TestMantineProvider } from '#tests';
-import { config } from '#config';
-import { workspaceRoom } from '#platform/net/workspace-room';
+import { notebookRoom } from '#platform/net/notebook-room';
 
 /**
  * Renders the RemDo editor for tests and resolves its remdoTest bridge. With collaboration, it opens
- * the workspace room of `docId`.
+ * the notebook room of `docId`.
  * Registers for the next bridge before rendering so concurrent editors (collab
  * peers) each resolve to their own bridge, then waits for collaboration ready.
  */
@@ -26,7 +25,7 @@ export async function renderRemdoEditor(
 
   const { unmount } = render(
     <TestMantineProvider>
-      <TestEditorView docId={docId} room={config.env.COLLAB_ENABLED ? workspaceRoom(docId) : undefined} viewProps={viewProps} />
+      <TestEditorView docId={docId} room={notebookRoom(docId)} viewProps={viewProps} />
     </TestMantineProvider>
   );
 

@@ -45,7 +45,7 @@ interface SessionOptions {
   accountId?: string;
   enabled: boolean;
   docId: string;
-  room?: string;
+  room: string;
   providerFactory?: ProviderFactory;
 }
 
@@ -84,7 +84,7 @@ export class CollabSession {
   private state: CollabSnapshot;
 
   constructor(options: SessionOptions) {
-    const { accountId, enabled, docId, room = docId, providerFactory } = options;
+    const { accountId, enabled, docId, room, providerFactory } = options;
     this.enabled = enabled;
     this.providerFactory = providerFactory ?? createProviderFactory({ accountId });
     this.state = {

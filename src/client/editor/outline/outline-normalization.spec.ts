@@ -13,7 +13,6 @@ describe('outline normalization on load', () => {
     'repairs a root-level orphan wrapper by hoisting its children',
     meta({
       editorState: brokenEditorStates.wrapperWithoutPreviousNote,
-      fixtureSchemaBypass: true,
     }),
     async ({ remdo }) => {
       expect(remdo).toMatchOutline(`
@@ -29,7 +28,6 @@ describe('outline normalization on load', () => {
     'repairs an orphan wrapper after another wrapper by merging into the previous note',
     meta({
       editorState: brokenEditorStates.wrapperAfterWrapper,
-      fixtureSchemaBypass: true,
       expectedConsoleIssues: ['runtime.invariant orphan-wrapper-merged-into-previous'],
     }),
     async ({ remdo }) => {
@@ -47,7 +45,6 @@ describe('outline normalization on load', () => {
     'enables move-up after repairing an orphan wrapper',
     meta({
       editorState: brokenEditorStates.wrapperWithoutPreviousNote,
-      fixtureSchemaBypass: true,
     }),
     async ({ remdo }) => {
       await placeCaretAtNote(remdo, { id: 'note3' });

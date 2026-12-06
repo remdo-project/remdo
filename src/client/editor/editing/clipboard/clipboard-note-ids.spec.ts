@@ -33,8 +33,8 @@ import { $getOrCreateChildList } from '#client/editor/outline/list-structure';
 import { $addNoteBody } from '#client/editor/features/note-body/note-body-ops';
 import { $getNoteId, noteIdState } from '#client/editor/runtime/note-ids/note-id-state';
 import { renderRemdoEditor } from '#tests-collab/render-editor';
-import { createSeparateTestWorkspace } from '#tests-collab/workspaces';
-import { linkedNotesState } from '#tests-common/editor-states';
+import { createSeparateTestNotebook } from '#tests-collab/notebooks';
+import { $linkNotes } from '#tests-common/linked-notes';
 
 function findSerializedListItem(node: SerializedLexicalNode, noteId: string): SerializedNoteListItemNode | null {
   return findSerializedNode([node], (candidate): candidate is SerializedNoteListItemNode => (
@@ -306,9 +306,10 @@ describe('note ids on paste', () => {
 
   it(
     'regenerates noteIds for a cross-document cut while preserving source link targets',
-    meta({ editorState: linkedNotesState }),
+    meta({ fixture: 'flat' }),
     async ({ remdo }) => {
       const sourceDocId = remdo.getCollabDocId();
+      await remdo.mutate(() => $linkNotes(sourceDocId));
       await selectStructuralNotes(remdo, { id: 'note1' });
       const clipboardPayload = (await cutSelection(remdo)) as { nodes?: SerializedLexicalNode[] };
 
@@ -320,7 +321,7 @@ describe('note ids on paste', () => {
       expect(sameDocClipboardLink.docId).toBe(sourceDocId);
       expect(crossDocClipboardLink.docId).toBe('otherDoc');
 
-      const destinationDocId = await createSeparateTestWorkspace();
+      const destinationDocId = await createSeparateTestNotebook();
       const { api: destination, unmount } = await renderRemdoEditor(destinationDocId);
       try {
         const insertionNoteId = readOutline(destination).at(-1)!.noteId;

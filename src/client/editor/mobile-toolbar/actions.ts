@@ -1,4 +1,4 @@
-import type { ToolbarOpenDocument } from './useToolbarCapabilities';
+import type { ToolbarEditorSession } from './useToolbarCapabilities';
 
 // The toolbar's inventory and display order are surface concerns
 // (docs/specs/outliner/mobile-toolbar.md). Execution delegates to named SDK
@@ -16,39 +16,39 @@ export type MobileActionId =
   | 'menu';
 
 export function runMobileAction(
-  openDocument: Omit<ToolbarOpenDocument, 'subscribeCapabilities'>,
+  editorSession: Omit<ToolbarEditorSession, 'subscribeCapabilities'>,
   id: MobileActionId,
   openNoteMenu: () => void,
 ): void {
   switch (id) {
     case 'indent':
-      openDocument.selection.indent();
+      editorSession.selection.indent();
       return;
     case 'outdent':
-      openDocument.selection.outdent();
+      editorSession.selection.outdent();
       return;
     case 'moveUp':
-      openDocument.selection.moveUp();
+      editorSession.selection.moveUp();
       return;
     case 'moveDown':
-      openDocument.selection.moveDown();
+      editorSession.selection.moveDown();
       return;
     case 'done':
       // This is the SDK's semantic operation, not Lexical ListItemNode.toggleChecked().
       // eslint-disable-next-line no-restricted-syntax
-      openDocument.selection.toggleChecked();
+      editorSession.selection.toggleChecked();
       return;
     case 'fold':
-      openDocument.focus.toggleFold();
+      editorSession.focus.toggleFold();
       return;
     case 'delete':
-      openDocument.selection.delete();
+      editorSession.selection.delete();
       return;
     case 'undo':
-      openDocument.history.undo();
+      editorSession.history.undo();
       return;
     case 'redo':
-      openDocument.history.redo();
+      editorSession.history.redo();
       return;
     case 'menu':
       openNoteMenu();

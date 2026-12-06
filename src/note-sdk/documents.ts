@@ -1,5 +1,5 @@
 import type { AddressableNote, CollectionNote } from './notes';
-import type { OpenDocumentNote } from './open-document';
+import type { EditorNote } from './editor-session';
 
 export interface DocumentNote extends AddressableNote<'document'> {
   /** Returns this document's source Documents collection; throws when unknown. */
@@ -7,8 +7,8 @@ export interface DocumentNote extends AddressableNote<'document'> {
   /** The content collection's stable reference; its contents are independently available. */
   getChildren: () => readonly [DocumentNote['content']];
   /** The editor outline, with top-level notes as its structural children. */
-  readonly content: CollectionNote<OpenDocumentNote>
-    & Pick<OpenDocumentNote, 'getChildListType' | 'appendChildren'>
+  readonly content: CollectionNote<EditorNote>
+    & Pick<EditorNote, 'getChildListType' | 'appendChildren'>
     & { getParent: () => DocumentNote };
   /** Returns whether this document's name can be changed. */
   canRename: () => boolean;

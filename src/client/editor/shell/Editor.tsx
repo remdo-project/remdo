@@ -38,14 +38,13 @@ import { useCoarsePointer } from '#client/browser/useCoarsePointer';
 import { DocumentEditAnalyticsPlugin } from '#client/editor/runtime/DocumentEditAnalyticsPlugin';
 import { MarkdownSourcePlugin } from '#client/editor/features/markdown-source/MarkdownSourcePlugin';
 import type { MarkdownSourcePane } from '#client/editor/features/markdown-source/MarkdownSourcePlugin';
-import { useLexicalOpenDocument } from '#client/editor/note-sdk-adapters';
-import { useRegisterOpenDocument } from '#client/editor/view/EditorViewProvider';
+import { useLexicalEditorSession } from '#client/editor/note-sdk-adapters';
+import { useRegisterEditorSession } from '#client/editor/view/EditorViewProvider';
 import './Editor.css';
 
 interface EditorProps {
   docId: string;
-  /** The collaboration room holding the document; `docId` by default. */
-  room?: string;
+  room: string;
   accountId: string | undefined;
   onSelectHome: () => void;
   statusPortalRoot: HTMLElement | null;
@@ -99,8 +98,8 @@ function EditorRuntime({
   const [editor] = useLexicalComposerContext();
   const coarse = useCoarsePointer();
   const [schemaReady, setSchemaReady] = useState(false);
-  const openDocument = useLexicalOpenDocument({ editor, docId, ready: schemaReady });
-  const registerOpenDocument = useRegisterOpenDocument();
+  const editorSession = useLexicalEditorSession({ editor, docId, ready: schemaReady });
+  const registerEditorSession = useRegisterEditorSession();
   const unavailable = useDocumentUnavailable();
   const handleSchemaReadyChange = useCallback((ready: boolean) => {
     setSchemaReady(ready);
@@ -110,8 +109,8 @@ function EditorRuntime({
     if (!schemaReady) {
       return;
     }
-    return registerOpenDocument(openDocument);
-  }, [registerOpenDocument, schemaReady, openDocument]);
+    return registerEditorSession(editorSession);
+  }, [registerEditorSession, schemaReady, editorSession]);
 
   return (
     <>
@@ -123,7 +122,7 @@ function EditorRuntime({
         </section>
       ) : (
         <>
-          {schemaReady && !coarse && <DesktopEditingToolbar openDocument={openDocument} portalRoot={editingToolbarPortalRoot} />}
+          {schemaReady && !coarse && <DesktopEditingToolbar editorSession={editorSession} portalRoot={editingToolbarPortalRoot} />}
           <RichTextPlugin
             contentEditable={
               <ContentEditable
@@ -154,8 +153,8 @@ function EditorRuntime({
               <DeletionPlugin />
               <FoldingPlugin />
               <NoteControlsPlugin />
-              <NoteMenuPlugin openDocument={openDocument} />
-              <MobileActionToolbarPlugin openDocument={openDocument} />
+              <NoteMenuPlugin editorSession={editorSession} />
+              <MobileActionToolbarPlugin editorSession={editorSession} />
               <InlineSelectionToolbarPlugin enabled={coarse} />
               <ZoomPlugin onSelectHome={onSelectHome} />
               <ZoomVisibilityPlugin />
@@ -163,7 +162,7 @@ function EditorRuntime({
               <NoteCheckedDisplayPlugin />
               <NoteMarkerPlugin />
               <ListPlugin hasStrictIndent />
-              <DevEditorSeam openDocument={openDocument} />
+              <DevEditorSeam editorSession={editorSession} />
               {markdownSource && <MarkdownSourcePlugin {...markdownSource} />}
             </>
           ) : null}

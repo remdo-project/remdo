@@ -19,14 +19,15 @@ structure.
 Adapters preserve these guarantees whenever they create, import, or export notes:
 
 - Addressability is kind-specific. An editor note or a [body](./body.md) carries a unique
-  [`noteId`](./note-ids.md) within its tree. An editor document carries its separate
-  [`docId`](../../architecture.md#document-identity).
+  [`noteId`](./note-ids.md) within its tree. A [document](#note-kinds)'s
+  [`docId`](../../architecture.md#document-identity) is its notebook's ID, apart
+  from the [ID](./note-ids.md#ids-in-notebooks) the document itself may hold.
 - A contained note has exactly one canonical parent, independent of the route
   used to reach it. Its parent lists it among its children.
 - A parent read identifies the current parent, or returns null for a known
   structural root. Reparenting a note does not retarget a previously returned
   parent reference.
-- An editor document always contains at least one editor note. An operation
+- A document open in the editor always contains at least one editor note. An operation
   that would remove the final editor note leaves an empty editor note instead.
 - A parent owns its contained children's order, so changing sibling order does
   not mutate the child notes.
@@ -34,9 +35,6 @@ Adapters preserve these guarantees whenever they create, import, or export notes
 
 ## Definitions
 
-- **Document:** an outline edited as a unit: an editor document, or a
-  [Document](#note-kinds) note, a `.md` file in a workspace.
-- **Editor document:** a document containing an editor outline.
 - **Account root:** the [source](#sources) owned by one account and backed by its
   account record, listing the sources the account can access.
 - **Document order:** the depth-first, pre-order traversal of editor notes in
@@ -49,7 +47,7 @@ Adapters preserve these guarantees whenever they create, import, or export notes
   whitespace. Its body is separate and does not affect this state.
 - **Empty leaf note:** an empty note with no children.
 - **Document root note:** the document itself. Its content text is the document
-  name. An editor document root is not directly selectable and has a Content
+  name. In the editor, it is not directly selectable and has a Content
   collection note as its child, which owns the top-level editor notes.
 - **Subtree:** a note and all its descendants. Structural moves preserve
   subtrees as indivisible units.
@@ -64,7 +62,7 @@ A collection is a note kind that lists ordered notes through the shared
 returning null when it is known absent. A collection can compute its children
 without changing their parents. The collection determines listing order.
 Unavailable contents produce the
-[unavailable-note error](./open-document.md#state-and-observation) rather than an empty list.
+[unavailable-note error](./editor-session.md#state-and-observation) rather than an empty list.
 
 Listing a note does not imply ownership or support for insertion, reordering, or
 deletion. Structural operations follow containment; recursive navigation handles
@@ -80,9 +78,9 @@ adapter implements its kind.
 
 - Sources nest. The [account root](#definitions) is the top source of an
   account's tree.
-- Account roots and [workspaces](#note-kinds) are sources.
+- Account roots and [notebooks](#note-kinds) are sources.
 - A [call](./note-operations.md#calls) stays within one source, and a note's
-  [reference](./note-ids.md#ids-in-workspaces) takes the form its source's kind
+  [reference](./note-ids.md#ids-in-notebooks) takes the form its source's kind
   defines.
 
 ## Note kinds
@@ -92,15 +90,15 @@ the capabilities they expose, including whether they are addressable, can own
 children, or can be [selected structurally](./selection.md). Each kind's owner
 defines its additional capabilities.
 
-An account's root, its [workspaces](../workspaces/store.md) and their documents
+An account's root, its [notebooks](../notebooks/store.md) and their documents
 form a tree of notes of the kinds below, which share the
 [note operations](./note-operations.md). A kind's text is what
 [Set text](./note-operations.md#operations) changes.
 
 - **Account root:** the signed-in account's [account root](#definitions). Its
-  children include the account's workspaces, ordered by name. Its text is the
+  children include the account's notebooks, ordered by name. Its text is the
   account's email address.
-- **Workspace:** the [source](#sources) of every note in it. Its one child is
+- **Notebook:** the [source](#sources) of every note in it. Its one child is
   its document, `README.md`, which reads as an empty document while the file is
   missing; the first change creates it. Its text is its name, independent of
   the file's.
@@ -116,14 +114,15 @@ form a tree of notes of the kinds below, which share the
 Changing a note's text never changes its kind.
 
 A reference is a string that Read returns for every note and callers pass back
-unchanged; [Note IDs](./note-ids.md#ids-in-workspaces) spells its forms. An
+unchanged; [Note IDs](./note-ids.md#ids-in-notebooks) spells its forms. An
 ID reference survives renames and moves; a path reference names whatever is at
 that path. Read returns a note's ID reference when it has an ID.
 **Deterministic.**
 
 ## Future
 
-- **Multi-file workspaces:** folders, plain files and several documents in one
-  workspace, listed as the workspace's children by name, with a listing in
+- **Multi-file notebooks:** folders, plain files and several documents in one
+  notebook, listed as the notebook's children by name, with a listing in
   place of a missing `README.md`. Renaming a file rewrites the links to it, and
-  a check reports broken links.
+  a check reports broken links. Documents then no longer share their
+  notebook's [docId](../../architecture.md#document-identity).

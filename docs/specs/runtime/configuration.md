@@ -207,8 +207,8 @@ Responses from external services and failures generated before a request reaches
 Django remain outside this reporting.
 **Deterministic.**
 
-Django also reports a [workspace room's refused load or save](../../architecture.md#workspace-document-state)
-as a warning grouped by its reason, without the workspace or its content.
+Django also reports a [notebook room's refused load or save](../../architecture.md#notebook-document-state)
+as a warning grouped by its reason, without the notebook or its content.
 **Deterministic.**
 
 Beyond the [diagnostics principle](../../principles.md#data-and-trust), reports

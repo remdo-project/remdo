@@ -10,13 +10,14 @@ import { $getNoteById, $getNoteByText,
   typeText,
   meta } from '#tests';
 import { describe, expect, it } from 'vitest';
-import { $createTextNode, $getSelection, $isTextNode, UNDO_COMMAND } from 'lexical';
+import { $createTextNode, $getSelection, $isTextNode, HISTORY_PUSH_TAG, UNDO_COMMAND } from 'lexical';
 import type { $createRangeSelection } from 'lexical';
+import { stopHistoryCapture } from '#client/editor/runtime/history';
 import { $createLinkNode, $isLinkNode } from '@lexical/link';
 import { $setNoteFolded } from '#client/editor/outline/fold-state';
 import { $createDateNode } from '#client/editor/features/date/date-node';
 import { $isNoteLinkNode } from '#client/editor/features/links/note-link-node';
-import { linkedNotesState } from '#tests-common/editor-states';
+import { $linkNotes } from '#tests-common/linked-notes';
 
 describe('insertion semantics (docs/insertion.md)', () => {
   it('enter at start inserts a previous sibling and keeps children with the original', meta({ fixture: 'basic' }), async ({ remdo }) => {
@@ -537,7 +538,8 @@ describe('insertion semantics (docs/insertion.md)', () => {
       });
     });
 
-    it('preserves a note-link target on both sides of an exact split', meta({ editorState: linkedNotesState }), async ({ remdo }) => {
+    it('preserves a note-link target on both sides of an exact split', meta({ fixture: 'flat' }), async ({ remdo }) => {
+      await remdo.mutate(() => $linkNotes(remdo.getCollabDocId()));
       await placeCaretAtNote(remdo, { id: 'note1' }, 0);
       await remdo.mutate(() => {
         const selection = $getSelection() as ReturnType<typeof $createRangeSelection>;
@@ -594,7 +596,10 @@ describe('insertion semantics (docs/insertion.md)', () => {
       });
     });
 
-    it('deletes a selection ending at a link boundary and splits in one undo step', meta({ editorState: linkedNotesState }), async ({ remdo }) => {
+    it('deletes a selection ending at a link boundary and splits in one undo step', meta({ fixture: 'flat' }), async ({ remdo }) => {
+      await remdo.mutate(() => $linkNotes(remdo.getCollabDocId()), { tag: HISTORY_PUSH_TAG });
+      // Keeps the setup out of the step undo reverts.
+      stopHistoryCapture(remdo.editor);
       await placeCaretAtNote(remdo, { id: 'note1' }, 0);
       await remdo.mutate(() => {
         const selection = $getSelection() as ReturnType<typeof $createRangeSelection>;

@@ -1,4 +1,4 @@
-# Each case: a workspace document's text before, operations whose targets name notes by their text
+# Each case: a notebook document's text before, operations whose targets name notes by their text
 # (or README.md for the document), then the text after or the refusal's code. `<new>` in the text
 # after is the ID the operation returns.
 

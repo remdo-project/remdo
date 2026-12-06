@@ -2,7 +2,7 @@
 
 A workspace holds one document, README.md, until multi-file workspaces return. A document's
 outline notes and bodies are read in the text format, with the cache IDs of its current tree
-(docs/architecture.md, under Workspace document state), and an operation on them changes that
+(docs/architecture.md, under Notebook document state), and an operation on them changes that
 tree, written as an edit of the file.
 """
 
@@ -18,7 +18,7 @@ from .models import WORKSPACE_NAME_MAX_LENGTH
 
 DOCUMENT_SUFFIX = ".md"
 README = store.README
-MISSING_WORKSPACE = "The workspace is not available. Read the account root for them."
+MISSING_WORKSPACE = "The notebook is not available. Read the account root for them."
 PATH_CACHE_REF = re.compile(rf"(.+{re.escape(DOCUMENT_SUFFIX)})/({text_format.NOTE_ID.pattern})")
 
 
@@ -207,7 +207,7 @@ class Tree:
 
     def kind(self, path):
         if path == "":
-            return "workspace"
+            return "notebook"
         if path in self.files:
             return "document" if path.endswith(DOCUMENT_SUFFIX) else "file"
         return "folder" if self.namespace.is_folder(path) else None
@@ -447,7 +447,7 @@ class Container(Note):
 
 
 class Workspace(Container):
-    kind = "workspace"
+    kind = "notebook"
 
     @property
     def operations(self):
@@ -463,11 +463,11 @@ class Workspace(Container):
     def name_for(cls, call, text):
         call.encoded(text, "text")
         if "\x00" in text:
-            call.refuse("INVALID_ARGUMENT", "text: a workspace name can't hold a NUL character.")
+            call.refuse("INVALID_ARGUMENT", "text: a notebook name can't hold a NUL character.")
         if not text.strip() or len(text) > WORKSPACE_NAME_MAX_LENGTH:
             call.refuse(
                 "INVALID_ARGUMENT",
-                f"text: a workspace name has 1 to {WORKSPACE_NAME_MAX_LENGTH} characters.",
+                f"text: a notebook name has 1 to {WORKSPACE_NAME_MAX_LENGTH} characters.",
             )
         return text
 
@@ -487,7 +487,7 @@ class Workspace(Container):
     def delete(self, operation):
         if not operation.get("withChildren"):
             self.call.refuse(
-                "INVALID_ARGUMENT", "A workspace holds its document; set withChildren to delete it."
+                "INVALID_ARGUMENT", "A notebook holds its document; set withChildren to delete it."
             )
         self.call.deleted = True
         return {"ref": self.call.ref("")}
@@ -505,7 +505,7 @@ class Movable(Note):
     def move(self, operation):
         parent = self.call.note(operation["parent"], "parent")
         if not isinstance(parent, Container):
-            self.call.refuse("INVALID_ARGUMENT", "parent: only a workspace or folder holds notes.")
+            self.call.refuse("INVALID_ARGUMENT", "parent: only a notebook or folder holds notes.")
         self.call.unordered(parent, operation)
         if parent.path == self.path or (parent.path and store.under(parent.path, self.path)):
             self.call.refuse("INVALID_ARGUMENT", "parent: a folder can't move into itself.")
@@ -1035,7 +1035,7 @@ class WorkspaceCall(Call):
 
     def apply(self, operation):
         if self.deleted:
-            self.refuse("INVALID_ARGUMENT", "The workspace was deleted earlier in this call.")
+            self.refuse("INVALID_ARGUMENT", "The notebook was deleted earlier in this call.")
         return super().apply(operation)
 
     def expected_paths(self, expected):
@@ -1197,7 +1197,7 @@ class WorkspaceCall(Call):
                     {self.ref(path): version for path, version in error.occupants.items()},
                 ) from error
             if README in changes:
-                relay(f"/internal/workspaces/{self.workspace.pk}/changed", {})
+                relay(f"/internal/notebooks/{self.workspace.pk}/changed", {})
         if dry_run:
             self.tree.load_blobs(
                 before for before, content in changes.values() if before and content is not None

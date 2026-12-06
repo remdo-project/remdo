@@ -1,6 +1,6 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { NoteUnavailableError } from '#note-sdk';
-import type { NoteListType, OpenDocumentNote } from '#note-sdk';
+import type { NoteListType, EditorNote } from '#note-sdk';
 
 interface NoteMenuState {
   folded: boolean;
@@ -9,7 +9,7 @@ interface NoteMenuState {
 }
 
 /** Keep React's cached snapshot protocol local to the menu's observation binding. */
-export function useNoteMenuState(note: OpenDocumentNote): NoteMenuState | null {
+export function useNoteMenuState(note: EditorNote): NoteMenuState | null {
   const getSnapshot = useMemo(() => {
     let current: NoteMenuState | null = null;
     return () => {

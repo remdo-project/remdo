@@ -1,4 +1,4 @@
-// Editor documents as the text format's outline tree, for the migration to workspaces (docs/todo.md,
+// Editor documents as the text format's outline tree, for the migration to notebooks (docs/todo.md,
 // under Text format migration). It reads documents as the editor shows them today, so what it
 // imports stays until the migration goes. It accepts only the shapes it reads and throws on
 // anything else, failing the migration rather than losing a note.

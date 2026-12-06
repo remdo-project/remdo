@@ -1,7 +1,7 @@
 import type { RemdoTestApi } from '#client/editor/dev';
-import { renderCollabEditor } from './_internal/render-collab-editor';
+import { renderRemdoEditor } from './render-editor';
 
 export async function createCollabPeer(remdo: RemdoTestApi): Promise<RemdoTestApi> {
-  const peer = await renderCollabEditor({ docId: remdo.getCollabDocId() });
-  return peer;
+  const { api } = await renderRemdoEditor(remdo.getCollabDocId());
+  return api;
 }

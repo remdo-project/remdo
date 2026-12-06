@@ -20,9 +20,9 @@ sign-in](../runtime/configuration.md#email-delivery). The
 [deployment account bootstrap](../runtime/configuration.md#deployment-accounts)
 creates the configured accounts at startup, and operators create further
 accounts through Django administration. Password signup is closed.
-Creating an account also creates one empty [workspace](../workspaces/store.md#definitions) titled **New Document**.
-Account and workspace creation succeed together. Later account updates and reads
-leave the account's workspaces unchanged.
+Creating an account also creates one empty [notebook](../notebooks/store.md#definitions) titled **New Document**.
+Account and notebook creation succeed together. Later account updates and reads
+leave the account's notebooks unchanged.
 
 Google sign-in requests account selection on every attempt. It signs in to the
 account it is linked to. Otherwise it uses only
@@ -47,7 +47,7 @@ is sent a one-time code and signs in once the code is confirmed. Any other
 address gets an account without a password, which grants no access until its
 code is confirmed. Signup never collects a password. A code never replaces the
 password of a staff or superuser account. The outcomes are distinguishable:
-[sharing](#workspace-sharing) already reveals whether an address has an account,
+[sharing](#notebook-sharing) already reveals whether an address has an account,
 and the routing also reveals whether it has a password.
 
 Allauth renders sign-in at `/accounts/login/` and validates credentials.
@@ -85,7 +85,7 @@ Local cleanup and the server request are bounded so an unreachable server or
 undeletable database cannot stall local logout. Full logout requires server
 confirmation.
 
-Logout clears the cached bootstrap, the cached workspace list, and the device's
+Logout clears the cached bootstrap, the cached notebook list, and the device's
 local Yjs offline data.
 Deleting the offline encryption key satisfies that clearing: the remaining
 ciphertext is unreadable, so a database the browser refuses to drop does not
@@ -127,23 +127,23 @@ receiving source's users need not have direct access to the exposing source.
 The following rules apply to each user authenticated by the server.
 
 Every source has one owner. An [account root](../outliner/note-model.md#definitions) takes no direct grants and
-cannot be renamed or deleted. A [workspace](../workspaces/store.md#definitions)
+cannot be renamed or deleted. A [notebook](../notebooks/store.md#definitions)
 may have zero or more members; a new one has none. Its owner and members can
 read and change it through the app and its integrations, only its owner can
 delete it, and other users are refused as if it didn't exist. **Deterministic.**
 
-Only the owner can add a member to a workspace.
+Only the owner can add a member to a notebook.
 Sharing identifies the recipient by email; a membership is created only
 when that email matches an account on the source's server, and gives that user
 full access. Only the owner receives the recipient list.
 A recipient also receives the owner's email and available display name.
 
-Django authorizes each [collaboration connection](../../architecture.md#collaboration-credentials-and-paths) to a workspace's document
+Django authorizes each [collaboration connection](../../architecture.md#collaboration-credentials-and-paths) to a notebook's document
 using its browser session; other users are denied before document content loads.
 
-### Workspace sharing
+### Notebook sharing
 
-The sharing surface names the workspace it acts on. Owners see current members
+The sharing surface names the notebook it acts on. Owners see current members
 before the controls that add them; members see their own access summary. Each
 addition applies on its own, without a separate save step. **Close** dismisses
 the surface, keeping members already added and discarding an address that was
@@ -167,22 +167,22 @@ typed, requiring a dotted domain except for `localhost`. Format errors appear on
 blur or submission and clear when corrected. Server errors take precedence.
 
 While typing a name or email, the form suggests people from current sharing
-relationships on this server: members of the caller's workspaces and owners of
-workspaces shared with the caller. Suggestions are deduplicated and exclude the
+relationships on this server: members of the caller's notebooks and owners of
+notebooks shared with the caller. Suggestions are deduplicated and exclude the
 caller and current members. Outgoing or mutual connections precede
 incoming-only connections, with each group ordered by display name or email.
 Choosing a suggestion fills the address; **Add access** adds the member.
 
-### Workspace deletion
+### Notebook deletion
 
-The owner deletes a workspace through [Workspace actions](../outliner/home.md#workspace-actions). Deletion removes
-the workspace for every user; RemDo keeps no trash or restore path. An owner may
-delete their last workspace.
+The owner deletes a notebook through [Notebook actions](../outliner/home.md#notebook-actions). Deletion removes
+the notebook for every user; RemDo keeps no trash or restore path. An owner may
+delete their last notebook.
 
-An open session of a deleted workspace discards edits the server has not
+An open session of a deleted notebook discards edits the server has not
 acknowledged, without asking, and leaves for [Home](../outliner/home.md) with a notice that
-the workspace is unavailable. A device discards its local copy of a deleted
-workspace's document once the server reports the workspace gone.
+the notebook is unavailable. A device discards its local copy of a deleted
+notebook's document once the server reports the notebook gone.
 
 ## Admin Role
 

@@ -1,0 +1,332 @@
+import type { Page } from '@playwright/test';
+import { expect, setExpectedConsoleIssues, test } from '#e2e/fixtures';
+import { createDocumentPath } from '#document-routes';
+import { ensureReady } from '../editor/_support/bridge';
+import { clearZoom, noteRow, setCaretAtText, zoomBreadcrumbs } from '../editor/_support/locators';
+import { openNoteMenu } from '../editor/_support/menu';
+import { accountNotebooks, callNotes } from '../_support/documents';
+
+async function notebookRef(page: Page, name: string): Promise<string> {
+  return (await accountNotebooks(page)).find(({ text }) => text === name)!.ref;
+}
+
+async function readme(page: Page, notebook: string): Promise<string> {
+  const read = await (await page.request.get(`/api/notes/${encodeURIComponent(`${notebook}/README.md`)}?content=true`)).json() as { content?: string };
+  return read.content ?? '';
+}
+
+async function openNotebook(page: Page, name: string) {
+  await page.goto('/');
+  await page.getByRole('list', { name: 'Notebooks', exact: true }).getByRole('button', { name, exact: true }).click();
+  const outline = page.getByRole('textbox', { name: 'Outline' });
+  await expect(outline).toHaveAttribute('contenteditable', 'true');
+  await ensureReady(page);
+  return outline;
+}
+
+test('a notebook opens from Home as its document, saves, renames and deletes', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'New notebook', exact: true }).click();
+  const create = page.getByRole('dialog', { name: 'New notebook' });
+  await create.getByRole('textbox', { name: 'Notebook name' }).fill('Lisbon trip');
+  await create.getByRole('button', { name: 'Create notebook' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Lisbon trip', level: 1 })).toBeVisible();
+  const outline = page.getByRole('textbox', { name: 'Outline' });
+  await expect(outline).toHaveAttribute('contenteditable', 'true');
+  await ensureReady(page);
+  // The caret lands in the outline.
+  await page.keyboard.type('Flights');
+  const notebook = await notebookRef(page, 'Lisbon trip');
+  // The hub saves up to five seconds after an edit, then Django commits the file.
+  await expect.poll(() => readme(page, notebook), { timeout: 15_000 }).toBe('- Flights\n');
+
+  await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('button', { name: 'Home' }).click();
+  const notebookList = page.getByRole('list', { name: 'Notebooks', exact: true });
+  await notebookList.getByRole('button', { name: 'Lisbon trip', exact: true }).click();
+  await expect(outline.locator('li.list-item').filter({ hasText: 'Flights' })).toHaveCount(1);
+
+  await page.getByRole('button', { name: 'Actions for Lisbon trip' }).click();
+  await page.getByRole('menuitem', { name: 'Rename…' }).click();
+  const rename = page.getByRole('dialog', { name: 'Rename document' });
+  await rename.getByRole('textbox').fill('Lisbon 2027');
+  await rename.getByRole('button', { name: 'Rename' }).click();
+  await expect(page.getByRole('heading', { name: 'Lisbon 2027', level: 1 })).toBeVisible();
+
+  await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('button', { name: 'Home' }).click();
+  const row = notebookList.getByRole('listitem').filter({ hasText: 'Lisbon 2027' });
+  await row.hover();
+  await row.getByRole('button', { name: 'Actions for Lisbon 2027' }).click();
+  await page.getByRole('menuitem', { name: 'Delete…' }).click();
+  await page.getByRole('dialog', { name: 'Delete “Lisbon 2027”?' }).getByRole('button', { name: 'Delete' }).click();
+
+  await expect(notebookList.getByRole('button', { name: 'Lisbon 2027' })).toHaveCount(0);
+  expect((await accountNotebooks(page)).map(({ text }) => text)).toEqual(['New Document']);
+});
+
+test('a notebook opens at its URL, and a note in it at its zoom URL', async ({ page }) => {
+  const created = await callNotes(page, [{ op: 'insert', parent: 'me', kind: 'notebook', text: 'Lisbon', content: '- Day one\n    - Alfama\n- Day two\n' }]);
+  const notebook = String(created.results[0]!.ref);
+  await openNotebook(page, 'Lisbon');
+  await expect(page).toHaveURL(createDocumentPath(notebook));
+
+  const menu = await openNoteMenu(page, 'Day one');
+  await menu.item('zoom').click();
+  await expect(page).toHaveURL(new RegExp(`${createDocumentPath(notebook)}_\\w+$`, 'u'));
+  const current = zoomBreadcrumbs(page).locator('[aria-current="page"]');
+  await expect(current).toHaveText('Day one');
+  await page.reload();
+  await expect(current).toHaveText('Day one');
+  await expect(noteRow(page, 'Alfama')).toBeVisible();
+  await expect(noteRow(page, 'Day two')).toBeHidden();
+
+  await clearZoom(page);
+  await expect(page).toHaveURL(createDocumentPath(notebook));
+  await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('button', { name: 'Home' }).click();
+  await expect(page).toHaveURL('/');
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Lisbon', level: 1 })).toBeVisible();
+});
+
+test('a notebook document searches its notes, then on Cmd/Ctrl+K the names of other notebooks', async ({ page }) => {
+  const created = await callNotes(page, [
+    { op: 'insert', parent: 'me', kind: 'notebook', text: 'Porto', content: '- Day one\n    - Ribeira\n- Day two\n' },
+    { op: 'insert', parent: 'me', kind: 'notebook', text: 'Porto wine tour' },
+  ]);
+  const notebook = String(created.results[0]!.ref);
+  const other = String(created.results[1]!.ref);
+  const outline = await openNotebook(page, 'Porto');
+  await page.getByRole('button', { name: 'Keyboard reference' }).click();
+  await expect(page.getByRole('dialog', { name: 'Keyboard reference' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(outline).toBeFocused();
+  const sourceToggle = page.getByRole('button', { name: 'Markdown source' });
+  await sourceToggle.click();
+  const source = page.locator('.notebook-document-source');
+  await expect(source).toBeVisible();
+
+  await page.keyboard.press('ControlOrMeta+f');
+  const search = page.getByRole('combobox', { name: 'Search document' });
+  await expect(search).toBeFocused();
+  await expect(source).toBeHidden();
+  await expect(sourceToggle).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(outline).toBeFocused();
+  await expect(source).toBeVisible();
+
+  await page.keyboard.press('ControlOrMeta+f');
+  await expect(search).toBeFocused();
+  await page.keyboard.type('ribeira');
+  await expect(page.locator('[data-search-result-item]')).toHaveCount(1);
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`${createDocumentPath(notebook)}_\\w+$`, 'u'));
+  await expect(zoomBreadcrumbs(page).locator('[aria-current="page"]')).toHaveText('Ribeira');
+
+  await outline.focus();
+  await page.keyboard.press('ControlOrMeta+K');
+  await expect(search).toBeFocused();
+  await page.keyboard.type('porto');
+  await expect(page.locator('[data-search-result-item]')).toHaveText(['Porto wine tourNotebook']);
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(createDocumentPath(other));
+  await expect(page.getByRole('heading', { name: 'Porto wine tour', level: 1 })).toBeVisible();
+  await expect(outline).toBeFocused();
+});
+
+test('Home follows a notebook made elsewhere', async ({ page }) => {
+  await page.goto('/');
+  const notebookList = page.getByRole('list', { name: 'Notebooks', exact: true });
+  await expect(page.getByRole('button', { name: 'New notebook', exact: true })).toBeVisible();
+
+  await callNotes(page, [{ op: 'insert', parent: 'me', kind: 'notebook', text: 'From an agent', content: '- a\n' }]);
+  await notebookList.getByRole('button', { name: 'From an agent', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Outline' }).locator('li.list-item').filter({ hasText: 'a' })).toHaveCount(1);
+});
+
+test('a notebook document opens as an editable outline of its Markdown', async ({ page }) => {
+  await callNotes(page, [{
+    op: 'insert', parent: 'me', kind: 'notebook', text: 'Outline',
+    content: '# Trip\n\nFour days.\n\n1. Alfama\n2. Belém\n- [x] Book flights\n',
+  }]);
+  await page.goto('/');
+  await page.getByRole('list', { name: 'Notebooks', exact: true }).getByRole('button', { name: 'Outline', exact: true }).click();
+
+  const outline = page.getByRole('textbox', { name: 'Outline' });
+  await expect(outline).toHaveAttribute('contenteditable', 'true');
+  const note = (text: string) => outline.locator('li.list-item:not(.list-nested-item)').filter({ hasText: text }).first();
+  await expect(note('Trip')).toHaveAttribute('data-heading-level', '1');
+  await expect(note('Four days.')).toHaveAttribute('data-marker', 'block');
+  await expect(note('Alfama')).toHaveAttribute('data-number', '1');
+  await expect(note('Belém')).toHaveAttribute('data-number', '2');
+  await expect(note('Book flights')).toHaveAttribute('data-note-checked', 'true');
+  await expect(note('Book flights')).toHaveAttribute('aria-checked', 'true');
+});
+
+test('a notebook document keeps what was typed while its room was unreachable and saves it once reachable', async ({ page }) => {
+  const created = await callNotes(page, [{ op: 'insert', parent: 'me', kind: 'notebook', text: 'Offline', content: '- a\n' }]);
+  const notebook = String(created.results[0]!.ref);
+  let reachable = true;
+  const connections: Array<{ close: () => Promise<void> }> = [];
+  await page.routeWebSocket('**/collaboration', (socket) => {
+    if (!reachable) {
+      void socket.close({ code: 1000, reason: 'unreachable' });
+      return;
+    }
+    connections.push(socket, socket.connectToServer());
+  });
+  await page.goto('/');
+  const notebookList = page.getByRole('list', { name: 'Notebooks', exact: true });
+  await notebookList.getByRole('button', { name: 'Offline', exact: true }).click();
+  await expect(noteRow(page, 'a')).toHaveCount(1);
+  await ensureReady(page);
+
+  reachable = false;
+  for (const connection of connections.splice(0)) await connection.close();
+  await setCaretAtText(page, 'a', Number.POSITIVE_INFINITY);
+  await page.keyboard.type(' typed offline');
+  await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('button', { name: 'Home' }).click();
+  await notebookList.getByRole('button', { name: 'Offline', exact: true }).click();
+  await expect(noteRow(page, 'a typed offline')).toHaveCount(1);
+
+  reachable = true;
+  await page.evaluate(() => globalThis.dispatchEvent(new Event('online')));
+  await expect.poll(() => readme(page, notebook), { timeout: 30_000 }).toBe('- a typed offline\n');
+});
+
+test('the Markdown source pane follows the outline and edits it', async ({ page }) => {
+  await callNotes(page, [{ op: 'insert', parent: 'me', kind: 'notebook', text: 'Source', content: '- Flights\n' }]);
+  const notebook = await notebookRef(page, 'Source');
+  const outline = await openNotebook(page, 'Source');
+
+  await page.getByRole('button', { name: 'Markdown source', exact: true }).click();
+  const source = page.getByRole('textbox', { name: 'Markdown' });
+  await expect(source).toHaveText('- Flights');
+
+  await outline.locator('li.list-item').filter({ hasText: 'Flights' }).click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' to Lisbon');
+  await expect(source).toHaveText('- Flights to Lisbon');
+
+  await source.click();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.insertText('\n- [ ] Hotel');
+  await expect(outline.locator('li.list-item').filter({ hasText: 'Hotel' })).toHaveAttribute('aria-checked', 'false');
+  // The hub saves up to five seconds after an edit, then Django commits the file.
+  await expect.poll(() => readme(page, notebook), { timeout: 15_000 }).toBe('- Flights to Lisbon\n- [ ] Hotel\n');
+});
+
+test('the Markdown source pane keeps written IDs and applies typing when closed', async ({ page }) => {
+  await callNotes(page, [{ op: 'insert', parent: 'me', kind: 'notebook', text: 'IDs', content: '- Flights\n- Hotel\n' }]);
+  const notebook = await notebookRef(page, 'IDs');
+  const outline = await openNotebook(page, 'IDs');
+  const toggle = page.getByRole('button', { name: 'Markdown source', exact: true });
+  await toggle.click();
+  const source = page.getByRole('textbox', { name: 'Markdown' });
+  await expect(source).toContainText('- Hotel');
+
+  await source.click();
+  await page.keyboard.press('ControlOrMeta+Home');
+  await page.keyboard.press('End');
+  await page.keyboard.insertText('\n    - id:: k3x9');
+  await expect.poll(() => readme(page, notebook), { timeout: 15_000 }).toBe('- Flights\n    - id:: k3x9\n- Hotel\n');
+
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.insertText('- Flights\n- Hotel');
+  await expect(page.getByRole('alert')).toContainText('k3x9');
+
+  await page.keyboard.press('ControlOrMeta+Z');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.insertText('\n- Car');
+  await toggle.click();
+  await expect(outline.locator('li.list-item').filter({ hasText: 'Car' })).toHaveCount(1);
+});
+
+test('the Markdown source pane edits a document with bodies', async ({ page }) => {
+  await callNotes(page, [{
+    op: 'insert', parent: 'me', kind: 'notebook', text: 'Bodies',
+    content: '# Trip\n\nFour **days**, see [map](https://example.com).\n\n1. Alfama\n2. Belém\n- [x] Book flights\n',
+  }]);
+  const outline = await openNotebook(page, 'Bodies');
+
+  await page.getByRole('button', { name: 'Markdown source', exact: true }).click();
+  const source = page.getByRole('textbox', { name: 'Markdown' });
+  await expect(source).toContainText('Four **days**');
+  await expect(source).toHaveAttribute('contenteditable', 'true');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+
+  await source.click();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.insertText('\n- Taxi');
+  const note = (text: string) => outline.locator('li.list-item:not(.list-nested-item)').filter({ hasText: text });
+  await expect(note('Taxi')).toHaveCount(1);
+  await expect(note('Four days')).toHaveAttribute('data-marker', 'block');
+});
+
+test('the Markdown source pane keeps a collaborator\'s structural change', async ({ page }) => {
+  await callNotes(page, [{ op: 'insert', parent: 'me', kind: 'notebook', text: 'Shared', content: '- One\n- Two\n- Three\n' }]);
+  const outline = await openNotebook(page, 'Shared');
+  await page.getByRole('button', { name: 'Markdown source', exact: true }).click();
+  const source = page.getByRole('textbox', { name: 'Markdown' });
+  const sourceLines = () => page.locator('.markdown-source .cm-line').allTextContents();
+  await expect.poll(sourceLines).toEqual(['- One', '- Two', '- Three', '']);
+  const collaborator = await page.context().newPage();
+  const collaboratorOutline = await openNotebook(collaborator, 'Shared');
+
+  // The source's apply waits until the collaborator's change has reached this tab.
+  let release!: () => void;
+  const released = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/api/text-format/read', async (route) => {
+    await released;
+    await route.continue();
+  });
+  await source.click();
+  await page.keyboard.press('ControlOrMeta+Home');
+  await page.keyboard.press('End');
+  await page.keyboard.insertText(' edited');
+  await collaboratorOutline.locator('li.list-item').filter({ hasText: 'Three' }).click();
+  await collaborator.keyboard.press('Tab');
+  const nestedThree = outline.locator('li.list-nested-item li.list-item').filter({ hasText: 'Three' });
+  await expect(nestedThree).toHaveCount(1);
+  release();
+
+  await expect(outline.locator('li.list-item').filter({ hasText: 'One edited' })).toHaveCount(1);
+  await expect(nestedThree).toHaveCount(1);
+  await expect(source).toBeFocused();
+  await expect.poll(sourceLines).toEqual(['- One edited', '- Two', '    - Three', '']);
+});
+
+test('the Markdown source pane keeps a note it edits folded', async ({ page }) => {
+  await callNotes(page, [{ op: 'insert', parent: 'me', kind: 'notebook', text: 'Folds', content: '- Trip\n    - Day one\n- Flights\n' }]);
+  const outline = await openNotebook(page, 'Folds');
+  await setCaretAtText(page, 'Trip', 0);
+  const menu = await openNoteMenu(page, 'Trip', { anchor: 'caret', openMethod: 'shortcut' });
+  await menu.pressShortcut('f');
+  await menu.expectClosed();
+  const trip = outline.locator('li.list-item:not(.list-nested-item)').filter({ hasText: 'Trip' }).first();
+  await expect(trip).toHaveAttribute('data-folded', 'true');
+
+  await page.getByRole('button', { name: 'Markdown source', exact: true }).click();
+  const source = page.getByRole('textbox', { name: 'Markdown' });
+  await expect(source).toContainText('- Flights');
+  await source.click();
+  await page.keyboard.press('ControlOrMeta+Home');
+  await page.keyboard.press('End');
+  await page.keyboard.insertText(' to Lisbon');
+  await expect(trip).toContainText('Trip to Lisbon');
+  await expect(trip).toHaveAttribute('data-folded', 'true');
+});
+
+test('the Markdown source pane retries loading the file at the next outline edit', async ({ page }) => {
+  await callNotes(page, [{ op: 'insert', parent: 'me', kind: 'notebook', text: 'Retry', content: '- Flights\n' }]);
+  const outline = await openNotebook(page, 'Retry');
+  await page.route(/README\.md/, (route) => route.abort(), { times: 1 });
+  setExpectedConsoleIssues(page, ['net::ERR_FAILED'], { mode: 'contains' });
+  await page.getByRole('button', { name: 'Markdown source', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Markdown source' }).getByRole('status')).toContainText('Could not load');
+
+  await outline.locator('li.list-item').filter({ hasText: 'Flights' }).click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' to Lisbon');
+  await expect(page.getByRole('textbox', { name: 'Markdown' })).toHaveText('- Flights to Lisbon');
+});

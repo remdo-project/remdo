@@ -26,21 +26,21 @@ export async function callNotes(
   return await response.json() as components['schemas']['CallResult'];
 }
 
-export async function accountWorkspaces(page: Requester): Promise<Array<{ ref: string; text: string }>> {
+export async function accountNotebooks(page: Requester): Promise<Array<{ ref: string; text: string }>> {
   return ((await (await page.request.get('/api/notes/me')).json()) as { children: Array<{ ref: string; text: string }> }).children;
 }
 
-export async function createUserWorkspace(page: Requester, name: string, content = ''): Promise<string> {
-  const { results } = await callNotes(page, [{ op: 'insert', parent: 'me', kind: 'workspace', text: name, content }]);
+export async function createUserNotebook(page: Requester, name: string, content = ''): Promise<string> {
+  const { results } = await callNotes(page, [{ op: 'insert', parent: 'me', kind: 'notebook', text: name, content }]);
   return String(results[0]!.ref);
 }
 
-export async function deleteUserWorkspace(page: Requester, workspaceId: string): Promise<void> {
-  await callNotes(page, [{ op: 'delete', target: workspaceId, withChildren: true }]);
+export async function deleteUserNotebook(page: Requester, notebookId: string): Promise<void> {
+  await callNotes(page, [{ op: 'delete', target: notebookId, withChildren: true }]);
 }
 
-export async function shareUserWorkspace(page: Requester, workspaceId: string, email: string): Promise<void> {
-  const response = await page.request.post(`/api/workspaces/${workspaceId}/access`, {
+export async function shareUserNotebook(page: Requester, notebookId: string, email: string): Promise<void> {
+  const response = await page.request.post(`/api/notebooks/${notebookId}/access`, {
     headers: await fetchWriteHeaders(page),
     data: { email },
   });
