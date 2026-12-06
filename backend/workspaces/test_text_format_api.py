@@ -102,6 +102,15 @@ class TextFormatApiTests(TestCase):
         self.assertTrue(faithful(text("a"), {"kind": "break"}))
         self.assertTrue(faithful(text("a ", "bold"), text("b")))
 
+    def test_write_counts_a_body_the_format_spells_its_own_way_as_read_back(self):
+        body = {
+            "kind": "body",
+            "blocks": [[{"kind": "text", "text": "c ", "marks": []}, {"kind": "break"}]],
+            "cacheId": None,
+        }
+        tree = {"id": None, "children": [{**outline(), "children": [body]}]}
+        self.assertTrue(self.post("write", {"tree": tree}).json()["faithful"])
+
     def test_write_refuses_a_tree_nested_past_what_it_can_hold(self):
         self.assertEqual(self.post("write", {"tree": chain(5000)[0]}).status_code, 400)
 

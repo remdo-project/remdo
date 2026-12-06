@@ -108,7 +108,9 @@ def respelled(tree):
 
     def copy(note):
         if note["kind"] != "outline":
-            return note
+            return text_format.to_json(text_format.from_json({"id": None, "children": [note]}))[
+                "children"
+            ][0]
         # In document order, as outline_notes lists them: a note's text before its children's.
         return {
             **note,
