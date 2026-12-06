@@ -1,7 +1,6 @@
 # RemDo text format
 
 Normative for [documents in notebooks](specs/outliner/note-model.md#note-kinds).
-Current specs stay authoritative for existing documents until they migrate.
 
 ## Purpose
 

@@ -9,8 +9,7 @@ in the outline without it.
 
 1. A notebook document's [location header](./location-header.md#actions) has
    an icon-only **Markdown source** toggle that opens and closes the pane. The
-   pane sits beside the outline, or below it on narrow screens. Editor
-   documents have no pane.
+   pane sits beside the outline, or below it on narrow screens.
 2. The pane holds the whole document. [Zooming](./zoom.md) into a note hides
    it until the view returns to the document, and
    [Search Mode](./search.md#definitions) hides it with the outline.

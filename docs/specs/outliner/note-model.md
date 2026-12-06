@@ -19,14 +19,15 @@ structure.
 Adapters preserve these guarantees whenever they create, import, or export notes:
 
 - Addressability is kind-specific. An editor note or a [body](./body.md) carries a unique
-  [`noteId`](./note-ids.md) within its tree. An editor document carries its separate
-  [`docId`](../../architecture.md#document-identity).
+  [`noteId`](./note-ids.md) within its tree. A [document](#note-kinds)'s
+  [`docId`](../../architecture.md#document-identity) is its notebook's ID, apart
+  from the [ID](./note-ids.md#ids-in-notebooks) the document itself may hold.
 - A contained note has exactly one canonical parent, independent of the route
   used to reach it. Its parent lists it among its children.
 - A parent read identifies the current parent, or returns null for a known
   structural root. Reparenting a note does not retarget a previously returned
   parent reference.
-- An editor document always contains at least one editor note. An operation
+- A document open in the editor always contains at least one editor note. An operation
   that would remove the final editor note leaves an empty editor note instead.
 - A parent owns its contained children's order, so changing sibling order does
   not mutate the child notes.
@@ -34,9 +35,6 @@ Adapters preserve these guarantees whenever they create, import, or export notes
 
 ## Definitions
 
-- **Document:** an outline edited as a unit: an editor document, or a
-  [Document](#note-kinds) note, a `.md` file in a notebook.
-- **Editor document:** a document containing an editor outline.
 - **Account root:** the [source](#sources) owned by one account and backed by its
   account record, listing the sources the account can access.
 - **Document order:** the depth-first, pre-order traversal of editor notes in
@@ -49,7 +47,7 @@ Adapters preserve these guarantees whenever they create, import, or export notes
   whitespace. Its body is separate and does not affect this state.
 - **Empty leaf note:** an empty note with no children.
 - **Document root note:** the document itself. Its content text is the document
-  name. An editor document root is not directly selectable and has a Content
+  name. In the editor, it is not directly selectable and has a Content
   collection note as its child, which owns the top-level editor notes.
 - **Subtree:** a note and all its descendants. Structural moves preserve
   subtrees as indivisible units.
@@ -126,4 +124,5 @@ that path. Read returns a note's ID reference when it has an ID.
 - **Multi-file notebooks:** folders, plain files and several documents in one
   notebook, listed as the notebook's children by name, with a listing in
   place of a missing `README.md`. Renaming a file rewrites the links to it, and
-  a check reports broken links.
+  a check reports broken links. Documents then no longer share their
+  notebook's [docId](../../architecture.md#document-identity).
