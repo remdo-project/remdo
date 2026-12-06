@@ -107,7 +107,13 @@ class RoundTripTests(SimpleTestCase):
         self.assert_round_trips(HOSTILE, "hostile")
 
     def test_marks_ending_inside_another_or_across_it_keep_the_text(self):
-        for source in ("- ***a** b*\n", "- ~~**a** b~~\n", "- <u>**a** b</u>\n"):
+        for source in (
+            "- ***a** b*\n",
+            "- ~~**a** b~~\n",
+            "- **<u>a</u>**<u> b</u>\n",
+            "- **b<u>c d</u>**<u> e</u>\n",
+            "- *~~<u>a</u>~~*<u>f</u>\n",
+        ):
             with self.subTest(source=source):
                 self.assertEqual(text_format.write(text_format.read(source)), source)
         # Strike over "b c" crosses bold over "c d", so one mark closes and reopens; the space it

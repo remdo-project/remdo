@@ -1254,13 +1254,20 @@ def write_runs(runs, line_start=False):
     def retarget(wanted, index=None):
         close(wanted)
         opening = [mark for mark in MARK_ORDER if mark in wanted and mark not in open_marks]
-        # The mark reaching furthest opens outermost, so the others close inside it rather than
-        # closing it and reopening it next to the whitespace a mark ends at.
+        # The delimiter reaching furthest opens outermost, so the others close inside it rather
+        # than closing it and reopening it next to the whitespace a mark ends at. Underline, a tag
+        # with no flanking rules, stays innermost, where delimiters border it rather than letters.
         if index is not None and len(opening) > 1:
-            opening.sort(key=lambda mark: -reach(mark, index))
+            opening.sort(key=lambda mark: (mark == "underline", -reach(mark, index)))
         for mark in opening:
             out.append(OPEN[mark])
             open_marks.append(mark)
+
+    def reopen(marks):
+        # Closing is innermost first, so it can close a mark the whitespace keeps; only an HTML
+        # tag can reopen before whitespace, where a delimiter would read as literal text.
+        if "underline" in marks and "underline" not in open_marks:
+            retarget({*open_marks, "underline"})
 
     for index, run in enumerate(runs):
         if run.kind == "link":
@@ -1299,13 +1306,16 @@ def write_runs(runs, line_start=False):
             start = len(run.text) - len(run.text.lstrip())
             lead, trail = run.text[:start], run.text[start + len(core) :]
             if lead:
+                continuing = wanted & set(open_marks)
                 close(wanted)
+                reopen(continuing)
                 out.append(lead)
             if core:
                 retarget(wanted, index)
                 out.append(_escape(core, at_start and not lead, after_break and not lead))
             if trail:
                 close(kept)
+                reopen(kept)
                 out.append(trail)
         elif run.kind == "break":
             # A mark can't close at a line's start, so it closes before the break.
