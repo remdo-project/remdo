@@ -25,6 +25,7 @@ QUOTE = re.compile(r"^\s*(?:>\s?)?")
 CHECKBOX = re.compile(r"^\[([ xX])\](?:[ \t]+|$)")
 MARKS = {"strong": "bold", "em": "italic", "s": "strike"}
 MARK_ORDER = ("bold", "italic", "strike", "underline")
+DELIMITED = ("bold", "italic", "strike")
 OPEN = {"bold": "**", "italic": "*", "strike": "~~", "underline": "<u>"}
 CLOSE = {"bold": "**", "italic": "*", "strike": "~~", "underline": "</u>"}
 DATE = re.compile(r"^date:(\d{4})-(\d{2})-(\d{2})$")
@@ -1236,8 +1237,53 @@ def _note_text(note):
 
 
 def write_runs(runs, line_start=False):
+    """Runs' text, in the first spelling that reads back as them: marks nested in a fixed order,
+    or else as crossing marks need. Failing that, the first whose letters keep their marks, losing
+    marks only on whitespace, rather than one that reads a delimiter as literal text."""
+    plain, crowded = _spell(runs, line_start)
+    # Where no two marks change at one place, the spellings are the same.
+    if not crowded:
+        return plain
+    spellings = dict.fromkeys(
+        [plain, _spell(runs, line_start, crossing=True)[0], _spell(runs, line_start, split=True)[0]]
+    )
+    if len(spellings) == 1:
+        return plain
+    for text in spellings:
+        spellings[text] = _read_runs(text)
+        if spellings[text] == runs:
+            return text
+    wanted = _marked_letters(runs)
+    return next(
+        (text for text, read in spellings.items() if _marked_letters(read) == wanted), plain
+    )
+
+
+def _read_runs(text):
+    return _runs(_markdown.parseInline(text)[0].children, text, breaks=True)
+
+
+def _marked_letters(runs):
+    letters = []
+    for run in runs:
+        if run.kind == "text":
+            letters += [(char, None if char.isspace() else run.marks) for char in run.text]
+        elif run.kind == "link":
+            letters += [("link", run.href), *_marked_letters(run.runs)]
+        else:
+            letters.append(run)
+    return letters
+
+
+def _spell(runs, line_start=False, crossing=False, split=False):
+    """Runs' text with marks nested in MARK_ORDER, underline innermost; or, `crossing`, with the
+    delimiter reaching furthest outermost and underline, a tag that needn't nest, apart from the
+    delimiters; or, `split`, crossing too and changing marks around a text's edge whitespace."""
+    crossing = crossing or split
     out = []
-    open_marks = []
+    stack = []
+    tagged = False
+    crowded = False
     at_start = line_start
     after_break = False
 
@@ -1247,76 +1293,71 @@ def write_runs(runs, line_start=False):
             end += 1
         return end
 
+    def open_marks():
+        return {*stack, "underline"} if tagged else set(stack)
+
+    # Between the delimiters closing and those opening, the tag is the punctuation that lets each
+    # of them close or open next to a letter or whitespace.
     def close(kept):
-        while any(mark not in kept for mark in open_marks):
-            out.append(CLOSE[open_marks.pop()])
+        nonlocal tagged
+        while any(mark not in kept for mark in stack):
+            out.append(CLOSE[stack.pop()])
+        if tagged and "underline" not in kept:
+            tagged = False
+            out.append(CLOSE["underline"])
 
-    def retarget(wanted, index=None):
-        close(wanted)
-        opening = [mark for mark in MARK_ORDER if mark in wanted and mark not in open_marks]
-        # The delimiter reaching furthest opens outermost, so the others close inside it rather
-        # than closing it and reopening it next to the whitespace a mark ends at. Underline, a tag
-        # with no flanking rules, stays innermost, where delimiters border it rather than letters.
-        if index is not None and len(opening) > 1:
-            opening.sort(key=lambda mark: (mark == "underline", -reach(mark, index)))
-        for mark in opening:
-            out.append(OPEN[mark])
-            open_marks.append(mark)
-
-    def reopen(marks):
-        # Closing is innermost first, so it can close a mark the whitespace keeps; only an HTML
-        # tag can reopen before whitespace, where a delimiter would read as literal text.
-        if "underline" in marks and "underline" not in open_marks:
-            retarget({*open_marks, "underline"})
+    def retarget(wanted, index=0):
+        nonlocal tagged, crowded
+        before = len(out)
+        if stack or tagged:
+            close(wanted)
+        if wanted:
+            if crossing and not tagged and "underline" in wanted:
+                tagged = True
+                out.append(OPEN["underline"])
+            stacked = DELIMITED if crossing else MARK_ORDER
+            opening = [mark for mark in stacked if mark in wanted and mark not in stack]
+            if crossing:
+                opening.sort(key=lambda mark: -reach(mark, index))
+            for mark in opening:
+                out.append(OPEN[mark])
+                stack.append(mark)
+        crowded = crowded or len(out) - before > 1
 
     for index, run in enumerate(runs):
         if run.kind == "link":
             following = runs[index + 1] if index + 1 < len(runs) else None
             continuing = set(following.marks) if following and following.kind == "text" else set()
-            retarget(_shared_marks(run) & (set(open_marks) | continuing), index)
+            retarget(_shared_marks(run) & (open_marks() | continuing), index)
             href = f"<{run.href}>" if re.search(r"[\s()<>]", run.href) else run.href
+            outer = open_marks()
             label = [
-                dataclasses.replace(
-                    inner, marks=tuple(m for m in inner.marks if m not in open_marks)
-                )
+                dataclasses.replace(inner, marks=tuple(m for m in inner.marks if m not in outer))
                 for inner in run.runs
             ]
-            out.append(f"[{write_runs(label)}]({href})")
-        elif run.kind == "text" and "code" in run.marks:
-            retarget(set(run.marks), index)
-            out.append(_code(run.text))
-        elif run.kind == "text":
-            # A mark opening before whitespace or closing after it reads as literal text, so marks
-            # change around a text's edge whitespace, which then carries only the marks kept.
+            text, label_crowded = _spell(label, crossing=crossing, split=split)
+            crowded = crowded or label_crowded
+            out.append(f"[{text}]({href})")
+        elif run.kind == "text" and split and "code" not in run.marks:
             wanted = set(run.marks)
-            changes_at_lead = (
-                bool(open_marks or wanted) and run.text[:1].isspace() and set(open_marks) != wanted
-            )
-            kept = wanted
-            if wanted and run.text[-1:].isspace():
-                following = runs[index + 1] if index + 1 < len(runs) else None
-                kept = wanted & (_carried_marks(following) if following else set())
-            changes_at_trail = kept != wanted
-            if not (changes_at_lead or changes_at_trail):
-                retarget(wanted, index)
-                out.append(_escape(run.text, at_start, after_break))
-                at_start = after_break = False
-                continue
             core = run.text.strip()
             start = len(run.text) - len(run.text.lstrip())
             lead, trail = run.text[:start], run.text[start + len(core) :]
             if lead:
-                continuing = wanted & set(open_marks)
                 close(wanted)
-                reopen(continuing)
                 out.append(lead)
             if core:
                 retarget(wanted, index)
                 out.append(_escape(core, at_start and not lead, after_break and not lead))
             if trail:
-                close(kept)
-                reopen(kept)
+                following = runs[index + 1] if index + 1 < len(runs) else None
+                close(wanted & (_carried_marks(following) if following else set()))
                 out.append(trail)
+        elif run.kind == "text":
+            retarget(set(run.marks), index)
+            out.append(
+                _code(run.text) if "code" in run.marks else _escape(run.text, at_start, after_break)
+            )
         elif run.kind == "break":
             # A mark can't close at a line's start, so it closes before the break.
             retarget(set())
@@ -1330,7 +1371,7 @@ def write_runs(runs, line_start=False):
             )
         at_start = after_break = False
     retarget(set())
-    return "".join(out)
+    return "".join(out), crowded
 
 
 def _code(text):

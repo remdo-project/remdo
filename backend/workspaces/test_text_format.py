@@ -88,6 +88,14 @@ class EditorTextTests(SimpleTestCase):
                 self.assertEqual(text_format.editor_text(read), case["text"])
 
 
+def _reread_runs(runs):
+    """`runs`, given as text and marks, written as a note and read back."""
+    runs = [text_format.Run("text", text, tuple(sorted(marks))) for text, *marks in runs]
+    note = text_format.Note("outline", marker=("bullet",), runs=runs)
+    [back] = text_format.read(text_format.write(text_format.Document(None, [note]))).children
+    return [(run.text, run.marks) for run in back.runs]
+
+
 class RoundTripTests(SimpleTestCase):
     def assert_round_trips(self, source, name):
         written = text_format.write(text_format.read(source))
@@ -106,7 +114,7 @@ class RoundTripTests(SimpleTestCase):
     def test_escapes_marks_links_and_bodies_read_back_as_written(self):
         self.assert_round_trips(HOSTILE, "hostile")
 
-    def test_marks_ending_inside_another_or_across_it_keep_the_text(self):
+    def test_marks_ending_inside_another_or_across_it_read_back_as_written(self):
         for source in (
             "- ***a** b*\n",
             "- ~~**a** b~~\n",
@@ -116,19 +124,29 @@ class RoundTripTests(SimpleTestCase):
         ):
             with self.subTest(source=source):
                 self.assertEqual(text_format.write(text_format.read(source)), source)
-        # Strike over "b c" crosses bold over "c d", so one mark closes and reopens; the space it
-        # reopens at carries only the other mark, and every letter keeps its marks.
-        runs = [
-            text_format.Run("text", "a "),
-            text_format.Run("text", "b ", ("strike",)),
-            text_format.Run("text", "c", ("bold", "strike")),
-            text_format.Run("text", " d", ("bold",)),
-        ]
-        note = text_format.Note("outline", marker=("bullet",), runs=runs)
-        written = text_format.write(text_format.Document(None, [note]))
-        [back] = text_format.read(written).children
+        bold, italic, strike, underline = "bold", "italic", "strike", "underline"
+        for runs in (
+            [("d", bold, strike), ("a", bold, italic, strike), ("f g", italic, strike)],
+            [("h d", italic, strike, underline), ("e", strike)],
+            [("d", italic, strike), ("b c", bold, strike), (" h", bold)],
+            [
+                ("h", bold, italic, underline),
+                (" ", bold, underline),
+                ("h", bold, strike, underline),
+                (" ", strike, underline),
+                ("h", italic, strike, underline),
+            ],
+        ):
+            with self.subTest(runs=runs):
+                written = _reread_runs(runs)
+                self.assertEqual(written, [(text, tuple(sorted(marks))) for text, *marks in runs])
+
+    def test_marks_crossing_at_a_space_keep_their_letters(self):
+        # Strike over "b c" crosses bold over "c d", which Markdown can't nest: the space after
+        # "c" loses bold rather than a delimiter reading as literal text.
+        written = _reread_runs([("a ",), ("b ", "strike"), ("c", "bold", "strike"), (" d", "bold")])
         self.assertEqual(
-            [(run.text, run.marks) for run in back.runs],
+            written,
             [
                 ("a ", ()),
                 ("b ", ("strike",)),
