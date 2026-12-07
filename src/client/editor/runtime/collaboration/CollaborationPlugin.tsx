@@ -7,7 +7,7 @@ import {
 import { CollaborationPluginV2__EXPERIMENTAL } from '@lexical/react/LexicalCollaborationPlugin';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { HistoryPlugin } from '@lexical/react/LexicalHistoryPlugin';
-import type { Doc, Transaction } from 'yjs';
+import type { Doc } from 'yjs';
 import type { CollabSession } from '#collaboration/session';
 import { registerSyncStop } from '../sync-stop';
 import { CollaborationProvider, useCollaborationStatus } from './CollaborationProvider';
@@ -79,16 +79,16 @@ function CollaborationRuntimeBridge() {
   );
 }
 
-// Lexical applies a change from another client, or from the local copy, inside the Yjs observer
-// calls of the transaction that brought it, which Yjs marks not local.
+// Lexical applies every Yjs change it didn't make itself, from another client, the local copy or its
+// undo history, inside the observer calls of the transaction that brought it.
 function useSyncStop(session: CollabSession, doc: Doc | undefined) {
   const [editor] = useLexicalComposerContext();
 
   useEffect(() => {
     if (!doc) return;
     let applying = false;
-    const begin = (transaction: Transaction) => {
-      applying = !transaction.local;
+    const begin = () => {
+      applying = true;
     };
     const end = () => {
       applying = false;
