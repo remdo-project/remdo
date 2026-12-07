@@ -9,7 +9,7 @@ import { droppedIds, trackCacheIds } from '../../../../headless/outline-tree/tra
 import type { Document } from '../../../../headless/outline-tree/tree';
 import { applyTree, readTree, saveTree } from '../../../../headless/outline-tree/yjs';
 import type { SourceHandle } from './source-editor';
-import { readText, writeTree } from './text-format-api';
+import { writeTree } from './text-format-api';
 import './markdown-source.css';
 
 const OUTLINE_PAUSE_MS = 250;
@@ -40,8 +40,8 @@ export interface MarkdownSourcePane {
 
 /**
  * The document's Markdown, kept in step with the outline both ways: outline changes are
- * written through the text format's writer, and source edits are read by its reader and merged
- * into the document's room, which saves them to the file.
+ * written through the text format's writer, and source edits are read by its reader, loaded with
+ * the pane, and merged into the document's room, which saves them to the file.
  */
 export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourcePane) {
   const [editor] = useLexicalComposerContext();
@@ -103,7 +103,8 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
     const ticket = ++sequenceRef.current;
     let next: Document;
     try {
-      next = await readText(text);
+      const { readDocument } = await import('../../../../headless/text-format/read');
+      next = readDocument(text);
     } catch (error) {
       // The text stays unapplied and unreplaced; the next pause in typing retries.
       if (ticket === sequenceRef.current) setStatus(`Not applied: ${describe(error)}`);

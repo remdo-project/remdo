@@ -273,10 +273,11 @@ test('the Markdown source pane keeps a collaborator\'s structural change', async
   const collaborator = await page.context().newPage();
   const collaboratorOutline = await openNotebook(collaborator, 'Shared');
 
-  // The source's apply waits until the collaborator's change has reached this tab.
+  // The source's first apply loads the reader, which waits until the collaborator's change has
+  // reached this tab.
   let release!: () => void;
   const released = new Promise<void>((resolve) => { release = resolve; });
-  await page.route('**/api/text-format/read', async (route) => {
+  await page.route('**/src/headless/text-format/read.ts*', async (route) => {
     await released;
     await route.continue();
   });

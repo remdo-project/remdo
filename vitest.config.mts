@@ -21,6 +21,7 @@ const nodeTests = [
   'tools/demo/*.spec.ts',
   'src/collaboration-server/server.spec.ts',
   'src/headless/outline-tree/outline-tree.spec.ts',
+  'src/headless/text-format/text-format.spec.ts',
   'src/headless/editor-export.spec.ts',
   'tests/unit/editor-state-defaults.spec.ts',
   'tests/unit/serialized-editor-state.spec.ts',

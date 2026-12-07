@@ -82,7 +82,6 @@ urlpatterns = [
     path("api/notebooks/<str:notebook_id>/access", workspaces.WorkspaceShareView.as_view()),
     path("api/notes", notes.CallView.as_view()),
     path("api/notes/<path:ref>", notes.NoteView.as_view()),
-    path("api/text-format/read", text_format_api.ReadView.as_view()),
     path("api/text-format/write", text_format_api.WriteView.as_view()),
     path("internal/collaboration/session", internal.session_user),
     path(

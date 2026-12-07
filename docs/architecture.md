@@ -151,7 +151,8 @@ automatically, and a timeout does not imply cancellation or rollback.
 
 Node converts a notebook [document](specs/outliner/note-model.md#note-kinds)'s
 Yjs state to and from its outline tree: the [text format](format.md)'s note
-model as JSON, which Python reads from text and writes as text. The tree holds
+model as JSON, which Python and the browser read from text and Python writes as
+text. The tree holds
 the document's ID and children, each outline note's marker, checkbox, name,
 text, ID, cache ID and children, and each body's blocks: its paragraphs' text
 and the Markdown between them as written. Fold state stays out of it.

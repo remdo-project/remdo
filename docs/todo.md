@@ -151,16 +151,16 @@ Steps, in order:
 
 1. **Note API.** Give the editor the [note operations](specs/outliner/note-operations.md)
    files already have, so the MCP server, the menu, the toolbars and later
-   plugins act on notes alike. Python applies them to files; in order:
-   1. A TypeScript text-format reader and note-line writer, passing Python's
-      reading cases.
-   2. A TypeScript applier of the operations over Lexical, passing
-      `tests/fixtures/note-operations`, one undo step per call.
-   3. `Notes` and note handles, routing each reference to the editor or the
+   plugins act on notes alike. Python applies them to files, and the browser
+   reads the text format as Python does; in order:
+   1. A TypeScript note-line writer and applier of the operations over
+      Lexical, passing `tests/fixtures/note-operations`, one undo step per
+      call.
+   2. `Notes` and note handles, routing each reference to the editor or the
       notes API, replacing the [editor session](specs/outliner/editor-session.md)'s
       kinds (its document root, editor note and collection); the menu, search
       and Home move onto them.
-   4. Indent, outdent, move up, move down and toggle checked as public
+   3. Indent, outdent, move up, move down and toggle checked as public
       commands over operations, with the toolbars and keymap moving onto them
       and the indentation, reordering and deletion specs reconciled. The
       editor's own structural operations diverge from note operations until
