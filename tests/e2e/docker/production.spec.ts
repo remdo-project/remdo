@@ -191,7 +191,7 @@ test.describe('build revision', () => {
   });
 });
 
-test('production launcher serves login, collaboration, and persistent data through its published port', { tag: '@docker-other' }, async ({ page, browser }) => {
+test('production launcher serves login, collaboration, and persistent data through its published port', async ({ page, browser }) => {
   test.setTimeout(90_000);
   const origin = process.env.DOCKER_TEST_ORIGIN!;
   await waitForHealth(page.request);
@@ -345,7 +345,7 @@ test('hosted TLS termination preserves secure cookies and trusted-origin CSRF', 
 });
 
 for (const hostedMode of [false, true]) {
-test(`${hostedMode ? 'PostgreSQL' : 'SQLite'} document content survives restart and container replacement`, { tag: hostedMode ? [] : ['@docker-other'] }, async () => {
+test(`${hostedMode ? 'PostgreSQL' : 'SQLite'} document content survives restart and container replacement`, async () => {
   test.setTimeout(120_000);
   const hosted = hostedMode ? process.env.DOCKER_HOSTED_CONTAINER! : container;
   const origin = hostedMode ? 'https://remdo.onrender.com' : process.env.DOCKER_TEST_ORIGIN!;
