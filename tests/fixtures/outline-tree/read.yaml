@@ -140,3 +140,38 @@
         - { kind: text, text: " " }
         # eslint-disable-next-line yaml/plain-scalar -- PyYAML reads a bare ISO date as a date.
         - { kind: date, date: "2024-02-29" }
+
+- name: front matter is the document's first body
+  source: |
+    ---
+    title: Trip
+    ---
+
+    # Trip
+  children:
+    - { kind: body, blocks: [[{ kind: verbatim, text: "---\ntitle: Trip\n---" }]] }
+    - { kind: outline, marker: { kind: heading, level: 1 }, runs: [{ kind: text, text: Trip }] }
+
+- name: CRLF and CR end lines as LF does
+  source: "- a\r\n- b\rc\n"
+  children:
+    - { kind: outline, runs: [{ kind: text, text: a }] }
+    - { kind: outline, runs: [{ kind: text, text: b c }] }
+
+- name: a setext heading is a heading
+  source: |
+    Title
+    =====
+  children: [{ kind: outline, marker: { kind: heading, level: 1 }, runs: [{ kind: text, text: Title }] }]
+
+- name: an indented top-level body stays a top-level body
+  source: "  - b\n  > q\n"
+  children:
+    - { kind: outline, runs: [{ kind: text, text: b }] }
+    - { kind: body, blocks: [[{ kind: verbatim, text: "> q" }]] }
+
+- name: an ID line holding more than its property is a note
+  source: |
+    - id:: x
+      - child
+  children: [{ kind: outline, name: id, runs: [{ kind: text, text: x }], children: [{ kind: outline, runs: [{ kind: text, text: child }] }] }]

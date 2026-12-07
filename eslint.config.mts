@@ -261,8 +261,8 @@ export default antfu(
         },
         devImportRestriction,
         {
-          regex: String.raw`/headless/(?!outline-tree/)`,
-          message: 'Editor code reaches headless only through its outline tree, which keeps the headless editor out of the client.',
+          regex: String.raw`/headless/(?!outline-tree/|text-format/)`,
+          message: 'Editor code reaches headless only through its outline tree and text format reader, which keeps the headless editor out of the client.',
         },
       ),
     },

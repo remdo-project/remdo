@@ -8,6 +8,7 @@ import { $readTree } from '../../../../headless/outline-tree/read';
 import { droppedIds, trackCacheIds } from '../../../../headless/outline-tree/track';
 import type { Document } from '../../../../headless/outline-tree/tree';
 import { applyTree, readTree, saveTree } from '../../../../headless/outline-tree/yjs';
+import type { readDocument } from '../../../../headless/text-format/read';
 import type { SourceHandle } from './source-editor';
 import { writeTree } from './text-format-api';
 import './markdown-source.css';
@@ -40,8 +41,8 @@ export interface MarkdownSourcePane {
 
 /**
  * The document's Markdown, kept in step with the outline both ways: outline changes are
- * written through the text format's writer, and source edits are read by its reader, loaded with
- * the pane, and merged into the document's room, which saves them to the file.
+ * written through the text format's writer, and source edits are read by its reader and merged
+ * into the document's room, which saves them to the file.
  */
 export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourcePane) {
   const [editor] = useLexicalComposerContext();
@@ -51,6 +52,7 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
   const hostRef = useRef<HTMLDivElement | null>(null);
   const [loaded, setLoaded] = useState<'loading' | 'ready' | 'failed'>('loading');
   const sourceRef = useRef<SourceHandle | null>(null);
+  const readRef = useRef<typeof readDocument | null>(null);
   const baseRef = useRef<Agreed | null>(null);
   // The saved text, whose spelling the pane keeps until both sides first agree.
   const savedRef = useRef<string | null>(null);
@@ -95,22 +97,14 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
   });
 
   // `closing` is the text of a pane closing with source typed since the last apply.
-  const fromSource = useEffectEvent(async (closing?: string) => {
+  const fromSource = useEffectEvent((closing?: string) => {
     const text = closing ?? sourceRef.current?.text();
     const agreed = baseRef.current;
     const doc = session.getDoc();
-    if (text === undefined || !agreed || !doc) return;
-    const ticket = ++sequenceRef.current;
-    let next: Document;
-    try {
-      const { readDocument } = await import('../../../../headless/text-format/read');
-      next = readDocument(text);
-    } catch (error) {
-      // The text stays unapplied and unreplaced; the next pause in typing retries.
-      if (ticket === sequenceRef.current) setStatus(`Not applied: ${describe(error)}`);
-      return;
-    }
-    if (ticket !== sequenceRef.current || (closing === undefined && sourceRef.current?.text() !== text)) return;
+    const read = readRef.current;
+    if (text === undefined || !agreed || !doc || !read) return;
+    ++sequenceRef.current;
+    const next = read(text);
     let dropped = droppedIds(agreed.tree, next);
     if (dropped.length > 0) {
       const deletedInOutline = new Set(droppedIds(agreed.tree, editor.getEditorState().read($readTree)));
@@ -148,7 +142,7 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
   const edited = useEffectEvent(() => {
     typingRef.current = true;
     clearTimeout(sourceTimerRef.current);
-    sourceTimerRef.current = setTimeout(() => { void fromSource(); }, SOURCE_PAUSE_MS);
+    sourceTimerRef.current = setTimeout(() => { fromSource(); }, SOURCE_PAUSE_MS);
   });
 
   const outlineChanged = useEffectEvent((signal: AbortSignal) => {
@@ -165,12 +159,13 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
     if (warning) edited();
   });
 
-  // CodeMirror loads with the pane, outside the editor's own bundle.
+  // CodeMirror and the text format's reader load with the pane, outside the editor's own bundle.
   useEffect(() => {
     let current = true;
     let handle: SourceHandle | null = null;
-    import('./source-editor').then(({ createSourceEditor }) => {
+    Promise.all([import('./source-editor'), import('../../../../headless/text-format/read')]).then(([{ createSourceEditor }, { readDocument }]) => {
       if (!current || !hostRef.current) return;
+      readRef.current = readDocument;
       handle = createSourceEditor(hostRef.current, edited);
       handle.replace(baseRef.current?.text ?? '');
       sourceRef.current = handle;
@@ -180,7 +175,7 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
     });
     return () => {
       current = false;
-      if (handle && typingRef.current) void fromSource(handle.text());
+      if (handle && typingRef.current) fromSource(handle.text());
       handle?.destroy();
       sourceRef.current = null;
     };

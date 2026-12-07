@@ -4,7 +4,7 @@ import type { Mark, Run } from './tree';
 // text so a tree read from the editor matches what its written text reads back as.
 
 /** The format's whitespace (docs/format.md), as WHITESPACE in backend/workspaces/text_format.py. */
-const WHITESPACE = '\t\n\v\f\r \u00A0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200A\u2028\u2029\u202F\u205F\u3000';
+export const WHITESPACE = '\t\n\v\f\r \u00A0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200A\u2028\u2029\u202F\u205F\u3000';
 export const isSpace = (char: string) => char.length === 1 && WHITESPACE.includes(char);
 
 // JavaScript's trim strips exactly the format's whitespace and U+FEFF (outline-tree.spec.ts), so
@@ -80,8 +80,26 @@ function sharedMarks(link: Extract<Run, { kind: 'link' }>): Set<Mark> {
 
 type Piece = { char: string; marks: Set<Mark> } | { link: Extract<Run, { kind: 'link' }>; marks: Set<Mark> };
 
+/** Whether normalizeRuns would leave runs as they are, which most runs are, as _is_normal in Python. */
+function isNormal(runs: readonly Run[]): boolean {
+  let previous: Extract<Run, { kind: 'text' }> | null = null;
+  for (const run of runs) {
+    if (run.kind !== 'text') {
+      previous = null;
+      continue;
+    }
+    const marks = run.marks.join();
+    if (!run.text || previous?.marks.join() === marks || [...run.marks].sort().join() !== marks) return false;
+    if (run.marks.some((mark) => EDGE_MARKS.includes(mark)) && trim(run.text) !== run.text) return false;
+    previous = run;
+  }
+  return true;
+}
+
 /** Whitespace at the edge of a marked span carries no mark, and neighbours with equal marks merge. */
 export function normalizeRuns(runs: readonly Run[]): Run[] {
+  const linked = runs.map((run) => (run.kind === 'link' ? { ...run, runs: normalizeRuns(run.runs) } : run));
+  if (isNormal(linked)) return linked;
   const out: Run[] = [];
   let segment: Piece[] = [];
   const flush = () => {
@@ -116,12 +134,11 @@ export function normalizeRuns(runs: readonly Run[]): Run[] {
     }
     segment = [];
   };
-  for (const run of runs) {
+  for (const run of linked) {
     if (run.kind === 'text') {
       for (const char of run.text) segment.push({ char, marks: new Set(run.marks) });
     } else if (run.kind === 'link') {
-      const link = { ...run, runs: normalizeRuns(run.runs) };
-      segment.push({ link, marks: sharedMarks(link) });
+      segment.push({ link: run, marks: sharedMarks(run) });
     } else {
       flush();
       out.push(run);

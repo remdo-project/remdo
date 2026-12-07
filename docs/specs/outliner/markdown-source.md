@@ -16,7 +16,7 @@ in the outline without it.
 3. Until the source editor is ready, the pane says so; if it fails to load,
    the pane says so and asks for a page reload.
 4. Closing the pane applies source typed since the last apply, unless that
-   apply is refused or fails.
+   apply is refused.
 
 ## Following the outline
 
@@ -29,8 +29,9 @@ in the outline without it.
    nested past the depth the format reads, the pane is read-only and says so.
    A note's text the format spells its own way, such as a trailing space,
    reads back as that note's. **Deterministic.**
-4. If the file can't be loaded, the pane says so, and the next pause in
-   outline edits retries.
+4. If the file can't be loaded, or the outline can't be written, the pane
+   says so until a later attempt succeeds, and the next pause in outline edits
+   retries.
 
 ## Editing the source
 
@@ -48,9 +49,6 @@ in the outline without it.
 5. The caret stays in the source while the outline changes.
 6. Undo in the pane undoes source edits, and the outline follows; the pane's
    updates from the outline aren't undo steps.
-7. If the source can't be read or a request fails, the outline is unchanged
-   and the pane's status shows the failure until the next apply succeeds; the
-   next pause in typing retries.
 
 ## Display
 

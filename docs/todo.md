@@ -206,11 +206,12 @@ Gaps:
   (see Server capacity under load). Keeping each file version's parsed text, as
   its reading is kept, would skip the file's read; whether that cache is shared
   depends on how saves stop blocking each other, threads or processes.
-- **Indentation whitespace.** Python's reader measures indentation and blank
-  lines with `str.strip`, which counts U+00A0, U+3000, U+0085 and U+001C to
-  U+001F as space where Markdown counts only spaces and tabs, so a body line
-  starting with one, or holding only U+0085, loses it. Its writer's kept-spelling
-  helpers share those rules and change with them.
+- **Indentation whitespace.** Python's reader, and the TypeScript reader
+  matching it, measure indentation and blank lines with `str.strip`, which
+  counts U+00A0, U+3000, U+0085 and U+001C to U+001F as space where Markdown
+  counts only spaces and tabs, so a body line starting with one, or holding
+  only U+0085, loses it. Python's writer's kept-spelling helpers share those
+  rules and change with them.
 - **Verbatim notes edited back to plain text.** When an edit leaves a
   verbatim note with no hard break, image, autolink or inline HTML, Python
   reads its text as Markdown runs, while the editor's Read still gives it as
@@ -597,9 +598,10 @@ concrete unmet need.
 
 - **Outline tree owner.** `src/headless/outline-tree` is production code the
   collaboration server, the editor and, through
-  `src/client/editor/shell/outline-text.ts`, the app use; only fixture seeding
-  still uses the rest of `src/headless`. Move it to its own boundaries element
-  those three may import, drop the editor's headless import exception in
+  `src/client/editor/shell/outline-text.ts`, the app use, and the editor also
+  uses `src/headless/text-format`; only fixture seeding still uses the rest of
+  `src/headless`. Move both to their own boundaries element those three may
+  import, drop the editor's headless import exception in
   `eslint.config.mts` and the shell re-export, and put `noteText` and
   `bodyText` in a module without Lexical.
 - **Change-detector test cleanup.** After the

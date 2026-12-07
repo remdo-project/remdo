@@ -273,26 +273,30 @@ test('the Markdown source pane keeps a collaborator\'s structural change', async
   const collaborator = await page.context().newPage();
   const collaboratorOutline = await openNotebook(collaborator, 'Shared');
 
-  // The source's first apply loads the reader, which waits until the collaborator's change has
-  // reached this tab.
+  // Holding the outline's writes keeps the source on text from before the collaborator's change.
+  let held = 0;
   let release!: () => void;
   const released = new Promise<void>((resolve) => { release = resolve; });
-  await page.route('**/src/headless/text-format/read.ts*', async (route) => {
+  await page.route('**/api/text-format/write', async (route) => {
+    held += 1;
     await released;
     await route.continue();
   });
-  await source.click();
-  await page.keyboard.press('ControlOrMeta+Home');
-  await page.keyboard.press('End');
-  await page.keyboard.insertText(' edited');
   await collaboratorOutline.locator('li.list-item').filter({ hasText: 'Three' }).click();
   await collaborator.keyboard.press('Tab');
   const nestedThree = outline.locator('li.list-nested-item li.list-item').filter({ hasText: 'Three' });
   await expect(nestedThree).toHaveCount(1);
-  release();
+  await expect.poll(() => held).toBeGreaterThan(0);
+  expect(await sourceLines()).toEqual(['- One', '- Two', '- Three', '']);
+
+  await source.click();
+  await page.keyboard.press('ControlOrMeta+Home');
+  await page.keyboard.press('End');
+  await page.keyboard.insertText(' edited');
 
   await expect(outline.locator('li.list-item').filter({ hasText: 'One edited' })).toHaveCount(1);
   await expect(nestedThree).toHaveCount(1);
+  release();
   await expect(source).toBeFocused();
   await expect.poll(sourceLines).toEqual(['- One edited', '- Two', '    - Three', '']);
 });

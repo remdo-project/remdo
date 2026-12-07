@@ -4,7 +4,9 @@
 
 import MarkdownIt from 'markdown-it';
 import type { Token } from 'markdown-it';
-import { nameOf, normalizeRuns, trim, trimRuns } from '../outline-tree/runs';
+import { isValidIsoDate } from '#client/editor/features/date/date-node';
+import { normalizeNoteId } from '#domain/notes/ids';
+import { nameOf, normalizeRuns, trim, trimRuns, WHITESPACE } from '../outline-tree/runs';
 import type { Document, Mark, Marker, OutlineNote, Run, TreeNote } from '../outline-tree/tree';
 
 // Deep enough for any outline people write; the parser's default of 20 levels drops content
@@ -12,16 +14,13 @@ import type { Document, Mark, Marker, OutlineNote, Run, TreeNote } from '../outl
 const MAX_NESTING = 400;
 // Python's str.isspace, which its reader's strip, lstrip and `\s` use: the format's whitespace
 // with the information separators and NEL.
-const PY_SPACE = '\t\n\v\f\r \u001C\u001D\u001E\u001F\u0085\u00A0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200A\u2028\u2029\u202F\u205F\u3000';
+const PY_SPACE = `${WHITESPACE}\u001C\u001D\u001E\u001F\u0085`;
 const PROPERTY = /^id::(?: |$)/;
 // A quote line without `>` continues a paragraph lazily, so its indent is not content.
 const QUOTE = /^[ \t]*(?:>[ \t]?)?/;
 const CHECKBOX = /^\[([ x])\](?:[ \t]+|$)/i;
 const MARKS: Record<string, Mark> = { strong: 'bold', em: 'italic', s: 'strike' };
-const DATE = /^date:(\d{4})-(\d{2})-(\d{2})$/;
 const UNDERLINE = /^<\/?u>$/;
-// The note ID alphabet (docs/specs/outliner/note-ids.md): no `-` or `_`, at most 20 characters.
-const NOTE_ID = /^[a-z0-9]{1,20}$/i;
 const ITEM = new RegExp(`^([${PY_SPACE}]*)([-*+]|\\d+[.)])([${PY_SPACE}]*)([^${PY_SPACE}]?)`);
 
 const markdown = new MarkdownIt('commonmark', { maxNesting: MAX_NESTING }).enable(['strikethrough', 'table']);
@@ -44,45 +43,25 @@ const isBlank = (line: string) => leadingWidth(line) === line.length;
 /** A text's lines, as the reader numbers them. */
 const linesOf = (source: string) => source.replaceAll('\r\n', '\n').replaceAll('\r', '\n').replace(/\n$/, '').split('\n');
 
-interface ReadOutline extends Omit<OutlineNote, 'children'> {
-  children: ReadNote[];
-}
-
-/** A body read as its lines, which become blocks once the whole document is read. */
-interface ReadBody {
-  kind: 'body';
-  lines: string[];
-}
-
-type ReadNote = ReadOutline | ReadBody;
-
-interface Owner {
-  id: string | null;
-  children: ReadNote[];
-}
+const body = (lines: readonly string[]): TreeNote => ({ kind: 'body', blocks: bodyBlocks(lines), cacheId: null });
 
 /** The document a Markdown text reads as; any text reads as one. */
 export function readDocument(source: string): Document {
   const lines = linesOf(source);
-  const document: Owner = { id: null, children: [] };
+  const document: Document = { id: null, children: [] };
   let parsed = lines;
   let firstLine = 0;
   const end = lines[0] === '---' ? lines.indexOf('---', 1) : -1;
   if (end !== -1) {
-    document.children.push({ kind: 'body', lines: lines.slice(0, end + 1) });
+    document.children.push(body(lines.slice(0, end + 1)));
     parsed = lines.map((line, index) => (index <= end ? '' : line));
     firstLine = end + 1;
   }
   new Reader(lines, markdown.parse(parsed.join('\n'), {}), firstLine).section(document);
-  return { id: document.id, children: document.children.map(treeNote) };
+  return document;
 }
 
-function treeNote(note: ReadNote): TreeNote {
-  if (note.kind === 'body') return { kind: 'body', blocks: bodyBlocks(note.lines), cacheId: null };
-  return { ...note, children: note.children.map(treeNote) };
-}
-
-function outline(marker: Marker): ReadOutline {
+function outline(marker: Marker): OutlineNote {
   return { kind: 'outline', marker, checkbox: null, name: null, runs: [], id: null, cacheId: null, children: [] };
 }
 
@@ -94,23 +73,22 @@ function closeOf(tokens: readonly Token[], open: number): number {
   return index;
 }
 
+type Owner = Document | OutlineNote;
+
 class Reader {
   private readonly identified = new Set<Owner>();
 
-  private readonly lines: string[];
+  constructor(private readonly lines: string[], private readonly tokens: Token[], private readonly firstLine: number) {}
 
-  constructor(lines: readonly string[], private readonly tokens: Token[], private readonly firstLine: number) {
-    this.lines = [...lines];
-  }
-
-  section(document: Owner) {
+  section(document: Document) {
     const sections: Array<[number, Owner]> = [[0, document]];
     const owner = () => sections.at(-1)![1];
     const heading = (index: number) => {
       const level = Number(this.tokens[index]!.tag.slice(1));
       while (sections.length > 1 && sections.at(-1)![0] >= level) sections.pop();
       const inline = this.tokens[index + 1]!;
-      const note = { ...outline({ kind: 'heading', level }), ...named(inline.content, inline.children ?? []) };
+      const note = outline({ kind: 'heading', level });
+      fill(note, inline.content, inline);
       owner().children.push(note);
       sections.push([level, note]);
     };
@@ -124,13 +102,13 @@ class Reader {
    */
   private blocks(start: number, end: number, owner: () => Owner, indent: number, onHeading?: (index: number) => void, region?: [number, number]) {
     let [last, tail] = region ?? [this.firstLine, this.lines.length];
-    let body: string[] = [];
+    let lines: string[] = [];
     let bodyStop = 0;
 
     const flush = () => {
-      if (body.length > 0) {
-        owner().children.push({ kind: 'body', lines: body });
-        body = [];
+      if (lines.length > 0) {
+        owner().children.push(body(lines));
+        lines = [];
       }
     };
 
@@ -138,12 +116,12 @@ class Reader {
       const raw = this.lines.slice(first, stop);
       // Outside a list item, indent short of code means nothing, and kept it would join the body
       // to a list item written before it.
-      const lines = quoted ? raw.map((line) => line.replace(QUOTE, '')) : dedent(raw, region || code ? indent : 3);
-      const lead = lines.findIndex((line) => !isBlank(line));
+      const read = quoted ? raw.map((line) => line.replace(QUOTE, '')) : dedent(raw, region || code ? indent : 3);
+      const lead = read.findIndex((line) => !isBlank(line));
       if (lead === -1) return;
-      const trail = [...lines].reverse().findIndex((line) => !isBlank(line));
-      if (body.length > 0 && first + lead - bodyStop > 0) body.push('');
-      body.push(...lines.slice(lead, lines.length - trail));
+      const trail = [...read].reverse().findIndex((line) => !isBlank(line));
+      if (lines.length > 0 && first + lead - bodyStop > 0) lines.push('');
+      lines.push(...read.slice(lead, read.length - trail));
       bodyStop = stop - trail;
     };
 
@@ -225,7 +203,8 @@ class Reader {
     const text = plain(stripPrefix(inline.children ?? [], CHECKBOX));
     const separator = text.indexOf('::');
     const value = trim(separator === -1 ? '' : text.slice(separator + 2));
-    if (NOTE_ID.test(value)) owner.id = value;
+    // The note ID rules trim with JavaScript's whitespace, which takes U+FEFF too.
+    if (normalizeNoteId(value) === value) owner.id = value;
   }
 
   private item(open: number, close: number, owner: Owner, marker: Marker) {
@@ -250,22 +229,31 @@ class Reader {
       note.checkbox = checkbox[1] === ' ' ? 'open' : 'checked';
       content = content.slice(checkbox[0].length);
     }
-    if (inline) Object.assign(note, named(content, checkbox ? stripPrefix(inline.children ?? [], CHECKBOX) : inline.children ?? []));
+    fill(note, content, inline, checkbox !== null);
     owner.children.push(note);
     this.blocks(textEnd, close, () => note, indent, undefined, [stop, this.tokens[open]!.map![1]]);
   }
 }
 
-function named(content: string, tokens: readonly Token[]): { name: string | null; runs: Run[] } {
+function fill(note: OutlineNote, content: string, inline: Token | null, checkbox = false) {
+  if (!inline) return;
+  let tokens = inline.children ?? [];
+  if (checkbox) tokens = stripPrefix(tokens, CHECKBOX);
   const name = nameOf(content);
-  if (name === null) return { name, runs: runsOf(tokens, content) };
-  const prefix = new RegExp(`${name.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)}:: ?`);
-  const after = name.length + 2;
-  return { name, runs: runsOf(stripPrefix(tokens, prefix), content.slice(content[after] === ' ' ? after + 1 : after)) };
+  if (name !== null) {
+    note.name = name;
+    tokens = stripPrefix(tokens, new RegExp(`${name.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)}:: ?`));
+    const after = name.length + 2;
+    content = content.slice(content[after] === ' ' ? after + 1 : after);
+  }
+  note.runs = runsOf(tokens, content);
 }
 
 /** Runs as the format reads them, marks moved off surrounding whitespace (docs/format.md). */
 const asRead = (runs: readonly Run[]) => trimRuns(normalizeRuns(runs));
+
+/** Whether a `date:` link names a real date, from year 1, as Python's datetime.date takes them. */
+const isDate = (href: string) => href.startsWith('date:') && isValidIsoDate(href.slice(5)) && !href.startsWith('date:0000');
 
 /** A text's runs; a body paragraph's hard breaks are `breaks`, where a note's keep it verbatim. */
 function runsOf(tokens: readonly Token[], content: string, breaks = false): Run[] {
@@ -334,17 +322,6 @@ function runsOf(tokens: readonly Token[], content: string, breaks = false): Run[
     }
   }
   return asRead(top);
-}
-
-/** Whether a `date:` link names a real date, from year 1, as Python's datetime.date takes them. */
-function isDate(href: string): boolean {
-  const found = DATE.exec(href);
-  if (!found) return false;
-  const [year, month, day] = found.slice(1).map(Number) as [number, number, number];
-  // Date.UTC maps years below 100 to 1900 onward, so the year is set apart.
-  const date = new Date(0);
-  date.setUTCFullYear(year, month - 1, day);
-  return year >= 1 && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
 /**

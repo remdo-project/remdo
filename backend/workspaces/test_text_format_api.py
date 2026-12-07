@@ -15,6 +15,10 @@ SOURCE = """\
 """
 
 
+def tree_of(text):
+    return text_format.to_json(text_format.read(text))
+
+
 class TextFormatApiTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -41,7 +45,7 @@ class TextFormatApiTests(TestCase):
         )
 
     def test_write_keeps_the_sources_spelling_for_notes_it_leaves_alone(self):
-        tree = text_format.to_json(text_format.read(SOURCE))
+        tree = tree_of(SOURCE)
         tree["children"][0]["children"][1]["runs"][0]["text"] = "Hotel in Alfama"
 
         result = self.post("write", {"tree": tree, "source": SOURCE}).json()
@@ -49,7 +53,7 @@ class TextFormatApiTests(TestCase):
         self.assertEqual(result["text"], SOURCE.replace("- Hotel", "- Hotel in Alfama"))
 
     def test_write_without_a_source_gives_canonical_spelling(self):
-        tree = text_format.to_json(text_format.read(SOURCE))
+        tree = tree_of(SOURCE)
 
         text = self.post("write", {"tree": tree}).json()["text"]
 
@@ -66,7 +70,7 @@ class TextFormatApiTests(TestCase):
         bodies = (
             "# Trip\n\nFour **days**, see [map](https://example.com).\n\n```\ncode\n```\n\n- a\n"
         )
-        self.assertTrue(faithful(text_format.to_json(text_format.read(bodies))))
+        self.assertTrue(faithful(tree_of(bodies)))
         self.assertTrue(faithful(chain(199)[0]))
         # The reader drops the text of a note nested deeper.
         self.assertFalse(faithful(chain(200)[0]))
@@ -129,7 +133,7 @@ class TextFormatApiTests(TestCase):
         # One note spelled over many lines, which the writer would keep indented to its new depth.
         source = "- " + "\n  ".join(["a"] * 15_000) + "\n"
         tree, deepest = chain(198)
-        deepest.extend(text_format.to_json(text_format.read(source))["children"])
+        deepest.extend(tree_of(source)["children"])
 
         response = self.refused(tree, source=source)
         self.assertEqual(response.json(), {"tree": "Over the file limit."})
