@@ -471,7 +471,8 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
         for (const listener of listeners) listener.terminate();
       }
       const results = await Promise.allSettled([...server.hocuspocus.documents.values()].map(flush));
-      if (results.some(result => result.status === 'rejected')) {
+      // A room whose save was refused holds nothing a retry would save.
+      if (results.some(result => result.status === 'rejected' && !(result.reason instanceof FileRefused))) {
         throw new Error('collaboration.shutdown-store-failed');
       }
       await server.destroy();

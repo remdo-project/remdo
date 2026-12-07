@@ -341,7 +341,8 @@ account's connected browser sessions; the
 [notebook list](specs/outliner/home.md#signed-in-behavior) recovers
 missed notices on reconnect.
 Graceful shutdown attempts every loaded document save while Django remains
-available and reports any persistence failure.
+available and reports any persistence failure; a
+[refused](#notebook-document-state) save stays a refusal.
 
 ### Provider
 

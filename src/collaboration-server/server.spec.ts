@@ -23,6 +23,7 @@ let authorizeStatus: number;
 let sessionStatus: number | 'reset';
 let storeStatus: number;
 let failedDocument: string | undefined;
+let refusedDocument: string | undefined;
 let deletedDocument: string | undefined;
 let savedDocuments: Map<string, Uint8Array>;
 let authorizations: number;
@@ -90,7 +91,9 @@ const backend = createServer((request, response) => {
     notebookSaves.push(version);
     notebookAuthors.push(author);
     await holdStore;
-    const reply = notebookReplies.shift() ?? { status: notebook === failedDocument ? 503 : storeStatus, body: { version } };
+    const reply = notebookReplies.shift()
+      ?? (notebook === refusedDocument ? { status: 422, body: { code: 'TOO_LARGE' } } : undefined)
+      ?? { status: notebook === failedDocument ? 503 : storeStatus, body: { version } };
     if (reply === 'dropped') {
       request.socket.destroy();
       return;
@@ -105,6 +108,7 @@ beforeEach(async () => {
   sessionStatus = 200;
   storeStatus = 200;
   failedDocument = undefined;
+  refusedDocument = undefined;
   deletedDocument = undefined;
   savedDocuments = new Map();
   authorizations = 0;
@@ -137,6 +141,7 @@ afterEach(async () => {
   releaseStore?.();
   storeStatus = 200;
   failedDocument = undefined;
+  refusedDocument = undefined;
   deletedDocument = undefined;
   for (const cleanup of runtimeCleanup.splice(0)) cleanup();
   for (const provider of clients.splice(0)) {
@@ -310,6 +315,20 @@ it('attempts every document save during shutdown even when an earlier save fails
   failedDocument = 'bad';
   await expect(runtime.stop()).rejects.toThrow();
   expect(savedDocuments.has('good')).toBe(true);
+  expect(text(savedDocuments.get('good')!)).toBe('must survive shutdown');
+});
+
+it('stops cleanly with a room whose save its file refused still open', async () => {
+  const refused = connect('notebook:refused');
+  await expect.poll(() => refused.synced).toBe(true);
+  const good = connect('notebook:good');
+  await expect.poll(() => good.synced).toBe(true);
+  refused.document.getText('text').insert(0, 'too large');
+  good.document.getText('text').insert(0, 'must survive shutdown');
+  await expect.poll(() => refused.unsyncedChanges + good.unsyncedChanges).toBe(0);
+  refusedDocument = 'refused';
+  await runtime.stop();
+  expect(savedDocuments.has('refused')).toBe(false);
   expect(text(savedDocuments.get('good')!)).toBe('must survive shutdown');
 });
 
