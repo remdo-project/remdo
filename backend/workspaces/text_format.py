@@ -632,7 +632,6 @@ def _looks_named(text):
 
 
 def _is_name(text):
-    """Letters, marks and numbers in words parted by spaces."""
     return text.strip(" ") == text and all(
         char == " " or unicodedata.category(char)[0] in "LMN" for char in text
     )
@@ -1309,10 +1308,7 @@ def _quoted(source):
 
 
 def _note_text(note):
-    text = write_runs(note.runs, line_start=True)
-    if note.name is not None:
-        return f"{note.name}:: {text}".rstrip(WHITESPACE)
-    return text.replace("::", "\\::", 1) if _looks_named(text) else text
+    return _joined_name(note.name, write_runs(note.runs, line_start=True))
 
 
 def write_runs(runs, line_start=False):

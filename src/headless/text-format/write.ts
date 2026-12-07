@@ -1,7 +1,7 @@
 // The text format's note-line writer (docs/format.md, under Canonical spelling), as `text_of` and
 // `write_runs` in backend/workspaces/text_format.py: a note's text in canonical spelling.
 
-import { isSpace, isStruck, nameOf, sharedMarks, trim, trimEnd, trimStart, withStrike } from '../outline-tree/runs';
+import { isSpace, isStruck, joinName, sharedMarks, trim, trimStart, withStrike } from '../outline-tree/runs';
 import type { Mark, Run, TreeNote } from '../outline-tree/tree';
 import { sameJson } from '../outline-tree/apply';
 import { asRead, PY_SPACE, readRuns } from './read';
@@ -21,8 +21,7 @@ export function textOf(note: TreeNote): string {
   if (note.kind === 'body') return bodySource(note.blocks).join('\n');
   const runs = note.checkbox === null && isStruck(note.runs) ? asRead(withStrike(note.runs, false)) : note.runs;
   const text = writeRuns(runs, true);
-  if (note.name !== null) return trimEnd(`${note.name}:: ${text}`);
-  return nameOf(text) === null ? text : text.replace('::', String.raw`\::`);
+  return joinName(note.name, text);
 }
 
 /** The lines tools write for a body's blocks, a blank line between them. */
