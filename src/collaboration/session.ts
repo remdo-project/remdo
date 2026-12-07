@@ -299,13 +299,14 @@ export class CollabSession {
 
   /**
    * Stop syncing for good once this tab fails to apply the shared state, before what its editor holds
-   * from then can reach the server or the local copy.
+   * from then can reach the server or the local copy; false when it had already stopped.
    */
-  halt() {
-    if (!this.provider) return;
+  halt(): boolean {
+    if (!this.provider) return false;
     this.teardown();
     this.state = { ...this.state, synced: false, connectionStatus: 'error', denial: 'sync-failed' };
     this.notify();
+    return true;
   }
 
   async awaitSynced(signal?: AbortSignal) {

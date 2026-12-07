@@ -52,6 +52,7 @@ export async function openNotebookRoom(notebook: string) {
   await waitForSync(asCollaborationProviderEvents(provider));
   return {
     doc,
+    awareness: provider.awareness,
     async persisted() {
       await waitForSync(asCollaborationProviderEvents(provider));
       await requestPersistence(provider);

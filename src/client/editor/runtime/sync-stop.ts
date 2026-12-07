@@ -3,8 +3,8 @@ import type { LexicalEditor } from 'lexical';
 const stops = new WeakMap<LexicalEditor, () => boolean>();
 
 /**
- * Has each error `editor` reports call `stop`, which stops its collaboration and returns true when
- * the error came from applying the shared state.
+ * Has each error `editor` reports call `stop`, which returns whether the error stopped its
+ * collaboration, as one from applying the shared state does while it still syncs.
  */
 export function registerSyncStop(editor: LexicalEditor, stop: () => boolean): () => void {
   stops.set(editor, stop);
