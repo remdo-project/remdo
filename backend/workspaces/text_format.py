@@ -145,7 +145,7 @@ class _Reader:
             inline = self.tokens[index + 1]
             source = [line.strip() for line in self.lines[token.map[0] : token.map[1]]]
             note = Note("outline", source, ("heading", level), span=tuple(token.map))
-            self.fill(note, inline.content, inline)
+            _fill(note, inline.content, inline)
             owner().children.append(note)
             sections.append((level, note))
 
@@ -295,23 +295,45 @@ class _Reader:
         if checkbox:
             note.checkbox = "open" if checkbox.group(1) == " " else "checked"
             content = content[checkbox.end() :]
-        self.fill(note, content, inline, bool(checkbox))
+        _fill(note, content, inline, bool(checkbox))
         owner.children.append(note)
         region = (stop, self.tokens[open_index].map[1])
         self.blocks(text_end, close, lambda: note, indent, region=region)
 
-    def fill(self, note, content, inline, checkbox=False):
-        if inline is None:
-            return
-        tokens = inline.children or []
-        if checkbox:
-            tokens = _strip_prefix(tokens, CHECKBOX)
-        name = _looks_named(content)
-        if name:
-            note.name = name.group(1)
-            tokens = _strip_prefix(tokens, re.compile(re.escape(note.name) + ":: ?"))
-            content = content[name.end() :]
-        note.runs = _runs(tokens, content)
+
+def _fill(note, content, inline, checkbox=False):
+    if inline is None:
+        return
+    tokens = inline.children or []
+    if checkbox:
+        tokens = _strip_prefix(tokens, CHECKBOX)
+    name = _looks_named(content)
+    if name:
+        note.name = name.group(1)
+        tokens = _strip_prefix(tokens, re.compile(re.escape(note.name) + ":: ?"))
+        content = content[name.end() :]
+    note.runs = _runs(tokens, content)
+
+
+def read_text(text):
+    """An outline note's name and runs as tree JSON, read from its text as inline Markdown, so
+    what would start a marker or checkbox at a line's start stays text."""
+    note = Note("outline")
+    _fill(note, text, _markdown.parseInline(text)[0])
+    return {"name": note.name, "runs": [_run_json(run) for run in note.runs]}
+
+
+def text_of(note):
+    """A read note's text (docs/specs/outliner/note-model.md, under Note kinds): an outline
+    note's name and text, a checked note's strikethrough aside, or a body's Markdown, as tools
+    spell them."""
+    if note.kind == "body":
+        return "\n".join(body_source(_parsed(note)[1]))
+    runs = [_run_json(run) for run in note.runs]
+    if note.checkbox is None and is_struck(runs):
+        unstruck = [_run_from_json(run) for run in with_strike(runs, False)]
+        return _note_text(dataclasses.replace(note, runs=unstruck))
+    return _note_text(note)
 
 
 def _runs(tokens, content, breaks=False):
@@ -634,21 +656,47 @@ def _note_json(note):
     }
 
 
-def is_checked(note):
-    """Whether an outline note is checked: its checkbox says so, or it has none and all its text,
-    dates aside, is struck through, as isStruck in src/headless/outline-tree/runs.ts reads it."""
-    if note.checkbox is not None:
-        return note.checkbox == "checked"
-    texts = [run for run in _text_runs(note.runs) if run.text.strip(WHITESPACE)]
-    return bool(texts) and all("strike" in run.marks for run in texts)
+def is_checked(node):
+    """Whether a tree's outline note is checked: its checkbox says so, or it has none and its
+    text is struck through."""
+    if node["checkbox"] is not None:
+        return node["checkbox"] == "checked"
+    return is_struck(node["runs"])
+
+
+def is_struck(runs):
+    """Whether tree runs' text, dates aside, is all struck through, as isStruck in
+    src/headless/outline-tree/runs.ts reads it."""
+    texts = [run for run in _text_runs(runs) if run["text"].strip(WHITESPACE)]
+    return bool(texts) and all("strike" in run["marks"] for run in texts)
+
+
+def with_strike(runs, struck):
+    """Tree runs with all their text struck through, or none of it, as withStrike in
+    src/headless/outline-tree/runs.ts, then as the format reads them: a strike on whitespace
+    beside a date, or runs left with the same marks, wouldn't read back."""
+    marked = [_run_from_json(run) for run in _with_strike(runs, struck)]
+    return [_run_json(run) for run in _as_read(marked)]
+
+
+def _with_strike(runs, struck):
+    out = []
+    for run in runs:
+        if run["kind"] == "link":
+            run = {**run, "runs": _with_strike(run["runs"], struck)}
+        elif run["kind"] == "text":
+            marks = [mark for mark in run["marks"] if mark != "strike"]
+            run = {**run, "marks": sorted([*marks, "strike"]) if struck else marks}
+        out.append(run)
+    return out
 
 
 def _text_runs(runs):
     for run in runs:
-        if run.kind == "text":
+        if run["kind"] == "text":
             yield run
-        elif run.kind == "link":
-            yield from _text_runs(run.runs)
+        elif run["kind"] == "link":
+            yield from _text_runs(run["runs"])
 
 
 def blocks_json(lines):
@@ -656,13 +704,19 @@ def blocks_json(lines):
     return [[_run_json(run) for run in block] for block in body_blocks(lines)]
 
 
-def _blocks_text(note):
-    """A body's blocks as JSON text, read once for its lines: edits key, write and read each body
-    several times, and a parse is what costs."""
+def _parsed(note):
+    """A body's blocks and their JSON text, read once for its lines: edits key, write and read
+    each body several times, and a parse is what costs."""
     lines = tuple(note.source)
     if note.blocks_text is None or note.blocks_text[0] != lines:
-        note.blocks_text = (lines, json.dumps(blocks_json(note.source)))
-    return note.blocks_text[1]
+        blocks = body_blocks(note.source)
+        text = json.dumps([[_run_json(run) for run in block] for block in blocks])
+        note.blocks_text = (lines, blocks, text)
+    return note.blocks_text
+
+
+def _blocks_text(note):
+    return _parsed(note)[2]
 
 
 def _run_json(run):

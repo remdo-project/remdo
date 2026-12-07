@@ -156,7 +156,8 @@ TOOLS = [
     {
         "name": "set_child_list_type",
         "title": "Set list type",
-        "description": "Superseded by set_note_text on each child; use it instead. "
+        "description": "Superseded by set_note_list_type, which also converts to headings; use "
+        "it instead. "
         "Convert the list holding a note's children to bullet, number, or check. Nested "
         "lists keep their own types. A note without children is refused.",
         "inputSchema": {
@@ -256,8 +257,9 @@ NOTE_TOOLS = [
         "Read note",
         "Read a note: the account root (`me`, the default), which lists the "
         "notebooks, a notebook, whose one child is its Markdown document README.md, that "
-        "document, or one of its outline notes and bodies. Returns its kind, text (a name, or "
-        "a note's lines as written), the operations it offers, its version, an outline note's "
+        "document, or one of its outline notes and bodies. Returns its kind, text (a name, an "
+        "outline note's text without its marker or checkbox, or a body's Markdown), the "
+        "operations it offers, its version, an outline note's "
         "marker and whether it is checked, and its children to the given depth. A note without "
         "an ID comes with a reference to pass back, which holds until the note is deleted or "
         "replaced. Pass the versions you read as `expected` when replacing a document's whole "
@@ -316,7 +318,8 @@ NOTE_TOOLS = [
         "Create a notebook under the account root (`me`, the default parent), optionally with "
         "its document's Markdown content; or insert outline notes and bodies, written as a "
         "Markdown fragment, under a notebook document or one of its outline notes. Each call "
-        "creates new notes, including retries. Returns the new notes' references.",
+        "creates new notes, including retries. Inserted outline notes take the marker and checkbox "
+        "of a sibling, or the heading level of their place. Returns the new notes' references.",
         {
             "parent": {
                 **REF,
@@ -358,7 +361,8 @@ NOTE_TOOLS = [
         "move_note",
         "Move note",
         "Move an outline note, with its children and ID, or a body, under its document or "
-        "another of the document's outline notes.",
+        "another of the document's outline notes. Under a new parent, an outline note takes the "
+        "marker and checkbox of a sibling, or the heading level of its place.",
         {
             "target": {**REF, "description": "The note to move."},
             "parent": {**REF, "description": "The note to move it under."},
@@ -370,19 +374,49 @@ NOTE_TOOLS = [
     declare_note_tool(
         "set_note_text",
         "Set note text",
-        "Change a note's text: rename a notebook, or rewrite an outline note's line (marker, "
-        "checkbox, name and text) or a body's Markdown, as written, keeping its children and ID. "
-        "Text that would add, remove or move notes, or change any note's kind or ID, is refused.",
+        "Change a note's text: rename a notebook, or rewrite an outline note's text (its name "
+        "and inline Markdown, without marker or checkbox) or a body's Markdown, keeping its "
+        "children, ID, list type and checked state. Use set_note_list_type and set_note_checked "
+        "for those. A body's text that would add, remove or move notes is refused.",
         {
             "target": {**REF, "description": "The note to change."},
             "text": {
                 "type": "string",
-                "description": "The new text: a notebook's name, or a note's lines as written.",
+                "description": "The new text: a notebook's name, an outline note's inline "
+                "Markdown, or a body's Markdown.",
             },
             "replacements": REPLACEMENTS,
             "dryRun": DRY_RUN,
         },
         ["target"],
+    ),
+    declare_note_tool(
+        "set_note_list_type",
+        "Set list type",
+        "List the outline children of a notebook document or outline note as bullets, "
+        "numbers, a check list or headings; a heading's level follows its depth. Deeper notes "
+        "keep theirs, and checked state stays.",
+        {
+            "target": {**REF, "description": "The note whose children to change."},
+            "listType": {
+                "type": "string",
+                "enum": ["bullet", "number", "check", "heading"],
+                "description": "How the children are listed.",
+            },
+            "dryRun": DRY_RUN,
+        },
+        ["target", "listType"],
+    ),
+    declare_note_tool(
+        "set_note_checked",
+        "Set checked",
+        "Check or uncheck an outline note of a notebook document and all its descendants.",
+        {
+            "target": {**REF, "description": "The note to check or uncheck."},
+            "checked": {"type": "boolean", "description": "Whether the notes are checked."},
+            "dryRun": DRY_RUN,
+        },
+        ["target", "checked"],
     ),
     declare_note_tool(
         "ensure_note_id",

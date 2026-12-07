@@ -149,9 +149,24 @@ deploys to production:
 
 Steps, in order:
 
-1. **Cleanup.** Give the [editor session](specs/outliner/editor-session.md)'s
-   kinds (its document root, editor note and collection) note operations or retire
-   them.
+1. **Note API.** Give the editor the [note operations](specs/outliner/note-operations.md)
+   files already have, so the MCP server, the menu, the toolbars and later
+   plugins act on notes alike. Python applies them to files; in order:
+   1. A TypeScript text-format reader and note-line writer, passing Python's
+      reading cases.
+   2. A TypeScript applier of the operations over Lexical, passing
+      `tests/fixtures/note-operations`, one undo step per call.
+   3. `Notes` and note handles, routing each reference to the editor or the
+      notes API, replacing the [editor session](specs/outliner/editor-session.md)'s
+      kinds (its document root, editor note and collection); the menu, search
+      and Home move onto them.
+   4. Indent, outdent, move up, move down and toggle checked as public
+      commands over operations, with the toolbars and keymap moving onto them
+      and the indentation, reordering and deletion specs reconciled. The
+      editor's own structural operations diverge from note operations until
+      then: a landing heading keeps its kind, a note landing without siblings
+      takes its parent's marker, list type conversion skips headings, and a
+      heading can land under a list item.
 2. **Cutover.** Back up production, stop it, deploy, and check before writes
    reopen; until then a problem rolls back by restoring the backup and
    reverting `main`.
@@ -163,8 +178,9 @@ Steps, in order:
    - Then submit the [OpenAI plugin](specs/integrations/openai-plugin.md)'s
      0.2.0 package, whose review cases use only the note tools, after
      uploading its walkthrough to the manifest's review URL. Once OpenAI
-     accepts it, remove the superseded tools, `published.py` and their
-     compatibility guards, and rewrite the MCP instructions for notebooks.
+     accepts it, remove the superseded tools, `published.py`, their
+     compatibility guards and `list_children`'s `headings`, and rewrite the
+     MCP instructions for notebooks.
 3. **Migration removal.** The next release deletes the migration, the
    exporter and what it imports, editor documents' tables, and their admin,
    kept until then to check the cutover. Then rename the
@@ -178,11 +194,11 @@ Steps, in order:
 
 Gaps:
 
-- **Shapes a notebook file can't hold.** Gestures can still put a heading
-  under a list item, or a note right after a heading at that heading's level.
-  The file then saves the nearest shape it holds, a list item or the heading's
-  child, while the editor keeps showing what was typed and the source pane
-  turns read-only.
+- **Shapes a notebook file can't hold.** Until the Note API's commands,
+  gestures can still put a heading under a list item, or a note right after a
+  heading at that heading's level. The file then saves the nearest shape it
+  holds, a list item or the heading's child, while the editor keeps showing
+  what was typed and the source pane turns read-only.
 - **Slow saves of large documents.** A live save that changes a 10,000-note
   document's text takes about 2 seconds of Python CPU in the hub's write path,
   mostly reading three texts: the room's, the file's and the edit's. Django's
@@ -219,9 +235,6 @@ After cutover:
   editor keeps at least one note as a view rule: an empty tree shows one empty
   note, and a lone empty note saves as an empty file.
 - Show same-word and delete-versus-edit conflicts to the user.
-- **Early editor operations.** Revisit the editor's structural operations against
-  [note operations](specs/outliner/note-operations.md) and adjust those that
-  diverge.
 - Move to `@lexical/y`, reseeding documents from text, once `@y/y` is final or
   its update corruption bug is fixed, `@lexical/y` ships in a Lexical release,
   reorder preservation lands (unmerged PR 9449), Hocuspocus supports Yjs 14 or a
@@ -354,11 +367,6 @@ RemDo document, minimal but useful for real work.
   [compatibility reference](#temporary-mcp-compatibility-guards). Assistant
   tool-selection cases remain live client checks.
 
-- Let the [MCP server](specs/integrations/mcp.md) set a note's content text
-  and delete a note, which first need [editor session](specs/outliner/editor-session.md)
-  operations addressing a note. Appending cannot add a body, although reading
-  returns bodies. For documents in notebooks, [note operations](specs/outliner/note-operations.md)
-  cover setting text and deleting a note.
 - Expose [cross-document search](#cross-source-discovery) once server-side search spans a user's documents;
   searching a single document adds little over reading it whole.
 - **Oversized upload regression coverage.** Django closing the connection before

@@ -20,18 +20,27 @@ agents and integrations use them alike.
 2. **Insert** adds new notes under a parent: outline notes and bodies
    from a Markdown fragment, or notebooks, which may
    come with their document's content. In a document, the position is first,
-   last, or before or after a sibling.
+   last, or before or after a sibling, and the fragment's top-level notes land
+   by [placement](./list-types.md#placement).
    **Deterministic.**
 3. **Move** puts a note, with its children, under a new parent in the same
-   notebook, at a position as for Insert. **Deterministic.**
+   notebook, at a position as for Insert, where it lands by placement.
+   **Deterministic.**
 4. **Delete** removes a note. A note with children is removed only when the
    operation says so, along with its children. **Deterministic.**
 5. **Set text** changes a note's [text](./note-model.md#note-kinds) to read as
-   given: a body keeps it as given, and an outline note takes the text format's
-   [canonical spelling](../../format.md#canonical-spelling). **Deterministic.**
-6. **Set content** changes a document's whole content.
+   given: a body keeps it as given, and an outline note reads it as inline
+   Markdown, so what would start a marker or checkbox at a line's start stays
+   text, and keeps its checked state; text that would check or uncheck it is
+   refused. **Deterministic.**
+6. **Set list type** sets how a note's outline children are listed, as
+   [type conversion](./list-types.md#type-conversion) defines.
    **Deterministic.**
-7. **Ensure ID** returns a note's [ID](./note-ids.md#ids-in-notebooks),
+7. **Set checked** checks or unchecks a note and its descendants, as
+   [checked state](./list-types.md#checked-state) defines. **Deterministic.**
+8. **Set content** changes a document's whole content.
+   **Deterministic.**
+9. **Ensure ID** returns a note's [ID](./note-ids.md#ids-in-notebooks),
    writing one into its document when the note has none. **Deterministic.**
 
 Set text and Set content take the new value, or exact replacements applied in
@@ -68,8 +77,9 @@ folder or a document; any other start is refused.
 
 - **Account root:** Read, Insert.
 - **Notebook:** Read, Delete, Set text.
-- **Document:** Read, Insert, Set content, Ensure ID.
-- **Outline note:** Read, Insert, Move, Delete, Set text, Ensure ID.
+- **Document:** Read, Insert, Set list type, Set content, Ensure ID.
+- **Outline note:** Read, Insert, Move, Delete, Set text, Set list type, Set
+  checked, Ensure ID.
 - **Body:** Read, Move, Delete, Set text.
 
 An operation a kind doesn't offer is refused, and kinds this list doesn't name
@@ -93,7 +103,7 @@ content, and deletes the notebook's history with it.
    **Deterministic.**
 3. An operation is refused when its target path is taken, or when it would put
    a note somewhere the [text format](../../format.md) can't hold it, such as a
-   heading under a deeper heading. **Deterministic.**
+   heading under a list item. **Deterministic.**
 4. An operation changes only the notes it names. Every other note keeps its
    text, parent and place among its siblings, and gains or loses children only
    as the operation inserts, moves or deletes them. Set text changes only its
@@ -106,8 +116,9 @@ content, and deletes the notebook's history with it.
    result, the new references and the new versions. **Deterministic.**
 6. A dry run returns a reviewable description of the change and changes
    nothing. **Deterministic.**
-7. A call that changes nothing succeeds without a revision. Insert, Set text
-   and Set content that would change nothing are refused. **Deterministic.**
+7. A call that changes nothing succeeds without a revision. Insert, Set text,
+   Set list type, Set checked and Set content that would change nothing are
+   refused. **Deterministic.**
 
 ## Future
 

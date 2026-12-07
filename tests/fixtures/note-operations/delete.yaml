@@ -6,7 +6,7 @@
     - a
     - b
   operations:
-    - {op: delete, target: "- b"}
+    - {op: delete, target: b}
   after: |
     - a
 
@@ -15,7 +15,7 @@
     - a
         - a1
   operations:
-    - {op: delete, target: "- a"}
+    - {op: delete, target: a}
   refused: INVALID_ARGUMENT
 
 - name: a note with its children and ID
@@ -25,7 +25,7 @@
         - a1
     - b
   operations:
-    - {op: delete, target: "- a", withChildren: true}
+    - {op: delete, target: a, withChildren: true}
   after: |
     - b
 
@@ -44,7 +44,7 @@
     2. b
     3. c
   operations:
-    - {op: delete, target: 2. b}
+    - {op: delete, target: b}
   after: |
     1. a
     3. c
@@ -57,7 +57,7 @@
 
     two
   operations:
-    - {op: delete, target: "- a"}
+    - {op: delete, target: a}
   refused: INVALID_ARGUMENT
 
 - name: the first note, without the blank line after it
@@ -75,6 +75,6 @@
     3. a
     4. b
   operations:
-    - {op: delete, target: 3. a}
+    - {op: delete, target: a}
   after: |
     3. b

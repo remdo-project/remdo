@@ -26,7 +26,7 @@
         - x
         - z
   operations:
-    - {op: insert, parent: "- plan", position: after, sibling: "- x", text: "- y\n    - y1\n"}
+    - {op: insert, parent: plan, position: after, sibling: x, text: "- y\n    - y1\n"}
   after: |
     - plan
         - x
@@ -39,7 +39,7 @@
     * a
     * b
   operations:
-    - {op: insert, parent: README.md, position: before, sibling: "* b", text: "- x\n"}
+    - {op: insert, parent: README.md, position: before, sibling: b, text: "- x\n"}
   after: |
     * a
     - x
@@ -49,7 +49,7 @@
   before: |
     - a
   operations:
-    - {op: insert, parent: "- a", text: "| x | y |\n|---|---|\n| 1 | 2 |\n"}
+    - {op: insert, parent: a, text: "| x | y |\n|---|---|\n| 1 | 2 |\n"}
   after: |
     - a
         > | x | y |
@@ -74,15 +74,18 @@
   before: |
     - a
   operations:
-    - {op: insert, parent: "- a", text: "# H\n"}
+    - {op: insert, parent: a, text: "# H\n"}
   refused: INVALID_ARGUMENT
 
-- name: a list item after a heading at the heading's level
+- name: a list item landing among headings becomes a heading
   before: |
     # H
   operations:
     - {op: insert, parent: README.md, text: "- a\n"}
-  refused: INVALID_ARGUMENT
+  after: |
+    # H
+
+    # a
 
 - name: a sibling under another parent
   before: |
@@ -90,7 +93,7 @@
         - a1
     - b
   operations:
-    - {op: insert, parent: README.md, position: after, sibling: "- a1", text: "- x\n"}
+    - {op: insert, parent: README.md, position: after, sibling: a1, text: "- x\n"}
   refused: INVALID_ARGUMENT
 
 - name: before without a sibling
@@ -135,25 +138,78 @@
     4. a
     4. b
 
-- name: only the numbered notes landing last take the start of the list they join
+- name: notes landing first in a numbered list become numbers taking its start
   before: |
     3. a
     4. b
   operations:
-    - {op: insert, parent: README.md, position: first, text: "1. x\n- y\n1. z\n"}
+    - {op: insert, parent: README.md, position: first, text: "1. x\n- y\n"}
   after: |
-    1. x
-    - y
-    3. z
-    4. a
+    3. x
+    4. y
+    5. a
     4. b
 
-- name: numbered notes landing after a bullet take the start of the list they join
+- name: inserted notes take the marker and checkbox of the sibling before them
   before: |
-    3. a
+    - [ ] a
   operations:
-    - {op: insert, parent: README.md, position: first, text: "- y\n1. z\n"}
+    - {op: insert, parent: README.md, text: "1. b\n2. c"}
   after: |
-    - y
-    3. z
-    4. a
+    - [ ] a
+    - [ ] b
+    - [ ] c
+
+- name: an inserted note losing its checkbox keeps its checked state
+  before: |
+    - a
+  operations:
+    - {op: insert, parent: README.md, text: "- [ ] ~~b~~\n- [x] c"}
+  after: |
+    - a
+    - b
+    - ~~c~~
+
+- name: an inserted heading among list items becomes one
+  before: |
+    - a
+  operations:
+    - {op: insert, parent: README.md, text: "# h"}
+  after: |
+    - a
+    - h
+
+- name: notes inserted among headings become headings at their level
+  before: |
+    # A
+
+    ## B
+  operations:
+    - {op: insert, parent: A, text: "- c"}
+  after: |
+    # A
+
+    ## B
+
+    ## c
+
+- name: an inserted note without siblings keeps its own marker
+  before: |
+    - a
+  operations:
+    - {op: insert, parent: a, text: 1. x}
+  after: |
+    - a
+        1. x
+
+- name: an inserted heading and the headings under it take the levels their places give
+  before: |
+    # A
+  operations:
+    - {op: insert, parent: A, text: "# x\n\n## y"}
+  after: |
+    # A
+
+    ## x
+
+    ### y

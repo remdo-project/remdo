@@ -503,7 +503,16 @@ class MultiFileNoteOperationTests(TestCase):
         )
         self.assertEqual(
             node["children"][1]["operations"],
-            ["read", "move", "delete", "setText", "setContent", "insert", "ensureId"],
+            [
+                "read",
+                "move",
+                "delete",
+                "setText",
+                "setContent",
+                "insert",
+                "setListType",
+                "ensureId",
+            ],
         )
 
     def test_read_returns_content_when_asked(self):
@@ -634,7 +643,7 @@ class SingleFileWorkspaceTests(TestCase):
             result = notes.call(self.owner, [{"op": "ensureId", "target": self.readme}])
 
         self.assertEqual(result["results"][0]["id"], "fresh1")
-        self.assertEqual(notes.read(self.owner, child["ref"])["text"], "- a")
+        self.assertEqual(notes.read(self.owner, child["ref"])["text"], "a")
 
     def test_read_keeps_the_cache_ids_it_gives_on_the_row_leaving_its_state_to_the_room(self):
         store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n- b\n")})
@@ -655,7 +664,7 @@ class SingleFileWorkspaceTests(TestCase):
         document = notes.read(self.owner, self.readme, depth=1)
         [child] = document["children"]
 
-        notes.call(self.owner, [{"op": "setText", "target": child["ref"], "text": "- a2"}])
+        notes.call(self.owner, [{"op": "setText", "target": child["ref"], "text": "a2"}])
 
         row = DocumentState.objects.get(workspace=self.workspace)
         self.assertEqual((bytes(row.state), row.version), (b"", None))
@@ -744,7 +753,7 @@ class SingleFileWorkspaceTests(TestCase):
         setting the second note's text to `b2` has since replaced."""
         store.commit(self.workspace, self.owner, "", {"README.md": (None, content)})
         refs, read = self.read_notes()
-        notes.call(self.owner, [{"op": "setText", "target": refs[1], "text": "- b2"}])
+        notes.call(self.owner, [{"op": "setText", "target": refs[1], "text": "b2"}])
         return refs, read
 
     def test_operations_on_notes_apply_to_the_document_as_it_is_whatever_version_was_read(self):
@@ -753,8 +762,8 @@ class SingleFileWorkspaceTests(TestCase):
         result = notes.call(
             self.owner,
             [
-                {"op": "setText", "target": a, "text": "- a2"},
-                {"op": "setText", "target": b, "text": "- b3"},
+                {"op": "setText", "target": a, "text": "a2"},
+                {"op": "setText", "target": b, "text": "b3"},
                 {"op": "ensureId", "target": c},
                 {"op": "ensureId", "target": self.readme},
             ],
@@ -813,7 +822,7 @@ class SingleFileWorkspaceTests(TestCase):
             call.run(
                 [
                     {"op": "setText", "target": self.workspace.pk, "text": "Renamed"},
-                    {"op": "setText", "target": a, "text": "- a2"},
+                    {"op": "setText", "target": a, "text": "a2"},
                 ],
                 False,
             )
@@ -873,7 +882,7 @@ class SingleFileWorkspaceTests(TestCase):
         [child] = document["children"]
         stale = source.open_call(self.owner, self.workspace.pk)
         stale.tree.reading("README.md")
-        notes.call(self.owner, [{"op": "setText", "target": child["ref"], "text": "- a2"}])
+        notes.call(self.owner, [{"op": "setText", "target": child["ref"], "text": "a2"}])
 
         stale.note_at("README.md").read(1)
 
@@ -889,7 +898,9 @@ class SingleFileWorkspaceTests(TestCase):
             (document["ref"], document["kind"], document["text"], document["version"]),
             (self.readme, "document", "README", None),
         )
-        self.assertEqual(document["operations"], ["read", "insert", "setContent", "ensureId"])
+        self.assertEqual(
+            document["operations"], ["read", "insert", "setListType", "setContent", "ensureId"]
+        )
         self.assertEqual(notes.read(self.owner, self.readme, content=True)["content"], "")
 
     def test_the_first_save_creates_the_readme_and_a_stale_one_is_refused(self):
@@ -979,16 +990,16 @@ class SingleFileWorkspaceTests(TestCase):
                     (
                         "<cache ID>",
                         "outlineNote",
-                        "# Trip",
+                        "Trip",
                         [
                             ("<cache ID>", "body", "Intro", []),
                             (
                                 f"{ws}_k3x9",
                                 "outlineNote",
-                                "- [x] pack:: bags",
+                                "pack:: bags",
                                 [
                                     ("<cache ID>", "body", "a body", []),
-                                    ("<cache ID>", "outlineNote", "- socks", []),
+                                    ("<cache ID>", "outlineNote", "socks", []),
                                 ],
                             ),
                         ],
@@ -998,14 +1009,26 @@ class SingleFileWorkspaceTests(TestCase):
         )
         self.assertEqual(len(set(refs.values())), 4)
         for ref, text in (
-            (refs["- socks"], "- socks"),
-            (f"{ws}_k3x9", "- [x] pack:: bags"),
+            (refs["socks"], "socks"),
+            (f"{ws}_k3x9", "pack:: bags"),
         ):
             with self.subTest(ref=ref):
                 node = notes.read(self.owner, ref, depth=0)
                 self.assertEqual(
                     (node["text"], node["operations"]),
-                    (text, ["read", "insert", "move", "delete", "setText", "ensureId"]),
+                    (
+                        text,
+                        [
+                            "read",
+                            "insert",
+                            "move",
+                            "delete",
+                            "setText",
+                            "setListType",
+                            "setChecked",
+                            "ensureId",
+                        ],
+                    ),
                 )
                 self.assertEqual(node["version"], store.read(self.workspace, "README.md").blob_hash)
 
@@ -1018,8 +1041,8 @@ class SingleFileWorkspaceTests(TestCase):
 
         refs = [child["ref"] for child in notes.read(self.owner, self.readme, depth=1)["children"]]
 
-        self.assertEqual([notes.read(self.owner, ref)["text"] for ref in refs], ["- a", "- b"])
-        self.assertEqual(notes.read(self.owner, f"{self.workspace.pk}_twin")["text"], "- a")
+        self.assertEqual([notes.read(self.owner, ref)["text"] for ref in refs], ["a", "b"])
+        self.assertEqual(notes.read(self.owner, f"{self.workspace.pk}_twin")["text"], "a")
 
     def test_insert_and_read_give_a_new_note_the_same_reference(self):
         store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n")})
@@ -1043,7 +1066,7 @@ class SingleFileWorkspaceTests(TestCase):
 
         self.assertEqual(notes.read(self.owner, b["ref"])["kind"], "document")
         self.assertNotEqual(after["ref"], b["ref"])
-        self.assertEqual(notes.read(self.owner, after["ref"])["text"], "- b")
+        self.assertEqual(notes.read(self.owner, after["ref"])["text"], "b")
 
     def test_a_reference_no_note_holds_is_not_found(self):
         content = b"- a\n    - id:: twin\n- b\n"
@@ -1069,8 +1092,8 @@ class SingleFileWorkspaceTests(TestCase):
         [first, second] = [child["ref"] for child in children]
         self.assertEqual(first, f"{ws}_twin")
         self.assertRegex(second, rf"^{ws}_(?!twin$)[A-Za-z0-9]+$")
-        self.assertEqual(notes.read(self.owner, first)["text"], "- a")
-        self.assertEqual(notes.read(self.owner, second)["text"], "- b")
+        self.assertEqual(notes.read(self.owner, first)["text"], "a")
+        self.assertEqual(notes.read(self.owner, second)["text"], "b")
 
     def test_reading_a_document_parses_it_a_fixed_number_of_times_whatever_its_ids(self):
         content = "".join(f"- note {i}\n    - id:: n{i}\n" for i in range(5)).encode()

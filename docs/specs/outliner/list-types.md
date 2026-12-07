@@ -1,6 +1,6 @@
 # List types
 
-[Editor notes](./note-model.md#note-kinds) support the outliner's markers,
+[Outline notes](./note-model.md#note-kinds) support the outliner's markers,
 checkboxes, their placement and conversion, and checked state, including target
 resolution for checked-state changes.
 [Selection states](./selection.md#selection-states) and [note ranges](./selection.md#note-ranges) are defined by Selection.
@@ -13,47 +13,59 @@ optional checkbox, as the [text format](../../format.md) holds them.
 - **Bullet:** shows a bullet.
 - **Number:** shows its start when it has one, otherwise one more than the
   sibling before it when that sibling is numbered, otherwise 1.
-- **Heading:** shows a bullet, with its text styled by its level.
+- **Heading:** shows a bullet, with its text styled by its level. A heading's
+  level is one more than its parent heading's, or 1 under a document.
 - **Checkbox:** shows after the marker, checked when the note is.
 
-Sibling notes other than headings read as one list type, and the top-level
-notes as another:
+Sibling outline notes read as one list type, and the top-level notes as
+another:
 
 - **Check list:** every one is a bullet with a checkbox.
+- **Headings:** otherwise, when the first one is a heading.
 - **Numbered list:** otherwise, when the first one is numbered.
 - **Bulleted list:** otherwise.
 
+A file can give siblings markers that read as no one list type, or headings
+other levels; they read as written.
+
 ## Placement
 
-A note lands where it is created, by `Enter`, a split, an append or a paste,
-and where it moves under a new parent; reordering among the same siblings
-changes nothing. In this section, siblings are outline notes other than
-headings, and notes landing together are judged by the siblings that stay. A
-landing outline note other than a heading takes the marker and checkbox of
-the sibling before it, otherwise after it, otherwise its parent, without a
-number's start. With no sibling, under a heading or at the top level, it is a
-bullet without a checkbox.
+A note lands where it is created, by `Enter`, a split, an append, a paste or
+an [insert](./note-operations.md#operations), and where it moves under a new
+parent; reordering among the same siblings changes nothing. In this section,
+siblings are outline notes, and notes landing together are judged by the
+siblings that stay. A landing outline note takes the marker and checkbox of
+the sibling before it, otherwise after it, without a number's start; with no
+sibling it keeps its own. A landing heading, and each heading under it, takes
+the level its place gives.
 
-A heading or body keeps its own kind wherever it lands, within what the
-[text format](../../format.md) can hold.
+A body keeps its kind wherever it lands. A landing the
+[text format](../../format.md) can't hold, such as a heading under a list item,
+is refused.
 
 ## Type conversion
 
-Setting a note's children to a list type acts on its children other than
-headings; deeper notes keep theirs.
+Setting a note's children to a list type acts on its outline children;
+deeper notes keep theirs, apart from the levels of headings under a child that
+becomes a heading.
 
 - **Check list:** each becomes a bullet with a checkbox.
+- **Headings:** each becomes a heading at the level its place gives, without a
+  checkbox.
 - **Numbered or bulleted list:** each takes that marker without a checkbox; a
   number keeps its start.
 
-Setting a list type that would change no child is a no-op.
+Setting a list type that would change no child changes nothing. A conversion
+the text format can't hold, such as headings with headings under them becoming
+list items, is refused.
 
 ## Checked state
 
 A note is checked or unchecked, whatever its list type, and checking or
 unchecking it changes only that. Checked state survives conversion, reload, and
 collaboration, as far as the [text format](../../format.md#note-model) holds
-it. Bodies have no checked state.
+it; an operation that would leave a checked note with neither a checkbox nor
+text to strike through is refused. Bodies have no checked state.
 
 Setting a note's checked state is recursive: the note and all of its
 descendants take the same state.

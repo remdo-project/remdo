@@ -71,6 +71,8 @@ NOTE_OPERATIONS = {
     "move_note": "move",
     "delete_note": "delete",
     "set_note_text": "setText",
+    "set_note_list_type": "setListType",
+    "set_note_checked": "setChecked",
     "set_note_content": "setContent",
     "ensure_note_id": "ensureId",
 }

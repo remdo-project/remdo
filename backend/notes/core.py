@@ -5,11 +5,14 @@ import base64
 from django.db import DatabaseError, transaction
 
 ACCOUNT_ROOT = "me"
+LIST_TYPES = ("bullet", "number", "check", "heading")
 OPERATIONS = {
     "insert": ("insert", ("text",)),
     "move": ("move", ("target", "parent")),
     "delete": ("delete", ("target",)),
     "setText": ("set_text", ("target",)),
+    "setListType": ("set_list_type", ("target", "listType")),
+    "setChecked": ("set_checked", ("target", "checked")),
     "setContent": ("set_content", ("target",)),
     "ensureId": ("ensure_id", ("target",)),
 }

@@ -103,7 +103,7 @@ def read_document(user, document_id, note_id, depth, note_url):
         for note in notes:
             if note.kind == "body":
                 lines.extend(
-                    f"{indent}>{f' {line}' if line else ''}" for line in note.text.split("\n")
+                    f"{indent}>{f' {line}' if line else ''}" for line in note.note.text.split("\n")
                 )
                 continue
             parsed = note.note
@@ -113,6 +113,8 @@ def read_document(user, document_id, note_id, depth, note_url):
             if parsed.name is not None:
                 label = f"{parsed.name}:: {label}"
             label = label.replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]")
+            if parsed.checkbox is None and text_format.is_checked(note.document.node_of(parsed)):
+                label = "~~" + label.replace("~", "\\~") + "~~"
             own_id = note.document.own_id(parsed)
             if own_id is not None:
                 label = f"[{label}]({note_url(own_id)})"
@@ -206,23 +208,12 @@ def append_children(user, document_id, note_id, new_notes):
 @transaction.atomic
 def set_child_list_type(user, document_id, note_id, kind):
     note = opened(user, document_id, note_id)
-    children = outline_notes(note)
-    if not children:
+    if not outline_notes(note):
         raise OperationError("INVALID_ARGUMENT", NO_CHILD_LIST)
-    marker, checkbox = LIST_MARKERS[kind]
-    operations = []
-    for child in children:
-        parsed = child.note
-        if parsed.marker[0] == "heading":
-            continue
-        wanted = (marker[0], parsed.checkbox or checkbox if kind == "check" else None)
-        if (parsed.marker[0], parsed.checkbox) == wanted:
-            continue
-        kept = parsed.marker if parsed.marker[0] == marker[0] else marker
-        line = text_format.Note(
-            "outline", marker=kept, checkbox=wanted[1], name=parsed.name, runs=parsed.runs
-        )
-        text = text_format.write(text_format.Document(children=[line])).removesuffix("\n")
-        operations.append({"op": "setText", "target": child.ref(), "text": text})
-    if operations:
-        changed(user, operations, "listType")
+    document = note if isinstance(note, Document) else note.document
+    operation = {"op": "setListType", "target": note.ref(), "listType": kind}
+    with refusals("listType"):
+        if document.list_children(
+            None if note is document else note.cache_id, kind, headings=False
+        ):
+            note.call.commit([operation], False)

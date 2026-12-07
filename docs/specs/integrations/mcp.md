@@ -48,8 +48,9 @@ dry runs, and for notes addressed by path.
   read limited to a number of levels, counting the top-level notes or the
   addressed note as the first, reports how many children each note on the last
   level hides.
-- Appending gives each note it returns an ID. New notes take the list type of
-  the parent's children unless given one, and their text loses surrounding
+- Appending gives each note it returns an ID. New notes land by
+  [placement](../outliner/list-types.md#placement), their children taking the
+  list type given or else their parent's, and their text loses surrounding
   whitespace and line breaks; an outline nested deeper than the
   [text format](../../format.md#note-model) holds fails without changing the document.
 - Setting a list type changes the marker of each list-item child, leaving

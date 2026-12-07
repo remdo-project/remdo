@@ -9,7 +9,8 @@ preserve this model.
 A **note** exposes content to adapters and participates in ordered containment
 structure.
 
-- **Structure** is the note's parent and its position among that parent's children.
+- **Structure** is the note's parent, its position among that parent's
+  children, and how its children are listed.
 - **Content** is the payload a note exposes to adapters; the model treats it as
   opaque data.
 - **Props** are additional attributes that do not affect structure.
@@ -92,8 +93,11 @@ defines its additional capabilities.
 
 An account's root, its [notebooks](../notebooks/store.md) and their documents
 form a tree of notes of the kinds below, which share the
-[note operations](./note-operations.md). A kind's text is what
-[Set text](./note-operations.md#operations) changes.
+[note operations](./note-operations.md). A kind's text is the
+[content](#notes) it shows, which only
+[Set text](./note-operations.md#operations) changes; other operations change
+its [structure](#notes) and [props](#notes), such as being checked. A
+document's file spells all three in Markdown.
 
 - **Account root:** the signed-in account's [account root](#definitions). Its
   children include the account's notebooks, ordered by name. Its text is the
@@ -106,12 +110,15 @@ form a tree of notes of the kinds below, which share the
   [RemDo text format](../../format.md). Its children are its bodies and
   outline notes. Its text is its file name without `.md`.
 - **Outline note:** a heading or list item of a document. Its children are its
-  bodies and outline notes. Its text is its own line as written:
-  marker, checkbox, name and text.
+  bodies and outline notes. Its text is its name and inline text, without its
+  marker, its checkbox or the strikethrough that
+  [checks](./list-types.md#checked-state) it, in the text format's
+  [canonical spelling](../../format.md#canonical-spelling).
 - **Body:** other Markdown in a document. It has no children. Its text is its
-  Markdown as written.
+  Markdown in canonical spelling: its paragraphs without soft line wraps, and
+  the Markdown between them as written.
 
-Changing a note's text never changes its kind.
+Changing a note's text never changes its kind or structure.
 
 A reference is a string that Read returns for every note and callers pass back
 unchanged; [Note IDs](./note-ids.md#ids-in-notebooks) spells its forms. An

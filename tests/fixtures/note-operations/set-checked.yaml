@@ -1,0 +1,59 @@
+# Each case: a notebook document's text before, operations whose targets name notes by their text
+# (or README.md for the document), then the text after or the refusal's code.
+
+- name: a note and its descendants are checked
+  before: |
+    - a
+        - b
+        - [ ] c
+  operations:
+    - {op: setChecked, target: a, checked: true}
+  after: |
+    - ~~a~~
+        - ~~b~~
+        - [x] c
+
+- name: a note and its descendants are unchecked
+  before: |
+    - [x] a
+        - ~~b~~
+  operations:
+    - {op: setChecked, target: a, checked: false}
+  after: |
+    - [ ] a
+        - b
+
+- name: a note beside a date, or struck in parts, is checked and unchecked
+  before: |
+    - a [1 Jan 2024](date:2024-01-01) b
+        - ~~c~~ ~~d~~
+  operations:
+    - {op: setChecked, target: "a [1 Jan 2024](date:2024-01-01) b", checked: true}
+    - {op: setChecked, target: c d, checked: false}
+  after: |
+    - ~~a~~ [1 Jan 2024](date:2024-01-01) ~~b~~
+        - c d
+
+- name: a checked state that changes no note is refused
+  before: |
+    - [x] a
+  operations:
+    - {op: setChecked, target: a, checked: true}
+  refused: INVALID_ARGUMENT
+
+- name: a note with neither a checkbox nor text to strike through can't be checked
+  before: |
+    - a
+        - [1 Jan 2024](date:2024-01-01)
+  operations:
+    - {op: setChecked, target: a, checked: true}
+  refused: INVALID_ARGUMENT
+
+- name: a body has no checked state
+  before: |
+    # A
+
+    para
+  operations:
+    - {op: setChecked, target: para, checked: true}
+  refused: INVALID_ARGUMENT

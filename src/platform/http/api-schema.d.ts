@@ -280,6 +280,14 @@ export interface components {
         Health: {
             ok: boolean;
         };
+        /**
+         * @description * `bullet` - bullet
+         *     * `number` - number
+         *     * `check` - check
+         *     * `heading` - heading
+         * @enum {string}
+         */
+        ListTypeEnum: "bullet" | "number" | "check" | "heading";
         Note: components["schemas"]["AccountNote"] | components["schemas"]["NotebookNote"] | components["schemas"]["FolderNote"] | components["schemas"]["FileNote"] | components["schemas"]["DocumentNote"] | components["schemas"]["OutlineNote"] | components["schemas"]["BodyNote"];
         NoteMarker: {
             kind: components["schemas"]["NoteMarkerKindEnum"];
@@ -325,11 +333,13 @@ export interface components {
          *     * `move` - move
          *     * `delete` - delete
          *     * `setText` - setText
+         *     * `setListType` - setListType
+         *     * `setChecked` - setChecked
          *     * `setContent` - setContent
          *     * `ensureId` - ensureId
          * @enum {string}
          */
-        OpEnum: "insert" | "move" | "delete" | "setText" | "setContent" | "ensureId";
+        OpEnum: "insert" | "move" | "delete" | "setText" | "setListType" | "setChecked" | "setContent" | "ensureId";
         OperationRequest: {
             op: components["schemas"]["OpEnum"];
             target?: string;
@@ -342,6 +352,8 @@ export interface components {
             withChildren?: boolean;
             position?: components["schemas"]["PositionEnum"];
             sibling?: string;
+            listType?: components["schemas"]["ListTypeEnum"];
+            checked?: boolean;
         };
         OutlineNote: {
             ref: string;

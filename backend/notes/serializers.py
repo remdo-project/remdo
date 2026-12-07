@@ -2,7 +2,7 @@ from drf_spectacular.utils import PolymorphicProxySerializer, extend_schema_fiel
 from rest_framework import serializers
 from workspaces import search
 
-from .core import OPERATIONS
+from .core import LIST_TYPES, OPERATIONS
 
 MARKER_KINDS = ["bullet", "number", "heading"]
 
@@ -119,6 +119,8 @@ class OperationSerializer(serializers.Serializer):
     withChildren = serializers.BooleanField(required=False)
     position = serializers.ChoiceField(["first", "last", "before", "after"], required=False)
     sibling = serializers.CharField(required=False)
+    listType = serializers.ChoiceField(list(LIST_TYPES), required=False)
+    checked = serializers.BooleanField(required=False)
 
 
 class CallSerializer(serializers.Serializer):

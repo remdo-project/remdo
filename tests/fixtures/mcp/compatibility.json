@@ -311,7 +311,7 @@
         {
           "name": "set_child_list_type",
           "title": "Set list type",
-          "description": "Superseded by set_note_text on each child; use it instead. Convert the list holding a note's children to bullet, number, or check. Nested lists keep their own types. A note without children is refused.",
+          "description": "Superseded by set_note_list_type, which also converts to headings; use it instead. Convert the list holding a note's children to bullet, number, or check. Nested lists keep their own types. A note without children is refused.",
           "inputSchema": {
             "$schema": "http://json-schema.org/draft-07/schema#",
             "type": "object",
