@@ -163,40 +163,6 @@ def _landed(children, first, end):
     return children
 
 
-def _texts(runs):
-    for run in runs:
-        if run["kind"] == "text":
-            yield run
-        elif run["kind"] == "link":
-            yield from _texts(run["runs"])
-
-
-def _struck(runs):
-    """Whether a tree note's text is all struck through, as isStruck in
-    src/headless/outline-tree/runs.ts reads it."""
-    texts = [run for run in _texts(runs) if run["text"].strip(text_format.WHITESPACE)]
-    return bool(texts) and all("strike" in run["marks"] for run in texts)
-
-
-def _with_strike(runs, struck):
-    out = []
-    for run in runs:
-        if run["kind"] == "link":
-            run = {**run, "runs": _with_strike(run["runs"], struck)}
-        elif run["kind"] == "text":
-            marks = [mark for mark in run["marks"] if mark != "strike"]
-            run = {**run, "marks": sorted([*marks, "strike"]) if struck else marks}
-        out.append(run)
-    return out
-
-
-def _checked(note):
-    """Whether a tree's outline note is checked (docs/format.md, under Note model)."""
-    if note["checkbox"] is not None:
-        return note["checkbox"] == "checked"
-    return _struck(note["runs"])
-
-
 def _is_heading(note):
     return note["kind"] == "outline" and note["marker"]["kind"] == "heading"
 
@@ -218,43 +184,34 @@ def _leveled(note, level):
     return note
 
 
-def _restyled(note, marker, boxed, level):
+def _restyled(note, marker, boxed):
     """An outline note with `marker`, a checkbox when `boxed`, and its checked state kept."""
-    checked = _checked(note)
+    checked = text_format.is_checked(note)
+    struck = checked and not boxed
     runs = note["runs"]
-    if note["checkbox"] is None and checked:
-        runs = _with_strike(runs, False)
-    if boxed:
-        checkbox = "checked" if checked else "open"
-    else:
-        checkbox = None
-        if checked:
-            runs = _with_strike(runs, True)
-    note = {**note, "marker": marker, "checkbox": checkbox, "runs": runs}
-    if marker["kind"] == "heading":
-        return _leveled(note, level or marker.get("level") or 1)
-    return note
+    if struck or (checked and note["checkbox"] is None):
+        runs = text_format.with_strike(runs, struck)
+    checkbox = ("checked" if checked else "open") if boxed else None
+    return {**note, "marker": marker, "checkbox": checkbox, "runs": runs}
 
 
 def _listed(note, list_type, level):
     """An outline note as a child of a list of `list_type` (docs/specs/outliner/list-types.md,
     under Type conversion)."""
     if list_type == "heading":
-        return _restyled(note, {"kind": "heading", "level": level or 1}, False, level)
+        return _leveled(_restyled(note, {"kind": "heading"}, False), level or 1)
     if list_type == "number":
-        numbered = note["marker"]["kind"] == "number"
-        marker = note["marker"] if numbered else {"kind": "number", "start": None}
-        return _restyled(note, marker, False, level)
-    return _restyled(note, {"kind": "bullet"}, list_type == "check", level)
+        marker = note["marker"] if _numbered(note) else {"kind": "number", "start": None}
+        return _restyled(note, marker, False)
+    return _restyled(note, {"kind": "bullet"}, list_type == "check")
 
 
 def _adopted(children, first, end, level):
     """`children` with the outline notes landing at [first, end) taking the marker and checkbox
     of the sibling before them, otherwise after them, and landing headings the level their place
     gives (docs/specs/outliner/list-types.md, under Placement)."""
-    outline = [child for child in children[:first] if child["kind"] == "outline"]
-    after = [child for child in children[end:] if child["kind"] == "outline"]
-    source = outline[-1] if outline else after[0] if after else None
+    siblings = [*reversed(children[:first]), *children[end:]]
+    source = next((child for child in siblings if child["kind"] == "outline"), None)
     for at in range(first, end):
         note = children[at]
         if note["kind"] != "outline":
@@ -265,9 +222,8 @@ def _adopted(children, first, end, level):
         elif _is_heading(source):
             children[at] = _listed(note, "heading", level)
         else:
-            numbered = source["marker"]["kind"] == "number"
-            marker = {"kind": "number", "start": None} if numbered else {"kind": "bullet"}
-            children[at] = _restyled(note, marker, source["checkbox"] is not None, level)
+            marker = {"kind": "number", "start": None} if _numbered(source) else {"kind": "bullet"}
+            children[at] = _restyled(note, marker, source["checkbox"] is not None)
     return children
 
 
@@ -278,18 +234,9 @@ def _checked_as(note, checked):
     note = {**note, "children": [_checked_as(child, checked) for child in note["children"]]}
     if note["checkbox"] is not None:
         note["checkbox"] = "checked" if checked else "open"
-    elif _struck(note["runs"]) != checked:
-        note["runs"] = _with_strike(note["runs"], checked)
+    elif text_format.is_struck(note["runs"]) != checked:
+        note["runs"] = text_format.with_strike(note["runs"], checked)
     return note
-
-
-def _parent_of(tree, cache_id):
-    """The tree's note or document holding the note with `cache_id` among its children."""
-    *above, _ = _path(tree["children"], cache_id)
-    parent = tree
-    for index in above:
-        parent = parent["children"][index]
-    return parent
 
 
 class _Outline:
@@ -897,13 +844,16 @@ class Document(File):
         return None if note is None else TextNote(self, note)
 
     def set_list_type(self, operation):
-        if not self.list_children(None, operation["listType"]):
-            self.call.refuse("INVALID_ARGUMENT", UNCHANGED_LIST_TYPE)
-        return {"ref": self.ref()}
+        return self.set_list_type_under(None, self.ref(), operation["listType"])
+
+    def set_list_type_under(self, cache_id, ref, list_type):
+        if not self.list_children(cache_id, list_type):
+            self.call.refuse("INVALID_ARGUMENT", "listType: the children already read so.")
+        return {"ref": ref}
 
     def list_children(self, cache_id, list_type, headings=True):
-        """List the outline children of the note holding `cache_id`, or of the document, as
-        `list_type`, leaving headings as they are unless `headings`; return whether any changed."""
+        """Whether listing the outline children of the note with `cache_id`, or of the document,
+        as `list_type` changed any; headings stay unless `headings`, for set_child_list_type."""
         if list_type not in LIST_TYPES:
             self.call.refuse("INVALID_ARGUMENT", f"listType: one of {', '.join(LIST_TYPES)}.")
         tree, parent = _edited(self.outline, cache_id)
@@ -1041,7 +991,7 @@ class TextNote(Note):
         node = super().read(depth)
         if self.kind == "outlineNote":
             node["marker"] = self.document.marker_view(self.note)
-            node["checked"] = text_format.is_checked(self.note)
+            node["checked"] = text_format.is_checked(self.document.node_of(self.note))
         if self.call.read_runs:
             fields = ("blocks",) if self.kind == "body" else ("name", "runs")
             tree = self.document.node_of(self.note)
@@ -1065,10 +1015,13 @@ class TextNote(Note):
             new = text_format.read_text(text)
             # Strikethrough over all of an unboxed note's text is its checked state, not text.
             if node["checkbox"] is None:
-                if _checked(node):
-                    new["runs"] = _with_strike(new["runs"], True)
-                elif _struck(new["runs"]):
-                    self.call.refuse("INVALID_ARGUMENT", f"text: {CHECKS_NOTE}")
+                if text_format.is_checked(node):
+                    new["runs"] = text_format.with_strike(new["runs"], True)
+                elif text_format.is_struck(new["runs"]):
+                    self.call.refuse(
+                        "INVALID_ARGUMENT",
+                        "text: all of it struck through would check the note; use Set checked.",
+                    )
             node.update(new)
         if node == before:
             self.call.refuse("INVALID_ARGUMENT", "The text is unchanged.")
@@ -1081,10 +1034,7 @@ class TextNote(Note):
         return self.document.insert_under(self.cache_id, operation)
 
     def set_list_type(self, operation):
-        ref = self.ref()
-        if not self.document.list_children(self.cache_id, operation["listType"]):
-            self.call.refuse("INVALID_ARGUMENT", UNCHANGED_LIST_TYPE)
-        return {"ref": ref}
+        return self.document.set_list_type_under(self.cache_id, self.ref(), operation["listType"])
 
     def set_checked(self, operation):
         checked = operation["checked"]
@@ -1113,12 +1063,13 @@ class TextNote(Note):
             )
         new_parent = parent.cache_id if isinstance(parent, TextNote) else None
         ref = self.ref()
-        old_parent = _parent_of(self.document.outline, self.cache_id).get("cacheId")
+        held = parent.note if isinstance(parent, TextNote) else parent.parsed
+        landing = not any(child is self.note for child in held.children)
         tree, node = _detached(self.document.outline, self.cache_id)
         if new_parent in {note["cacheId"] for note in outline_tree.in_order([node])}:
             self.call.refuse("INVALID_ARGUMENT", "parent: a note can't move under itself.")
         tree, new = _edited(tree, new_parent)
-        new["children"] = self.document.placed(new, [node], operation, new_parent != old_parent)
+        new["children"] = self.document.placed(new, [node], operation, landing)
         # A body read under a list item loses its quoting, so moved across that line it keeps
         # its lines only when given them.
         bodies = [
@@ -1149,8 +1100,6 @@ CANT_HOLD = (
     "the text format can't hold the notes that way, such as a heading under a list item, or two "
     "bodies side by side."
 )
-UNCHANGED_LIST_TYPE = "listType: the children already read as that list type."
-CHECKS_NOTE = "all of it struck through would check the note; use Set checked."
 CHANGES_OTHERS = (
     "it would also add, remove or move notes, or change their kinds, texts or IDs; Set text "
     "changes only this note's own text."

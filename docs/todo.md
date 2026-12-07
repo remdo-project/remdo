@@ -178,8 +178,9 @@ Steps, in order:
    - Then submit the [OpenAI plugin](specs/integrations/openai-plugin.md)'s
      0.2.0 package, whose review cases use only the note tools, after
      uploading its walkthrough to the manifest's review URL. Once OpenAI
-     accepts it, remove the superseded tools, `published.py` and their
-     compatibility guards, and rewrite the MCP instructions for notebooks.
+     accepts it, remove the superseded tools, `published.py`, their
+     compatibility guards and `list_children`'s `headings`, and rewrite the
+     MCP instructions for notebooks.
 3. **Migration removal.** The next release deletes the migration, the
    exporter and what it imports, editor documents' tables, and their admin,
    kept until then to check the cutover. Then rename the
