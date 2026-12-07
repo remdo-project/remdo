@@ -179,6 +179,29 @@ class WorkspaceRoomTests(TestCase):
             bytes(DocumentState.objects.get(workspace=self.workspace).state), b"folded"
         )
 
+    def test_a_tree_that_doesnt_read_back_as_its_file_takes_the_files_reading_at_the_next_load(
+        self,
+    ):
+        linked = tree_of("- see **this** <https://x.com>\n")
+        unlinked = tree_of("- see **this** <https://x.com>\n")
+        unlinked["children"][0]["runs"] = [{"kind": "verbatim", "text": "see **this**"}]
+
+        version = self.save(unlinked, None).json()["version"]
+        again = self.save(unlinked, version)
+        loaded = self.load()
+        self.save(loaded["tree"], version, load=True)
+
+        self.assertEqual(self.readme().content, b"- see **this**\n")
+        self.assertEqual(again.json(), {"version": version})
+        self.assertEqual(loaded["version"], version)
+        self.assertTrue(outline_tree.same(loaded["tree"], tree_of("- see **this**\n")))
+        self.assertNotIn("tree", self.load())
+
+        relinked = self.save(linked, version).json()["version"]
+        self.save(unlinked, relinked)
+        self.save(linked, self.readme().blob_hash)
+        self.assertNotIn("tree", self.load())
+
     def test_a_save_keeps_the_files_spelling_while_it_reads_the_same(self):
         changed = store.commit(self.workspace, self.owner, "agent", {"README.md": (None, b"* a\n")})
         loaded = self.load()
