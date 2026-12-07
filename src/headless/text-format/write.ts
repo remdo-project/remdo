@@ -11,7 +11,6 @@ const DELIMITED: readonly Mark[] = ['bold', 'italic', 'strike'];
 const OPEN: Partial<Record<Mark, string>> = { bold: '**', italic: '*', strike: '~~', underline: '<u>' };
 const CLOSE: Partial<Record<Mark, string>> = { bold: '**', italic: '*', strike: '~~', underline: '</u>' };
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-// A link target holding these is written between angle brackets.
 const BRACKETED = new RegExp(`[${PY_SPACE}()<>]`);
 
 /**

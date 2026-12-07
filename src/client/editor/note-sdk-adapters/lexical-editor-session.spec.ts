@@ -664,7 +664,7 @@ describe('lexical editor session', () => {
     expect(editorSession.noteRef('note3').canSetChildListType()).toBe(false);
   });
 
-  it('undoes a conversion at once, and refuses one the text format can\'t hold', meta({ document: '- p\n    - h\n        - g\n- q\n    - r' }), async ({ remdo }) => {
+  it('undoes a conversion at once, changes nothing setting the same type, and refuses one the text format can\'t hold', meta({ document: '- p\n    - h\n        - g\n- q\n    - r' }), async ({ remdo }) => {
     // q, a list item after a heading, is already a shape the file can't hold, which converting r leaves as it is.
     await remdo.mutate(() => {
       $setState($getNoteByText('p'), markerState, 'heading:1');
@@ -676,6 +676,9 @@ describe('lexical editor session', () => {
 
     await parent.setChildListType('number');
     expect(parent.getChildListType()).toBe('number');
+    const converted = remdo.getEditorState();
+    await parent.setChildListType('number');
+    expect(remdo.getEditorState()).toEqual(converted);
     editorSession.history.undo();
     await waitFor(() => expect(parent.getChildListType()).toBe('bullet'));
 

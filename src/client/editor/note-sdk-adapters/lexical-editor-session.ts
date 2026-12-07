@@ -24,7 +24,7 @@ import { createDocumentNote } from '../../../note-sdk/create-document-note';
 import { createNoteAs } from '../../../note-sdk/handle-utils';
 import { $toggleNoteCheckedForTargets } from '#client/editor/features/list-types/checked-operations';
 import { $getListTypeOfList, $getNestedListType } from '#client/editor/outline/placement';
-import { $applyNoteOperations, applyOperations, Refusal } from '../../../headless/outline-tree/operations';
+import { $applyNoteOperations, applyOperations, Refusal, Unchanged } from '../../../headless/outline-tree/operations';
 import { $readNote } from '../../../headless/outline-tree/read';
 import type { OutlineNote, TreeNote } from '../../../headless/outline-tree/tree';
 import {
@@ -582,6 +582,7 @@ export function createLexicalEditorSessionRuntime({
         try {
           $applyNoteOperations([{ op: 'setListType', target: noteId, listType }]);
         } catch (error) {
+          if (error instanceof Unchanged) return;
           throw error instanceof Refusal ? new IneligibleOperationError(error.message) : error;
         }
       }),

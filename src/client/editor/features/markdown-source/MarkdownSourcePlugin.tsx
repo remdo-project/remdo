@@ -108,7 +108,14 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
       setWarning('Not applied: the source is over the file limit of 10 MiB.');
       return;
     }
-    const next = readDocument(text);
+    let next: Document;
+    try {
+      next = readDocument(text);
+    } catch (error) {
+      // The text stays unapplied and unreplaced; the next pause in typing retries.
+      setStatus(`Not applied: ${describe(error)}`);
+      return;
+    }
     let dropped = droppedIds(agreed.tree, next);
     if (dropped.length > 0) {
       const deletedInOutline = new Set(droppedIds(agreed.tree, editor.getEditorState().read($readTree)));
