@@ -26,6 +26,14 @@ async function writeLatin1(notebook: string) {
   ]);
 }
 
+async function loadContent(notebook: string) {
+  const response = await fetch(`${resolveApiServerOrigin()}/internal/collaboration/notebooks/${notebook}/content`, {
+    headers: { 'X-Remdo-Collaboration-Secret': config.env.COLLAB_INTERNAL_SECRET },
+  });
+  expect(response.ok).toBe(true);
+  return await response.json() as { version: string | null; tree?: unknown };
+}
+
 async function readNotes(notebook: string) {
   const note = await readme(notebook, 'depth=1');
   const refs = new Map((note.children ?? []).map((child) => [child.text, child.ref]));
@@ -81,6 +89,37 @@ describe('notebook rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
     } finally {
       room.close();
     }
+  });
+
+  it('show a verbatim note an edit leaves plain as typed until the document opens again', async () => {
+    const notebook = await createNotebook('- see **this** <https://x.com>\n');
+    const runsOf = (doc: Document) => (doc.children[0] as OutlineNote).runs;
+    const room = await open(notebook);
+    try {
+      const edited = readTree(room.doc);
+      (edited.children[0] as OutlineNote).runs = [{ kind: 'verbatim', text: 'see **this**' }];
+      applyTree(room.doc, edited);
+      await room.persisted();
+
+      expect((await readme(notebook)).content).toBe('- see **this**\n');
+      expect(runsOf(readTree(room.doc))).toEqual([{ kind: 'verbatim', text: 'see **this**' }]);
+    } finally {
+      room.close();
+    }
+    const { version } = await readNotes(notebook);
+
+    // A room still open from before the close shows the state it holds, so open until one loads.
+    await expect.poll(async () => {
+      const again = await open(notebook);
+      try {
+        return runsOf(readTree(again.doc));
+      } finally {
+        again.close();
+      }
+    }, { timeout: 10_000 }).toEqual([{ kind: 'text', text: 'see ', marks: [] }, { kind: 'text', text: 'this', marks: ['bold'] }]);
+
+    expect(await loadContent(notebook)).not.toHaveProperty('tree');
+    expect((await readNotes(notebook)).version).toBe(version);
   });
 
   it('save a deletion-only edit before the persistence barrier resolves', async () => {
@@ -140,10 +179,7 @@ describe('notebook rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
     const notebook = await createNotebook('- a\n');
     const room = await open(notebook);
     try {
-      const response = await fetch(`${resolveApiServerOrigin()}/internal/collaboration/notebooks/${notebook}/content`, {
-        headers: { 'X-Remdo-Collaboration-Secret': config.env.COLLAB_INTERNAL_SECRET },
-      });
-      const loaded = await response.json() as { version: string | null; tree?: unknown };
+      const loaded = await loadContent(notebook);
 
       expect(loaded.tree).toBeUndefined();
       expect(loaded.version).toBe((await readme(notebook)).version);
