@@ -65,7 +65,7 @@ const isHeading = (note: Owner | TreeNote | undefined): note is Heading =>
 const startOf = (note: TreeNote | undefined) => (note?.kind === 'outline' && note.marker.kind === 'number' ? note.marker.start : null);
 const starting = (note: TreeNote, start: number | null): TreeNote => ({ ...(note as OutlineNote), marker: { kind: 'number', start } });
 
-const isChecked = (note: OutlineNote) => (note.checkbox === null ? isStruck(note.runs) : note.checkbox === 'checked');
+export const isChecked = (note: OutlineNote) => (note.checkbox === null ? isStruck(note.runs) : note.checkbox === 'checked');
 
 function freshId(live: Set<string>): string {
   const id = createNoteIdAvoiding(live);

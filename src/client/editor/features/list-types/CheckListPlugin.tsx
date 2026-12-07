@@ -5,7 +5,8 @@ import type { LexicalEditor } from 'lexical';
 import { $getNearestNodeFromDOMNode, $getNodeByKey, $getSelection, $isRangeSelection, COMMAND_PRIORITY_LOW, mergeRegister } from 'lexical';
 import { useEffect } from 'react';
 
-import { $setNoteCheckedRecursively, $toggleNoteCheckedForTargets } from './checked-operations';
+import { $setNotesChecked, $toggleNotesChecked } from './checked-operations';
+import { Refusal } from '../../../../headless/outline-tree/operations';
 import { SET_NOTE_CHECKED_COMMAND, ZOOM_TO_NOTE_COMMAND } from '#client/editor/foundation/commands';
 import type { SetNoteCheckedPayload } from '#client/editor/foundation/commands';
 import { isBulletHit, isCheckboxHit } from '#client/editor/outline/bullet-hit-test';
@@ -82,6 +83,15 @@ const $resolveToggleTargets = (
   return [contentItem];
 };
 
+// A gesture the text format can't hold, such as checking a note with no text to strike through, does nothing.
+function $refusedAsUnchanged(change: () => void) {
+  try {
+    change();
+  } catch (error) {
+    if (!(error instanceof Refusal)) throw error;
+  }
+}
+
 const registerChecklistBulletZoomGuard = (editor: LexicalEditor) => {
   const handleChecklistPointerDown = (event: PointerEvent | MouseEvent) => {
     if (!(event.target instanceof Element)) {
@@ -151,7 +161,7 @@ const registerChecklistBulletZoomGuard = (editor: LexicalEditor) => {
       if (root && !root.contains(document.activeElement)) {
         root.focus({ preventScroll: true });
       }
-      $toggleNoteCheckedForTargets(targets);
+      $refusedAsUnchanged(() => $toggleNotesChecked(targets));
     });
   };
 
@@ -182,17 +192,8 @@ export function CheckListPlugin() {
           if (targets.length === 0) {
             return false;
           }
-          const state = payload.state;
-
-          if (state === 'checked' || state === 'unchecked') {
-            const targetState = state === 'checked';
-            for (const target of targets) {
-              $setNoteCheckedRecursively(target, targetState);
-            }
-            return true;
-          }
-
-          $toggleNoteCheckedForTargets(targets);
+          const { state } = payload;
+          $refusedAsUnchanged(() => (state === 'toggle' ? $toggleNotesChecked(targets) : $setNotesChecked(targets, state === 'checked')));
           return true;
         },
         COMMAND_PRIORITY_LOW

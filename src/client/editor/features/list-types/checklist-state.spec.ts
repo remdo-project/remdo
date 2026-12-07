@@ -275,3 +275,13 @@ it('sets checked state recursively for every note in the range', meta({ fixture:
   });
   expect(afterChecked).toEqual([true, true, true]);
 });
+
+it('toggles nothing when a note would be checked with no text to strike through', meta({ document: '- p\n    - x\n    - y' }), async ({ remdo }) => {
+  await remdo.mutate(() => $getNoteByText('y').clear());
+  await placeCaretAtNote(remdo, 'p');
+  const before = remdo.getEditorState();
+
+  await remdo.dispatchCommand(SET_NOTE_CHECKED_COMMAND, { state: 'toggle' }, { expect: 'noop' });
+
+  expect(remdo.getEditorState()).toEqual(before);
+});

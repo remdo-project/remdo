@@ -22,11 +22,11 @@ import type {
 import { IneligibleOperationError, NoteUnavailableError } from '#note-sdk';
 import { createDocumentNote } from '../../../note-sdk/create-document-note';
 import { createNoteAs } from '../../../note-sdk/handle-utils';
-import { $toggleNoteCheckedForTargets } from '#client/editor/features/list-types/checked-operations';
+import { checkedTargets, $toggleNotesChecked, toggledState } from '#client/editor/features/list-types/checked-operations';
 import { $getListTypeOfList, $getNestedListType } from '#client/editor/outline/placement';
 import { $applyNoteOperations, applyOperations, Refusal, Unchanged } from '../../../headless/outline-tree/operations';
 import { $readNote } from '../../../headless/outline-tree/read';
-import type { OutlineNote, TreeNote } from '../../../headless/outline-tree/tree';
+import type { Document, OutlineNote, TreeNote } from '../../../headless/outline-tree/tree';
 import {
   DELETE_SELECTED_NOTES_COMMAND,
   FOLD_VIEW_TO_LEVEL_COMMAND,
@@ -98,23 +98,38 @@ interface CapabilityValues {
   canRedo: boolean;
 }
 
-/** The list types setting a note's children to would apply: none for a leaf, or what the text format can't hold. */
-function $childListTypeChanges(note: ListItemNode): NoteListType[] {
-  // Its children decide it, nested as deep as the note is.
+/** The note and its descendants under its ancestors, which decide what changing it alone can do. */
+function $branchOf(note: ListItemNode): Document {
+  // Its subtree decides it, nested as deep as the note is.
   let branch: TreeNote = $readNote(note);
   for (let parent = getParentContentItem(note); parent; parent = getParentContentItem(parent)) {
     branch = { ...($readNote(parent, { children: false }) as OutlineNote), children: [branch] };
   }
-  const document = { id: null, children: [branch] };
-  return (['bullet', 'number', 'check'] as const).filter((listType) => {
-    try {
-      applyOperations(document, [{ op: 'setListType', target: $requireContentItemNoteId(note), listType }]);
-      return true;
-    } catch (error) {
-      if (error instanceof Refusal) return false;
-      throw error;
-    }
-  });
+  return { id: null, children: [branch] };
+}
+
+function applies(change: () => unknown): boolean {
+  try {
+    change();
+    return true;
+  } catch (error) {
+    if (error instanceof Refusal) return false;
+    throw error;
+  }
+}
+
+/** The list types setting a note's children to would apply: none for a leaf, or what the text format can't hold. */
+function $childListTypeChanges(note: ListItemNode): NoteListType[] {
+  const document = $branchOf(note);
+  const target = $requireContentItemNoteId(note);
+  return (['bullet', 'number', 'check'] as const).filter((listType) =>
+    applies(() => applyOperations(document, [{ op: 'setListType', target, listType }])));
+}
+
+function $canToggleChecked(note: ListItemNode): boolean {
+  const document = $branchOf(note);
+  const targets = [$requireContentItemNoteId(note)];
+  return applies(() => checkedTargets(document, targets, toggledState(document, targets)));
 }
 
 function capabilityValuesEqual(left: CapabilityValues | null, right: CapabilityValues | null): boolean {
@@ -566,7 +581,7 @@ export function createLexicalEditorSessionRuntime({
       getChecked: () => requireAddressedNote(noteId, (note) => $getNoteChecked(note) === true),
       getChildListType: () => requireAddressedNote(noteId, $getNestedListType),
       canToggleFold: () => readAddressedNote(noteId, (note) => note !== null && noteHasChildren(note)),
-      canToggleChecked: () => readAddressedNote(noteId, (note) => note !== null),
+      canToggleChecked: () => readAddressedNote(noteId, (note) => note !== null && $canToggleChecked(note)),
       canSetChildListType: () => readAddressedNote(noteId, (note) => note !== null && noteHasChildren(note)),
       toggleFold: () => updateAddressedNote(noteId, (note) => {
         if (!noteHasChildren(note)) {
@@ -574,7 +589,13 @@ export function createLexicalEditorSessionRuntime({
         }
         $setNoteFolded(note, !$isNoteFolded(note));
       }),
-      toggleChecked: () => updateAddressedNote(noteId, (note) => $toggleNoteCheckedForTargets([note])),
+      toggleChecked: () => updateAddressedNote(noteId, (note) => {
+        try {
+          $toggleNotesChecked([note]);
+        } catch (error) {
+          throw error instanceof Refusal ? new IneligibleOperationError(error.message) : error;
+        }
+      }),
       setChildListType: (listType) => updateAddressedNote(noteId, (note) => {
         if (!noteHasChildren(note)) {
           throw new IneligibleOperationError('Only a note with children has a child list.');
