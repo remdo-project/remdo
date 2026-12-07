@@ -164,7 +164,7 @@ test.describe('Search', () => {
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
 
     await searchInput.fill('note');
-    await expect(rows.nth(1)).toBeVisible();
+    await expect.poll(() => rows.nth(1).evaluate((row) => row.matches(':hover'))).toBe(true);
     await expect(rows.first()).toHaveAttribute('data-search-result-active', 'true');
   });
 
