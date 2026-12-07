@@ -286,10 +286,11 @@ keeps the cache IDs this gives, and the file is unchanged.
   longer has access, and the tree and state it was read from with that file's
   version, in one transaction: both land or neither does. A save that leaves
   the file unchanged updates only the row, and one whose kept lines would put
-  the file over its limit writes it in canonical spelling. A save whose tree
-  doesn't read back as the file it wrote leaves the row's state building on no
-  file version, so the next load applies the file's tree, including a load for
-  a client reconnecting with the document still open. **Deterministic.**
+  the file over its limit writes it in canonical spelling. Unless it is a
+  load's, a save whose tree doesn't read back as the file leaves the row's
+  state building on no file version, so the next load applies the file's tree,
+  including a load for a client reconnecting with the document still open.
+  **Deterministic.**
 - **Stale save:** when the file changed since the room's state, a save writes
   nothing. The room takes the file as a load does, applying it to the row's
   state and saving that, then merges the result into its own state as Yjs
