@@ -66,7 +66,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     # Dependency setup can take over a minute; keep the test deadline in control.
     timeout-minutes: 15
     runs-on: ubuntu-latest
@@ -82,7 +82,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     # Stays above the suite's own TEST_TIMEOUT below, so an overrun surfaces as
     # that command's exit 124 rather than the runner killing the job first.
     timeout-minutes: 20
