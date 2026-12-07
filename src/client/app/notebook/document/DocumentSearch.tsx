@@ -92,7 +92,7 @@ function ResultOption({ model, entry, label, accessibleName, hasChildren = false
         event.preventDefault();
       }}
       // Not mouseenter: a list that grows under a still pointer fires it, stealing the highlight.
-      onMouseMove={() => model.handleSearchResultPointerMove(entry.key)}
+      onMouseMove={(event) => model.handleSearchResultPointerMove(entry.key, event)}
       role="option"
     >
       {children}

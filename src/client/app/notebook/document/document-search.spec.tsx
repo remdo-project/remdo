@@ -451,15 +451,43 @@ describe('document search', () => {
       expect(getActiveResultLabel()).toBe('note1');
     });
 
-    fireEvent.mouseMove(await findResultByLabel('note4'));
+    fireEvent.mouseMove(await findResultByLabel('note4'), { clientX: 10, clientY: 40 });
     expect(getActiveResultLabel()).toBe('note4');
 
-    fireEvent.mouseMove(await findResultByLabel('note2'));
+    fireEvent.mouseMove(await findResultByLabel('note2'), { clientX: 10, clientY: 20 });
     expect(getActiveResultLabel()).toBe('note2');
 
-    // Hover does not move focus out of the search box (Search Mode stays open).
+    // Moving the pointer doesn't move focus out of the search box (Search Mode stays open).
     expect(searchInput).toHaveFocus();
     expect(screen.getByTestId('document-search-results')).toBeInTheDocument();
+  });
+
+  it('keeps an arrow-key highlight through motion within the result the pointer rests on', async () => {
+    renderDocumentRoute();
+
+    const searchInput = await openSearch();
+    const resting = await findResultByLabel('note2');
+    fireEvent.mouseMove(resting, { clientX: 10, clientY: 20 });
+    expect(getActiveResultLabel()).toBe('note2');
+
+    await act(async () => {
+      fireEvent.keyDown(searchInput, { key: 'ArrowDown' });
+    });
+    fireEvent.mouseMove(resting, { clientX: 11, clientY: 20 });
+    expect(getActiveResultLabel()).toBe('note3');
+  });
+
+  it("doesn't highlight a result on a move without motion", async () => {
+    renderDocumentRoute();
+
+    const searchInput = await openSearch();
+    await waitFor(() => {
+      expect(getActiveResultLabel()).toBe('note1');
+    });
+    fireEvent.mouseMove(searchInput, { clientX: 10, clientY: 40 });
+
+    fireEvent.mouseMove(await findResultByLabel('note4'), { clientX: 10, clientY: 40 });
+    expect(getActiveResultLabel()).toBe('note1');
   });
 
   it('renders every returned result while the editor pane is hidden', async () => {

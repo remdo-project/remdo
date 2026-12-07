@@ -24,6 +24,8 @@ import { formatNavigationLabel } from '#client/ui/navigation-label';
 import { trackAnalyticsEvent } from '#platform/analytics';
 import type { NotebookEntry } from './notebooks/use-notebooks';
 
+interface PointerPoint { clientX: number; clientY: number }
+
 /** Other notebooks a notebook's document view lists after its notes: their names, then their notes. */
 interface NotebookSearchTargets {
   entries: readonly NotebookEntry[];
@@ -69,7 +71,7 @@ export interface DocumentSearchModel {
   handleAncestorClick: (event: ReactMouseEvent<HTMLElement>, noteId: string) => void;
   handleNotebookNoteAncestorClick: (event: ReactMouseEvent<HTMLElement>, ref: string) => void;
   handleResultClick: (event: ReactMouseEvent<HTMLElement>, entry: SearchResultEntry) => void;
-  handleSearchResultPointerMove: (resultKey: string) => void;
+  handleSearchResultPointerMove: (resultKey: string, point: PointerPoint) => void;
   highlightedResultKey: string | null;
   searchInputRef: React.RefObject<HTMLInputElement | null>;
   searchModeActive: boolean;
@@ -137,6 +139,8 @@ export function useDocumentSearchModel({
   );
   const [searchInputComposing, setSearchInputComposing] = useState(false);
   const pendingEditorFocusAfterSearchExitRef = useRef(false);
+  const lastPointRef = useRef<PointerPoint | null>(null);
+  const pointedKeyRef = useRef<string | null>(null);
   const searchTrackedRef = useRef(false);
 
   // The host registers only an available document. A request belongs to one
@@ -379,9 +383,26 @@ export function useDocumentSearchModel({
     }
   };
 
-  const handleSearchResultPointerMove = (resultKey: string) => {
-    // A reducer dispatch renders even when its result is unchanged, on every move.
-    if (resultKey !== highlightedKey) setHighlightedKey(resultKey);
+  useEffect(() => {
+    if (!searchModeActive) return;
+    // Bubbles to the window after the row's handler, which so sees the move before this one.
+    const record = ({ clientX, clientY }: MouseEvent) => { lastPointRef.current = { clientX, clientY }; };
+    globalThis.addEventListener('mousemove', record);
+    return () => {
+      globalThis.removeEventListener('mousemove', record);
+      lastPointRef.current = null;
+      pointedKeyRef.current = null;
+    };
+  }, [searchModeActive]);
+
+  const handleSearchResultPointerMove = (resultKey: string, { clientX, clientY }: PointerPoint) => {
+    const last = lastPointRef.current;
+    // WebKit sends moves without motion after layout changes, as when a result appears under the pointer.
+    if (last?.clientX === clientX && last.clientY === clientY) return;
+    // Motion within the row last pointed at keeps a highlight the arrow keys moved since.
+    if (pointedKeyRef.current === resultKey) return;
+    pointedKeyRef.current = resultKey;
+    setHighlightedKey(resultKey);
   };
 
   const handleSearchFocus = (_event: FocusEvent<HTMLInputElement>) => {

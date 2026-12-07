@@ -83,9 +83,11 @@ candidates and opening a result: notes within a document, documents on Home.
 7. `ArrowDown` highlights the next result.
 8. `ArrowUp` highlights the previous result.
 9. Arrow navigation stops at the first/last result (no wraparound).
-10. Moving the pointer over a result highlights it, the same as arrow navigation
-    (without moving focus out of the search box). A result that appears under a
-    still pointer, as when more results join the list, doesn't take the highlight.
+10. Moving the pointer onto a result highlights it, the same as arrow navigation
+    (without moving focus out of the search box). Motion within that result
+    keeps a highlight the arrow keys moved since, and a result that appears
+    under a still pointer, as when more results join the list, doesn't take the
+    highlight.
 11. If there are no results, there is no highlighted result.
 12. Search Mode ends when the search box loses focus.
 13. `Enter` accepts the highlighted result, as activating a result does. An
