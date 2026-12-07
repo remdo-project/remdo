@@ -156,20 +156,19 @@ afterEach(async () => {
 
 const signedIn = { cookie: 'user=owner', origin: 'http://remdo.test' };
 
-class SignedInSocket extends WebSocket {
-  constructor(url: string) { super(url, { headers: signedIn }); }
+function socketWith(headers: Record<string, string>) {
+  return class extends WebSocket {
+    constructor(url: string) { super(url, { headers }); }
+  };
 }
 
+const SignedInSocket = socketWith(signedIn);
+
 function connect(name = 'notebook:document', headers: Record<string, string> = signedIn) {
-  class HeaderSocket extends WebSocket {
-    constructor(url: string) {
-      super(url, { headers });
-    }
-  }
   const provider = new HocuspocusProvider({
     websocketProvider: new HocuspocusProviderWebsocket({
       url: `${origin.replace('http:', 'ws:')}/collaboration`,
-      WebSocketPolyfill: HeaderSocket,
+      WebSocketPolyfill: socketWith(headers),
     }),
     name,
     document: new Y.Doc(),
