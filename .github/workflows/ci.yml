@@ -129,9 +129,9 @@ jobs:
         # inverted pattern keeps every other spec covered.
         include:
           - group: production
-            select: --grep=production\.spec\.ts
+            select: --grep=docker/production\.spec\.ts
           - group: other
-            select: --grep-invert=production\.spec\.ts
+            select: --grep-invert=docker/production\.spec\.ts
     timeout-minutes: 20
     runs-on: ubuntu-latest
     env:
