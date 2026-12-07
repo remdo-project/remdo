@@ -25,12 +25,10 @@ export const editorExtension = defineExtension({
     // Lexical discards an update that errors, so a shared state that doesn't apply leaves the editor
     // holding what loaded before it, possibly nothing; edited and synced, that would replace the
     // document for everyone.
-    if (!stopSyncOnError(editor)) {
-      editorConfig.onError(error);
-    } else if (config.isDevOrTest) {
+    if (stopSyncOnError(editor) && config.isDevOrTest) {
       console.error('collaboration.sync-stopped');
-    } else {
-      globalThis.reportError(error);
+      return;
     }
+    editorConfig.onError(error);
   },
 });
