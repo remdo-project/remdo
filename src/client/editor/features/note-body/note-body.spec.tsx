@@ -1191,6 +1191,20 @@ describe('note body vertical navigation (docs/specs/outliner/body.md)', () => {
     expect(remdo.validate(() => getNoteBodies($getNoteByText('n')).map((body) => body.getTextContent()))).toEqual(['b']);
   });
 
+  // The format's whitespace (docs/format.md) holds no U+FEFF, so the tree reads it as text.
+  it('a first body holding only U+FEFF is not blank, and its line beside source is source', meta({ document: '- n\n    > a\n    - c\n    - d' }), async ({ remdo }) => {
+    await remdo.mutate(() => {
+      getNoteBody($getNoteByText('n'))!.clear().append($createBodySourceNode('| x |'), $createLineBreakNode(), $createTextNode('\uFEFF'));
+      $insertBodyAfter($getNoteByText('c'), 'b');
+      removeNoteSubtree($getNoteByText('c'));
+    });
+
+    expect(remdo.validate(() => getNoteBodies($getNoteByText('n')).map((body) => body.getTextContent()))).toEqual(['| x |\n\uFEFF\n\nb']);
+    expect(remdo.validate(() => $readTree().children[0]!.kind === 'outline' && ($readTree().children[0] as OutlineNote).children[0])).toMatchObject({
+      blocks: [[{ kind: 'verbatim', text: '| x |\n\uFEFF' }], [{ kind: 'text', text: 'b', marks: [] }]],
+    });
+  });
+
   it('keeps a document\'s front matter apart from a body that comes to follow it', meta({ document: '- c' }), async ({ remdo }) => {
     await remdo.mutate(() => {
       const frontMatter = $createListItemNode();

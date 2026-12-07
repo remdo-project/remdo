@@ -10,7 +10,7 @@ import { $resolveRootContentList } from '#client/editor/outline/schema';
 import { getNestedList } from '#client/editor/outline/selection/tree';
 import { $getNoteId } from '#client/editor/runtime/note-ids/note-id-state';
 import { $getDocumentTextId, $hasTextId } from '#client/editor/runtime/note-ids/text-id-state';
-import { isPlainText, normalizeRuns, splitName, trimRuns, trimVerbatim, withStrike } from './runs';
+import { isPlainText, normalizeRuns, splitName, trim, trimRuns, trimVerbatim, withStrike } from './runs';
 import type { Document, Mark, Marker, OutlineNote, Run, TreeNote } from './tree';
 
 export const FORMAT_MARKS: ReadonlyArray<[TextFormatType, Mark]> = [
@@ -114,7 +114,7 @@ export function $bodyBlocks(nodes: readonly LexicalNode[]): Run[][] {
   let paragraph: LexicalNode[][] = [];
   const flushSource = () => {
     const text = source.join('\n').replace(/\n+$/, '');
-    if (text.trim()) blocks.push([{ kind: 'verbatim', text }]);
+    if (trim(text)) blocks.push([{ kind: 'verbatim', text }]);
     source = [];
   };
   const flushParagraph = () => {
@@ -127,7 +127,7 @@ export function $bodyBlocks(nodes: readonly LexicalNode[]): Run[][] {
     if (isSource[index]) {
       flushParagraph();
       source.push(line.map((node) => node.getTextContent()).join(''));
-    } else if (line.every((node) => $isTextNode(node) && !node.getTextContent().trim())) {
+    } else if (line.every((node) => $isTextNode(node) && !trim(node.getTextContent()))) {
       flushParagraph();
       if (source.length > 0) source.push('');
     } else {
@@ -147,7 +147,8 @@ export function $bodyBlocks(nodes: readonly LexicalNode[]): Run[][] {
 function asWrittenLines(runs: readonly Run[]): Run[] {
   const lines = runs.flatMap((run, index): Run[] => {
     if (run.kind !== 'text' || run.marks.includes('code') || runs[index - 1]?.kind !== 'break') return [run];
-    const text = run.text.trimStart();
+    // The parser skips only spaces and tabs after a hard break.
+    const text = run.text.replace(/^[ \t]+/, '');
     return text ? [{ ...run, text }] : [];
   });
   while (lines.at(-1)?.kind === 'break') lines.pop();

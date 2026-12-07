@@ -4,6 +4,7 @@ import type { LexicalNode, RangeSelection } from 'lexical';
 
 import { reportInvariant } from '#client/editor/foundation/invariant';
 import { $getNoteBodyFromNode, $getNoteForBody, $isSelectionWithinOneBody, $resolveNoteForSelectionPoint } from '#client/editor/outline/selection/body-region';
+import { trim } from '../../../../headless/outline-tree/runs';
 import { getContentSiblings, isContentItem } from '../list-structure';
 import { resolveContentItemFromNode } from '../schema';
 import { getNextContentSibling, normalizeContentRange } from './tree';
@@ -48,7 +49,7 @@ export function $getContiguousSelectionHeads(selection: RangeSelection): ListIte
     selection.anchor.offset === 0 &&
     selection.focus.type === 'text' &&
     selection.focus.offset === 0 &&
-    anchorContent.getTextContent().trim().length === 0 &&
+    trim(anchorContent.getTextContent()).length === 0 &&
     getNextContentSibling(anchorContent) === focusContent
   ) {
     return [anchorContent];

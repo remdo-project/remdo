@@ -13,7 +13,7 @@ import { editorConfig } from '#client/editor/runtime/config';
 import { $getNoteId, noteIdState } from '#client/editor/runtime/note-ids/note-id-state';
 import { $applyTree, bodyText, noteText } from './apply';
 import { $readTree } from './read';
-import { normalizeRuns, trimRuns } from './runs';
+import { isSpace, normalizeRuns, trim, trimEnd, trimRuns, trimStart } from './runs';
 import * as Y from 'yjs';
 import type { Document, OutlineNote, Run, TreeNote } from './tree';
 import { applyTree, readTree, saveTree } from './yjs';
@@ -279,6 +279,13 @@ describe('normalizing runs', () => {
   it.each(cases)('normalizes $runs', ({ runs, normalized }) => {
     expect(trimRuns(normalizeRuns(runs))).toEqual(normalized);
   });
+
+  it('trims the format\'s whitespace and keeps U+FEFF, as JavaScript\'s trim does but for U+FEFF', () => {
+    const chars = Array.from({ length: 0x10000 }, (_, code) => String.fromCharCode(code));
+    expect(chars.filter((char) => char.trim() === '')).toEqual([...chars.filter(isSpace), '\uFEFF']);
+    expect(trim(' \uFEFF\u3000a\u3000\uFEFF ')).toBe('\uFEFF\u3000a\u3000\uFEFF');
+    expect([trimStart('\u3000\uFEFFa '), trimEnd(' a\uFEFF\u3000')]).toEqual(['\uFEFFa ', ' a\uFEFF']);
+  });
 });
 
 describe('applying to an editor', () => {
@@ -393,6 +400,44 @@ describe('applying to an editor', () => {
         blocks: [[text('a'), { kind: 'break' }, text('- x'), { kind: 'break' }, { kind: 'link', href: 'https://example.test', runs: [text('b c')] }]],
         cacheId: null,
       }],
+    }));
+  });
+
+  // Python's reader reads the same body from its text (test_text_format.py).
+  it('keeps a body line\'s whitespace outside the format\'s set, and other spaces after a hard break', () => {
+    const editor = editorWith({ id: null, children: [{ kind: 'body', blocks: [[text('placeholder')]], cacheId: null }] });
+    const cacheId = editor.getEditorState().read($readTree).children[0]!.cacheId!;
+    editor.update(() => {
+      $item(cacheId).clear().append(
+        $createTextNode('a'), $createLineBreakNode(), $createTextNode('\u3000b'), $createLineBreakNode(),
+        $createTextNode('\uFEFF'), $createLineBreakNode(), $createTextNode('c'),
+      );
+    }, { discrete: true });
+
+    const [body] = editor.getEditorState().read($readTree).children;
+    expect(body?.kind === 'body' && body.blocks).toEqual([
+      [text('a'), { kind: 'break' }, text('\u3000b'), { kind: 'break' }, text('\uFEFF'), { kind: 'break' }, text('c')],
+    ]);
+  });
+
+  // Python's reader reads the same notes from their text (test_text_format.py).
+  it('keeps a verbatim line\'s whitespace outside spaces and tabs, and a name holding U+2028', () => {
+    const tree: Document = {
+      id: null,
+      children: [note([{ kind: 'verbatim', text: 'a\\\n\u3000b' }]), note('c', { name: 'a\u2028b' })],
+    };
+    const editor = editorWith(tree);
+
+    expect(withoutCacheIds(editor.getEditorState().read($readTree))).toEqual(withoutCacheIds(tree));
+  });
+
+  // Python's reader reads the same note from its text (test_text_format.py).
+  it('joins a verbatim note\'s lines when none ends in a hard break', () => {
+    const editor = editorWith({ id: null, children: [note([{ kind: 'verbatim', text: '<http://x>\\\\\n\u3000b \n\tc' }])] });
+
+    expect(withoutCacheIds(editor.getEditorState().read($readTree))).toEqual(withoutCacheIds({
+      id: null,
+      children: [note([{ kind: 'verbatim', text: '<http://x>\\\\ \u3000b  c' }])],
     }));
   });
 

@@ -1,5 +1,6 @@
 import { $create, $isLineBreakNode, $isTextNode, TextNode } from 'lexical';
 import type { EditorConfig, LexicalNode } from 'lexical';
+import { trim } from '../../../headless/outline-tree/runs';
 
 /** A body's text that isn't a paragraph, such as a table or code fence, shown as its Markdown as written. */
 export class BodySourceNode extends TextNode {
@@ -40,7 +41,7 @@ export function linesOf(nodes: readonly LexicalNode[]): LexicalNode[][] {
 export function sourceLines(lines: readonly LexicalNode[][]): boolean[] {
   const source = lines.map((line) => line.some($isBodySourceNode));
   const isPlain = (line: readonly LexicalNode[]) => line.length > 0
-    && line.every((node) => $isTextNode(node) && node.getFormat() === 0) && line.some((node) => node.getTextContent().trim());
+    && line.every((node) => $isTextNode(node) && node.getFormat() === 0) && line.some((node) => trim(node.getTextContent()));
   for (const order of [lines.keys(), [...lines.keys()].reverse()]) {
     for (const index of order) {
       if (!source[index] && isPlain(lines[index]!) && (source[index - 1] || source[index + 1])) source[index] = true;

@@ -10,11 +10,14 @@ import { $getNoteId, noteIdState } from '#client/editor/runtime/note-ids/note-id
 import { getNestedList } from '#client/editor/outline/selection/tree';
 import { $applyTree } from '../../src/headless/outline-tree/apply';
 import { $readTree } from '../../src/headless/outline-tree/read';
-import { isPlainText, nameOf, normalizeRuns, splitName, trimRuns } from '../../src/headless/outline-tree/runs';
+import { isPlainText, nameOf, normalizeRuns, splitName, trim, trimEnd, trimRuns, trimStart } from '../../src/headless/outline-tree/runs';
 import type { Document, Mark, Marker, OutlineNote, Run, TreeNote } from '../../src/headless/outline-tree/tree';
 import type { MarkdownItem, MarkdownNote, MarkdownPoint, MarkdownSelection, NotePath } from './markdown-outline';
 import { readBodyBlocks, readMarkdownOutline, withContent } from './markdown-outline';
 import { assignIds } from './outline';
+
+const leadingSpace = (text: string) => text.slice(0, text.length - trimStart(text).length);
+const trailingSpace = (text: string) => text.slice(trimEnd(text).length);
 
 export interface TestDocument {
   document: Document;
@@ -77,8 +80,8 @@ function keptOf(item: MarkdownItem, name: string | null): Pick<WrittenText, 'fro
   const { rest } = splitName(item.content);
   const read = (item.inline ?? []).reduce((length, token) => length + (token.type === 'text' || token.type === 'code_inline' ? token.content.length : 0), 0);
   const start = name === null ? 0 : item.content.length - rest.length;
-  const from = Math.min(start + /^\s*/.exec(rest)![0].length, read);
-  const to = Math.max(from, read - /\s*$/.exec(rest)![0].length);
+  const from = Math.min(start + leadingSpace(rest).length, read);
+  const to = Math.max(from, read - trailingSpace(rest).length);
   return { from, to, at: name === null ? 0 : name.length + 2 + (from < to ? 1 : 0) };
 }
 
@@ -143,12 +146,11 @@ function textOf(item: MarkdownItem): Pick<OutlineNote, 'name' | 'runs'> {
   const tokens = name === null ? item.inline ?? [] : withoutName(item.inline ?? []);
   const read = normalizeRuns(runsOf(tokens));
   const runs = trimRuns(read);
-  const edge = (run: Run | undefined, pattern: RegExp) =>
-    (run?.kind === 'text' && !run.marks.includes('code') ? pattern.exec(run.text)![0] : '');
-  const written = (pattern: RegExp) => pattern.exec(rest)![0].length;
-  const lead = edge(read[0], /^\s*/).slice(written(/^\s*/));
-  const trailing = runs.length === 0 ? '' : edge(read.at(-1), /\s*$/);
-  const tail = trailing.slice(0, trailing.length - written(/\s*$/));
+  const edge = (run: Run | undefined, space: (text: string) => string) =>
+    (run?.kind === 'text' && !run.marks.includes('code') ? space(run.text) : '');
+  const lead = edge(read[0], leadingSpace).slice(leadingSpace(rest).length);
+  const trailing = runs.length === 0 ? '' : edge(read.at(-1), trailingSpace);
+  const tail = trailing.slice(0, trailing.length - trailingSpace(rest).length);
   return { name, runs: withEdges(runs, lead, tail) };
 }
 
@@ -193,7 +195,7 @@ function runsOf(tokens: Token[]): Run[] {
       text(' ');
     } else if (token.type === 'hardbreak') {
       // As Python's reader does, breaks in a row are one.
-      while (top.at(-1)?.kind === 'text' && !(top.at(-1) as Extract<Run, { kind: 'text' }>).text.trim() && top.at(-2)?.kind === 'break') top.pop();
+      while (top.at(-1)?.kind === 'text' && !trim((top.at(-1) as Extract<Run, { kind: 'text' }>).text) && top.at(-2)?.kind === 'break') top.pop();
       if (top.at(-1)?.kind !== 'break') top.push({ kind: 'break' });
     } else if (token.type === 'link_open' && token.markup === 'autolink') {
       // Python's reader keeps a note with an autolink as verbatim source.
@@ -295,8 +297,8 @@ const OPAQUE = '\uFFFC';
 // links and code.
 function $edgesOf(item: ListItemNode, name: string | null): [string, string] {
   const content = item.getChildren().map((node) => ($isTextNode(node) && !node.hasFormat('code') ? node.getTextContent() : OPAQUE)).join('');
-  const text = name === null ? content : content.slice(name.length + 2).replace(/^\s/, '');
-  const lead = /^\s*/.exec(text)![0];
+  const text = name === null ? content : content.slice(name.length + 2).replace(/^ /, '');
+  const lead = leadingSpace(text);
   if (lead.length === text.length) return [lead, ''];
-  return [lead, /\s*$/.exec(text)![0]];
+  return [lead, trailingSpace(text)];
 }

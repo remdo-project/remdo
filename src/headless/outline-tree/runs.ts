@@ -3,7 +3,32 @@ import type { Mark, Run } from './tree';
 // Python's reader (text_format.py) reads these rules from Markdown; Node applies them to editor
 // text so a tree read from the editor matches what its written text reads back as.
 
-const NAME = /^(.*?[^\\\s])::(?: |$)/;
+/** The format's whitespace (docs/format.md), as WHITESPACE in backend/workspaces/text_format.py. */
+const WHITESPACE = '\t\n\v\f\r \u00A0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200A\u2028\u2029\u202F\u205F\u3000';
+export const isSpace = (char: string) => char.length === 1 && WHITESPACE.includes(char);
+
+// JavaScript's trim strips exactly the format's whitespace and U+FEFF (outline-tree.spec.ts), so
+// only text holding U+FEFF needs the slower scan.
+const hasBom = (text: string) => text.includes('\uFEFF');
+
+export function trimStart(text: string): string {
+  if (!hasBom(text)) return text.trimStart();
+  let start = 0;
+  while (start < text.length && isSpace(text[start]!)) start += 1;
+  return text.slice(start);
+}
+
+export function trimEnd(text: string): string {
+  if (!hasBom(text)) return text.trimEnd();
+  let end = text.length;
+  while (end > 0 && isSpace(text[end - 1]!)) end -= 1;
+  return text.slice(0, end);
+}
+
+export const trim = (text: string) => (hasBom(text) ? trimEnd(trimStart(text)) : text.trim());
+
+// `[^\n]` rather than `.`, which also stops at U+2028 and U+2029 where Python's `.` doesn't.
+const NAME = new RegExp(`^([^\n]*?[^\\\\${WHITESPACE}])::(?: |$)`);
 const NOT_PLAIN = /[*_`[\]<&\\]/;
 const EDGE_MARKS: readonly Mark[] = ['bold', 'italic', 'strike', 'underline'];
 const PROPERTIES = new Set(['id']);
@@ -29,17 +54,15 @@ export function splitName(text: string): { name: string | null; rest: string } {
   const name = nameOf(text);
   // A property's name would make the note a property line, which isn't a note.
   if (name === null || PROPERTIES.has(name)) return { name: null, rest: text };
-  return { name, rest: text.slice(name.length + 2).replace(/^\s/, '') };
+  return { name, rest: text.slice(name.length + 2).replace(/^ /, '') };
 }
 
 /** The editor text holding a name and the text after it. */
 export function joinName(name: string | null, text: string): string {
-  if (name !== null) return `${name}:: ${text}`.trimEnd();
+  if (name !== null) return trimEnd(`${name}:: ${text}`);
   const looksNamed = nameOf(text);
   return looksNamed === null ? text : `${looksNamed}\\${text.slice(looksNamed.length)}`;
 }
-
-export const isSpace = (char: string) => /^\s$/u.test(char);
 
 export const isPlainText = (run: Run | undefined): run is Extract<Run, { kind: 'text' }> =>
   run?.kind === 'text' && run.marks.length === 0;
@@ -112,9 +135,9 @@ export function normalizeRuns(runs: readonly Run[]): Run[] {
 export function trimRuns(runs: readonly Run[]): Run[] {
   const copy = runs.map((run) => ({ ...run }));
   const first = copy[0];
-  if (first?.kind === 'text' && !first.marks.includes('code')) first.text = first.text.trimStart();
+  if (first?.kind === 'text' && !first.marks.includes('code')) first.text = trimStart(first.text);
   const last = copy.at(-1);
-  if (last?.kind === 'text' && !last.marks.includes('code')) last.text = last.text.trimEnd();
+  if (last?.kind === 'text' && !last.marks.includes('code')) last.text = trimEnd(last.text);
   return copy.filter((run) => run.kind !== 'text' || run.text !== '');
 }
 
@@ -123,7 +146,7 @@ const textsOf = (runs: readonly Run[]): Array<Extract<Run, { kind: 'text' }>> =>
 
 /** Whether a note's text is all struck through, its dates and the spaces around them aside. */
 export function isStruck(runs: readonly Run[]): boolean {
-  const texts = textsOf(runs).filter((run) => run.text.trim() !== '');
+  const texts = textsOf(runs).filter((run) => trim(run.text) !== '');
   return texts.length > 0 && texts.every((run) => run.marks.includes('strike'));
 }
 
@@ -137,7 +160,15 @@ export function withStrike(runs: readonly Run[], struck: boolean): Run[] {
   });
 }
 
-/** Verbatim source as the reader keeps it: continuation lines start at their text. */
+// Two spaces, or a backslash not itself escaped, ending a line before another.
+const HARD_BREAK = /(?: {2}|(?<!\\)(?:\\\\)*\\)\n/;
+
+/**
+ * Verbatim source as the reader keeps it: on its lines, each starting at its text, when one ends
+ * in a hard break, and otherwise joined into one line.
+ */
 export function trimVerbatim(source: string): string {
-  return source.trim().split('\n').map((line) => line.trimStart()).join('\n');
+  const text = trim(source);
+  if (!HARD_BREAK.test(text)) return trim(text.replace(/\n[ \t]*/g, ' '));
+  return text.split('\n').map((line) => line.replace(/^[ \t]+/, '')).join('\n');
 }

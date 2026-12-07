@@ -58,6 +58,8 @@ An outline note holds:
     > - Tools escape Text that would otherwise read as Markdown structure
     > - Whitespace at its start and end is not Text, even as a character
     >   reference
+    > - Whitespace is U+0009 to U+000D, U+0020, U+00A0, U+1680, U+2000 to
+    >   U+200A, U+2028, U+2029, U+202F, U+205F and U+3000
 - Children:: an ordered list of bodies and outline notes, without
   [property](#properties) lines
     > - Tools indent children under a list item by 4 spaces per level

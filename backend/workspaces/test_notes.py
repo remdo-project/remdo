@@ -606,8 +606,8 @@ class SingleFileWorkspaceTests(TestCase):
     def test_a_note_without_a_checkbox_is_checked_when_all_its_text_is_struck(self):
         content = (
             "- ~~done~~ [5 Jan 2026](date:2026-01-05)\n- ~~half~~ done\n- [ ] ~~open~~\n"
-            # JavaScript's trim, which the editor uses, drops U+FEFF but keeps U+001C.
-            "- ~~a~~\ufeff~~b~~\n- ~~a~~\x1c~~b~~\n"
+            # The format's whitespace (docs/format.md) holds U+000B but not U+001C or U+FEFF.
+            "- ~~a~~\x0b~~b~~\n- ~~a~~\x1c~~b~~\n- ~~a~~\ufeff~~b~~\n"
         )
         store.commit(self.workspace, self.owner, "", {"README.md": (None, content.encode())})
 
@@ -615,7 +615,14 @@ class SingleFileWorkspaceTests(TestCase):
 
         self.assertEqual(
             [(child["checked"], child["marker"]["checkbox"]) for child in children],
-            [(True, False), (False, False), (False, True), (True, False), (False, False)],
+            [
+                (True, False),
+                (False, False),
+                (False, True),
+                (True, False),
+                (False, False),
+                (False, False),
+            ],
         )
 
     def test_a_new_id_never_takes_a_value_a_note_holds_as_its_cache_id(self):
