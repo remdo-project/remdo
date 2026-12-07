@@ -325,6 +325,8 @@ it.each([
 ])('stops cleanly with a room whose save ended because %s still open', async (_, endSave) => {
   await editBadAndGoodRooms();
   endSave();
+  // The debounced save may already have stored either room.
+  savedDocuments.clear();
   await runtime.stop();
   expect(savedDocuments.has('bad')).toBe(false);
   expect(text(savedDocuments.get('good')!)).toBe('must survive shutdown');
