@@ -137,21 +137,18 @@ jobs:
     runs-on: ubuntu-latest
     env:
       PLAYWRIGHT_BROWSERS_PATH: /home/runner/.cache/ms-playwright
+      IMAGE_NAME: remdo-test
       DOCKER_PRODUCTION_GROUP: '^(?=.*production\.spec\.ts)(?!.*@docker-other)'
     steps:
       - uses: actions/checkout@v7
 
       # Neither needs pnpm or a browser, so both overlap that setup. The
-      # launcher's own build of the same arguments then hits the layer cache,
-      # and its PostgreSQL start finds the image already pulled.
+      # launcher's own build of the same arguments joins or reuses this one
+      # through BuildKit and reports any failure, and its PostgreSQL start
+      # finds the image pulled.
       - name: Start Docker image build and PostgreSQL pull
         run: |
-          {
-            status=0
-            bash -c '. tools/lib/docker.sh && remdo_docker_build "$PWD" remdo-test' \
-              > "$RUNNER_TEMP/docker-build.log" 2>&1 || status=$?
-            echo "$status" > "$RUNNER_TEMP/docker-build.status"
-          } > /dev/null 2>&1 &
+          bash -c '. tools/lib/docker.sh && remdo_docker_build "$PWD" "$IMAGE_NAME"' > /dev/null 2>&1 &
           POSTGRES_PORT=0 docker compose -f compose.postgres.yaml pull --quiet > /dev/null 2>&1 &
 
       - uses: ./.github/actions/setup-pnpm
@@ -165,12 +162,6 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ env.PLAYWRIGHT_VERSION }}
-
-      - name: Wait for Docker image build
-        run: |
-          until [ -f "$RUNNER_TEMP/docker-build.status" ]; do sleep 1; done
-          cat "$RUNNER_TEMP/docker-build.log"
-          exit "$(cat "$RUNNER_TEMP/docker-build.status")"
 
       - name: Run Docker E2E suite
         run: pnpm run test:e2e:docker "${{ matrix.select }}=$DOCKER_PRODUCTION_GROUP"
