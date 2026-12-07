@@ -36,7 +36,7 @@ export function bodySource(blocks: readonly (readonly Run[])[]): string[] {
  * else in the orders crossing marks need. Failing that, the first whose letters keep their marks,
  * losing marks only on whitespace, rather than one that reads a delimiter as literal text.
  */
-export function writeRuns(runs: readonly Run[], lineStart = false): string {
+function writeRuns(runs: readonly Run[], lineStart = false): string {
   const [plain, crowded] = spell(runs, lineStart);
   // Where no two marks change at one place, the spellings are the same.
   if (!crowded) return plain;

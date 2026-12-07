@@ -4,8 +4,9 @@ import { parse } from 'yaml';
 import { readDocument } from '../text-format/read';
 import { textOf } from '../text-format/write';
 import type { NoteOperation } from './operations';
-import { applyOperations, Refusal } from './operations';
-import type { Document, TreeNote } from './tree';
+import { applyOperations, withoutCacheIds } from './operations';
+import { inOrder } from './track';
+import type { Document } from './tree';
 
 const CASES = 'tests/fixtures/note-operations';
 const DOCUMENT = 'README.md';
@@ -19,11 +20,6 @@ interface Case {
   refused?: string;
   results?: Array<Record<string, unknown>>;
 }
-
-const inOrder = (notes: readonly TreeNote[]): TreeNote[] =>
-  notes.flatMap((note) => [note, ...(note.kind === 'outline' ? inOrder(note.children) : [])]);
-
-const withoutCacheIds = (tree: Document) => JSON.parse(JSON.stringify(tree, (key, value: unknown) => (key === 'cacheId' ? undefined : value))) as unknown;
 
 /** The document `text` reads as, each note with a cache ID, and those IDs by each note's text. */
 function seeded(text: string): { tree: Document; refs: Map<string, string> } {
@@ -52,14 +48,7 @@ describe.each(readdirSync(CASES).filter((name) => name.endsWith('.yaml')))('%s',
     });
 
     if (refused !== undefined) {
-      let refusal: unknown;
-      try {
-        applyOperations(tree, named);
-      } catch (error) {
-        refusal = error;
-      }
-      expect(refusal).toBeInstanceOf(Refusal);
-      expect((refusal as Refusal).code).toBe(refused);
+      expect(() => applyOperations(tree, named)).toThrow(expect.objectContaining({ code: refused }));
       return;
     }
     const applied = applyOperations(tree, named);
@@ -71,3 +60,4 @@ describe.each(readdirSync(CASES).filter((name) => name.endsWith('.yaml')))('%s',
     });
   });
 });
+

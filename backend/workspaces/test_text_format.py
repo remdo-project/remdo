@@ -7,7 +7,7 @@ import yaml
 from django.test import SimpleTestCase
 from markdown_it.common.utils import MD_TRIM_CHARS
 
-from . import text_format
+from . import outline_tree, text_format
 
 REPO = Path(__file__).resolve().parents[2]
 HOSTILE = """\
@@ -493,6 +493,16 @@ class OutlineTreeTests(SimpleTestCase):
                     "children": [_filled(note) for note in case["children"]],
                 }
                 self.assertEqual(text_format.to_json(text_format.read(case["source"])), tree)
+
+    def test_the_shared_holding_cases(self):
+        # unheld in src/headless/outline-tree/operations.ts decides the same by rule.
+        cases = yaml.safe_load((REPO / "tests/fixtures/outline-tree/holds.yaml").read_text("utf8"))
+        for case in cases:
+            with self.subTest(case["name"]):
+                tree = {"id": None, "children": [_filled(note) for note in case["children"]]}
+                written = text_format.write(text_format.from_json(tree))
+                back = text_format.to_json(text_format.read(written))
+                self.assertEqual(outline_tree.same(tree, back), case["holds"])
 
     def test_the_shared_note_text_cases(self):
         # textOf runs the same cases (src/headless/text-format/text-format.spec.ts).

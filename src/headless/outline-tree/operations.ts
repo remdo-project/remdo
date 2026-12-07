@@ -1,16 +1,16 @@
 // Note operations (docs/specs/outliner/note-operations.md) on a document's outline tree, as
 // backend/workspaces/source.py applies them to its file. tests/fixtures/note-operations pins the two.
 
-import { createUniqueNoteId } from '#domain/notes/ids';
+import { createNoteIdAvoiding } from '#domain/notes/ids';
 import { asRead, bodyBlocks, linesOf, readDocument, readText } from '../text-format/read';
 import { bodySource, textOf } from '../text-format/write';
 import { $applyTree, sameJson } from './apply';
-import { $readTree } from './read';
-import { trackCacheIds } from './track';
+import { $readTree, isNumbered } from './read';
+import { idsOf, inOrder, trackCacheIds } from './track';
 import { isStruck, withStrike } from './runs';
 import type { Body, Document, Marker, OutlineNote, TreeNote } from './tree';
 
-export type ListType = 'bullet' | 'number' | 'check' | 'heading';
+type ListType = 'bullet' | 'number' | 'check' | 'heading';
 type Position = 'first' | 'last' | 'before' | 'after';
 
 /** A note by its cache ID, or the document as null. */
@@ -56,7 +56,7 @@ const KIND_NAMES = { document: 'a document', outline: 'an outlineNote', body: 'a
 type Owner = Document | OutlineNote;
 type Heading = OutlineNote & { marker: { kind: 'heading'; level: number } };
 
-const isNumbered = (note: TreeNote | undefined) => note?.kind === 'outline' && note.marker.kind === 'number';
+const isDocument = (owner: Owner) => !('kind' in owner);
 const isHeading = (note: Owner | TreeNote | undefined): note is Heading =>
   note !== undefined && 'kind' in note && note.kind === 'outline' && note.marker.kind === 'heading';
 const startOf = (note: TreeNote | undefined) => (note?.kind === 'outline' && note.marker.kind === 'number' ? note.marker.start : null);
@@ -64,20 +64,13 @@ const starting = (note: TreeNote, start: number | null): TreeNote => ({ ...(note
 
 const isChecked = (note: OutlineNote) => (note.checkbox === null ? isStruck(note.runs) : note.checkbox === 'checked');
 
-const inOrder = (notes: readonly TreeNote[]): TreeNote[] =>
-  notes.flatMap((note) => [note, ...(note.kind === 'outline' ? inOrder(note.children) : [])]);
-
-function freshId(live: Set<string | null>): string {
-  let id: string;
-  do id = createUniqueNoteId(); while (live.has(id));
+function freshId(live: Set<string>): string {
+  const id = createNoteIdAvoiding(live);
   live.add(id);
   return id;
 }
 
-const idsOf = (tree: Document) => [tree.id, ...inOrder(tree.children).map((note) => (note.kind === 'outline' ? note.id : null))].filter((id) => id !== null);
-
-const withoutCacheIds = (tree: Document): unknown => JSON.parse(JSON.stringify(tree, (key, value: unknown) => (key === 'cacheId' ? undefined : value)));
-
+export const withoutCacheIds = (tree: Document): unknown => JSON.parse(JSON.stringify(tree, (key, value: unknown) => (key === 'cacheId' ? undefined : value)));
 
 /**
  * The document after `operations`, applied in order as one call, with each one's result, or a
@@ -128,8 +121,8 @@ class Call {
 
   note(ref: Ref, field: string): TreeNote | null {
     if (ref === null) return null;
-    const note = inOrder(this.tree.children).find((each) => each.cacheId === ref);
-    return note ?? this.refuse(`${field}: no note has cache ID '${ref}'.`, 'NOT_FOUND');
+    const path = pathTo(this.tree.children, ref) ?? this.refuse(`${field}: no note has cache ID '${ref}'.`, 'NOT_FOUND');
+    return path.slice(1).reduce((note, index) => (note as OutlineNote).children[index]!, this.tree.children[path[0]!]!);
   }
 
   insert(parentRef: Ref, operation: Extract<NoteOperation, { op: 'insert' }>): OperationResult {
@@ -141,7 +134,7 @@ class Call {
     if (fragment.id !== null || inOrder(fragment.children).some((note) => note.kind === 'outline' && note.id !== null)) {
       this.refuse('text: an inserted note can\'t carry an ID.');
     }
-    const live = new Set(inOrder(this.tree.children).map((note) => note.cacheId));
+    const live = new Set(inOrder(this.tree.children).flatMap((note) => note.cacheId ?? []));
     for (const note of inOrder(fragment.children)) note.cacheId = freshId(live);
     const [tree, parent] = edited(this.tree, parentRef);
     parent.children = this.placed(parent, fragment.children, operation);
@@ -258,7 +251,7 @@ class Call {
     const next = trackCacheIds(this.tree, readDocument(content));
     if (sameJson(withoutCacheIds(next), withoutCacheIds(this.tree))) this.refuse('The content is unchanged.');
     if (idsOf(next).sort().join() !== idsOf(this.tree).sort().join()) this.refuse('content: Set content can\'t add or remove IDs.');
-    const live = new Set(inOrder(next.children).map((note) => note.cacheId));
+    const live = new Set(inOrder(next.children).flatMap((note) => note.cacheId ?? []));
     for (const note of inOrder(next.children)) {
       if (note.cacheId === null) note.cacheId = freshId(live);
     }
@@ -270,8 +263,7 @@ class Call {
     const owner = note ?? this.tree;
     const ids = idsOf(this.tree);
     if (owner.id !== null && ids.filter((id) => id === owner.id).length === 1) return { ref: note?.cacheId ?? null, id: owner.id };
-    let id = note && !ids.includes(note.cacheId!) ? note.cacheId! : createUniqueNoteId();
-    while (ids.includes(id)) id = createUniqueNoteId();
+    const id = note && !ids.includes(note.cacheId!) ? note.cacheId! : createNoteIdAvoiding(new Set(ids));
     const [tree, node] = edited(this.tree, note?.cacheId ?? null);
     node.id = id;
     if (note) (node as OutlineNote).cacheId = id;
@@ -281,8 +273,8 @@ class Call {
 
   /** Take `tree` as the document, refusing with `reason` when it holds a shape the text format can't that the document didn't. */
   change(tree: Document, reason: string, code: Refusal['code'] = 'INVALID_ARGUMENT') {
-    const before = new Set(unheld(this.tree));
-    if (unheld(tree).some((key) => !before.has(key))) this.refuse(reason, code);
+    const before = new Set(unheldOf(this.tree));
+    if (unheldOf(tree).some((key) => !before.has(key))) this.refuse(reason, code);
     this.tree = tree;
   }
 }
@@ -345,7 +337,7 @@ function landed(children: TreeNote[], first: number, end: number): TreeNote[] {
 
 /** The level a heading takes under `parent`; null under a list item, which holds none. */
 function childLevel(parent: Owner): number | null {
-  if (!('kind' in parent)) return 1;
+  if (isDocument(parent)) return 1;
   return isHeading(parent) ? parent.marker.level + 1 : null;
 }
 
@@ -413,11 +405,13 @@ function checkedAs(note: TreeNote, checked: boolean): TreeNote {
   return out;
 }
 
-const sectionReadings = new WeakMap<Body['blocks'], [alone: boolean, followed: boolean]>();
+// Read trees give each body new blocks, so readings are kept by the blocks' JSON.
+const sectionReadings = new Map<string, [alone: boolean, followed: boolean]>();
 
 /** Whether a body's Markdown, outside a list, reads back as that body, alone or `followed` by a note. */
 function readsAsSection(body: Body, followed: boolean): boolean {
-  let reads = sectionReadings.get(body.blocks);
+  const key = JSON.stringify(body.blocks);
+  let reads = sectionReadings.get(key);
   if (reads === undefined) {
     const source = bodySource(body.blocks).join('\n');
     const readsAs = (text: string, after: number) => {
@@ -425,7 +419,8 @@ function readsAsSection(body: Body, followed: boolean): boolean {
       return rest.length === after && read?.kind === 'body' && sameJson(read.blocks, body.blocks);
     };
     reads = [readsAs(source, 0), readsAs(`${source}\n\n- x`, 1)];
-    sectionReadings.set(body.blocks, reads);
+    if (sectionReadings.size >= 1000) sectionReadings.clear();
+    sectionReadings.set(key, reads);
   }
   return reads[followed ? 1 : 0];
 }
@@ -436,15 +431,25 @@ const contentColumn = (note: OutlineNote, number: number) => (note.marker.kind =
 const isFrontMatter = (note: TreeNote | undefined) =>
   note?.kind === 'body' && note.blocks.length === 1 && note.blocks[0]![0]?.kind === 'verbatim' && /^---\n[\s\S]*\n---$/.test(note.blocks[0]![0].text);
 
+// A call's next operation, and the menu's dry runs, start from a tree already checked.
+const unheldTrees = new WeakMap<Document, string[]>();
+
+function unheldOf(tree: Document): string[] {
+  let found = unheldTrees.get(tree);
+  if (!found) unheldTrees.set(tree, found = unheld(tree));
+  return found;
+}
+
 /**
  * Each note of `tree` placed where the text format can't hold it, as the rule and the note's cache
  * ID: Python's writer would write the tree as text that reads differently.
  */
 export function unheld(tree: Document): string[] {
   const found: string[] = [];
-  const last = inOrder(tree.children).at(-1);
+  let last = tree.children.at(-1);
+  while (last?.kind === 'outline' && last.children.length > 0) last = last.children.at(-1);
   const visit = (owner: Owner, depth: number) => {
-    const underItem = 'kind' in owner && !isHeading(owner);
+    const underItem = !isDocument(owner) && !isHeading(owner);
     let heading: Heading | null = null;
     // The column text after the list item before a note continues it from: the owner's ID line, if any.
     let column = owner.id !== null && !underItem ? 2 : Infinity;
@@ -456,12 +461,12 @@ export function unheld(tree: Document): string[] {
         if (note.blocks.length === 0) key('body');
         if (!underItem) {
           // Only a document's start reads as front matter, which reading the body alone would.
-          const atStart = index === 0 && !('kind' in owner);
+          const atStart = index === 0 && isDocument(owner);
           if (!readsAsSection(note, note !== last) || (isFrontMatter(note) && !atStart)) key('body');
           const indent = /^[ \t]*/.exec(bodySource(note.blocks)[0] ?? '')![0].replaceAll('\t', '    ').length;
           if (indent >= column && !(atStart && isFrontMatter(note))) key('continues');
         }
-        if (previous?.kind === 'body' && !(index === 1 && !('kind' in owner) && isFrontMatter(previous))) key('joined');
+        if (previous?.kind === 'body' && !(index === 1 && isDocument(owner) && isFrontMatter(previous))) key('joined');
         if (heading) key('after-heading');
         column = Infinity;
         return;
