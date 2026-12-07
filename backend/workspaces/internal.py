@@ -153,8 +153,8 @@ def _write(workspace, base, state, tree, canonical, loading, author):
         _remember(locked, version, reading)
     current = tree if reads_as_base else outline_tree.current(tree, _reading(locked, version))
     # A room's tree that doesn't read back as the file it saved, as when an edit leaves a verbatim
-    # note nothing kept as written, takes the file's reading at the room's next load, where nobody
-    # is editing it.
+    # note nothing kept as written, takes the file's reading at the room's next load: applied
+    # while the note is being typed in, the reading would change it under the caret.
     fields = {
         "state": state,
         "version": version if loading or current is tree else None,
