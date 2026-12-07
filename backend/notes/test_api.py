@@ -98,6 +98,23 @@ class NotesApiTests(TestCase):
             with self.subTest(ref=ref):
                 self.assertEqual(self.read(ref, depth=0).json()["text"], text)
 
+    def test_list_type_and_checked_state_change_through_their_operations(self):
+        workspace = Workspace.objects.create(name="Trip", owner=self.user)
+        store.commit(workspace, self.user, "", {"README.md": (None, b"- pack\n")})
+        readme = f"{workspace.pk}/README.md"
+        [pack] = self.read(readme).json()["children"]
+
+        listed = self.call([{"op": "setListType", "target": readme, "listType": "check"}])
+        unchecked = self.call([{"op": "setChecked", "target": pack["ref"], "checked": False}])
+        checked = self.call([{"op": "setChecked", "target": pack["ref"], "checked": True}])
+        unknown = self.call([{"op": "setListType", "target": readme, "listType": "table"}])
+
+        self.assertEqual(listed.status_code, 200, listed.json())
+        self.assertEqual(unchecked.status_code, 400)
+        self.assertEqual(checked.status_code, 200, checked.json())
+        self.assertEqual(unknown.status_code, 400)
+        self.assertEqual(store.read(workspace, "README.md").content, b"- [x] pack\n")
+
     def test_refusals_carry_their_code_operation_and_current_versions(self):
         workspace = Workspace.objects.create(name="Trip", owner=self.user)
         store.commit(workspace, self.user, "", {"README.md": (None, b"- theirs\n")})

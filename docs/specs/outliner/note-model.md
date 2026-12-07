@@ -111,7 +111,8 @@ document's file spells all three in Markdown.
   outline notes. Its text is its file name without `.md`.
 - **Outline note:** a heading or list item of a document. Its children are its
   bodies and outline notes. Its text is its name and inline text, without its
-  marker or checkbox, in the text format's
+  marker, its checkbox or the strikethrough that
+  [checks](./list-types.md#checked-state) it, in the text format's
   [canonical spelling](../../format.md#canonical-spelling).
 - **Body:** other Markdown in a document. It has no children. Its text is its
   Markdown in canonical spelling: its paragraphs without soft line wraps, and

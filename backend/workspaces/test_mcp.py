@@ -86,6 +86,28 @@ class WorkspaceMcpTests(McpClient, TransactionTestCase):
                 refused = await self.call("read_note", {"query": "b", **limits})
                 self.assertIn("Input validation error", self.error_text(refused))
 
+    async def test_an_agent_sets_a_list_type_and_checks_notes(self):
+        [workspace] = (
+            await self.call_json(
+                "insert_note", {"kind": "notebook", "text": "Plan", "content": "- a\n    - b\n"}
+            )
+        )["results"]
+        readme = f"{workspace['ref']}/README.md"
+        [a] = (await self.call_json("read_note", {"ref": readme}))["children"]
+
+        dry_run = await self.call_json(
+            "set_note_list_type", {"target": a["ref"], "listType": "check", "dryRun": True}
+        )
+        await self.call_json("set_note_list_type", {"target": readme, "listType": "number"})
+        await self.call_json("set_note_checked", {"target": a["ref"], "checked": True})
+        checked = (await sync_to_async(self.read)(workspace["ref"], "README.md")).content
+        await self.call_json("set_note_checked", {"target": a["ref"], "checked": False})
+
+        self.assertEqual(dry_run["results"], [{"ref": a["ref"]}])
+        unchecked = (await sync_to_async(self.read)(workspace["ref"], "README.md")).content
+        self.assertEqual(checked, b"1. ~~a~~\n    - ~~b~~\n")
+        self.assertEqual(unchecked, b"1. a\n    - b\n")
+
     async def test_an_agent_links_a_note_and_edits_it_by_its_id(self):
         inserted = await self.call_json(
             "insert_note", {"kind": "notebook", "text": "Plan", "content": "- a\n- b\n"}

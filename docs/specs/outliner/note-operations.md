@@ -31,7 +31,8 @@ agents and integrations use them alike.
 5. **Set text** changes a note's [text](./note-model.md#note-kinds) to read as
    given: a body keeps it as given, and an outline note reads it as inline
    Markdown, so what would start a marker or checkbox at a line's start stays
-   text. **Deterministic.**
+   text, and keeps its checked state; text that would check or uncheck it is
+   refused. **Deterministic.**
 6. **Set list type** sets how a note's outline children are listed, as
    [type conversion](./list-types.md#type-conversion) defines.
    **Deterministic.**
