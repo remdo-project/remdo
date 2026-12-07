@@ -125,17 +125,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # --shard keeps each file whole and leaves one shard empty here; the
-        # inverted pattern keeps every other spec covered.
+        # --shard keeps each file whole and leaves one shard empty here. One
+        # pattern and its inverse keep the groups complementary; the
+        # @docker-other tag moves production tests across to balance durations.
         include:
           - group: production
-            select: --grep=production\.spec\.ts
+            select: --grep
           - group: other
-            select: --grep-invert=production\.spec\.ts
+            select: --grep-invert
     timeout-minutes: 20
     runs-on: ubuntu-latest
     env:
       PLAYWRIGHT_BROWSERS_PATH: /home/runner/.cache/ms-playwright
+      DOCKER_PRODUCTION_GROUP: '^(?=.*production\.spec\.ts)(?!.*@docker-other)'
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-pnpm
@@ -151,7 +153,7 @@ jobs:
           key: playwright-${{ runner.os }}-${{ env.PLAYWRIGHT_VERSION }}
 
       - name: Run Docker E2E suite
-        run: pnpm run test:e2e:docker '${{ matrix.select }}'
+        run: pnpm run test:e2e:docker "${{ matrix.select }}=$DOCKER_PRODUCTION_GROUP"
 
       - name: Upload Playwright failure evidence
         if: failure()
