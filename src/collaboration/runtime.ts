@@ -3,7 +3,7 @@ import { HocuspocusProvider, HocuspocusProviderWebsocket, WebSocketStatus } from
 import { trace } from '#platform/log';
 import { createLocalPersistence } from './local-persistence';
 import type { LocalPersistence } from './local-persistence';
-import { CollaborationUnavailableError, DocumentAccessDeniedError, LOAD_REFUSED } from '#platform/net/collaboration-errors';
+import { CollaborationUnavailableError, DocumentAccessDeniedError, LOAD_REFUSED, STATE_REFUSED } from '#platform/net/collaboration-errors';
 import { decodePersistenceMessage } from '#platform/net/persistence-barrier';
 import * as Y from 'yjs';
 
@@ -30,9 +30,10 @@ export type LocalPersistenceStatus = 'disabled' | 'loading' | 'enabled' | 'error
 
 /**
  * Why a document's connection stopped for good: the hub refused it, `load-refused` when it can't load
- * a notebook room's file, or this tab couldn't apply the shared state (`sync-failed`).
+ * a notebook room's file and `state-refused` when it can't convert the room's state, or this tab
+ * couldn't apply the shared state (`sync-failed`).
  */
-export type ConnectionDenial = 'access' | 'load-refused' | 'sync-failed';
+export type ConnectionDenial = 'access' | 'load-refused' | 'state-refused' | 'sync-failed';
 
 export interface CollaborationSessionProvider extends CollaborationProviderInstance {
   synced?: boolean;
@@ -167,6 +168,12 @@ interface CollaborationEndpointOptions {
 const DENIALS: Record<Exclude<ConnectionDenial, 'sync-failed'>, string> = {
   access: 'Document access denied.',
   'load-refused': 'The document\'s file can\'t be opened.',
+  'state-refused': 'The document\'s saved state can\'t be read.',
+};
+
+const LOAD_DENIALS: Partial<Record<string, Exclude<ConnectionDenial, 'access' | 'sync-failed'>>> = {
+  [LOAD_REFUSED]: 'load-refused',
+  [STATE_REFUSED]: 'state-refused',
 };
 
 class LexicalNetworkProvider extends HocuspocusProvider {
@@ -314,7 +321,7 @@ export function createProviderFactory({ visibleOrigin, accountId, WebSocketPolyf
       }
       websocket.disconnect();
       status = 'error';
-      const denial: ConnectionDenial = reason === LOAD_REFUSED ? 'load-refused' : 'access';
+      const denial = LOAD_DENIALS[reason] ?? 'access';
       network.notify('connection-error', { reason: DENIALS[denial], denial });
     });
     function pageHide() {
@@ -520,7 +527,7 @@ function createConnectionError(payload: unknown): Error {
     const { reason, denial } = payload as { reason?: unknown; denial?: unknown };
     if (typeof reason === 'string' && reason.length > 0) {
       const message = `Failed to connect to collaboration server: ${reason}`;
-      if (denial === 'access' || denial === 'load-refused') return new DocumentAccessDeniedError(message);
+      if (denial === 'access' || denial === 'load-refused' || denial === 'state-refused') return new DocumentAccessDeniedError(message);
       return new CollaborationUnavailableError(message);
     }
   }

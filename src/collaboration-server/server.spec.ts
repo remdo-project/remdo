@@ -626,7 +626,7 @@ it('stops a client connecting to a notebook room whose state holds a node it doe
   notebookLoads = [{ status: 200, body: { version: 'v2', state: stateWithUnknownNode(), tree: { id: null, children: [] } } }];
   const { session } = notebookClient();
 
-  await vi.waitFor(() => expect(session.snapshot().denial).toBe('load-refused'));
+  await vi.waitFor(() => expect(session.snapshot().denial).toBe('state-refused'));
   expect(notebookSaves).toEqual([]);
   expectUnconvertibleReported();
   expectDiagnostics(['collaboration.state-unconvertible', '[onLoadDocument]']);

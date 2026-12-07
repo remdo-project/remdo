@@ -37,6 +37,7 @@ const SAVE_REFUSALS: Partial<Record<string, string>> = {
 
 const DENIAL_REFUSALS: Partial<Record<ConnectionDenial, string>> = {
   'load-refused': 'Can\'t open · its file can\'t be loaded',
+  'state-refused': 'Can\'t open · RemDo can\'t read this outline',
   'sync-failed': 'Stopped · reload to open it again',
 };
 

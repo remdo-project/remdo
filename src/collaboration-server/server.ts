@@ -12,7 +12,7 @@ import { applyTree, saveTree } from '../headless/outline-tree/yjs';
 import type { Document as OutlineDocument } from '../headless/outline-tree/tree';
 import { DJANGO_REQUEST_TIMEOUT_MS, requestDjango } from '#platform/net/django-request';
 import { decodePersistenceMessage, encodePersistenceMessage } from '#platform/net/persistence-barrier';
-import { LOAD_REFUSED } from '#platform/net/collaboration-errors';
+import { LOAD_REFUSED, STATE_REFUSED } from '#platform/net/collaboration-errors';
 import { reportHandledError } from '#platform/server-error-reporting';
 import {
   DOCUMENT_LIST_CHANGED,
@@ -54,11 +54,12 @@ class DocumentDeleted extends Error {
 // Django refused a notebook room's file for good, or the room its own state: a save, retried only
 // after another edit, or a load, whose `reason` stops its clients reconnecting.
 class FileRefused extends Error {
-  readonly reason = LOAD_REFUSED;
   readonly code: string;
-  constructor(code: string) {
+  readonly reason: string;
+  constructor(code: string, reason = LOAD_REFUSED) {
     super('collaboration.file-refused');
     this.code = code;
+    this.reason = reason;
   }
 }
 
@@ -74,7 +75,7 @@ function convertible<A extends unknown[], T>(name: string, convert: (...args: A)
   } catch (error) {
     console.error('collaboration.state-unconvertible', name);
     reportHandledError(error);
-    throw new FileRefused('UNREADABLE_STATE');
+    throw new FileRefused('UNREADABLE_STATE', STATE_REFUSED);
   }
 }
 
