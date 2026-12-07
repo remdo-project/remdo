@@ -67,7 +67,9 @@ export function buildCollaborationIndicatorViewModel(snapshot: CollaborationStat
     unsavedOffline: unsaved && server === 'disconnected',
     refusal: snapshot.denial === 'load-refused'
       ? 'Can\'t open · its file can\'t be loaded'
-      : snapshot.saveRefusal === null ? null : (SAVE_REFUSALS[snapshot.saveRefusal] ?? 'Not saved'),
+      : snapshot.denial === 'sync-failed'
+        ? 'Stopped · reload to open it again'
+        : snapshot.saveRefusal === null ? null : (SAVE_REFUSALS[snapshot.saveRefusal] ?? 'Not saved'),
   };
 }
 

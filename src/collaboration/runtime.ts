@@ -28,8 +28,11 @@ export interface MinimalProviderEvents {
 
 export type LocalPersistenceStatus = 'disabled' | 'loading' | 'enabled' | 'error';
 
-/** Why the hub refused a connection for good: `load-refused` when it can't load a notebook room's file. */
-export type ConnectionDenial = 'access' | 'load-refused';
+/**
+ * Why a document's connection stopped for good: the hub refused it, `load-refused` when it can't load
+ * a notebook room's file, or this tab couldn't apply the shared state (`sync-failed`).
+ */
+export type ConnectionDenial = 'access' | 'load-refused' | 'sync-failed';
 
 export interface CollaborationSessionProvider extends CollaborationProviderInstance {
   synced?: boolean;
@@ -161,7 +164,7 @@ interface CollaborationEndpointOptions {
   WebSocketPolyfill?: typeof WebSocket;
 }
 
-const DENIALS: Record<ConnectionDenial, string> = {
+const DENIALS: Record<Exclude<ConnectionDenial, 'sync-failed'>, string> = {
   access: 'Document access denied.',
   'load-refused': 'The document\'s file can\'t be opened.',
 };
