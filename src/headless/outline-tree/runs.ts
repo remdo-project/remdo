@@ -27,16 +27,14 @@ export function trimEnd(text: string): string {
 
 export const trim = (text: string) => (hasBom(text) ? trimEnd(trimStart(text)) : text.trim());
 
-// `[^\n]` rather than `.`, which also stops at U+2028 and U+2029 where Python's `.` doesn't.
-const NAME = new RegExp(`^([^\n]*?[^\\\\${WHITESPACE}])::(?: |$)`);
-const NOT_PLAIN = /[*_`[\]<&\\]/;
+// As NAME and _is_name in backend/workspaces/text_format.py.
+const NAME = /^([\p{L}\p{M}\p{N}]+(?: +[\p{L}\p{M}\p{N}]+)*)::(?: |$)/u;
 const EDGE_MARKS: readonly Mark[] = ['bold', 'italic', 'strike', 'underline'];
 const PROPERTIES = new Set(['id']);
 
 /** The name `text` starts with, when it reads as `name:: text`. */
 export function nameOf(text: string): string | null {
-  const match = NAME.exec(text);
-  return match && !NOT_PLAIN.test(match[1]!) ? match[1]! : null;
+  return NAME.exec(text)?.[1] ?? null;
 }
 
 /**

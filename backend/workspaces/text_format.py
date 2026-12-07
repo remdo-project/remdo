@@ -10,6 +10,7 @@ import html
 import json
 import re
 import string
+import unicodedata
 from collections import deque
 from dataclasses import dataclass, field
 
@@ -23,7 +24,8 @@ WHITESPACE = (
     "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008"
     "\u2009\u200a\u2028\u2029\u202f\u205f\u3000"
 )
-NAME = re.compile(rf"^(.*?[^\\{re.escape(WHITESPACE)}])::(?: |$)")
+# As NAME in src/headless/outline-tree/runs.ts, with _is_name.
+NAME = re.compile(r"^([^:]+)::(?: |$)")
 PROPERTY = re.compile(r"^id::(?: |$)")
 # A quote line without `>` continues a paragraph lazily, so its indent is not content.
 QUOTE = re.compile(r"^[ \t]*(?:>[ \t]?)?")
@@ -624,9 +626,16 @@ def _dedent(lines, limit):
 
 
 def _looks_named(text):
-    """Text that reads as `name:: text`: a plain name, free of Markdown, before an unescaped `::`."""
+    """Text that reads as `name:: text` (docs/format.md)."""
     match = NAME.match(text)
-    return match if match and not re.search(r"[*_`\[\]<&\\]", match.group(1)) else None
+    return match if match and _is_name(match.group(1)) else None
+
+
+def _is_name(text):
+    """Letters, marks and numbers in words parted by spaces."""
+    return text.strip(" ") == text and all(
+        char == " " or unicodedata.category(char)[0] in "LMN" for char in text
+    )
 
 
 MARKER_FIELDS = {"number": "start", "heading": "level"}

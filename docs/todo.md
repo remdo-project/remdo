@@ -214,10 +214,6 @@ Gaps:
   whole document on the main thread after each pause in typing: about 180 ms
   for 10,000 notes and 750 ms for 50,000. Choose how to keep typing responsive,
   such as reading off the main thread, under the Client performance contract.
-- **Names with inline Markdown.** Both readers read `- a~~b~~c:: x` with the
-  name `a~~b~~c` and keep it in the text as well, since a name's plain-text
-  test doesn't count `~` as Markdown. That test should match the characters
-  `markdown-it` turns into tokens, in both readers and their shared cases.
 - **Indentation whitespace.** Python's reader, and the TypeScript reader
   matching it, measure indentation and blank lines with `str.strip`, which
   counts U+00A0, U+3000, U+0085 and U+001C to U+001F as space where Markdown
