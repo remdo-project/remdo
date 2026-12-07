@@ -738,9 +738,12 @@ describe('lexical editor session', () => {
     await waitFor(() => expect(['p', 'x', 'y'].map((id) => editorSession.noteRef(id).getChecked())).toEqual([false, false, false]));
 
     // s would be checked with no text to strike through.
+    const eligibility: boolean[] = [];
+    const unsubscribe = editorSession.noteRef('r').subscribe(() => eligibility.push(editorSession.noteRef('r').canToggleChecked()));
+    onTestFinished(unsubscribe);
     await remdo.mutate(() => ($getNoteById('s').getFirstChildOrThrow() as TextNode).remove());
+    await waitFor(() => expect(eligibility).toEqual([false]));
     const before = remdo.getEditorState();
-    expect(editorSession.noteRef('r').canToggleChecked()).toBe(false);
     await expect(editorSession.noteRef('r').toggleChecked()).rejects.toThrow(IneligibleOperationError);
     expect(remdo.getEditorState()).toEqual(before);
   });

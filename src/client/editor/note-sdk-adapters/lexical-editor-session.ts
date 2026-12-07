@@ -69,6 +69,7 @@ interface AddressedNoteValues {
   text: string;
   body: string | null;
   checked: boolean;
+  canToggleChecked: boolean;
   childListType: NoteListType | null;
   childListTypeChanges: readonly NoteListType[];
   childIds: readonly NoteId[];
@@ -118,15 +119,14 @@ function $asNoteOperation(change: () => void): void {
 }
 
 /** The list types setting a note's children to would apply: none for a leaf, or what the text format can't hold. */
-function $childListTypeChanges(note: ListItemNode): NoteListType[] {
-  const document = $branchOf(note);
+function $childListTypeChanges(note: ListItemNode, document = $branchOf(note)): NoteListType[] {
   const target = $requireContentItemNoteId(note);
   return (['bullet', 'number', 'check'] as const).filter((listType) =>
     applies(() => applyOperations(document, [{ op: 'setListType', target, listType }])));
 }
 
-function $canToggleChecked(note: ListItemNode): boolean {
-  return applies(() => checkedTree($branchOf(note), [$requireContentItemNoteId(note)], 'toggle'));
+function $canToggleChecked(note: ListItemNode, document = $branchOf(note)): boolean {
+  return applies(() => checkedTree(document, [$requireContentItemNoteId(note)], 'toggle'));
 }
 
 function capabilityValuesEqual(left: CapabilityValues | null, right: CapabilityValues | null): boolean {
@@ -151,6 +151,7 @@ function addressedNoteValuesEqual(
       && left.parentId === right.parentId
       && left.folded === right.folded
       && left.checked === right.checked
+      && left.canToggleChecked === right.canToggleChecked
       && left.childListType === right.childListType
       && left.childListTypeChanges.join() === right.childListTypeChanges.join()
       && sameIds(left.childIds, right.childIds)
@@ -253,15 +254,20 @@ export function createLexicalEditorSessionRuntime({
 
   const readNoteObservation = (noteId: NoteId): AddressedNoteValues | null | undefined => {
     try {
-      return readAddressedNote(noteId, (note) => note === null ? null : {
-        parentId: $getParentNoteId(note),
-        folded: $isNoteFolded(note),
-        text: getNoteOwnText(note),
-        body: getNoteBodyText(note),
-        checked: $getNoteChecked(note) === true,
-        childListType: $getNestedListType(note),
-        childListTypeChanges: $childListTypeChanges(note),
-        childIds: $getNestedChildNoteIds(note),
+      return readAddressedNote(noteId, (note) => {
+        if (note === null) return null;
+        const branch = $branchOf(note);
+        return {
+          parentId: $getParentNoteId(note),
+          folded: $isNoteFolded(note),
+          text: getNoteOwnText(note),
+          body: getNoteBodyText(note),
+          checked: $getNoteChecked(note) === true,
+          canToggleChecked: $canToggleChecked(note, branch),
+          childListType: $getNestedListType(note),
+          childListTypeChanges: $childListTypeChanges(note, branch),
+          childIds: $getNestedChildNoteIds(note),
+        };
       });
     } catch {
       // Invalidate the observation; consumers reread to receive the original error.
