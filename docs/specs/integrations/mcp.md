@@ -24,14 +24,17 @@ read a document or one note's subtree, append notes, and set a note's child
 [list type](../outliner/list-types.md#type-conversion). They act on
 [notebooks](../outliner/note-model.md#note-kinds) through
 [note operations](../outliner/note-operations.md): a document is a notebook,
-holding the notes of its document.
+holding the notes of its document. Each tool's description names the note tool
+that supersedes it.
 
 The server also offers one tool per
 [note operation](../outliner/note-operations.md#operations), named after it,
 such as `read_note`, `insert_note` and `delete_note`. Each applies one
 operation and addresses notes by
 [reference](../outliner/note-model.md#note-kinds), so reading `me` lists the
-user's notebooks.
+user's notebooks. Their results give each notebook and note their
+[URL](../outliner/note-ids.md#ids-in-notebooks), except for deleted notes, in
+dry runs, and for notes addressed by path.
 
 - A document's title is its notebook's name: 1 to 200 characters, not all
   whitespace.

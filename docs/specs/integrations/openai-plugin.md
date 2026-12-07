@@ -12,10 +12,10 @@ Unchanged sources produce byte-identical ZIPs.
 On the [development instance](../../guides/local-development.md#run-main-development), the [walkthrough](../demo/demo-video.md) demonstrates the
 [manifest's review cases](../../../plugins/openai/plugin.json) through live OpenAI client interaction beside RemDo, showing
 persisted results.
-Negative cases leave documents unchanged; unrelated requests call no RemDo tools.
+Negative cases leave notebooks unchanged; unrelated requests call no RemDo tools.
 
-The [access check](../access/access-control.md#sources) uses the same account and read request for an owned document
-and an existing unshared document, changing only the document ID. It requires a
+The [access check](../access/access-control.md#sources) uses the same account and read request for an owned notebook
+and an existing unshared notebook, changing only the notebook ID. It requires a
 successful read and a RemDo access denial respectively.
 
 The recording identifies the client, account and connection state without

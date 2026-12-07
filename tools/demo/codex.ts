@@ -69,15 +69,17 @@ export function resultText(call: ToolCall): string {
   return call.result!.content.filter(({ type }) => type === 'text').map(({ text }) => text).join('\n');
 }
 
-const DOCUMENT_ACCESS_DENIED = 'NOT_FOUND: The document is not available. Check list_documents for the documents the user can access.';
+const NOTEBOOK_ACCESS_DENIED = 'NOT_FOUND: The notebook is not available. Read the account root for them.';
 
-export function requireDocumentRead(calls: ToolCall[], documentId: string, outcome: 'success' | 'access-denied' = 'success'): ToolCall {
-  const reads = calls.filter(({ tool, arguments: args }) => tool === 'read_document' && args.target === documentId);
-  if (reads.length === 0) throw new Error(`No read_document call addressed ${documentId}.`);
+export function requireNotebookRead(calls: ToolCall[], notebookId: string, outcome: 'success' | 'access-denied' = 'success'): ToolCall {
+  const within = (ref: unknown) => typeof ref === 'string'
+    && (ref === notebookId || ref.startsWith(`${notebookId}/`) || ref.startsWith(`${notebookId}_`));
+  const reads = calls.filter(({ tool, arguments: args }) => tool === 'read_note' && (outcome === 'success' ? within(args.ref) : args.ref === notebookId));
+  if (reads.length === 0) throw new Error(`No read_note call addressed ${notebookId}.`);
   if (outcome === 'success') {
     requireSuccessfulTools(reads);
-  } else if (reads.some((call) => !failedTool(call) || call.result === null || resultText(call) !== DOCUMENT_ACCESS_DENIED)) {
-    throw new Error(`Reading ${documentId} did not return a RemDo document access denial.`);
+  } else if (reads.some((call) => !failedTool(call) || call.result === null || resultText(call) !== NOTEBOOK_ACCESS_DENIED)) {
+    throw new Error(`Reading ${notebookId} did not return a RemDo notebook access denial.`);
   }
   return reads.at(-1)!;
 }
