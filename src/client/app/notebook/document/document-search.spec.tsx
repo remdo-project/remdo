@@ -477,6 +477,21 @@ describe('document search', () => {
     expect(getActiveResultLabel()).toBe('note3');
   });
 
+  it('highlights the result the pointer returns to after an arrow key moved the highlight', async () => {
+    renderDocumentRoute();
+
+    const searchInput = await openSearch();
+    const pointed = await findResultByLabel('note2');
+    fireEvent.mouseMove(pointed, { clientX: 10, clientY: 20 });
+    await act(async () => {
+      fireEvent.keyDown(searchInput, { key: 'ArrowDown' });
+    });
+
+    fireEvent.mouseLeave(pointed);
+    fireEvent.mouseMove(pointed, { clientX: 12, clientY: 20 });
+    expect(getActiveResultLabel()).toBe('note2');
+  });
+
   it("doesn't highlight a result on a move without motion", async () => {
     renderDocumentRoute();
 
