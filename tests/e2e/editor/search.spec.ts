@@ -1,15 +1,7 @@
 import type { Locator } from '#editor/fixtures';
-import { expect, test } from '#editor/fixtures';
+import { expect, isolatedTest as test } from '#editor/fixtures';
 import { documentShell, editorLocator } from '#editor/locators';
 import { createEditorDocumentPathRegExp } from './_support/routes';
-
-// Every test's document is a notebook of the same user, so other tests' matching
-// notes join the results under "Other notebooks".
-function currentNotebookResults(shell: Locator) {
-  return shell.locator(
-    'xpath=.//*[@data-search-result-item][not(ancestor::*[@role="group"][*[normalize-space()="Other notebooks"]])]',
-  );
-}
 
 async function readHighlightStyle(locator: Locator) {
   return locator.evaluate((element: HTMLElement) => {
@@ -86,7 +78,7 @@ test.describe('Search', () => {
 
     const shell = editorLocator(page)
       .locator('xpath=ancestor-or-self::*[contains(@class,"document-editor-shell")]');
-    const resultItems = currentNotebookResults(shell);
+    const resultItems = shell.locator('[data-search-result-item]');
     const searchInput = page.getByRole('combobox', { name: 'Search document' });
 
     await searchInput.click();
@@ -116,7 +108,7 @@ test.describe('Search', () => {
 
     const shell = editorLocator(page)
       .locator('xpath=ancestor-or-self::*[contains(@class,"document-editor-shell")]');
-    const resultItems = currentNotebookResults(shell);
+    const resultItems = shell.locator('[data-search-result-item]');
     const searchInput = page.getByRole('combobox', { name: 'Search document' });
 
     await searchInput.click();
@@ -184,7 +176,7 @@ test.describe('Search', () => {
 
       const shell = editorLocator(page)
         .locator('xpath=ancestor-or-self::*[contains(@class,"document-editor-shell")]');
-      const resultItems = currentNotebookResults(shell);
+      const resultItems = shell.locator('[data-search-result-item]');
       const searchInput = page.getByRole('combobox', { name: 'Search document' });
 
       await searchInput.click();
