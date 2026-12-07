@@ -1,7 +1,7 @@
 // Note operations (docs/specs/outliner/note-operations.md) on a document's outline tree, as
 // backend/workspaces/source.py applies them to its file. tests/fixtures/note-operations pins the two.
 
-import { createNoteIdAvoiding } from '#domain/notes/ids';
+import { createNoteIdAvoiding, createUniqueNoteId } from '#domain/notes/ids';
 import { asRead, bodyBlocks, linesOf, readDocument, readText } from '../text-format/read';
 import { bodySource, textOf } from '../text-format/write';
 import { $applyTree, sameJson } from './apply';
@@ -264,8 +264,7 @@ class Call {
     const owner = note ?? this.tree;
     const ids = idsOf(this.tree);
     if (owner.id !== null && ids.filter((id) => id === owner.id).length === 1) return { ref: note?.cacheId ?? null, id: owner.id };
-    const taken = new Set([...ids, ...inOrder(this.tree.children).flatMap((each) => each.cacheId ?? [])]);
-    const id = note && !ids.includes(note.cacheId!) ? note.cacheId! : createNoteIdAvoiding(taken);
+    const id = note && !ids.includes(note.cacheId!) ? note.cacheId! : createUniqueNoteId();
     const [tree, node] = edited(this.tree, note?.cacheId ?? null);
     node.id = id;
     if (note) (node as OutlineNote).cacheId = id;

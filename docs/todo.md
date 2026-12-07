@@ -158,7 +158,9 @@ Steps, in order:
       notes API, replacing the [editor session](specs/outliner/editor-session.md)'s
       kinds (its document root, editor note and collection); the menu, search
       and Home move onto them. Set content given as replacements needs the
-      file's text, so it goes to the notes API.
+      file's text, so it goes to the notes API, as does Ensure ID until the
+      browser knows the notebook's other IDs: it would keep an ID another
+      document shares.
    2. Indent, outdent, move up, move down and toggle checked as public
       commands over operations, with the toolbars and keymap moving onto them
       and the indentation, reordering and deletion specs reconciled. The
