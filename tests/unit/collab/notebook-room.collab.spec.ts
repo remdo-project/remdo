@@ -1,11 +1,8 @@
-import assert from 'node:assert';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { HocuspocusProvider } from '@hocuspocus/provider';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { config } from '#config';
-import { requestPersistence } from '#collaboration/persistence-barrier';
-import { asCollaborationProviderEvents, createProviderFactory, waitForSync } from '#collaboration/runtime';
+import { createProviderFactory } from '#collaboration/runtime';
 import { CollabSession } from '#collaboration/session';
 import { resolveApiServerOrigin, resolveCollabServerOrigin } from '#platform/net/origins';
 import { notebookRoom } from '#platform/net/notebook-room';
@@ -13,7 +10,7 @@ import type { Document, OutlineNote, TreeNote } from '../../../src/headless/outl
 import { applyTree, readTree } from '../../../src/headless/outline-tree/yjs';
 import { createTestAuthAccount } from '#tests-common/auth-account';
 import { installAuthenticatedApiFetch } from './_support/auth';
-import { call, createNotebook, readme } from './_support/notebooks';
+import { call, createNotebook, openNotebookRoom, readme } from './_support/notebooks';
 import { COLLAB_LONG_TIMEOUT_MS } from './_support/timeouts';
 
 const execute = promisify(execFile);
@@ -51,24 +48,6 @@ function retext(tree: Document, from: string, to: string): Document {
   return copy;
 }
 
-async function open(notebook: string) {
-  const { provider, doc } = createProviderFactory({ visibleOrigin: resolveCollabServerOrigin() })(notebookRoom(notebook), new Map());
-  assert(provider instanceof HocuspocusProvider);
-  await provider.connect();
-  await waitForSync(asCollaborationProviderEvents(provider));
-  return {
-    doc,
-    async persisted() {
-      await waitForSync(asCollaborationProviderEvents(provider));
-      await requestPersistence(provider);
-    },
-    close() {
-      provider.destroy();
-      doc.destroy();
-    },
-  };
-}
-
 describe('notebook rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
   let restore: () => void;
   beforeAll(async () => {
@@ -78,7 +57,7 @@ describe('notebook rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
 
   it('load the document from its file and save edits back as its text', async () => {
     const notebook = await createNotebook('- a\n- b\n');
-    const room = await open(notebook);
+    const room = await openNotebookRoom(notebook);
     try {
       expect(texts(readTree(room.doc))).toEqual(['a', 'b']);
 
@@ -94,7 +73,7 @@ describe('notebook rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
   it('show a verbatim note an edit leaves plain as typed until the document opens again', async () => {
     const notebook = await createNotebook('- see **this** <https://x.com>\n');
     const runsOf = (doc: Document) => (doc.children[0] as OutlineNote).runs;
-    const room = await open(notebook);
+    const room = await openNotebookRoom(notebook);
     try {
       const edited = readTree(room.doc);
       (edited.children[0] as OutlineNote).runs = [{ kind: 'verbatim', text: 'see **this**' }];
@@ -110,7 +89,7 @@ describe('notebook rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
 
     // A room still open from before the close shows the state it holds, so open until one loads.
     await expect.poll(async () => {
-      const again = await open(notebook);
+      const again = await openNotebookRoom(notebook);
       try {
         return runsOf(readTree(again.doc));
       } finally {
@@ -124,7 +103,7 @@ describe('notebook rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
 
   it('save a deletion-only edit before the persistence barrier resolves', async () => {
     const notebook = await createNotebook('- a\n- b\n');
-    const room = await open(notebook);
+    const room = await openNotebookRoom(notebook);
     try {
       const tree = readTree(room.doc);
       applyTree(room.doc, { ...tree, children: tree.children.filter((note) => textOf(note) !== 'b') });
@@ -152,7 +131,7 @@ describe('notebook rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
       '',
     ].join('\n');
     const notebook = await createNotebook(file);
-    const room = await open(notebook);
+    const room = await openNotebookRoom(notebook);
     try {
       applyTree(room.doc, retext(readTree(room.doc), 'plain', 'plain typed'));
       await room.persisted();
@@ -165,7 +144,7 @@ describe('notebook rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
 
   it('open an empty notebook without writing its file', async () => {
     const notebook = await createNotebook('');
-    const room = await open(notebook);
+    const room = await openNotebookRoom(notebook);
     try {
       await room.persisted();
 
@@ -177,7 +156,7 @@ describe('notebook rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
 
   it('save the state recovered from the file before any client syncs', async () => {
     const notebook = await createNotebook('- a\n');
-    const room = await open(notebook);
+    const room = await openNotebookRoom(notebook);
     try {
       const loaded = await loadContent(notebook);
 
@@ -190,7 +169,7 @@ describe('notebook rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
 
   it('keep the cache IDs of notes an outside change to the file continues, an edited one too', async () => {
     const notebook = await createNotebook('- a\n- b\n- c\n');
-    const room = await open(notebook);
+    const room = await openNotebookRoom(notebook);
     try {
       const before = cacheIds(readTree(room.doc));
       const path = `${notebook}/README.md`;
@@ -207,7 +186,7 @@ describe('notebook rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
 
   it('keep the cache IDs of a closed document through an operation by cache-ID reference', async () => {
     const notebook = await createNotebook('- a\n- b\n');
-    const first = await open(notebook);
+    const first = await openNotebookRoom(notebook);
     let before: (string | null)[];
     try {
       await first.persisted();
@@ -218,7 +197,7 @@ describe('notebook rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
     const { refs } = await readNotes(notebook);
     await call([{ op: 'setText', target: refs.get('b')!, text: 'b by agent' }]);
 
-    const again = await open(notebook);
+    const again = await openNotebookRoom(notebook);
     try {
       await expect.poll(() => texts(readTree(again.doc))).toEqual(['a', 'b by agent']);
       expect(cacheIds(readTree(again.doc))).toEqual(before);
@@ -233,7 +212,7 @@ describe('notebook rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
     const path = `${notebook}/README.md`;
     await call([{ op: 'setContent', target: path, content: '- new\n- a\n- b\n' }], { [path]: read.version });
 
-    const room = await open(notebook);
+    const room = await openNotebookRoom(notebook);
     try {
       await room.persisted();
       const { refs } = await readNotes(notebook);
@@ -246,8 +225,8 @@ describe('notebook rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
 
   it('merge a note operation into an open room at once, keeping what its clients typed', async () => {
     const notebook = await createNotebook('- a\n- b\n- c\n');
-    const first = await open(notebook);
-    const second = await open(notebook);
+    const first = await openNotebookRoom(notebook);
+    const second = await openNotebookRoom(notebook);
     try {
       const { refs } = await readNotes(notebook);
       applyTree(first.doc, retext(readTree(first.doc), 'a', 'a by first'));
@@ -269,7 +248,7 @@ describe('notebook rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
 
   it('apply an operation stating no version to the document a room saved and typed into since its read', async () => {
     const notebook = await createNotebook('- a\n- b\n- c\n');
-    const room = await open(notebook);
+    const room = await openNotebookRoom(notebook);
     try {
       const { refs } = await readNotes(notebook);
       applyTree(room.doc, retext(readTree(room.doc), 'a', 'a saved'));
@@ -288,7 +267,7 @@ describe('notebook rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
 
   it('merge inserted, deleted and moved notes into an open room, keeping what was typed', async () => {
     const notebook = await createNotebook('- a\n- b\n- c\n');
-    const room = await open(notebook);
+    const room = await openNotebookRoom(notebook);
     try {
       const { refs } = await readNotes(notebook);
       applyTree(room.doc, retext(readTree(room.doc), 'a', 'a typed'));
@@ -314,7 +293,7 @@ describe('notebook rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
 
   it('keep the cache ID of a note an operation edits in an open room', async () => {
     const notebook = await createNotebook('- a\n- b\n');
-    const room = await open(notebook);
+    const room = await openNotebookRoom(notebook);
     try {
       const before = cacheIds(readTree(room.doc));
       const { refs } = await readNotes(notebook);
@@ -329,7 +308,7 @@ describe('notebook rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
 
   it('take Set content behind an open room, keeping what was typed in notes it leaves alone', async () => {
     const notebook = await createNotebook('- a\n- b\n');
-    const room = await open(notebook);
+    const room = await openNotebookRoom(notebook);
     try {
       applyTree(room.doc, retext(readTree(room.doc), 'a', 'a typed'));
       const path = `${notebook}/README.md`;

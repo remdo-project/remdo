@@ -176,7 +176,10 @@ receive the DSN. **Deterministic.**
 
 The Python HTTP service, collaboration server, and browser app report unhandled
 failures; the browser app also reports errors that an error boundary or the
-editor catches. The [MCP server](../integrations/mcp.md#tools) also reports a
+editor catches. The collaboration server also reports a room state that it
+refuses because it doesn't convert, as
+[notebook document state](../../architecture.md#notebook-document-state)
+describes. The [MCP server](../integrations/mcp.md#tools) also reports a
 tool call that fails as `UNAVAILABLE`, `OUTCOME_UNCONFIRMED`, or `INTERNAL`. A
 failing server process still exits unsuccessfully, after a bounded delivery
 attempt. Reports identify the build revision and the

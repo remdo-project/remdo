@@ -29,13 +29,18 @@ const noPeers: Provider = {
   on: () => {},
 };
 
+// Production's editor reports an error loading a state and reads on with what loaded, which can be
+// nothing: a tree read or changed from there would drop the notes the state holds.
+function rethrow(error: Error): never {
+  throw error;
+}
+
 function withEditor<T>(
   doc: Doc,
   run: (editor: LexicalEditor, binding: ReturnType<typeof createBindingV2__EXPERIMENTAL>) => T,
-  onError = editorConfig.onError,
   nodes: Klass<LexicalNode>[] = [],
 ): T {
-  const editor = createEditor({ ...editorConfig, nodes: [...editorConfig.nodes ?? [], ...nodes], onError });
+  const editor = createEditor({ ...editorConfig, nodes: [...editorConfig.nodes ?? [], ...nodes], onError: rethrow });
   const binding = createBindingV2__EXPERIMENTAL(editor, 'outline-tree', doc, new Map([['outline-tree', doc]]));
   syncYjsStateToLexicalV2__EXPERIMENTAL(binding, noPeers);
   editor.update(() => {}, { discrete: true });
@@ -44,16 +49,13 @@ function withEditor<T>(
 
 /**
  * What `read` returns from a document's current Yjs state, read as the editor holds it, with any
- * further `nodes` it holds. An error loading the state throws, where production's editor would
- * report it and read what loaded.
+ * further `nodes` it holds.
  */
 export function readDoc<T>(doc: Doc, read: () => T, nodes: Klass<LexicalNode>[] = []): T {
-  return withEditor(doc, (editor) => editor.getEditorState().read(read), (error) => {
-    throw error;
-  }, nodes);
+  return withEditor(doc, (editor) => editor.getEditorState().read(read), nodes);
 }
 
-/** The tree of a document's current Yjs state. */
+/** The tree of a document's current Yjs state. Like every conversion here, a state that doesn't load whole throws. */
 export function readTree(doc: Doc): Document {
   return withEditor(doc, (editor) => editor.getEditorState().read($readTree));
 }

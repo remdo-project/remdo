@@ -305,12 +305,19 @@ keeps the cache IDs this gives, and the file is unchanged.
   save.
 - **Refusal:** a save whose text is over the file limit or whose tree is
   malformed, or a load or save of a file that isn't UTF-8 text, writes nothing
-  and is [reported](specs/runtime/configuration.md#error-reporting). The room
+  and is [reported](specs/runtime/configuration.md#error-reporting). So is a
+  save, or a load that applies the file, whose room state doesn't convert
+  whole, as one holding a node type the hub's version doesn't know. The room
   tries again only after its next edit, and may unload with the edits left to
   its clients. Until a save succeeds, its clients, including ones joining
   later, show that the file holds none of their edits since, and why; a client
   whose load is refused shows that the document can't open, and stops
   reconnecting. **Deterministic.**
+- **Sync failure:** a client that can't apply a change to the document's
+  state, as one from a newer release with a node type it doesn't know, stops
+  syncing before anything its editor holds from then reaches the hub or its
+  [cached copy](#offline-application-behavior), reports the error, and shows
+  that the document must be reloaded. **Deterministic.**
 
 One active instance owns collaboration writes. Its SQLite database when
 selected uses its persistent storage root; its
