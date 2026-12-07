@@ -201,6 +201,15 @@ class WorkspaceRoomTests(TestCase):
         self.assertTrue(outline_tree.same(loaded["tree"], tree_of("- see **this**\n")))
         self.assertNotIn("tree", self.load())
 
+    def test_a_tree_that_doesnt_read_back_takes_a_deleted_file_at_the_next_load(self):
+        version = self.save(UNLINKED, None).json()["version"]
+        store.commit(self.workspace, self.owner, "agent", {"README.md": (version, None)})
+
+        loaded = self.load()
+
+        self.assertIsNone(loaded["version"])
+        self.assertTrue(outline_tree.same(loaded["tree"], tree_of("")))
+
     def test_a_save_that_reads_back_again_leaves_the_next_load_nothing_to_apply(self):
         version = self.save(UNLINKED, None).json()["version"]
 

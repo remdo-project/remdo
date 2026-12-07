@@ -157,7 +157,7 @@ def _write(workspace, base, state, tree, canonical, loading, author):
     # while the note is being typed in, the reading would change it under the caret.
     fields = {
         "state": state,
-        "version": version if loading or current is tree else None,
+        "version": version if loading or current is tree else "",
         "tree": current,
     }
     if not DocumentState.objects.filter(workspace=locked).update(**fields):
