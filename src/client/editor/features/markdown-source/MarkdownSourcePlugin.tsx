@@ -8,7 +8,7 @@ import { $readTree } from '../../../../headless/outline-tree/read';
 import { droppedIds, trackCacheIds } from '../../../../headless/outline-tree/track';
 import type { Document } from '../../../../headless/outline-tree/tree';
 import { applyTree, readTree, saveTree } from '../../../../headless/outline-tree/yjs';
-import type { readDocument } from '../../../../headless/text-format/read';
+import { readDocument } from '../../../../headless/text-format/read';
 import type { SourceHandle } from './source-editor';
 import { writeTree } from './text-format-api';
 import './markdown-source.css';
@@ -52,7 +52,6 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
   const hostRef = useRef<HTMLDivElement | null>(null);
   const [loaded, setLoaded] = useState<'loading' | 'ready' | 'failed'>('loading');
   const sourceRef = useRef<SourceHandle | null>(null);
-  const readRef = useRef<typeof readDocument | null>(null);
   const baseRef = useRef<Agreed | null>(null);
   // The saved text, whose spelling the pane keeps until both sides first agree.
   const savedRef = useRef<string | null>(null);
@@ -101,10 +100,9 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
     const text = closing ?? sourceRef.current?.text();
     const agreed = baseRef.current;
     const doc = session.getDoc();
-    const read = readRef.current;
-    if (text === undefined || !agreed || !doc || !read) return;
+    if (text === undefined || !agreed || !doc) return;
     ++sequenceRef.current;
-    const next = read(text);
+    const next = readDocument(text);
     let dropped = droppedIds(agreed.tree, next);
     if (dropped.length > 0) {
       const deletedInOutline = new Set(droppedIds(agreed.tree, editor.getEditorState().read($readTree)));
@@ -159,13 +157,12 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
     if (warning) edited();
   });
 
-  // CodeMirror and the text format's reader load with the pane, outside the editor's own bundle.
+  // CodeMirror loads with the pane, outside the editor's own bundle.
   useEffect(() => {
     let current = true;
     let handle: SourceHandle | null = null;
-    Promise.all([import('./source-editor'), import('../../../../headless/text-format/read')]).then(([{ createSourceEditor }, { readDocument }]) => {
+    import('./source-editor').then(({ createSourceEditor }) => {
       if (!current || !hostRef.current) return;
-      readRef.current = readDocument;
       handle = createSourceEditor(hostRef.current, edited);
       handle.replace(baseRef.current?.text ?? '');
       sourceRef.current = handle;

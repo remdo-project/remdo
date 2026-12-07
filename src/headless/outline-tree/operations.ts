@@ -50,6 +50,9 @@ const OFFERED: Record<'document' | 'outline' | 'body', ReadonlyArray<NoteOperati
   body: ['move', 'delete', 'setText'],
 };
 
+// The kinds as Read gives them.
+const KIND_NAMES = { document: 'a document', outline: 'an outlineNote', body: 'a body' };
+
 type Owner = Document | OutlineNote;
 type Heading = OutlineNote & { marker: { kind: 'heading'; level: number } };
 
@@ -110,7 +113,7 @@ class Call {
     const ref = operation.op === 'insert' ? operation.parent : operation.target;
     const note = this.note(ref, field);
     const kind = note === null ? 'document' : note.kind;
-    if (!OFFERED[kind].includes(operation.op)) this.refuse(`${field}: a ${kind === 'outline' ? 'outline note' : kind} doesn't offer ${operation.op}.`.replace('a outline', 'an outline'));
+    if (!OFFERED[kind].includes(operation.op)) this.refuse(`${field}: ${KIND_NAMES[kind]} doesn't offer ${operation.op}.`);
     switch (operation.op) {
       case 'insert': return this.insert(ref, operation);
       case 'move': return this.move(note!, operation);

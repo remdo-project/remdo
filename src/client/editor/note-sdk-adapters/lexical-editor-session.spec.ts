@@ -1,9 +1,10 @@
 import { $getNoteById, $getNoteByText, createMountedLexicalEditor, getNoteKey, meta, placeCaretAtNote, selectNoteRange, typeText } from '#tests';
 import { $getNoteChecked, markerState } from '#client/editor/outline/note-state';
 import { waitFor } from '@testing-library/react';
-import { $createListItemNode, $createListNode } from '@lexical/list';
+import { $createListItemNode, $createListNode, $isListItemNode } from '@lexical/list';
 import {
   $createTextNode,
+  $getNodeByKey,
   $getRoot,
   $setState,
   createEditor,
@@ -30,7 +31,7 @@ import { $isNoteFolded, $setNoteFolded } from '#client/editor/outline/fold-state
 import { $requireRootContentList } from '#client/editor/outline/schema';
 import { $resolveViewRoot, setViewRoot } from '#client/editor/outline/view-root';
 import { editorNodes } from '#client/editor/runtime/nodes';
-import { noteIdState } from '#client/editor/runtime/note-ids/note-id-state';
+import { $getNoteId, noteIdState } from '#client/editor/runtime/note-ids/note-id-state';
 import { createLexicalEditorSessionRuntime } from './lexical-editor-session';
 
 async function flushObservations(): Promise<void> {
@@ -682,6 +683,32 @@ describe('lexical editor session', () => {
     // g would be a heading under a list item.
     await expect(editorSession.noteRef('p').setChildListType('bullet')).rejects.toThrow(IneligibleOperationError);
     expect(remdo.getEditorState()).toEqual(before);
+  });
+
+  it('changes only the converted notes', meta({ document: '- a\n- p\n    - x\n    - y\n- b\n    - c' }), async ({ remdo }) => {
+    const editorSession = remdo.editorSession;
+    await placeCaretAtNote(remdo, 'a');
+    await typeText(remdo, ' ');
+    await remdo.mutate(() => {
+      $addNoteBody($getNoteById('a')).append($createTextNode('details'));
+    });
+    await editorSession.noteRef('b').toggleChecked();
+    await editorSession.noteRef('b').toggleFold();
+    const dirty: string[] = [];
+    onTestFinished(remdo.editor.registerUpdateListener(({ dirtyElements, dirtyLeaves, editorState }) => {
+      editorState.read(() => {
+        for (const key of [...dirtyElements.keys(), ...dirtyLeaves]) {
+          const node = $getNodeByKey(key);
+          dirty.push($isListItemNode(node) ? $getNoteId(node) ?? 'wrapper' : node?.getType() ?? key);
+        }
+      });
+    }));
+
+    await editorSession.noteRef('p').setChildListType('number');
+
+    // The lists and the item wrapping p's children are dirty only as the converted notes' ancestors.
+    expect(dirty.toSorted()).toEqual(['list', 'list', 'root', 'wrapper', 'x', 'y']);
+    expect(editorSession.noteRef('b').getFolded()).toBe(true);
   });
 
   it('notifies on checked-state changes and disappearance, with identifiable missing-note reads', meta({ fixture: 'tree' }), async ({ remdo }) => {
