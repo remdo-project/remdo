@@ -30,6 +30,7 @@ async function loadContent(notebook: string) {
   const response = await fetch(`${resolveApiServerOrigin()}/internal/collaboration/notebooks/${notebook}/content`, {
     headers: { 'X-Remdo-Collaboration-Secret': config.env.COLLAB_INTERNAL_SECRET },
   });
+  expect(response.ok).toBe(true);
   return await response.json() as { version: string | null; tree?: unknown };
 }
 
