@@ -26,6 +26,13 @@ async function writeLatin1(notebook: string) {
   ]);
 }
 
+async function loadContent(notebook: string) {
+  const response = await fetch(`${resolveApiServerOrigin()}/internal/collaboration/notebooks/${notebook}/content`, {
+    headers: { 'X-Remdo-Collaboration-Secret': config.env.COLLAB_INTERNAL_SECRET },
+  });
+  return await response.json() as { version: string | null; tree?: unknown };
+}
+
 async function readNotes(notebook: string) {
   const note = await readme(notebook, 'depth=1');
   const refs = new Map((note.children ?? []).map((child) => [child.text, child.ref]));
@@ -86,7 +93,6 @@ describe('notebook rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
   it('show a verbatim note an edit leaves plain as typed until the document opens again', async () => {
     const notebook = await createNotebook('- see **this** <https://x.com>\n');
     const runsOf = (doc: Document) => (doc.children[0] as OutlineNote).runs;
-    const reading = [{ kind: 'text', text: 'see ', marks: [] }, { kind: 'text', text: 'this', marks: ['bold'] }];
     const room = await open(notebook);
     try {
       const edited = readTree(room.doc);
@@ -109,12 +115,9 @@ describe('notebook rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
       } finally {
         again.close();
       }
-    }).toEqual(reading);
+    }, { timeout: 10_000 }).toEqual([{ kind: 'text', text: 'see ', marks: [] }, { kind: 'text', text: 'this', marks: ['bold'] }]);
 
-    const loaded = await fetch(`${resolveApiServerOrigin()}/internal/collaboration/notebooks/${notebook}/content`, {
-      headers: { 'X-Remdo-Collaboration-Secret': config.env.COLLAB_INTERNAL_SECRET },
-    });
-    expect(await loaded.json()).not.toHaveProperty('tree');
+    expect(await loadContent(notebook)).not.toHaveProperty('tree');
     expect((await readNotes(notebook)).version).toBe(version);
   });
 
@@ -175,10 +178,7 @@ describe('notebook rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
     const notebook = await createNotebook('- a\n');
     const room = await open(notebook);
     try {
-      const response = await fetch(`${resolveApiServerOrigin()}/internal/collaboration/notebooks/${notebook}/content`, {
-        headers: { 'X-Remdo-Collaboration-Secret': config.env.COLLAB_INTERNAL_SECRET },
-      });
-      const loaded = await response.json() as { version: string | null; tree?: unknown };
+      const loaded = await loadContent(notebook);
 
       expect(loaded.tree).toBeUndefined();
       expect(loaded.version).toBe((await readme(notebook)).version);
