@@ -13,6 +13,7 @@ import type { Document as OutlineDocument } from '../headless/outline-tree/tree'
 import { DJANGO_REQUEST_TIMEOUT_MS, requestDjango } from '#platform/net/django-request';
 import { decodePersistenceMessage, encodePersistenceMessage } from '#platform/net/persistence-barrier';
 import { LOAD_REFUSED } from '#platform/net/collaboration-errors';
+import { reportHandledError } from '#platform/server-error-reporting';
 import {
   DOCUMENT_LIST_CHANGED,
   DOCUMENT_LIST_KEEPALIVE,
@@ -50,14 +51,30 @@ class DocumentDeleted extends Error {
   constructor() { super('collaboration.document-deleted'); }
 }
 
-// Django refused a notebook room's file for good: a save, retried only after another edit, or a
-// load, whose `reason` stops its clients reconnecting.
+// Django refused a notebook room's file for good, or the room its own state: a save, retried only
+// after another edit, or a load, whose `reason` stops its clients reconnecting.
 class FileRefused extends Error {
   readonly reason = LOAD_REFUSED;
   readonly code: string;
-  constructor(body: Buffer) {
+  constructor(code: string) {
     super('collaboration.file-refused');
-    this.code = (JSON.parse(body.toString()) as { code: string }).code;
+    this.code = code;
+  }
+}
+
+function refusal(body: Buffer) {
+  return new FileRefused((JSON.parse(body.toString()) as { code: string }).code);
+}
+
+// A room's state that doesn't convert whole, as one holding a node type this version doesn't know,
+// fails the same way every time, so the room refuses it as Django refuses a file.
+function convertible<A extends unknown[], T>(name: string, convert: (...args: A) => T, ...args: A): T {
+  try {
+    return convert(...args);
+  } catch (error) {
+    console.error('collaboration.state-unconvertible', name);
+    reportHandledError(error);
+    throw new FileRefused('UNREADABLE_STATE');
   }
 }
 
@@ -154,7 +171,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
   }
 
   function putNotebook(name: string, doc: Y.Doc, version: string | null, load: boolean, author?: string) {
-    const { tree, state } = saveTree(doc);
+    const { tree, state } = convertible(name, saveTree, doc);
     return requestDjango(endpoint(name, 'content'), {
       method: 'PUT',
       headers: { ...internalHeaders, 'Content-Type': 'application/json' },
@@ -218,7 +235,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
     try {
       const response = await saveNotebookRoom(document);
       if (response.status === 404) throw new DocumentDeleted();
-      if (response.status === 422) throw new FileRefused(response.body);
+      if (response.status === 422) throw refusal(response.body);
       if (!response.ok) throw new Error('collaboration.store-failed');
       if (dirty.get(document) === savedRevision) dirty.delete(document);
       forgetRetry(document);
@@ -255,9 +272,9 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
     if (loaded.state) Y.applyUpdate(doc, Buffer.from(loaded.state, 'base64'));
     let { version, tree } = loaded;
     while (tree) {
-      applyTree(doc, tree);
+      convertible(name, applyTree, doc, tree);
       const response = await putNotebook(name, doc, version, true).catch(() => null);
-      if (response?.status === 422) throw new FileRefused(response.body);
+      if (response?.status === 422) throw refusal(response.body);
       if (!response || (!response.ok && response.status !== 409)) throw new CollaborationUnavailable('collaboration.load-failed');
       ({ version, tree } = JSON.parse(response.body.toString()) as NotebookContent);
     }
@@ -307,7 +324,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
       throw new CollaborationUnavailable('collaboration.load-failed');
     }
     if (response.status === 404) throw new DocumentDeleted();
-    if (response.status === 422) throw new FileRefused(response.body);
+    if (response.status === 422) throw refusal(response.body);
     if (!response.ok) throw new CollaborationUnavailable('collaboration.load-failed');
     return response.body;
   }

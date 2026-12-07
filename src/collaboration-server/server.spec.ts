@@ -14,6 +14,9 @@ import { asCollaborationProviderEvents, createProviderFactory, waitForSync } fro
 import { CollabSession } from '../collaboration/session';
 import { config } from '#config';
 import { createDeferred } from '../../tests/unit/_support/deferred';
+import { reportHandledError } from '#platform/server-error-reporting';
+
+vi.mock('#platform/server-error-reporting', () => ({ reportHandledError: vi.fn() }));
 
 const secret = config.env.COLLAB_INTERNAL_SECRET;
 let authorizeStatus: number;
@@ -585,6 +588,44 @@ it('refuses a stale save whose file Django refuses to load, trying again only af
   const loads = notebookLoadCount;
   await vi.advanceTimersByTimeAsync(60_000);
   expect(notebookLoadCount).toBe(loads);
+});
+
+function stateWithUnknownNode() {
+  const doc = new Y.Doc();
+  doc.get('root-v2', Y.XmlElement).insert(0, [new Y.XmlElement('unknown')]);
+  return Buffer.from(Y.encodeStateAsUpdate(doc)).toString('base64');
+}
+
+function expectUnconvertibleReported() {
+  const refusals = vi.mocked(console.error).mock.calls.filter(args => args[0] === 'collaboration.state-unconvertible');
+  expect(vi.mocked(reportHandledError).mock.calls).toEqual(refusals.map(() => [expect.objectContaining({ message: expect.stringContaining('not registered') })]));
+  vi.mocked(reportHandledError).mockClear();
+}
+
+it('refuses a notebook room\'s save whose state holds a node it doesn\'t know, writing nothing to its file', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout'] });
+  const { session, provider, doc } = notebookClient();
+  await vi.waitFor(() => expect(provider.synced).toBe(true));
+  doc.get('root-v2', Y.XmlElement).insert(0, [new Y.XmlElement('unknown')]);
+
+  expect(await persist(provider)).toBe('failed');
+  expect(session.snapshot().saveRefusal).toBe('UNREADABLE_STATE');
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(notebookSaves).toEqual([]);
+  provider.disconnect();
+  await vi.waitFor(() => expect(runtime.server.hocuspocus.documents.size).toBe(0));
+  expectUnconvertibleReported();
+  expectDiagnostics(['collaboration.state-unconvertible']);
+});
+
+it('stops a client connecting to a notebook room whose state holds a node it doesn\'t know', async () => {
+  notebookLoads = [{ status: 200, body: { version: 'v2', state: stateWithUnknownNode(), tree: { id: null, children: [] } } }];
+  const { session } = notebookClient();
+
+  await vi.waitFor(() => expect(session.snapshot().denial).toBe('load-refused'));
+  expect(notebookSaves).toEqual([]);
+  expectUnconvertibleReported();
+  expectDiagnostics(['collaboration.state-unconvertible', '[onLoadDocument]']);
 });
 
 it('keeps the file version a notebook room applied when the save after it fails', async () => {

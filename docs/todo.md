@@ -190,9 +190,6 @@ Gaps:
   (see Server capacity under load). Keeping each file version's parsed text, as
   its reading is kept, would skip the file's read; whether that cache is shared
   depends on how saves stop blocking each other, threads or processes.
-- **Partial room saves.** Outside development and tests, the editor's
-  configuration only reports a load error, so a notebook room whose state
-  doesn't load whole reads, and saves to its file, as what loaded.
 
 After cutover:
 

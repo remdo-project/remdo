@@ -32,6 +32,7 @@ const SAVE_REFUSALS: Partial<Record<string, string>> = {
   TOO_LARGE: 'Not saved · too large for its file',
   MALFORMED: 'Not saved · its file can\'t hold this outline',
   UNREADABLE: 'Not saved · its file can\'t be read',
+  UNREADABLE_STATE: 'Not saved · RemDo can\'t read this outline',
 };
 
 const STATUS_CONFIG: Record<StatusKey, { icon: IconComponent }> = {

@@ -5,6 +5,12 @@ import { ERROR_REPORT_DATA_COLLECTION } from './error-reporting';
 
 const FLUSH_TIMEOUT_MS = 2000;
 
+let capture: ((error: unknown) => void) | undefined;
+
+export function reportHandledError(error: unknown): void {
+  capture?.(error);
+}
+
 export async function startServerErrorReporting(): Promise<void> {
   const dsn = config.env.SENTRY_DSN;
   if (config.isTest || !dsn) return;
@@ -38,6 +44,7 @@ export async function startServerErrorReporting(): Promise<void> {
       };
     }),
   });
+  capture = captureException;
 
   // Replaces Node's default crash, which unhandled rejections also reach, so
   // it keeps that outcome: the error on stderr and exit status 1.
