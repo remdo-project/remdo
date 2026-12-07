@@ -121,6 +121,7 @@ jobs:
           retention-days: 7
 
   docker:
+    name: docker (${{ matrix.group }})
     strategy:
       fail-fast: false
       matrix:
