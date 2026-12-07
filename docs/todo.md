@@ -190,14 +190,6 @@ Gaps:
   (see Server capacity under load). Keeping each file version's parsed text, as
   its reading is kept, would skip the file's read; whether that cache is shared
   depends on how saves stop blocking each other, threads or processes.
-- **Indentation whitespace.** Python's reader measures indentation and blank
-  lines with `str.strip`, which counts U+00A0, U+3000, U+0085 and U+001C to
-  U+001F as space where Markdown counts only spaces and tabs, so a body line
-  starting with one, or holding only U+0085, loses it. Its writer's kept-spelling
-  helpers share those rules and change with them.
-- **U+FEFF in the test harness.** The JavaScript `markdown-it` that test
-  documents parse with strips U+FEFF from paragraph edges, where Python's reader
-  and the editor keep it as text, so a test document can't spell one there.
 - **Partial room saves.** Outside development and tests, the editor's
   configuration only reports a load error, so a notebook room whose state
   doesn't load whole reads, and saves to its file, as what loaded.
