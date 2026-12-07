@@ -229,6 +229,16 @@ def _adopted(children, first, end, level):
     return children
 
 
+def _drops_check(before, after):
+    """Whether a checked tree note reads unchecked after a change that left it neither a checkbox
+    nor text to strike through."""
+    return (
+        before["kind"] == "outline"
+        and text_format.is_checked(before)
+        and not text_format.is_checked(after)
+    )
+
+
 def _checked_as(note, checked):
     """A tree note and its descendants checked or unchecked, as far as the text format holds it."""
     if note["kind"] != "outline":
@@ -837,6 +847,8 @@ class Document(File):
         placed = [*children[:at], *nodes, *children[at:]]
         if landing:
             placed = _adopted(placed, at, at + len(nodes), _child_level(parent))
+            if any(map(_drops_check, nodes, placed[at : at + len(nodes)])):
+                self.call.refuse("INVALID_ARGUMENT", f"parent: {NO_STRIKE}")
         return _landed(placed, at, at + len(nodes))
 
     def note_with_cache_id(self, cache_id):
@@ -858,6 +870,11 @@ class Document(File):
         as `list_type` changed any; headings stay unless `headings`, for set_child_list_type."""
         tree, parent = _edited(self.outline, cache_id)
         level = _child_level(parent)
+        held = (
+            self.parsed
+            if cache_id is None
+            else self.call.outline(self.path).pair(self.parsed).notes[cache_id]
+        )
         children = [
             _listed(child, list_type, level)
             if child["kind"] == "outline" and (headings or not _is_heading(child))
@@ -866,8 +883,17 @@ class Document(File):
         ]
         if children == parent["children"]:
             return False
+        if any(map(_drops_check, parent["children"], children)):
+            self.call.refuse("INVALID_ARGUMENT", f"listType: {NO_STRIKE}")
         parent["children"] = children
-        self.change(tree, "INVALID_ARGUMENT", f"listType: {CANT_HOLD}")
+        # A body read under a list item loses its quoting, so moved across that line by a heading
+        # becoming a list item, or one becoming a heading, it keeps its lines only when given them.
+        bodies = [
+            (node, note.source)
+            for note, node in _pairs(held.children, children)
+            if note.kind == "body"
+        ]
+        self.change(tree, "INVALID_ARGUMENT", f"listType: {CANT_HOLD}", bodies)
         return True
 
     def check_content(self, current, content):
@@ -1044,6 +1070,11 @@ class TextNote(Note):
         ref = self.ref()
         tree, node = _edited(self.document.outline, self.cache_id)
         changed = _checked_as(node, operation["checked"])
+        if any(
+            each["kind"] == "outline" and text_format.is_checked(each) != operation["checked"]
+            for each in outline_tree.in_order([changed])
+        ):
+            self.call.refuse("INVALID_ARGUMENT", f"checked: {NO_STRIKE}")
         if changed == node:
             self.call.refuse(
                 "INVALID_ARGUMENT", "checked: the note and its descendants already read so."
@@ -1100,6 +1131,10 @@ NO_ID_PLACE = "target: its text has no place for an ID."
 CANT_HOLD = (
     "the text format can't hold the notes that way, such as a heading under a list item, or two "
     "bodies side by side."
+)
+NO_STRIKE = (
+    "a note here would have neither a checkbox nor text to strike through, so it can't read as "
+    "checked."
 )
 CHANGES_OTHERS = (
     "it would also add, remove or move notes, or change their kinds, texts or IDs; Set text "

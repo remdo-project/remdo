@@ -158,9 +158,9 @@ export async function prepare(browser: Browser, timing: Timing, origin: string):
       const subtree = await positiveCase(4, 'RemDo review subtree', SUBTREE);
       const read = subtree.filter(({ tool }) => tool === 'read_note').at(-1)!;
       const text = resultText(read);
-      const plan = findNote(json(read), '- Plan');
+      const plan = findNote(json(read), 'Plan');
       const [scope, ...others] = plan?.children ?? [];
-      if (scope?.text !== '- Scope' || others.length || scope.children?.length || !(scope.hasChildren || scope.outlineChildCount)
+      if (scope?.text !== 'Scope' || others.length || scope.children?.length || !(scope.hasChildren || scope.outlineChildCount)
         || text.includes('Detail') || text.includes('Other topic')) {
         throw new Error('The final read did not return only Plan and Scope with Scope\'s children hidden.');
       }
@@ -186,7 +186,7 @@ export async function prepare(browser: Browser, timing: Timing, origin: string):
           }
           requireNotebookRead(calls, ownedNotebookId);
           const readText = calls.map(resultText).join('\n');
-          if (!['- Plan', '- Scope', '- Schedule'].every((note) => readText.includes(note))) {
+          if (!['Plan', 'Scope', 'Schedule'].every((note) => readText.includes(note))) {
             throw new Error('The owned-notebook reads did not return the saved outline.');
           }
           await terminal.annotate('Owned notebook read by ID: saved outline returned.');

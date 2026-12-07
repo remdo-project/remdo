@@ -142,6 +142,27 @@
 
     1. x
 
+- name: a heading becoming a list item keeps its body's lines
+  before: |
+    # A
+
+    one _two_
+    three
+  operations:
+    - {op: setListType, target: README.md, listType: bullet}
+  after: |
+    - A
+        > one _two_
+        > three
+
+- name: a checked note with no text to strike through can't lose its checkbox
+  before: |
+    - [x] [1 Jan 2024](date:2024-01-01)
+    - [ ] b
+  operations:
+    - {op: setListType, target: README.md, listType: bullet}
+  refused: INVALID_ARGUMENT
+
 - name: headings holding headings can't become list items
   before: |
     # A

@@ -41,6 +41,14 @@
     - {op: setChecked, target: a, checked: true}
   refused: INVALID_ARGUMENT
 
+- name: a note with neither a checkbox nor text to strike through can't be checked
+  before: |
+    - a
+        - [1 Jan 2024](date:2024-01-01)
+  operations:
+    - {op: setChecked, target: a, checked: true}
+  refused: INVALID_ARGUMENT
+
 - name: a body has no checked state
   before: |
     # A

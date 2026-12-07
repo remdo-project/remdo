@@ -156,7 +156,8 @@ TOOLS = [
     {
         "name": "set_child_list_type",
         "title": "Set list type",
-        "description": "Superseded by set_note_list_type; use it instead. "
+        "description": "Superseded by set_note_list_type, which also converts to headings; use "
+        "it instead. "
         "Convert the list holding a note's children to bullet, number, or check. Nested "
         "lists keep their own types. A note without children is refused.",
         "inputSchema": {
@@ -317,7 +318,8 @@ NOTE_TOOLS = [
         "Create a notebook under the account root (`me`, the default parent), optionally with "
         "its document's Markdown content; or insert outline notes and bodies, written as a "
         "Markdown fragment, under a notebook document or one of its outline notes. Each call "
-        "creates new notes, including retries. Returns the new notes' references.",
+        "creates new notes, including retries. Inserted outline notes take the marker and checkbox "
+        "of a sibling, or the heading level of their place. Returns the new notes' references.",
         {
             "parent": {
                 **REF,
@@ -359,7 +361,8 @@ NOTE_TOOLS = [
         "move_note",
         "Move note",
         "Move an outline note, with its children and ID, or a body, under its document or "
-        "another of the document's outline notes.",
+        "another of the document's outline notes. Under a new parent, an outline note takes the "
+        "marker and checkbox of a sibling, or the heading level of its place.",
         {
             "target": {**REF, "description": "The note to move."},
             "parent": {**REF, "description": "The note to move it under."},

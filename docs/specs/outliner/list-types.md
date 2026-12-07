@@ -64,7 +64,8 @@ list items, is refused.
 A note is checked or unchecked, whatever its list type, and checking or
 unchecking it changes only that. Checked state survives conversion, reload, and
 collaboration, as far as the [text format](../../format.md#note-model) holds
-it. Bodies have no checked state.
+it; an operation that would leave a checked note with neither a checkbox nor
+text to strike through is refused. Bodies have no checked state.
 
 Setting a note's checked state is recursive: the note and all of its
 descendants take the same state.

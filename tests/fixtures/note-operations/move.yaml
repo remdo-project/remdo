@@ -96,6 +96,15 @@
     - {op: move, target: a, parent: README.md}
   refused: INVALID_ARGUMENT
 
+- name: a checked note with no text to strike through can't land without a checkbox
+  before: |
+    - a
+        - b
+    - [x] [1 Jan 2024](date:2024-01-01)
+  operations:
+    - {op: move, target: "[1 Jan 2024](date:2024-01-01)", parent: a}
+  refused: INVALID_ARGUMENT
+
 - name: a body moves under a note keeping its lines
   before: |
     intro _emph_
