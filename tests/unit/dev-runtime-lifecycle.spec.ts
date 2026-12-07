@@ -55,10 +55,10 @@ async function setup() {
     ...process.env,
     PATH: `${bin}:${process.env.PATH}`,
     HOST: '127.0.0.1', NODE_ENV: 'development',
-    PORT_BASE: String(base), PORT: String(base), API_SERVER_PORT: String(base + 1), COLLAB_SERVER_PORT: String(base + 2),
+    PORT: String(base), API_SERVER_PORT: String(base + 1), COLLAB_SERVER_PORT: String(base + 2),
     REMDO_DEV_FIXTURE_DIR: directory,
   };
-  return { root, directory, env };
+  return { root, directory, env, base };
 }
 
 function start(command: string, args: string[], env: NodeJS.ProcessEnv) {
@@ -92,11 +92,12 @@ function ports(values: Record<Role, Listener>) {
 }
 
 // A free block below the kernel's ephemeral port range, where no other test's port-0 server can take
-// a port while the stack starts, and a probe of a released port can't connect to itself.
+// a port while the stack starts, and a probe of a released port can't connect to itself. The
+// probe covers every port the block's stack derives, up to the API server's at +11.
 async function availablePortBase(): Promise<number> {
   for (;;) {
     const base = 20_000 + Math.floor(Math.random() * 127) * 100;
-    const occupied = await Promise.all(Array.from({ length: 100 }, (_, offset) => isPortOpen('127.0.0.1', base + offset)));
+    const occupied = await Promise.all(Array.from({ length: 12 }, (_, offset) => isPortOpen('127.0.0.1', base + offset)));
     if (occupied.every(open => !open)) return base;
   }
 }
@@ -127,7 +128,7 @@ it.each([
 it('cleans up after a terminal interrupt through the real pnpm dev command', async () => {
   const context = await setup();
   const env = {
-    ...context.env, DATA_DIR: context.root, DATABASE_URL: '',
+    ...context.env, PORT_BASE: String(context.base), DATA_DIR: context.root, DATABASE_URL: '',
     // Keep a save in flight long enough to observe a prematurely returning launcher.
     REMDO_DEV_FIXTURE_SAVE_DELAY: '1000',
   };
