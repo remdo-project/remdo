@@ -22,9 +22,9 @@ import type {
 import { IneligibleOperationError, NoteUnavailableError } from '#note-sdk';
 import { createDocumentNote } from '../../../note-sdk/create-document-note';
 import { createNoteAs } from '../../../note-sdk/handle-utils';
-import { checkedTargets, $toggleNotesChecked, toggledState } from '#client/editor/features/list-types/checked-operations';
+import { $setNotesChecked, checkedTree } from '#client/editor/features/list-types/checked-operations';
 import { $getListTypeOfList, $getNestedListType } from '#client/editor/outline/placement';
-import { $applyNoteOperations, applyOperations, Refusal, Unchanged } from '../../../headless/outline-tree/operations';
+import { $applyNoteOperations, applies, applyOperations, Refusal, Unchanged } from '../../../headless/outline-tree/operations';
 import { $readNote } from '../../../headless/outline-tree/read';
 import type { Document, OutlineNote, TreeNote } from '../../../headless/outline-tree/tree';
 import {
@@ -100,7 +100,6 @@ interface CapabilityValues {
 
 /** The note and its descendants under its ancestors, which decide what changing it alone can do. */
 function $branchOf(note: ListItemNode): Document {
-  // Its subtree decides it, nested as deep as the note is.
   let branch: TreeNote = $readNote(note);
   for (let parent = getParentContentItem(note); parent; parent = getParentContentItem(parent)) {
     branch = { ...($readNote(parent, { children: false }) as OutlineNote), children: [branch] };
@@ -108,13 +107,13 @@ function $branchOf(note: ListItemNode): Document {
   return { id: null, children: [branch] };
 }
 
-function applies(change: () => unknown): boolean {
+/** Run a note operation for the SDK: one that would change nothing is done, and a Refusal is ineligible. */
+function $asNoteOperation(change: () => void): void {
   try {
     change();
-    return true;
   } catch (error) {
-    if (error instanceof Refusal) return false;
-    throw error;
+    if (error instanceof Unchanged) return;
+    throw error instanceof Refusal ? new IneligibleOperationError(error.message) : error;
   }
 }
 
@@ -127,9 +126,7 @@ function $childListTypeChanges(note: ListItemNode): NoteListType[] {
 }
 
 function $canToggleChecked(note: ListItemNode): boolean {
-  const document = $branchOf(note);
-  const targets = [$requireContentItemNoteId(note)];
-  return applies(() => checkedTargets(document, targets, toggledState(document, targets)));
+  return applies(() => checkedTree($branchOf(note), [$requireContentItemNoteId(note)], 'toggle'));
 }
 
 function capabilityValuesEqual(left: CapabilityValues | null, right: CapabilityValues | null): boolean {
@@ -589,23 +586,12 @@ export function createLexicalEditorSessionRuntime({
         }
         $setNoteFolded(note, !$isNoteFolded(note));
       }),
-      toggleChecked: () => updateAddressedNote(noteId, (note) => {
-        try {
-          $toggleNotesChecked([note]);
-        } catch (error) {
-          throw error instanceof Refusal ? new IneligibleOperationError(error.message) : error;
-        }
-      }),
+      toggleChecked: () => updateAddressedNote(noteId, (note) => $asNoteOperation(() => $setNotesChecked([note], 'toggle'))),
       setChildListType: (listType) => updateAddressedNote(noteId, (note) => {
         if (!noteHasChildren(note)) {
           throw new IneligibleOperationError('Only a note with children has a child list.');
         }
-        try {
-          $applyNoteOperations([{ op: 'setListType', target: noteId, listType }]);
-        } catch (error) {
-          if (error instanceof Unchanged) return;
-          throw error instanceof Refusal ? new IneligibleOperationError(error.message) : error;
-        }
+        $asNoteOperation(() => $applyNoteOperations([{ op: 'setListType', target: noteId, listType }]));
       }),
       getChildListTypeChanges: () => requireAddressedNote(noteId, $childListTypeChanges),
       zoom: () => {

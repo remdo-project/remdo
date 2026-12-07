@@ -42,6 +42,17 @@ export class Refusal extends Error {
 /** A Refusal of an operation that would change nothing. */
 export class Unchanged extends Refusal {}
 
+/** Whether `change` runs without a Refusal. */
+export function applies(change: () => unknown): boolean {
+  try {
+    change();
+    return true;
+  } catch (error) {
+    if (error instanceof Refusal) return false;
+    throw error;
+  }
+}
+
 const CANT_HOLD = 'the text format can\'t hold the notes that way, such as a heading under a list item, or two bodies side by side.';
 const NO_STRIKE = 'a note here would have neither a checkbox nor text to strike through, so it can\'t read as checked.';
 const CHANGES_OTHERS = 'it would also add, remove or move notes, or change their kinds, texts or IDs; Set text changes only this note\'s own text.';
@@ -65,7 +76,7 @@ const isHeading = (note: Owner | TreeNote | undefined): note is Heading =>
 const startOf = (note: TreeNote | undefined) => (note?.kind === 'outline' && note.marker.kind === 'number' ? note.marker.start : null);
 const starting = (note: TreeNote, start: number | null): TreeNote => ({ ...(note as OutlineNote), marker: { kind: 'number', start } });
 
-export const isChecked = (note: OutlineNote) => (note.checkbox === null ? isStruck(note.runs) : note.checkbox === 'checked');
+const isChecked = (note: OutlineNote) => (note.checkbox === null ? isStruck(note.runs) : note.checkbox === 'checked');
 
 function freshId(live: Set<string>): string {
   const id = createNoteIdAvoiding(live);
