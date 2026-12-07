@@ -342,7 +342,7 @@ account's connected browser sessions; the
 missed notices on reconnect.
 Graceful shutdown attempts every loaded document save while Django remains
 available and reports any persistence failure; a
-[refused](#notebook-document-state) save stays a refusal.
+[refused](#notebook-document-state) save or a deleted notebook is not one.
 
 ### Provider
 

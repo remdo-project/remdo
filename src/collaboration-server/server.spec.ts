@@ -91,9 +91,9 @@ const backend = createServer((request, response) => {
     notebookSaves.push(version);
     notebookAuthors.push(author);
     await holdStore;
-    const reply = notebookReplies.shift()
-      ?? (notebook === refusedDocument ? { status: 422, body: { code: 'TOO_LARGE' } } : undefined)
-      ?? { status: notebook === failedDocument ? 503 : storeStatus, body: { version } };
+    const reply = notebookReplies.shift() ?? (notebook === refusedDocument
+      ? { status: 422, body: { code: 'TOO_LARGE' } }
+      : { status: notebook === failedDocument ? 503 : storeStatus, body: { version } });
     if (reply === 'dropped') {
       request.socket.destroy();
       return;
@@ -303,31 +303,30 @@ function expectDiagnostics(messages: string[]) {
   vi.mocked(console.error).mockClear();
 }
 
-it('attempts every document save during shutdown even when an earlier save fails', async () => {
+async function editBadAndGoodRooms() {
   const bad = connect('notebook:bad');
-  await expect.poll(() => bad.synced).toBe(true);
   const good = connect('notebook:good');
-  await expect.poll(() => good.synced).toBe(true);
-  bad.document.getText('text').insert(0, 'unavailable');
+  await expect.poll(() => bad.synced && good.synced).toBe(true);
+  bad.document.getText('text').insert(0, 'unsaved');
   good.document.getText('text').insert(0, 'must survive shutdown');
   await expect.poll(() => bad.unsyncedChanges + good.unsyncedChanges).toBe(0);
+}
+
+it('attempts every document save during shutdown even when an earlier save fails', async () => {
+  await editBadAndGoodRooms();
   failedDocument = 'bad';
   await expect(runtime.stop()).rejects.toThrow();
-  expect(savedDocuments.has('good')).toBe(true);
   expect(text(savedDocuments.get('good')!)).toBe('must survive shutdown');
 });
 
-it('stops cleanly with a room whose save its file refused still open', async () => {
-  const refused = connect('notebook:refused');
-  await expect.poll(() => refused.synced).toBe(true);
-  const good = connect('notebook:good');
-  await expect.poll(() => good.synced).toBe(true);
-  refused.document.getText('text').insert(0, 'too large');
-  good.document.getText('text').insert(0, 'must survive shutdown');
-  await expect.poll(() => refused.unsyncedChanges + good.unsyncedChanges).toBe(0);
-  refusedDocument = 'refused';
+it.each([
+  ['its file refused', () => { refusedDocument = 'bad'; }],
+  ['its notebook was deleted', () => { deletedDocument = 'bad'; }],
+])('stops cleanly with a room whose save ended because %s still open', async (_, endSave) => {
+  await editBadAndGoodRooms();
+  endSave();
   await runtime.stop();
-  expect(savedDocuments.has('refused')).toBe(false);
+  expect(savedDocuments.has('bad')).toBe(false);
   expect(text(savedDocuments.get('good')!)).toBe('must survive shutdown');
 });
 
