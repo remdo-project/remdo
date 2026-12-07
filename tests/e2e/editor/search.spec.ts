@@ -149,7 +149,7 @@ test.describe('Search', () => {
 
   test('keeps the highlight when a result appears under a still pointer', async ({ page, editor }) => {
     await editor.load('tree');
-    // Other notebooks' notes stay pending, so their late arrival can't move the rows.
+    // The other-notebooks reply stays pending, so the label it would remove keeps the rows in place.
     await page.route('**/api/notes/me?**', () => {});
 
     const searchInput = page.getByRole('combobox', { name: 'Search document' });
