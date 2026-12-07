@@ -99,6 +99,13 @@
     - {op: setText, target: a, text: ~~a~~}
   refused: INVALID_ARGUMENT
 
+- name: text with nothing to strike through, which would uncheck the note, is refused
+  before: |
+    - ~~a~~
+  operations:
+    - {op: setText, target: a, text: ""}
+  refused: INVALID_ARGUMENT
+
 - name: an indented top-level note's sibling stays beside it when the note changes
   before: |2
       * a

@@ -17,6 +17,8 @@ NOTE_TOOLS = {
     "move_note",
     "delete_note",
     "set_note_text",
+    "set_note_list_type",
+    "set_note_checked",
     "set_note_content",
     "ensure_note_id",
 }

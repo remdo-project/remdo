@@ -113,6 +113,8 @@ def read_document(user, document_id, note_id, depth, note_url):
             if parsed.name is not None:
                 label = f"{parsed.name}:: {label}"
             label = label.replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]")
+            if parsed.checkbox is None and text_format.is_checked(note.document.node_of(parsed)):
+                label = f"~~{label}~~"
             own_id = note.document.own_id(parsed)
             if own_id is not None:
                 label = f"[{label}]({note_url(own_id)})"

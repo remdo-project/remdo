@@ -673,11 +673,17 @@ def is_struck(runs):
 
 def with_strike(runs, struck):
     """Tree runs with all their text struck through, or none of it, as withStrike in
-    src/headless/outline-tree/runs.ts."""
+    src/headless/outline-tree/runs.ts, then as the format reads them: a strike on whitespace
+    beside a date, or runs left with the same marks, wouldn't read back."""
+    marked = [_run_from_json(run) for run in _with_strike(runs, struck)]
+    return [_run_json(run) for run in _as_read(marked)]
+
+
+def _with_strike(runs, struck):
     out = []
     for run in runs:
         if run["kind"] == "link":
-            run = {**run, "runs": with_strike(run["runs"], struck)}
+            run = {**run, "runs": _with_strike(run["runs"], struck)}
         elif run["kind"] == "text":
             marks = [mark for mark in run["marks"] if mark != "strike"]
             run = {**run, "marks": sorted([*marks, "strike"]) if struck else marks}

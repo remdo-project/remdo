@@ -101,7 +101,7 @@ class PublishedToolTests(TestCase):
         published.set_child_list_type(self.user, document_id, trip, "check")
         published.set_child_list_type(self.user, document_id, trip, "number")
         self.assertEqual(
-            self.read(document_id, trip), f"- [Trip](/n/{trip})\n  1. Passport\n  1. Tickets"
+            self.read(document_id, trip), f"- [Trip](/n/{trip})\n  1. ~~Passport~~\n  1. Tickets"
         )
         with self.assertRaises(OperationError) as refused:
             published.set_child_list_type(self.user, document_id, visa, "check")

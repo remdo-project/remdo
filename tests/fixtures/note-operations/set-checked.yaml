@@ -23,6 +23,17 @@
     - [ ] a
         - b
 
+- name: a note beside a date, or struck in parts, is checked and unchecked
+  before: |
+    - a [1 Jan 2024](date:2024-01-01) b
+        - ~~c~~ ~~d~~
+  operations:
+    - {op: setChecked, target: "a [1 Jan 2024](date:2024-01-01) b", checked: true}
+    - {op: setChecked, target: c d, checked: false}
+  after: |
+    - ~~a~~ [1 Jan 2024](date:2024-01-01) ~~b~~
+        - c d
+
 - name: a checked state that changes no note is refused
   before: |
     - [x] a

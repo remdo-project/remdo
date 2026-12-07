@@ -31,6 +31,26 @@
     - a
     - ~~b~~
 
+- name: leaving a check list keeps an unchecked note with struck text unchecked
+  before: |
+    - [ ] ~~a~~
+    - [x] b
+  operations:
+    - {op: setListType, target: README.md, listType: bullet}
+  after: |
+    - a
+    - ~~b~~
+
+- name: a checked note beside a date keeps its checked state
+  before: |
+    - ~~a~~ [1 Jan 2024](date:2024-01-01)
+    - b
+  operations:
+    - {op: setListType, target: README.md, listType: check}
+  after: |
+    - [x] a [1 Jan 2024](date:2024-01-01)
+    - [ ] b
+
 - name: a number keeps its start
   before: |
     3. a

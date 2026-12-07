@@ -160,6 +160,16 @@
     - [ ] b
     - [ ] c
 
+- name: an inserted note losing its checkbox keeps its checked state
+  before: |
+    - a
+  operations:
+    - {op: insert, parent: README.md, text: "- [ ] ~~b~~\n- [x] c"}
+  after: |
+    - a
+    - b
+    - ~~c~~
+
 - name: an inserted heading among list items becomes one
   before: |
     - a

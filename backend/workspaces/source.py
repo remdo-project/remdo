@@ -11,7 +11,7 @@ import difflib
 import re
 
 from documents.notices import relay
-from notes.core import LIST_TYPES, Call, Refusal, with_children
+from notes.core import Call, Refusal, with_children
 
 from . import models, outline_tree, store, text_format
 from .models import WORKSPACE_NAME_MAX_LENGTH
@@ -187,10 +187,12 @@ def _leveled(note, level):
 def _restyled(note, marker, boxed):
     """An outline note with `marker`, a checkbox when `boxed`, and its checked state kept."""
     checked = text_format.is_checked(note)
-    struck = checked and not boxed
     runs = note["runs"]
-    if struck or (checked and note["checkbox"] is None):
-        runs = text_format.with_strike(runs, struck)
+    if boxed:
+        if checked and note["checkbox"] is None:
+            runs = text_format.with_strike(runs, False)
+    elif text_format.is_struck(runs) != checked:
+        runs = text_format.with_strike(runs, checked)
     checkbox = ("checked" if checked else "open") if boxed else None
     return {**note, "marker": marker, "checkbox": checkbox, "runs": runs}
 
@@ -848,14 +850,12 @@ class Document(File):
 
     def set_list_type_under(self, cache_id, ref, list_type):
         if not self.list_children(cache_id, list_type):
-            self.call.refuse("INVALID_ARGUMENT", "listType: the children already read so.")
+            self.call.refuse("INVALID_ARGUMENT", "listType: it would change no outline child.")
         return {"ref": ref}
 
     def list_children(self, cache_id, list_type, headings=True):
         """Whether listing the outline children of the note with `cache_id`, or of the document,
         as `list_type` changed any; headings stay unless `headings`, for set_child_list_type."""
-        if list_type not in LIST_TYPES:
-            self.call.refuse("INVALID_ARGUMENT", f"listType: one of {', '.join(LIST_TYPES)}.")
         tree, parent = _edited(self.outline, cache_id)
         level = _child_level(parent)
         children = [
@@ -1015,12 +1015,16 @@ class TextNote(Note):
             new = text_format.read_text(text)
             # Strikethrough over all of an unboxed note's text is its checked state, not text.
             if node["checkbox"] is None:
-                if text_format.is_checked(node):
+                checked = text_format.is_checked(node)
+                if checked:
                     new["runs"] = text_format.with_strike(new["runs"], True)
-                elif text_format.is_struck(new["runs"]):
+                if text_format.is_struck(new["runs"]) != checked:
                     self.call.refuse(
                         "INVALID_ARGUMENT",
-                        "text: all of it struck through would check the note; use Set checked.",
+                        "text: with no text to strike through, it would uncheck the note; use Set "
+                        "checked."
+                        if checked
+                        else "text: all of it struck through would check the note; use Set checked.",
                     )
             node.update(new)
         if node == before:
@@ -1037,12 +1041,9 @@ class TextNote(Note):
         return self.document.set_list_type_under(self.cache_id, self.ref(), operation["listType"])
 
     def set_checked(self, operation):
-        checked = operation["checked"]
-        if not isinstance(checked, bool):
-            self.call.refuse("INVALID_ARGUMENT", "checked: true or false.")
         ref = self.ref()
         tree, node = _edited(self.document.outline, self.cache_id)
-        changed = _checked_as(node, checked)
+        changed = _checked_as(node, operation["checked"])
         if changed == node:
             self.call.refuse(
                 "INVALID_ARGUMENT", "checked: the note and its descendants already read so."
