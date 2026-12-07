@@ -443,7 +443,7 @@ describe('document search', () => {
     }
   });
 
-  it('highlights a flat result on hover, like arrow navigation', async () => {
+  it('highlights a flat result the pointer moves over, like arrow navigation', async () => {
     renderDocumentRoute();
 
     const searchInput = await openSearch();
@@ -451,10 +451,10 @@ describe('document search', () => {
       expect(getActiveResultLabel()).toBe('note1');
     });
 
-    fireEvent.mouseEnter(await findResultByLabel('note4'));
+    fireEvent.mouseMove(await findResultByLabel('note4'));
     expect(getActiveResultLabel()).toBe('note4');
 
-    fireEvent.mouseEnter(await findResultByLabel('note2'));
+    fireEvent.mouseMove(await findResultByLabel('note2'));
     expect(getActiveResultLabel()).toBe('note2');
 
     // Hover does not move focus out of the search box (Search Mode stays open).

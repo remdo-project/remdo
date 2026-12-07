@@ -147,6 +147,27 @@ test.describe('Search', () => {
     await expect(shell.locator('[data-testid="document-search-results"]')).toHaveCount(1);
   });
 
+  test('keeps the highlight when a result appears under a still pointer', async ({ page, editor }) => {
+    await editor.load('tree');
+
+    const shell = editorLocator(page)
+      .locator('xpath=ancestor-or-self::*[contains(@class,"document-editor-shell")]');
+    const searchInput = page.getByRole('combobox', { name: 'Search document' });
+    const rows = shell.locator('[data-search-result-item]');
+
+    await searchInput.click();
+    await searchInput.fill('note');
+    await expect(rows.nth(1)).toBeVisible();
+    const box = (await rows.nth(1).boundingBox())!;
+    await searchInput.fill('no such note');
+    await expect(rows).toHaveCount(0);
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+
+    await searchInput.fill('note');
+    await expect(rows.nth(1)).toBeVisible();
+    await expect(rows.first()).toHaveAttribute('data-search-result-active', 'true');
+  });
+
   test.describe('touch', () => {
     test.use({ hasTouch: true });
 

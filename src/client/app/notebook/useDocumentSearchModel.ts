@@ -69,7 +69,7 @@ export interface DocumentSearchModel {
   handleAncestorClick: (event: ReactMouseEvent<HTMLElement>, noteId: string) => void;
   handleNotebookNoteAncestorClick: (event: ReactMouseEvent<HTMLElement>, ref: string) => void;
   handleResultClick: (event: ReactMouseEvent<HTMLElement>, entry: SearchResultEntry) => void;
-  handleSearchResultPointerEnter: (resultKey: string) => void;
+  handleSearchResultPointerMove: (resultKey: string) => void;
   highlightedResultKey: string | null;
   searchInputRef: React.RefObject<HTMLInputElement | null>;
   searchModeActive: boolean;
@@ -379,7 +379,7 @@ export function useDocumentSearchModel({
     }
   };
 
-  const handleSearchResultPointerEnter = (resultKey: string) => {
+  const handleSearchResultPointerMove = (resultKey: string) => {
     setHighlightedKey(resultKey);
   };
 
@@ -429,7 +429,7 @@ export function useDocumentSearchModel({
     handleAncestorClick,
     handleNotebookNoteAncestorClick,
     handleResultClick,
-    handleSearchResultPointerEnter,
+    handleSearchResultPointerMove,
     highlightedResultKey,
     searchInputRef,
     searchModeActive,
