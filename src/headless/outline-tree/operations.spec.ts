@@ -32,6 +32,12 @@ function seeded(text: string): { tree: Document; refs: Map<string, string> } {
   return { tree, refs };
 }
 
+// The shared cases name notes by their text, which can't name a missing one.
+it('refuses a sibling no note holds as not found, as Python does', () => {
+  const insert: NoteOperation = { op: 'insert', parent: null, text: '- b', position: 'after', sibling: 'missing' };
+  expect(() => applyOperations(seeded('- a\n').tree, [insert])).toThrow(expect.objectContaining({ code: 'NOT_FOUND' }));
+});
+
 // Python runs the same cases on notebook files (backend/workspaces/test_operation_cases.py).
 // Both compare trees here, so cases about the spelling a file keeps pass on their tree alone.
 describe.each(readdirSync(CASES).filter((name) => name.endsWith('.yaml')))('%s', (file) => {

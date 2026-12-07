@@ -26,6 +26,7 @@ import { $toggleNoteCheckedForTargets } from '#client/editor/features/list-types
 import { $getListTypeOfList, $getNestedListType } from '#client/editor/outline/placement';
 import { $applyNoteOperations, applyOperations, Refusal } from '../../../headless/outline-tree/operations';
 import { $readNote } from '../../../headless/outline-tree/read';
+import type { OutlineNote, TreeNote } from '../../../headless/outline-tree/tree';
 import {
   DELETE_SELECTED_NOTES_COMMAND,
   FOLD_VIEW_TO_LEVEL_COMMAND,
@@ -99,8 +100,12 @@ interface CapabilityValues {
 
 /** The list types setting a note's children to would apply: none for a leaf, or what the text format can't hold. */
 function $childListTypeChanges(note: ListItemNode): NoteListType[] {
-  // The children alone decide it, so the note stands in for the document.
-  const document = { id: null, children: [$readNote(note)] };
+  // Its children decide it, nested as deep as the note is.
+  let branch: TreeNote = $readNote(note);
+  for (let parent = getParentContentItem(note); parent; parent = getParentContentItem(parent)) {
+    branch = { ...($readNote(parent, { children: false }) as OutlineNote), children: [branch] };
+  }
+  const document = { id: null, children: [branch] };
   return (['bullet', 'number', 'check'] as const).filter((listType) => {
     try {
       applyOperations(document, [{ op: 'setListType', target: $requireContentItemNoteId(note), listType }]);

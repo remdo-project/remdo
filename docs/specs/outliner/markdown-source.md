@@ -46,8 +46,10 @@ in the outline without it.
 4. An edit that removes a written [note ID](./note-ids.md) isn't applied: the
    pane names the ID and waits until the ID is restored in the source or the
    note is deleted in the outline. **Deterministic.**
-5. The caret stays in the source while the outline changes.
-6. Undo in the pane undoes source edits, and the outline follows; the pane's
+5. Source over the [file limit](../notebooks/store.md) isn't applied, and the
+   pane says so until it fits. **Deterministic.**
+6. The caret stays in the source while the outline changes.
+7. Undo in the pane undoes source edits, and the outline follows; the pane's
    updates from the outline aren't undo steps.
 
 ## Display

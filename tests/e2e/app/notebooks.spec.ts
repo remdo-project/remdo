@@ -236,6 +236,15 @@ test('the Markdown source pane keeps written IDs and applies typing when closed'
 
   await page.keyboard.press('ControlOrMeta+Z');
   await expect(page.getByRole('alert')).toHaveCount(0);
+  // Typing 10 MiB would take minutes, so it's pasted.
+  await source.evaluate((content) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', `\n- ${'x'.repeat(1023)}`.repeat(10 * 1024));
+    content.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+  });
+  await expect(page.getByRole('alert')).toContainText('file limit');
+  await page.keyboard.press('ControlOrMeta+Z');
+  await expect(page.getByRole('alert')).toHaveCount(0);
   await page.keyboard.press('ControlOrMeta+End');
   await page.keyboard.insertText('\n- Car');
   await toggle.click();

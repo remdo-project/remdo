@@ -14,6 +14,8 @@ import { writeTree } from './text-format-api';
 import './markdown-source.css';
 
 const OUTLINE_PAUSE_MS = 250;
+// FILE_MAX_BYTES in backend/workspaces/models.py (docs/specs/notebooks/store.md).
+const FILE_MAX_BYTES = 10 * 1024 * 1024;
 const SOURCE_PAUSE_MS = 350;
 
 const describe = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -102,6 +104,10 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
     const doc = session.getDoc();
     if (text === undefined || !agreed || !doc) return;
     ++sequenceRef.current;
+    if (new TextEncoder().encode(text).length > FILE_MAX_BYTES) {
+      setWarning('Not applied: the source is over the file limit of 10 MiB.');
+      return;
+    }
     const next = readDocument(text);
     let dropped = droppedIds(agreed.tree, next);
     if (dropped.length > 0) {

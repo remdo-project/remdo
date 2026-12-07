@@ -88,3 +88,19 @@
   children:
     - { kind: outline, marker: { kind: number, start: 999999999 }, runs: [{ kind: text, text: a }] }
     - { kind: outline, marker: { kind: number, start: null }, runs: [{ kind: text, text: b }] }
+
+- name: a heading goes six levels deep at most
+  holds: false
+  children: [{ kind: outline, marker: { kind: heading, level: 7 }, runs: [{ kind: text, text: a }] }]
+
+- name: empty front matter starts a document
+  holds: true
+  children:
+    - { kind: body, blocks: [[{ kind: verbatim, text: "---\n---" }]] }
+    - { kind: body, blocks: [[{ kind: text, text: b }]] }
+
+- name: indented code short of a list item's text, a tab reaching the next tab stop, stays a body
+  holds: true
+  children:
+    - { kind: outline, marker: { kind: number, start: 100 }, runs: [{ kind: text, text: x }] }
+    - { kind: body, blocks: [[{ kind: verbatim, text: " \tcode" }]] }

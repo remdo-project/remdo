@@ -94,4 +94,11 @@ describe('what the text format holds', () => {
   it.each(cases)('$name', ({ holds, children }) => {
     expect(unheld({ id: null, children: children.map(filled) })).toHaveLength(holds ? 0 : 1);
   });
+
+  // Python's reader drops a list item nested 200 levels deep, so an ID line there doesn't read as one.
+  it.each([[198, true], [199, false]])('holds an ID on a note %i list levels deep: %s', (depth, holds) => {
+    let note: GivenNote = { kind: 'outline', id: 'k3x9' };
+    for (let level = 1; level < depth; level += 1) note = { kind: 'outline', children: [note] };
+    expect(unheld({ id: null, children: [filled(note)] })).toHaveLength(holds ? 0 : 1);
+  });
 });

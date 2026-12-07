@@ -154,6 +154,7 @@ class Call {
     if (position === 'first' || position === 'last') {
       at = position === 'first' ? 0 : children.length;
     } else {
+      this.note(sibling!, 'sibling');
       at = children.findIndex((child) => child.cacheId === sibling);
       if (at === -1) this.refuse('sibling: it isn\'t another child of parent.');
       if (position === 'after') at += 1;
@@ -263,7 +264,8 @@ class Call {
     const owner = note ?? this.tree;
     const ids = idsOf(this.tree);
     if (owner.id !== null && ids.filter((id) => id === owner.id).length === 1) return { ref: note?.cacheId ?? null, id: owner.id };
-    const id = note && !ids.includes(note.cacheId!) ? note.cacheId! : createNoteIdAvoiding(new Set(ids));
+    const taken = new Set([...ids, ...inOrder(this.tree.children).flatMap((each) => each.cacheId ?? [])]);
+    const id = note && !ids.includes(note.cacheId!) ? note.cacheId! : createNoteIdAvoiding(taken);
     const [tree, node] = edited(this.tree, note?.cacheId ?? null);
     node.id = id;
     if (note) (node as OutlineNote).cacheId = id;
@@ -429,7 +431,18 @@ function readsAsSection(body: Body, followed: boolean): boolean {
 const contentColumn = (note: OutlineNote, number: number) => (note.marker.kind === 'number' ? `${number}. `.length : 2);
 
 const isFrontMatter = (note: TreeNote | undefined) =>
-  note?.kind === 'body' && note.blocks.length === 1 && note.blocks[0]![0]?.kind === 'verbatim' && /^---\n[\s\S]*\n---$/.test(note.blocks[0]![0].text);
+  note?.kind === 'body' && note.blocks.length === 1 && note.blocks[0]![0]?.kind === 'verbatim' && /^---\n(?:[\s\S]*\n)?---$/.test(note.blocks[0]![0].text);
+
+/** The column a line's leading spaces and tabs reach, a tab advancing to Markdown's next tab stop of 4. */
+function indentWidth(line: string): number {
+  let width = 0;
+  for (const char of line) {
+    if (char === ' ') width += 1;
+    else if (char === '\t') width += 4 - (width % 4);
+    else break;
+  }
+  return width;
+}
 
 // A call's next operation, and the menu's dry runs, start from a tree already checked.
 const unheldTrees = new WeakMap<Document, string[]>();
@@ -463,7 +476,7 @@ export function unheld(tree: Document): string[] {
           // Only a document's start reads as front matter, which reading the body alone would.
           const atStart = index === 0 && isDocument(owner);
           if (!readsAsSection(note, note !== last) || (isFrontMatter(note) && !atStart)) key('body');
-          const indent = /^[ \t]*/.exec(bodySource(note.blocks)[0] ?? '')![0].replaceAll('\t', '    ').length;
+          const indent = indentWidth(bodySource(note.blocks)[0] ?? '');
           if (indent >= column && !(atStart && isFrontMatter(note))) key('continues');
         }
         if (previous?.kind === 'body' && !(index === 1 && isDocument(owner) && isFrontMatter(previous))) key('joined');
@@ -475,7 +488,7 @@ export function unheld(tree: Document): string[] {
       column = isHeading(note) ? Infinity : contentColumn(note, number);
       if (isHeading(note)) {
         if (underItem) key('heading-under-item');
-        if ((heading && note.marker.level > heading.marker.level) || (isHeading(owner) && note.marker.level <= owner.marker.level)) key('level');
+        if (note.marker.level > 6 || (heading && note.marker.level > heading.marker.level) || (isHeading(owner) && note.marker.level <= owner.marker.level)) key('level');
         if (note.checkbox !== null || note.runs.some((run) => run.kind === 'break' || (run.kind === 'verbatim' && run.text.includes('\n')))) key('heading-line');
         heading = note;
       } else if (heading) {
@@ -485,7 +498,8 @@ export function unheld(tree: Document): string[] {
       if (note.name === 'id' && !isHeading(note)) key('id-name');
       if (number > 999_999_999 || (note.marker.kind === 'number' && note.marker.start === 1 && !isNumbered(previous))) key('number');
       const nested = isHeading(note) ? depth : depth + 1;
-      if (nested >= 200) key('depth');
+      // A note's ID line is a list item nested one deeper.
+      if (nested + (note.id === null ? 0 : 1) >= 200) key('depth');
       visit(note, nested);
     });
   };

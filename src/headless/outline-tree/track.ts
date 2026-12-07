@@ -100,13 +100,13 @@ export function trackCacheIds(base: Document, next: Document): Document {
   return { ...next, children: next.children.map(track) };
 }
 
-/** Written IDs `base` holds that `next` doesn't, which an edit drops along with every link to them. */
 /** The written IDs a document holds, its own first. */
 export const idsOf = (document: Document) => [
   document.id,
   ...inOrder(document.children).map((note) => (note.kind === 'outline' ? note.id : null)),
 ].filter((id) => id !== null);
 
+/** Written IDs `base` holds that `next` doesn't, which an edit drops along with every link to them. */
 export function droppedIds(base: Document, next: Document): string[] {
   const kept = new Set(idsOf(next));
   return idsOf(base).filter((id) => !kept.has(id));
