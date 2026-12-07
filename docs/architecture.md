@@ -273,8 +273,9 @@ any, then matched to that tree as [Apply](#outline-tree) matches; the row
 keeps the cache IDs this gives, and the file is unchanged.
 
 - **Load:** when the row's state builds on the document's current file
-  version, the room loads it. Otherwise, with no row or after the file changed
-  outside the room, the hub [applies](#outline-tree) the current tree to the
+  version, the room loads it. Otherwise, with no row, after the file changed
+  outside the room, or after a save left the row on no file version, the hub
+  [applies](#outline-tree) the current tree to the
   row's state, so a client's [cached copy](#offline-application-behavior)
   keeps syncing, or to an empty one, and saves the result before any client
   syncs, so every load after one change gives the same state. A missing file
