@@ -11,7 +11,7 @@ if [[ "$#" -ne 0 ]]; then
   exit 1
 fi
 
-HOME_ORIGIN="$(node --import tsx ./tools/dev/print-app-origin.ts)"
+HOME_ORIGIN="${APP_ORIGIN}"
 HOME_DATA_DIR="${DATA_DIR%/}/docker-home"
 HOME_CONTAINER_NAME="remdo-dev-docker-${PORT}"
 
