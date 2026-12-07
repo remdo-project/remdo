@@ -52,7 +52,7 @@ contract.
 4. Children actions:
    - Child list type actions per [List types](./list-types.md#type-conversion):
      bulleted list, numbered list and check list, each shown when it would
-     change a child.
+     change a child and isn't refused.
 5. View actions:
    - Zoom out per [Zoom](./zoom.md#zooming-out), shortcut `O` when the menu is
      open.

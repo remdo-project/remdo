@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import type { Document, Mark, Marker, OutlineNote, Run, TreeNote } from '../outline-tree/tree';
-import { readDocument } from './read';
+import { readDocument, readText } from './read';
+import { textOf } from './write';
 
 const fixture = (name: string) => readFileSync(`tests/fixtures/outline-tree/${name}`, 'utf8');
 
@@ -39,6 +40,9 @@ function filledRun(run: GivenRun): Run {
   return run;
 }
 
+const notesOf = (notes: readonly TreeNote[]): TreeNote[] =>
+  notes.flatMap((note) => [note, ...(note.kind === 'outline' ? notesOf(note.children) : [])]);
+
 // The same cases check Python's read (test_text_format.py).
 describe('reading a document', () => {
   const cases = parse(fixture('read.yaml')) as Array<{ name: string; source: string; id?: string; children: GivenNote[] }>;
@@ -60,5 +64,24 @@ describe('reading a document', () => {
 
   it.each(['document', 'test-document'])('reads %s.md as its shared tree', (name) => {
     expect(readDocument(fixture(`${name}.md`))).toEqual(JSON.parse(fixture(`${name}.json`)) as Document);
+  });
+});
+
+// The same cases check Python's text_of (test_text_format.py).
+describe('a note\'s text', () => {
+  const cases = parse(fixture('note-text.yaml')) as Array<{ name: string; source: string; texts: string[] }>;
+
+  it.each(cases)('$name', ({ source, texts }) => {
+    expect(notesOf(readDocument(source).children).map(textOf)).toEqual(texts);
+  });
+
+  it.each(JSON.parse(fixture('runs.json')) as Array<{ normalized: Run[] }>)('reads back as normalized runs $normalized', ({ normalized }) => {
+    const note: OutlineNote = { kind: 'outline', marker: { kind: 'bullet' }, checkbox: 'open', name: null, runs: normalized, id: null, cacheId: null, children: [] };
+    expect(readText(textOf(note))).toEqual({ name: null, runs: normalized });
+  });
+
+  it('reads what would start a marker or checkbox at a line\'s start as text', () => {
+    expect(readText('- [x] 1. a')).toEqual({ name: null, runs: [{ kind: 'text', text: '- [x] 1. a', marks: [] }] });
+    expect(readText('due:: **soon**')).toEqual({ name: 'due', runs: [{ kind: 'text', text: 'soon', marks: ['bold'] }] });
   });
 });

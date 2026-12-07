@@ -151,22 +151,20 @@ Steps, in order:
 
 1. **Note API.** Give the editor the [note operations](specs/outliner/note-operations.md)
    files already have, so the MCP server, the menu, the toolbars and later
-   plugins act on notes alike. Python applies them to files, and the browser
-   reads the text format as Python does; in order:
-   1. A TypeScript note-line writer and applier of the operations over
-      Lexical, passing `tests/fixtures/note-operations`, one undo step per
-      call.
-   2. `Notes` and note handles, routing each reference to the editor or the
+   plugins act on notes alike. Python applies them to files and the browser to
+   the open document's outline tree, which the menu's child list types already
+   use; in order:
+   1. `Notes` and note handles, routing each reference to the editor or the
       notes API, replacing the [editor session](specs/outliner/editor-session.md)'s
       kinds (its document root, editor note and collection); the menu, search
-      and Home move onto them.
-   3. Indent, outdent, move up, move down and toggle checked as public
+      and Home move onto them. Set content given as replacements needs the
+      file's text, so it goes to the notes API.
+   2. Indent, outdent, move up, move down and toggle checked as public
       commands over operations, with the toolbars and keymap moving onto them
       and the indentation, reordering and deletion specs reconciled. The
       editor's own structural operations diverge from note operations until
       then: a landing heading keeps its kind, a note landing without siblings
-      takes its parent's marker, list type conversion skips headings, and a
-      heading can land under a list item.
+      takes its parent's marker, and a heading can land under a list item.
 2. **Cutover.** Back up production, stop it, deploy, and check before writes
    reopen; until then a problem rolls back by restoring the backup and
    reverting `main`.

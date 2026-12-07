@@ -14,7 +14,7 @@ import type { Document, Mark, Marker, OutlineNote, Run, TreeNote } from '../outl
 const MAX_NESTING = 400;
 // Python's str.isspace, which its reader's strip, lstrip and `\s` use: the format's whitespace
 // with the information separators and NEL.
-const PY_SPACE = `${WHITESPACE}\u001C\u001D\u001E\u001F\u0085`;
+export const PY_SPACE = `${WHITESPACE}\u001C\u001D\u001E\u001F\u0085`;
 const PROPERTY = /^id::(?: |$)/;
 // A quote line without `>` continues a paragraph lazily, so its indent is not content.
 const QUOTE = /^[ \t]*(?:>[ \t]?)?/;
@@ -41,7 +41,7 @@ function leadingWidth(line: string): number {
 const isBlank = (line: string) => leadingWidth(line) === line.length;
 
 /** A text's lines, as the reader numbers them. */
-const linesOf = (source: string) => source.replaceAll('\r\n', '\n').replaceAll('\r', '\n').replace(/\n$/, '').split('\n');
+export const linesOf = (source: string) => source.replaceAll('\r\n', '\n').replaceAll('\r', '\n').replace(/\n$/, '').split('\n');
 
 const body = (lines: readonly string[]): TreeNote => ({ kind: 'body', blocks: bodyBlocks(lines), cacheId: null });
 
@@ -235,6 +235,19 @@ class Reader {
   }
 }
 
+/**
+ * An outline note's name and runs, read from its text as inline Markdown, so what would start a
+ * marker or checkbox at a line's start stays text.
+ */
+export function readText(text: string): { name: string | null; runs: Run[] } {
+  const note = outline({ kind: 'bullet' });
+  fill(note, text, markdown.parseInline(text, {})[0]!);
+  return { name: note.name, runs: note.runs };
+}
+
+/** Runs read back from text the writer spelled, a hard break in it a break. */
+export const readRuns = (text: string) => runsOf(markdown.parseInline(text, {})[0]!.children ?? [], text, true);
+
 function fill(note: OutlineNote, content: string, inline: Token | null, checkbox = false) {
   if (!inline) return;
   let tokens = inline.children ?? [];
@@ -250,7 +263,7 @@ function fill(note: OutlineNote, content: string, inline: Token | null, checkbox
 }
 
 /** Runs as the format reads them, marks moved off surrounding whitespace (docs/format.md). */
-const asRead = (runs: readonly Run[]) => trimRuns(normalizeRuns(runs));
+export const asRead = (runs: readonly Run[]) => trimRuns(normalizeRuns(runs));
 
 /** Whether a `date:` link names a real date, from year 1, as Python's datetime.date takes them. */
 const isDate = (href: string) => href.startsWith('date:') && isValidIsoDate(href.slice(5)) && !href.startsWith('date:0000');
@@ -328,7 +341,7 @@ function runsOf(tokens: readonly Token[], content: string, breaks = false): Run[
  * A body's blocks: a paragraph's text with breaks, or the Markdown between paragraphs, front
  * matter included, as one verbatim run of its lines as written.
  */
-function bodyBlocks(lines: readonly string[]): Run[][] {
+export function bodyBlocks(lines: readonly string[]): Run[][] {
   if (lines.length > 1 && lines[0] === '---' && lines.at(-1) === '---') return [[{ kind: 'verbatim', text: lines.join('\n') }]];
   const tokens = markdown.parse(lines.join('\n'), {});
   const blocks: Run[][] = [];

@@ -191,6 +191,11 @@ and the Markdown between them as written. Fold state stays out of it.
     typed survives. **Deterministic.**
   - Changed text is replaced only where it differs, so concurrent typing
     elsewhere in the note survives. **Deterministic.**
+- **Operate** applies [note operations](specs/outliner/note-operations.md) to
+  a tree in the browser, as Python applies them to the file. A change that
+  puts a note where the text format can't hold it is refused, unless the tree
+  already held it there. The editor applies a call as one undo step, as Read
+  and then Apply. **Deterministic.**
 - **Write** gives a tree's text as an edit of the document's file. A body, and
   an outline note whose marker, checkbox, name and text read as the file's,
   keep their lines as written and the blank lines before them, re-indented to

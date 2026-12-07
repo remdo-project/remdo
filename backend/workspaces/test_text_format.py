@@ -494,6 +494,16 @@ class OutlineTreeTests(SimpleTestCase):
                 }
                 self.assertEqual(text_format.to_json(text_format.read(case["source"])), tree)
 
+    def test_the_shared_note_text_cases(self):
+        # textOf runs the same cases (src/headless/text-format/text-format.spec.ts).
+        cases = yaml.safe_load(
+            (REPO / "tests/fixtures/outline-tree/note-text.yaml").read_text("utf8")
+        )
+        for case in cases:
+            with self.subTest(case["name"]):
+                notes = text_format.in_document_order(text_format.read(case["source"]).children)
+                self.assertEqual([text_format.text_of(note) for note in notes], case["texts"])
+
     def test_the_shared_tree_writes_as_its_document(self):
         self.assertEqual(text_format.write(text_format.from_json(self.tree)), self.source)
 

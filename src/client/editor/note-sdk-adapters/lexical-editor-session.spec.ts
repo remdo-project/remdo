@@ -1,5 +1,5 @@
 import { $getNoteById, $getNoteByText, createMountedLexicalEditor, getNoteKey, meta, placeCaretAtNote, selectNoteRange, typeText } from '#tests';
-import { $getNoteChecked } from '#client/editor/outline/note-state';
+import { $getNoteChecked, markerState } from '#client/editor/outline/note-state';
 import { waitFor } from '@testing-library/react';
 import { $createListItemNode, $createListNode } from '@lexical/list';
 import {
@@ -661,6 +661,27 @@ describe('lexical editor session', () => {
     await expect(editorSession.noteRef('note3').setChildListType('check')).rejects.toThrow(IneligibleOperationError);
     expect(editorSession.noteRef('note3').getChildListType()).toBeNull();
     expect(editorSession.noteRef('note3').canSetChildListType()).toBe(false);
+  });
+
+  it('undoes a conversion at once, and refuses one the text format can\'t hold', meta({ document: '- p\n    - h\n        - g\n- q\n    - r' }), async ({ remdo }) => {
+    // q, a list item after a heading, is already a shape the file can't hold, which converting r leaves as it is.
+    await remdo.mutate(() => {
+      $setState($getNoteByText('p'), markerState, 'heading:1');
+      $setState($getNoteByText('h'), markerState, 'heading:2');
+      $setState($getNoteByText('g'), markerState, 'heading:3');
+    });
+    const editorSession = remdo.editorSession;
+    const parent = editorSession.noteRef('q');
+
+    await parent.setChildListType('number');
+    expect(parent.getChildListType()).toBe('number');
+    editorSession.history.undo();
+    await waitFor(() => expect(parent.getChildListType()).toBe('bullet'));
+
+    const before = remdo.getEditorState();
+    // g would be a heading under a list item.
+    await expect(editorSession.noteRef('p').setChildListType('bullet')).rejects.toThrow(IneligibleOperationError);
+    expect(remdo.getEditorState()).toEqual(before);
   });
 
   it('notifies on checked-state changes and disappearance, with identifiable missing-note reads', meta({ fixture: 'tree' }), async ({ remdo }) => {

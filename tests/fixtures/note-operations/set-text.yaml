@@ -292,3 +292,10 @@
   after: |
     - a
         > quote
+
+- name: a heading can't take a line break
+  before: |
+    # A
+  operations:
+    - {op: setText, target: A, text: "one\\\ntwo"}
+  refused: INVALID_ARGUMENT

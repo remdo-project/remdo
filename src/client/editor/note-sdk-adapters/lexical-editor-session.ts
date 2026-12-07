@@ -23,7 +23,9 @@ import { IneligibleOperationError, NoteUnavailableError } from '#note-sdk';
 import { createDocumentNote } from '../../../note-sdk/create-document-note';
 import { createNoteAs } from '../../../note-sdk/handle-utils';
 import { $toggleNoteCheckedForTargets } from '#client/editor/features/list-types/checked-operations';
-import { $childListTypeChanges, $getListTypeOfList, $getNestedListType, $setChildListType } from '#client/editor/outline/placement';
+import { $getListTypeOfList, $getNestedListType } from '#client/editor/outline/placement';
+import { $applyNoteOperations, applyOperations, Refusal } from '../../../headless/outline-tree/operations';
+import { $readNote } from '../../../headless/outline-tree/read';
 import {
   DELETE_SELECTED_NOTES_COMMAND,
   FOLD_VIEW_TO_LEVEL_COMMAND,
@@ -93,6 +95,21 @@ interface CapabilityValues {
   canDelete: boolean;
   canUndo: boolean;
   canRedo: boolean;
+}
+
+/** The list types setting a note's children to would apply: none for a leaf, or what the text format can't hold. */
+function $childListTypeChanges(note: ListItemNode): NoteListType[] {
+  // The children alone decide it, so the note stands in for the document.
+  const document = { id: null, children: [$readNote(note)] };
+  return (['bullet', 'number', 'check'] as const).filter((listType) => {
+    try {
+      applyOperations(document, [{ op: 'setListType', target: $requireContentItemNoteId(note), listType }]);
+      return true;
+    } catch (error) {
+      if (error instanceof Refusal) return false;
+      throw error;
+    }
+  });
 }
 
 function capabilityValuesEqual(left: CapabilityValues | null, right: CapabilityValues | null): boolean {
@@ -557,7 +574,11 @@ export function createLexicalEditorSessionRuntime({
         if (!noteHasChildren(note)) {
           throw new IneligibleOperationError('Only a note with children has a child list.');
         }
-        $setChildListType(note, listType);
+        try {
+          $applyNoteOperations([{ op: 'setListType', target: noteId, listType }]);
+        } catch (error) {
+          throw error instanceof Refusal ? new IneligibleOperationError(error.message) : error;
+        }
       }),
       getChildListTypeChanges: () => requireAddressedNote(noteId, $childListTypeChanges),
       zoom: () => {

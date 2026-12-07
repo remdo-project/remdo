@@ -100,20 +100,6 @@ export function $getNestedListType(note: ListItemNode): NoteListType | null {
   return noteHasChildren(note) ? $getListTypeOfList(getNestedList(note)!) : null;
 }
 
-/** The list types setting a note's children to would change them; none for a leaf. */
-export function $childListTypeChanges(note: ListItemNode): NoteListType[] {
-  const children = $countedNotes(getNestedList(note));
-  return (['bullet', 'number', 'check'] as const).filter((type) => children.some((child) => $ownListType(child) !== type));
-}
-
-/**
- * Sets a note's children other than headings to a list type: a check list gives each a bullet and a
- * checkbox; bullets and numbers take their marker without one. Checked state stays.
- */
-export function $setChildListType(note: ListItemNode, type: NoteListType): void {
-  $setListType(getNestedList(note), type);
-}
-
 export function $setListType(list: ListNode | null, type: NoteListType): void {
   for (const child of $countedNotes(list)) {
     const numbered = type === 'number';

@@ -45,9 +45,12 @@ describe('quick action menu (docs/specs/outliner/menu.md)', () => {
     expect(document.querySelector('[data-note-menu-item="view-fold-to-level"]')).not.toBeNull();
   });
 
-  it('shows no list types for children that are all headings', meta({ document: '- p\n    - h' }), async ({ remdo }) => {
+  it('shows no list type the text format can\'t hold', meta({ document: '- p\n    - h\n        - g' }), async ({ remdo }) => {
+    // Headings under h would be under a list item once h became one.
     await remdo.mutate(() => {
+      $setState($getNoteByText('p'), markerState, 'heading:1');
       $setState($getNoteByText('h'), markerState, 'heading:2');
+      $setState($getNoteByText('g'), markerState, 'heading:3');
     });
     await remdo.dispatchCommand(OPEN_NOTE_MENU_COMMAND, { noteItemKey: getNoteKey(remdo, 'p') });
 

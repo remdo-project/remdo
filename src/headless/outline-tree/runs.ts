@@ -67,7 +67,7 @@ export function joinName(name: string | null, text: string): string {
 export const isPlainText = (run: Run | undefined): run is Extract<Run, { kind: 'text' }> =>
   run?.kind === 'text' && run.marks.length === 0;
 
-function sharedMarks(link: Extract<Run, { kind: 'link' }>): Set<Mark> {
+export function sharedMarks(link: Extract<Run, { kind: 'link' }>): Set<Mark> {
   const texts = link.runs.filter((run) => run.kind === 'text');
   if (texts.length === 0) return new Set();
   const shared = new Set(texts[0]!.marks);

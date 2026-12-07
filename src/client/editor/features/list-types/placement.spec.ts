@@ -1,6 +1,6 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { $getNoteByText, buildClipboardPayload, meta, pastePayload, pasteText, placeCaretAtNote, pressKey, selectEntireNote, selectNoteRange, selectStructuralNotes, typeText } from '#tests';
-import { $getState, $setState } from 'lexical';
+import { $setState } from 'lexical';
 import { REORDER_NOTES_UP_COMMAND } from '#client/editor/foundation/commands';
 import { $getNoteChecked, markerState } from '#client/editor/outline/note-state';
 
@@ -63,7 +63,7 @@ describe('list types per note', () => {
     expect(remdo).toMatchDocument('- p\n    - [ ] a\n    - [x] b');
   });
 
-  it('reads children that are all headings as bullets, and setting their list type changes nothing', meta({ document: '- p\n    - h' }), async ({ remdo }) => {
+  it('reads children that are all headings as bullets, and setting their list type converts them', meta({ document: '- p\n    - h' }), async ({ remdo }) => {
     await remdo.mutate(() => {
       $setState($getNoteByText('h'), markerState, 'heading:2');
     });
@@ -71,7 +71,7 @@ describe('list types per note', () => {
 
     expect(parent.getChildListType()).toBe('bullet');
     await parent.setChildListType('number');
-    expect(remdo.validate(() => $getState($getNoteByText('h'), markerState))).toBe('heading:2');
+    expect(remdo).toMatchDocument('- p\n    1. h');
   });
 
   it('places appended notes among the notes that remain after an empty placeholder goes', meta({ document: '-' }), async ({ remdo }) => {
