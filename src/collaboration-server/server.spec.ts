@@ -590,10 +590,14 @@ it('refuses a stale save whose file Django refuses to load, trying again only af
   expect(notebookLoadCount).toBe(loads);
 });
 
+function encodeState(doc: Y.Doc) {
+  return Buffer.from(Y.encodeStateAsUpdate(doc)).toString('base64');
+}
+
 function stateWithUnknownNode() {
   const doc = new Y.Doc();
   doc.get('root-v2', Y.XmlElement).insert(0, [new Y.XmlElement('unknown')]);
-  return Buffer.from(Y.encodeStateAsUpdate(doc)).toString('base64');
+  return encodeState(doc);
 }
 
 function expectUnconvertibleReported() {
@@ -648,7 +652,7 @@ function noticeNotebook(notebook: string, headers: Record<string, string> = { [I
 function stateWith(value: string) {
   const doc = new Y.Doc();
   doc.getText('file').insert(0, value);
-  return Buffer.from(Y.encodeStateAsUpdate(doc)).toString('base64');
+  return encodeState(doc);
 }
 
 it('merges a changed file into an open notebook room at once, keeping what its clients typed', async () => {

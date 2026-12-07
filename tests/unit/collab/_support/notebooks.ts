@@ -1,8 +1,13 @@
+import assert from 'node:assert';
+import { HocuspocusProvider } from '@hocuspocus/provider';
 import { expect } from 'vitest';
 import { config } from '#config';
 import { createUniqueNoteId } from '#domain/notes/ids';
 import type { components } from '#platform/http/api-schema';
-import { resolveApiServerOrigin } from '#platform/net/origins';
+import { requestPersistence } from '#collaboration/persistence-barrier';
+import { asCollaborationProviderEvents, createProviderFactory, waitForSync } from '#collaboration/runtime';
+import { resolveApiServerOrigin, resolveCollabServerOrigin } from '#platform/net/origins';
+import { notebookRoom } from '#platform/net/notebook-room';
 
 type CallResult = components['schemas']['CallResult'];
 
@@ -38,4 +43,22 @@ export async function createTestNotebook() {
 /** A new notebook no other editor of the test shares, with or without collaboration. */
 export async function createSeparateTestNotebook() {
   return config.env.COLLAB_ENABLED ? await createNotebook('') : createUniqueNoteId();
+}
+
+export async function openNotebookRoom(notebook: string) {
+  const { provider, doc } = createProviderFactory({ visibleOrigin: resolveCollabServerOrigin() })(notebookRoom(notebook), new Map());
+  assert(provider instanceof HocuspocusProvider);
+  await provider.connect();
+  await waitForSync(asCollaborationProviderEvents(provider));
+  return {
+    doc,
+    async persisted() {
+      await waitForSync(asCollaborationProviderEvents(provider));
+      await requestPersistence(provider);
+    },
+    close() {
+      provider.destroy();
+      doc.destroy();
+    },
+  };
 }
