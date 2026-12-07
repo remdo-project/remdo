@@ -121,6 +121,16 @@ jobs:
           retention-days: 7
 
   docker:
+    strategy:
+      fail-fast: false
+      matrix:
+        # --shard keeps each file whole and leaves one shard empty here; the
+        # inverted pattern keeps every other spec covered.
+        include:
+          - group: production
+            select: --grep=production\.spec\.ts
+          - group: other
+            select: --grep-invert=production\.spec\.ts
     timeout-minutes: 20
     runs-on: ubuntu-latest
     env:
@@ -140,12 +150,13 @@ jobs:
           key: playwright-${{ runner.os }}-${{ env.PLAYWRIGHT_VERSION }}
 
       - name: Run Docker E2E suite
-        run: pnpm run test:e2e:docker
+        run: pnpm run test:e2e:docker '${{ matrix.select }}'
 
       - name: Upload Playwright failure evidence
         if: failure()
         uses: actions/upload-artifact@v7
         with:
+          name: docker-failure-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.group }}
           path: data/test-results/playwright
           if-no-files-found: ignore
           retention-days: 7
