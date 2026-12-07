@@ -26,7 +26,7 @@ export const editorExtension = defineExtension({
     // holding what loaded before it, possibly nothing; edited and synced, that would replace the
     // document for everyone.
     if (stopSyncOnError(editor) && config.isDevOrTest) {
-      console.error('collaboration.sync-stopped');
+      console.error('collaboration.sync-stopped', error);
       return;
     }
     editorConfig.onError(error);

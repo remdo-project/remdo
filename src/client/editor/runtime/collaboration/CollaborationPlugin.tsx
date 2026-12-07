@@ -7,7 +7,8 @@ import {
 import { CollaborationPluginV2__EXPERIMENTAL } from '@lexical/react/LexicalCollaborationPlugin';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { HistoryPlugin } from '@lexical/react/LexicalHistoryPlugin';
-import type { Doc } from 'yjs';
+import { UndoManager } from 'yjs';
+import type { Doc, Transaction } from 'yjs';
 import type { CollabSession } from '#collaboration/session';
 import { registerSyncStop } from '../sync-stop';
 import { CollaborationProvider, useCollaborationStatus } from './CollaborationProvider';
@@ -79,8 +80,9 @@ function CollaborationRuntimeBridge() {
   );
 }
 
-// Lexical applies every Yjs change it didn't make itself, from another client, the local copy or its
-// undo history, inside the observer calls of the transaction that brought it.
+// Lexical applies every Yjs change it didn't make itself, from another client or the local copy, inside
+// the observer calls of the transaction that brought it. Its undo history's changes run inside the undo
+// or redo command's own update, which applies them only after the transaction ends.
 function useSyncStop(session: CollabSession, doc: Doc | undefined) {
   const [editor] = useLexicalComposerContext();
 
@@ -90,8 +92,14 @@ function useSyncStop(session: CollabSession, doc: Doc | undefined) {
     const begin = () => {
       applying = true;
     };
-    const end = () => {
-      applying = false;
+    const end = (transaction: Transaction) => {
+      if (transaction.origin instanceof UndoManager) {
+        queueMicrotask(() => {
+          applying = false;
+        });
+      } else {
+        applying = false;
+      }
     };
     doc.on('beforeObserverCalls', begin);
     doc.on('afterTransaction', end);
