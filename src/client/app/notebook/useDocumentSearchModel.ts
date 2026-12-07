@@ -380,7 +380,8 @@ export function useDocumentSearchModel({
   };
 
   const handleSearchResultPointerMove = (resultKey: string) => {
-    setHighlightedKey(resultKey);
+    // A reducer dispatch renders even when its result is unchanged, on every move.
+    if (resultKey !== highlightedKey) setHighlightedKey(resultKey);
   };
 
   const handleSearchFocus = (_event: FocusEvent<HTMLInputElement>) => {

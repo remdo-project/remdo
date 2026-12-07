@@ -1,6 +1,6 @@
 import type { Locator } from '#editor/fixtures';
 import { expect, test } from '#editor/fixtures';
-import { editorLocator } from '#editor/locators';
+import { documentShell, editorLocator } from '#editor/locators';
 import { createEditorDocumentPathRegExp } from './_support/routes';
 
 async function readHighlightStyle(locator: Locator) {
@@ -149,11 +149,11 @@ test.describe('Search', () => {
 
   test('keeps the highlight when a result appears under a still pointer', async ({ page, editor }) => {
     await editor.load('tree');
+    // Other notebooks' notes stay pending, so their late arrival can't move the rows.
+    await page.route('**/api/notes/me?**', () => {});
 
-    const shell = editorLocator(page)
-      .locator('xpath=ancestor-or-self::*[contains(@class,"document-editor-shell")]');
     const searchInput = page.getByRole('combobox', { name: 'Search document' });
-    const rows = shell.locator('[data-search-result-item]');
+    const rows = documentShell(page).locator('[data-search-result-item]');
 
     await searchInput.click();
     await searchInput.fill('note');
