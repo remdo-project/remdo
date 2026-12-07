@@ -73,6 +73,34 @@ def _tree(document):
     return document.id, [note(child) for child in document.children]
 
 
+def _filled(note):
+    """A tree note as tests/fixtures/outline-tree/read.yaml gives it, with what it leaves out."""
+    if note["kind"] == "body":
+        return {
+            "cacheId": None,
+            **note,
+            "blocks": [list(map(_filled_run, b)) for b in note["blocks"]],
+        }
+    return {
+        "marker": {"kind": "bullet"},
+        "checkbox": None,
+        "name": None,
+        "id": None,
+        "cacheId": None,
+        **note,
+        "runs": [_filled_run(run) for run in note.get("runs", [])],
+        "children": [_filled(child) for child in note.get("children", [])],
+    }
+
+
+def _filled_run(run):
+    if run["kind"] == "text":
+        return {"marks": [], **run}
+    if run["kind"] == "link":
+        return {**run, "runs": [_filled_run(inner) for inner in run["runs"]]}
+    return run
+
+
 class EditorTextTests(SimpleTestCase):
     def test_the_shared_cases(self):
         # noteText and bodyText run the same cases (src/headless/outline-tree/outline-tree.spec.ts).
@@ -166,9 +194,6 @@ class RoundTripTests(SimpleTestCase):
         )
         self.assertEqual(written, "- twice\n    - id:: first\n- bad\n")
 
-    def test_an_id_ending_in_a_character_outside_the_format_whitespace_is_invalid(self):
-        self.assertIsNone(text_format.read("- a\n    - id:: k3x9\u0085\n").children[0].id)
-
     def test_canonical_spelling(self):
         cases = {
             "* a\n* b\n": "- a\n- b\n",
@@ -229,19 +254,6 @@ class ReadingTests(SimpleTestCase):
             ("* [x] pack:: bags", "checked", "pack", "k3x9"),
         )
         self.assertEqual([child.text for child in pack.children], ["body"])
-
-    def test_a_notes_first_id_line_decides_its_id(self):
-        cases = {
-            "- a\n    - id:: two words\n    - id:: good\n": None,
-            "- a\n    - [ ] id:: boxed\n": "boxed",
-            "- a\n    - id:: a\\_b\n": None,
-            "- a\n    - id:: &#120;\n": "x",
-            "- a\n    - id:: a/b\n": None,
-        }
-        for source, expected in cases.items():
-            with self.subTest(source=source):
-                [note] = text_format.read(source).children
-                self.assertEqual((note.id, note.children), (expected, []))
 
     def test_a_date_reads_as_its_date_with_the_canonical_label(self):
         written = text_format.write(text_format.read("- due [Jan 1](date:2026-07-09)\n"))
@@ -346,19 +358,6 @@ class ReadingTests(SimpleTestCase):
                 written = text_format.write(text_format.from_json(tree))
                 self.assertEqual(text_format.to_json(text_format.read(written)), tree)
 
-    def test_hard_breaks_in_a_row_read_as_one(self):
-        [body] = text_format.to_json(text_format.read("a\\\n\\\nb\n"))["children"]
-        self.assertEqual(
-            body["blocks"],
-            [
-                [
-                    {"kind": "text", "text": "a", "marks": []},
-                    {"kind": "break"},
-                    {"kind": "text", "text": "b", "marks": []},
-                ]
-            ],
-        )
-
     def test_a_numbered_list_keeps_a_first_number_other_than_one(self):
         source = "- parent\n\n    3. three\n    4. four\n"
         [note] = text_format.read(source).children
@@ -383,10 +382,6 @@ class ReadingTests(SimpleTestCase):
     def test_a_setext_heading_carries_its_underline(self):
         [heading] = text_format.read("Title\n=====\n").children
         self.assertEqual(heading.source, ["Title", "====="])
-
-    def test_a_note_after_a_first_property_line_keeps_its_number(self):
-        [note] = text_format.read("3. id:: x\n4. four\n").children
-        self.assertEqual(note.marker, ("number", 4))
 
     def test_everything_between_headings_and_list_items_is_one_body(self):
         cases = {
@@ -488,6 +483,17 @@ class OutlineTreeTests(SimpleTestCase):
             json.loads(fixture.with_suffix(".json").read_text("utf8")),
         )
 
+    def test_the_shared_reading_cases(self):
+        # readDocument runs the same cases (src/headless/text-format/text-format.spec.ts).
+        cases = yaml.safe_load((REPO / "tests/fixtures/outline-tree/read.yaml").read_text("utf8"))
+        for case in cases:
+            with self.subTest(case["name"]):
+                tree = {
+                    "id": case.get("id"),
+                    "children": [_filled(note) for note in case["children"]],
+                }
+                self.assertEqual(text_format.to_json(text_format.read(case["source"])), tree)
+
     def test_the_shared_tree_writes_as_its_document(self):
         self.assertEqual(text_format.write(text_format.from_json(self.tree)), self.source)
 
@@ -500,31 +506,6 @@ class OutlineTreeTests(SimpleTestCase):
                 self.assertEqual(
                     [text_format._run_json(run) for run in normalized], case["normalized"]
                 )
-
-    def test_a_body_keeps_whitespace_outside_the_set_and_other_spaces_after_a_hard_break(self):
-        # The editor reads the same body (src/headless/outline-tree/outline-tree.spec.ts).
-        tree = text_format.to_json(
-            text_format.read("- n\n    > a\\\n    > \u3000b\\\n    > \ufeff\\\n    > c\n")
-        )
-
-        [body] = tree["children"][0]["children"]
-        text = [
-            {"kind": "text", "text": each, "marks": []} for each in ("a", "\u3000b", "\ufeff", "c")
-        ]
-        brk = {"kind": "break"}
-        self.assertEqual(body["blocks"], [[text[0], brk, text[1], brk, text[2], brk, text[3]]])
-
-    def test_a_quoted_body_keeps_other_spaces_after_its_marker_and_on_a_lazy_line(self):
-        tree = text_format.to_json(
-            text_format.read("- n\n    > a\\\n    >\u3000b\\\n    \u3000c\n")
-        )
-
-        [body] = tree["children"][0]["children"]
-        lines = [
-            {"kind": "text", "text": each, "marks": []} for each in ("a", "\u3000b", "\u3000c")
-        ]
-        brk = {"kind": "break"}
-        self.assertEqual(body["blocks"], [[lines[0], brk, lines[1], brk, lines[2]]])
 
     def test_a_verbatim_note_keeps_its_lines_and_their_hard_breaks(self):
         # The editor reads the same notes (src/headless/outline-tree/outline-tree.spec.ts).
@@ -541,12 +522,6 @@ class OutlineTreeTests(SimpleTestCase):
                 written = text_format.write(text_format.from_json(tree))
                 self.assertEqual(text_format.to_json(text_format.read(written)), tree)
 
-    def test_a_verbatim_note_joins_lines_without_a_hard_break_past_spaces_and_tabs_only(self):
-        # The editor reads the same note (src/headless/outline-tree/outline-tree.spec.ts).
-        source = "- <http://x>\\\\\n  \u3000b \n  \tc\n"
-        [note] = text_format.to_json(text_format.read(source))["children"]
-        self.assertEqual(note["runs"], [{"kind": "verbatim", "text": "<http://x>\\\\ \u3000b  c"}])
-
     def test_text_across_lines_is_not_written_as_a_hard_break(self):
         tree = text_format.to_json(text_format.read("- x\n"))
         tree["children"][0]["runs"] = [{"kind": "text", "text": "a  \nb", "marks": []}]
@@ -555,12 +530,6 @@ class OutlineTreeTests(SimpleTestCase):
 
         [note] = text_format.to_json(text_format.read(written))["children"]
         self.assertEqual(note["runs"], [{"kind": "text", "text": "a b", "marks": []}])
-
-    def test_a_name_may_hold_a_line_separator(self):
-        [note] = text_format.to_json(text_format.read("- a\u2028b:: c\n"))["children"]
-        self.assertEqual(
-            (note["name"], note["runs"]), ("a\u2028b", [{"kind": "text", "text": "c", "marks": []}])
-        )
 
     def test_whitespace_is_what_the_parser_trims(self):
         # Normalized runs read back from their text only while the parser trims the same set.
