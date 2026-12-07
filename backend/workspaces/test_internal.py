@@ -17,6 +17,14 @@ def tree_of(text):
     return text_format.to_json(text_format.read(text))
 
 
+LINKED = tree_of("- see **this** <https://x.com>\n")
+# The note above with its autolink deleted in the editor, which still holds it as written.
+UNLINKED = {
+    **LINKED,
+    "children": [{**LINKED["children"][0], "runs": [{"kind": "verbatim", "text": "see **this**"}]}],
+}
+
+
 @override_settings(CSRF_TRUSTED_ORIGINS=["https://app.example"])
 class WorkspaceRoomTests(TestCase):
     """The hub's loads and saves of a workspace's document, through the internal endpoints."""
@@ -182,12 +190,8 @@ class WorkspaceRoomTests(TestCase):
     def test_a_tree_that_doesnt_read_back_as_its_file_takes_the_files_reading_at_the_next_load(
         self,
     ):
-        linked = tree_of("- see **this** <https://x.com>\n")
-        unlinked = tree_of("- see **this** <https://x.com>\n")
-        unlinked["children"][0]["runs"] = [{"kind": "verbatim", "text": "see **this**"}]
-
-        version = self.save(unlinked, None).json()["version"]
-        again = self.save(unlinked, version)
+        version = self.save(UNLINKED, None).json()["version"]
+        again = self.save(UNLINKED, version)
         loaded = self.load()
         self.save(loaded["tree"], version, load=True)
 
@@ -197,9 +201,11 @@ class WorkspaceRoomTests(TestCase):
         self.assertTrue(outline_tree.same(loaded["tree"], tree_of("- see **this**\n")))
         self.assertNotIn("tree", self.load())
 
-        relinked = self.save(linked, version).json()["version"]
-        self.save(unlinked, relinked)
-        self.save(linked, self.readme().blob_hash)
+    def test_a_save_that_reads_back_again_leaves_the_next_load_nothing_to_apply(self):
+        version = self.save(UNLINKED, None).json()["version"]
+
+        self.save(LINKED, version)
+
         self.assertNotIn("tree", self.load())
 
     def test_a_save_keeps_the_files_spelling_while_it_reads_the_same(self):
