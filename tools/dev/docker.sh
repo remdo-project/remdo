@@ -11,7 +11,6 @@ if [[ "$#" -ne 0 ]]; then
   exit 1
 fi
 
-HOME_ORIGIN="$(node --import tsx ./tools/dev/print-app-origin.ts)"
 HOME_DATA_DIR="${DATA_DIR%/}/docker-home"
 HOME_CONTAINER_NAME="remdo-dev-docker-${PORT}"
 
@@ -30,14 +29,14 @@ cleanup_home_container() {
 trap cleanup_home_container EXIT INT TERM
 cleanup_home_container
 
-echo "Starting private Docker app: ${HOME_ORIGIN}"
+echo "Starting private Docker app: ${APP_ORIGIN}"
 remdo_docker_build "${ROOT_DIR}" "${IMAGE_NAME}"
 remdo_docker_run "${IMAGE_NAME}" "${HOME_DATA_DIR}" \
   --rm \
   --userns=host \
   --name "${HOME_CONTAINER_NAME}" \
   --network=host \
-  -e APP_ORIGIN="${HOME_ORIGIN}" \
+  -e APP_ORIGIN="${APP_ORIGIN}" \
   -e REMDO_GATEWAY_BIND_ADDRESS="${BIND_HOST}" \
   -e API_SERVER_PORT="${API_SERVER_PORT}" \
   -e COLLAB_SERVER_PORT="${COLLAB_SERVER_PORT}" \

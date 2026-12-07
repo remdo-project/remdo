@@ -23,6 +23,7 @@ let authorizeStatus: number;
 let sessionStatus: number | 'reset';
 let storeStatus: number;
 let failedDocument: string | undefined;
+let refusedDocument: string | undefined;
 let deletedDocument: string | undefined;
 let savedDocuments: Map<string, Uint8Array>;
 let authorizations: number;
@@ -90,7 +91,9 @@ const backend = createServer((request, response) => {
     notebookSaves.push(version);
     notebookAuthors.push(author);
     await holdStore;
-    const reply = notebookReplies.shift() ?? { status: notebook === failedDocument ? 503 : storeStatus, body: { version } };
+    const reply = notebookReplies.shift() ?? (notebook === refusedDocument
+      ? { status: 422, body: { code: 'TOO_LARGE' } }
+      : { status: notebook === failedDocument ? 503 : storeStatus, body: { version } });
     if (reply === 'dropped') {
       request.socket.destroy();
       return;
@@ -105,6 +108,7 @@ beforeEach(async () => {
   sessionStatus = 200;
   storeStatus = 200;
   failedDocument = undefined;
+  refusedDocument = undefined;
   deletedDocument = undefined;
   savedDocuments = new Map();
   authorizations = 0;
@@ -137,6 +141,7 @@ afterEach(async () => {
   releaseStore?.();
   storeStatus = 200;
   failedDocument = undefined;
+  refusedDocument = undefined;
   deletedDocument = undefined;
   for (const cleanup of runtimeCleanup.splice(0)) cleanup();
   for (const provider of clients.splice(0)) {
@@ -151,20 +156,19 @@ afterEach(async () => {
 
 const signedIn = { cookie: 'user=owner', origin: 'http://remdo.test' };
 
-class SignedInSocket extends WebSocket {
-  constructor(url: string) { super(url, { headers: signedIn }); }
+function socketWith(headers: Record<string, string>) {
+  return class extends WebSocket {
+    constructor(url: string) { super(url, { headers }); }
+  };
 }
 
+const SignedInSocket = socketWith(signedIn);
+
 function connect(name = 'notebook:document', headers: Record<string, string> = signedIn) {
-  class HeaderSocket extends WebSocket {
-    constructor(url: string) {
-      super(url, { headers });
-    }
-  }
   const provider = new HocuspocusProvider({
     websocketProvider: new HocuspocusProviderWebsocket({
       url: `${origin.replace('http:', 'ws:')}/collaboration`,
-      WebSocketPolyfill: HeaderSocket,
+      WebSocketPolyfill: socketWith(headers),
     }),
     name,
     document: new Y.Doc(),
@@ -299,17 +303,33 @@ function expectDiagnostics(messages: string[]) {
   vi.mocked(console.error).mockClear();
 }
 
-it('attempts every document save during shutdown even when an earlier save fails', async () => {
+async function editBadAndGoodRooms() {
   const bad = connect('notebook:bad');
-  await expect.poll(() => bad.synced).toBe(true);
   const good = connect('notebook:good');
-  await expect.poll(() => good.synced).toBe(true);
-  bad.document.getText('text').insert(0, 'unavailable');
+  await expect.poll(() => bad.synced && good.synced).toBe(true);
+  bad.document.getText('text').insert(0, 'unsaved');
   good.document.getText('text').insert(0, 'must survive shutdown');
   await expect.poll(() => bad.unsyncedChanges + good.unsyncedChanges).toBe(0);
+}
+
+it('attempts every document save during shutdown even when an earlier save fails', async () => {
+  await editBadAndGoodRooms();
   failedDocument = 'bad';
   await expect(runtime.stop()).rejects.toThrow();
-  expect(savedDocuments.has('good')).toBe(true);
+  expect(text(savedDocuments.get('good')!)).toBe('must survive shutdown');
+});
+
+it.each([
+  ['its file refused', () => { refusedDocument = 'bad'; }],
+  ['its notebook was deleted', () => { deletedDocument = 'bad'; }],
+])('stops cleanly with a room whose save ended because %s still open', async (_, endSave) => {
+  await editBadAndGoodRooms();
+  // Once the debounced saves land, every later save is shutdown's.
+  await expect.poll(() => savedDocuments.has('bad') && savedDocuments.has('good'), { timeout: 10_000 }).toBe(true);
+  endSave();
+  savedDocuments.clear();
+  await runtime.stop();
+  expect(savedDocuments.has('bad')).toBe(false);
   expect(text(savedDocuments.get('good')!)).toBe('must survive shutdown');
 });
 

@@ -247,11 +247,9 @@ Code items assume no contract change:
 1. **Provider adapter.** The neutral provider-event vocabulary abstracts over
    a single provider. Narrow it only where the resulting bridge is clearer;
    preserve acknowledgement tracking and independent cache/network lifetimes.
-2. **Repeated internal-service constants and helpers.** The container port pair
-   is hard-coded in three places after its configuration helper lost its
-   Y-Sweet job; three credential-injecting WebSocket subclasses differ only by
-   header; and an origin-printing script spawns a runtime to echo a value its
-   caller already exports.
+2. **Repeated container port pair.** The container's internal API and
+   collaboration ports are hard-coded in three places after their
+   configuration helper lost its Y-Sweet job.
 
 Decisions requiring a contract owner's judgement:
 
@@ -591,12 +589,6 @@ concrete unmet need.
   [coverage policy](dev/testing.md#coverage) and drop or simplify
   change-detector, duplicate, and setup-revalidating tests. Waiting avoids
   conflicts with that branch.
-- **Dev runtime lifecycle flakes in CI.** `tests/unit/dev-runtime-lifecycle.spec.ts`
-  fails intermittently on CI runners while passing locally. On 2026-12-05 the
-  `pnpm run dev` restart in "cleans up after a terminal interrupt" didn't write
-  its listener files within the 15-second poll, and "drains collaboration
-  before Django" exited with an unexpected code on SIGTERM. Find what slows or
-  reorders start-up and shutdown under CI load before changing the waits.
 - **Upstream ast-grep project-config validation.** Contribute upstream support
   for rejecting unknown project-config keys or shipping version-matched schemas
   with `@ast-grep/cli`, then replace the repository-owned config validator with

@@ -63,6 +63,11 @@ class FileRefused extends Error {
   }
 }
 
+// A save that ended for good: retrying it would save nothing.
+function isTerminal(error: unknown): error is DocumentDeleted | FileRefused {
+  return error instanceof DocumentDeleted || error instanceof FileRefused;
+}
+
 function refusal(body: Buffer) {
   return new FileRefused((JSON.parse(body.toString()) as { code: string }).code);
 }
@@ -249,7 +254,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
         forgetRetry(document);
         showSaveRefusal(document, error.code);
       }
-      if (error instanceof DocumentDeleted || error instanceof FileRefused) throw error;
+      if (isTerminal(error)) throw error;
       scheduleRetry(document);
       // Hocuspocus logs hook failures: never attach the request, content, or original error.
       throw new Error('collaboration.store-failed');
@@ -384,9 +389,9 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
         try {
           await writeState(document);
         } catch (error) {
-          // A deleted registry row or a refused save is terminal. Let Hocuspocus finish
-          // unloading; persistence requests still fail rather than acknowledge a SQL commit.
-          if (!(error instanceof DocumentDeleted || error instanceof FileRefused)) throw error;
+          // Let Hocuspocus finish unloading; persistence requests still fail rather than
+          // acknowledge a SQL commit.
+          if (!isTerminal(error)) throw error;
         }
       },
     })],
@@ -471,7 +476,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
         for (const listener of listeners) listener.terminate();
       }
       const results = await Promise.allSettled([...server.hocuspocus.documents.values()].map(flush));
-      if (results.some(result => result.status === 'rejected')) {
+      if (results.some(result => result.status === 'rejected' && !isTerminal(result.reason))) {
         throw new Error('collaboration.shutdown-store-failed');
       }
       await server.destroy();
