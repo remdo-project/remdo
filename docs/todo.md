@@ -197,11 +197,6 @@ Gaps:
   U+001F as space where Markdown counts only spaces and tabs, so a body line
   starting with one, or holding only U+0085, loses it. Its writer's kept-spelling
   helpers share those rules and change with them.
-- **Verbatim notes edited back to plain text.** When an edit leaves a
-  verbatim note with no hard break, image, autolink or inline HTML, Python
-  reads its text as Markdown runs, while the editor's Read still gives it as
-  verbatim, so the tree doesn't read back as itself until the file's reading
-  is applied.
 - **U+FEFF in the test harness.** The JavaScript `markdown-it` that test
   documents parse with strips U+FEFF from paragraph edges, where Python's reader
   and the editor keep it as text, so a test document can't spell one there.
