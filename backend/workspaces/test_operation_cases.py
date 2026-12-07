@@ -74,8 +74,8 @@ class OperationCaseTests(TestCase):
         notes.call(
             self.owner,
             [
-                {"op": "ensureId", "target": refs["- b"][0]},
-                {"op": "setText", "target": f"{workspace.pk}_k3x9", "text": "- a, edited"},
+                {"op": "ensureId", "target": refs["b"][0]},
+                {"op": "setText", "target": f"{workspace.pk}_k3x9", "text": "a, edited"},
             ],
             {f"{workspace.pk}/README.md": version},
         )

@@ -7,7 +7,7 @@
     - b
     - c
   operations:
-    - {op: move, target: "- c", parent: README.md, position: first}
+    - {op: move, target: c, parent: README.md, position: first}
   after: |
     - c
     - a
@@ -20,7 +20,7 @@
         - a1
     - b
   operations:
-    - {op: move, target: "- a", parent: "- b"}
+    - {op: move, target: a, parent: b}
   after: |
     - b
         - a
@@ -34,7 +34,7 @@
         - a2
     - b
   operations:
-    - {op: move, target: "- b", parent: "- a", position: after, sibling: "- a1"}
+    - {op: move, target: b, parent: a, position: after, sibling: a1}
   after: |
     - a
         - a1
@@ -47,7 +47,7 @@
         > text
     - b
   operations:
-    - {op: move, target: text, parent: "- b"}
+    - {op: move, target: text, parent: b}
   after: |
     - a
     - b
@@ -58,7 +58,7 @@
     - a
     - b
   operations:
-    - {op: move, target: "- a", parent: README.md, position: first}
+    - {op: move, target: a, parent: README.md, position: first}
   after: |
     - a
     - b
@@ -68,7 +68,7 @@
     - a
         - a1
   operations:
-    - {op: move, target: "- a", parent: "- a1"}
+    - {op: move, target: a, parent: a1}
   refused: INVALID_ARGUMENT
 
 - name: a sibling naming the moving note
@@ -76,7 +76,7 @@
     - a
     - b
   operations:
-    - {op: move, target: "- a", parent: README.md, position: after, sibling: "- a"}
+    - {op: move, target: a, parent: README.md, position: after, sibling: a}
   refused: INVALID_ARGUMENT
 
 - name: a body holds no notes
@@ -85,7 +85,7 @@
         > text
     - b
   operations:
-    - {op: move, target: "- b", parent: text}
+    - {op: move, target: b, parent: text}
   refused: INVALID_ARGUMENT
 
 - name: a list item after a heading at the heading's level
@@ -93,7 +93,7 @@
     - a
     # H
   operations:
-    - {op: move, target: "- a", parent: README.md}
+    - {op: move, target: a, parent: README.md}
   refused: INVALID_ARGUMENT
 
 - name: a body moves under a note keeping its lines
@@ -102,7 +102,7 @@
 
     - a
   operations:
-    - {op: move, target: intro _emph_, parent: "- a"}
+    - {op: move, target: "intro *emph*", parent: a}
   after: |
     - a
         > intro _emph_
@@ -113,7 +113,7 @@
         > intro _emph_
     - b
   operations:
-    - {op: move, target: intro _emph_, parent: README.md, position: first}
+    - {op: move, target: "intro *emph*", parent: README.md, position: first}
   after: |
     intro _emph_
 
@@ -125,7 +125,49 @@
     3. a
     4. b
   operations:
-    - {op: move, target: 3. a, parent: README.md}
+    - {op: move, target: a, parent: README.md}
   after: |
     3. b
     4. a
+
+- name: a moved note takes the marker of its new siblings
+  before: |
+    - a
+        1. x
+    - b
+  operations:
+    - {op: move, target: b, parent: a}
+  after: |
+    - a
+        1. x
+        2. b
+
+- name: reordering keeps a note's marker and checkbox
+  before: |
+    - [ ] a
+    - b
+  operations:
+    - {op: move, target: b, parent: README.md, position: first}
+  after: |
+    - b
+    - [ ] a
+
+- name: a moved heading and the headings under it take the levels their places give
+  before: |
+    # A
+
+    ## B
+
+    ### C
+
+    # D
+  operations:
+    - {op: move, target: B, parent: README.md}
+  after: |
+    # A
+
+    # D
+
+    # B
+
+    ## C

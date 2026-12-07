@@ -66,7 +66,7 @@ class PublishedToolTests(TestCase):
         self.assertEqual(
             self.file(document_id),
             f"1. First\n2. Second\n    - id:: {returned[0]}\n    - [ ] a b\n"
-            f"3. [x] Th\ufffdird\n    - id:: {returned[1]}\n",
+            f"3. ~~Th\ufffdird~~\n    - id:: {returned[1]}\n",
         )
         self.assertEqual(
             len(list(store.history(Workspace.objects.get(pk=document_id)))), revisions + 1
@@ -117,9 +117,9 @@ class PublishedToolTests(TestCase):
             self.read(document_id, "nosuchnote")
         self.assertEqual(str(missing.exception), published.note_missing("nosuchnote"))
 
-    def test_appended_notes_join_the_list_type_their_siblings_read_as(self):
+    def test_appended_notes_take_the_marker_and_checkbox_of_the_sibling_before_them(self):
         for content, appended in [
-            ("1. [ ] a\n2. [ ] b\n", "1. [ ] a\n2. [ ] b\n3. c\n"),
+            ("1. [ ] a\n2. [ ] b\n", "1. [ ] a\n2. [ ] b\n3. [ ] c\n"),
             ("- [ ] a\n- b\n", "- [ ] a\n- b\n- c\n"),
         ]:
             document_id = self.workspace(content)

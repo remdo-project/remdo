@@ -1,0 +1,156 @@
+# Each case: a notebook document's text before, operations whose targets name notes by their text
+# (or README.md for the document), then the text after or the refusal's code.
+
+- name: bullets become numbers
+  before: |
+    - a
+    - b
+  operations:
+    - {op: setListType, target: README.md, listType: number}
+  after: |
+    1. a
+    2. b
+
+- name: a check list gives every child a checkbox, keeping checked state
+  before: |
+    - a
+    - ~~b~~
+  operations:
+    - {op: setListType, target: README.md, listType: check}
+  after: |
+    - [ ] a
+    - [x] b
+
+- name: leaving a check list keeps checked state
+  before: |
+    - [ ] a
+    - [x] b
+  operations:
+    - {op: setListType, target: README.md, listType: bullet}
+  after: |
+    - a
+    - ~~b~~
+
+- name: a number keeps its start
+  before: |
+    3. a
+    - b
+  operations:
+    - {op: setListType, target: README.md, listType: number}
+  after: |
+    3. a
+    4. b
+
+- name: deeper notes keep their markers
+  before: |
+    - a
+        - b
+  operations:
+    - {op: setListType, target: README.md, listType: number}
+  after: |
+    1. a
+        - b
+
+- name: headings take the level their place gives
+  before: |
+    # P
+
+    - a
+    - b
+  operations:
+    - {op: setListType, target: P, listType: heading}
+  after: |
+    # P
+
+    ## a
+
+    ## b
+
+- name: headings under a note becoming a heading take the levels their places give
+  before: |
+    ## A
+
+    ### B
+  operations:
+    - {op: setListType, target: README.md, listType: heading}
+  after: |
+    # A
+
+    ## B
+
+- name: headings become list items
+  before: |
+    # A
+
+    # B
+  operations:
+    - {op: setListType, target: README.md, listType: bullet}
+  after: |
+    - A
+    - B
+
+- name: a heading among list items becomes one
+  before: |
+    # P
+
+    - a
+    - b
+
+    ## N
+  operations:
+    - {op: setListType, target: P, listType: bullet}
+  after: |
+    # P
+
+    - a
+    - b
+    - N
+
+- name: bodies keep their kind
+  before: |
+    # A
+
+    para
+
+    - x
+  operations:
+    - {op: setListType, target: A, listType: number}
+  after: |
+    # A
+
+    para
+
+    1. x
+
+- name: headings holding headings can't become list items
+  before: |
+    # A
+
+    ## B
+  operations:
+    - {op: setListType, target: README.md, listType: bullet}
+  refused: INVALID_ARGUMENT
+
+- name: a list item can't hold headings
+  before: |
+    - a
+        - b
+  operations:
+    - {op: setListType, target: a, listType: heading}
+  refused: INVALID_ARGUMENT
+
+- name: a list type that changes no child is refused
+  before: |
+    - a
+  operations:
+    - {op: setListType, target: README.md, listType: bullet}
+  refused: INVALID_ARGUMENT
+
+- name: a body offers no list type
+  before: |
+    # A
+
+    para
+  operations:
+    - {op: setListType, target: para, listType: bullet}
+  refused: INVALID_ARGUMENT

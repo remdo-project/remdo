@@ -79,7 +79,7 @@ class WorkspaceMcpTests(McpClient, TransactionTestCase):
         [readme] = listed["children"]
         [hit] = readme["children"]
         self.assertTrue(hit["matched"])
-        self.assertEqual(hit["text"], "- b")
+        self.assertEqual(hit["text"], "b")
         self.assertFalse(account["moreMatches"])
         for limits in ({"limit": 51}, {"limit": 0}, {"childLimit": 11}):
             with self.subTest(**limits):
@@ -99,7 +99,7 @@ class WorkspaceMcpTests(McpClient, TransactionTestCase):
 
         ensured = await self.call_json("ensure_note_id", {"target": first["ref"]})
         [result] = ensured["results"]
-        await self.call_json("set_note_text", {"target": result["ref"], "text": "- a, linked"})
+        await self.call_json("set_note_text", {"target": result["ref"], "text": "a, linked"})
 
         content = (await sync_to_async(self.read)(workspace["ref"], "README.md")).content
         self.assertEqual(content.decode(), f"- a, linked\n    - id:: {result['id']}\n- b\n")

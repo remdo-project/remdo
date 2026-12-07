@@ -180,7 +180,7 @@ describe('notebook rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
       first.close();
     }
     const { refs } = await readNotes(notebook);
-    await call([{ op: 'setText', target: refs.get('- b')!, text: '- b by agent' }]);
+    await call([{ op: 'setText', target: refs.get('b')!, text: 'b by agent' }]);
 
     const again = await open(notebook);
     try {
@@ -202,7 +202,7 @@ describe('notebook rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
       await room.persisted();
       const { refs } = await readNotes(notebook);
 
-      expect([refs.get('- a'), refs.get('- b')]).toEqual([read.refs.get('- a'), read.refs.get('- b')]);
+      expect([refs.get('a'), refs.get('b')]).toEqual([read.refs.get('a'), read.refs.get('b')]);
     } finally {
       room.close();
     }
@@ -217,7 +217,7 @@ describe('notebook rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
       applyTree(first.doc, retext(readTree(first.doc), 'a', 'a by first'));
       applyTree(second.doc, retext(readTree(second.doc), 'c', 'c by second'));
 
-      await call([{ op: 'setText', target: refs.get('- b')!, text: '- b by agent' }]);
+      await call([{ op: 'setText', target: refs.get('b')!, text: 'b by agent' }]);
 
       const merged = ['a by first', 'b by agent', 'c by second'];
       await expect.poll(() => texts(readTree(first.doc))).toEqual(merged);
@@ -240,7 +240,7 @@ describe('notebook rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
       await room.persisted();
       applyTree(room.doc, retext(readTree(room.doc), 'c', 'c typed'));
 
-      await call([{ op: 'setText', target: refs.get('- b')!, text: '- b by agent' }]);
+      await call([{ op: 'setText', target: refs.get('b')!, text: 'b by agent' }]);
 
       await expect.poll(() => texts(readTree(room.doc))).toEqual(['a saved', 'b by agent', 'c typed']);
       await room.persisted();
@@ -260,13 +260,13 @@ describe('notebook rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
 
       await call([
         { op: 'insert', parent: path, text: '- d\n' },
-        { op: 'delete', target: refs.get('- b')! },
+        { op: 'delete', target: refs.get('b')! },
       ]);
 
       await expect.poll(() => texts(readTree(room.doc))).toEqual(['a typed', 'c', 'd']);
       await room.persisted();
       const [, moved] = cacheIds(readTree(room.doc));
-      await call([{ op: 'move', target: refs.get('- c')!, parent: path, position: 'first' }]);
+      await call([{ op: 'move', target: refs.get('c')!, parent: path, position: 'first' }]);
 
       await expect.poll(() => texts(readTree(room.doc))).toEqual(['c', 'a typed', 'd']);
       expect(cacheIds(readTree(room.doc))[0]).toBe(moved);
@@ -282,7 +282,7 @@ describe('notebook rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
     try {
       const before = cacheIds(readTree(room.doc));
       const { refs } = await readNotes(notebook);
-      await call([{ op: 'setText', target: refs.get('- b')!, text: '- b by agent' }]);
+      await call([{ op: 'setText', target: refs.get('b')!, text: 'b by agent' }]);
 
       await expect.poll(() => texts(readTree(room.doc))).toEqual(['a', 'b by agent']);
       expect(cacheIds(readTree(room.doc))).toEqual(before);

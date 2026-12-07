@@ -8,7 +8,7 @@
         - step
             - detail
   operations:
-    - {op: ensureId, target: "- step"}
+    - {op: ensureId, target: step}
   after: |
     - plan
         - step
@@ -20,7 +20,7 @@
     - step
       - detail
   operations:
-    - {op: ensureId, target: "- step"}
+    - {op: ensureId, target: step}
   after: |
     - step
       - id:: <new>
@@ -31,7 +31,7 @@
     - a
         > body
   operations:
-    - {op: ensureId, target: "- a"}
+    - {op: ensureId, target: a}
   after: |
     - a
         > body
@@ -43,7 +43,7 @@
       line
     - b
   operations:
-    - {op: ensureId, target: "- a long\n  line"}
+    - {op: ensureId, target: a long line}
   after: |
     - a long
       line
@@ -55,7 +55,7 @@
     - a
      - b
   operations:
-    - {op: ensureId, target: "- a"}
+    - {op: ensureId, target: a}
   after: |
     - a
         - id:: <new>
@@ -64,7 +64,7 @@
 - name: a note indented by a tab gets its ID line under it
   before: "- p\n\t- a\n"
   operations:
-    - {op: ensureId, target: "- a"}
+    - {op: ensureId, target: a}
   after: "- p\n\t- a\n\t    - id:: <new>\n"
 
 - name: a note with its own ID keeps it and writes nothing
@@ -72,7 +72,7 @@
     - step
         - id:: k3x9
   operations:
-    - {op: ensureId, target: "- step"}
+    - {op: ensureId, target: step}
   results: [{id: k3x9}]
   after: |
     - step
@@ -83,7 +83,7 @@
     # Plan
     para
   operations:
-    - {op: ensureId, target: "# Plan"}
+    - {op: ensureId, target: Plan}
   after: |
     # Plan
 
@@ -123,7 +123,7 @@
     - a
         - id:: not an id
   operations:
-    - {op: ensureId, target: "- a"}
+    - {op: ensureId, target: a}
   after: |
     - a
         - id:: <new>
@@ -135,7 +135,7 @@
     - b
         - id:: k3x9
   operations:
-    - {op: ensureId, target: "- b"}
+    - {op: ensureId, target: b}
   after: |
     - a
         - id:: k3x9

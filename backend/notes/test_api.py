@@ -94,7 +94,7 @@ class NotesApiTests(TestCase):
         [socks] = pack["children"]
 
         self.assertEqual((pack["ref"], pack["kind"]), (f"{workspace.pk}_k3x9", "outlineNote"))
-        for ref, text in ((pack["ref"], "- pack"), (socks["ref"], "- socks")):
+        for ref, text in ((pack["ref"], "pack"), (socks["ref"], "socks")):
             with self.subTest(ref=ref):
                 self.assertEqual(self.read(ref, depth=0).json()["text"], text)
 

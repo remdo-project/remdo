@@ -8,10 +8,10 @@
             - id:: k3x9
             - detail
   operations:
-    - {op: setText, target: "- step", text: "- [x] step done"}
+    - {op: setText, target: step, text: step done}
   after: |
     - plan
-        - [x] step done
+        - step done
             - id:: k3x9
             - detail
 
@@ -20,9 +20,9 @@
     * a
     * b
   operations:
-    - {op: setText, target: "* a", text: "* a, edited"}
+    - {op: setText, target: a, text: "a, __edited__"}
   after: |
-    - a, edited
+    - a, **edited**
     * b
 
 - name: replacements apply to the note's text
@@ -30,7 +30,7 @@
     - buy milk
   operations:
     - op: setText
-      target: "- buy milk"
+      target: buy milk
       replacements: [{old: milk, new: bread}]
   after: |
     - buy bread
@@ -40,8 +40,8 @@
     - a
     - b
   operations:
-    - {op: setText, target: "- a", text: "- a2"}
-    - {op: setText, target: "- b", text: "- b2"}
+    - {op: setText, target: a, text: a2}
+    - {op: setText, target: b, text: b2}
   after: |
     - a2
     - b2
@@ -52,40 +52,59 @@
     - b
   operations:
     - {op: setContent, target: README.md, content: "- x\n- a\n- b\n"}
-    - {op: setText, target: "- b", text: "- b2"}
+    - {op: setText, target: b, text: b2}
   after: |
     - x
     - a
     - b2
 
-- name: a bullet becomes a number
+- name: text that would start a marker or checkbox stays text
   before: |
     - a
     - b
+    - c
   operations:
-    - {op: setText, target: "- a", text: 1. a}
+    - {op: setText, target: a, text: 1. a}
+    - {op: setText, target: b, text: "[x] b"}
+    - {op: setText, target: c, text: "# c"}
   after: |
-    1. a
-    - b
+    - 1\. a
+    - \[x\] b
+    - \# c
 
-- name: a numbered note keeps its place in its list when its number stays
+- name: a note keeps its marker and checkbox
   before: |
     1. a
-    2. b
+    2. [x] b
     3. c
   operations:
-    - {op: setText, target: 2. b, text: 2. b edited}
+    - {op: setText, target: b, text: b edited}
   after: |
     1. a
-    2. b edited
+    2. [x] b edited
     3. c
+
+- name: a checked note without a checkbox stays checked
+  before: |
+    - ~~done~~
+  operations:
+    - {op: setText, target: done, text: finished}
+  after: |
+    - ~~finished~~
+
+- name: text all struck through, which would check the note, is refused
+  before: |
+    - a
+  operations:
+    - {op: setText, target: a, text: ~~a~~}
+  refused: INVALID_ARGUMENT
 
 - name: an indented top-level note's sibling stays beside it when the note changes
   before: |2
       * a
       * b
   operations:
-    - {op: setText, target: "* a", text: "* a2"}
+    - {op: setText, target: a, text: a2}
   after: |
     - a2
     * b
@@ -96,10 +115,10 @@
     - k
         - id:: k1
   operations:
-    - {op: ensureId, target: "- k"}
-    - {op: setText, target: "- a", text: "- b"}
-    - {op: setText, target: "- a", text: "- a"}
-    - {op: setText, target: "- k", text: "- k2"}
+    - {op: ensureId, target: k}
+    - {op: setText, target: a, text: b}
+    - {op: setText, target: a, text: a}
+    - {op: setText, target: k, text: k2}
   after: |
     - a
     - k2
@@ -112,13 +131,21 @@
       cont
   operations:
     - op: setText
-      target: "  - b long\ncont"
+      target: b long cont
       replacements: [{old: cont, new: more}]
   after: |
     - a
       - b long more
 
-- name: a heading's text changes, keeping what it contains
+- name: a line break in an outline note's text joins its lines
+  before: |
+    - a
+  operations:
+    - {op: setText, target: a, text: "a\nb"}
+  after: |
+    - a b
+
+- name: a heading's text changes, keeping its level and what it contains
   before: |
     # Plan
 
@@ -126,26 +153,13 @@
 
     - step
   operations:
-    - {op: setText, target: "## Week", text: "## Next week"}
+    - {op: setText, target: Week, text: Next week}
   after: |
     # Plan
 
     ## Next week
 
     - step
-
-- name: a heading level that would change what it contains is refused
-  before: |
-    # A
-
-    ## B
-
-    para
-
-    ## C
-  operations:
-    - {op: setText, target: "## C", text: "### C"}
-  refused: INVALID_ARGUMENT
 
 - name: a body under a list item keeps its quoting
   before: |
@@ -199,41 +213,19 @@
     - {op: setText, target: one, text: "- one"}
   refused: INVALID_ARGUMENT
 
-- name: text that adds a note is refused
-  before: |
-    - a
-  operations:
-    - {op: setText, target: "- a", text: "- a\n- b"}
-  refused: INVALID_ARGUMENT
-
 - name: text that would read as an ID line is refused
   before: |
     - a
         - b
   operations:
-    - {op: setText, target: "- b", text: "- id:: k3x9"}
-  refused: INVALID_ARGUMENT
-
-- name: outline note text that reads as a body is refused
-  before: |
-    - a
-  operations:
-    - {op: setText, target: "- a", text: plain}
+    - {op: setText, target: b, text: "id:: k3x9"}
   refused: INVALID_ARGUMENT
 
 - name: a note whose canonical spelling would read differently keeps its lines when another changes
   before: "- a  \n  hard break\n- c\n"
   operations:
-    - {op: setText, target: "- c", text: "- c2"}
+    - {op: setText, target: c, text: c2}
   after: "- a  \n  hard break\n- c2\n"
-
-- name: text that would add an ID line is refused
-  before: |
-    - a
-    - b
-  operations:
-    - {op: setText, target: "- a", text: "- a2\n    - id:: zz"}
-  refused: INVALID_ARGUMENT
 
 - name: body text ending in a line break is refused
   before: |
@@ -266,14 +258,14 @@
   before: |
     - a
   operations:
-    - {op: setText, target: "- a", text: "- a\n"}
+    - {op: setText, target: a, text: "a\n"}
   refused: INVALID_ARGUMENT
 
 - name: a note on its parent's marker line changes, its parent taking a line of its own
   before: |
     - - b
   operations:
-    - {op: setText, target: "- b", text: "- c"}
+    - {op: setText, target: b, text: c}
   after: |
     -
         - c
@@ -282,14 +274,14 @@
   before: |
     - a
   operations:
-    - {op: setText, target: "- a", text: "- a"}
+    - {op: setText, target: a, text: a}
   refused: INVALID_ARGUMENT
 
 - name: a note whose child starts on its line changes, its child taking a line of its own
   before: |
     - > quote
   operations:
-    - {op: setText, target: "-", text: "- a"}
+    - {op: setText, target: "", text: a}
   after: |
     - a
         > quote
