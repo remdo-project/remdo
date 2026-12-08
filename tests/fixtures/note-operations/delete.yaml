@@ -78,3 +78,12 @@
     - {op: delete, target: a}
   after: |
     3. b
+
+- name: the note before a restart, which then starts the list
+  before: |
+    1. a
+    1) b
+  operations:
+    - {op: delete, target: a}
+  after: |
+    1. b

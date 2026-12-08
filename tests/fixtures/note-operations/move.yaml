@@ -139,6 +139,16 @@
     3. b
     4. a
 
+- name: a restart at 1 starts the list when the note before it moves last
+  before: |
+    1. a
+    1) b
+  operations:
+    - {op: move, target: a, parent: README.md}
+  after: |
+    1. b
+    1. a
+
 - name: a moved note takes the marker of its new siblings
   before: |
     - a

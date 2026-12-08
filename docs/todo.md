@@ -199,10 +199,6 @@ Gaps:
   heading at that heading's level. The file then saves the nearest shape it
   holds, a list item or the heading's child, while the editor keeps showing
   what was typed and the source pane turns read-only.
-- **Deleting a list before a restart.** Both appliers refuse deleting `a`
-  from `1. a` followed by `1) b`: `b` keeps its restart at 1, which the file
-  reads as no start once nothing numbered comes before it. Dropping that start
-  would let the deletion apply.
 - **Slow saves of large documents.** A live save that changes a 10,000-note
   document's text takes about 2 seconds of Python CPU in the hub's write path,
   mostly reading three texts: the room's, the file's and the edit's. Django's

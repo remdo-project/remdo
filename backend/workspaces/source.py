@@ -90,18 +90,18 @@ def _edited(tree, cache_id=None):
 
 def _detached(tree, cache_id):
     """A copy of `tree` without its note holding `cache_id`, and that note; a numbered list it
-    started keeps its start."""
+    started keeps its start, and a restart at 1 it came before, now starting a list, drops its
+    start."""
     *above, at = _path(tree["children"], cache_id)
     copied, parent = _copied(tree, above)
     rest = parent["children"] = list(parent["children"])
     node = rest.pop(at)
-    if (
-        _start(node) is not None
-        and at < len(rest)
-        and _numbered(rest[at])
-        and _start(rest[at]) is None
-    ):
-        rest[at] = _starting(rest[at], _start(node))
+    if at < len(rest):
+        following = rest[at]
+        if _start(node) is not None and _numbered(following) and _start(following) is None:
+            rest[at] = _starting(following, _start(node))
+        elif _start(following) == 1 and not (at and _numbered(rest[at - 1])):
+            rest[at] = _starting(following, None)
     return copied, node
 
 

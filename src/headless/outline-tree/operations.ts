@@ -328,7 +328,10 @@ function edited(tree: Document, cacheId: Ref): [Document, Owner | TreeNote] {
   return copied(tree, cacheId === null ? [] : pathTo(tree.children, cacheId)!);
 }
 
-/** A copy of `tree` without its note holding `cacheId`, and that note; a numbered list it started keeps its start. */
+/**
+ * A copy of `tree` without its note holding `cacheId`, and that note; a numbered list it started
+ * keeps its start, and a restart at 1 it came before, now starting a list, drops its start.
+ */
 function detached(tree: Document, cacheId: string): [Document, TreeNote] {
   const path = pathTo(tree.children, cacheId)!;
   const at = path.pop()!;
@@ -337,6 +340,7 @@ function detached(tree: Document, cacheId: string): [Document, TreeNote] {
   const [node] = rest.splice(at, 1) as [TreeNote];
   const start = startOf(node);
   if (start !== null && isNumbered(rest[at]) && startOf(rest[at]) === null) rest[at] = starting(rest[at]!, start);
+  else if (startOf(rest[at]) === 1 && !isNumbered(rest[at - 1])) rest[at] = starting(rest[at]!, null);
   return [copy, node];
 }
 
