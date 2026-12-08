@@ -8,14 +8,15 @@ type CaretPlacement = 'start' | 'middle' | 'end';
 
 export function resolveCaretPlacement(
   selection: BaseSelection | null,
-  contentItem: ListItemNode
+  contentItem: ListItemNode,
+  emptyNotePlacement: 'start' | 'end'
 ): CaretPlacement | null {
   if (!$isRangeSelection(selection) || !selection.isCollapsed()) {
     return null;
   }
 
   if (contentItem.getTextContent().length === 0) {
-    return 'start';
+    return emptyNotePlacement;
   }
 
   if (isPointAtBoundary(selection.anchor, contentItem, 'start')) {

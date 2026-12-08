@@ -716,7 +716,7 @@ function $insertNodesAtSelection(
       orderedHeads = [contentItem];
       nextSibling = getNextContentSibling(contentItem);
     } else {
-      const placement = resolveCaretPlacement(selection, contentItem);
+      const placement = resolveCaretPlacement(selection, contentItem, 'start');
       if (!placement) {
         return false;
       }

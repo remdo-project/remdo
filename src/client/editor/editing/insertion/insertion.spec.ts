@@ -242,6 +242,21 @@ describe('insertion semantics (docs/insertion.md)', () => {
     `);
   });
 
+  it('pressing Enter twice leaves a blank sibling above the typing caret', meta({ fixture: 'flat' }), async ({ remdo }) => {
+    await placeCaretAtNote(remdo, 'note1', Number.POSITIVE_INFINITY);
+    await pressKey(remdo, { key: 'Enter' });
+    await pressKey(remdo, { key: 'Enter' });
+    await typeText(remdo, 'X');
+
+    expect(remdo).toMatchOutline(`
+      - note1
+      -
+      - X<selection />
+      - note2
+      - note3
+    `);
+  });
+
   it('enter at start when the previous sibling has children inserts a new sibling above and keeps that subtree intact', meta({ fixture: 'tree-complex' }), async ({ remdo }) => {
         await placeCaretAtNote(remdo, 'note4', 0);
     await pressKey(remdo, { key: 'Enter' });
