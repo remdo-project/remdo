@@ -99,7 +99,7 @@ def _detached(tree, cache_id, through=None):
     """A copy of `tree` without its note holding `cache_id` and the siblings after it through the
     one holding `through`, those notes, none when no later sibling holds `through`, and the cache
     ID of the note they leave, None for the document; a numbered list they started keeps its
-    start."""
+    start, the last one given among the numbered notes they end with."""
     *above, at = _path(tree["children"], cache_id)
     copied, parent = _copied(tree, above)
     rest = parent["children"] = list(parent["children"])
@@ -107,14 +107,12 @@ def _detached(tree, cache_id, through=None):
     end = next((index + 1 for index, child in enumerate(rest) if child["cacheId"] == last), 0)
     nodes = rest[at:end]
     del rest[at:end]
-    if (
-        nodes
-        and _start(nodes[0]) is not None
-        and at < len(rest)
-        and _numbered(rest[at])
-        and _start(rest[at]) is None
-    ):
-        rest[at] = _starting(rest[at], _start(nodes[0]))
+    run = len(nodes)
+    while run and _numbered(nodes[run - 1]):
+        run -= 1
+    start = next((_start(node) for node in reversed(nodes[run:]) if _start(node) is not None), None)
+    if start is not None and at < len(rest) and _numbered(rest[at]) and _start(rest[at]) is None:
+        rest[at] = _starting(rest[at], start)
     return copied, nodes, parent["cacheId"] if above else None
 
 

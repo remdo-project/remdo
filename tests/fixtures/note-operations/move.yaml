@@ -241,6 +241,38 @@
     4. a
     4. b
 
+- name: notes moved through a sibling leave the start of a list they ended before
+  before: |
+    - p
+
+    3. a
+    - x
+    1. c
+  operations:
+    - {op: move, target: a, through: x, parent: p}
+  after: |
+    - p
+
+        3. a
+        - x
+    1. c
+
+- name: notes moved through a sibling leave the start of a list they started last
+  before: |
+    - p
+    - x
+
+    3. a
+    4. b
+  operations:
+    - {op: move, target: x, through: a, parent: p}
+  after: |
+    - p
+        - x
+
+        3. a
+    3. b
+
 - name: through naming an earlier sibling
   before: |
     - a

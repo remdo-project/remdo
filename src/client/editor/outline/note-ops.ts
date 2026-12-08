@@ -27,7 +27,6 @@ function $moveRange(range: readonly ListItemNode[], { parent, position, sibling 
   }]));
 }
 
-/** The notes as a range inside the boundary, or null. */
 function resolveRange(notes: readonly ListItemNode[], boundaryRoot: ListItemNode | null): ListItemNode[] | null {
   if (!notes.every((note) => isWithinBoundary(note, boundaryRoot))) {
     return null;

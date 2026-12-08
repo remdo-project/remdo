@@ -341,7 +341,8 @@ function edited(tree: Document, cacheId: Ref): [Document, Owner | TreeNote] {
 /**
  * A copy of `tree` without its note holding `cacheId` and the siblings after it through the one
  * holding `through`, those notes, none when no later sibling holds `through`, and the cache ID of
- * the note they leave, null for the document; a numbered list they started keeps its start.
+ * the note they leave, null for the document; a numbered list they started keeps its start, the
+ * last one given among the numbered notes they end with.
  */
 function detached(tree: Document, cacheId: string, through = cacheId): [Document, TreeNote[], Ref] {
   const path = pathTo(tree.children, cacheId)!;
@@ -349,7 +350,9 @@ function detached(tree: Document, cacheId: string, through = cacheId): [Document
   const [copy, parent] = copied(tree, path) as [Document, Owner];
   const rest = parent.children;
   const nodes = rest.splice(at, rest.findIndex((note) => note.cacheId === through) + 1 - at);
-  const start = nodes.length > 0 ? startOf(nodes[0]) : null;
+  let run = nodes.length;
+  while (run > 0 && isNumbered(nodes[run - 1])) run -= 1;
+  const start = nodes.slice(run).map(startOf).findLast((each) => each !== null) ?? null;
   if (start !== null && isNumbered(rest[at]) && startOf(rest[at]) === null) rest[at] = starting(rest[at]!, start);
   return [copy, nodes, path.length === 0 ? null : (parent as OutlineNote).cacheId];
 }
