@@ -82,3 +82,14 @@ class OperationCaseTests(TestCase):
 
         text = store.read(workspace, "README.md").content.decode()
         self.assertTrue(text.startswith("- a, edited\n    - id:: k3x9\n- b\n"))
+
+    def test_a_moved_body_that_joins_the_body_before_it_is_given_as_that_body(self):
+        workspace, refs, version = self.seeded("- n\n    > a\n- m\n    > b\n")
+
+        result = notes.call(
+            self.owner,
+            [{"op": "move", "target": refs["b"][0], "parent": refs["n"][0]}],
+            {f"{workspace.pk}/README.md": version},
+        )
+
+        self.assertEqual(result["results"], [{"ref": refs["a"][0]}])

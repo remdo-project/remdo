@@ -21,15 +21,18 @@ agents and integrations use them alike.
    from a Markdown fragment, or notebooks, which may
    come with their document's content. In a document, the position is first,
    last, or before or after a sibling, and the fragment's top-level notes land
-   by [placement](./list-types.md#placement).
-   **Deterministic.**
+   by [placement](./list-types.md#placement); a body landing beside another
+   body is refused. **Deterministic.**
 3. **Move** puts a note, with its children, under a new parent in the same
    notebook, at a position as for Insert, where it lands by placement. Given a
    later sibling, it moves the note through that sibling, and the notes between,
-   together.
+   together. Bodies that come to sit next to each other, where the notes leave
+   or land, [join](./body.md#core-behavior); a moved body joining the one
+   before it is returned as that body.
    **Deterministic.**
 4. **Delete** removes a note. A note with children is removed only when the
-   operation says so, along with its children. **Deterministic.**
+   operation says so, along with its children. Bodies that come to sit next to
+   each other join, as for Move. **Deterministic.**
 5. **Set text** changes a note's [text](./note-model.md#note-kinds) to read as
    given: a body keeps it as given, and an outline note reads it as inline
    Markdown, so what would start a marker or checkbox at a line's start stays

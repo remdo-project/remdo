@@ -257,3 +257,69 @@
   operations:
     - {op: move, target: a, parent: b, through: a1}
   refused: INVALID_ARGUMENT
+
+- name: a note moves from between two bodies, which join as paragraphs
+  before: |
+    - n
+        > a
+        - c
+        > b
+        - d
+  operations:
+    - {op: move, target: c, parent: n, position: after, sibling: d}
+  after: |
+    - n
+        > a
+        >
+        > b
+        - d
+        - c
+
+- name: a note moves after the body that joins the one before it
+  before: |
+    - n
+        > a
+        - c
+        > b
+        - d
+  operations:
+    - {op: move, target: c, parent: n, position: after, sibling: b}
+  after: |
+    - n
+        > a
+        >
+        > b
+        - c
+        - d
+
+- name: notes move through a later sibling from between two bodies, which join
+  before: |
+    - n
+        > a
+        - c
+        - e
+        > b
+  operations:
+    - {op: move, target: c, through: e, parent: README.md}
+  after: |
+    - n
+        > a
+        >
+        > b
+    - c
+    - e
+
+- name: a body lands after a body and joins it
+  before: |
+    - n
+        > a
+    - m
+        > b
+  operations:
+    - {op: move, target: b, parent: n}
+  after: |
+    - n
+        > a
+        >
+        > b
+    - m

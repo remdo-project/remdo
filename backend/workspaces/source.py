@@ -82,6 +82,19 @@ def _copied(tree, path):
     return copied, holder
 
 
+def _note_at(tree, path):
+    note = tree
+    for index in path:
+        note = note["children"][index]
+    return note
+
+
+def _parent_cache_id(tree, cache_id):
+    """The cache ID of the note holding the one with `cache_id`, or None for the document."""
+    *above, _ = _path(tree["children"], cache_id)
+    return _note_at(tree, above)["cacheId"] if above else None
+
+
 def _edited(tree, cache_id=None):
     """A copy of `tree` to change, sharing all but the path to its note holding `cache_id`, and
     that note's own copy; the document's when no cache ID is given."""
@@ -856,6 +869,47 @@ class Document(File):
                 self.call.refuse("INVALID_ARGUMENT", f"parent: {NO_STRIKE}")
         return _landed(placed, at, at + len(nodes))
 
+    def bodies_joined(self, tree, cache_id, joined_into):
+        """`tree` with the bodies sitting next to each other under the note holding `cache_id`, or
+        the document, joined into the first, each later one's text following as a new paragraph
+        (docs/specs/outliner/body.md, under Core behavior), each joined body's cache ID mapped in
+        `joined_into` to the one it joined; and the joined bodies with their lines."""
+        held = tree if cache_id is None else _note_at(tree, _path(tree["children"], cache_id))
+        lines = {}
+
+        def joins(previous, note, index):
+            if previous is None or previous["kind"] != "body" or note["kind"] != "body":
+                return False
+            front = (
+                index == 1 and cache_id is None and text_format.is_front_matter(source(previous))
+            )
+            return not front
+
+        def source(node):
+            if id(node) not in lines:
+                lines[id(node)] = (
+                    self.call.outline(self.path).pair(self.parsed).notes[node["cacheId"]].source
+                )
+            return lines[id(node)]
+
+        children = held["children"]
+        if not any(joins(children[at - 1], children[at], at) for at in range(1, len(children))):
+            return tree, []
+        tree, held = _edited(tree, cache_id)
+        joined = []
+        for note in held["children"]:
+            first = joined[-1] if joined else None
+            if not joins(first, note, len(joined)):
+                joined.append(note)
+                continue
+            parts = [part for part in (source(first), source(note)) if part]
+            merged = [line for at, part in enumerate(parts) for line in ([""] if at else []) + part]
+            joined_into[note["cacheId"]] = first["cacheId"]
+            joined[-1] = {**first, "blocks": text_format.blocks_json(merged)}
+            lines[id(joined[-1])] = merged
+        held["children"] = joined
+        return tree, [(node, lines[id(node)]) for node in joined if id(node) in lines]
+
     def note_with_cache_id(self, cache_id):
         if cache_id == self.parsed.id:
             return self
@@ -1108,18 +1162,31 @@ class TextNote(Note):
             if not isinstance(last, TextNote) or last.path != self.path:
                 self.call.refuse("INVALID_ARGUMENT", THROUGH)
             through = last.cache_id
-        tree, nodes = _detached(self.document.outline, self.cache_id, through)
+        cache_id = self.cache_id
+        tree, nodes = _detached(self.document.outline, cache_id, through)
         if not nodes:
             self.call.refuse("INVALID_ARGUMENT", THROUGH)
         if new_parent in {note["cacheId"] for note in outline_tree.in_order(nodes)}:
             self.call.refuse("INVALID_ARGUMENT", "parent: a note can't move under itself.")
         tree, new = _edited(tree, new_parent)
         new["children"] = self.document.placed(new, nodes, operation, landing)
+        joined_into = {}
+        tree, landed = self.document.bodies_joined(tree, new_parent, joined_into)
+        old_parent = _parent_cache_id(self.document.outline, cache_id)
+        tree, left = self.document.bodies_joined(tree, old_parent, joined_into)
         moved = [self.document.note_with_cache_id(node["cacheId"]).note for node in nodes]
         # A body read under a list item loses its quoting, so moved across that line it keeps
         # its lines only when given them.
-        bodies = [(each, note.source) for note, each in _pairs(moved, nodes) if note.kind == "body"]
-        self.document.change(tree, "INVALID_ARGUMENT", f"parent: {CANT_HOLD}", bodies)
+        bodies = [
+            (each, note.source)
+            for note, each in _pairs(moved, nodes)
+            if note.kind == "body" and each["cacheId"] not in {*joined_into, *joined_into.values()}
+        ]
+        self.document.change(
+            tree, "INVALID_ARGUMENT", f"parent: {CANT_HOLD}", [*bodies, *landed, *left]
+        )
+        if cache_id in joined_into:
+            return {"ref": self.document.cache_ref(joined_into[cache_id])}
         return {"ref": ref}
 
     def delete(self, operation):
@@ -1129,7 +1196,9 @@ class TextNote(Note):
             )
         ref = self.ref()
         tree, _ = _detached(self.document.outline, self.cache_id)
-        self.document.change(tree, "INVALID_ARGUMENT", f"target: {CANT_HOLD}")
+        parent = _parent_cache_id(self.document.outline, self.cache_id)
+        tree, joined = self.document.bodies_joined(tree, parent, {})
+        self.document.change(tree, "INVALID_ARGUMENT", f"target: {CANT_HOLD}", joined)
         return {"ref": ref}
 
     def ensure_id(self, operation):

@@ -141,8 +141,7 @@ class Call {
 
   note(ref: Ref, field: string): TreeNote | null {
     if (ref === null) return null;
-    const path = pathTo(this.tree.children, ref) ?? this.refuse(`${field}: no note has cache ID '${ref}'.`, 'NOT_FOUND');
-    return path.slice(1).reduce((note, index) => (note as OutlineNote).children[index]!, this.tree.children[path[0]!]!);
+    return noteAt(this.tree, pathTo(this.tree.children, ref) ?? this.refuse(`${field}: no note has cache ID '${ref}'.`, 'NOT_FOUND'));
   }
 
   insert(parentRef: Ref, operation: Extract<NoteOperation, { op: 'insert' }>): OperationResult {
@@ -196,17 +195,19 @@ class Call {
     const [detachedTree, nodes] = detached(this.tree, note.cacheId!, operation.through);
     if (nodes.length === 0) this.refuse(THROUGH);
     if (inOrder(nodes).some((each) => each.cacheId === operation.parent)) this.refuse('parent: a note can\'t move under itself.');
-    const [tree, newParent] = edited(detachedTree, operation.parent);
+    const [placedTree, newParent] = edited(detachedTree, operation.parent);
     newParent.children = this.placed(newParent, nodes, operation, landing);
+    const joinedInto = new Map<string, string>();
+    const tree = bodiesJoined(bodiesJoined(placedTree, operation.parent, joinedInto), parentRef(this.tree, note.cacheId!), joinedInto);
     this.change(tree, `parent: ${CANT_HOLD}`);
-    return { ref: note.cacheId };
+    return { ref: joinedInto.get(note.cacheId!) ?? note.cacheId };
   }
 
   delete(note: TreeNote, withChildren: boolean): OperationResult {
     if (note.kind === 'outline' && note.children.length > 0 && !withChildren) {
       this.refuse('target: it has children; set withChildren to delete them too.');
     }
-    this.change(detached(this.tree, note.cacheId!)[0], `target: ${CANT_HOLD}`);
+    this.change(bodiesJoined(detached(this.tree, note.cacheId!)[0], parentRef(this.tree, note.cacheId!)), `target: ${CANT_HOLD}`);
     return { ref: note.cacheId };
   }
 
@@ -312,6 +313,16 @@ function pathTo(notes: readonly TreeNote[], cacheId: string): number[] | null {
   return null;
 }
 
+function noteAt(tree: Document, path: readonly number[]): TreeNote {
+  return path.slice(1).reduce((note, index) => (note as OutlineNote).children[index]!, tree.children[path[0]!]!);
+}
+
+/** The cache ID of the note holding the one with `cacheId`, or null for the document. */
+function parentRef(tree: Document, cacheId: string): Ref {
+  const path = pathTo(tree.children, cacheId)!.slice(0, -1);
+  return path.length === 0 ? null : noteAt(tree, path).cacheId!;
+}
+
 /** A copy of `tree` sharing all but the notes along `path`, and the last of them. */
 function copied(tree: Document, path: readonly number[]): [Document, Owner | TreeNote] {
   const copy: Document = { ...tree, children: [...tree.children] };
@@ -346,6 +357,38 @@ function detached(tree: Document, cacheId: string, through = cacheId): [Document
   const start = nodes.length > 0 ? startOf(nodes[0]) : null;
   if (start !== null && isNumbered(rest[at]) && startOf(rest[at]) === null) rest[at] = starting(rest[at]!, start);
   return [copy, nodes];
+}
+
+const isFrontMatter = (note: TreeNote | undefined) =>
+  note?.kind === 'body' && note.blocks.length === 1 && note.blocks[0]![0]?.kind === 'verbatim' && /^---\n(?:[\s\S]*\n)?---$/.test(note.blocks[0]![0].text);
+
+/** Whether `note`, at `index` among its owner's children, is a body joining the body before it; a document's front matter stays apart. */
+const joins = (previous: TreeNote | undefined, note: TreeNote, index: number, atDocument: boolean): previous is Body =>
+  previous?.kind === 'body' && note.kind === 'body' && !(index === 1 && atDocument && isFrontMatter(previous));
+
+/**
+ * `tree` with the bodies sitting next to each other under the note holding `ref` joined into the
+ * first, each later one's text following as a new paragraph (body.md, under Core behavior), and
+ * each joined body's cache ID mapped in `joinedInto` to the one it joined.
+ */
+function bodiesJoined(tree: Document, ref: Ref, joinedInto = new Map<string, string>()): Document {
+  const owner = ref === null ? tree : noteAt(tree, pathTo(tree.children, ref)!) as OutlineNote;
+  const atDocument = owner === tree;
+  if (!owner.children.some((note, index) => joins(owner.children[index - 1], note, index, atDocument))) return tree;
+  const [copy, held] = edited(tree, ref);
+  const children: TreeNote[] = [];
+  for (const note of held.children) {
+    const first = children.at(-1);
+    if (!joins(first, note, children.length, atDocument)) {
+      children.push(note);
+      continue;
+    }
+    const lines = [first.blocks, (note as Body).blocks].map(bodySource).filter((each) => each.length > 0);
+    joinedInto.set(note.cacheId!, first.cacheId!);
+    children[children.length - 1] = { ...first, blocks: bodyBlocks(lines.flatMap((each, index) => (index > 0 ? ['', ...each] : each))) };
+  }
+  held.children = children;
+  return copy;
 }
 
 /** `children` with the notes landed at [first, end) numbered as part of a numbered list they join (list-types.md, under Placement). */
@@ -455,9 +498,6 @@ function readsAsSection(body: Body, followed: boolean): boolean {
 /** The column a list item's text starts at, which indented text after it continues. */
 const contentColumn = (note: OutlineNote, number: number) => (note.marker.kind === 'number' ? `${number}. `.length : 2);
 
-const isFrontMatter = (note: TreeNote | undefined) =>
-  note?.kind === 'body' && note.blocks.length === 1 && note.blocks[0]![0]?.kind === 'verbatim' && /^---\n(?:[\s\S]*\n)?---$/.test(note.blocks[0]![0].text);
-
 /** The column a line's leading spaces and tabs reach, a tab advancing to Markdown's next tab stop of 4. */
 function indentWidth(line: string): number {
   let width = 0;
@@ -504,7 +544,7 @@ export function unheld(tree: Document): string[] {
           const indent = indentWidth(bodySource(note.blocks)[0] ?? '');
           if (indent >= column && !(atStart && isFrontMatter(note))) key('continues');
         }
-        if (previous?.kind === 'body' && !(index === 1 && isDocument(owner) && isFrontMatter(previous))) key('joined');
+        if (joins(previous, note, index, isDocument(owner))) key('joined');
         if (heading) key('after-heading');
         column = Infinity;
         return;

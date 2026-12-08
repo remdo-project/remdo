@@ -49,7 +49,7 @@
     1. a
     3. c
 
-- name: a note between two bodies, which would join
+- name: a note between two bodies, which join
   before: |
     one
 
@@ -58,7 +58,60 @@
     two
   operations:
     - {op: delete, target: a}
-  refused: INVALID_ARGUMENT
+  after: |
+    one
+
+    two
+
+- name: a note between two of its parent's bodies, which join as paragraphs
+  before: |
+    - n
+        > a
+        - c
+        > b
+  operations:
+    - {op: delete, target: c}
+  after: |
+    - n
+        > a
+        >
+        > b
+
+- name: a note between two tables, which join into one block of source
+  before: |
+    - n
+        > | x |
+        > |---|
+        - c
+        > | y |
+        > |---|
+  operations:
+    - {op: delete, target: c}
+  after: |
+    - n
+        > | x |
+        > |---|
+        >
+        > | y |
+        > |---|
+
+- name: a note between front matter and a body, which stay apart
+  before: |
+    ---
+    x: 1
+    ---
+
+    - c
+
+    intro
+  operations:
+    - {op: delete, target: c}
+  after: |
+    ---
+    x: 1
+    ---
+
+    intro
 
 - name: the first note, without the blank line after it
   before: |

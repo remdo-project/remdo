@@ -428,7 +428,7 @@ def _as_read(runs):
 def body_blocks(lines):
     """A body's blocks, each a list of runs: a paragraph's text with breaks, or the Markdown
     between paragraphs, front matter included, as one verbatim run of its lines as written."""
-    if _is_front_matter(lines):
+    if is_front_matter(lines):
         return [[Run("verbatim", "\n".join(lines))]]
     tokens = _markdown.parse("\n".join(lines))
     blocks = []
@@ -1113,7 +1113,7 @@ class _Writer:
             at_start
             and children
             and children[0].kind == "body"
-            and _is_front_matter(children[0].source)
+            and is_front_matter(children[0].source)
         ):
             self.section(children[:1])
             children = children[1:]
@@ -1288,7 +1288,7 @@ class _Writer:
             self.put(inner + line)
 
 
-def _is_front_matter(source):
+def is_front_matter(source):
     return len(source) > 1 and source[0] == source[-1] == "---"
 
 
