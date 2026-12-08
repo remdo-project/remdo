@@ -99,9 +99,7 @@ urlpatterns = [
     path("api/schema", SpectacularAPIView.as_view()),
     # A clone URL may end its notebook ID with any name, which names the folder Git clones into.
     re_path(rf"^git/{GIT_REPOSITORY}/info/refs$", git_http.info_refs),
-    re_path(
-        rf"^git/{GIT_REPOSITORY}/(?P<name>git-upload-pack|git-receive-pack)$", git_http.service
-    ),
+    re_path(rf"^git/{GIT_REPOSITORY}/git-upload-pack$", git_http.upload_pack),
     path("blog/", blog_index, name="blog_index"),
     re_path(rf"^blog/(?P<slug>{SLUG_PATTERN})/$", blog_post, name="blog_post"),
     re_path(rf"^(?P<slug>(?:docs/)?{SLUG_PATTERN})/$", public_page, name="public_page"),

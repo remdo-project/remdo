@@ -39,9 +39,9 @@ class GitAccessTests(LiveServerTestCase):
             "LC_ALL": "C",
         }
 
-    def save(self, text, after=timedelta(seconds=10)):
-        """Save README.md as a live document's save does, `after` the previous one."""
-        self.now += after
+    def save(self, text):
+        """Save README.md as a live document's save does."""
+        self.now += timedelta(seconds=10)
         expected = store.read(self.workspace, store.README).blob_hash
         with patch("django.utils.timezone.now", return_value=self.now):
             return store.commit(

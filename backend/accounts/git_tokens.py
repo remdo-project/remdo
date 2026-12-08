@@ -28,7 +28,10 @@ def _digest(token):
 
 
 def issue(user, name):
-    """Create a token for `user` and return it: the only time it can be read."""
+    """Create a token for `user` and return it: the only time it can be read. Return None when
+    `user` already holds the most tokens allowed."""
+    if GitToken.objects.filter(user=user).count() >= LIMIT:
+        return None
     token = PREFIX + secrets.token_urlsafe(32)
     GitToken.objects.create(
         user=user,
@@ -50,7 +53,11 @@ def user_for(token):
     )
     if found is None:
         return None
-    GitToken.objects.filter(pk=found.pk).update(last_used_at=now)
+    # The page shows the day of last use, so one write a day is enough.
+    if found.last_used_at is None or timezone.localdate(found.last_used_at) < timezone.localdate(
+        now
+    ):
+        GitToken.objects.filter(pk=found.pk).update(last_used_at=now)
     return found.user
 
 
@@ -64,10 +71,10 @@ def git_tokens(request):
         if "revoke" in request.POST:
             if request.POST["revoke"].isdecimal():
                 tokens.filter(pk=request.POST["revoke"]).delete()
-        elif tokens.count() < LIMIT:
+        elif created := issue(request.user, request.POST.get("name", "")):
             response.set_signed_cookie(
                 CREATED_COOKIE,
-                issue(request.user, request.POST.get("name", "")),
+                created,
                 salt=CREATED_COOKIE,
                 max_age=CREATED_MAX_AGE,
                 path=request.path,

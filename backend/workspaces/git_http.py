@@ -10,65 +10,20 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 from dulwich.errors import GitProtocolError
-from dulwich.object_store import BaseObjectStore
-from dulwich.objects import Commit, Tree, sha_to_hex
 from dulwich.protocol import Protocol, ReceivableProtocol
 from dulwich.refs import DictRefsContainer
 from dulwich.repo import MemoryRepo
 from dulwich.server import Backend, UploadPackHandler
 
 from . import store
-from .models import GitObject, Workspace
+from .models import Workspace
 
 UPLOAD_PACK = "git-upload-pack"
-RECEIVE_PACK = "git-receive-pack"
-READ_ONLY = "RemDo Git access is read-only."
-NOT_FOUND = "Repository not found."
-
-
-class SealedObjects(BaseObjectStore):
-    """A notebook's sealed objects. An open head's rows are left out: its next save can drop
-    them, and a fetch never offers it."""
-
-    def __init__(self, workspace):
-        super().__init__()
-        self.rows = GitObject.objects.filter(workspace=workspace, provisional=False)
-        # Negotiation walks every commit and tree; they are small, so one query reads them all.
-        self.preloaded = {
-            oid.encode(): (type_, bytes(data))
-            for oid, type_, data in self.rows.filter(
-                type__in=[Commit.type_num, Tree.type_num]
-            ).values_list("oid", "type", "data")
-        }
-
-    def commits(self):
-        return [oid for oid, (type_, _) in self.preloaded.items() if type_ == Commit.type_num]
-
-    @staticmethod
-    def _hex(sha):
-        return sha_to_hex(sha) if len(sha) == 20 else sha
-
-    def contains_loose(self, sha):
-        sha = self._hex(sha)
-        return sha in self.preloaded or self.rows.filter(oid=sha.decode()).exists()
-
-    def get_raw(self, name):
-        sha = self._hex(name)
-        if sha in self.preloaded:
-            return self.preloaded[sha]
-        row = self.rows.filter(oid=sha.decode()).values_list("type", "data").first()
-        if row is None:
-            raise KeyError(sha)
-        return row[0], bytes(row[1])
-
-    def iter_unpacked_subset(self, shas, **kwargs):
-        # Rows hold whole objects, so a pack has no stored deltas to reuse.
-        return iter(())
 
 
 class _Backend(Backend):
     def __init__(self, workspace, refs=None):
-        objects = SealedObjects(workspace)
+        objects = store.SealedObjects(workspace, preload=refs is None)
         if refs is None:
             # A save after the client read the refs may have moved the head since, so any
             # sealed revision is a valid want. These refs are never advertised.
@@ -102,7 +57,7 @@ def _readable_notebook(request, notebook_id):
         return None, response
     workspace = Workspace.objects.accessible_to(user).filter(pk=notebook_id).first()
     if workspace is None:
-        return None, _plain(404, NOT_FOUND)
+        return None, _plain(404, "Repository not found.")
     return workspace, None
 
 
@@ -113,8 +68,8 @@ def info_refs(request, notebook_id):
     if refusal:
         return refusal
     service = request.GET.get("service")
-    if service == RECEIVE_PACK:
-        return _plain(403, READ_ONLY)
+    if service == "git-receive-pack":
+        return _plain(403, "RemDo Git access is read-only.")
     if service != UPLOAD_PACK:
         return _plain(403, "RemDo serves Git's smart HTTP protocol only.")
     # The advertised head must never change, or the client's next pull wouldn't fast-forward.
@@ -135,12 +90,10 @@ def info_refs(request, notebook_id):
 @csrf_exempt
 @never_cache
 @require_POST
-def service(request, notebook_id, name):
+def upload_pack(request, notebook_id):
     workspace, refusal = _readable_notebook(request, notebook_id)
     if refusal:
         return refusal
-    if name == RECEIVE_PACK:
-        return _plain(403, READ_ONLY)
     if request.content_type != f"application/x-{UPLOAD_PACK}-request":
         return _plain(400, "Invalid Content-Type.")
     body = (
