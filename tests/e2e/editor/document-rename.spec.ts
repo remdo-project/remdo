@@ -122,6 +122,17 @@ test.describe('Document rename', () => {
     await expect(heading).toHaveText(openingName);
   });
 
+  test('leaves a notebook deleted from its header while an invalid title is open', async ({ page, editor }) => {
+    await editor.load('basic');
+    await page.getByRole('button', { name: 'Rename notebook' }).click();
+    await page.getByRole('textbox', { name: 'Notebook name' }).fill('');
+    await page.getByRole('button', { name: /^Actions for/u }).click();
+    await expect(page.getByRole('alert')).toHaveText('Enter a notebook name.');
+    await page.getByRole('menuitem', { name: 'Delete…' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+    await expect(page).toHaveURL('/');
+  });
+
   test('keeps a local draft through a remote rename and reveals the latest name on Escape', async ({ page, editor }) => {
     await editor.load('basic');
     const trigger = page.getByRole('button', { name: 'Rename notebook' });

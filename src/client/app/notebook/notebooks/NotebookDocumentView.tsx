@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { useUserDataRuntime } from '#client/app/user-data/user-data';
 import { IconMarkdown, IconShare } from '@tabler/icons-react';
 import { Button, ToggleButton, Tooltip, TooltipTrigger } from 'react-aria-components';
@@ -89,7 +90,12 @@ function NotebookDocument({ notebook, notebooks, zoomed, onClose, onDeleted, onO
   const { userId } = useUserDataRuntime();
   const zoomPath = useZoomPath();
   const editorSession = useEditorSession();
-  const { documentDialog, openDelete, openShare } = useDocumentDialogs(headingRef, onDeleted);
+  const { documentDialog, openDelete, openShare } = useDocumentDialogs(headingRef, () => {
+    renameTriggerRef.current = null;
+    // eslint-disable-next-line react/dom-no-flush-sync -- An open name field's blocker would otherwise cancel leaving the deleted notebook.
+    flushSync(() => setRenameOpening(null));
+    onDeleted();
+  });
   const id = notebook.getId();
   const readReadme = async (signal: AbortSignal) => {
     const readme = await readDocument(`${id}/README.md`, { depth: 0, content: true }, signal);

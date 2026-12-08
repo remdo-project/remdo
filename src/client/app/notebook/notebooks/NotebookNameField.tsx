@@ -77,7 +77,10 @@ export function NotebookNameField({ openingCaret, openingName, rename, onClose }
         onBlur={() => { if (status === 'editing') void submit(); }}
         onChange={(event) => { setDraft(event.currentTarget.value); setStatus('editing'); }}
         onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing || (event.key !== 'Escape' && event.key !== 'Enter')) return;
+          // Safari sends the key that commits a composition after compositionend, marked only by keyCode 229.
+          // eslint-disable-next-line ts/no-deprecated -- no standard property identifies that key.
+          const composing = event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229;
+          if (composing || (event.key !== 'Escape' && event.key !== 'Enter')) return;
           event.preventDefault();
           if (event.key === 'Enter') void submit();
           else discard();
