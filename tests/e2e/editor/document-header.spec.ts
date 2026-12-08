@@ -153,23 +153,6 @@ test.describe('Document-root header', () => {
     await expect(headerButton).toHaveCSS('opacity', '0');
   });
 
-  test('renames the document from its menu and restores focus to the button', async ({ page, editor }) => {
-    await editor.load('basic');
-    const heading = page.getByRole('heading', { level: 1 });
-    const initialName = await heading.innerText();
-    const trigger = page.getByRole('button', { name: `Actions for ${initialName}` });
-
-    await heading.hover();
-    await trigger.click();
-    await page.getByRole('menuitem', { name: 'Rename…' }).click();
-    await page.getByRole('textbox', { name: 'Document name' }).fill('Renamed header');
-    await page.getByRole('button', { name: 'Rename', exact: true }).click();
-
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(heading).toHaveText('Renamed header');
-    await expect(page.getByRole('button', { name: 'Actions for Renamed header' })).toBeFocused();
-  });
-
   test('Zoom out from the header menu opens Home', async ({ page, editor }) => {
     await editor.load('tree-complex');
 

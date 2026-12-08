@@ -312,13 +312,12 @@ test('rejects one-note and multi-note structural selections, content-to-body cro
   await expect(noteRow(page, 'note3x').locator('.text-code')).toHaveCount(0);
 });
 
-test('disables formatting for read-only headings, outside selection and read-only editing', async ({ page, editor }) => {
+test('disables formatting for selections outside the outline and for read-only editing', async ({ page, editor }) => {
   await editor.load('flat');
   await selectInlineRange(page, 'note1', 0, 5);
   await expect(toolbar(page)).toBeVisible();
   await page.getByRole('heading', { level: 1 }).evaluate(element => {
-    const text = element.firstChild!;
-    document.getSelection()!.setBaseAndExtent(text, 0, text, text.textContent!.length);
+    document.getSelection()!.selectAllChildren(element);
     document.dispatchEvent(new Event('selectionchange'));
   });
   await expect(codeButton(page)).toBeDisabled();

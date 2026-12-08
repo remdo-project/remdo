@@ -3,7 +3,6 @@ import type { KeyboardEvent } from 'react';
 import { Button, Header, Menu, MenuItem, MenuSection, MenuTrigger, Popover } from 'react-aria-components';
 import type { EditorSession } from '#note-sdk';
 import type { NotebookEntry } from '../notebooks/use-notebooks';
-import { hasDocumentActions } from './document-actions';
 
 export function DocumentMenu({
   label,
@@ -16,16 +15,16 @@ export function DocumentMenu({
   label: string;
   note: NotebookEntry;
   onDelete: (note: NotebookEntry, trigger: HTMLButtonElement | null) => void;
-  onRename: (note: NotebookEntry, trigger: HTMLButtonElement | null) => void;
+  onRename?: (note: NotebookEntry, trigger: HTMLButtonElement | null) => void;
   onShare: (note: NotebookEntry, trigger: HTMLButtonElement | null) => void;
   view?: EditorSession['view'];
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
-  const canRename = note.canRename();
+  const rename = note.canRename() ? onRename : undefined;
   const canShare = note.canShareWith();
   const canDelete = note.canDelete();
-  const hasActions = hasDocumentActions(note);
+  const hasActions = Boolean(rename) || canShare || canDelete;
   if (!hasActions && !view) return null;
 
   const handleViewShortcut = (event: KeyboardEvent<HTMLElement>) => {
@@ -53,8 +52,8 @@ export function DocumentMenu({
             {hasActions && (
               <MenuSection>
                 <Header>Note</Header>
-                {canRename && (
-                  <MenuItem onAction={() => onRename(note, triggerRef.current)}>
+                {rename && (
+                  <MenuItem onAction={() => rename(note, triggerRef.current)}>
                     Rename…
                   </MenuItem>
                 )}

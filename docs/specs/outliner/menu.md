@@ -47,8 +47,9 @@ contract.
    - Fold/Unfold per [Folding](./folding.md), hidden when single-note folding is
      unavailable, shortcut `F` when the menu is open.
    - Zoom per [Zoom](./zoom.md), shortcut `Z`.
-   - Rename… and Delete… for a notebook, per [Notebook actions](./home.md#notebook-actions), and
-     Share… for one the current user owns, per [Notebook sharing](../access/access-control.md#notebook-sharing).
+   - Rename… on a Home notebook row and Delete… for a notebook, per
+     [Notebook actions](./home.md#notebook-actions). Share… for one the current user owns follows
+     [Notebook sharing](../access/access-control.md#notebook-sharing).
 4. Children actions:
    - Child list type actions per [List types](./list-types.md#type-conversion):
      bulleted list, numbered list and check list, each shown when it would

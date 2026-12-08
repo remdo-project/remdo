@@ -19,7 +19,6 @@ const renderMenu = (props: Partial<Parameters<typeof DocumentMenu>[0]> = {}) => 
         label="Ideas"
         note={notebook({ canRename: true, canShareWith: true, canDelete: true })}
         onDelete={vi.fn()}
-        onRename={vi.fn()}
         onShare={vi.fn()}
         {...props}
       />
@@ -35,8 +34,8 @@ const openMenu = async () => {
 const itemNames = () => screen.getAllByRole('menuitem').map((item) => item.textContent);
 
 describe('document menu', () => {
-  it('offers only document actions without a document view', async () => {
-    renderMenu();
+  it('offers notebook actions including rename on a Home row', async () => {
+    renderMenu({ onRename: vi.fn() });
     await openMenu();
 
     expect(itemNames()).toEqual(['Rename…', 'Share…', 'Delete…']);
@@ -46,7 +45,12 @@ describe('document menu', () => {
     renderMenu({ view: openView() });
     await openMenu();
 
-    expect(itemNames()).toEqual(['Rename…', 'Share…', 'Delete…', 'Zoom out', 'Fold to level [0-9]']);
+    expect(itemNames()).toEqual(['Share…', 'Delete…', 'Zoom out', 'Fold to level [0-9]']);
+  });
+
+  it('omits the header menu until view actions are available for a rename-only notebook', () => {
+    renderMenu({ note: notebook({ canRename: true }) });
+    expect(screen.queryByRole('button', { name: 'Actions for Ideas' })).toBeNull();
   });
 
   it('keeps the view actions for a viewer with no document capability', async () => {
