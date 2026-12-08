@@ -113,18 +113,20 @@ def _detached(tree, cache_id, through=None):
     start = next((_start(node) for node in reversed(nodes[run:]) if _start(node) is not None), None)
     if start is not None and at < len(rest) and _numbered(rest[at]) and _start(rest[at]) is None:
         rest[at] = _starting(rest[at], start)
+    _unrestart(rest)
     return copied, nodes, parent["cacheId"] if above else None
 
 
 def _marker_views(parsed):
-    """Each outline note's marker view, by id(): a number without a start follows the outline
-    sibling before it."""
+    """Each outline note's marker view, by id(): a number without a start follows the sibling
+    before it."""
     views = {}
 
     def walk(notes):
         previous = None
         for note in notes:
             if note.kind != "outline":
+                previous = None
                 continue
             kind, *value = note.marker
             number = None
@@ -171,7 +173,15 @@ def _landed(children, first, end):
     ):
         children[run] = _starting(children[run], _start(children[end]))
         children[end] = _starting(children[end], None)
+    _unrestart(children)
     return children
+
+
+def _unrestart(children):
+    """Drops each start of 1 heading a list among `children`, which the file reads as no start."""
+    for at in range(len(children)):
+        if _start(children[at]) == 1 and not (at and _numbered(children[at - 1])):
+            children[at] = _starting(children[at], None)
 
 
 def _is_heading(note):
@@ -1151,7 +1161,7 @@ class TextNote(Note):
         new_parent = parent.cache_id if isinstance(parent, TextNote) else None
         ref = self.ref()
         held = parent.note if isinstance(parent, TextNote) else parent.parsed
-        landing = not any(child is self.note for child in held.children)
+        at = next((at for at, child in enumerate(held.children) if child is self.note), None)
         through = None
         if "through" in operation:
             last = self.call.note(operation["through"], "through")
@@ -1165,7 +1175,11 @@ class TextNote(Note):
         if new_parent in {note["cacheId"] for note in outline_tree.in_order(nodes)}:
             self.call.refuse("INVALID_ARGUMENT", "parent: a note can't move under itself.")
         tree, new = _edited(tree, new_parent)
-        new["children"] = self.document.placed(new, nodes, operation, landing)
+        new["children"] = self.document.placed(new, nodes, operation, at is None)
+        # Detaching reads a restart after the notes as its list's start, so a move that keeps
+        # them in place changes nothing.
+        if at is not None and new["children"][at]["cacheId"] == cache_id:
+            return {"ref": ref}
         joined_into = {}
         tree, landed = self.document.bodies_joined(tree, new_parent, joined_into)
         tree, left = self.document.bodies_joined(tree, old_parent, joined_into)

@@ -35,6 +35,10 @@ implementation, and specification remain available in Git history as reference.
 Their future redesign does not require maintaining an operational legacy
 implementation.
 
+[Architecture](architecture.md) still presents the withdrawn design's
+source-server and multi-hub vocabulary as current. Replace it with the
+redesign's vocabulary when the redesign lands.
+
 ### Cross-source discovery
 
 - **Cross-document search.** Extend [discovery](principles.md#interaction-and-discovery) beyond one active document,
@@ -195,10 +199,10 @@ Gaps:
   heading's level. The file then saves the nearest shape it
   holds, a list item or the heading's child, while the editor keeps showing
   what was typed and the source pane turns read-only.
-- **Deleting a list before a restart.** Both appliers refuse deleting `a`
-  from `1. a` followed by `1) b`: `b` keeps its restart at 1, which the file
-  reads as no start once nothing numbered comes before it. Dropping that start
-  would let the deletion apply.
+- **A restart left heading a list in the editor.** Deleting `a` from `1. a`
+  followed by `1) b` in the editor leaves `b` its start of 1, which shows and
+  saves as none until a numbered note lands before `b`: Enter at the start of
+  `b` then gives `1. n` and `1) b` where the appliers give `1. n` and `2. b`.
 - **Slow saves of large documents.** A live save that changes a 10,000-note
   document's text takes about 2 seconds of Python CPU in the hub's write path,
   mostly reading three texts: the room's, the file's and the edit's. Django's
@@ -235,50 +239,6 @@ After cutover:
   and the randomized test pass. Under the V2 binding, an edit concurrent with a
   move can vanish or land on the wrong note, and a few concurrent test runs left
   invalid trees that normalization didn't repair; don't build fixes on V2.
-
-### Post-Hocuspocus simplification proposals
-
-Proposals from a read-only assessment of what the Hocuspocus migration leaves
-over-general, given a full data reset with no migration or backward-compatibility
-obligation. Each was filtered by whether it would exist in a from-scratch
-Hocuspocus and Django design. They are candidates, not accepted work; resolve
-each against its current owner before acting, and remove entries that assessment
-rejects. Evidence and the rejected alternatives are recorded in
-`.agent/post-ysweet-simplifications.md`.
-
-Code items assume no contract change:
-
-1. **Provider adapter.** The neutral provider-event vocabulary abstracts over
-   a single provider. Narrow it only where the resulting bridge is clearer;
-   preserve acknowledgement tracking and independent cache/network lifetimes.
-2. **Repeated container port pair.** The container's internal API and
-   collaboration ports are hard-coded in three places after their
-   configuration helper lost its Y-Sweet job.
-
-Decisions requiring a contract owner's judgement:
-
-1. **Encrypted local persistence.** The browser cache reimplements offline
-   encryption that Y-Sweet previously supplied, as a hand-owned store combining
-   AES-GCM, key-generation epochs, two lock mechanisms, cross-tab notification,
-   and compaction. [Logout](specs/access/access-control.md#logout) requires both
-   bounded local completion and cleared local Yjs data, and key deletion
-   currently satisfies both. Replacing it with an established IndexedDB provider
-   requires accepting that an undeletable database leaves readable data on the
-   device, which is a [privacy-first](principles.md#non-negotiables) decision
-   rather than cleanup. Decide the threat model before the implementation.
-2. **Collaboration database access boundary.** Routing content load and store
-   through Django costs a bespoke loopback HTTP client preserving the canonical
-   host, paired constant-time secret checks, and gateway header stripping.
-   Direct database access from the collaboration server would remove that
-   plumbing but place credentials in a second writer, which the
-   [architecture test](principles.md#architecture-test) disfavors. The narrower
-   question is whether the canonical-host workaround still earns its place.
-3. **Withdrawn federation vocabulary.** [Architecture](architecture.md) still
-   presents source-server and multi-hub vocabulary as current architecture
-   although its implementation, specifications, and tests were withdrawn. Trim
-   it to the retained principle and let the [linking redesign](#cross-server-linking-redesign)
-   introduce vocabulary when it lands. This is the doc prose only, not the
-   redesign that entry tracks.
 
 ### Documentation
 

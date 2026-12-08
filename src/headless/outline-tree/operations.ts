@@ -76,6 +76,8 @@ const isHeading = (note: Owner | TreeNote | undefined): note is Heading =>
   note !== undefined && 'kind' in note && note.kind === 'outline' && note.marker.kind === 'heading';
 const startOf = (note: TreeNote | undefined) => (note?.kind === 'outline' && note.marker.kind === 'number' ? note.marker.start : null);
 const starting = (note: TreeNote, start: number | null): TreeNote => ({ ...(note as OutlineNote), marker: { kind: 'number', start } });
+/** Whether `note` has a start of 1 heading a list, which the file reads as no start. */
+const unreadStart = (note: TreeNote | undefined, previous: TreeNote | undefined) => startOf(note) === 1 && !isNumbered(previous);
 
 const isChecked = (note: OutlineNote) => (note.checkbox === null ? isStruck(note.runs) : note.checkbox === 'checked');
 
@@ -193,13 +195,16 @@ class Call {
     const parent = this.note(operation.parent, 'parent');
     if (parent?.kind === 'body') this.refuse('parent: a note moves under its document or one of the document\'s outline notes.');
     const held = parent ?? this.tree;
-    const landing = !held.children.includes(note);
+    const at = held.children.indexOf(note);
+    const landing = at === -1;
     if (operation.through !== undefined) this.note(operation.through, 'through');
     const [detachedTree, nodes, from] = detached(this.tree, note.cacheId!, operation.through);
     if (nodes.length === 0) this.refuse(THROUGH);
     if (inOrder(nodes).some((each) => each.cacheId === operation.parent)) this.refuse('parent: a note can\'t move under itself.');
     const [placedTree, newParent] = edited(detachedTree, operation.parent);
     newParent.children = this.placed(newParent, nodes, operation, landing);
+    // Detaching reads a restart after the notes as its list's start, so a move that keeps them in place changes nothing.
+    if (newParent.children[at]?.cacheId === note.cacheId) return { ref: note.cacheId };
     const joinedInto = new Map<string, string>();
     const tree = bodiesJoined(bodiesJoined(placedTree, operation.parent, joinedInto), from, joinedInto);
     this.change(tree, `parent: ${CANT_HOLD}`);
@@ -357,6 +362,7 @@ function detached(tree: Document, cacheId: string, through = cacheId): [Document
   while (run > 0 && isNumbered(nodes[run - 1])) run -= 1;
   const start = nodes.slice(run).map(startOf).findLast((each) => each !== null) ?? null;
   if (start !== null && isNumbered(rest[at]) && startOf(rest[at]) === null) rest[at] = starting(rest[at]!, start);
+  unrestart(rest);
   return [copy, nodes, path.length === 0 ? null : (parent as OutlineNote).cacheId];
 }
 
@@ -391,6 +397,12 @@ function bodiesJoined(tree: Document, ref: Ref, joinedInto = new Map<string, str
   return copy;
 }
 
+function unrestart(children: TreeNote[]) {
+  for (let at = 0; at < children.length; at += 1) {
+    if (unreadStart(children[at], children[at - 1])) children[at] = starting(children[at]!, null);
+  }
+}
+
 /** `children` with the notes landed at [first, end) numbered as part of a numbered list they join (list-types.md, under Placement). */
 function landed(children: TreeNote[], first: number, end: number): TreeNote[] {
   const joined = first > 0 && isNumbered(children[first - 1]) && isNumbered(children[first]);
@@ -402,6 +414,7 @@ function landed(children: TreeNote[], first: number, end: number): TreeNote[] {
     children[run] = starting(children[run]!, start);
     children[end] = starting(children[end]!, null);
   }
+  unrestart(children);
   return children;
 }
 
@@ -561,7 +574,7 @@ export function unheld(tree: Document): string[] {
       }
       // The writer escapes a list item's name of `id`, which would otherwise read as an ID line.
       if (note.name === 'id' && !isHeading(note)) key('id-name');
-      if (number > 999_999_999 || (note.marker.kind === 'number' && note.marker.start === 1 && !isNumbered(previous))) key('number');
+      if (number > 999_999_999 || unreadStart(note, previous)) key('number');
       const nested = isHeading(note) ? depth : depth + 1;
       // A note's ID line is a list item nested one deeper.
       if (nested + (note.id === null ? 0 : 1) >= 200) key('depth');

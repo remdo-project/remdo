@@ -150,6 +150,19 @@
     5. a
     4. b
 
+- name: a body landing before a restart at 1, which then starts the list
+  before: |
+    1. a
+    1) b
+  operations:
+    - {op: insert, parent: README.md, position: after, sibling: a, text: "para\n"}
+  after: |
+    1. a
+
+    para
+
+    1. b
+
 - name: inserted notes take the marker and checkbox of the sibling before them
   before: |
     - [ ] a
