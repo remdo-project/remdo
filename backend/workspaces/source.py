@@ -102,7 +102,7 @@ def _detached(tree, cache_id):
         and _start(rest[at]) is None
     ):
         rest[at] = _starting(rest[at], _start(node))
-    _unrestart(rest, at, at + 1)
+    _unrestart(rest)
     return copied, node
 
 
@@ -162,14 +162,13 @@ def _landed(children, first, end):
     ):
         children[run] = _starting(children[run], _start(children[end]))
         children[end] = _starting(children[end], None)
-    _unrestart(children, first, end + 1)
+    _unrestart(children)
     return children
 
 
-def _unrestart(children, first, end):
-    """Drops each start of 1 heading a list among `children` in [first, end), which the file
-    reads as no start."""
-    for at in range(first, min(end, len(children))):
+def _unrestart(children):
+    """Drops each start of 1 heading a list among `children`, which the file reads as no start."""
+    for at in range(len(children)):
         if _start(children[at]) == 1 and not (at and _numbered(children[at - 1])):
             children[at] = _starting(children[at], None)
 

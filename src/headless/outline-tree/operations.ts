@@ -339,12 +339,12 @@ function detached(tree: Document, cacheId: string): [Document, TreeNote] {
   const [node] = rest.splice(at, 1) as [TreeNote];
   const start = startOf(node);
   if (start !== null && isNumbered(rest[at]) && startOf(rest[at]) === null) rest[at] = starting(rest[at]!, start);
-  unrestart(rest, at, at + 1);
+  unrestart(rest);
   return [copy, node];
 }
 
-function unrestart(children: TreeNote[], first: number, end: number) {
-  for (let at = first; at < Math.min(end, children.length); at += 1) {
+function unrestart(children: TreeNote[]) {
+  for (let at = 0; at < children.length; at += 1) {
     if (unreadStart(children[at], children[at - 1])) children[at] = starting(children[at]!, null);
   }
 }
@@ -360,7 +360,7 @@ function landed(children: TreeNote[], first: number, end: number): TreeNote[] {
     children[run] = starting(children[run]!, start);
     children[end] = starting(children[end]!, null);
   }
-  unrestart(children, first, end + 1);
+  unrestart(children);
   return children;
 }
 
