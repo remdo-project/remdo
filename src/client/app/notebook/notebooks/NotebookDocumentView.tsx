@@ -109,7 +109,7 @@ function NotebookDocument({ notebook, notebooks, zoomed, onClose, onDeleted, onO
   };
   useLayoutEffect(() => {
     const trigger = renameTriggerRef.current;
-    if (renameOpening !== null || !trigger) return;
+    if (renameOpening || !trigger) return;
     renameTriggerRef.current = null;
     (trigger.isConnected ? trigger : headingRef.current)?.focus({ preventScroll: true });
   }, [renameOpening]);
@@ -133,7 +133,7 @@ function NotebookDocument({ notebook, notebooks, zoomed, onClose, onDeleted, onO
     notebooks: {
       entries: otherNotebooks,
       current: id,
-      label: formatNavigationLabel(name, Number.POSITIVE_INFINITY),
+      label: headingName,
       openRef: onOpenRef,
     },
   });
@@ -195,7 +195,7 @@ function NotebookDocument({ notebook, notebooks, zoomed, onClose, onDeleted, onO
               {notebook.canRename() ? (
                 <button
                   aria-label={`Rename notebook: ${headingName}`}
-                  hidden={renameOpening !== null}
+                  hidden={Boolean(renameOpening)}
                   onClick={openRename}
                   type="button"
                 >
@@ -204,7 +204,7 @@ function NotebookDocument({ notebook, notebooks, zoomed, onClose, onDeleted, onO
                 </button>
               ) : headingName}
             </h1>
-            {renameOpening !== null && (
+            {renameOpening && (
               <NotebookNameField
                 onClose={closeRename}
                 openingCaret={renameOpening.caret}

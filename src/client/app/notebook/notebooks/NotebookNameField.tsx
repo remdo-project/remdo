@@ -27,6 +27,7 @@ export function NotebookNameField({ openingCaret, openingName, rename, onClose }
 
   const close = () => onClose(fieldRef.current?.contains(document.activeElement) ?? false);
   const discard = () => {
+    if (submittingRef.current) return;
     submittingRef.current = true;
     close();
   };
@@ -78,7 +79,6 @@ export function NotebookNameField({ openingCaret, openingName, rename, onClose }
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing || (event.key !== 'Escape' && event.key !== 'Enter')) return;
           event.preventDefault();
-          if (submittingRef.current) return;
           if (event.key === 'Enter') void submit();
           else discard();
         }}

@@ -461,6 +461,7 @@
 
 .location-header-title button,
 .notebook-name-field input {
+  max-width: 100%;
   border: 0;
   padding: 0;
   background: transparent;
@@ -470,9 +471,26 @@
 }
 
 .location-header-title button {
-  max-width: 100%;
-  overflow-wrap: anywhere;
   cursor: text;
+}
+
+.notebook-name-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.notebook-name-field input {
+  field-sizing: content;
+  min-width: 1ch;
+  font-size: var(--mantine-font-size-xl);
+  font-weight: bold;
+  outline: none;
+}
+
+.notebook-name-error {
+  margin-top: 0.25rem;
+  color: var(--mantine-color-error);
+  font-size: var(--mantine-font-size-sm);
 }
 
 .notebook-name-error button {
@@ -485,32 +503,12 @@
   text-underline-offset: 0.2em;
 }
 
-.notebook-name-field {
-  flex: 1;
-  min-width: 0;
-}
-
-.notebook-name-field input {
-  field-sizing: content;
-  min-width: 1ch;
-  max-width: 100%;
-  font-size: var(--mantine-font-size-xl);
-  font-weight: bold;
-  outline: none;
-}
-
 @media (forced-colors: active) {
   .location-header-title button:focus-visible,
   .notebook-name-field input:focus-visible {
     outline: 2px solid Highlight;
     outline-offset: 2px;
   }
-}
-
-.notebook-name-error {
-  margin-top: 0.25rem;
-  color: var(--mantine-color-error);
-  font-size: var(--mantine-font-size-sm);
 }
 
 .location-header-toolbar {
