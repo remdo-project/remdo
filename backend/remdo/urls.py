@@ -7,6 +7,7 @@ from accounts.delegated import (
     token,
     unavailable,
 )
+from accounts.git_tokens import git_tokens
 from accounts.views import (
     LoginView,
     admin_logout,
@@ -30,14 +31,16 @@ from django.views.decorators.http import require_safe
 from documents import internal, views
 from drf_spectacular.views import SpectacularAPIView
 from notes import views as notes
+from workspaces import git_http, text_format_api
 from workspaces import internal as workspace_rooms
-from workspaces import text_format_api
 from workspaces import views as workspaces
 
 from .app_page import app_page, home_page, keep_me_posted
 from .blog import blog_index, blog_post
 from .domain_verification import openai_apps_challenge
 from .public_pages import SLUG_PATTERN, public_page
+
+GIT_REPOSITORY = r"(?P<notebook_id>[A-Za-z0-9]+)(?:/[^/]+)?\.git"
 
 admin.site.login = secure_admin_login(require_safe(admin.site.login))
 
@@ -61,6 +64,7 @@ urlpatterns = [
         name="account_email_verification_sent",
     ),
     path("accounts/connected-apps/", connected_apps),
+    path("accounts/git-tokens/", git_tokens),
     path(".well-known/oauth-protected-resource/mcp", protected_resource_metadata),
     path("identity/o/authorize", authorize),
     path("identity/o/api/token", token),
@@ -93,6 +97,11 @@ urlpatterns = [
         internal.internal_only(workspace_rooms.content),
     ),
     path("api/schema", SpectacularAPIView.as_view()),
+    # A clone URL may end its notebook ID with any name, which names the folder Git clones into.
+    re_path(rf"^git/{GIT_REPOSITORY}/info/refs$", git_http.info_refs),
+    re_path(
+        rf"^git/{GIT_REPOSITORY}/(?P<name>git-upload-pack|git-receive-pack)$", git_http.service
+    ),
     path("blog/", blog_index, name="blog_index"),
     re_path(rf"^blog/(?P<slug>{SLUG_PATTERN})/$", blog_post, name="blog_post"),
     re_path(rf"^(?P<slug>(?:docs/)?{SLUG_PATTERN})/$", public_page, name="public_page"),

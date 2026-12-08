@@ -257,9 +257,7 @@ def _apply(workspace, author, message, prepared, folders, continuing):
         revision.author_time = head.author_time
         revision.message = head.message
     else:
-        if locked.head_open:
-            # Sealing keeps what the open head wrote: later saves can no longer replace it.
-            GitObject.objects.filter(workspace=locked, provisional=True).update(provisional=False)
+        _seal(locked)
         revision.parents = [locked.head.encode()] if locked.head else []
         revision.author_time = revision.commit_time
         revision.message = message.encode()
@@ -290,6 +288,23 @@ def _apply(workspace, author, message, prepared, folders, continuing):
     locked.head_open = workspace.head_open = continuing
     locked.save(update_fields=["head", "head_open"])
     return locked.head
+
+
+@transaction.atomic
+def seal(workspace):
+    """Seal the open head, so no commit can change it, and return the head's commit ID."""
+    locked = Workspace.objects.select_for_update().get(pk=workspace.pk)
+    if locked.head_open:
+        _seal(locked)
+        locked.head_open = workspace.head_open = False
+        locked.save(update_fields=["head_open"])
+    return locked.head
+
+
+def _seal(locked):
+    # Sealing keeps what the open head wrote: later saves can no longer replace it.
+    if locked.head_open:
+        GitObject.objects.filter(workspace=locked, provisional=True).update(provisional=False)
 
 
 def ident(user):

@@ -1,0 +1,67 @@
+import re
+from datetime import datetime
+from unittest import mock
+
+from django.test import TestCase
+from django.utils import timezone
+
+from . import git_tokens
+from .models import User
+
+PAGE = "/accounts/git-tokens/"
+
+
+class GitTokensPageTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user("owner@example.test", "Owner-password-123")
+        self.client.force_login(self.user)
+
+    def test_a_created_token_is_shown_once_and_works_until_revoked(self):
+        created = self.client.post(PAGE, {"name": "Laptop"}, follow=True)
+        self.assertEqual(created.redirect_chain, [(PAGE, 302)])
+        token = re.search(r'value="(remdo_git_[^"]+)"', created.content.decode())[1]
+        listed = self.client.get(PAGE)
+        self.assertContains(listed, "Laptop")
+        self.assertContains(listed, "Never used")
+        self.assertNotContains(listed, token)
+
+        self.assertEqual(git_tokens.user_for(token), self.user)
+        self.assertContains(self.client.get(PAGE), "Last used")
+
+        revoke = re.search(r'name="revoke"\s+value="(\d+)"', listed.content.decode())[1]
+        self.client.post(PAGE, {"revoke": revoke})
+        self.assertContains(self.client.get(PAGE), "You have no Git tokens.")
+        self.assertIsNone(git_tokens.user_for(token))
+
+    def test_an_unnamed_token_is_named_after_its_creation_date(self):
+        created_at = timezone.make_aware(datetime(2026, 12, 8, 12))
+        with mock.patch("django.utils.timezone.now", return_value=created_at):
+            git_tokens.issue(self.user, "  ")
+
+        self.assertEqual(self.user.git_tokens.get().name, "Git token · 8 Dec 2026")
+
+    def test_a_user_holds_at_most_the_token_limit(self):
+        for _ in range(git_tokens.LIMIT):
+            git_tokens.issue(self.user, "Laptop")
+
+        page = self.client.post(PAGE, {"name": "One more"}, follow=True)
+
+        self.assertEqual(self.user.git_tokens.count(), git_tokens.LIMIT)
+        self.assertContains(page, "Revoke one to create another.")
+        self.assertNotContains(page, "remdo_git_")
+
+    def test_another_users_token_cant_be_revoked(self):
+        other = User.objects.create_user("other@example.test", "Other-password-123")
+        token = git_tokens.issue(other, "Laptop")
+
+        self.client.post(PAGE, {"revoke": str(other.git_tokens.get().pk)})
+
+        self.assertEqual(git_tokens.user_for(token), other)
+
+    def test_signing_in_is_required(self):
+        self.client.logout()
+
+        response = self.client.get(PAGE)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response["Location"].startswith("/accounts/login/"))
