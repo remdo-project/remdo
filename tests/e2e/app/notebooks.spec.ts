@@ -236,6 +236,15 @@ test('the Markdown source pane keeps written IDs and applies typing when closed'
 
   await page.keyboard.press('ControlOrMeta+Z');
   await expect(page.getByRole('alert')).toHaveCount(0);
+  // Typing 10 MiB would take minutes, so it's pasted.
+  await source.evaluate((content) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', `\n- ${'x'.repeat(1023)}`.repeat(10 * 1024));
+    content.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+  });
+  await expect(page.getByRole('alert')).toContainText('file limit');
+  await page.keyboard.press('ControlOrMeta+Z');
+  await expect(page.getByRole('alert')).toHaveCount(0);
   await page.keyboard.press('ControlOrMeta+End');
   await page.keyboard.insertText('\n- Car');
   await toggle.click();
@@ -273,25 +282,30 @@ test('the Markdown source pane keeps a collaborator\'s structural change', async
   const collaborator = await page.context().newPage();
   const collaboratorOutline = await openNotebook(collaborator, 'Shared');
 
-  // The source's apply waits until the collaborator's change has reached this tab.
+  // Holding the outline's writes keeps the source on text from before the collaborator's change.
+  let held = 0;
   let release!: () => void;
   const released = new Promise<void>((resolve) => { release = resolve; });
-  await page.route('**/api/text-format/read', async (route) => {
+  await page.route('**/api/text-format/write', async (route) => {
+    held += 1;
     await released;
     await route.continue();
   });
-  await source.click();
-  await page.keyboard.press('ControlOrMeta+Home');
-  await page.keyboard.press('End');
-  await page.keyboard.insertText(' edited');
   await collaboratorOutline.locator('li.list-item').filter({ hasText: 'Three' }).click();
   await collaborator.keyboard.press('Tab');
   const nestedThree = outline.locator('li.list-nested-item li.list-item').filter({ hasText: 'Three' });
   await expect(nestedThree).toHaveCount(1);
-  release();
+  await expect.poll(() => held).toBeGreaterThan(0);
+  expect(await sourceLines()).toEqual(['- One', '- Two', '- Three', '']);
+
+  await source.click();
+  await page.keyboard.press('ControlOrMeta+Home');
+  await page.keyboard.press('End');
+  await page.keyboard.insertText(' edited');
 
   await expect(outline.locator('li.list-item').filter({ hasText: 'One edited' })).toHaveCount(1);
   await expect(nestedThree).toHaveCount(1);
+  release();
   await expect(source).toBeFocused();
   await expect.poll(sourceLines).toEqual(['- One edited', '- Two', '    - Three', '']);
 });

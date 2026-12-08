@@ -180,3 +180,25 @@
     # B
 
     ## C
+
+- name: a body indented as code can't follow a list item, which would continue
+  before: |
+    # A
+
+        code
+
+    - x
+  operations:
+    - {op: move, target: "    code", parent: A, position: after, sibling: x}
+  refused: INVALID_ARGUMENT
+
+- name: front matter can't move from the document's start
+  before: |
+    ---
+    title: T
+    ---
+
+    - a
+  operations:
+    - {op: move, target: "---\ntitle: T\n---", parent: README.md}
+  refused: INVALID_ARGUMENT

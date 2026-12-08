@@ -213,3 +213,13 @@
     ## x
 
     ### y
+
+- name: a note can't follow a body whose code fence stays open
+  before: |
+    # A
+
+    ```
+    x
+  operations:
+    - {op: insert, parent: A, text: "- y\n"}
+  refused: INVALID_ARGUMENT

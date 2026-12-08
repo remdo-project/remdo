@@ -1,5 +1,5 @@
-"""The text format's reader and writer as pure calls, so the editor's Markdown source pane shares
-Python's reading and spelling instead of keeping its own (docs/format.md)."""
+"""The text format's writer as a pure call, so the editor's Markdown source pane keeps a file's
+spelling as Python writes it (docs/format.md)."""
 
 from drf_spectacular.utils import extend_schema
 from notes.views import NotesView
@@ -10,17 +10,9 @@ from . import outline_tree, text_format
 from .models import FILE_MAX_BYTES
 
 
-class ReadRequestSerializer(serializers.Serializer):
-    text = serializers.CharField(allow_blank=True, trim_whitespace=False)
-
-
 class WriteRequestSerializer(serializers.Serializer):
     tree = serializers.JSONField()
     source = serializers.CharField(allow_blank=True, trim_whitespace=False, required=False)
-
-
-class ReadingSerializer(serializers.Serializer):
-    tree = serializers.JSONField()
 
 
 class WritingSerializer(serializers.Serializer):
@@ -124,18 +116,6 @@ def respelled(tree):
         return [note for note in map(copy, notes) if note is not None]
 
     return {**tree, "children": copied(tree["children"])}
-
-
-class ReadView(NotesView):
-    @extend_schema(request=ReadRequestSerializer, responses={200: ReadingSerializer})
-    def post(self, request):
-        data = ReadRequestSerializer(data=request.data)
-        data.is_valid(raise_exception=True)
-        text = data.validated_data["text"]
-        if too_large(text):
-            raise serializers.ValidationError({"text": "Over the file limit."})
-        document = text_format.read(text)
-        return Response({"tree": text_format.to_json(document)})
 
 
 class WriteView(NotesView):

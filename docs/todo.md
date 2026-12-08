@@ -151,22 +151,22 @@ Steps, in order:
 
 1. **Note API.** Give the editor the [note operations](specs/outliner/note-operations.md)
    files already have, so the MCP server, the menu, the toolbars and later
-   plugins act on notes alike. Python applies them to files; in order:
-   1. A TypeScript text-format reader and note-line writer, passing Python's
-      reading cases.
-   2. A TypeScript applier of the operations over Lexical, passing
-      `tests/fixtures/note-operations`, one undo step per call.
-   3. `Notes` and note handles, routing each reference to the editor or the
+   plugins act on notes alike. Python applies them to files and the browser to
+   the open document's outline tree, which the menu's child list types already
+   use; in order:
+   1. `Notes` and note handles, routing each reference to the editor or the
       notes API, replacing the [editor session](specs/outliner/editor-session.md)'s
       kinds (its document root, editor note and collection); the menu, search
-      and Home move onto them.
-   4. Indent, outdent, move up, move down and toggle checked as public
+      and Home move onto them. Set content given as replacements needs the
+      file's text, so it goes to the notes API, as does Ensure ID until the
+      browser knows the notebook's other IDs: it would keep an ID another
+      document shares.
+   2. Indent, outdent, move up, move down and toggle checked as public
       commands over operations, with the toolbars and keymap moving onto them
       and the indentation, reordering and deletion specs reconciled. The
       editor's own structural operations diverge from note operations until
       then: a landing heading keeps its kind, a note landing without siblings
-      takes its parent's marker, list type conversion skips headings, and a
-      heading can land under a list item.
+      takes its parent's marker, and a heading can land under a list item.
 2. **Cutover.** Back up production, stop it, deploy, and check before writes
    reopen; until then a problem rolls back by restoring the backup and
    reverting `main`.
@@ -199,6 +199,10 @@ Gaps:
   heading at that heading's level. The file then saves the nearest shape it
   holds, a list item or the heading's child, while the editor keeps showing
   what was typed and the source pane turns read-only.
+- **Deleting a list before a restart.** Both appliers refuse deleting `a`
+  from `1. a` followed by `1) b`: `b` keeps its restart at 1, which the file
+  reads as no start once nothing numbered comes before it. Dropping that start
+  would let the deletion apply.
 - **Slow saves of large documents.** A live save that changes a 10,000-note
   document's text takes about 2 seconds of Python CPU in the hub's write path,
   mostly reading three texts: the room's, the file's and the edit's. Django's
@@ -206,6 +210,14 @@ Gaps:
   (see Server capacity under load). Keeping each file version's parsed text, as
   its reading is kept, would skip the file's read; whether that cache is shared
   depends on how saves stop blocking each other, threads or processes.
+- **Slow source reads in the browser.** The Markdown source pane reads the
+  whole document on the main thread after each pause in typing: about 180 ms
+  for 10,000 notes and 750 ms for 50,000. Choose how to keep typing responsive,
+  such as reading off the main thread, under the Client performance contract.
+- **Names with inline Markdown.** Both readers read `- a~~b~~c:: x` with the
+  name `a~~b~~c` and keep it in the text as well, since a name's plain-text
+  test doesn't count `~` as Markdown. That test should match the characters
+  `markdown-it` turns into tokens, in both readers and their shared cases.
 
 After cutover:
 
@@ -579,9 +591,10 @@ concrete unmet need.
 
 - **Outline tree owner.** `src/headless/outline-tree` is production code the
   collaboration server, the editor and, through
-  `src/client/editor/shell/outline-text.ts`, the app use; only fixture seeding
-  still uses the rest of `src/headless`. Move it to its own boundaries element
-  those three may import, drop the editor's headless import exception in
+  `src/client/editor/shell/outline-text.ts`, the app use, and the editor also
+  uses `src/headless/text-format`; only fixture seeding still uses the rest of
+  `src/headless`. Move both to their own boundaries element those three may
+  import, drop the editor's headless import exception in
   `eslint.config.mts` and the shell re-export, and put `noteText` and
   `bodyText` in a module without Lexical.
 - **Change-detector test cleanup.** After the

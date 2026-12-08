@@ -1,7 +1,7 @@
 import type { Document, TreeNote } from './tree';
 import { contentKey } from './apply';
 
-const inOrder = (notes: readonly TreeNote[]): TreeNote[] =>
+export const inOrder = (notes: readonly TreeNote[]): TreeNote[] =>
   notes.flatMap((note) => [note, ...(note.kind === 'outline' ? inOrder(note.children) : [])]);
 
 // The changed middle is compared as an old-notes × new-notes table; past this many entries only
@@ -100,12 +100,14 @@ export function trackCacheIds(base: Document, next: Document): Document {
   return { ...next, children: next.children.map(track) };
 }
 
+/** The written IDs a document holds, its own first. */
+export const idsOf = (document: Document) => [
+  document.id,
+  ...inOrder(document.children).map((note) => (note.kind === 'outline' ? note.id : null)),
+].filter((id) => id !== null);
+
 /** Written IDs `base` holds that `next` doesn't, which an edit drops along with every link to them. */
 export function droppedIds(base: Document, next: Document): string[] {
-  const ids = (document: Document) => [
-    document.id,
-    ...inOrder(document.children).map((note) => (note.kind === 'outline' ? note.id : null)),
-  ].filter((id) => id !== null);
-  const kept = new Set(ids(next));
-  return ids(base).filter((id) => !kept.has(id));
+  const kept = new Set(idsOf(next));
+  return idsOf(base).filter((id) => !kept.has(id));
 }

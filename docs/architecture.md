@@ -151,7 +151,8 @@ automatically, and a timeout does not imply cancellation or rollback.
 
 Node converts a notebook [document](specs/outliner/note-model.md#note-kinds)'s
 Yjs state to and from its outline tree: the [text format](format.md)'s note
-model as JSON, which Python reads from text and writes as text. The tree holds
+model as JSON, which Python and the browser read from text and Python writes as
+text. The tree holds
 the document's ID and children, each outline note's marker, checkbox, name,
 text, ID, cache ID and children, and each body's blocks: its paragraphs' text
 and the Markdown between them as written. Fold state stays out of it.
@@ -193,6 +194,11 @@ and the Markdown between them as written. Fold state stays out of it.
     typed survives. **Deterministic.**
   - Changed text is replaced only where it differs, so concurrent typing
     elsewhere in the note survives. **Deterministic.**
+- **Operate** applies [note operations](specs/outliner/note-operations.md) to
+  a tree in the browser, as Python applies them to the file. A change that
+  puts a note where the text format can't hold it is refused, unless the tree
+  already held it there. The editor applies a call as one undo step, as Read
+  and then Apply. **Deterministic.**
 - **Write** gives a tree's text as an edit of the document's file. A body, and
   an outline note whose marker, checkbox, name and text read as the file's,
   keep their lines as written and the blank lines before them, re-indented to

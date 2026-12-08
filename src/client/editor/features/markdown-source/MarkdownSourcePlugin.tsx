@@ -8,11 +8,14 @@ import { $readTree } from '../../../../headless/outline-tree/read';
 import { droppedIds, trackCacheIds } from '../../../../headless/outline-tree/track';
 import type { Document } from '../../../../headless/outline-tree/tree';
 import { applyTree, readTree, saveTree } from '../../../../headless/outline-tree/yjs';
+import { readDocument } from '../../../../headless/text-format/read';
 import type { SourceHandle } from './source-editor';
-import { readText, writeTree } from './text-format-api';
+import { writeTree } from './text-format-api';
 import './markdown-source.css';
 
 const OUTLINE_PAUSE_MS = 250;
+// FILE_MAX_BYTES in backend/workspaces/models.py (docs/specs/notebooks/store.md).
+const FILE_MAX_BYTES = 10 * 1024 * 1024;
 const SOURCE_PAUSE_MS = 350;
 
 const describe = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -95,21 +98,24 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
   });
 
   // `closing` is the text of a pane closing with source typed since the last apply.
-  const fromSource = useEffectEvent(async (closing?: string) => {
+  const fromSource = useEffectEvent((closing?: string) => {
     const text = closing ?? sourceRef.current?.text();
     const agreed = baseRef.current;
     const doc = session.getDoc();
     if (text === undefined || !agreed || !doc) return;
-    const ticket = ++sequenceRef.current;
-    let next: Document;
-    try {
-      next = await readText(text);
-    } catch (error) {
-      // The text stays unapplied and unreplaced; the next pause in typing retries.
-      if (ticket === sequenceRef.current) setStatus(`Not applied: ${describe(error)}`);
+    ++sequenceRef.current;
+    if (new TextEncoder().encode(text).length > FILE_MAX_BYTES) {
+      setWarning('Not applied: the source is over the file limit of 10 MiB.');
       return;
     }
-    if (ticket !== sequenceRef.current || (closing === undefined && sourceRef.current?.text() !== text)) return;
+    let next: Document;
+    try {
+      next = readDocument(text);
+    } catch (error) {
+      // The text stays unapplied and unreplaced; the next pause in typing retries.
+      setStatus(`Not applied: ${describe(error)}`);
+      return;
+    }
     let dropped = droppedIds(agreed.tree, next);
     if (dropped.length > 0) {
       const deletedInOutline = new Set(droppedIds(agreed.tree, editor.getEditorState().read($readTree)));
@@ -147,7 +153,7 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
   const edited = useEffectEvent(() => {
     typingRef.current = true;
     clearTimeout(sourceTimerRef.current);
-    sourceTimerRef.current = setTimeout(() => { void fromSource(); }, SOURCE_PAUSE_MS);
+    sourceTimerRef.current = setTimeout(() => { fromSource(); }, SOURCE_PAUSE_MS);
   });
 
   const outlineChanged = useEffectEvent((signal: AbortSignal) => {
@@ -179,7 +185,7 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
     });
     return () => {
       current = false;
-      if (handle && typingRef.current) void fromSource(handle.text());
+      if (handle && typingRef.current) fromSource(handle.text());
       handle?.destroy();
       sourceRef.current = null;
     };

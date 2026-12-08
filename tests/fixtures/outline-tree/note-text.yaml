@@ -1,0 +1,91 @@
+# Each case reads a Markdown source and gives the text of each of its notes in document order, as
+# Python's text_of (backend/workspaces/test_text_format.py) and TypeScript's textOf
+# (src/headless/text-format/text-format.spec.ts) write it: in canonical spelling, without marker or
+# checkbox, and without the strikethrough that checks a note with no checkbox.
+
+- name: canonical spelling replaces other spellings of a mark
+  source: |
+    * __bold__ and _it_
+    * ** bold **
+    * **bold **after
+    # Title #
+  texts:
+    - "**bold** and *it*"
+    - \*\* bold \*\*
+    - \*\*bold \*\*after
+    - Title
+
+- name: marks ending inside another or across it keep their letters
+  source: |
+    - ***a** b*
+    - ~~**a** b~~
+    - **<u>a</u>**<u> b</u>
+    - **b<u>c d</u>**<u> e</u>
+    - *~~<u>a</u>~~*<u>f</u>
+  texts:
+    - "***a** b*"
+    - "**a** b"
+    - "**<u>a</u>**<u> b</u>"
+    - "**b<u>c d</u>**<u> e</u>"
+    - "*~~<u>a</u>~~*<u>f</u>"
+
+- name: text that would read as markup is escaped
+  source: |
+    - id\:: x
+    - \# not a heading
+    - 1\. not a number
+    - \> not a quote
+    - \*not emphasis\*
+    - \[not a link\](y)
+    - ends in a backslash \\
+    - foo\:: not a name
+    - name:: a named note
+    - a `code` span and `` ` `` backticks
+    - a & ampersand < angle
+  texts:
+    - 'id\:: x'
+    - \# not a heading
+    - 1\. not a number
+    - \> not a quote
+    - \*not emphasis\*
+    - \[not a link\](y)
+    - ends in a backslash \\
+    - 'foo\:: not a name'
+    - "name:: a named note"
+    - a `code` span and `` ` `` backticks
+    - a \& ampersand \< angle
+
+- name: links keep their targets, dates take their canonical label, and unmodelled text stays verbatim
+  source: |
+    - [link **bold**](note:abc) and [Jan 1](date:2026-07-09)
+    - **bold [around](note:abc) a link**
+    - [x](<a b>)
+    - an ![image](x.png) here
+  texts:
+    - "[link **bold**](note:abc) and [9 Jul 2026](date:2026-07-09)"
+    - "**bold [around](note:abc) a link**"
+    - "[x](<a b>)"
+    - "an ![image](x.png) here"
+
+- name: a checked note's strikethrough isn't its text, unless it has a checkbox or only part is struck
+  source: |
+    - ~~done~~
+    - [x] ~~kept~~
+    - ~~a~~ [1 Jan 2024](date:2024-01-01) ~~b~~
+    - ~~part~~ of it
+  texts:
+    - done
+    - ~~kept~~
+    - a [1 Jan 2024](date:2024-01-01) b
+    - ~~part~~ of it
+
+- name: a body's text is its paragraphs, a blank line apart, with their marks and hard breaks
+  source: |
+    - [ ] open
+        > body line one
+        >
+        > body *line*\
+        > three
+  texts:
+    - open
+    - "body line one\n\nbody *line*\\\nthree"

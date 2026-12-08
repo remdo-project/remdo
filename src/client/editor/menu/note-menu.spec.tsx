@@ -1,4 +1,4 @@
-import { $getNoteByText, getNoteElement, getNoteKey, meta, placeCaretAtNote } from '#tests';
+import { $getNoteByText, getNoteElement, getNoteKey, meta, placeCaretAtNote, pressKey } from '#tests';
 import { fireEvent, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -6,6 +6,8 @@ import { $setState } from 'lexical';
 import { OPEN_NOTE_MENU_COMMAND } from '#client/editor/foundation/commands';
 import { markerState } from '#client/editor/outline/note-state';
 import { handleNoteMenuShortcut } from '#client/editor/menu/note-menu-shortcuts';
+import { $applyTree } from '../../../headless/outline-tree/apply';
+import { readDocument } from '../../../headless/text-format/read';
 
 const createShortcutEvent = (key: string) => ({
   key,
@@ -45,11 +47,28 @@ describe('quick action menu (docs/specs/outliner/menu.md)', () => {
     expect(document.querySelector('[data-note-menu-item="view-fold-to-level"]')).not.toBeNull();
   });
 
-  it('shows no list types for children that are all headings', meta({ document: '- p\n    - h' }), async ({ remdo }) => {
+  it('shows no list type the text format can\'t hold', meta({ document: '- p\n    - h\n        - g' }), async ({ remdo }) => {
+    // Headings under h would be under a list item once h became one.
     await remdo.mutate(() => {
+      $setState($getNoteByText('p'), markerState, 'heading:1');
       $setState($getNoteByText('h'), markerState, 'heading:2');
+      $setState($getNoteByText('g'), markerState, 'heading:3');
     });
     await remdo.dispatchCommand(OPEN_NOTE_MENU_COMMAND, { noteItemKey: getNoteKey(remdo, 'p') });
+
+    await waitFor(() => expect(document.querySelector('[data-note-menu]')).not.toBeNull());
+    expect(document.querySelector('[data-note-menu-section="children"]')).toBeNull();
+  });
+
+  // f and g are list items under h, so g would be 200 deep once h became one too.
+  const deep = Array.from({ length: 200 }, (_, depth) => `${'    '.repeat(Math.min(depth, 198))}- ${depth < 197 ? `n${depth}` : ['h', 'f', 'g'][depth - 197]}`).join('\n');
+  it('shows no list type nesting a note past the text format\'s depth', meta({ document: '- n' }), async ({ remdo }) => {
+    // Test documents read only a few levels deep.
+    await remdo.mutate(() => $applyTree(readDocument(deep)));
+    await placeCaretAtNote(remdo, 'g');
+    await pressKey(remdo, { key: 'Tab' });
+    await remdo.mutate(() => $setState($getNoteByText('h'), markerState, 'heading:1'));
+    await remdo.dispatchCommand(OPEN_NOTE_MENU_COMMAND, { noteItemKey: getNoteKey(remdo, 'n196') });
 
     await waitFor(() => expect(document.querySelector('[data-note-menu]')).not.toBeNull());
     expect(document.querySelector('[data-note-menu-section="children"]')).toBeNull();

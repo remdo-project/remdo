@@ -1,0 +1,106 @@
+# Trees, as read.yaml gives them, and whether the text format holds each: Python's writer writes it
+# as text that reads back as it, cache IDs aside, as the browser's note operations decide by rule.
+
+- name: a list item holds no heading
+  holds: false
+  children: [{ kind: outline, runs: [{ kind: text, text: a }], children: [{ kind: outline, marker: { kind: heading, level: 2 }, runs: [{ kind: text, text: h }] }] }]
+
+- name: a list item can't follow a heading among its siblings
+  holds: false
+  children:
+    - { kind: outline, marker: { kind: heading, level: 1 }, runs: [{ kind: text, text: a }] }
+    - { kind: outline, runs: [{ kind: text, text: b }] }
+
+- name: a heading's child heading is deeper
+  holds: false
+  children: [{ kind: outline, marker: { kind: heading, level: 1 }, runs: [{ kind: text, text: a }], children: [{ kind: outline, marker: { kind: heading, level: 1 }, runs: [{ kind: text, text: b }] }] }]
+
+- name: a heading has no checkbox
+  holds: false
+  children: [{ kind: outline, marker: { kind: heading, level: 1 }, checkbox: open, runs: [{ kind: text, text: a }] }]
+
+- name: a heading is one line
+  holds: false
+  children: [{ kind: outline, marker: { kind: heading, level: 1 }, runs: [{ kind: text, text: a }, { kind: break }, { kind: text, text: b }] }]
+
+- name: two bodies side by side join
+  holds: false
+  children:
+    - { kind: body, blocks: [[{ kind: text, text: a }]] }
+    - { kind: body, blocks: [[{ kind: text, text: b }]] }
+
+- name: a body after front matter stays apart
+  holds: true
+  children:
+    - { kind: body, blocks: [[{ kind: verbatim, text: "---\ntitle: T\n---" }]] }
+    - { kind: body, blocks: [[{ kind: text, text: b }]] }
+
+- name: front matter only starts a document
+  holds: false
+  children:
+    - { kind: outline, runs: [{ kind: text, text: a }] }
+    - { kind: body, blocks: [[{ kind: verbatim, text: "---\ntitle: T\n---" }]] }
+
+- name: a body holds a block
+  holds: false
+  children: [{ kind: outline, runs: [{ kind: text, text: a }], children: [{ kind: body, blocks: [] }] }]
+
+- name: indented code after a list item would continue it
+  holds: false
+  children:
+    - { kind: outline, runs: [{ kind: text, text: a }] }
+    - { kind: body, blocks: [[{ kind: verbatim, text: "    code" }]] }
+
+- name: indented code under a heading stays a body
+  holds: true
+  children: [{ kind: outline, marker: { kind: heading, level: 1 }, runs: [{ kind: text, text: a }], children: [{ kind: body, blocks: [[{ kind: verbatim, text: "    code" }]] }] }]
+
+- name: an open code fence takes in what follows
+  holds: false
+  children:
+    - { kind: outline, marker: { kind: heading, level: 1 }, runs: [{ kind: text, text: a }], children: [{ kind: body, blocks: [[{ kind: verbatim, text: "```\nx" }]] }] }
+    - { kind: outline, marker: { kind: heading, level: 1 }, runs: [{ kind: text, text: b }] }
+
+- name: an open code fence ends a document
+  holds: true
+  children: [{ kind: outline, marker: { kind: heading, level: 1 }, runs: [{ kind: text, text: a }], children: [{ kind: body, blocks: [[{ kind: verbatim, text: "```\nx" }]] }] }]
+
+- name: a list item named id would be its parent's ID line
+  holds: false
+  children: [{ kind: outline, name: id, runs: [{ kind: text, text: x }], children: [{ kind: outline, runs: [{ kind: text, text: c }] }] }]
+
+- name: a heading may be named id
+  holds: true
+  children: [{ kind: outline, marker: { kind: heading, level: 1 }, name: id, runs: [{ kind: text, text: x }] }]
+
+- name: a list's first number starts at 1 without saying so
+  holds: false
+  children: [{ kind: outline, marker: { kind: number, start: 1 }, runs: [{ kind: text, text: a }] }]
+
+- name: a list right after numbered notes restarts at 1
+  holds: true
+  children:
+    - { kind: outline, marker: { kind: number, start: null }, runs: [{ kind: text, text: a }] }
+    - { kind: outline, marker: { kind: number, start: 1 }, runs: [{ kind: text, text: b }] }
+
+- name: numbers past nine digits don't read as list items
+  holds: false
+  children:
+    - { kind: outline, marker: { kind: number, start: 999999999 }, runs: [{ kind: text, text: a }] }
+    - { kind: outline, marker: { kind: number, start: null }, runs: [{ kind: text, text: b }] }
+
+- name: a heading goes six levels deep at most
+  holds: false
+  children: [{ kind: outline, marker: { kind: heading, level: 7 }, runs: [{ kind: text, text: a }] }]
+
+- name: empty front matter starts a document
+  holds: true
+  children:
+    - { kind: body, blocks: [[{ kind: verbatim, text: "---\n---" }]] }
+    - { kind: body, blocks: [[{ kind: text, text: b }]] }
+
+- name: indented code short of a list item's text, a tab reaching the next tab stop, stays a body
+  holds: true
+  children:
+    - { kind: outline, marker: { kind: number, start: 100 }, runs: [{ kind: text, text: x }] }
+    - { kind: body, blocks: [[{ kind: verbatim, text: " \tcode" }]] }

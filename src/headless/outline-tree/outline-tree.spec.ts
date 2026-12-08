@@ -418,7 +418,7 @@ describe('applying to an editor', () => {
     }));
   });
 
-  // Python's reader reads the same body from its text (test_text_format.py).
+  // Both text format readers read the same body from its text (tests/fixtures/outline-tree/read.yaml).
   it('keeps a body line\'s whitespace outside the format\'s set, and other spaces after a hard break', () => {
     const editor = editorWith({ id: null, children: [{ kind: 'body', blocks: [[text('placeholder')]], cacheId: null }] });
     const cacheId = editor.getEditorState().read($readTree).children[0]!.cacheId!;
@@ -435,7 +435,7 @@ describe('applying to an editor', () => {
     ]);
   });
 
-  // Python's reader reads the same notes from their text (test_text_format.py).
+  // Both text format readers read the same notes from their text (test_text_format.py, tests/fixtures/outline-tree/read.yaml).
   it('keeps a verbatim line\'s whitespace outside spaces and tabs, and a name holding U+2028', () => {
     const tree: Document = {
       id: null,
@@ -446,7 +446,7 @@ describe('applying to an editor', () => {
     expect(withoutCacheIds(editor.getEditorState().read($readTree))).toEqual(withoutCacheIds(tree));
   });
 
-  // Python's reader reads the same note from its text (test_text_format.py).
+  // Both text format readers read the same note from its text (tests/fixtures/outline-tree/read.yaml).
   it('joins a verbatim note\'s lines when none ends in a hard break', () => {
     const editor = editorWith({ id: null, children: [note([{ kind: 'verbatim', text: '<http://x>\\\\\n\u3000b \n\tc' }])] });
 
