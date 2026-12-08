@@ -107,14 +107,15 @@ def _detached(tree, cache_id):
 
 
 def _marker_views(parsed):
-    """Each outline note's marker view, by id(): a number without a start follows the outline
-    sibling before it."""
+    """Each outline note's marker view, by id(): a number without a start follows the sibling
+    before it."""
     views = {}
 
     def walk(notes):
         previous = None
         for note in notes:
             if note.kind != "outline":
+                previous = None
                 continue
             kind, *value = note.marker
             number = None
