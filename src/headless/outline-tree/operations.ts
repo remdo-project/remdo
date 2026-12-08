@@ -122,6 +122,7 @@ class Call {
   }
 
   apply(operation: NoteOperation): OperationResult {
+    if ('through' in operation && operation.op !== 'move') this.refuse('through: only move takes it.');
     const field = operation.op === 'insert' ? 'parent' : 'target';
     const ref = operation.op === 'insert' ? operation.parent : operation.target;
     const note = this.note(ref, field);

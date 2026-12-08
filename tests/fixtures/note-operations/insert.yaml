@@ -223,3 +223,10 @@
   operations:
     - {op: insert, parent: A, text: "- y\n"}
   refused: INVALID_ARGUMENT
+
+- name: through, which only Move takes
+  before: |
+    - a
+  operations:
+    - {op: insert, parent: a, text: "- b", through: a}
+  refused: INVALID_ARGUMENT

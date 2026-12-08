@@ -115,6 +115,8 @@ class Call:
         missing = [field for field in required if field not in operation]
         if missing:
             self.refuse("INVALID_ARGUMENT", f"{op} needs {', '.join(missing)}.")
+        if "through" in operation and op != "move":
+            self.refuse("INVALID_ARGUMENT", "through: only move takes it.")
         field = "parent" if op == "insert" else "target"
         note = self.note(operation.get(field), field)
         if op not in note.operations:
