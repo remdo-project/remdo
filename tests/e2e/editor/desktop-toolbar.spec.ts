@@ -69,6 +69,30 @@ for (const width of [1280, 390]) {
   });
 }
 
+test('aligns the zoom root menu button with its bullet while the toolbar stretches the row', async ({ page, editor }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await editor.load('tree');
+  await page.goto(createEditorDocumentPath(editor.docId, 'note2'));
+  await waitForSynced(page);
+  await setCaretAtText(page, 'note2');
+  await expect(toolbar(page)).toBeVisible();
+
+  const geometry = await page.evaluate(() => {
+    const row = document.querySelector<HTMLElement>('[data-zoom-root]')!;
+    const rowRect = row.getBoundingClientRect();
+    const { lineHeight, paddingTop, paddingBottom } = getComputedStyle(row);
+    const bullet = getComputedStyle(row, '::before');
+    const bulletCenter = rowRect.top + Number.parseFloat(bullet.top) + Number.parseFloat(bullet.height) / 2;
+    const menu = document.querySelector('.note-controls__button--menu')!.getBoundingClientRect();
+    return {
+      stretched: rowRect.height > [lineHeight, paddingTop, paddingBottom].reduce((sum, value) => sum + Number.parseFloat(value), 0),
+      offset: Math.abs(menu.top + menu.height / 2 - bulletCenter),
+    };
+  });
+  expect(geometry.stretched).toBe(true);
+  expect(geometry.offset).toBeLessThan(1);
+});
+
 test('keeps the desktop controls visible at a caret and suppresses the floating presentation', async ({ page, editor }) => {
   await editor.load('flat');
   await setCaretAtText(page, 'note2', 2);

@@ -63,7 +63,10 @@ export function NoteControlsPlugin() {
     const rect = element.getBoundingClientRect();
     const anchorRect = anchor.getBoundingClientRect();
     const left = rect.left - anchorRect.left + root.scrollLeft;
-    const top = rect.top - anchorRect.top + root.scrollTop + rect.height / 2;
+    // Centre on the first line, as the bullet is: a row can be taller than its
+    // text, such as a zoom root stretched by the desktop toolbar beside it.
+    const firstLineCenter = Number.parseFloat(style.paddingTop) + Number.parseFloat(style.lineHeight) / 2;
+    const top = rect.top - anchorRect.top + root.scrollTop + firstLineCenter;
     return { left, top, fontSize };
   };
 
