@@ -15,25 +15,20 @@ interface Place {
 }
 
 /**
- * Move `range`, contiguous siblings, to `place` as one change, each run between the bodies of
- * their parent moving on its own so those bodies stay with it; a Refusal, as of a place the text
- * format can't hold, moves nothing.
+ * Move `range`, contiguous siblings, to `place` as one change; their parent's bodies among them
+ * first step out before them, staying with it. A Refusal, as of a place the text format can't
+ * hold, moves nothing.
  */
 function $moveRange(range: readonly ListItemNode[], { parent, position, sibling }: Place): boolean {
   const id = $requireContentItemNoteId;
-  const items = getChildItems(range[0]!.getParent() as ListNode);
-  const runs: ListItemNode[][] = [[]];
-  for (const item of items.slice(items.indexOf(range[0]!), items.indexOf(range.at(-1)!) + 1)) {
-    if (isBodyItem(item)) runs.push([]);
-    else runs.at(-1)!.push(item);
-  }
-  return applies(() => $applyNoteOperations(runs.map((run, index) => ({
-    op: 'move',
-    target: id(run[0]!),
-    through: id(run.at(-1)!),
-    parent: parent && id(parent),
-    ...(index === 0 ? { position, sibling: sibling && id(sibling) } : { position: 'after', sibling: id(runs[index - 1]!.at(-1)!) }),
-  }))));
+  const first = range[0]!;
+  const items = getChildItems(first.getParent() as ListNode);
+  const bodies = items.slice(items.indexOf(first), items.indexOf(range.at(-1)!)).filter(isBodyItem);
+  const from = getParentContentItem(first);
+  return applies(() => $applyNoteOperations([
+    ...bodies.map((body) => ({ op: 'move' as const, target: id(body), parent: from && id(from), position: 'before' as const, sibling: id(first) })),
+    { op: 'move', target: id(first), through: id(range.at(-1)!), parent: parent && id(parent), position, sibling: sibling && id(sibling) },
+  ]));
 }
 
 function resolveRange(notes: readonly ListItemNode[], boundaryRoot: ListItemNode | null): ListItemNode[] | null {
@@ -59,7 +54,6 @@ function $indentNotesInRange(range: OutlineSelectionRange, boundaryRoot: ListIte
 }
 export const indentNotesInRange = $indentNotesInRange;
 
-/** The place right before or after `parent`, among its own siblings. */
 const beside = (parent: ListItemNode, position: 'before' | 'after'): Place => ({ parent: getParentContentItem(parent), position, sibling: parent });
 
 /** Whether the parent can give up the range to its own parent: the boundary, if any, holds the parent's parent. */

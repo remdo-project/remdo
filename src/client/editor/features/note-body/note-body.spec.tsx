@@ -1152,6 +1152,16 @@ describe('note body vertical navigation (docs/specs/outliner/body.md)', () => {
     expect(childrenOf(remdo, 'a')).toEqual(['b', 'c']);
   });
 
+  it('lands notes around a parent\'s body together, judged by the siblings that stay', meta({ document: '- p\n    - a\n    - [ ] b\n    - c' }), async ({ remdo }) => {
+    await remdo.mutate(() => $insertBodyAfter($getNoteByText('b'), 'q'));
+    await selectNoteRange(remdo, 'b', 'c');
+    await pressKey(remdo, { key: 'Tab' });
+
+    const a = remdo.validate(() => (($readTree().children[0] as OutlineNote).children[0] as OutlineNote));
+    expect(a.children.map((note) => (note as OutlineNote).checkbox)).toEqual(['open', null]);
+    expect(childrenOf(remdo, 'p')).toEqual(['a', '> q']);
+  });
+
   it('leaves a parent\'s body between reordered notes with its parent', meta({ document: '- p\n    - b\n    - c\n    - d' }), async ({ remdo }) => {
     await remdo.mutate(() => $insertBodyAfter($getNoteByText('b'), 'q'));
     await selectNoteRange(remdo, 'b', 'c');

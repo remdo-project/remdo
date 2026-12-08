@@ -33,8 +33,8 @@ former parent. A top-level range remains unchanged.
 ## Landing
 
 Indent and outdent are [moves](./note-operations.md#operations), so the range
-lands by [placement](./list-types.md#placement). A landing placement refuses
-leaves the outline unchanged.
+lands by [placement](./list-types.md#placement). A landing that placement
+refuses leaves the outline unchanged.
 
 ## Zoom boundary
 
