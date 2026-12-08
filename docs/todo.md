@@ -152,8 +152,8 @@ Steps, in order:
 1. **Note API.** Give the editor the [note operations](specs/outliner/note-operations.md)
    files already have, so the MCP server, the menu, the toolbars and later
    plugins act on notes alike. Python applies them to files and the browser to
-   the open document's outline tree, which the menu's child list types already
-   use; in order:
+   the open document's outline tree, which child list types and toggling
+   checked already use; in order:
    1. `Notes` and note handles, routing each reference to the editor or the
       notes API, replacing the [editor session](specs/outliner/editor-session.md)'s
       kinds (its document root, editor note and collection); the menu, search
@@ -161,7 +161,7 @@ Steps, in order:
       file's text, so it goes to the notes API, as does Ensure ID until the
       browser knows the notebook's other IDs: it would keep an ID another
       document shares.
-   2. Indent, outdent, move up, move down and toggle checked as public
+   2. Indent, outdent, move up and move down as public
       commands over operations, with the toolbars and keymap moving onto them
       and the indentation, reordering and deletion specs reconciled. The
       editor's own structural operations diverge from note operations until

@@ -5,7 +5,8 @@ import type { LexicalEditor } from 'lexical';
 import { $getNearestNodeFromDOMNode, $getNodeByKey, $getSelection, $isRangeSelection, COMMAND_PRIORITY_LOW, mergeRegister } from 'lexical';
 import { useEffect } from 'react';
 
-import { $setNoteCheckedRecursively, $toggleNoteCheckedForTargets } from './checked-operations';
+import { $setNotesChecked } from './checked-operations';
+import { applies } from '../../../../headless/outline-tree/operations';
 import { SET_NOTE_CHECKED_COMMAND, ZOOM_TO_NOTE_COMMAND } from '#client/editor/foundation/commands';
 import type { SetNoteCheckedPayload } from '#client/editor/foundation/commands';
 import { isBulletHit, isCheckboxHit } from '#client/editor/outline/bullet-hit-test';
@@ -151,7 +152,8 @@ const registerChecklistBulletZoomGuard = (editor: LexicalEditor) => {
       if (root && !root.contains(document.activeElement)) {
         root.focus({ preventScroll: true });
       }
-      $toggleNoteCheckedForTargets(targets);
+      // A toggle the text format can't hold, such as checking a note with no text to strike through, does nothing.
+      applies(() => $setNotesChecked(targets, 'toggle'));
     });
   };
 
@@ -182,17 +184,8 @@ export function CheckListPlugin() {
           if (targets.length === 0) {
             return false;
           }
-          const state = payload.state;
-
-          if (state === 'checked' || state === 'unchecked') {
-            const targetState = state === 'checked';
-            for (const target of targets) {
-              $setNoteCheckedRecursively(target, targetState);
-            }
-            return true;
-          }
-
-          $toggleNoteCheckedForTargets(targets);
+          // A change the text format can't hold, such as checking a note with no text to strike through, does nothing.
+          applies(() => $setNotesChecked(targets, payload.state));
           return true;
         },
         COMMAND_PRIORITY_LOW

@@ -10,16 +10,6 @@ import { getNestedList } from '#client/editor/outline/selection/tree';
 // subtree partly checked, which is what the mixed marker reports.
 export type NoteCheckedDisplay = 'checked' | 'mixed' | 'unchecked';
 
-// The toggle asks only whether a target is already complete, so it stops at the
-// first unchecked note rather than resolving the whole subtree.
-export function $isNoteSubtreeChecked(node: ListItemNode): boolean {
-  if ($getNoteChecked(node) !== true) {
-    return false;
-  }
-  const nested = getNestedList(node);
-  return nested ? getContentSiblings(nested).every($isNoteSubtreeChecked) : true;
-}
-
 // Resolving a whole ancestor chain one note at a time re-walks the same
 // descendants once per level. Caching by key lets each note fold its children's
 // already-resolved states instead, so a chain costs one pass over the region.

@@ -275,3 +275,25 @@ it('sets checked state recursively for every note in the range', meta({ fixture:
   });
   expect(afterChecked).toEqual([true, true, true]);
 });
+
+it('changes the other targets of a range when one would be checked with no text to strike through', meta({ document: '- a\n- b\n    - x\n- c' }), async ({ remdo }) => {
+  await remdo.mutate(() => $getNoteByText('x').clear());
+
+  await selectNoteRange(remdo, 'a', 'c');
+  await remdo.dispatchCommand(SET_NOTE_CHECKED_COMMAND, { state: 'checked' });
+  expect(checkedStates(remdo, 'a', 'b', 'x', 'c')).toEqual([true, undefined, undefined, true]);
+
+  await selectNoteRange(remdo, 'a', 'c');
+  await remdo.dispatchCommand(SET_NOTE_CHECKED_COMMAND, { state: 'toggle' });
+  expect(checkedStates(remdo, 'a', 'b', 'x', 'c')).toEqual([undefined, undefined, undefined, undefined]);
+});
+
+it('toggles nothing when a note would be checked with no text to strike through', meta({ document: '- p\n    - x\n    - y' }), async ({ remdo }) => {
+  await remdo.mutate(() => $getNoteByText('y').clear());
+  await placeCaretAtNote(remdo, 'p');
+  const before = remdo.getEditorState();
+
+  await remdo.dispatchCommand(SET_NOTE_CHECKED_COMMAND, { state: 'toggle' }, { expect: 'noop' });
+
+  expect(remdo.getEditorState()).toEqual(before);
+});

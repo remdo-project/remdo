@@ -14,7 +14,7 @@ import {
   REDO_COMMAND,
   UNDO_COMMAND,
 } from 'lexical';
-import type { LexicalEditor } from 'lexical';
+import type { LexicalEditor, TextNode } from 'lexical';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { IneligibleOperationError, NoteUnavailableError } from '#note-sdk';
 import { editorConfig } from '#client/editor/runtime/config';
@@ -677,6 +677,11 @@ describe('lexical editor session', () => {
     const editorSession = remdo.editorSession;
     const parent = editorSession.noteRef('q');
 
+    const before = remdo.getEditorState();
+    // g would be a heading under a list item.
+    await expect(editorSession.noteRef('p').setChildListType('bullet')).rejects.toThrow(IneligibleOperationError);
+    expect(remdo.getEditorState()).toEqual(before);
+
     await parent.setChildListType('number');
     expect(parent.getChildListType()).toBe('number');
     const converted = remdo.getEditorState();
@@ -684,11 +689,6 @@ describe('lexical editor session', () => {
     expect(remdo.getEditorState()).toEqual(converted);
     editorSession.history.undo();
     await waitFor(() => expect(parent.getChildListType()).toBe('bullet'));
-
-    const before = remdo.getEditorState();
-    // g would be a heading under a list item.
-    await expect(editorSession.noteRef('p').setChildListType('bullet')).rejects.toThrow(IneligibleOperationError);
-    expect(remdo.getEditorState()).toEqual(before);
   });
 
   it('changes only the converted notes', meta({ document: '- a\n- p\n    - x\n    - y\n- b\n    - c' }), async ({ remdo }) => {
@@ -715,6 +715,40 @@ describe('lexical editor session', () => {
     // The lists and the item wrapping p's children are dirty only as the converted notes' ancestors.
     expect(dirty.toSorted()).toEqual(['list', 'list', 'root', 'wrapper', 'x', 'y']);
     expect(editorSession.noteRef('b').getFolded()).toBe(true);
+  });
+
+  it('toggles checked at once, changing only the toggled notes, and refuses what the text format can\'t hold', meta({ document: '- a\n- p\n    - x\n        - y\n- r\n    - s' }), async ({ remdo }) => {
+    const editorSession = remdo.editorSession;
+    await placeCaretAtNote(remdo, 'a');
+    const dirty: string[] = [];
+    const stopListening = remdo.editor.registerUpdateListener(({ dirtyElements, dirtyLeaves, editorState }) => {
+      editorState.read(() => {
+        for (const key of [...dirtyElements.keys(), ...dirtyLeaves]) {
+          const node = $getNodeByKey(key);
+          dirty.push($isListItemNode(node) ? $getNoteId(node) ?? 'wrapper' : node?.getType() ?? key);
+        }
+      });
+    });
+
+    await editorSession.noteRef('p').toggleChecked();
+    stopListening();
+
+    expect(['p', 'x', 'y'].map((id) => editorSession.noteRef(id).getChecked())).toEqual([true, true, true]);
+    // Their text nodes stay as they were, only the notes and their ancestors dirty.
+    expect(dirty.toSorted()).toEqual(['list', 'list', 'list', 'p', 'root', 'wrapper', 'wrapper', 'x', 'y']);
+    expect(remdo).toMatchSelection({ state: 'caret', note: 'a' });
+    editorSession.history.undo();
+    await waitFor(() => expect(['p', 'x', 'y'].map((id) => editorSession.noteRef(id).getChecked())).toEqual([false, false, false]));
+
+    // s would be checked with no text to strike through.
+    const eligibility: boolean[] = [];
+    const unsubscribe = editorSession.noteRef('r').subscribe(() => eligibility.push(editorSession.noteRef('r').canToggleChecked()));
+    onTestFinished(unsubscribe);
+    await remdo.mutate(() => ($getNoteById('s').getFirstChildOrThrow() as TextNode).remove());
+    await waitFor(() => expect(eligibility).toEqual([false]));
+    const before = remdo.getEditorState();
+    await expect(editorSession.noteRef('r').toggleChecked()).rejects.toThrow(IneligibleOperationError);
+    expect(remdo.getEditorState()).toEqual(before);
   });
 
   it('notifies on checked-state changes and disappearance, with identifiable missing-note reads', meta({ fixture: 'tree' }), async ({ remdo }) => {

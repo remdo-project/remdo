@@ -22,11 +22,11 @@ import type {
 import { IneligibleOperationError, NoteUnavailableError } from '#note-sdk';
 import { createDocumentNote } from '../../../note-sdk/create-document-note';
 import { createNoteAs } from '../../../note-sdk/handle-utils';
-import { $toggleNoteCheckedForTargets } from '#client/editor/features/list-types/checked-operations';
+import { $setNotesChecked, checkedTree } from '#client/editor/features/list-types/checked-operations';
 import { $getListTypeOfList, $getNestedListType } from '#client/editor/outline/placement';
-import { $applyNoteOperations, applyOperations, Refusal, Unchanged } from '../../../headless/outline-tree/operations';
+import { $applyNoteOperations, applies, applyOperations, Refusal, Unchanged } from '../../../headless/outline-tree/operations';
 import { $readNote } from '../../../headless/outline-tree/read';
-import type { OutlineNote, TreeNote } from '../../../headless/outline-tree/tree';
+import type { Document, OutlineNote, TreeNote } from '../../../headless/outline-tree/tree';
 import {
   DELETE_SELECTED_NOTES_COMMAND,
   FOLD_VIEW_TO_LEVEL_COMMAND,
@@ -69,6 +69,7 @@ interface AddressedNoteValues {
   text: string;
   body: string | null;
   checked: boolean;
+  canToggleChecked: boolean;
   childListType: NoteListType | null;
   childListTypeChanges: readonly NoteListType[];
   childIds: readonly NoteId[];
@@ -98,23 +99,34 @@ interface CapabilityValues {
   canRedo: boolean;
 }
 
-/** The list types setting a note's children to would apply: none for a leaf, or what the text format can't hold. */
-function $childListTypeChanges(note: ListItemNode): NoteListType[] {
-  // Its children decide it, nested as deep as the note is.
+/** The note and its descendants under its ancestors, which decide what changing it alone can do. */
+function $branchOf(note: ListItemNode): Document {
   let branch: TreeNote = $readNote(note);
   for (let parent = getParentContentItem(note); parent; parent = getParentContentItem(parent)) {
     branch = { ...($readNote(parent, { children: false }) as OutlineNote), children: [branch] };
   }
-  const document = { id: null, children: [branch] };
-  return (['bullet', 'number', 'check'] as const).filter((listType) => {
-    try {
-      applyOperations(document, [{ op: 'setListType', target: $requireContentItemNoteId(note), listType }]);
-      return true;
-    } catch (error) {
-      if (error instanceof Refusal) return false;
-      throw error;
-    }
-  });
+  return { id: null, children: [branch] };
+}
+
+/** Run a note operation for the SDK: one that would change nothing is done, and a Refusal is ineligible. */
+function $asNoteOperation(change: () => void): void {
+  try {
+    change();
+  } catch (error) {
+    if (error instanceof Unchanged) return;
+    throw error instanceof Refusal ? new IneligibleOperationError(error.message) : error;
+  }
+}
+
+/** The list types setting a note's children to would apply: none for a leaf, or what the text format can't hold. */
+function $childListTypeChanges(note: ListItemNode, document = $branchOf(note)): NoteListType[] {
+  const target = $requireContentItemNoteId(note);
+  return (['bullet', 'number', 'check'] as const).filter((listType) =>
+    applies(() => applyOperations(document, [{ op: 'setListType', target, listType }])));
+}
+
+function $canToggleChecked(note: ListItemNode, document = $branchOf(note)): boolean {
+  return applies(() => checkedTree(document, [$requireContentItemNoteId(note)], 'toggle'));
 }
 
 function capabilityValuesEqual(left: CapabilityValues | null, right: CapabilityValues | null): boolean {
@@ -139,6 +151,7 @@ function addressedNoteValuesEqual(
       && left.parentId === right.parentId
       && left.folded === right.folded
       && left.checked === right.checked
+      && left.canToggleChecked === right.canToggleChecked
       && left.childListType === right.childListType
       && left.childListTypeChanges.join() === right.childListTypeChanges.join()
       && sameIds(left.childIds, right.childIds)
@@ -241,15 +254,20 @@ export function createLexicalEditorSessionRuntime({
 
   const readNoteObservation = (noteId: NoteId): AddressedNoteValues | null | undefined => {
     try {
-      return readAddressedNote(noteId, (note) => note === null ? null : {
-        parentId: $getParentNoteId(note),
-        folded: $isNoteFolded(note),
-        text: getNoteOwnText(note),
-        body: getNoteBodyText(note),
-        checked: $getNoteChecked(note) === true,
-        childListType: $getNestedListType(note),
-        childListTypeChanges: $childListTypeChanges(note),
-        childIds: $getNestedChildNoteIds(note),
+      return readAddressedNote(noteId, (note) => {
+        if (note === null) return null;
+        const branch = $branchOf(note);
+        return {
+          parentId: $getParentNoteId(note),
+          folded: $isNoteFolded(note),
+          text: getNoteOwnText(note),
+          body: getNoteBodyText(note),
+          checked: $getNoteChecked(note) === true,
+          canToggleChecked: $canToggleChecked(note, branch),
+          childListType: $getNestedListType(note),
+          childListTypeChanges: $childListTypeChanges(note, branch),
+          childIds: $getNestedChildNoteIds(note),
+        };
       });
     } catch {
       // Invalidate the observation; consumers reread to receive the original error.
@@ -566,7 +584,7 @@ export function createLexicalEditorSessionRuntime({
       getChecked: () => requireAddressedNote(noteId, (note) => $getNoteChecked(note) === true),
       getChildListType: () => requireAddressedNote(noteId, $getNestedListType),
       canToggleFold: () => readAddressedNote(noteId, (note) => note !== null && noteHasChildren(note)),
-      canToggleChecked: () => readAddressedNote(noteId, (note) => note !== null),
+      canToggleChecked: () => readAddressedNote(noteId, (note) => note !== null && $canToggleChecked(note)),
       canSetChildListType: () => readAddressedNote(noteId, (note) => note !== null && noteHasChildren(note)),
       toggleFold: () => updateAddressedNote(noteId, (note) => {
         if (!noteHasChildren(note)) {
@@ -574,17 +592,12 @@ export function createLexicalEditorSessionRuntime({
         }
         $setNoteFolded(note, !$isNoteFolded(note));
       }),
-      toggleChecked: () => updateAddressedNote(noteId, (note) => $toggleNoteCheckedForTargets([note])),
+      toggleChecked: () => updateAddressedNote(noteId, (note) => $asNoteOperation(() => $setNotesChecked([note], 'toggle'))),
       setChildListType: (listType) => updateAddressedNote(noteId, (note) => {
         if (!noteHasChildren(note)) {
           throw new IneligibleOperationError('Only a note with children has a child list.');
         }
-        try {
-          $applyNoteOperations([{ op: 'setListType', target: noteId, listType }]);
-        } catch (error) {
-          if (error instanceof Unchanged) return;
-          throw error instanceof Refusal ? new IneligibleOperationError(error.message) : error;
-        }
+        $asNoteOperation(() => $applyNoteOperations([{ op: 'setListType', target: noteId, listType }]));
       }),
       getChildListTypeChanges: () => requireAddressedNote(noteId, $childListTypeChanges),
       zoom: () => {
