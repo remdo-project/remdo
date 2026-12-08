@@ -40,6 +40,11 @@ class GitTokensPageTests(TestCase):
 
         self.assertEqual(self.user.git_tokens.get().name, "Git token · 8 Dec 2026")
 
+    def test_a_name_with_nul_characters_is_kept_without_them(self):
+        self.client.post(PAGE, {"name": "Lap\0top"})
+
+        self.assertEqual(self.user.git_tokens.get().name, "Laptop")
+
     def test_a_user_holds_at_most_the_token_limit(self):
         for _ in range(git_tokens.LIMIT):
             git_tokens.issue(self.user, "Laptop")

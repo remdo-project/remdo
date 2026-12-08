@@ -1,17 +1,17 @@
 """Read-only Git access to notebooks over Git's smart HTTP protocol."""
 
+import base64
 import gzip
 import zlib
 from io import BytesIO
 
 from accounts.git_tokens import user_for
-from allauth.core.internal.httpkit import extract_basic_auth
 from django.http import HttpResponse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 from dulwich.errors import GitProtocolError
-from dulwich.protocol import Protocol, ReceivableProtocol
+from dulwich.protocol import CAPABILITY_FILTER, Protocol, ReceivableProtocol
 from dulwich.refs import DictRefsContainer
 from dulwich.repo import MemoryRepo
 from dulwich.server import Backend, UploadPackHandler
@@ -44,6 +44,17 @@ class _Limited:
         return data
 
 
+class _UploadPackHandler(UploadPackHandler):
+    # A partial clone later fetches its missing blobs by ID, but only revisions are valid wants,
+    # so filters aren't offered and Git clones everything. Git still names the capability.
+    def capabilities(self):
+        return [name for name in super().capabilities() if name != CAPABILITY_FILTER]
+
+    @classmethod
+    def innocuous_capabilities(cls):
+        return [*super().innocuous_capabilities(), CAPABILITY_FILTER]
+
+
 class _Backend(Backend):
     def __init__(self, workspace, refs=None):
         objects = store.SealedObjects(workspace, preload=refs is None)
@@ -63,6 +74,17 @@ def _plain(status, message):
     return HttpResponse(f"{message}\n", status=status, content_type="text/plain; charset=utf-8")
 
 
+def _basic_password(request):
+    # Git sends whatever username was typed, including none, so only the password counts.
+    scheme, _, credentials = request.headers.get("Authorization", "").partition(" ")
+    if scheme.lower() != "basic":
+        return None
+    try:
+        return base64.b64decode(credentials).decode().partition(":")[2] or None
+    except ValueError:
+        return None
+
+
 def _readable_notebook(request, notebook_id):
     """The notebook the request's Git token may read, or the response refusing the request.
 
@@ -70,7 +92,7 @@ def _readable_notebook(request, notebook_id):
     Authentication comes first, so a refusal reveals nothing about a notebook to a caller
     without a valid token.
     """
-    _, token = extract_basic_auth(request.headers)
+    token = _basic_password(request)
     user = user_for(token) if token else None
     if user is None:
         response = _plain(401, "Invalid Git token." if token else "A Git token is required.")
@@ -100,7 +122,7 @@ def info_refs(request, notebook_id):
     proto = Protocol(BytesIO().read, output.write)
     proto.write_pkt_line(f"# service={UPLOAD_PACK}\n".encode())
     proto.write_pkt_line(None)
-    UploadPackHandler(
+    _UploadPackHandler(
         _Backend(workspace, refs), ["/"], proto, stateless_rpc=True, advertise_refs=True
     ).handle()
     return HttpResponse(
@@ -124,7 +146,7 @@ def upload_pack(request, notebook_id):
     )
     output = BytesIO()
     try:
-        UploadPackHandler(
+        _UploadPackHandler(
             _Backend(workspace),
             ["/"],
             ReceivableProtocol(_Limited(body).read, output.write),

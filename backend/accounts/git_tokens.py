@@ -5,13 +5,14 @@ import secrets
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.utils.dateformat import format as format_date
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
-from .models import GitToken
+from .models import GitToken, User
 
 # Lets secret scanners recognize a leaked token.
 PREFIX = "remdo_git_"
@@ -25,15 +26,19 @@ def _digest(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+@transaction.atomic
 def issue(user, name):
     """Create a token for `user` and return it: the only time it can be read. Return None when
     `user` already holds the most tokens allowed."""
+    # Serializes a user's issues, so concurrent ones can't pass the limit together.
+    User.objects.select_for_update().get(pk=user.pk)
     if GitToken.objects.filter(user=user).count() >= LIMIT:
         return None
     token = PREFIX + secrets.token_urlsafe(32)
     GitToken.objects.create(
         user=user,
-        name=name.strip()[: GitToken._meta.get_field("name").max_length]
+        # PostgreSQL text can't hold NUL.
+        name=name.replace("\0", "").strip()[: GitToken._meta.get_field("name").max_length]
         or f"Git token · {format_date(timezone.localdate(), 'j M Y')}",
         digest=_digest(token),
     )

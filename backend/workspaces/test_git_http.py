@@ -106,6 +106,22 @@ class GitAccessTests(LiveServerTestCase):
 
         self.clone(git_tokens.issue(self.member, "Laptop"))
 
+    def test_a_token_works_when_git_sends_no_username(self):
+        self.save("- one\n")
+        token = git_tokens.issue(self.owner, "Laptop")
+
+        result = self.git("clone", self.url(token).replace("//git:", "//:"))
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_a_partial_clone_checks_out_every_file(self):
+        self.save("- one\n")
+
+        result = self.git("clone", "--filter=blob:none", self.url(git_tokens.issue(self.owner, "")))
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.home / "research-notes" / "README.md").read_text(), "- one\n")
+
     def test_a_push_is_refused_as_read_only(self):
         self.save("- one\n")
         clone = self.clone(git_tokens.issue(self.owner, "Laptop"))
