@@ -11,19 +11,9 @@ WORKDIR /app
 # Enable the pinned package manager and install dependencies
 RUN corepack enable
 
-COPY \
-  package.json \
-  pnpm-lock.yaml \
-  pnpm-workspace.yaml \
-  tsconfig.json \
-  vite.config.mts \
-  ./
-
-COPY src ./src
-COPY config ./config
+# Sources come after the install so a source-only change reuses its cached layer.
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY patches ./patches
-COPY public ./public
-COPY tools ./tools
 
 RUN attempt=1 \
   && until pnpm install --frozen-lockfile --prod; do \
@@ -34,6 +24,12 @@ RUN attempt=1 \
     sleep "$delay"; \
     attempt=$((attempt + 1)); \
   done
+
+COPY tsconfig.json vite.config.mts ./
+COPY src ./src
+COPY config ./config
+COPY public ./public
+COPY tools ./tools
 
 RUN pnpm exec esbuild collaboration=src/collaboration-server/main.ts editor-export=src/headless/editor-export-main.ts \
     --bundle --platform=node --target=node24 --format=esm --outdir=. --out-extension:.js=.mjs \

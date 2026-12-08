@@ -160,7 +160,10 @@ and the Markdown between them as written. Fold state stays out of it.
 - **Read** returns the tree of a document's Yjs state, with notes
   nested under a body as the notes after it. For structure the text format can
   hold, writing that tree as text and reading the text back gives the same
-  tree, cache IDs aside. **Deterministic.**
+  tree, cache IDs aside, except for a note
+  [kept as written](format.md#note-model) that an edit left nothing to keep,
+  which Read still gives as written and the text reads as Markdown.
+  **Deterministic.**
 - **Save** returns the tree together with the Yjs state it was read from.
 - **Track** gives a tree read from an edit of a document's text the cache IDs
   of the notes it continues in the tree the text was written from. Taking notes
@@ -276,8 +279,9 @@ any, then matched to that tree as [Apply](#outline-tree) matches; the row
 keeps the cache IDs this gives, and the file is unchanged.
 
 - **Load:** when the row's state builds on the document's current file
-  version, the room loads it. Otherwise, with no row or after the file changed
-  outside the room, the hub [applies](#outline-tree) the current tree to the
+  version, the room loads it. Otherwise, with no row, after the file changed
+  outside the room, or after a save left the row on no file version, the hub
+  [applies](#outline-tree) the current tree to the
   row's state, so a client's [cached copy](#offline-application-behavior)
   keeps syncing, or to an empty one, and saves the result before any client
   syncs, so every load after one change gives the same state. A missing file
@@ -289,7 +293,11 @@ keeps the cache IDs this gives, and the file is unchanged.
   longer has access, and the tree and state it was read from with that file's
   version, in one transaction: both land or neither does. A save that leaves
   the file unchanged updates only the row, and one whose kept lines would put
-  the file over its limit writes it in canonical spelling. **Deterministic.**
+  the file over its limit writes it in canonical spelling. Unless it is a
+  load's, a save whose tree doesn't read back as the file leaves the row's
+  state building on no file version, so the next load applies the file's tree,
+  including a load for a client reconnecting with the document still open.
+  **Deterministic.**
 - **Stale save:** when the file changed since the room's state, a save writes
   nothing. The room takes the file as a load does, applying it to the row's
   state and saving that, then merges the result into its own state as Yjs
@@ -303,12 +311,19 @@ keeps the cache IDs this gives, and the file is unchanged.
   save.
 - **Refusal:** a save whose text is over the file limit or whose tree is
   malformed, or a load or save of a file that isn't UTF-8 text, writes nothing
-  and is [reported](specs/runtime/configuration.md#error-reporting). The room
+  and is [reported](specs/runtime/configuration.md#error-reporting). So is a
+  save, or a load that applies the file, whose room state doesn't convert
+  whole, as one holding a node type the hub's version doesn't know. The room
   tries again only after its next edit, and may unload with the edits left to
   its clients. Until a save succeeds, its clients, including ones joining
   later, show that the file holds none of their edits since, and why; a client
   whose load is refused shows that the document can't open, and stops
   reconnecting. **Deterministic.**
+- **Sync failure:** a client that can't apply a change to the document's
+  state, as one from a newer release with a node type it doesn't know, stops
+  syncing before anything its editor holds from then reaches the hub or its
+  [cached copy](#offline-application-behavior), reports the error, and shows
+  that the document must be reloaded. **Deterministic.**
 
 One active instance owns collaboration writes. Its SQLite database when
 selected uses its persistent storage root; its
@@ -332,7 +347,8 @@ account's connected browser sessions; the
 [notebook list](specs/outliner/home.md#signed-in-behavior) recovers
 missed notices on reconnect.
 Graceful shutdown attempts every loaded document save while Django remains
-available and reports any persistence failure.
+available and reports any persistence failure; a
+[refused](#notebook-document-state) save or a deleted notebook is not one.
 
 ### Provider
 

@@ -32,6 +32,13 @@ const SAVE_REFUSALS: Partial<Record<string, string>> = {
   TOO_LARGE: 'Not saved · too large for its file',
   MALFORMED: 'Not saved · its file can\'t hold this outline',
   UNREADABLE: 'Not saved · its file can\'t be read',
+  UNREADABLE_STATE: 'Not saved · RemDo can\'t read this outline',
+};
+
+const DENIAL_REFUSALS: Partial<Record<ConnectionDenial, string>> = {
+  'load-refused': 'Can\'t open · its file can\'t be loaded',
+  'state-refused': 'Can\'t open · RemDo can\'t read this outline',
+  'sync-failed': 'Stopped · reload to open it again',
 };
 
 const STATUS_CONFIG: Record<StatusKey, { icon: IconComponent }> = {
@@ -64,9 +71,8 @@ export function buildCollaborationIndicatorViewModel(snapshot: CollaborationStat
     status: localPersistence === 'enabled' && server === 'connected' ? 'healthy' : 'degraded',
     unsaved,
     unsavedOffline: unsaved && server === 'disconnected',
-    refusal: snapshot.denial === 'load-refused'
-      ? 'Can\'t open · its file can\'t be loaded'
-      : snapshot.saveRefusal === null ? null : (SAVE_REFUSALS[snapshot.saveRefusal] ?? 'Not saved'),
+    refusal: (snapshot.denial && DENIAL_REFUSALS[snapshot.denial])
+      ?? (snapshot.saveRefusal === null ? null : (SAVE_REFUSALS[snapshot.saveRefusal] ?? 'Not saved')),
   };
 }
 

@@ -218,23 +218,6 @@ Gaps:
   name `a~~b~~c` and keep it in the text as well, since a name's plain-text
   test doesn't count `~` as Markdown. That test should match the characters
   `markdown-it` turns into tokens, in both readers and their shared cases.
-- **Indentation whitespace.** Python's reader, and the TypeScript reader
-  matching it, measure indentation and blank lines with `str.strip`, which
-  counts U+00A0, U+3000, U+0085 and U+001C to U+001F as space where Markdown
-  counts only spaces and tabs, so a body line starting with one, or holding
-  only U+0085, loses it. Python's writer's kept-spelling helpers share those
-  rules and change with them.
-- **Verbatim notes edited back to plain text.** When an edit leaves a
-  verbatim note with no hard break, image, autolink or inline HTML, Python
-  reads its text as Markdown runs, while the editor's Read still gives it as
-  verbatim, so the tree doesn't read back as itself until the file's reading
-  is applied.
-- **U+FEFF in the test harness.** The JavaScript `markdown-it` that test
-  documents parse with strips U+FEFF from paragraph edges, where Python's reader
-  and the editor keep it as text, so a test document can't spell one there.
-- **Partial room saves.** Outside development and tests, the editor's
-  configuration only reports a load error, so a notebook room whose state
-  doesn't load whole reads, and saves to its file, as what loaded.
 
 After cutover:
 
@@ -276,11 +259,9 @@ Code items assume no contract change:
 1. **Provider adapter.** The neutral provider-event vocabulary abstracts over
    a single provider. Narrow it only where the resulting bridge is clearer;
    preserve acknowledgement tracking and independent cache/network lifetimes.
-2. **Repeated internal-service constants and helpers.** The container port pair
-   is hard-coded in three places after its configuration helper lost its
-   Y-Sweet job; three credential-injecting WebSocket subclasses differ only by
-   header; and an origin-printing script spawns a runtime to echo a value its
-   caller already exports.
+2. **Repeated container port pair.** The container's internal API and
+   collaboration ports are hard-coded in three places after their
+   configuration helper lost its Y-Sweet job.
 
 Decisions requiring a contract owner's judgement:
 
@@ -621,12 +602,6 @@ concrete unmet need.
   [coverage policy](dev/testing.md#coverage) and drop or simplify
   change-detector, duplicate, and setup-revalidating tests. Waiting avoids
   conflicts with that branch.
-- **Dev runtime lifecycle flakes in CI.** `tests/unit/dev-runtime-lifecycle.spec.ts`
-  fails intermittently on CI runners while passing locally. On 2026-12-05 the
-  `pnpm run dev` restart in "cleans up after a terminal interrupt" didn't write
-  its listener files within the 15-second poll, and "drains collaboration
-  before Django" exited with an unexpected code on SIGTERM. Find what slows or
-  reorders start-up and shutdown under CI load before changing the waits.
 - **Upstream ast-grep project-config validation.** Contribute upstream support
   for rejecting unknown project-config keys or shipping version-matched schemas
   with `@ast-grep/cli`, then replace the repository-owned config validator with

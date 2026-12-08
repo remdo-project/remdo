@@ -43,4 +43,11 @@ describe('document unavailable resolution', () => {
     expect(resolveDocumentUnavailable({ ...base, hydrated: true, connectionStatus: 'error', denial: 'load-refused' }))
       .toBe('load-refused');
   });
+
+  it.each([
+    ['whose room state the hub refused to load', 'state-refused'],
+    ['whose shared state this tab couldn\'t apply', 'sync-failed'],
+  ] as const)('reports a document %s', (_, denial) => {
+    expect(resolveDocumentUnavailable({ ...base, hydrated: true, connectionStatus: 'error', denial })).toBe(denial);
+  });
 });

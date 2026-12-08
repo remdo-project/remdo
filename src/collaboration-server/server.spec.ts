@@ -14,12 +14,16 @@ import { asCollaborationProviderEvents, createProviderFactory, waitForSync } fro
 import { CollabSession } from '../collaboration/session';
 import { config } from '#config';
 import { createDeferred } from '../../tests/unit/_support/deferred';
+import { reportHandledError } from '#platform/server-error-reporting';
+
+vi.mock('#platform/server-error-reporting', () => ({ reportHandledError: vi.fn() }));
 
 const secret = config.env.COLLAB_INTERNAL_SECRET;
 let authorizeStatus: number;
 let sessionStatus: number | 'reset';
 let storeStatus: number;
 let failedDocument: string | undefined;
+let refusedDocument: string | undefined;
 let deletedDocument: string | undefined;
 let savedDocuments: Map<string, Uint8Array>;
 let authorizations: number;
@@ -87,7 +91,9 @@ const backend = createServer((request, response) => {
     notebookSaves.push(version);
     notebookAuthors.push(author);
     await holdStore;
-    const reply = notebookReplies.shift() ?? { status: notebook === failedDocument ? 503 : storeStatus, body: { version } };
+    const reply = notebookReplies.shift() ?? (notebook === refusedDocument
+      ? { status: 422, body: { code: 'TOO_LARGE' } }
+      : { status: notebook === failedDocument ? 503 : storeStatus, body: { version } });
     if (reply === 'dropped') {
       request.socket.destroy();
       return;
@@ -102,6 +108,7 @@ beforeEach(async () => {
   sessionStatus = 200;
   storeStatus = 200;
   failedDocument = undefined;
+  refusedDocument = undefined;
   deletedDocument = undefined;
   savedDocuments = new Map();
   authorizations = 0;
@@ -134,6 +141,7 @@ afterEach(async () => {
   releaseStore?.();
   storeStatus = 200;
   failedDocument = undefined;
+  refusedDocument = undefined;
   deletedDocument = undefined;
   for (const cleanup of runtimeCleanup.splice(0)) cleanup();
   for (const provider of clients.splice(0)) {
@@ -148,20 +156,19 @@ afterEach(async () => {
 
 const signedIn = { cookie: 'user=owner', origin: 'http://remdo.test' };
 
-class SignedInSocket extends WebSocket {
-  constructor(url: string) { super(url, { headers: signedIn }); }
+function socketWith(headers: Record<string, string>) {
+  return class extends WebSocket {
+    constructor(url: string) { super(url, { headers }); }
+  };
 }
 
+const SignedInSocket = socketWith(signedIn);
+
 function connect(name = 'notebook:document', headers: Record<string, string> = signedIn) {
-  class HeaderSocket extends WebSocket {
-    constructor(url: string) {
-      super(url, { headers });
-    }
-  }
   const provider = new HocuspocusProvider({
     websocketProvider: new HocuspocusProviderWebsocket({
       url: `${origin.replace('http:', 'ws:')}/collaboration`,
-      WebSocketPolyfill: HeaderSocket,
+      WebSocketPolyfill: socketWith(headers),
     }),
     name,
     document: new Y.Doc(),
@@ -296,17 +303,33 @@ function expectDiagnostics(messages: string[]) {
   vi.mocked(console.error).mockClear();
 }
 
-it('attempts every document save during shutdown even when an earlier save fails', async () => {
+async function editBadAndGoodRooms() {
   const bad = connect('notebook:bad');
-  await expect.poll(() => bad.synced).toBe(true);
   const good = connect('notebook:good');
-  await expect.poll(() => good.synced).toBe(true);
-  bad.document.getText('text').insert(0, 'unavailable');
+  await expect.poll(() => bad.synced && good.synced).toBe(true);
+  bad.document.getText('text').insert(0, 'unsaved');
   good.document.getText('text').insert(0, 'must survive shutdown');
   await expect.poll(() => bad.unsyncedChanges + good.unsyncedChanges).toBe(0);
+}
+
+it('attempts every document save during shutdown even when an earlier save fails', async () => {
+  await editBadAndGoodRooms();
   failedDocument = 'bad';
   await expect(runtime.stop()).rejects.toThrow();
-  expect(savedDocuments.has('good')).toBe(true);
+  expect(text(savedDocuments.get('good')!)).toBe('must survive shutdown');
+});
+
+it.each([
+  ['its file refused', () => { refusedDocument = 'bad'; }],
+  ['its notebook was deleted', () => { deletedDocument = 'bad'; }],
+])('stops cleanly with a room whose save ended because %s still open', async (_, endSave) => {
+  await editBadAndGoodRooms();
+  // Once the debounced saves land, every later save is shutdown's.
+  await expect.poll(() => savedDocuments.has('bad') && savedDocuments.has('good'), { timeout: 10_000 }).toBe(true);
+  endSave();
+  savedDocuments.clear();
+  await runtime.stop();
+  expect(savedDocuments.has('bad')).toBe(false);
   expect(text(savedDocuments.get('good')!)).toBe('must survive shutdown');
 });
 
@@ -587,6 +610,48 @@ it('refuses a stale save whose file Django refuses to load, trying again only af
   expect(notebookLoadCount).toBe(loads);
 });
 
+function encodeState(doc: Y.Doc) {
+  return Buffer.from(Y.encodeStateAsUpdate(doc)).toString('base64');
+}
+
+function stateWithUnknownNode() {
+  const doc = new Y.Doc();
+  doc.get('root-v2', Y.XmlElement).insert(0, [new Y.XmlElement('unknown')]);
+  return encodeState(doc);
+}
+
+function expectUnconvertibleReported() {
+  const refusals = vi.mocked(console.error).mock.calls.filter(args => args[0] === 'collaboration.state-unconvertible');
+  expect(vi.mocked(reportHandledError).mock.calls).toEqual(refusals.map(() => [expect.objectContaining({ message: expect.stringContaining('not registered') })]));
+  vi.mocked(reportHandledError).mockClear();
+}
+
+it('refuses a notebook room\'s save whose state holds a node it doesn\'t know, writing nothing to its file', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout'] });
+  const { session, provider, doc } = notebookClient();
+  await vi.waitFor(() => expect(provider.synced).toBe(true));
+  doc.get('root-v2', Y.XmlElement).insert(0, [new Y.XmlElement('unknown')]);
+
+  expect(await persist(provider)).toBe('failed');
+  expect(session.snapshot().saveRefusal).toBe('UNREADABLE_STATE');
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(notebookSaves).toEqual([]);
+  provider.disconnect();
+  await vi.waitFor(() => expect(runtime.server.hocuspocus.documents.size).toBe(0));
+  expectUnconvertibleReported();
+  expectDiagnostics(['collaboration.state-unconvertible']);
+});
+
+it('stops a client connecting to a notebook room whose state holds a node it doesn\'t know', async () => {
+  notebookLoads = [{ status: 200, body: { version: 'v2', state: stateWithUnknownNode(), tree: { id: null, children: [] } } }];
+  const { session } = notebookClient();
+
+  await vi.waitFor(() => expect(session.snapshot().denial).toBe('state-refused'));
+  expect(notebookSaves).toEqual([]);
+  expectUnconvertibleReported();
+  expectDiagnostics(['collaboration.state-unconvertible', '[onLoadDocument]']);
+});
+
 it('keeps the file version a notebook room applied when the save after it fails', async () => {
   const provider = connect('notebook:ws');
   await expect.poll(() => provider.synced).toBe(true);
@@ -607,7 +672,7 @@ function noticeNotebook(notebook: string, headers: Record<string, string> = { [I
 function stateWith(value: string) {
   const doc = new Y.Doc();
   doc.getText('file').insert(0, value);
-  return Buffer.from(Y.encodeStateAsUpdate(doc)).toString('base64');
+  return encodeState(doc);
 }
 
 it('merges a changed file into an open notebook room at once, keeping what its clients typed', async () => {

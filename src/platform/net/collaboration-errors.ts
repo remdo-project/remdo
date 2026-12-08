@@ -5,3 +5,6 @@ export class CollaborationUnavailableError extends Error {}
 
 /** The reason a notebook room's clients are refused when Django can't load its file. */
 export const LOAD_REFUSED = 'collaboration.load-refused';
+
+/** The reason a notebook room's clients are refused when the hub can't convert the room's state. */
+export const STATE_REFUSED = 'collaboration.state-refused';
