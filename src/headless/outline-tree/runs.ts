@@ -28,7 +28,7 @@ export function trimEnd(text: string): string {
 export const trim = (text: string) => (hasBom(text) ? trimEnd(trimStart(text)) : text.trim());
 
 // As NAME and _is_name in backend/workspaces/text_format.py.
-const NAME = /^([\p{L}\p{M}\p{N}]+(?: +[\p{L}\p{M}\p{N}]+)*)::(?: |$)/u;
+const NAME = /^([\p{L}\p{M}\p{N}]+(?: +[\p{L}\p{M}\p{N}]+)*)::(?: |\n?$)/u;
 const EDGE_MARKS: readonly Mark[] = ['bold', 'italic', 'strike', 'underline'];
 const PROPERTIES = new Set(['id']);
 
