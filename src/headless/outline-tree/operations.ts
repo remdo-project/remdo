@@ -343,7 +343,6 @@ function detached(tree: Document, cacheId: string): [Document, TreeNote] {
   return [copy, node];
 }
 
-/** Drops each unread start among `children` in [first, end). */
 function unrestart(children: TreeNote[], first: number, end: number) {
   for (let at = first; at < Math.min(end, children.length); at += 1) {
     if (unreadStart(children[at], children[at - 1])) children[at] = starting(children[at]!, null);
