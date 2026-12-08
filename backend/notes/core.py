@@ -115,6 +115,8 @@ class Call:
         missing = [field for field in required if field not in operation]
         if missing:
             self.refuse("INVALID_ARGUMENT", f"{op} needs {', '.join(missing)}.")
+        if "through" in operation and op != "move":
+            self.refuse("INVALID_ARGUMENT", "through: only move takes it.")
         field = "parent" if op == "insert" else "target"
         note = self.note(operation.get(field), field)
         if op not in note.operations:
@@ -139,7 +141,7 @@ class Call:
 
     def unordered(self, parent, operation):
         """Refuse a position among `parent`'s children, which it lists by name."""
-        for field in ("position", "sibling"):
+        for field in ("position", "sibling", "through"):
             if field in operation:
                 self.refuse(
                     "INVALID_ARGUMENT", f"{field}: {_a(parent.kind)} lists its children by name."

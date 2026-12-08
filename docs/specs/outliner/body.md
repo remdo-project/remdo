@@ -18,7 +18,8 @@ navigation, lifecycle, and merge behavior.
    later text follows as a new paragraph, and an empty body adds nothing. A
    document's front matter stays a body of its own.
    Bodies travel with their note through indent/outdent, reorder, structural
-   delete, and [clipboard](./clipboard.md) copy/cut/paste. A middle
+   delete, and [clipboard](./clipboard.md) copy/cut/paste; a body sitting
+   between notes that indent, outdent or reorder stays with its own note. A middle
    [split](./insertion.md#default-behavior-caret-selection) transfers them
    to the fresh note holding the trailing text.
 3. **Visually distinct.** A body renders set apart from the note's content. If

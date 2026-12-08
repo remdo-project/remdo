@@ -18,7 +18,7 @@ type Ref = string | null;
 
 export type NoteOperation =
   | { op: 'insert'; parent: Ref; text: string; position?: Position; sibling?: string }
-  | { op: 'move'; target: Ref; parent: Ref; position?: Position; sibling?: string }
+  | { op: 'move'; target: Ref; parent: Ref; position?: Position; sibling?: string; through?: string }
   | { op: 'delete'; target: Ref; withChildren?: boolean }
   | { op: 'setText'; target: Ref; text?: string; replacements?: ReadonlyArray<{ old: string; new: string }> }
   | { op: 'setListType'; target: Ref; listType: ListType }
@@ -57,6 +57,7 @@ const CANT_HOLD = 'the text format can\'t hold the notes that way, such as a hea
 const NO_STRIKE = 'a note here would have neither a checkbox nor text to strike through, so it can\'t read as checked.';
 const CHANGES_OTHERS = 'it would also add, remove or move notes, or change their kinds, texts or IDs; Set text changes only this note\'s own text.';
 const NO_ID_PLACE = 'target: its text has no place for an ID.';
+const THROUGH = 'through: it isn\'t target or a later sibling of it.';
 
 const OFFERED: Record<'document' | 'outline' | 'body', ReadonlyArray<NoteOperation['op']>> = {
   document: ['insert', 'setListType', 'setContent', 'ensureId'],
@@ -103,8 +104,9 @@ export function applyOperations(tree: Document, operations: readonly NoteOperati
 
 /** Apply `operations` to the editor's document as one change, with each one's result. */
 export function $applyNoteOperations(operations: readonly NoteOperation[]): OperationResult[] {
-  const { tree, results } = applyOperations($readTree(), operations);
-  $applyTree(tree);
+  const base = $readTree();
+  const { tree, results } = applyOperations(base, operations);
+  $applyTree(tree, base);
   return results;
 }
 
@@ -122,6 +124,7 @@ class Call {
   }
 
   apply(operation: NoteOperation): OperationResult {
+    if (operation.op !== 'move' && (operation as { through?: string }).through !== undefined) this.refuse('through: only move takes it.');
     const field = operation.op === 'insert' ? 'parent' : 'target';
     const ref = operation.op === 'insert' ? operation.parent : operation.target;
     const note = this.note(ref, field);
@@ -141,8 +144,7 @@ class Call {
 
   note(ref: Ref, field: string): TreeNote | null {
     if (ref === null) return null;
-    const path = pathTo(this.tree.children, ref) ?? this.refuse(`${field}: no note has cache ID '${ref}'.`, 'NOT_FOUND');
-    return path.slice(1).reduce((note, index) => (note as OutlineNote).children[index]!, this.tree.children[path[0]!]!);
+    return noteAt(this.tree, pathTo(this.tree.children, ref) ?? this.refuse(`${field}: no note has cache ID '${ref}'.`, 'NOT_FOUND'));
   }
 
   insert(parentRef: Ref, operation: Extract<NoteOperation, { op: 'insert' }>): OperationResult {
@@ -172,7 +174,9 @@ class Call {
     }
     let at: number;
     if (position === 'first' || position === 'last') {
-      at = position === 'first' ? 0 : children.length;
+      // A note's leading bodies read as its own text, so its first child comes after them.
+      at = position === 'first' ? children.findIndex((child) => child.kind !== 'body') : -1;
+      if (at === -1) at = children.length;
     } else {
       this.note(sibling!, 'sibling');
       at = children.findIndex((child) => child.cacheId === sibling);
@@ -193,21 +197,26 @@ class Call {
     const held = parent ?? this.tree;
     const at = held.children.indexOf(note);
     const landing = at === -1;
-    const [detachedTree, node] = detached(this.tree, note.cacheId!);
-    if (inOrder([node]).some((each) => each.cacheId === operation.parent)) this.refuse('parent: a note can\'t move under itself.');
-    const [tree, newParent] = edited(detachedTree, operation.parent);
-    newParent.children = this.placed(newParent, [node], operation, landing);
-    // Detaching reads a restart after the note as its list's start, so a move that keeps the note in place changes nothing.
+    if (operation.through !== undefined) this.note(operation.through, 'through');
+    const [detachedTree, nodes, from] = detached(this.tree, note.cacheId!, operation.through);
+    if (nodes.length === 0) this.refuse(THROUGH);
+    if (inOrder(nodes).some((each) => each.cacheId === operation.parent)) this.refuse('parent: a note can\'t move under itself.');
+    const [placedTree, newParent] = edited(detachedTree, operation.parent);
+    newParent.children = this.placed(newParent, nodes, operation, landing);
+    // Detaching reads a restart after the notes as its list's start, so a move that keeps them in place changes nothing.
     if (newParent.children[at]?.cacheId === note.cacheId) return { ref: note.cacheId };
+    const joinedInto = new Map<string, string>();
+    const tree = bodiesJoined(bodiesJoined(placedTree, operation.parent, joinedInto), from, joinedInto);
     this.change(tree, `parent: ${CANT_HOLD}`);
-    return { ref: note.cacheId };
+    return { ref: joinedInto.get(note.cacheId!) ?? note.cacheId };
   }
 
   delete(note: TreeNote, withChildren: boolean): OperationResult {
     if (note.kind === 'outline' && note.children.length > 0 && !withChildren) {
       this.refuse('target: it has children; set withChildren to delete them too.');
     }
-    this.change(detached(this.tree, note.cacheId!)[0], `target: ${CANT_HOLD}`);
+    const [tree, , from] = detached(this.tree, note.cacheId!);
+    this.change(bodiesJoined(tree, from), `target: ${CANT_HOLD}`);
     return { ref: note.cacheId };
   }
 
@@ -313,6 +322,10 @@ function pathTo(notes: readonly TreeNote[], cacheId: string): number[] | null {
   return null;
 }
 
+function noteAt(tree: Document, path: readonly number[]): TreeNote {
+  return path.slice(1).reduce((note, index) => (note as OutlineNote).children[index]!, tree.children[path[0]!]!);
+}
+
 /** A copy of `tree` sharing all but the notes along `path`, and the last of them. */
 function copied(tree: Document, path: readonly number[]): [Document, Owner | TreeNote] {
   const copy: Document = { ...tree, children: [...tree.children] };
@@ -333,17 +346,55 @@ function edited(tree: Document, cacheId: Ref): [Document, Owner | TreeNote] {
   return copied(tree, cacheId === null ? [] : pathTo(tree.children, cacheId)!);
 }
 
-/** A copy of `tree` without its note holding `cacheId`, and that note; a numbered list it started keeps its start. */
-function detached(tree: Document, cacheId: string): [Document, TreeNote] {
+/**
+ * A copy of `tree` without its note holding `cacheId` and the siblings after it through the one
+ * holding `through`, those notes, none when no later sibling holds `through`, and the cache ID of
+ * the note they leave, null for the document; a numbered list they started keeps its start, the
+ * last one given among the numbered notes they end with.
+ */
+function detached(tree: Document, cacheId: string, through = cacheId): [Document, TreeNote[], Ref] {
   const path = pathTo(tree.children, cacheId)!;
   const at = path.pop()!;
   const [copy, parent] = copied(tree, path) as [Document, Owner];
   const rest = parent.children;
-  const [node] = rest.splice(at, 1) as [TreeNote];
-  const start = startOf(node);
+  const nodes = rest.splice(at, rest.findIndex((note) => note.cacheId === through) + 1 - at);
+  let run = nodes.length;
+  while (run > 0 && isNumbered(nodes[run - 1])) run -= 1;
+  const start = nodes.slice(run).map(startOf).findLast((each) => each !== null) ?? null;
   if (start !== null && isNumbered(rest[at]) && startOf(rest[at]) === null) rest[at] = starting(rest[at]!, start);
   unrestart(rest);
-  return [copy, node];
+  return [copy, nodes, path.length === 0 ? null : (parent as OutlineNote).cacheId];
+}
+
+const isFrontMatter = (note: TreeNote | undefined) =>
+  note?.kind === 'body' && note.blocks.length === 1 && note.blocks[0]![0]?.kind === 'verbatim' && /^---\n(?:[\s\S]*\n)?---$/.test(note.blocks[0]![0].text);
+
+/** Whether `note`, at `index` among its owner's children, is a body joining the body before it; a document's front matter stays apart. */
+const joins = (previous: TreeNote | undefined, note: TreeNote, index: number, atDocument: boolean): previous is Body =>
+  previous?.kind === 'body' && note.kind === 'body' && !(index === 1 && atDocument && isFrontMatter(previous));
+
+/**
+ * `tree` with the bodies sitting next to each other under the note holding `ref` joined into the
+ * first, each later one's text following as a new paragraph (body.md, under Core behavior), and
+ * each joined body's cache ID mapped in `joinedInto` to the one it joined.
+ */
+function bodiesJoined(tree: Document, ref: Ref, joinedInto = new Map<string, string>()): Document {
+  const owner = ref === null ? tree : noteAt(tree, pathTo(tree.children, ref)!) as OutlineNote;
+  const children: TreeNote[] = [];
+  for (const note of owner.children) {
+    const first = children.at(-1);
+    if (!joins(first, note, children.length, owner === tree)) {
+      children.push(note);
+      continue;
+    }
+    const lines = [first.blocks, (note as Body).blocks].map(bodySource).filter((each) => each.length > 0);
+    joinedInto.set(note.cacheId!, first.cacheId!);
+    children[children.length - 1] = { ...first, blocks: bodyBlocks(lines.flatMap((each, index) => (index > 0 ? ['', ...each] : each))) };
+  }
+  if (children.length === owner.children.length) return tree;
+  const [copy, held] = edited(tree, ref);
+  held.children = children;
+  return copy;
 }
 
 function unrestart(children: TreeNote[]) {
@@ -460,9 +511,6 @@ function readsAsSection(body: Body, followed: boolean): boolean {
 /** The column a list item's text starts at, which indented text after it continues. */
 const contentColumn = (note: OutlineNote, number: number) => (note.marker.kind === 'number' ? `${number}. `.length : 2);
 
-const isFrontMatter = (note: TreeNote | undefined) =>
-  note?.kind === 'body' && note.blocks.length === 1 && note.blocks[0]![0]?.kind === 'verbatim' && /^---\n(?:[\s\S]*\n)?---$/.test(note.blocks[0]![0].text);
-
 /** The column a line's leading spaces and tabs reach, a tab advancing to Markdown's next tab stop of 4. */
 function indentWidth(line: string): number {
   let width = 0;
@@ -509,7 +557,7 @@ export function unheld(tree: Document): string[] {
           const indent = indentWidth(bodySource(note.blocks)[0] ?? '');
           if (indent >= column && !(atStart && isFrontMatter(note))) key('continues');
         }
-        if (previous?.kind === 'body' && !(index === 1 && isDocument(owner) && isFrontMatter(previous))) key('joined');
+        if (joins(previous, note, index, isDocument(owner))) key('joined');
         if (heading) key('after-heading');
         column = Infinity;
         return;

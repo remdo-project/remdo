@@ -38,6 +38,18 @@ it('refuses a sibling no note holds as not found, as Python does', () => {
   expect(() => applyOperations(seeded('- a\n').tree, [insert])).toThrow(expect.objectContaining({ code: 'NOT_FOUND' }));
 });
 
+it('gives a moved body that joins the body before it as that body, as Python does', () => {
+  const { tree, refs } = seeded('- n\n    > a\n- m\n    > b\n');
+  const { results } = applyOperations(tree, [{ op: 'move', target: refs.get('b')!, parent: refs.get('n')! }]);
+  expect(results).toEqual([{ ref: refs.get('a') }]);
+});
+
+// JSON drops an undefined field, so Python never sees one.
+it('takes an undefined through on an operation other than Move as none, as Python does', () => {
+  const insert = { op: 'insert', parent: null, text: '- b', through: undefined } as unknown as NoteOperation;
+  expect(applyOperations(seeded('- a\n').tree, [insert]).results).toHaveLength(1);
+});
+
 // Python runs the same cases on notebook files (backend/workspaces/test_operation_cases.py).
 // Both compare trees here, so cases about the spelling a file keeps pass on their tree alone.
 describe.each(readdirSync(CASES).filter((name) => name.endsWith('.yaml')))('%s', (file) => {
@@ -47,7 +59,7 @@ describe.each(readdirSync(CASES).filter((name) => name.endsWith('.yaml')))('%s',
     const { tree, refs } = seeded(before);
     const named = operations.map((operation) => {
       const out: Record<string, unknown> = { ...operation };
-      for (const field of ['target', 'parent', 'sibling']) {
+      for (const field of ['target', 'parent', 'sibling', 'through']) {
         if (typeof operation[field] === 'string') out[field] = operation[field] === DOCUMENT ? null : refs.get(operation[field]);
       }
       return out as unknown as NoteOperation;

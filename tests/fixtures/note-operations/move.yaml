@@ -232,3 +232,170 @@
   operations:
     - {op: move, target: "---\ntitle: T\n---", parent: README.md}
   refused: INVALID_ARGUMENT
+
+- name: notes moved through a sibling land together, judged by the siblings that stay
+  before: |
+    - a
+    - [ ] b
+    - c
+  operations:
+    - {op: move, target: b, parent: a, through: c}
+  after: |
+    - a
+        - [ ] b
+        - c
+
+- name: notes moved through a sibling take the marker of their new siblings
+  before: |
+    - a
+        - [ ] x
+    - b
+    - c
+  operations:
+    - {op: move, target: b, parent: a, through: c}
+  after: |
+    - a
+        - [ ] x
+        - [ ] b
+        - [ ] c
+
+- name: notes moved through a sibling keep their order and the list's start
+  before: |
+    3. a
+    4. b
+    5. c
+  operations:
+    - {op: move, target: a, parent: README.md, position: after, sibling: c, through: b}
+  after: |
+    3. c
+    4. a
+    4. b
+
+- name: notes moved through a sibling leave the start of a list they ended before
+  before: |
+    - p
+
+    3. a
+    - x
+    1. c
+  operations:
+    - {op: move, target: a, through: x, parent: p}
+  after: |
+    - p
+
+        3. a
+        - x
+    1. c
+
+- name: notes moved through a sibling leave the start of a list they started last
+  before: |
+    - p
+    - x
+
+    3. a
+    4. b
+  operations:
+    - {op: move, target: x, through: a, parent: p}
+  after: |
+    - p
+        - x
+
+        3. a
+    3. b
+
+- name: through naming an earlier sibling
+  before: |
+    - a
+    - b
+  operations:
+    - {op: move, target: b, parent: README.md, position: first, through: a}
+  refused: INVALID_ARGUMENT
+
+- name: through naming a note other than a sibling
+  before: |
+    - a
+        - a1
+    - b
+  operations:
+    - {op: move, target: a, parent: b, through: a1}
+  refused: INVALID_ARGUMENT
+
+- name: a note moves from between two bodies, which join as paragraphs
+  before: |
+    - n
+        > a
+        - c
+        > b
+        - d
+  operations:
+    - {op: move, target: c, parent: n, position: after, sibling: d}
+  after: |
+    - n
+        > a
+        >
+        > b
+        - d
+        - c
+
+- name: a note moves after the body that joins the one before it
+  before: |
+    - n
+        > a
+        - c
+        > b
+        - d
+  operations:
+    - {op: move, target: c, parent: n, position: after, sibling: b}
+  after: |
+    - n
+        > a
+        >
+        > b
+        - c
+        - d
+
+- name: notes move through a later sibling from between two bodies, which join
+  before: |
+    - n
+        > a
+        - c
+        - e
+        > b
+  operations:
+    - {op: move, target: c, through: e, parent: README.md}
+  after: |
+    - n
+        > a
+        >
+        > b
+    - c
+    - e
+
+- name: a body lands after a body and joins it
+  before: |
+    - n
+        > a
+    - m
+        > b
+  operations:
+    - {op: move, target: b, parent: n}
+  after: |
+    - n
+        > a
+        >
+        > b
+    - m
+
+- name: a note moves first under a note, after the bodies it starts with
+  before: |
+    - n
+        > text
+        - c
+    - m
+  operations:
+    - {op: move, target: m, parent: n, position: first}
+  after: |
+    - n
+        > text
+        - m
+        - c

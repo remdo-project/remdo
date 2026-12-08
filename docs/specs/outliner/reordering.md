@@ -25,12 +25,18 @@ cascade:
 
 1. Swap the target note range with its adjacent sibling in the requested direction.
 2. If there is no adjacent sibling, move the range through the parent's
-   adjacent sibling: moving down places it as the next parent's first child;
+   adjacent sibling: moving down places it as the next parent's first child,
+   after any body that parent starts with;
    moving up places it as the previous parent's last child.
 3. If that reparenting is unavailable, outdent one level: moving down places
    the range immediately after its former parent; moving up places it
    immediately before its former parent.
 4. If no step is valid, leave the document unchanged.
+
+Each step is a [move](./note-operations.md#operations), and a range moving
+under a new parent lands by [placement](./list-types.md#placement). When
+placement refuses the first valid step, the document remains unchanged rather
+than taking a later step.
 
 ### Reparenting down
 

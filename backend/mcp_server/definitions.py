@@ -204,7 +204,7 @@ POSITION = {
         "type": "string",
         "enum": ["first", "last", "before", "after"],
         "description": "In a document, where among the parent's children. Defaults to last; "
-        "before and after need sibling.",
+        "first goes after any bodies the parent starts with; before and after need sibling.",
     },
     "sibling": {**REF, "description": "The child of parent to go before or after."},
 }
@@ -367,6 +367,11 @@ NOTE_TOOLS = [
             "target": {**REF, "description": "The note to move."},
             "parent": {**REF, "description": "The note to move it under."},
             **POSITION,
+            "through": {
+                **REF,
+                "description": "A later sibling of target, to move target through it with the "
+                "notes between, together.",
+            },
             "dryRun": DRY_RUN,
         },
         ["target", "parent"],
