@@ -177,6 +177,18 @@ class WorkspaceMcpTests(McpClient, TransactionTestCase):
 
         self.assertTrue(self.error_text(result).startswith("INVALID_ARGUMENT: "))
 
+    async def test_set_note_content_refuses_a_version_with_replacements_which_dont_check_it(self):
+        inserted = await self.call_json(
+            "insert_note", {"kind": "notebook", "text": "Plan", "content": "- a\n"}
+        )
+        readme = f"{inserted['results'][0]['ref']}/README.md"
+        edit = {"target": readme, "replacements": [{"old": "a", "new": "b"}]}
+
+        refused = await self.call("set_note_content", {**edit, "expected": {readme: "stale"}})
+        await self.call_json("set_note_content", edit)
+
+        self.assertTrue(self.error_text(refused).startswith("INVALID_ARGUMENT: expected: "))
+
     async def test_an_agent_creates_a_workspace(self):
         await self.call_json("insert_note", {"kind": "notebook", "text": "Team"})
 

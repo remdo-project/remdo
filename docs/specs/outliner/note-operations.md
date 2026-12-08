@@ -108,9 +108,8 @@ content, and deletes the notebook's history with it.
    requires. Operations on the notes of a notebook's document, Ensure ID on
    the document, and Set content given as replacements don't check it: they
    apply to the document as it is when the call runs, so changes since the
-   caller's read stay except where an operation overwrites them. Set content
-   given as replacements is refused when the call states its document's
-   version. **Deterministic.**
+   caller's read stay except where an operation overwrites them.
+   **Deterministic.**
 3. An operation is refused when given a field it doesn't take, such as a
    content encoding without content, when its target path is taken, or when
    it would put a note somewhere the [text format](../../format.md) can't hold

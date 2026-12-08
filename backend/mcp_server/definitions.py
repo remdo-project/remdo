@@ -196,8 +196,8 @@ EXPECTED = {
     "type": "object",
     "description": "The versions read_note returned, by reference, for the document this "
     "operation changes; null for a document read before it was first saved. Whole content "
-    "is refused when the document changed since; read it again. Replacements take none: "
-    "they apply to the document as it is.",
+    "is refused when the document changed since; read it again. Refused with "
+    "replacements, which apply to the document as it is.",
     "additionalProperties": {"type": ["string", "null"]},
 }
 POSITION = {
@@ -272,12 +272,12 @@ NOTE_TOOLS = [
                 "minimum": 0,
                 "maximum": 100,
                 "description": "How many levels of children to return. Defaults to 1; 0 "
-                "returns only whether the note has children.",
+                "returns only whether the note has children. Refused with a query.",
             },
             "content": {
                 "type": "boolean",
                 "description": "Also return a document's content, as UTF-8 text or, for other "
-                "bytes, base64.",
+                "bytes, base64. Refused for other notes and with a query.",
             },
             "runs": {
                 "type": "boolean",
@@ -294,19 +294,19 @@ NOTE_TOOLS = [
             },
             "exclude": {
                 "type": "string",
-                "description": "With a query, a notebook ID whose notes to leave out.",
+                "description": "Only with a query: a notebook ID whose notes to leave out.",
             },
             "limit": {
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 50,
-                "description": "With a query, how many matches to return. Defaults to 5.",
+                "description": "Only with a query: how many matches to return. Defaults to 5.",
             },
             "childLimit": {
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 10,
-                "description": "With a query, how many outline children of each match to "
+                "description": "Only with a query: how many outline children of each match to "
                 "return. Defaults to 2.",
             },
         },

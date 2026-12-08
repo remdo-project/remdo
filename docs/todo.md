@@ -133,8 +133,8 @@ Goal: every user's notes are documents in the [RemDo text format](format.md), ke
 and integrations change them as text through [note operations](specs/outliner/note-operations.md). Moving existing
 editor documents loses no note, and afterwards nothing reads editor documents.
 
-The work lands on the integration branch `feat/text-format`, since `main`
-deploys to production:
+Until cutover, the work lands on the integration branch `feat/text-format`,
+since `main` deploys to production:
 
 - Topic branches merge into it through pull requests, and CI runs on those and
   on pushes to it.

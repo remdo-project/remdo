@@ -127,6 +127,7 @@ CASES = {
     ),
     "set content by exact replacement": dict(
         before={"a.md": DOC},
+        read=["a.md"],
         ops=[
             {
                 "op": "setContent",
@@ -138,6 +139,7 @@ CASES = {
     ),
     "a replacement matching twice": dict(
         before={"a.md": "- x\n- x\n"},
+        read=["a.md"],
         ops=[
             {
                 "op": "setContent",
@@ -782,26 +784,24 @@ class SingleFileWorkspaceTests(TestCase):
             f"- id:: {document_id}\n\n- a2\n- b3\n- c\n    - id:: {note_id}\n".encode(),
         )
 
-    def test_set_content_given_as_replacements_applies_to_the_document_as_it_is_stating_no_version(
-        self,
-    ):
+    def test_set_content_from_an_earlier_version_applies_replacements_but_not_whole_content(self):
         _, read = self.saved_over()
-        replace = [
-            {
-                "op": "setContent",
-                "target": self.readme,
-                "replacements": [{"old": "- a", "new": "- a2"}],
-            }
-        ]
 
-        with self.assertRaises(notes.Refusal) as whole:
+        with self.assertRaises(notes.Refusal) as refusal:
             self.set_content("- a2\n- b2\n", read)
-        with self.assertRaises(notes.Refusal) as stated:
-            notes.call(self.owner, replace, {self.readme: read})
-        notes.call(self.owner, replace)
+        notes.call(
+            self.owner,
+            [
+                {
+                    "op": "setContent",
+                    "target": self.readme,
+                    "replacements": [{"old": "- a", "new": "- a2"}],
+                }
+            ],
+            {self.readme: read},
+        )
 
-        self.assertEqual(whole.exception.code, "FAILED_PRECONDITION")
-        self.assertEqual(stated.exception.code, "INVALID_ARGUMENT")
+        self.assertEqual(refusal.exception.code, "FAILED_PRECONDITION")
         self.assertEqual(store.read(self.workspace, "README.md").content, b"- a2\n- b2\n")
 
     def test_fields_an_operation_doesnt_take_are_refused(self):
@@ -992,7 +992,7 @@ class SingleFileWorkspaceTests(TestCase):
             self.workspace, self.owner, "", {"README.md": (None, b"- a\n")}, continuing=True
         )
         listed = store.read(self.workspace, "README.md").blob_hash
-        call = source.open_call(self.owner, self.workspace.pk)
+        call = source.open_call(self.owner, self.workspace.pk, {self.readme: listed})
         store.commit(
             self.workspace, self.owner, "", {"README.md": (listed, b"- b\n")}, continuing=True
         )
