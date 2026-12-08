@@ -34,7 +34,8 @@ operation and addresses notes by
 [reference](../outliner/note-model.md#note-kinds), so reading `me` lists the
 user's notebooks. Their results give each notebook and note their
 [URL](../outliner/note-ids.md#ids-in-notebooks), except for deleted notes, in
-dry runs, and for notes addressed by path.
+dry runs, and for notes addressed by path. `set_note_content` given
+replacements refuses expected versions, which replacements don't check.
 
 - A document's title is its notebook's name: 1 to 200 characters, not all
   whitespace.

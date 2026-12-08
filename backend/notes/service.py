@@ -5,7 +5,16 @@ from documents.notices import notify_document_list_changed
 from workspaces import search
 from workspaces import source as workspaces
 
-from .core import ACCOUNT_ROOT, Call, NothingWritten, Refusal, parse_ref, with_children
+from .core import (
+    ACCOUNT_ROOT,
+    OPERATIONS,
+    Call,
+    NothingWritten,
+    Refusal,
+    _a,
+    parse_ref,
+    with_children,
+)
 
 __all__ = ["NothingWritten", "Refusal", "call", "read"]
 
@@ -74,16 +83,22 @@ class AccountCall(Call):
 def read(
     user,
     ref=None,
-    depth=1,
+    depth=None,
     content=False,
     runs=False,
     query=None,
     exclude=None,
-    limit=search.LIMIT,
-    childLimit=search.CHILD_LIMIT,
+    limit=None,
+    childLimit=None,
 ):
     """Read the note `ref` names, resolved from the user's account root; with a query, only the
     notes leading to its matches."""
+    if query is None:
+        _refuse_given(
+            {"exclude": exclude, "limit": limit, "childLimit": childLimit}, "only a query takes it."
+        )
+    else:
+        _refuse_given({"depth": depth, "content": content or None}, "a query doesn't take it.")
     account = AccountCall(user, read_runs=runs or query is not None)
     workspace_id = account.parsed(ref, "ref")[0]
     if workspace_id is None:
@@ -92,20 +107,35 @@ def read(
         call = workspaces.open_call(user, workspace_id, read_runs=account.read_runs)
         note = call.note(ref, "ref")
     if query is None:
-        return note.read(depth, content)
-    return search.read(note, query, exclude, limit, childLimit)
+        if content and not isinstance(note, workspaces.File):
+            raise Refusal("INVALID_ARGUMENT", f"content: {_a(note.kind)} has none.")
+        return note.read(1 if depth is None else depth, content)
+    return search.read(
+        note,
+        query,
+        exclude,
+        search.LIMIT if limit is None else limit,
+        search.CHILD_LIMIT if childLimit is None else childLimit,
+    )
+
+
+def _refuse_given(fields, reason):
+    for field, value in fields.items():
+        if value is not None:
+            raise Refusal("INVALID_ARGUMENT", f"{field}: {reason}")
 
 
 def call(user, operations, expected=None, dry_run=False):
     """Apply `operations` all or none, within one source."""
     scopes = set()
     for index, operation in enumerate(operations):
-        refs = [operation[field] for field in ("target", "parent") if field in operation]
+        _, required, optional = OPERATIONS[operation["op"]]
+        taken = {field for field in (*required, *optional) if field in operation}
+        refs = [operation[field] for field in ("target", "parent") if field in taken]
         try:
             sources = {parse_ref(ref)[0] for ref in refs or [ACCOUNT_ROOT]}
-            sibling = {parse_ref(operation["sibling"])[0]} if "sibling" in operation else sources
-            moves_through = "through" in operation and operation["op"] == "move"
-            through = {parse_ref(operation["through"])[0]} if moves_through else sources
+            sibling = {parse_ref(operation["sibling"])[0]} if "sibling" in taken else sources
+            through = {parse_ref(operation["through"])[0]} if "through" in taken else sources
         except ValueError as error:
             raise Refusal("INVALID_ARGUMENT", str(error), index) from error
         if len(sources) > 1:

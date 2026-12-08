@@ -79,6 +79,12 @@ NOTE_OPERATIONS = {
 
 
 def note_tool_call(name, arguments, user):
+    if name == "set_note_content" and {"replacements", "expected"} <= arguments.keys():
+        raise OperationError(
+            "INVALID_ARGUMENT",
+            "expected: replacements apply to the document as it is; give content to check "
+            "its version.",
+        )
     try:
         if name == "read_note":
             return notes.read(user, **arguments)

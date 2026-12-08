@@ -133,8 +133,8 @@ Goal: every user's notes are documents in the [RemDo text format](format.md), ke
 and integrations change them as text through [note operations](specs/outliner/note-operations.md). Moving existing
 editor documents loses no note, and afterwards nothing reads editor documents.
 
-The work lands on the integration branch `feat/text-format`, since `main`
-deploys to production:
+Until cutover, the work lands on the integration branch `feat/text-format`,
+since `main` deploys to production:
 
 - Topic branches merge into it through pull requests, and CI runs on those and
   on pushes to it.
@@ -153,18 +153,7 @@ deploys to production:
 
 Steps, in order:
 
-1. **Note API.** Give the editor the [note operations](specs/outliner/note-operations.md)
-   files already have, so the MCP server, the menu, the toolbars and later
-   plugins act on notes alike. Python applies them to files and the browser to
-   the open document's outline tree, which child list types, toggling checked,
-   indent, outdent, move up and move down already use. What remains is `Notes`
-   and note handles, routing each reference to the editor or the notes API,
-   replacing the [editor session](specs/outliner/editor-session.md)'s kinds
-   (its document root, editor note and collection); the menu, search and Home
-   move onto them. Set content given as replacements needs the file's text, so
-   it goes to the notes API, as does Ensure ID until the browser knows the
-   notebook's other IDs: it would keep an ID another document shares.
-2. **Cutover.** Back up production, stop it, deploy, and check before writes
+1. **Cutover.** Back up production, stop it, deploy, and check before writes
    reopen; until then a problem rolls back by restoring the backup and
    reverting `main`.
    - Edits not synced before cutover are lost.
@@ -178,13 +167,25 @@ Steps, in order:
      accepts it, remove the superseded tools, `published.py`, their
      compatibility guards and `list_children`'s `headings`, and rewrite the
      MCP instructions for notebooks.
-3. **Migration removal.** The next release deletes the migration, the
+2. **Migration removal.** The next release deletes the migration, the
    exporter and what it imports, editor documents' tables, and their admin,
    kept until then to check the cutover. Then rename the
    Django `workspaces` app, its models, tables and Python names to notebooks,
    and the Sentry event for refused room loads and saves, accepting that its
    issues regroup; the migration runs the live models, so they keep the old
    name until then.
+3. **Note API.** After cutover, on `main` and alongside step 2, give the
+   editor the [note operations](specs/outliner/note-operations.md)
+   files already have, so the MCP server, the menu, the toolbars and later
+   plugins act on notes alike. Python applies them to files and the browser to
+   the open document's outline tree, which child list types, toggling checked,
+   indent, outdent, move up and move down already use. What remains is `Notes`
+   and note handles, routing each reference to the editor or the notes API,
+   replacing the [editor session](specs/outliner/editor-session.md)'s kinds
+   (its document root, editor note and collection); the menu, search and Home
+   move onto them. Set content given as replacements needs the file's text, so
+   it goes to the notes API, as does Ensure ID until the browser knows the
+   notebook's other IDs: it would keep an ID another document shares.
 4. **Tracking cleanup.** Fold into their owners or remove what this migration
    made obsolete in this record, the [legacy backlog](legacy-backlog.md) and the format's
    Follow-up, then delete this section.

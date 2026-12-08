@@ -7,14 +7,18 @@ from django.db import DatabaseError, transaction
 ACCOUNT_ROOT = "me"
 LIST_TYPES = ("bullet", "number", "check", "heading")
 OPERATIONS = {
-    "insert": ("insert", ("text",)),
-    "move": ("move", ("target", "parent")),
-    "delete": ("delete", ("target",)),
-    "setText": ("set_text", ("target",)),
-    "setListType": ("set_list_type", ("target", "listType")),
-    "setChecked": ("set_checked", ("target", "checked")),
-    "setContent": ("set_content", ("target",)),
-    "ensureId": ("ensure_id", ("target",)),
+    "insert": (
+        "insert",
+        ("text",),
+        ("parent", "kind", "content", "contentEncoding", "position", "sibling"),
+    ),
+    "move": ("move", ("target", "parent"), ("position", "sibling", "through")),
+    "delete": ("delete", ("target",), ("withChildren",)),
+    "setText": ("set_text", ("target",), ("text", "replacements")),
+    "setListType": ("set_list_type", ("target", "listType"), ()),
+    "setChecked": ("set_checked", ("target", "checked"), ()),
+    "setContent": ("set_content", ("target",), ("content", "contentEncoding", "replacements")),
+    "ensureId": ("ensure_id", ("target",), ()),
 }
 
 
@@ -111,12 +115,19 @@ class Call:
 
     def apply(self, operation):
         op = operation["op"]
-        method, required = OPERATIONS[op]
+        method, required, optional = OPERATIONS[op]
         missing = [field for field in required if field not in operation]
         if missing:
             self.refuse("INVALID_ARGUMENT", f"{op} needs {', '.join(missing)}.")
-        if "through" in operation and op != "move":
-            self.refuse("INVALID_ARGUMENT", "through: only move takes it.")
+        for field in operation:
+            if field not in {"op", *required, *optional}:
+                self.refuse("INVALID_ARGUMENT", f"{field}: {op} doesn't take it.")
+        if "contentEncoding" in operation and "content" not in operation:
+            self.refuse("INVALID_ARGUMENT", "contentEncoding: only content takes it.")
+        if "replacements" in operation:
+            for field in ("text", "content"):
+                if field in operation:
+                    self.refuse("INVALID_ARGUMENT", f"Give {field} or replacements, not both.")
         field = "parent" if op == "insert" else "target"
         note = self.note(operation.get(field), field)
         if op not in note.operations:

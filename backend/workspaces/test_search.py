@@ -262,6 +262,21 @@ class SearchTests(TestCase):
             self.found("match", hit["ref"])
         self.assertEqual(refusal.exception.code, "INVALID_ARGUMENT")
 
+    def test_options_only_a_query_takes_are_refused_without_one_and_depth_and_content_with_one(
+        self,
+    ):
+        workspace = self.workspace("Personal", {"README.md": "- match\n"})
+        readme = f"{workspace.pk}/README.md"
+
+        for options in ({"exclude": workspace.pk}, {"limit": 3}, {"childLimit": 1}):
+            with self.subTest(options), self.assertRaises(notes.Refusal) as refusal:
+                notes.read(self.owner, readme, **options)
+            self.assertEqual(refusal.exception.code, "INVALID_ARGUMENT")
+        for options in ({"depth": 3}, {"content": True}):
+            with self.subTest(options), self.assertRaises(notes.Refusal) as refusal:
+                self.found("match", readme, **options)
+            self.assertEqual(refusal.exception.code, "INVALID_ARGUMENT")
+
     def test_a_start_leading_to_no_match_gives_no_count(self):
         workspace = self.workspace("Personal", {"README.md": "- alpha\n"})
 

@@ -125,6 +125,7 @@ class Call {
 
   apply(operation: NoteOperation): OperationResult {
     if (operation.op !== 'move' && (operation as { through?: string }).through !== undefined) this.refuse('through: only move takes it.');
+    if (operation.op === 'setText' && operation.replacements && operation.text !== undefined) this.refuse('Give text or replacements, not both.');
     const field = operation.op === 'insert' ? 'parent' : 'target';
     const ref = operation.op === 'insert' ? operation.parent : operation.target;
     const note = this.note(ref, field);
