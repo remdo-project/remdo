@@ -1,7 +1,7 @@
-import type { ListItemNode } from '@lexical/list';
+import type { ListItemNode, ListNode } from '@lexical/list';
 import { $applyNoteOperations, applies } from '../../../headless/outline-tree/operations';
 import { $autoExpandIfFolded } from './fold-state';
-import { getContentSiblings, getPreviousContentSibling } from './list-structure';
+import { getChildItems, getContentSiblings, getPreviousContentSibling, isBodyItem } from './list-structure';
 import { $requireContentItemNoteId } from './schema';
 import type { OutlineSelectionRange } from './selection/model';
 import { $resolveStructuralHeadsFromRange } from './selection/range';
@@ -14,17 +14,26 @@ interface Place {
   sibling?: ListItemNode;
 }
 
-/** Move `range`, contiguous siblings, to `place` as one Move; a Refusal, as of a place the text format can't hold, moves nothing. */
+/**
+ * Move `range`, contiguous siblings, to `place` as one change, each run between the bodies of
+ * their parent moving on its own so those bodies stay with it; a Refusal, as of a place the text
+ * format can't hold, moves nothing.
+ */
 function $moveRange(range: readonly ListItemNode[], { parent, position, sibling }: Place): boolean {
   const id = $requireContentItemNoteId;
-  return applies(() => $applyNoteOperations([{
+  const items = getChildItems(range[0]!.getParent() as ListNode);
+  const runs: ListItemNode[][] = [[]];
+  for (const item of items.slice(items.indexOf(range[0]!), items.indexOf(range.at(-1)!) + 1)) {
+    if (isBodyItem(item)) runs.push([]);
+    else runs.at(-1)!.push(item);
+  }
+  return applies(() => $applyNoteOperations(runs.map((run, index) => ({
     op: 'move',
-    target: id(range[0]!),
-    through: id(range.at(-1)!),
+    target: id(run[0]!),
+    through: id(run.at(-1)!),
     parent: parent && id(parent),
-    position,
-    sibling: sibling && id(sibling),
-  }]));
+    ...(index === 0 ? { position, sibling: sibling && id(sibling) } : { position: 'after', sibling: id(runs[index - 1]!.at(-1)!) }),
+  }))));
 }
 
 function resolveRange(notes: readonly ListItemNode[], boundaryRoot: ListItemNode | null): ListItemNode[] | null {

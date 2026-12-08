@@ -12,6 +12,7 @@ import { $getNoteByText,
   readCaretNoteId,
   readOutline,
   selectEntireNote,
+  selectNoteRange,
   selectStructuralNotes,
   typeText,
   meta } from '#tests';
@@ -1136,6 +1137,27 @@ describe('note body vertical navigation (docs/specs/outliner/body.md)', () => {
     await remdo.dispatchCommand(REORDER_NOTES_DOWN_COMMAND);
 
     expect(remdo).toMatchDocument('- n\n    > a\n    >\n    > b\n    - d\n    - c');
+  });
+
+  // A note's notes and bodies in order, a body as `> ` and its text.
+  const childrenOf = (remdo: RemdoTestApi, text: string) => remdo.validate(() =>
+    getChildItems(getNestedList($getNoteByText(text))!).map((item) => (isBodyItem(item) ? `> ${item.getTextContent()}` : getNoteOwnText(item))));
+
+  it('leaves a parent\'s body between indented notes with its parent', meta({ document: '- p\n    - a\n    - b\n    - c' }), async ({ remdo }) => {
+    await remdo.mutate(() => $insertBodyAfter($getNoteByText('b'), 'q'));
+    await selectNoteRange(remdo, 'b', 'c');
+    await pressKey(remdo, { key: 'Tab' });
+
+    expect(childrenOf(remdo, 'p')).toEqual(['a', '> q']);
+    expect(childrenOf(remdo, 'a')).toEqual(['b', 'c']);
+  });
+
+  it('leaves a parent\'s body between reordered notes with its parent', meta({ document: '- p\n    - b\n    - c\n    - d' }), async ({ remdo }) => {
+    await remdo.mutate(() => $insertBodyAfter($getNoteByText('b'), 'q'));
+    await selectNoteRange(remdo, 'b', 'c');
+    await remdo.dispatchCommand(REORDER_NOTES_DOWN_COMMAND);
+
+    expect(childrenOf(remdo, 'p')).toEqual(['> q', 'd', 'b', 'c']);
   });
 
   it('joins two bodies when the note between them is outdented', meta({ document: '- n\n    > | x |\n    > |---|\n    - c' }), async ({ remdo }) => {
