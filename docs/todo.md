@@ -401,9 +401,11 @@ removal; an accepted interface change must still keep ChatGPT's published contra
 ### Git access
 
 - **Clone UX.** Offer **Clone with Git…** beside Share… in the notebook menu
-  and in Home's notebook actions. Its dialog shows the clone command, creates a
-  [Git token](specs/access/access-control.md#git-tokens) in place, explains
-  `git pull`, and states that Git access is read-only. Until then, the clone URL
+  and in Home's notebook actions. Its dialog shows the clone command,
+  `git -c init.defaultBranch=main clone <URL>`, so an empty notebook's clone
+  tracks `main`. It creates a [Git token](specs/access/access-control.md#git-tokens)
+  in place, explains `git pull`, and states that Git access is read-only. Until
+  then, the clone URL
   and the Git tokens page at `/accounts/git-tokens/` are reachable only by address.
 
 ### SDK

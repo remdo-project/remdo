@@ -22,6 +22,11 @@ CREATED_COOKIE = "remdo_git_token_created"
 CREATED_MAX_AGE = 60
 
 
+def _created_salt(user):
+    # Another account signed in to the same browser can't read the cookie.
+    return f"{CREATED_COOKIE}:{user.pk}"
+
+
 def _digest(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
@@ -77,7 +82,7 @@ def git_tokens(request):
             response.set_signed_cookie(
                 CREATED_COOKIE,
                 created,
-                salt=CREATED_COOKIE,
+                salt=_created_salt(request.user),
                 max_age=CREATED_MAX_AGE,
                 path=request.path,
                 secure=settings.SESSION_COOKIE_SECURE,
@@ -91,7 +96,10 @@ def git_tokens(request):
         {
             "tokens": tokens,
             "created": request.get_signed_cookie(
-                CREATED_COOKIE, default=None, salt=CREATED_COOKIE, max_age=CREATED_MAX_AGE
+                CREATED_COOKIE,
+                default=None,
+                salt=_created_salt(request.user),
+                max_age=CREATED_MAX_AGE,
             ),
             "limit": LIMIT,
         },

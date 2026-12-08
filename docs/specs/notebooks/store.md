@@ -94,7 +94,9 @@ callers.
 2. A fetch returns everything committed until it seals the head, and every
    revision it returns stays unchanged, so later fetches fast-forward.
    **Deterministic.**
-3. A notebook without commits clones as an empty repository.
+3. A notebook without commits clones as an empty repository. Git can't learn
+   its branch then, so a clone made with `main` as its default branch pulls
+   later revisions with a plain `git pull`.
 4. Git access is read-only: Git shows a push's refusal as
    `RemDo Git access is read-only.` A request without a valid token is refused
    before the notebook is looked up, and a notebook the token's user can't

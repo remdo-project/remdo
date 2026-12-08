@@ -154,6 +154,6 @@ def upload_pack(request, notebook_id):
         ).handle()
     except RequestTooLarge:
         return _plain(413, "Git request too large.")
-    except GitProtocolError, gzip.BadGzipFile, zlib.error, EOFError:
+    except GitProtocolError, ValueError, gzip.BadGzipFile, zlib.error, EOFError:
         return _plain(400, "Invalid Git request.")
     return HttpResponse(output.getvalue(), content_type=f"application/x-{UPLOAD_PACK}-result")

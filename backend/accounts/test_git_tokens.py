@@ -55,6 +55,13 @@ class GitTokensPageTests(TestCase):
         self.assertContains(page, "Revoke one to create another.")
         self.assertNotContains(page, "remdo_git_")
 
+    def test_a_new_token_is_shown_only_to_the_account_that_created_it(self):
+        self.client.post(PAGE, {"name": "Laptop"})
+        other = User.objects.create_user("other@example.test", "Other-password-123")
+        self.client.force_login(other)
+
+        self.assertNotContains(self.client.get(PAGE), "remdo_git_")
+
     def test_another_users_token_cant_be_revoked(self):
         other = User.objects.create_user("other@example.test", "Other-password-123")
         token = git_tokens.issue(other, "Laptop")

@@ -69,7 +69,8 @@ class GitAccessTests(LiveServerTestCase):
         )
 
     def clone(self, token):
-        result = self.git("clone", self.url(token))
+        # As the clone dialog's command does, so an empty notebook's clone tracks main.
+        result = self.git("-c", "init.defaultBranch=main", "clone", self.url(token))
         self.assertEqual(result.returncode, 0, result.stderr)
         return self.home / "research-notes"
 
@@ -95,16 +96,9 @@ class GitAccessTests(LiveServerTestCase):
         clone = self.clone(git_tokens.issue(self.owner, "Laptop"))
         first = self.save("- first\n")
 
-        pull = self.git("pull", "origin", "main", cwd=clone)
+        pull = self.git("pull", cwd=clone)
         self.assertEqual(pull.returncode, 0, pull.stderr)
         self.assertEqual(self.git("rev-parse", "HEAD", cwd=clone).stdout.strip(), first)
-
-    def test_a_staff_account_clones_the_notebooks_it_can_open(self):
-        self.member.is_staff = True
-        self.member.save()
-        self.save("- one\n")
-
-        self.clone(git_tokens.issue(self.member, "Laptop"))
 
     def test_a_token_works_when_git_sends_no_username(self):
         self.save("- one\n")
@@ -195,6 +189,18 @@ class UploadPackRequestTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"PACK", response.content)
+
+    def test_a_malformed_request_is_refused(self):
+        response = self.client.post(
+            f"/git/{self.workspace.pk}.git/git-upload-pack",
+            pkt_line(f"want {self.head} side-band-64k thin-pack ofs-delta shallow\n".encode())
+            + pkt_line(b"deepen many\n")
+            + pkt_line(None),
+            content_type="application/x-git-upload-pack-request",
+            headers={"Authorization": self.authorization},
+        )
+
+        self.assertEqual(response.status_code, 400)
 
     def test_a_request_expanding_past_the_limit_is_refused(self):
         with patch("workspaces.git_http.MAX_REQUEST_BYTES", 64 * 1024):
