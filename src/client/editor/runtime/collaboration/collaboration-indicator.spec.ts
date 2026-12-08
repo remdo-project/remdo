@@ -120,6 +120,11 @@ describe('collaboration indicator refusals', () => {
       .toBe('Can\'t open · its file can\'t be loaded');
   });
 
+  it('says a document whose saved state RemDo can\'t read can\'t open', () => {
+    expect(buildCollaborationIndicator({ ...snapshot, connectionStatus: 'error', saveRefusal: null, denial: 'state-refused' }).text)
+      .toBe('Can\'t open · RemDo can\'t read this outline');
+  });
+
   it('says nothing of a refusal once a save succeeds', () => {
     const indicator = buildCollaborationIndicator({ ...snapshot, saveRefusal: null });
 

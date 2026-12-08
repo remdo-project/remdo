@@ -42,7 +42,8 @@ afterEach(async () => {
   for (const root of directories) fs.rmSync(root, { recursive: true, force: true });
 });
 
-function setup() {
+async function setup() {
+  const base = await availablePortBase();
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'remdo-dev-lifecycle-'));
   roots.push(root);
   const bin = path.join(root, 'bin');
@@ -54,11 +55,10 @@ function setup() {
     ...process.env,
     PATH: `${bin}:${process.env.PATH}`,
     HOST: '127.0.0.1', NODE_ENV: 'development',
-    // Ephemeral fixture ports are isolated from every development port block.
-    PORT: '0', API_SERVER_PORT: '0', COLLAB_SERVER_PORT: '0',
+    PORT: String(base), API_SERVER_PORT: String(base + 1), COLLAB_SERVER_PORT: String(base + 2),
     REMDO_DEV_FIXTURE_DIR: directory,
   };
-  return { root, directory, env };
+  return { root, directory, env, base };
 }
 
 function start(command: string, args: string[], env: NodeJS.ProcessEnv) {
@@ -77,8 +77,10 @@ function launch(env: NodeJS.ProcessEnv, args: string[] = []) {
   return start(process.execPath, ['--import', 'tsx', 'tools/dev/run.ts', ...args], env);
 }
 
-async function listeners(directory: string): Promise<Record<Role, Listener>> {
-  await expect.poll(() => roles.every(role => fs.existsSync(path.join(directory, `${role}.json`))), { timeout: 15_000 }).toBe(true);
+async function listeners(directory: string, stderr = () => ''): Promise<Record<Role, Listener>> {
+  await expect.poll(() => roles.every(role => fs.existsSync(path.join(directory, `${role}.json`))), { timeout: 15_000 })
+    .toBe(true)
+    .catch((error: unknown) => { throw new Error(`The stack didn't start:\n${stderr()}`, { cause: error }); });
   return Object.fromEntries(roles.map(role => [role, JSON.parse(fs.readFileSync(path.join(directory, `${role}.json`), 'utf8'))])) as Record<Role, Listener>;
 }
 
@@ -89,14 +91,13 @@ function ports(values: Record<Role, Listener>) {
   };
 }
 
+// A free block below the kernel's ephemeral port range, where no other test's port-0 server can take
+// a port while the stack starts, and a probe of a released port can't connect to itself. The
+// probe covers every port the block's stack derives, up to the API server's at +11.
 async function availablePortBase(): Promise<number> {
   for (;;) {
-    const probe = net.createServer();
-    probe.listen(0, '127.0.0.1');
-    await once(probe, 'listening');
-    const base = Math.floor((probe.address() as net.AddressInfo).port / 100) * 100;
-    await new Promise<void>(resolve => probe.close(() => resolve()));
-    const occupied = await Promise.all(Array.from({ length: 100 }, (_, offset) => isPortOpen('127.0.0.1', base + offset)));
+    const base = 20_000 + Math.floor(Math.random() * 127) * 100;
+    const occupied = await Promise.all(Array.from({ length: 12 }, (_, offset) => isPortOpen('127.0.0.1', base + offset)));
     if (occupied.every(open => !open)) return base;
   }
 }
@@ -106,15 +107,15 @@ function readEvents(directory: string): string {
 }
 
 async function expectReleased(values: Record<Role, Listener>) {
-  for (const role of roles) expect(await isPortOpen('127.0.0.1', values[role].port)).toBe(false);
+  for (const role of roles) expect(await isPortOpen('127.0.0.1', values[role].port), `${role} port ${values[role].port}`).toBe(false);
 }
 
 it.each([
   { signal: 'SIGINT', code: 130 }, { signal: 'SIGTERM', code: 143 }, { signal: 'SIGHUP', code: 129 },
 ] as const)('drains collaboration before Django and releases descendants on $signal', async ({ signal, code }) => {
-  const context = setup();
+  const context = await setup();
   const run = launch(context.env);
-  const values = await listeners(context.directory);
+  const values = await listeners(context.directory, run.stderr);
   run.child.kill(signal);
   expect((await run.exit)[0], run.stderr()).toBe(code);
   const events = readEvents(context.directory);
@@ -125,15 +126,14 @@ it.each([
 }, 45_000);
 
 it('cleans up after a terminal interrupt through the real pnpm dev command', async () => {
-  const context = setup();
-  const base = await availablePortBase();
+  const context = await setup();
   const env = {
-    ...context.env, PORT_BASE: String(base), DATA_DIR: context.root, DATABASE_URL: '',
+    ...context.env, PORT_BASE: String(context.base), DATA_DIR: context.root, DATABASE_URL: '',
     // Keep a save in flight long enough to observe a prematurely returning launcher.
     REMDO_DEV_FIXTURE_SAVE_DELAY: '1000',
   };
   const run = start(process.env.npm_execpath!, ['run', 'dev'], env);
-  const values = await listeners(context.directory);
+  const values = await listeners(context.directory, run.stderr);
   // A terminal interrupt reaches every foreground wrapper, but not owned service groups.
   process.kill(-run.child.pid!, 'SIGINT');
   const [code, signal] = await run.exit;
@@ -143,16 +143,16 @@ it('cleans up after a terminal interrupt through the real pnpm dev command', asy
 
   for (const role of roles) fs.unlinkSync(path.join(context.directory, `${role}.json`));
   const restarted = start(process.env.npm_execpath!, ['run', 'dev'], env);
-  await listeners(context.directory);
+  await listeners(context.directory, restarted.stderr);
   process.kill(-restarted.child.pid!, 'SIGINT');
   await restarted.exit;
   await expectReleased(values);
 }, 45_000);
 
 it.each([{ route: '/crash', code: 7 }, { route: '/exit', code: 1 }])('stops every remaining service after unexpected exit $route', async ({ route, code }) => {
-  const context = setup();
+  const context = await setup();
   const run = launch(context.env);
-  const values = await listeners(context.directory);
+  const values = await listeners(context.directory, run.stderr);
   await fetch(`http://127.0.0.1:${values.web.port}${route}`).catch(() => {});
   expect((await run.exit)[0], run.stderr()).toBe(code);
   expect(readEvents(context.directory)).toContain('collab.saved');
@@ -160,7 +160,7 @@ it.each([{ route: '/crash', code: 7 }, { route: '/exit', code: 1 }])('stops ever
 }, 30_000);
 
 it('cleans up siblings when a service fails during startup', async () => {
-  const context = setup();
+  const context = await setup();
   const run = launch({ ...context.env, REMDO_DEV_FIXTURE_FAIL: 'web' });
   expect((await run.exit)[0], run.stderr()).toBe(7);
   for (const role of ['api', 'collab']) {
@@ -175,7 +175,7 @@ it('refuses an occupied service address without killing its owner or launching s
   await once(server, 'listening');
   const address = server.address() as net.AddressInfo;
   try {
-    const context = setup();
+    const context = await setup();
     const run = launch({ ...context.env, COLLAB_SERVER_PORT: String(address.port) });
     expect((await run.exit)[0]).toBe(1);
     expect(run.stderr()).toContain(`collab 127.0.0.1:${address.port} is already occupied`);
@@ -187,7 +187,7 @@ it('refuses an occupied service address without killing its owner or launching s
 }, 30_000);
 
 it('force recovery saves collaboration before stopping Django and kills a listener that ignores SIGTERM', async () => {
-  const context = setup();
+  const context = await setup();
   for (const role of roles) {
     const child = spawn(process.execPath, [fixture, '--serve', role], {
       env: { ...context.env, REMDO_DEV_FIXTURE_STUBBORN: 'web' }, detached: true, stdio: 'ignore',
@@ -198,7 +198,7 @@ it('force recovery saves collaboration before stopping Django and kills a listen
   const nextDirectory = path.join(context.root, 'restarted');
   fs.mkdirSync(nextDirectory);
   const run = launch({ ...context.env, ...ports(old), REMDO_DEV_FIXTURE_DIR: nextDirectory }, ['--force']);
-  const current = await listeners(nextDirectory);
+  const current = await listeners(nextDirectory, run.stderr);
   expect(run.stderr()).toMatch(/web listener PID \d+ exceeded its shutdown deadline; sending SIGKILL/u);
   const events = readEvents(context.directory);
   expect(events).toContain('collab.saved');
@@ -209,9 +209,9 @@ it('force recovery saves collaboration before stopping Django and kills a listen
 }, 45_000);
 
 it('escalates to SIGKILL when a managed service ignores graceful termination', async () => {
-  const context = setup();
+  const context = await setup();
   const run = launch({ ...context.env, REMDO_DEV_FIXTURE_STUBBORN: 'web' });
-  const values = await listeners(context.directory);
+  const values = await listeners(context.directory, run.stderr);
   run.child.kill('SIGTERM');
   await expect.poll(() => readEvents(context.directory)).toContain('web.signal');
   expect(await isPortOpen('127.0.0.1', values.api.port)).toBe(true);

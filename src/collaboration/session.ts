@@ -32,7 +32,7 @@ interface CollabSnapshot {
   localCacheHydrated: boolean;
   localPersistenceStatus: LocalPersistenceStatus;
   saveRefusal: string | null;
-  /** Why the hub refused the connection for good, while `connectionStatus` is `error`. */
+  /** Why the connection stopped for good, while `connectionStatus` is `error`. */
   denial: ConnectionDenial | null;
   connectionStatus: CollaborationConnectionStatus;
   docEpoch: number;
@@ -295,6 +295,18 @@ export class CollabSession {
       connectionStatus: 'disconnected',
     };
     this.notify();
+  }
+
+  /**
+   * Stop syncing for good once this tab fails to apply the shared state, before what its editor holds
+   * from then can reach the server or the local copy; false when it had already stopped.
+   */
+  halt(): boolean {
+    if (!this.provider) return false;
+    this.teardown();
+    this.state = { ...this.state, synced: false, connectionStatus: 'error', denial: 'sync-failed' };
+    this.notify();
+    return true;
   }
 
   async awaitSynced(signal?: AbortSignal) {

@@ -32,7 +32,7 @@ async function startIngest() {
   return { dsn: `http://publickey@127.0.0.1:${port}/7`, events };
 }
 
-async function runServerProcess(failure: 'throw' | 'reject', message: string, env: NodeJS.ProcessEnv) {
+async function runServerProcess(failure: 'throw' | 'reject' | 'report', message: string, env: NodeJS.ProcessEnv) {
   const child = spawn('pnpm', ['exec', 'tsx', 'tests/unit/_support/server-failure.ts', failure, message], {
     env: { ...process.env, ...env },
     stdio: ['ignore', 'ignore', 'pipe'],
@@ -64,6 +64,21 @@ describe('server error reporting', () => {
       exception: { values: [{ type: 'Error', value: 'reported-server-failure' }] },
       release: 'reporting-test-revision',
       environment: 'remdo.example',
+    }]);
+  });
+
+  it('reports a handled failure without stopping the process', async () => {
+    const ingest = await startIngest();
+
+    const result = await runServerProcess('report', 'handled-server-failure', {
+      NODE_ENV: 'production',
+      SENTRY_DSN: ingest.dsn,
+      APP_ORIGIN: 'https://remdo.example',
+    });
+
+    expect(result.status).toBe(0);
+    expect(ingest.events()).toMatchObject([{
+      exception: { values: [{ value: 'handled-server-failure', mechanism: { handled: true } }] },
     }]);
   });
 

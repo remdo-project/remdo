@@ -99,4 +99,12 @@ describe('collaboration session hydration', () => {
     mock.emit('connection-status', 'connected');
     expect(session.snapshot()).toMatchObject({ connectionStatus: 'connected', denial: null });
   });
+
+  it('stops syncing for good once, and stops nothing on a later failure', () => {
+    const { session } = createSession();
+    expect(session.halt()).toBe(true);
+    expect(session.getProvider()).toBeFalsy();
+    expect(session.snapshot()).toMatchObject({ connectionStatus: 'error', denial: 'sync-failed' });
+    expect(session.halt()).toBe(false);
+  });
 });

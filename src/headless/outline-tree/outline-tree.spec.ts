@@ -4,7 +4,7 @@ import { $isListItemNode } from '@lexical/list';
 import type { ListItemNode } from '@lexical/list';
 import { $createLineBreakNode, $createTextNode, $getRoot, $isElementNode, $isTextNode, $setState, createEditor } from 'lexical';
 import type { LexicalNode } from 'lexical';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
 import { readTestDocument } from '#tests-common/test-document';
 import { $isNoteFolded, $setNoteFolded } from '#client/editor/outline/fold-state';
@@ -88,6 +88,21 @@ describe('the outline tree', () => {
 
     expect(first!.cacheId).toBe('k3x9');
     expect(second!.cacheId).toMatch(/^[a-z\d]{10}$/i);
+  });
+
+  it('throws for a state that doesn\'t load whole, even where the editor reports errors and reads on', () => {
+    const report = vi.spyOn(editorConfig, 'onError').mockImplementation(() => {});
+    try {
+      const doc = opened({ id: null, children: [note('a'), note('b')] });
+      const list = doc.get('root-v2', Y.XmlElement).toArray()[0] as Y.XmlElement;
+      (list.toArray()[1] as Y.XmlElement).insert(1, [new Y.XmlElement('unknown')]);
+
+      expect(() => readTree(doc)).toThrow('not registered');
+      expect(() => saveTree(doc)).toThrow('not registered');
+      expect(() => applyTree(doc, { id: null, children: [note('a')] })).toThrow('not registered');
+    } finally {
+      report.mockRestore();
+    }
   });
 
   it('writes nothing when applying the tree a document already holds', () => {

@@ -1,6 +1,6 @@
 import type { Locator } from '#editor/fixtures';
-import { expect, test } from '#editor/fixtures';
-import { editorLocator } from '#editor/locators';
+import { expect, isolatedTest as test } from '#editor/fixtures';
+import { documentShell, editorLocator } from '#editor/locators';
 import { createEditorDocumentPathRegExp } from './_support/routes';
 
 async function readHighlightStyle(locator: Locator) {
@@ -145,6 +145,27 @@ test.describe('Search', () => {
     await expect(second).toHaveAttribute('data-search-result-active', 'true');
     await expect(rows.first()).not.toHaveAttribute('data-search-result-active', 'true');
     await expect(shell.locator('[data-testid="document-search-results"]')).toHaveCount(1);
+  });
+
+  test('keeps the highlight when a result appears under a still pointer', async ({ page, editor }) => {
+    await editor.load('tree');
+    // The other-notebooks reply stays pending, so the label it would remove keeps the rows in place.
+    await page.route('**/api/notes/me?**', () => {});
+
+    const searchInput = page.getByRole('combobox', { name: 'Search document' });
+    const rows = documentShell(page).locator('[data-search-result-item]');
+
+    await searchInput.click();
+    await searchInput.fill('note');
+    await expect(rows.nth(1)).toBeVisible();
+    const box = (await rows.nth(1).boundingBox())!;
+    await searchInput.fill('no such note');
+    await expect(rows).toHaveCount(0);
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+
+    await searchInput.fill('note');
+    await expect.poll(() => rows.nth(1).evaluate((row) => row.matches(':hover'))).toBe(true);
+    await expect(rows.first()).toHaveAttribute('data-search-result-active', 'true');
   });
 
   test.describe('touch', () => {

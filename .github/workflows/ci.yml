@@ -66,7 +66,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     # Dependency setup can take over a minute; keep the test deadline in control.
     timeout-minutes: 15
     runs-on: ubuntu-latest
@@ -82,7 +82,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     # Stays above the suite's own TEST_TIMEOUT below, so an overrun surfaces as
     # that command's exit 124 rather than the runner killing the job first.
     timeout-minutes: 20
@@ -121,12 +121,34 @@ jobs:
           retention-days: 7
 
   docker:
+    name: docker (${{ matrix.group }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # --shard keeps each file whole and leaves one shard empty here; the
+        # inverted pattern keeps every other spec covered.
+        include:
+          - group: production
+            select: --grep=docker/production\.spec\.ts
+          - group: other
+            select: --grep-invert=docker/production\.spec\.ts
     timeout-minutes: 20
     runs-on: ubuntu-latest
     env:
       PLAYWRIGHT_BROWSERS_PATH: /home/runner/.cache/ms-playwright
+      IMAGE_NAME: remdo-test
     steps:
       - uses: actions/checkout@v7
+
+      # Neither needs pnpm or a browser, so both overlap that setup. The
+      # launcher's own build of the same arguments joins or reuses this one
+      # through BuildKit and reports any failure, and its PostgreSQL start
+      # finds the image pulled.
+      - name: Start Docker image build and PostgreSQL pull
+        run: |
+          bash -c '. tools/lib/docker.sh && remdo_docker_build "$PWD" "$IMAGE_NAME"' > /dev/null 2>&1 &
+          POSTGRES_PORT=0 docker compose -f compose.postgres.yaml pull --quiet > /dev/null 2>&1 &
+
       - uses: ./.github/actions/setup-pnpm
 
       - name: Resolve Playwright version
@@ -140,12 +162,13 @@ jobs:
           key: playwright-${{ runner.os }}-${{ env.PLAYWRIGHT_VERSION }}
 
       - name: Run Docker E2E suite
-        run: pnpm run test:e2e:docker
+        run: pnpm run test:e2e:docker '${{ matrix.select }}'
 
       - name: Upload Playwright failure evidence
         if: failure()
         uses: actions/upload-artifact@v7
         with:
+          name: docker-failure-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.group }}
           path: data/test-results/playwright
           if-no-files-found: ignore
           retention-days: 7
