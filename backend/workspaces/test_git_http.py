@@ -127,8 +127,6 @@ class GitAccessTests(LiveServerTestCase):
 
     def test_refused_tokens_and_unreadable_notebooks_reveal_nothing(self):
         self.save("- one\n")
-        expired = git_tokens.issue(self.owner, "Old")
-        GitToken.objects.update(expires_at=timezone.now())
         revoked = git_tokens.issue(self.owner, "Revoked")
         GitToken.objects.filter(name="Revoked").delete()
         outsider = User.objects.create_user("outsider@example.test", "Outsider-password-123")
@@ -137,10 +135,10 @@ class GitAccessTests(LiveServerTestCase):
         self.member.is_active = False
         self.member.save()
 
-        for token in (expired, revoked, deactivated, "remdo_git_guess"):
+        for token in (revoked, deactivated, "remdo_git_guess"):
             result = self.git("clone", self.url(token), "refused")
             self.assertNotEqual(result.returncode, 0)
-            self.assertIn("remote: Invalid or expired Git token.", result.stderr)
+            self.assertIn("remote: Invalid Git token.", result.stderr)
             self.assertIn("Authentication failed", result.stderr)
         for notebook_id in (self.workspace.pk, "missing"):
             result = self.git("clone", self.url(outsider_token, notebook_id), "refused")

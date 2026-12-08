@@ -73,9 +73,7 @@ def _readable_notebook(request, notebook_id):
     _, token = extract_basic_auth(request.headers)
     user = user_for(token) if token else None
     if user is None:
-        response = _plain(
-            401, "Invalid or expired Git token." if token else "A Git token is required."
-        )
+        response = _plain(401, "Invalid Git token." if token else "A Git token is required.")
         response["WWW-Authenticate"] = 'Basic realm="RemDo"'
         return None, response
     workspace = Workspace.objects.accessible_to(user).filter(pk=notebook_id).first()

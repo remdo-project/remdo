@@ -24,7 +24,6 @@
           <span class="helptext">
             Created {{ token.created_at|date:"j M Y" }}
             · {% if token.last_used_at %}Last used {{ token.last_used_at|date:"j M Y" }}{% else %}Never used{% endif %}
-            · {% if token.expires_at > now %}Expires{% else %}Expired{% endif %} {{ token.expires_at|date:"j M Y" }}
           </span>
         </p>
       {% endslot %}
@@ -44,7 +43,7 @@
         <p>
           <label for="token-name">Token name (optional)</label>
           <input id="token-name" name="name" maxlength="100" placeholder="Laptop" autocomplete="off">
-          <span class="helptext">Name it after where you'll use it. Tokens expire a year after they are created.</span>
+          <span class="helptext">Name it after where you'll use it. A token works until you revoke it.</span>
         </p>
       {% endslot %}
       {% slot actions %}

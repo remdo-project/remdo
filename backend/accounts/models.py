@@ -90,7 +90,6 @@ class GitToken(models.Model):
     digest = models.CharField(max_length=64, unique=True)
     created_at = models.DateTimeField(auto_now_add=True)
     last_used_at = models.DateTimeField(null=True, blank=True)
-    expires_at = models.DateTimeField()
 
     class Meta:
         ordering = ["created_at", "id"]
