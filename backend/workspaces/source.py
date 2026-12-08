@@ -846,7 +846,7 @@ class Document(File):
             # A note's leading bodies read as its own text, so its first child comes after them.
             at = len(children)
             if position == "first":
-                at = next((at for at, child in enumerate(children) if child["kind"] != "body"), at)
+                at = next((i for i, child in enumerate(children) if child["kind"] != "body"), at)
         else:
             note = self.call.note(sibling, "sibling")
             cache_id = (
