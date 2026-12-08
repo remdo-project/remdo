@@ -1,14 +1,12 @@
 import { $getNoteByText, collectSerializedNodes, getSerializedRootNodes, meta, placeCaretAtNote, pressKey } from '#tests';
 import { checkboxState, markerState, verbatimState } from '#client/editor/outline/note-state';
 import type { SerializedEditorState, SerializedLexicalNode } from 'lexical';
-import { $getState, $setState } from 'lexical';
+import { $setState } from 'lexical';
 import { expect, it } from 'vitest';
 
-import type { RemdoTestApi } from '#client/editor/dev';
-import { REORDER_NOTES_DOWN_COMMAND } from '#client/editor/foundation/commands';
+import { OUTDENT_NOTES_COMMAND, REORDER_NOTES_DOWN_COMMAND } from '#client/editor/foundation/commands';
 import type { SerializedNoteListItemNode } from '#client/editor/runtime/serialized-note-types';
 
-const NOTES = ['note1', 'note2', 'note3'];
 
 const isListItem = (node: SerializedLexicalNode): node is SerializedNoteListItemNode => node.type === 'listitem';
 
@@ -18,14 +16,6 @@ const savedItems = (state: SerializedEditorState) =>
     checkbox,
     verbatim,
   ]);
-
-const readStates = (remdo: RemdoTestApi) =>
-  remdo.validate(() =>
-    NOTES.map((text) => {
-      const note = $getNoteByText(text);
-      return [text, $getState(note, markerState), $getState(note, checkboxState)];
-    })
-  );
 
 it('saves markers, checkboxes and verbatim flags with each note', meta({ fixture: 'flat' }), async ({ remdo }) => {
   await remdo.mutate(() => {
@@ -61,28 +51,14 @@ it('loads only the stored values it holds', meta({ fixture: 'flat' }), async ({ 
   }
 });
 
-it('places a note by its new siblings when it indents or outdents, and keeps its own when it reorders', meta({ fixture: 'flat' }), async ({ remdo }) => {
-  await remdo.mutate(() => {
-    $setState($getNoteByText('note1'), markerState, 'heading:1');
-    const note2 = $getNoteByText('note2');
-    $setState(note2, markerState, 'number:3');
-    $setState(note2, checkboxState, true);
-    $setState($getNoteByText('note3'), markerState, 'number');
-  });
-
-  await placeCaretAtNote(remdo, 'note2');
+it('places a note by its new siblings when it indents or outdents, and keeps its own when it reorders', meta({ document: '- [ ] a\n    - [ ] x\n- b\n- c' }), async ({ remdo }) => {
+  await placeCaretAtNote(remdo, 'b');
   await pressKey(remdo, { key: 'Tab' });
-  expect(readStates(remdo)).toEqual([['note1', 'heading:1', undefined], ['note2', 'bullet', undefined], ['note3', 'number', undefined]]);
+  expect(remdo).toMatchDocument('- [ ] a\n    - [ ] x\n    - [ ] b\n- c');
 
-  await pressKey(remdo, { key: 'Tab', shift: true });
-  const placed = [['note1', 'heading:1', undefined], ['note2', 'number', undefined], ['note3', 'number', undefined]];
-  expect(readStates(remdo)).toEqual(placed);
+  await remdo.dispatchCommand(OUTDENT_NOTES_COMMAND);
+  expect(remdo).toMatchDocument('- [ ] a\n    - [ ] x\n- [ ] b\n- c');
 
   await remdo.dispatchCommand(REORDER_NOTES_DOWN_COMMAND);
-  expect(remdo).toMatchOutline(`
-    - note1
-    - note3
-    - note2
-  `);
-  expect(readStates(remdo)).toEqual(placed);
+  expect(remdo).toMatchDocument('- [ ] a\n    - [ ] x\n- c\n- [ ] b');
 });

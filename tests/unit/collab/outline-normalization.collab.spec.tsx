@@ -4,7 +4,7 @@ import { getNoteKey, meta } from '#tests';
 import { waitFor } from '@testing-library/react';
 import type { ListItemNode } from '@lexical/list';
 import { $getNodeByKey } from 'lexical';
-import { $indentNote } from '#client/editor/outline/indentation';
+import { indentNotes } from '#client/editor/outline/note-ops';
 import { extractOutlineFromEditorState } from '#tests-common/outline';
 import { assertEditorSchema } from '#client/editor/dev/schema/assertEditorSchema';
 import { createCollabPeer } from './_support/remdo-peers';
@@ -68,7 +68,7 @@ describe('collaboration outline normalization', { timeout: COLLAB_LONG_TIMEOUT_M
         }),
         remdo2.mutate(() => {
           const item = $getNodeByKey(note2Key) as ListItemNode;
-          $indentNote(item);
+          indentNotes([item], null);
         }),
       ]);
 
@@ -99,7 +99,7 @@ describe('collaboration outline normalization', { timeout: COLLAB_LONG_TIMEOUT_M
       const note3Key = getNoteKey(remdo, 'note3');
       await remdo.mutate(() => {
         const item = $getNodeByKey(note3Key) as ListItemNode;
-        $indentNote(item);
+        indentNotes([item], null);
       });
       expect(remdo).toMatchOutline(`
         - note1
@@ -119,7 +119,7 @@ describe('collaboration outline normalization', { timeout: COLLAB_LONG_TIMEOUT_M
         }),
         remdo2.mutate(() => {
           const item = $getNodeByKey(note3KeyOnRemdo2) as ListItemNode;
-          $indentNote(item);
+          indentNotes([item], null);
         }),
       ]);
 
@@ -158,7 +158,7 @@ describe('collaboration outline normalization', { timeout: COLLAB_LONG_TIMEOUT_M
         }),
         remdo2.mutate(() => {
           const item = $getNodeByKey(note4Key) as ListItemNode;
-          $indentNote(item);
+          indentNotes([item], null);
         }),
       ]);
 

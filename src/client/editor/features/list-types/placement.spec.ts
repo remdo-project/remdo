@@ -126,12 +126,15 @@ describe('list types per note', () => {
     expect(remdo).toMatchDocument('- [ ] a\n- [ ] p\n    1. x\n        1. z');
   });
 
-  for (const document of ['- a\n- [ ] b\n- c', '- a\n- b\n- [ ] c']) {
-    it(`places notes indented together by the notes around them: ${JSON.stringify(document)}`, meta({ document }), async ({ remdo }) => {
+  for (const [document, indented] of [
+    ['- a\n- [ ] b\n- c', '- a\n    - [ ] b\n    - c'],
+    ['- a\n- b\n- [ ] c', '- a\n    - b\n    - [ ] c'],
+  ]) {
+    it(`keeps the markers of notes indented together with no siblings to take: ${JSON.stringify(document)}`, meta({ document }), async ({ remdo }) => {
       await selectNoteRange(remdo, 'b', 'c');
       await pressKey(remdo, { key: 'Tab' });
 
-      expect(remdo).toMatchDocument('- a\n    - b\n    - c');
+      expect(remdo).toMatchDocument(indented!);
     });
   }
 

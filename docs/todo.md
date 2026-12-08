@@ -152,21 +152,14 @@ Steps, in order:
 1. **Note API.** Give the editor the [note operations](specs/outliner/note-operations.md)
    files already have, so the MCP server, the menu, the toolbars and later
    plugins act on notes alike. Python applies them to files and the browser to
-   the open document's outline tree, which child list types and toggling
-   checked already use; in order:
-   1. `Notes` and note handles, routing each reference to the editor or the
-      notes API, replacing the [editor session](specs/outliner/editor-session.md)'s
-      kinds (its document root, editor note and collection); the menu, search
-      and Home move onto them. Set content given as replacements needs the
-      file's text, so it goes to the notes API, as does Ensure ID until the
-      browser knows the notebook's other IDs: it would keep an ID another
-      document shares.
-   2. Indent, outdent, move up and move down as public
-      commands over operations, with the toolbars and keymap moving onto them
-      and the indentation, reordering and deletion specs reconciled. The
-      editor's own structural operations diverge from note operations until
-      then: a landing heading keeps its kind, a note landing without siblings
-      takes its parent's marker, and a heading can land under a list item.
+   the open document's outline tree, which child list types, toggling checked,
+   indent, outdent, move up and move down already use. What remains is `Notes`
+   and note handles, routing each reference to the editor or the notes API,
+   replacing the [editor session](specs/outliner/editor-session.md)'s kinds
+   (its document root, editor note and collection); the menu, search and Home
+   move onto them. Set content given as replacements needs the file's text, so
+   it goes to the notes API, as does Ensure ID until the browser knows the
+   notebook's other IDs: it would keep an ID another document shares.
 2. **Cutover.** Back up production, stop it, deploy, and check before writes
    reopen; until then a problem rolls back by restoring the backup and
    reverting `main`.
@@ -194,9 +187,12 @@ Steps, in order:
 
 Gaps:
 
-- **Shapes a notebook file can't hold.** Until the Note API's commands,
-  gestures can still put a heading under a list item, or a note right after a
-  heading at that heading's level. The file then saves the nearest shape it
+- **Shapes a notebook file can't hold.** Pasting, splitting and joining notes
+  by deletion still place notes by the editor's own rules rather than
+  [placement](specs/outliner/list-types.md#placement): a landing heading keeps
+  its kind, a note landing without siblings takes its parent's marker, and a
+  heading can land under a list item, or a note right after a heading at that
+  heading's level. The file then saves the nearest shape it
   holds, a list item or the heading's child, while the editor keeps showing
   what was typed and the source pane turns read-only.
 - **Deleting a list before a restart.** Both appliers refuse deleting `a`

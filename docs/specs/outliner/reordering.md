@@ -32,6 +32,11 @@ cascade:
    immediately before its former parent.
 4. If no step is valid, leave the document unchanged.
 
+Each step is a [move](./note-operations.md#operations), and a range moving
+under a new parent lands by [placement](./list-types.md#placement). When
+placement refuses the first valid step, the document remains unchanged rather
+than taking a later step.
+
 ### Reparenting down
 
 Before:
