@@ -490,7 +490,7 @@ class GoogleLoginTests(SessionEmailMixin, TestCase):
         user = User.objects.get(email="new@example.test")
         self.assertEqual(self.session_email(), user.email)
         self.assertFalse(user.has_usable_password())
-        self.assertEqual(list(user.workspace_set.values_list("name", flat=True)), ["New Document"])
+        self.assertEqual(list(user.workspace_set.values_list("name", flat=True)), ["My notebook"])
         self.assertEqual(SocialAccount.objects.get().user, user)
         self.assertFalse(SocialToken.objects.exists())
 
@@ -772,7 +772,7 @@ class EmailSignInTests(SessionEmailMixin, TestCase):
         self.assertEqual(self.session_email(), "new@example.test")
         user = User.objects.get(email="new@example.test")
         self.assertFalse(user.has_usable_password())
-        self.assertEqual(Workspace.objects.get(owner=user).name, "New Document")
+        self.assertEqual(Workspace.objects.get(owner=user).name, "My notebook")
 
     def test_signup_never_stores_a_submitted_password(self):
         self.post(
@@ -1243,7 +1243,7 @@ class StarterWorkspaceTests(TestCase):
     def test_account_creation_supplies_one_workspace_and_updates_preserve_it(self):
         user = User.objects.create_user("starter@example.test", "password")
         workspace = Workspace.objects.get(owner=user)
-        self.assertEqual(workspace.name, "New Document")
+        self.assertEqual(workspace.name, "My notebook")
         self.assertFalse(workspace.members.exists())
         user.first_name = "Changed"
         user.save()
@@ -1281,7 +1281,7 @@ class StarterWorkspaceTests(TestCase):
         for _ in range(2):
             call_command("provision_user", email="fixture@example.test", password="password")
         user = User.objects.get(email="fixture@example.test")
-        self.assertEqual(Workspace.objects.get(owner=user).name, "New Document")
+        self.assertEqual(Workspace.objects.get(owner=user).name, "My notebook")
         Workspace.objects.filter(owner=user).delete()
         call_command("provision_user", email=user.email, password="password")
         self.assertFalse(Workspace.objects.filter(owner=user).exists())

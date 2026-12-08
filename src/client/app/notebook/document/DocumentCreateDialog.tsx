@@ -21,7 +21,7 @@ export function DocumentCreateDialog({
   onClose: () => void;
   onCreate: (title: string) => Promise<void>;
 }) {
-  const [draft, setDraft] = useState(() => suggestName('New Notebook', existingNames));
+  const [draft, setDraft] = useState(() => suggestName('Untitled notebook', existingNames));
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const pendingRef = useRef(false);

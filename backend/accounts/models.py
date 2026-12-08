@@ -56,7 +56,7 @@ def create_starter_workspace(sender, instance, created, raw, **kwargs):
     if created and not raw:
         from workspaces.models import Workspace
 
-        Workspace.objects.create(owner=instance, name="New Document")
+        Workspace.objects.create(owner=instance, name="My notebook")
 
 
 # Pruning on each sign-in keeps the session table bounded without a scheduled job.

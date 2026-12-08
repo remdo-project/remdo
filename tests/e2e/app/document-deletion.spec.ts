@@ -8,7 +8,7 @@ import { ensureReady } from '../editor/_support/bridge';
 test('owner deletes a notebook from its Home row after confirming', async ({ page }) => {
   await page.goto('/');
   const notebookList = page.getByRole('list', { name: 'Notebooks', exact: true });
-  await notebookList.getByRole('button', { name: 'New Document', exact: true }).click();
+  await notebookList.getByRole('button', { name: 'My notebook', exact: true }).click();
   await expect(page).toHaveURL(/\/n\/[A-Za-z0-9]+$/u);
   const docId = new URL(page.url()).pathname.slice(3);
   await ensureReady(page);

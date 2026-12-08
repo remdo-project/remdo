@@ -20,7 +20,7 @@ sign-in](../runtime/configuration.md#email-delivery). The
 [deployment account bootstrap](../runtime/configuration.md#deployment-accounts)
 creates the configured accounts at startup, and operators create further
 accounts through Django administration. Password signup is closed.
-Creating an account also creates one empty [notebook](../notebooks/store.md#definitions) titled **New Document**.
+Creating an account also creates one empty [notebook](../notebooks/store.md#definitions) titled **My notebook**.
 Account and notebook creation succeed together. Later account updates and reads
 leave the account's notebooks unchanged.
 

@@ -108,7 +108,7 @@ test.describe('Routing', () => {
     await page.reload();
     await expect(homeSearch(page)).toBeFocused();
     await expect(page.getByRole('list', { name: 'Notebooks', exact: true })
-      .getByRole('button', { name: 'New Document', exact: true })).toBeVisible();
+      .getByRole('button', { name: 'My notebook', exact: true })).toBeVisible();
   });
 
   unauthenticatedTest('serves the public home at the root when signed out', async ({ page }) => {

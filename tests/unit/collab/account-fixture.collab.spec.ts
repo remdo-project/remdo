@@ -9,7 +9,7 @@ import type { components } from '#platform/http/api-schema';
 
 const listed = async (client: APIRequestContext) => {
   const account = await (await client.get('/api/notes/me', { failOnStatusCode: true })).json() as components['schemas']['Note'];
-  return account.children!.filter(child => child.text !== 'New Document');
+  return account.children!.filter(child => child.text !== 'My notebook');
 };
 const sharing = async (client: APIRequestContext) =>
   await (await client.get('/api/notebooks', { failOnStatusCode: true })).json() as components['schemas']['NotebookSharing'][];

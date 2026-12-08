@@ -41,11 +41,11 @@ describe('home notebook creation', () => {
   });
 
   it.each([
-    { names: [], suggestion: 'New Notebook' },
-    { names: ['New Notebook'], suggestion: 'New Notebook 1' },
-    { names: ['New Notebook', 'New Notebook 1'], suggestion: 'New Notebook 2' },
-    { names: ['New Notebook', 'New Notebook 2'], suggestion: 'New Notebook 1' },
-    { names: [' new notebook ', 'NEW NOTEBOOK 1'], suggestion: 'New Notebook 2' },
+    { names: [], suggestion: 'Untitled notebook' },
+    { names: ['Untitled notebook'], suggestion: 'Untitled notebook 1' },
+    { names: ['Untitled notebook', 'Untitled notebook 1'], suggestion: 'Untitled notebook 2' },
+    { names: ['Untitled notebook', 'Untitled notebook 2'], suggestion: 'Untitled notebook 1' },
+    { names: [' untitled notebook ', 'UNTITLED NOTEBOOK 1'], suggestion: 'Untitled notebook 2' },
   ])('selects $suggestion against the existing names $names', async ({ names, suggestion }) => {
     const server = serveNamedNotebooks(names);
     const router = renderDocumentRoute('/');
@@ -132,8 +132,8 @@ describe('home notebook creation', () => {
       await screen.findByRole('button', { name, hidden: true });
     };
 
-    await relist('New Notebook');
-    expect(input).toHaveValue('New Notebook');
+    await relist('Untitled notebook');
+    expect(input).toHaveValue('Untitled notebook');
 
     fireEvent.change(input, { target: { value: 'My draft' } });
     await relist('My draft');
