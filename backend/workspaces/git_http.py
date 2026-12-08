@@ -1,6 +1,7 @@
 """Read-only Git access to notebooks over Git's smart HTTP protocol."""
 
 import gzip
+import zlib
 from io import BytesIO
 
 from accounts.git_tokens import user_for
@@ -19,6 +20,28 @@ from . import store
 from .models import Workspace
 
 UPLOAD_PACK = "git-upload-pack"
+# Far above what negotiating a notebook's history sends, and a gzip body can expand far beyond
+# its own size.
+MAX_REQUEST_BYTES = 10 * 1024 * 1024
+
+
+class RequestTooLarge(Exception):
+    pass
+
+
+class _Limited:
+    def __init__(self, stream):
+        self.stream = stream
+        self.remaining = MAX_REQUEST_BYTES
+
+    def read(self, size=-1):
+        if size < 0 or size > self.remaining:
+            size = self.remaining + 1
+        data = self.stream.read(size)
+        self.remaining -= len(data)
+        if self.remaining < 0:
+            raise RequestTooLarge
+        return data
 
 
 class _Backend(Backend):
@@ -106,9 +129,11 @@ def upload_pack(request, notebook_id):
         UploadPackHandler(
             _Backend(workspace),
             ["/"],
-            ReceivableProtocol(body.read, output.write),
+            ReceivableProtocol(_Limited(body).read, output.write),
             stateless_rpc=True,
         ).handle()
-    except GitProtocolError:
+    except RequestTooLarge:
+        return _plain(413, "Git request too large.")
+    except GitProtocolError, gzip.BadGzipFile, zlib.error, EOFError:
         return _plain(400, "Invalid Git request.")
     return HttpResponse(output.getvalue(), content_type=f"application/x-{UPLOAD_PACK}-result")

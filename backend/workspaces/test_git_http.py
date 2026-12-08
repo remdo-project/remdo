@@ -156,11 +156,12 @@ class UploadPackRequestTests(TestCase):
         token = git_tokens.issue(self.owner, "Laptop")
         self.authorization = "Basic " + base64.b64encode(f"git:{token}".encode()).decode()
 
-    def upload_pack(self, want, encoding=None):
+    def upload_pack(self, want, encoding=None, haves=0):
         """Request the pack for `want`, as Git does after reading the refs."""
         request = (
             pkt_line(f"want {want} side-band-64k thin-pack ofs-delta\n".encode())
             + pkt_line(None)
+            + pkt_line(f"have {want}\n".encode()) * haves
             + pkt_line(b"done\n")
         )
         headers = {"Authorization": self.authorization}
@@ -180,6 +181,22 @@ class UploadPackRequestTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"PACK", response.content)
+
+    def test_a_request_expanding_past_the_limit_is_refused(self):
+        with patch("workspaces.git_http.MAX_REQUEST_BYTES", 64 * 1024):
+            response = self.upload_pack(self.head, encoding="gzip", haves=2000)
+
+        self.assertEqual(response.status_code, 413)
+
+    def test_a_corrupt_gzip_body_is_refused(self):
+        response = self.client.post(
+            f"/git/{self.workspace.pk}.git/git-upload-pack",
+            b"not gzip",
+            content_type="application/x-git-upload-pack-request",
+            headers={"Authorization": self.authorization, "Content-Encoding": "gzip"},
+        )
+
+        self.assertEqual(response.status_code, 400)
 
     def test_a_save_after_the_refs_were_read_leaves_the_advertised_head_fetchable(self):
         store.commit(
