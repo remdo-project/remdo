@@ -329,6 +329,19 @@ describe('applying to an editor', () => {
     expect(withoutCacheIds(editor.getEditorState().read($readTree))).toEqual(withoutCacheIds({ id: null, children: [note('id:: x')] }));
   });
 
+  it('rewrites the marker of a note shared with the read tree that lands after a numbered note', () => {
+    const editor = editorWith({ id: null, children: [note('x', { marker: { kind: 'number', start: 1 } }), note('y', { marker: { kind: 'number', start: null } })] });
+    let swapped: Document | undefined;
+
+    editor.update(() => {
+      const base = $readTree();
+      swapped = { id: null, children: [base.children[1]!, base.children[0]!] };
+      $applyTree(swapped, base);
+    }, { discrete: true });
+
+    expect(editor.getEditorState().read($readTree)).toEqual(swapped);
+  });
+
   it('deletes every note the tree doesn\'t hold, including a second holder of a cache ID', () => {
     const editor = editorWith({ id: null, children: [note('first'), note('second')] });
     const [first, second] = editor.getEditorState().read($readTree).children as OutlineNote[];

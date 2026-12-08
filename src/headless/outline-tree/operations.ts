@@ -101,8 +101,9 @@ export function applyOperations(tree: Document, operations: readonly NoteOperati
 
 /** Apply `operations` to the editor's document as one change, with each one's result. */
 export function $applyNoteOperations(operations: readonly NoteOperation[]): OperationResult[] {
-  const { tree, results } = applyOperations($readTree(), operations);
-  $applyTree(tree);
+  const base = $readTree();
+  const { tree, results } = applyOperations(base, operations);
+  $applyTree(tree, base);
   return results;
 }
 

@@ -24,11 +24,14 @@ import type { Document, OutlineNote, Run, TreeNote } from './tree';
 /**
  * Change the editor to hold `document`, matching notes by cache ID, then notes without one by
  * identical content among siblings. Notes already as the tree says, and their unchanged text, are
- * left unwritten. Call inside an editor update.
+ * left unwritten. `base`, the tree read from the editor earlier in this update, lets the notes
+ * `document` shares with it go unread, as an edit of it shares the notes it leaves. Call inside an
+ * editor update.
  */
-export function $applyTree(document: Document): void {
+export function $applyTree(document: Document, base?: Document): void {
   const root = $getRoot();
   if ($getDocumentTextId(root) !== document.id) $setDocumentTextId(root, document.id);
+  let shared = base && !$shouldNormalizeOutlineRoot(root) ? previousSiblings(base.children) : null;
   if ($shouldNormalizeOutlineRoot(root)) $normalizeOutlineRoot(root);
   const list = $requireRootContentList();
   const live = new Map<string, ListItemNode>();
@@ -37,16 +40,30 @@ export function $applyTree(document: Document): void {
     items.push(item);
     const cacheId = $getNoteId(item);
     if (cacheId === null) return;
+    shared = live.has(cacheId) ? null : shared;
     if (live.has(cacheId)) $setCacheId(item, createUniqueNoteId(), live);
     else live.set(cacheId, item);
   });
   const holder = document.id === null ? undefined : live.get(document.id);
   if (holder) $setCacheId(holder, createUniqueNoteId(), live);
-  const matching = $matchByIds(document.children, live, document.id);
+  const matching = $matchByIds(document.children, live, document.id, holder ? null : shared);
   $applyChildren(list, document.children, matching);
   for (const item of items) {
     if (!matching.kept.has(item.getKey()) && item.isAttached()) removeNoteSubtree(item);
   }
+}
+
+/**
+ * Each note of `notes` and their descendants, with the note before it among its siblings; none
+ * when a note has no cache ID, as an unread note couldn't be matched to its item.
+ */
+function previousSiblings(notes: readonly TreeNote[], found = new Map<TreeNote, TreeNote | undefined>()): Map<TreeNote, TreeNote | undefined> | null {
+  for (const [index, note] of notes.entries()) {
+    if (note.cacheId === null) return null;
+    found.set(note, notes[index - 1]);
+    if (note.kind === 'outline' && !previousSiblings(note.children, found)) return null;
+  }
+  return found;
 }
 
 // In document order, so the first of two items holding one cache ID keeps it.
@@ -68,6 +85,8 @@ interface Matching {
   targets: Map<TreeNote, ListItemNode>;
   /** The tree note each written ID belongs to: the first, in document order, to give it. */
   owners: Map<string, TreeNote>;
+  /** The notes the editor already holds as read, each with the note it followed. */
+  shared: ReadonlyMap<TreeNote, TreeNote | undefined> | null;
 }
 
 /**
@@ -75,8 +94,10 @@ interface Matching {
  * IDs, each in document order, so a written ID keeps its note and the first tree note giving it
  * takes it.
  */
-function $matchByIds(notes: readonly TreeNote[], live: Map<string, ListItemNode>, documentId: string | null): Matching {
-  const matching: Matching = { live, documentId, kept: new Set(), targets: new Map(), owners: new Map() };
+function $matchByIds(
+  notes: readonly TreeNote[], live: Map<string, ListItemNode>, documentId: string | null, shared: Matching['shared'],
+): Matching {
+  const matching: Matching = { live, documentId, kept: new Set(), targets: new Map(), owners: new Map(), shared };
   const claim = (note: TreeNote, item: ListItemNode | undefined) => {
     if (!item || matching.kept.has(item.getKey()) || matching.targets.has(note)) return;
     matching.kept.add(item.getKey());
@@ -137,8 +158,11 @@ function $applyChildren(list: ListNode, notes: readonly TreeNote[], matching: Ma
       $place(list, previous, getNodesForNote(item));
       if ($isListNode(from)) maybeRemoveEmptyWrapper(from);
     }
-    $updateNote(item, note, isNumbered(notes[index - 1]));
-    if (note.kind === 'outline') {
+    const afterNumber = isNumbered(notes[index - 1]);
+    const read = matching.shared?.has(note) === true;
+    // A numbered note's marker reads by the note before it.
+    if (!read || isNumbered(matching.shared!.get(note)) !== afterNumber) $updateNote(item, note, afterNumber);
+    if (note.kind === 'outline' && !read) {
       $claimWrittenId(item, note, matching);
       if (note.children.length > 0) $applyChildren($getOrCreateChildList(item), note.children, matching);
     }

@@ -40,5 +40,5 @@ export function checkedTree(tree: Document, targets: readonly string[], state: S
 export function $setNotesChecked(targets: readonly ListItemNode[], state: SetNoteCheckedPayload['state']): void {
   const tree = $readTree();
   const changed = checkedTree(tree, targets.map($requireContentItemNoteId), state);
-  if (changed !== tree) $applyTree(changed);
+  if (changed !== tree) $applyTree(changed, tree);
 }
