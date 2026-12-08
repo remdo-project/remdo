@@ -18,7 +18,7 @@ type Ref = string | null;
 
 export type NoteOperation =
   | { op: 'insert'; parent: Ref; text: string; position?: Position; sibling?: string }
-  | { op: 'move'; target: Ref; parent: Ref; position?: Position; sibling?: string }
+  | { op: 'move'; target: Ref; parent: Ref; position?: Position; sibling?: string; through?: string }
   | { op: 'delete'; target: Ref; withChildren?: boolean }
   | { op: 'setText'; target: Ref; text?: string; replacements?: ReadonlyArray<{ old: string; new: string }> }
   | { op: 'setListType'; target: Ref; listType: ListType }
@@ -57,6 +57,7 @@ const CANT_HOLD = 'the text format can\'t hold the notes that way, such as a hea
 const NO_STRIKE = 'a note here would have neither a checkbox nor text to strike through, so it can\'t read as checked.';
 const CHANGES_OTHERS = 'it would also add, remove or move notes, or change their kinds, texts or IDs; Set text changes only this note\'s own text.';
 const NO_ID_PLACE = 'target: its text has no place for an ID.';
+const THROUGH = 'through: it isn\'t target or a later sibling of it.';
 
 const OFFERED: Record<'document' | 'outline' | 'body', ReadonlyArray<NoteOperation['op']>> = {
   document: ['insert', 'setListType', 'setContent', 'ensureId'],
@@ -191,10 +192,12 @@ class Call {
     if (parent?.kind === 'body') this.refuse('parent: a note moves under its document or one of the document\'s outline notes.');
     const held = parent ?? this.tree;
     const landing = !held.children.includes(note);
-    const [detachedTree, node] = detached(this.tree, note.cacheId!);
-    if (inOrder([node]).some((each) => each.cacheId === operation.parent)) this.refuse('parent: a note can\'t move under itself.');
+    if (operation.through !== undefined) this.note(operation.through, 'through');
+    const [detachedTree, nodes] = detached(this.tree, note.cacheId!, operation.through);
+    if (nodes.length === 0) this.refuse(THROUGH);
+    if (inOrder(nodes).some((each) => each.cacheId === operation.parent)) this.refuse('parent: a note can\'t move under itself.');
     const [tree, newParent] = edited(detachedTree, operation.parent);
-    newParent.children = this.placed(newParent, [node], operation, landing);
+    newParent.children = this.placed(newParent, nodes, operation, landing);
     this.change(tree, `parent: ${CANT_HOLD}`);
     return { ref: note.cacheId };
   }
@@ -329,16 +332,20 @@ function edited(tree: Document, cacheId: Ref): [Document, Owner | TreeNote] {
   return copied(tree, cacheId === null ? [] : pathTo(tree.children, cacheId)!);
 }
 
-/** A copy of `tree` without its note holding `cacheId`, and that note; a numbered list it started keeps its start. */
-function detached(tree: Document, cacheId: string): [Document, TreeNote] {
+/**
+ * A copy of `tree` without its note holding `cacheId` and the siblings after it through the one
+ * holding `through`, and those notes, none when no later sibling holds `through`; a numbered list
+ * they started keeps its start.
+ */
+function detached(tree: Document, cacheId: string, through = cacheId): [Document, TreeNote[]] {
   const path = pathTo(tree.children, cacheId)!;
   const at = path.pop()!;
   const [copy, parent] = copied(tree, path) as [Document, Owner];
   const rest = parent.children;
-  const [node] = rest.splice(at, 1) as [TreeNote];
-  const start = startOf(node);
+  const nodes = rest.splice(at, rest.findIndex((note) => note.cacheId === through) + 1 - at);
+  const start = nodes.length > 0 ? startOf(nodes[0]) : null;
   if (start !== null && isNumbered(rest[at]) && startOf(rest[at]) === null) rest[at] = starting(rest[at]!, start);
-  return [copy, node];
+  return [copy, nodes];
 }
 
 /** `children` with the notes landed at [first, end) numbered as part of a numbered list they join (list-types.md, under Placement). */

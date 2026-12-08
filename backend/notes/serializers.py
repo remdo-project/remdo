@@ -119,6 +119,7 @@ class OperationSerializer(serializers.Serializer):
     withChildren = serializers.BooleanField(required=False)
     position = serializers.ChoiceField(["first", "last", "before", "after"], required=False)
     sibling = serializers.CharField(required=False)
+    through = serializers.CharField(required=False)
     listType = serializers.ChoiceField(list(LIST_TYPES), required=False)
     checked = serializers.BooleanField(required=False)
 

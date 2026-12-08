@@ -336,6 +336,7 @@ export interface components {
             withChildren?: boolean;
             position?: components["schemas"]["PositionEnum"];
             sibling?: string;
+            through?: string;
             listType?: components["schemas"]["ListTypeEnum"];
             checked?: boolean;
         };

@@ -41,7 +41,7 @@ class OperationCaseTests(TestCase):
         operations = []
         for operation in case["operations"]:
             named = {}
-            for field in ("target", "parent", "sibling"):
+            for field in ("target", "parent", "sibling", "through"):
                 if field in operation:
                     [named[field]] = refs[operation[field]]
             operations.append({**operation, **named})

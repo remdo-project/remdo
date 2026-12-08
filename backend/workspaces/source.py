@@ -88,21 +88,26 @@ def _edited(tree, cache_id=None):
     return _copied(tree, _path(tree["children"], cache_id) if cache_id is not None else [])
 
 
-def _detached(tree, cache_id):
-    """A copy of `tree` without its note holding `cache_id`, and that note; a numbered list it
-    started keeps its start."""
+def _detached(tree, cache_id, through=None):
+    """A copy of `tree` without its note holding `cache_id` and the siblings after it through the
+    one holding `through`, and those notes, none when no later sibling holds `through`; a
+    numbered list they started keeps its start."""
     *above, at = _path(tree["children"], cache_id)
     copied, parent = _copied(tree, above)
     rest = parent["children"] = list(parent["children"])
-    node = rest.pop(at)
+    last = cache_id if through is None else through
+    end = next((index + 1 for index, child in enumerate(rest) if child["cacheId"] == last), 0)
+    nodes = rest[at:end]
+    del rest[at:end]
     if (
-        _start(node) is not None
+        nodes
+        and _start(nodes[0]) is not None
         and at < len(rest)
         and _numbered(rest[at])
         and _start(rest[at]) is None
     ):
-        rest[at] = _starting(rest[at], _start(node))
-    return copied, node
+        rest[at] = _starting(rest[at], _start(nodes[0]))
+    return copied, nodes
 
 
 def _marker_views(parsed):
@@ -1097,16 +1102,23 @@ class TextNote(Note):
         ref = self.ref()
         held = parent.note if isinstance(parent, TextNote) else parent.parsed
         landing = not any(child is self.note for child in held.children)
-        tree, node = _detached(self.document.outline, self.cache_id)
-        if new_parent in {note["cacheId"] for note in outline_tree.in_order([node])}:
+        through = None
+        if "through" in operation:
+            last = self.call.note(operation["through"], "through")
+            if not isinstance(last, TextNote) or last.path != self.path:
+                self.call.refuse("INVALID_ARGUMENT", THROUGH)
+            through = last.cache_id
+        tree, nodes = _detached(self.document.outline, self.cache_id, through)
+        if not nodes:
+            self.call.refuse("INVALID_ARGUMENT", THROUGH)
+        if new_parent in {note["cacheId"] for note in outline_tree.in_order(nodes)}:
             self.call.refuse("INVALID_ARGUMENT", "parent: a note can't move under itself.")
         tree, new = _edited(tree, new_parent)
-        new["children"] = self.document.placed(new, [node], operation, landing)
+        new["children"] = self.document.placed(new, nodes, operation, landing)
+        moved = [self.document.note_with_cache_id(node["cacheId"]).note for node in nodes]
         # A body read under a list item loses its quoting, so moved across that line it keeps
         # its lines only when given them.
-        bodies = [
-            (each, note.source) for note, each in _pairs([self.note], [node]) if note.kind == "body"
-        ]
+        bodies = [(each, note.source) for note, each in _pairs(moved, nodes) if note.kind == "body"]
         self.document.change(tree, "INVALID_ARGUMENT", f"parent: {CANT_HOLD}", bodies)
         return {"ref": ref}
 
@@ -1128,6 +1140,7 @@ class TextNote(Note):
 
 
 NO_ID_PLACE = "target: its text has no place for an ID."
+THROUGH = "through: it isn't target or a later sibling of it."
 CANT_HOLD = (
     "the text format can't hold the notes that way, such as a heading under a list item, or two "
     "bodies side by side."

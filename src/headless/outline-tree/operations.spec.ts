@@ -47,7 +47,7 @@ describe.each(readdirSync(CASES).filter((name) => name.endsWith('.yaml')))('%s',
     const { tree, refs } = seeded(before);
     const named = operations.map((operation) => {
       const out: Record<string, unknown> = { ...operation };
-      for (const field of ['target', 'parent', 'sibling']) {
+      for (const field of ['target', 'parent', 'sibling', 'through']) {
         if (typeof operation[field] === 'string') out[field] = operation[field] === DOCUMENT ? null : refs.get(operation[field]);
       }
       return out as unknown as NoteOperation;

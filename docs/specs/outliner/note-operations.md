@@ -24,7 +24,9 @@ agents and integrations use them alike.
    by [placement](./list-types.md#placement).
    **Deterministic.**
 3. **Move** puts a note, with its children, under a new parent in the same
-   notebook, at a position as for Insert, where it lands by placement.
+   notebook, at a position as for Insert, where it lands by placement. Given a
+   later sibling, it moves the note through that sibling, and the notes between,
+   together.
    **Deterministic.**
 4. **Delete** removes a note. A note with children is removed only when the
    operation says so, along with its children. **Deterministic.**

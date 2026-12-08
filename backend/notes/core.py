@@ -139,7 +139,7 @@ class Call:
 
     def unordered(self, parent, operation):
         """Refuse a position among `parent`'s children, which it lists by name."""
-        for field in ("position", "sibling"):
+        for field in ("position", "sibling", "through"):
             if field in operation:
                 self.refuse(
                     "INVALID_ARGUMENT", f"{field}: {_a(parent.kind)} lists its children by name."

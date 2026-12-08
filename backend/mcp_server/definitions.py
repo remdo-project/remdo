@@ -367,6 +367,11 @@ NOTE_TOOLS = [
             "target": {**REF, "description": "The note to move."},
             "parent": {**REF, "description": "The note to move it under."},
             **POSITION,
+            "through": {
+                **REF,
+                "description": "A later sibling of target, to move target through it with the "
+                "notes between, together.",
+            },
             "dryRun": DRY_RUN,
         },
         ["target", "parent"],

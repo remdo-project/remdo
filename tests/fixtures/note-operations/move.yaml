@@ -202,3 +202,58 @@
   operations:
     - {op: move, target: "---\ntitle: T\n---", parent: README.md}
   refused: INVALID_ARGUMENT
+
+- name: notes moved through a sibling land together, judged by the siblings that stay
+  before: |
+    - a
+    - [ ] b
+    - c
+  operations:
+    - {op: move, target: b, parent: a, through: c}
+  after: |
+    - a
+        - [ ] b
+        - c
+
+- name: notes moved through a sibling take the marker of their new siblings
+  before: |
+    - a
+        - [ ] x
+    - b
+    - c
+  operations:
+    - {op: move, target: b, parent: a, through: c}
+  after: |
+    - a
+        - [ ] x
+        - [ ] b
+        - [ ] c
+
+- name: notes moved through a sibling keep their order and the list's start
+  before: |
+    3. a
+    4. b
+    5. c
+  operations:
+    - {op: move, target: a, parent: README.md, position: after, sibling: c, through: b}
+  after: |
+    3. c
+    4. a
+    4. b
+
+- name: through naming an earlier sibling
+  before: |
+    - a
+    - b
+  operations:
+    - {op: move, target: b, parent: README.md, position: first, through: a}
+  refused: INVALID_ARGUMENT
+
+- name: through naming a note other than a sibling
+  before: |
+    - a
+        - a1
+    - b
+  operations:
+    - {op: move, target: a, parent: b, through: a1}
+  refused: INVALID_ARGUMENT
