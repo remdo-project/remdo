@@ -312,7 +312,7 @@ def _fill(note, content, inline, checkbox=False):
     name = _looks_named(content)
     if name:
         note.name = name.group(1)
-        tokens = _strip_prefix(tokens, re.compile(re.escape(note.name) + ":: ?"))
+        tokens = _strip_prefix(tokens, re.compile(note.name + ":: ?"))
         content = content[name.end() :]
     note.runs = _runs(tokens, content)
 
