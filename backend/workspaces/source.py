@@ -90,18 +90,19 @@ def _edited(tree, cache_id=None):
 
 def _detached(tree, cache_id):
     """A copy of `tree` without its note holding `cache_id`, and that note; a numbered list it
-    started keeps its start, and a restart at 1 it came before, now starting a list, drops its
-    start."""
+    started keeps its start."""
     *above, at = _path(tree["children"], cache_id)
     copied, parent = _copied(tree, above)
     rest = parent["children"] = list(parent["children"])
     node = rest.pop(at)
-    if at < len(rest):
-        following = rest[at]
-        if _start(node) is not None and _numbered(following) and _start(following) is None:
-            rest[at] = _starting(following, _start(node))
-        elif _start(following) == 1 and not (at and _numbered(rest[at - 1])):
-            rest[at] = _starting(following, None)
+    if (
+        _start(node) is not None
+        and at < len(rest)
+        and _numbered(rest[at])
+        and _start(rest[at]) is None
+    ):
+        rest[at] = _starting(rest[at], _start(node))
+    _unrestart(rest, at, at + 1)
     return copied, node
 
 
@@ -160,7 +161,16 @@ def _landed(children, first, end):
     ):
         children[run] = _starting(children[run], _start(children[end]))
         children[end] = _starting(children[end], None)
+    _unrestart(children, first, end + 1)
     return children
+
+
+def _unrestart(children, first, end):
+    """Drops each start of 1 heading a list among `children` in [first, end), which the file
+    reads as no start."""
+    for at in range(first, min(end, len(children))):
+        if _start(children[at]) == 1 and not (at and _numbered(children[at - 1])):
+            children[at] = _starting(children[at], None)
 
 
 def _is_heading(note):

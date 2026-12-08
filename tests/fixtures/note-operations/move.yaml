@@ -149,6 +149,16 @@
     1. b
     1. a
 
+- name: a restart at 1 moving first starts the list
+  before: |
+    1. a
+    1) b
+  operations:
+    - {op: move, target: b, parent: README.md, position: first}
+  after: |
+    1. b
+    1. a
+
 - name: a moved note takes the marker of its new siblings
   before: |
     - a

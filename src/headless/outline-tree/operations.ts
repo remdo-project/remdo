@@ -75,6 +75,8 @@ const isHeading = (note: Owner | TreeNote | undefined): note is Heading =>
   note !== undefined && 'kind' in note && note.kind === 'outline' && note.marker.kind === 'heading';
 const startOf = (note: TreeNote | undefined) => (note?.kind === 'outline' && note.marker.kind === 'number' ? note.marker.start : null);
 const starting = (note: TreeNote, start: number | null): TreeNote => ({ ...(note as OutlineNote), marker: { kind: 'number', start } });
+/** Whether `note` has a start of 1 heading a list, which the file reads as no start. */
+const unreadStart = (note: TreeNote | undefined, previous: TreeNote | undefined) => startOf(note) === 1 && !isNumbered(previous);
 
 const isChecked = (note: OutlineNote) => (note.checkbox === null ? isStruck(note.runs) : note.checkbox === 'checked');
 
@@ -328,10 +330,7 @@ function edited(tree: Document, cacheId: Ref): [Document, Owner | TreeNote] {
   return copied(tree, cacheId === null ? [] : pathTo(tree.children, cacheId)!);
 }
 
-/**
- * A copy of `tree` without its note holding `cacheId`, and that note; a numbered list it started
- * keeps its start, and a restart at 1 it came before, now starting a list, drops its start.
- */
+/** A copy of `tree` without its note holding `cacheId`, and that note; a numbered list it started keeps its start. */
 function detached(tree: Document, cacheId: string): [Document, TreeNote] {
   const path = pathTo(tree.children, cacheId)!;
   const at = path.pop()!;
@@ -340,8 +339,15 @@ function detached(tree: Document, cacheId: string): [Document, TreeNote] {
   const [node] = rest.splice(at, 1) as [TreeNote];
   const start = startOf(node);
   if (start !== null && isNumbered(rest[at]) && startOf(rest[at]) === null) rest[at] = starting(rest[at]!, start);
-  else if (startOf(rest[at]) === 1 && !isNumbered(rest[at - 1])) rest[at] = starting(rest[at]!, null);
+  unrestart(rest, at, at + 1);
   return [copy, node];
+}
+
+/** Drops each unread start among `children` in [first, end). */
+function unrestart(children: TreeNote[], first: number, end: number) {
+  for (let at = first; at < Math.min(end, children.length); at += 1) {
+    if (unreadStart(children[at], children[at - 1])) children[at] = starting(children[at]!, null);
+  }
 }
 
 /** `children` with the notes landed at [first, end) numbered as part of a numbered list they join (list-types.md, under Placement). */
@@ -355,6 +361,7 @@ function landed(children: TreeNote[], first: number, end: number): TreeNote[] {
     children[run] = starting(children[run]!, start);
     children[end] = starting(children[end]!, null);
   }
+  unrestart(children, first, end + 1);
   return children;
 }
 
@@ -517,7 +524,7 @@ export function unheld(tree: Document): string[] {
       }
       // The writer escapes a list item's name of `id`, which would otherwise read as an ID line.
       if (note.name === 'id' && !isHeading(note)) key('id-name');
-      if (number > 999_999_999 || (note.marker.kind === 'number' && note.marker.start === 1 && !isNumbered(previous))) key('number');
+      if (number > 999_999_999 || unreadStart(note, previous)) key('number');
       const nested = isHeading(note) ? depth : depth + 1;
       // A note's ID line is a list item nested one deeper.
       if (nested + (note.id === null ? 0 : 1) >= 200) key('depth');
