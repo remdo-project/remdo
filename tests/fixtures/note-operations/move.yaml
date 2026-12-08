@@ -159,6 +159,16 @@
     1. b
     1. a
 
+- name: a restart at 1 keeps its start when the note before it moves in place
+  before: |
+    1. a
+    1) b
+  operations:
+    - {op: move, target: a, parent: README.md, position: first}
+  after: |
+    1. a
+    1) b
+
 - name: a moved note takes the marker of its new siblings
   before: |
     - a

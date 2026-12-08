@@ -1106,12 +1106,16 @@ class TextNote(Note):
         new_parent = parent.cache_id if isinstance(parent, TextNote) else None
         ref = self.ref()
         held = parent.note if isinstance(parent, TextNote) else parent.parsed
-        landing = not any(child is self.note for child in held.children)
+        at = next((at for at, child in enumerate(held.children) if child is self.note), None)
         tree, node = _detached(self.document.outline, self.cache_id)
         if new_parent in {note["cacheId"] for note in outline_tree.in_order([node])}:
             self.call.refuse("INVALID_ARGUMENT", "parent: a note can't move under itself.")
         tree, new = _edited(tree, new_parent)
-        new["children"] = self.document.placed(new, [node], operation, landing)
+        new["children"] = self.document.placed(new, [node], operation, at is None)
+        # Detaching reads a restart after the note as its list's start, so a move that keeps
+        # the note in place changes nothing.
+        if at is not None and new["children"][at]["cacheId"] == self.cache_id:
+            return {"ref": ref}
         # A body read under a list item loses its quoting, so moved across that line it keeps
         # its lines only when given them.
         bodies = [

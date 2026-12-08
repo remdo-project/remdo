@@ -191,11 +191,14 @@ class Call {
     const parent = this.note(operation.parent, 'parent');
     if (parent?.kind === 'body') this.refuse('parent: a note moves under its document or one of the document\'s outline notes.');
     const held = parent ?? this.tree;
-    const landing = !held.children.includes(note);
+    const at = held.children.indexOf(note);
+    const landing = at === -1;
     const [detachedTree, node] = detached(this.tree, note.cacheId!);
     if (inOrder([node]).some((each) => each.cacheId === operation.parent)) this.refuse('parent: a note can\'t move under itself.');
     const [tree, newParent] = edited(detachedTree, operation.parent);
     newParent.children = this.placed(newParent, [node], operation, landing);
+    // Detaching reads a restart after the note as its list's start, so a move that keeps the note in place changes nothing.
+    if (newParent.children[at]?.cacheId === note.cacheId) return { ref: note.cacheId };
     this.change(tree, `parent: ${CANT_HOLD}`);
     return { ref: note.cacheId };
   }
