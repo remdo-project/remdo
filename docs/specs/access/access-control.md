@@ -255,9 +255,8 @@ established collaboration connections keep their authorization until disconnect.
 A Git token lets Git read, as its user and under their current
 [access](#sources), the notebooks they can open, through
 [Git access](../notebooks/store.md#git-access); it authenticates nothing else.
-Staff and superuser accounts can use Git tokens. A token expires a year after
-its creation, and a deactivated account's tokens authenticate nothing.
-**Deterministic.**
+A token expires a year after its creation, and a deactivated account's tokens
+authenticate nothing. **Deterministic.**
 
 A signed-in user's **Git tokens** page creates a token and shows it only then;
 a token left unnamed is named after its creation date. A user holds at most 10
