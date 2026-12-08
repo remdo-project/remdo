@@ -20,8 +20,8 @@ agents and integrations use them alike.
 2. **Insert** adds new notes under a parent: outline notes and bodies
    from a Markdown fragment, or notebooks, which may
    come with their document's content. In a document, the position is first,
-   after any bodies the parent starts with, which read as its own text, last,
-   or before or after a sibling, and the fragment's top-level notes land
+   last, or before or after a sibling, first coming after any bodies the parent
+   starts with, which read as its own text. The fragment's top-level notes land
    by [placement](./list-types.md#placement); a body landing beside another
    body is refused. **Deterministic.**
 3. **Move** puts a note, with its children, under a new parent in the same

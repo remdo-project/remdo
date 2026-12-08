@@ -244,3 +244,21 @@
     - b
 
     - a
+
+- name: a note inserted first in a document, after its front matter
+  before: |
+    ---
+    t: x
+    ---
+
+    - a
+  operations:
+    - {op: insert, parent: README.md, text: "- b", position: first}
+  after: |
+    ---
+    t: x
+    ---
+
+    - b
+
+    - a

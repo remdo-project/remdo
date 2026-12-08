@@ -104,7 +104,8 @@ def call(user, operations, expected=None, dry_run=False):
         try:
             sources = {parse_ref(ref)[0] for ref in refs or [ACCOUNT_ROOT]}
             sibling = {parse_ref(operation["sibling"])[0]} if "sibling" in operation else sources
-            through = {parse_ref(operation["through"])[0]} if "through" in operation else sources
+            moves_through = "through" in operation and operation["op"] == "move"
+            through = {parse_ref(operation["through"])[0]} if moves_through else sources
         except ValueError as error:
             raise Refusal("INVALID_ARGUMENT", str(error), index) from error
         if len(sources) > 1:
