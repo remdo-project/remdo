@@ -1196,6 +1196,11 @@ class VerifyExistingAddressesMigrationTests(TransactionTestCase):
     before = [("accounts", "0003_productupdatesubscription")]
     after = [("accounts", "0004_verify_existing_email_addresses")]
 
+    def tearDown(self):
+        # Later tests need the latest schema, including tables added after `after`.
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
+
     def test_only_accounts_without_an_address_record_gain_a_verified_one(self):
         executor = MigrationExecutor(connection)
         executor.migrate(self.before)

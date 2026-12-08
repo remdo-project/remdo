@@ -45,9 +45,10 @@ callers.
    seconds as Git records them. Otherwise, and for
    every other commit, it seals the head and adds a new revision; a commit that
    isn't continuing also seals the revision it adds. **Deterministic.**
-3. An operation that needs a stable revision, such as exporting history or
-   restoring a revision, seals the head first, so no commit can change what it
-   reads. Reading history doesn't seal; an open head reads as in progress, and
+3. An operation that needs a stable revision, such as a [Git fetch](#git-access),
+   exporting history or restoring a revision, seals the head first, so no
+   commit can change what it reads. Reading history doesn't seal; an open
+   head reads as in progress, and
    a diff against its parent compares with a sealed revision.
 4. A commit states the expected content of every file it changes. If any of
    those files differs, the commit is refused and writes nothing; changes to
@@ -83,13 +84,32 @@ callers.
 2. A revision's author is the committing user's name, with an address that
    names their account without disclosing their email.
 
+## Git access
+
+1. A notebook's owner and members clone and fetch its repository over Git's
+   smart HTTP protocol, authenticated by a
+   [Git token](../access/access-control.md#git-tokens). Its URL is
+   `/git/<notebook ID>.git`, or `/git/<notebook ID>/<name>.git` with any name,
+   which names the folder Git clones into.
+2. A fetch returns everything committed until it seals the head, and every
+   revision it returns stays unchanged, so later fetches fast-forward.
+   **Deterministic.**
+3. A notebook without commits clones as an empty repository. Git can't learn
+   its branch then, so a clone made with `main` as its default branch pulls
+   later revisions with a plain `git pull`.
+4. Git access is read-only: Git shows a push's refusal as
+   `RemDo Git access is read-only.` A request without a valid token is refused
+   before the notebook is looked up, and a notebook the token's user can't
+   open is refused as if it didn't exist. **Deterministic.**
+
 ## Future
 
 - Move large file content to an object store, keyed by the same object ID,
   when database size or cost makes it worthwhile.
-- **Git access:** owners clone and fetch a notebook over Git's smart HTTP
-  protocol, and later push to it; a fetch seals the open head first. Serving
-  reads the object rows in batches while it writes the pack.
+- **Git push:** owners and members push to a notebook over
+  [Git access](#git-access).
+- Stream a fetch's pack while reading its object rows in batches, when clone
+  size makes it worthwhile.
 - **Git connector:** a notebook connects to one branch of a Git remote over
   plain Git. A sync fetches only that branch's tip, merges a moved tip note by
   note, and pushes new revisions as fast-forward commits on the remote tip's

@@ -6,8 +6,9 @@ state and collaborative document state a user can access.
 
 ## Access Scope
 
-User-facing access to a source is authenticated by a session, or a
-[delegated access](#delegated-access) token, on the server that owns it.
+User-facing access to a source is authenticated by a session, a
+[delegated access](#delegated-access) token, or, for Git, a
+[Git token](#git-tokens), on the server that owns it.
 RemDo does not expose anonymous documents, public documents, document-access
 links carrying bearer credentials, or a local-only no-login mode.
 
@@ -248,6 +249,19 @@ application renews them with a refresh token that each renewal replaces.
 A signed-in user's **Connected apps** page lists the applications they granted
 and revokes each one. Revocation ends that application's tokens at once;
 established collaboration connections keep their authorization until disconnect.
+
+## Git tokens
+
+A Git token lets Git read, as its user and under their current
+[access](#sources), the notebooks they can open, through
+[Git access](../notebooks/store.md#git-access); it authenticates nothing else.
+A token works until it is revoked, and a deactivated account's tokens
+authenticate nothing. **Deterministic.**
+
+A signed-in user's **Git tokens** page creates a token and shows it only then;
+a token left unnamed is named after its creation date. A user holds at most 10
+tokens. The page lists each token's name, creation and last use, and
+revokes each one, ending it at once.
 
 ## Future
 

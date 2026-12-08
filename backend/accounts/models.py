@@ -79,3 +79,18 @@ class ProductUpdateSubscription(models.Model):
 
     def __str__(self):
         return self.email
+
+
+class GitToken(models.Model):
+    """A credential that lets Git read the notebooks its user can open."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="git_tokens")
+    name = models.CharField(max_length=100)
+    # The token's SHA-256: the token itself is shown once and never stored.
+    digest = models.CharField(max_length=64, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        default_permissions = ()

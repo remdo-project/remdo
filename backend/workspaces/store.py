@@ -9,8 +9,8 @@ from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 from dulwich.index import commit_tree
-from dulwich.object_store import MemoryObjectStore
-from dulwich.objects import Blob, Commit, ShaFile
+from dulwich.object_store import BaseObjectStore, MemoryObjectStore
+from dulwich.objects import Blob, Commit, ShaFile, Tree, sha_to_hex
 
 from .models import FILE_MAX_BYTES, PATH_MAX_LENGTH, GitObject, Workspace
 
@@ -257,9 +257,7 @@ def _apply(workspace, author, message, prepared, folders, continuing):
         revision.author_time = head.author_time
         revision.message = head.message
     else:
-        if locked.head_open:
-            # Sealing keeps what the open head wrote: later saves can no longer replace it.
-            GitObject.objects.filter(workspace=locked, provisional=True).update(provisional=False)
+        _seal(locked)
         revision.parents = [locked.head.encode()] if locked.head else []
         revision.author_time = revision.commit_time
         revision.message = message.encode()
@@ -290,6 +288,72 @@ def _apply(workspace, author, message, prepared, folders, continuing):
     locked.head_open = workspace.head_open = continuing
     locked.save(update_fields=["head", "head_open"])
     return locked.head
+
+
+def seal(workspace):
+    """Seal the open head, so no commit can change it, and return the head's commit ID."""
+    if not workspace.head_open:
+        # A sealed head never changes, so returning it needs no lock.
+        return workspace.head
+    with transaction.atomic():
+        locked = Workspace.objects.select_for_update().get(pk=workspace.pk)
+        if locked.head_open:
+            _seal(locked)
+            locked.save(update_fields=["head_open"])
+    workspace.head, workspace.head_open = locked.head, False
+    return locked.head
+
+
+def _seal(locked):
+    # Sealing keeps what the open head wrote: later saves can no longer replace it.
+    if locked.head_open:
+        GitObject.objects.filter(workspace=locked, provisional=True).update(provisional=False)
+        locked.head_open = False
+
+
+class SealedObjects(BaseObjectStore):
+    """A notebook's sealed objects, served to Git. An open head's rows are left out: its next
+    save can drop them, and a fetch never offers it."""
+
+    def __init__(self, workspace, preload=False):
+        super().__init__()
+        self.rows = GitObject.objects.filter(workspace=workspace, provisional=False)
+        # Negotiation walks every commit and a clone reads every tree; they are small, so one
+        # query reads them all.
+        self.preloaded = (
+            {
+                oid.encode(): (type_, bytes(data))
+                for oid, type_, data in self.rows.filter(
+                    type__in=[Commit.type_num, Tree.type_num]
+                ).values_list("oid", "type", "data")
+            }
+            if preload
+            else {}
+        )
+
+    def commits(self):
+        return [oid for oid, (type_, _) in self.preloaded.items() if type_ == Commit.type_num]
+
+    @staticmethod
+    def _hex(sha):
+        return sha_to_hex(sha) if len(sha) == 20 else sha
+
+    def contains_loose(self, sha):
+        sha = self._hex(sha)
+        return sha in self.preloaded or self.rows.filter(oid=sha.decode()).exists()
+
+    def get_raw(self, name):
+        sha = self._hex(name)
+        if sha in self.preloaded:
+            return self.preloaded[sha]
+        row = self.rows.filter(oid=sha.decode()).values_list("type", "data").first()
+        if row is None:
+            raise KeyError(sha)
+        return row[0], bytes(row[1])
+
+    def iter_unpacked_subset(self, shas, **kwargs):
+        # Rows hold whole objects, so a pack has no stored deltas to reuse.
+        return iter(())
 
 
 def ident(user):
