@@ -68,7 +68,8 @@ it; an operation that would leave a checked note with neither a checkbox nor
 text to strike through is refused. Bodies have no checked state.
 
 Setting a note's checked state is recursive: the note and all of its
-descendants take the same state.
+descendants take the same state. A target whose change is refused keeps its
+state while the other targets change.
 
 A checked note reads as complete, whatever the state of its descendants. A
 checked note whose descendants are not all checked additionally marks that its
@@ -81,8 +82,9 @@ unchecked, and existing descendants retain their states.
 
 ### Toggling
 
-Toggling sets a target's notes and all their descendants to one state:
-unchecked when every one of them is already checked, otherwise checked.
+Toggling checks the targets' notes and all their descendants, and unchecks
+them instead when checking would change none of them, as when every one is
+already checked.
 
 [A caret or inline text selection](./selection.md#selection-states) in an [outline selection region](./selection.md#selection-states) targets the editor
 note owning the region; [Body](./body.md#selection-and-structural-targeting) owns the mapping from a
