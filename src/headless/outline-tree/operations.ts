@@ -125,6 +125,7 @@ class Call {
 
   apply(operation: NoteOperation): OperationResult {
     if (operation.op !== 'move' && (operation as { through?: string }).through !== undefined) this.refuse('through: only move takes it.');
+    if (operation.op === 'setText' && operation.replacements && operation.text !== undefined) this.refuse('Give text or replacements, not both.');
     const field = operation.op === 'insert' ? 'parent' : 'target';
     const ref = operation.op === 'insert' ? operation.parent : operation.target;
     const note = this.note(ref, field);
@@ -251,7 +252,6 @@ class Call {
   }
 
   replaced(value: string, operation: Extract<NoteOperation, { op: 'setText' }>): string {
-    if (operation.replacements && operation.text !== undefined) this.refuse('Give text or replacements, not both.');
     if (!operation.replacements) return operation.text ?? this.refuse('Give text or replacements.');
     return operation.replacements.reduce((current, replacement, number) => {
       const count = replacement.old ? current.split(replacement.old).length - 1 : 0;

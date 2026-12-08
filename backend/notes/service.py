@@ -5,7 +5,7 @@ from documents.notices import notify_document_list_changed
 from workspaces import search
 from workspaces import source as workspaces
 
-from .core import ACCOUNT_ROOT, Call, NothingWritten, Refusal, parse_ref, with_children
+from .core import ACCOUNT_ROOT, Call, NothingWritten, Refusal, _a, parse_ref, with_children
 
 __all__ = ["NothingWritten", "Refusal", "call", "read"]
 
@@ -99,7 +99,7 @@ def read(
         note = call.note(ref, "ref")
     if query is None:
         if content and not isinstance(note, workspaces.File):
-            raise Refusal("INVALID_ARGUMENT", "content: only a document has content.")
+            raise Refusal("INVALID_ARGUMENT", f"content: {_a(note.kind)} has none.")
         return note.read(1 if depth is None else depth, content)
     return search.read(
         note,

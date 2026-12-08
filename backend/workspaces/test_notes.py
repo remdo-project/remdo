@@ -804,31 +804,32 @@ class SingleFileWorkspaceTests(TestCase):
         self.assertEqual(stated.exception.code, "INVALID_ARGUMENT")
         self.assertEqual(store.read(self.workspace, "README.md").content, b"- a2\n- b2\n")
 
-    def test_a_value_with_replacements_and_an_encoding_without_content_are_refused(self):
+    def test_fields_an_operation_doesnt_take_are_refused(self):
         store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n")})
-        [a], read = self.read_notes()
+        [a], _ = self.read_notes()
         replacements = [{"old": "a", "new": "z"}]
-        calls = [
-            ({"op": "setText", "target": a, "text": "b", "replacements": replacements}, None),
-            (
-                {"op": "setContent", "target": self.readme, "content": "- b\n"}
-                | {"replacements": replacements},
-                {self.readme: read},
-            ),
-            (
-                {"op": "setContent", "target": self.readme, "replacements": replacements}
-                | {"contentEncoding": "utf8"},
-                None,
-            ),
-            (
-                {"op": "insert", "parent": self.readme, "text": "- b", "contentEncoding": "utf8"},
-                None,
-            ),
+        operations = [
+            {"op": "setText", "target": a, "text": "b", "replacements": replacements},
+            {
+                "op": "setContent",
+                "target": self.readme,
+                "content": "- b\n",
+                "replacements": replacements,
+            },
+            {
+                "op": "setContent",
+                "target": self.readme,
+                "replacements": replacements,
+                "contentEncoding": "utf8",
+            },
+            {"op": "insert", "parent": self.readme, "text": "- b", "contentEncoding": "utf8"},
+            {"op": "delete", "target": a, "position": "first"},
+            {"op": "setText", "target": a, "text": "b", "withChildren": True},
         ]
 
-        for operation, expected in calls:
+        for operation in operations:
             with self.subTest(operation), self.assertRaises(notes.Refusal) as refusal:
-                notes.call(self.owner, [operation], expected)
+                notes.call(self.owner, [operation])
             self.assertEqual(refusal.exception.code, "INVALID_ARGUMENT")
         self.assertEqual(store.read(self.workspace, "README.md").content, b"- a\n")
 
@@ -989,7 +990,7 @@ class SingleFileWorkspaceTests(TestCase):
             self.workspace, self.owner, "", {"README.md": (None, b"- a\n")}, continuing=True
         )
         listed = store.read(self.workspace, "README.md").blob_hash
-        call = source.open_call(self.owner, self.workspace.pk, {self.readme: listed})
+        call = source.open_call(self.owner, self.workspace.pk)
         store.commit(
             self.workspace, self.owner, "", {"README.md": (listed, b"- b\n")}, continuing=True
         )

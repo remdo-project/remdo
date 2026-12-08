@@ -704,14 +704,14 @@ class File(Movable):
     def set_content(self, operation):
         if "replacements" not in operation:
             self.call.check(self)
+        elif self.call.expectations.states(self.path):
+            self.call.refuse(
+                "INVALID_ARGUMENT",
+                "expected: replacements apply to the document as it is; give content to "
+                "check its version.",
+            )
         current = self.content
         if "replacements" in operation:
-            if self.call.expectations.states(self.path):
-                self.call.refuse(
-                    "INVALID_ARGUMENT",
-                    "expected: replacements apply to the document as it is; give content to "
-                    "check its version.",
-                )
             try:
                 text = current.decode()
             except UnicodeDecodeError:
