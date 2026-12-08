@@ -31,22 +31,24 @@ import type { Document, OutlineNote, Run, TreeNote } from './tree';
 export function $applyTree(document: Document, base?: Document): void {
   const root = $getRoot();
   if ($getDocumentTextId(root) !== document.id) $setDocumentTextId(root, document.id);
-  let shared = base && !$shouldNormalizeOutlineRoot(root) ? previousSiblings(base.children) : null;
-  if ($shouldNormalizeOutlineRoot(root)) $normalizeOutlineRoot(root);
+  const normalized = $shouldNormalizeOutlineRoot(root);
+  if (normalized) $normalizeOutlineRoot(root);
   const list = $requireRootContentList();
   const live = new Map<string, ListItemNode>();
   const items: ListItemNode[] = [];
+  const duplicates: ListItemNode[] = [];
   $forEachNoteAndBody(list, (item) => {
     items.push(item);
     const cacheId = $getNoteId(item);
     if (cacheId === null) return;
-    shared = live.has(cacheId) ? null : shared;
-    if (live.has(cacheId)) $setCacheId(item, createUniqueNoteId(), live);
+    if (live.has(cacheId)) duplicates.push(item);
     else live.set(cacheId, item);
   });
+  for (const item of duplicates) $setCacheId(item, createUniqueNoteId(), live);
   const holder = document.id === null ? undefined : live.get(document.id);
   if (holder) $setCacheId(holder, createUniqueNoteId(), live);
-  const matching = $matchByIds(document.children, live, document.id, holder ? null : shared);
+  const shared = base && !normalized && duplicates.length === 0 && !holder ? previousSiblings(base.children) : null;
+  const matching = $matchByIds(document.children, live, document.id, shared);
   $applyChildren(list, document.children, matching);
   for (const item of items) {
     if (!matching.kept.has(item.getKey()) && item.isAttached()) removeNoteSubtree(item);

@@ -7,7 +7,6 @@ import { expect, it } from 'vitest';
 import { OUTDENT_NOTES_COMMAND, REORDER_NOTES_DOWN_COMMAND } from '#client/editor/foundation/commands';
 import type { SerializedNoteListItemNode } from '#client/editor/runtime/serialized-note-types';
 
-
 const isListItem = (node: SerializedLexicalNode): node is SerializedNoteListItemNode => node.type === 'listitem';
 
 const savedItems = (state: SerializedEditorState) =>

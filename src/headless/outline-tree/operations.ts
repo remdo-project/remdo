@@ -192,13 +192,13 @@ class Call {
     const held = parent ?? this.tree;
     const landing = !held.children.includes(note);
     if (operation.through !== undefined) this.note(operation.through, 'through');
-    const [detachedTree, nodes] = detached(this.tree, note.cacheId!, operation.through);
+    const [detachedTree, nodes, from] = detached(this.tree, note.cacheId!, operation.through);
     if (nodes.length === 0) this.refuse(THROUGH);
     if (inOrder(nodes).some((each) => each.cacheId === operation.parent)) this.refuse('parent: a note can\'t move under itself.');
     const [placedTree, newParent] = edited(detachedTree, operation.parent);
     newParent.children = this.placed(newParent, nodes, operation, landing);
     const joinedInto = new Map<string, string>();
-    const tree = bodiesJoined(bodiesJoined(placedTree, operation.parent, joinedInto), parentRef(this.tree, note.cacheId!), joinedInto);
+    const tree = bodiesJoined(bodiesJoined(placedTree, operation.parent, joinedInto), from, joinedInto);
     this.change(tree, `parent: ${CANT_HOLD}`);
     return { ref: joinedInto.get(note.cacheId!) ?? note.cacheId };
   }
@@ -207,7 +207,8 @@ class Call {
     if (note.kind === 'outline' && note.children.length > 0 && !withChildren) {
       this.refuse('target: it has children; set withChildren to delete them too.');
     }
-    this.change(bodiesJoined(detached(this.tree, note.cacheId!)[0], parentRef(this.tree, note.cacheId!)), `target: ${CANT_HOLD}`);
+    const [tree, , from] = detached(this.tree, note.cacheId!);
+    this.change(bodiesJoined(tree, from), `target: ${CANT_HOLD}`);
     return { ref: note.cacheId };
   }
 
@@ -317,12 +318,6 @@ function noteAt(tree: Document, path: readonly number[]): TreeNote {
   return path.slice(1).reduce((note, index) => (note as OutlineNote).children[index]!, tree.children[path[0]!]!);
 }
 
-/** The cache ID of the note holding the one with `cacheId`, or null for the document. */
-function parentRef(tree: Document, cacheId: string): Ref {
-  const path = pathTo(tree.children, cacheId)!.slice(0, -1);
-  return path.length === 0 ? null : noteAt(tree, path).cacheId!;
-}
-
 /** A copy of `tree` sharing all but the notes along `path`, and the last of them. */
 function copied(tree: Document, path: readonly number[]): [Document, Owner | TreeNote] {
   const copy: Document = { ...tree, children: [...tree.children] };
@@ -345,10 +340,10 @@ function edited(tree: Document, cacheId: Ref): [Document, Owner | TreeNote] {
 
 /**
  * A copy of `tree` without its note holding `cacheId` and the siblings after it through the one
- * holding `through`, and those notes, none when no later sibling holds `through`; a numbered list
- * they started keeps its start.
+ * holding `through`, those notes, none when no later sibling holds `through`, and the cache ID of
+ * the note they leave, null for the document; a numbered list they started keeps its start.
  */
-function detached(tree: Document, cacheId: string, through = cacheId): [Document, TreeNote[]] {
+function detached(tree: Document, cacheId: string, through = cacheId): [Document, TreeNote[], Ref] {
   const path = pathTo(tree.children, cacheId)!;
   const at = path.pop()!;
   const [copy, parent] = copied(tree, path) as [Document, Owner];
@@ -356,7 +351,7 @@ function detached(tree: Document, cacheId: string, through = cacheId): [Document
   const nodes = rest.splice(at, rest.findIndex((note) => note.cacheId === through) + 1 - at);
   const start = nodes.length > 0 ? startOf(nodes[0]) : null;
   if (start !== null && isNumbered(rest[at]) && startOf(rest[at]) === null) rest[at] = starting(rest[at]!, start);
-  return [copy, nodes];
+  return [copy, nodes, path.length === 0 ? null : (parent as OutlineNote).cacheId];
 }
 
 const isFrontMatter = (note: TreeNote | undefined) =>
@@ -373,13 +368,10 @@ const joins = (previous: TreeNote | undefined, note: TreeNote, index: number, at
  */
 function bodiesJoined(tree: Document, ref: Ref, joinedInto = new Map<string, string>()): Document {
   const owner = ref === null ? tree : noteAt(tree, pathTo(tree.children, ref)!) as OutlineNote;
-  const atDocument = owner === tree;
-  if (!owner.children.some((note, index) => joins(owner.children[index - 1], note, index, atDocument))) return tree;
-  const [copy, held] = edited(tree, ref);
   const children: TreeNote[] = [];
-  for (const note of held.children) {
+  for (const note of owner.children) {
     const first = children.at(-1);
-    if (!joins(first, note, children.length, atDocument)) {
+    if (!joins(first, note, children.length, owner === tree)) {
       children.push(note);
       continue;
     }
@@ -387,6 +379,8 @@ function bodiesJoined(tree: Document, ref: Ref, joinedInto = new Map<string, str
     joinedInto.set(note.cacheId!, first.cacheId!);
     children[children.length - 1] = { ...first, blocks: bodyBlocks(lines.flatMap((each, index) => (index > 0 ? ['', ...each] : each))) };
   }
+  if (children.length === owner.children.length) return tree;
+  const [copy, held] = edited(tree, ref);
   held.children = children;
   return copy;
 }

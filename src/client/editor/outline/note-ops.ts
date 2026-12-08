@@ -17,14 +17,13 @@ interface Place {
 /** Move `range`, contiguous siblings, to `place` as one Move; a Refusal, as of a place the text format can't hold, moves nothing. */
 function $moveRange(range: readonly ListItemNode[], { parent, position, sibling }: Place): boolean {
   const id = $requireContentItemNoteId;
-  const last = range.at(-1)!;
   return applies(() => $applyNoteOperations([{
     op: 'move',
     target: id(range[0]!),
+    through: id(range.at(-1)!),
     parent: parent && id(parent),
     position,
-    ...(sibling ? { sibling: id(sibling) } : {}),
-    ...(last === range[0] ? {} : { through: id(last) }),
+    sibling: sibling && id(sibling),
   }]));
 }
 
@@ -52,6 +51,9 @@ function $indentNotesInRange(range: OutlineSelectionRange, boundaryRoot: ListIte
 }
 export const indentNotesInRange = $indentNotesInRange;
 
+/** The place right before or after `parent`, among its own siblings. */
+const beside = (parent: ListItemNode, position: 'before' | 'after'): Place => ({ parent: getParentContentItem(parent), position, sibling: parent });
+
 /** Whether the parent can give up the range to its own parent: the boundary, if any, holds the parent's parent. */
 function canLeave(parent: ListItemNode, boundaryRoot: ListItemNode | null): boolean {
   return !boundaryRoot || (isContentDescendantOf(parent, boundaryRoot) && parent.getKey() !== boundaryRoot.getKey());
@@ -63,7 +65,7 @@ function $outdentNotes(notes: ListItemNode[], boundaryRoot: ListItemNode | null)
   if (!range || !parent || !canLeave(parent, boundaryRoot)) {
     return false;
   }
-  return $moveRange(range, { parent: getParentContentItem(parent), position: 'after', sibling: parent });
+  return $moveRange(range, beside(parent, 'after'));
 }
 export const outdentNotes = $outdentNotes;
 
@@ -102,11 +104,11 @@ function resolveMovePlace(
   if (!canLeave(parent, boundaryRoot)) {
     return null;
   }
-  return { place: { parent: getParentContentItem(parent), position: down ? 'after' : 'before', sibling: parent } };
+  return { place: beside(parent, down ? 'after' : 'before') };
 }
 
 function $moveNotes(notes: ListItemNode[], direction: MoveDirection, boundaryRoot: ListItemNode | null): boolean {
-  const range = notes.length === 0 ? null : resolveRange(notes, boundaryRoot);
+  const range = resolveRange(notes, boundaryRoot);
   const step = range && resolveMovePlace(range, direction, boundaryRoot);
   if (!range || !step || !$moveRange(range, step.place)) {
     return false;
