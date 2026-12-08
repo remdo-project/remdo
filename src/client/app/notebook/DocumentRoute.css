@@ -459,6 +459,60 @@
   font-size: var(--mantine-font-size-xl);
 }
 
+.location-header-title button,
+.notebook-name-field input {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+.location-header-title button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+
+.notebook-name-error button {
+  margin-inline-start: 0.5rem;
+}
+
+.location-header-title button:focus-visible {
+  outline: none;
+  text-decoration: underline var(--remdo-accent) 2px;
+  text-underline-offset: 0.2em;
+}
+
+.notebook-name-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.notebook-name-field input {
+  field-sizing: content;
+  min-width: 1ch;
+  max-width: 100%;
+  font-size: var(--mantine-font-size-xl);
+  font-weight: bold;
+  outline: none;
+}
+
+@media (forced-colors: active) {
+  .location-header-title button:focus-visible,
+  .notebook-name-field input:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
+.notebook-name-error {
+  margin-top: 0.25rem;
+  color: var(--mantine-color-error);
+  font-size: var(--mantine-font-size-sm);
+}
+
 .location-header-toolbar {
   flex: 0 1 auto;
   min-width: 0;

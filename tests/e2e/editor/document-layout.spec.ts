@@ -1,5 +1,5 @@
 import { expect, isolatedTest as test } from '#editor/fixtures';
-import { editorLocator, noteRow as row, setCaretAtText, zoomBreadcrumbs } from '#editor/locators';
+import { editorLocator, homeZoomBreadcrumb, homeView, noteRow as row, setCaretAtText, zoomBreadcrumbs } from '#editor/locators';
 import { createUserNotebook } from '../_support/documents';
 import { openNoteMenu } from './_support/menu';
 import { createEditorDocumentPath } from './_support/routes';
@@ -42,8 +42,10 @@ test.describe('Document layout', () => {
 
   test('sets the rename dialog with a 22px title, a 44px input and 48px buttons', async ({ page, editor }) => {
     await editor.load('basic');
-    await page.getByRole('heading', { level: 1 }).hover();
-    await page.getByRole('button', { name: /^Actions for/u }).click();
+    await homeZoomBreadcrumb(page).click();
+    const row = homeView(page).getByRole('listitem').first();
+    await row.hover();
+    await row.getByRole('button', { name: /^Actions for/u }).click();
     await page.getByRole('menuitem', { name: /^Rename/u }).click();
     const dialog = page.getByRole('dialog');
     const input = (await dialog.getByLabel('Document name').boundingBox())!;

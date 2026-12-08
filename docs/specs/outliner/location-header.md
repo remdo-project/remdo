@@ -10,8 +10,8 @@ The header presents the current location as the page heading. Its content and
 editing depend on the location:
 
 - Home displays the read-only heading **Home**.
-- A [document root](./note-model.md#definitions) displays its own text as a read-only document name.
-  [Rename](#document-rename) changes that name through an explicit submission.
+- A [document root](./note-model.md#definitions) displays its own text as the document name and offers
+  [inline rename](#document-rename) when the user can rename it.
   A notebook's document takes its [notebook's](./note-model.md#note-kinds)
   text as its name, and Rename changes the notebook's text.
 - A zoomed [editor note](./note-model.md#note-kinds) displays its own rich content as an editable heading. It
@@ -43,22 +43,30 @@ carries no sharing badge.
 
 Rename follows [Sources](../access/access-control.md#sources) and changes only the document name.
 
-- **Draft.** **Rename…** opens a dialog with the current name selected in a
-  plain-text input. Edits stay local; remote changes leave the draft intact.
-  **Cancel**, `Escape`, or dismissal discards it unless submission is pending.
-- **Validation.** Submission trims leading and trailing whitespace, preserves
-  interior whitespace, and rejects an empty result with an inline error. Names
-  need not be unique.
-- **Submission.** **Rename** or `Enter` submits the complete name; the unchanged
-  opening name closes the dialog without a write. While pending, editing,
-  dismissal, and repeat submission are blocked. Success closes the dialog;
-  failure retains the draft and shows an error for explicit retry.
-- **Commit.** Submission requires acceptance by the server that owns the document;
-  an unavailable server retains the draft for retry without queuing the rename.
-  Concurrent renames resolve to the last server-accepted whole name. Users with
-  access see it in document views and lists after synchronization.
-- **Return.** Closing follows the [menu's focus restoration](./menu.md#behavior) and preserves the
-  current destination and Home browsing position when still available.
+- **In the document.** A click or tap places the caret at that point in the
+  single-line title. Keyboard activation selects the whole name.
+  Hover shows a text cursor, keyboard focus underlines the title, and editing
+  uses the ordinary text caret and selection without a field outline in
+  standard colors.
+  Clicking away or pressing `Tab` saves and preserves the chosen focus and
+  caret. `Enter` saves and `Escape` discards the draft, returning focus to the
+  invoking control. During input-method composition, these keys belong to the
+  input method. An invalid or failed inline edit also offers **Discard**.
+- **On Home.** **Rename…** opens a dialog with the current name selected.
+  **Rename** or `Enter` submits. **Cancel**, `Escape`, or dismissal discards the
+  draft unless submission is pending. Closing follows the
+  [menu's focus restoration](./menu.md#behavior) and preserves the browsing position.
+- **Draft and validation.** Edits stay local until submission. Remote changes
+  leave the draft intact. Submission trims leading and trailing whitespace,
+  preserves interior whitespace, and rejects an empty result with an inline
+  error. Names need not be unique. Finishing with the opening name closes
+  without a write.
+- **Commit.** The server that owns the document accepts one complete name per
+  submission. While pending, editing and repeat submission are blocked. Failure
+  retains the draft and offers an explicit retry. An unavailable server does
+  not queue the rename. Concurrent renames resolve to the last server-accepted
+  name. Users with access see it in document views and lists after
+  synchronization.
 
 ## Structural boundary
 

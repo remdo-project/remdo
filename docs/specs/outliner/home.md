@@ -104,8 +104,7 @@ entries usable. It has no unread state or notification history.
    [inserting](./note-operations.md#operations) a notebook and opening its
    document.
 2. Each row with actions has a separate [quick action menu](./menu.md) button.
-   Opening it targets that row without opening it. A row's actions match those
-   on the document-root header; actions requiring an open outline are absent.
+   Opening it targets that row without opening it.
 
 New notebook remains directly visible on Home. The Home heading is not an
 action target.

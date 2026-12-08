@@ -46,11 +46,10 @@ test('a notebook opens from Home as its document, saves, renames and deletes', a
   await notebookList.getByRole('button', { name: 'Lisbon trip', exact: true }).click();
   await expect(outline.locator('li.list-item').filter({ hasText: 'Flights' })).toHaveCount(1);
 
-  await page.getByRole('button', { name: 'Actions for Lisbon trip' }).click();
-  await page.getByRole('menuitem', { name: 'Rename…' }).click();
-  const rename = page.getByRole('dialog', { name: 'Rename document' });
-  await rename.getByRole('textbox').fill('Lisbon 2027');
-  await rename.getByRole('button', { name: 'Rename' }).click();
+  await page.getByRole('button', { name: 'Rename notebook' }).click();
+  const rename = page.getByRole('textbox', { name: 'Notebook name' });
+  await rename.fill('Lisbon 2027');
+  await rename.press('Tab');
   await expect(page.getByRole('heading', { name: 'Lisbon 2027', level: 1 })).toBeVisible();
 
   await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('button', { name: 'Home' }).click();

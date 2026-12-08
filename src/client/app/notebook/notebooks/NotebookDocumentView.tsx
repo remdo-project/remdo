@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { MouseEvent } from 'react';
 import { useUserDataRuntime } from '#client/app/user-data/user-data';
 import { IconMarkdown, IconShare } from '@tabler/icons-react';
 import { Button, ToggleButton, Tooltip, TooltipTrigger } from 'react-aria-components';
@@ -17,8 +18,19 @@ import DocumentToolbar from '../document/DocumentToolbar';
 import { useDocumentDialogs } from '../document/useDocumentDialogs';
 import { noteMenuTargetHandlers } from '../document/note-menu-target';
 import { useFocusEditorInput } from '../document/useFocusEditorInput';
+import { NotebookNameField } from './NotebookNameField';
 import { readDocument } from './notes-api';
 import type { NotebookEntry } from './use-notebooks';
+
+function titleCaret(event: MouseEvent<HTMLButtonElement>, name: string) {
+  // Native keyboard and assistive-technology activation has no pointer position.
+  if (event.detail === 0) return;
+  const button = event.currentTarget;
+  const caret = button.ownerDocument.caretPositionFromPoint(event.clientX, event.clientY);
+  const offset = caret?.offsetNode === button.firstChild ? caret.offset : name.length;
+  // A single-line input drops line breaks from stored names.
+  return name.slice(0, offset).replaceAll(/[\r\n]/gu, '').length;
+}
 
 /** A notebook's document in the editor, joined to the notebook's room, whose hub saves it to the file. */
 export function NotebookDocumentView({
@@ -65,6 +77,8 @@ function NotebookDocument({ notebook, notebooks, zoomed, onClose, onDeleted, onO
 }) {
   const shellRef = useRef<HTMLDivElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
+  const [renameOpening, setRenameOpening] = useState<{ name: string; caret?: number } | null>(null);
+  const renameTriggerRef = useRef<HTMLButtonElement | null>(null);
   const shareTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [menuTarget, setMenuTarget] = useState<'header' | 'note'>('header');
   const [statusHost, setStatusHost] = useState<HTMLDivElement | null>(null);
@@ -75,7 +89,7 @@ function NotebookDocument({ notebook, notebooks, zoomed, onClose, onDeleted, onO
   const { userId } = useUserDataRuntime();
   const zoomPath = useZoomPath();
   const editorSession = useEditorSession();
-  const { documentDialog, openDelete, openRename, openShare } = useDocumentDialogs(headingRef, onDeleted);
+  const { documentDialog, openDelete, openShare } = useDocumentDialogs(headingRef, onDeleted);
   const id = notebook.getId();
   const readReadme = async (signal: AbortSignal) => {
     const readme = await readDocument(`${id}/README.md`, { depth: 0, content: true }, signal);
@@ -84,6 +98,21 @@ function NotebookDocument({ notebook, notebooks, zoomed, onClose, onDeleted, onO
   };
   const sourceShown = sourceOpen && !zoomed;
   const name = notebook.getText();
+  const headingName = formatNavigationLabel(name, Number.POSITIVE_INFINITY);
+  const openRename = (event: MouseEvent<HTMLButtonElement>) => {
+    renameTriggerRef.current = event.currentTarget;
+    setRenameOpening({ name, caret: titleCaret(event, name) });
+  };
+  const closeRename = (restoreFocus: boolean) => {
+    if (!restoreFocus) renameTriggerRef.current = null;
+    setRenameOpening(null);
+  };
+  useLayoutEffect(() => {
+    const trigger = renameTriggerRef.current;
+    if (renameOpening !== null || !trigger) return;
+    renameTriggerRef.current = null;
+    (trigger.isConnected ? trigger : headingRef.current)?.focus({ preventScroll: true });
+  }, [renameOpening]);
   const sharing = notebook.getSharing();
   const shareLabels = {
     private: 'Share notebook — Private · Only you have access',
@@ -159,13 +188,30 @@ function NotebookDocument({ notebook, notebooks, zoomed, onClose, onDeleted, onO
               label={label}
               note={notebook}
               onDelete={openDelete}
-              onRename={openRename}
               onShare={openShare}
               view={editorSession?.view}
             />
-            <h1 className="location-header-title" ref={headingRef} tabIndex={-1}>
-              {formatNavigationLabel(name, Number.POSITIVE_INFINITY)}
+            <h1 aria-label={headingName} className="location-header-title" ref={headingRef} tabIndex={-1}>
+              {notebook.canRename() ? (
+                <button
+                  aria-label={`Rename notebook: ${headingName}`}
+                  hidden={renameOpening !== null}
+                  onClick={openRename}
+                  type="button"
+                >
+                  {/* CSS collapses these spaces visually while DOM caret offsets still index the stored name. */}
+                  {name.trim() ? name.replaceAll(/\s/gu, ' ') : headingName}
+                </button>
+              ) : headingName}
             </h1>
+            {renameOpening !== null && (
+              <NotebookNameField
+                onClose={closeRename}
+                openingCaret={renameOpening.caret}
+                openingName={renameOpening.name}
+                rename={notebook.rename}
+              />
+            )}
           </div>
           <div
             className="location-header-toolbar"
