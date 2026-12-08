@@ -82,10 +82,18 @@ export function $getNoteMarker(note: ListItemNode): string {
 }
 
 
-/** How consecutive sibling notes' markers show, numbering each from its start or the note before it. */
+/** Whether a body comes right before `note`, past the children of the note before it. */
+function $followsBody(note: ListItemNode): boolean {
+  let previous = note.getPreviousSibling();
+  while (isChildrenWrapper(previous)) previous = previous.getPreviousSibling();
+  return isBodyItem(previous);
+}
+
+/** How consecutive sibling notes' markers show, numbering each from its start or the sibling before it. */
 export function $noteMarkerViews(siblings: readonly ListItemNode[]): NoteMarkerView[] {
   let previous: number | null = null;
   return siblings.map((note) => {
+    if ($followsBody(note)) previous = null;
     const [kind, detail] = $getNoteMarker(note).split(':') as [NoteMarkerView['kind'], string | undefined];
     const number = kind === 'number' ? (detail === undefined ? (previous ?? 0) + 1 : Number(detail)) : null;
     previous = number;

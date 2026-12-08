@@ -1,6 +1,8 @@
 import { $getNoteByText, copySelectionClipboardData, getNoteElement, meta, pasteText, placeCaretAtNote, selectStructuralNotes, typeText } from '#tests';
 import { markerState } from '#client/editor/outline/note-state';
 import { $setState } from 'lexical';
+import { $applyTree } from '../../../../headless/outline-tree/apply';
+import { readDocument } from '../../../../headless/text-format/read';
 import { expect, it } from 'vitest';
 
 import type { RemdoTestApi } from '#client/editor/dev';
@@ -45,6 +47,12 @@ it('numbers a note from 1 when the note before it is not numbered', meta({ fixtu
   });
 
   expect(shown(remdo).map(({ number }) => number)).toEqual(['5', undefined, '1']);
+});
+
+it('numbers a note from 1 after a body', meta({ fixture: 'flat' }), async ({ remdo }) => {
+  await remdo.mutate(() => $applyTree(readDocument('1. a\n\npara\n\n1. b\n')));
+
+  expect(getNoteElement(remdo, 'b').dataset.number).toBe('1');
 });
 
 it('keeps a check list its checkbox semantics while a note\'s text is edited', meta({ document: '- [ ] a\n- [x] b' }), async ({ remdo }) => {
