@@ -553,6 +553,14 @@ class SingleFileWorkspaceTests(TestCase):
             {self.readme: version},
         )
 
+    def test_read_numbers_a_note_after_a_body_from_1(self):
+        content = "1. a\n\npara\n\n1. b\n"
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, content.encode())})
+
+        children = notes.read(self.owner, self.readme, depth=1)["children"]
+
+        self.assertEqual(children[-1]["marker"]["number"], 1)
+
     def test_read_gives_each_outline_note_its_marker_as_the_outline_shows_it(self):
         content = (
             "## Plan\n\n3. third\n    > a body\n4. fourth\n- [x] done\n- [ ] open\n1. restarted\n"

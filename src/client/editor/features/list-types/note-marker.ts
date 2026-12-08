@@ -3,6 +3,7 @@ import { $getSelection, $getState } from 'lexical';
 import type { NoteMarkerView } from '#note-sdk';
 import { getContentSiblings, isBodyItem, isChildrenWrapper } from '#client/editor/outline/list-structure';
 import { $getListTypeOfNotes } from '#client/editor/outline/placement';
+import { getAdjacentItem } from '#client/editor/outline/selection/tree';
 import { noteMarkerAttributes } from '#client/editor/outline/note-marker-attributes';
 import { $getNoteChecked, $hasNoteCheckbox, checkboxState, checklistState, markerState, verbatimState } from '#client/editor/outline/note-state';
 import { patchListItemStateConfig } from '#client/editor/runtime/list-item-state-config';
@@ -81,11 +82,11 @@ export function $getNoteMarker(note: ListItemNode): string {
   return $getState(note, markerState) ?? 'bullet';
 }
 
-
-/** How consecutive sibling notes' markers show, numbering each from its start or the note before it. */
+/** How consecutive sibling notes' markers show, numbering each from its start or the sibling before it. */
 export function $noteMarkerViews(siblings: readonly ListItemNode[]): NoteMarkerView[] {
   let previous: number | null = null;
   return siblings.map((note) => {
+    if (isBodyItem(getAdjacentItem(note, 'previous'))) previous = null;
     const [kind, detail] = $getNoteMarker(note).split(':') as [NoteMarkerView['kind'], string | undefined];
     const number = kind === 'number' ? (detail === undefined ? (previous ?? 0) + 1 : Number(detail)) : null;
     previous = number;
