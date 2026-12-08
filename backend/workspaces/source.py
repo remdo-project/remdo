@@ -843,7 +843,10 @@ class Document(File):
                 "INVALID_ARGUMENT", "sibling: give one for position before or after, and only then."
             )
         if position in ("first", "last"):
-            at = 0 if position == "first" else len(children)
+            # A note's leading bodies read as its own text, so its first child comes after them.
+            at = len(children)
+            if position == "first":
+                at = next((at for at, child in enumerate(children) if child["kind"] != "body"), at)
         else:
             note = self.call.note(sibling, "sibling")
             cache_id = (

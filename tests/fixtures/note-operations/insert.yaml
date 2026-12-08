@@ -230,3 +230,17 @@
   operations:
     - {op: insert, parent: a, text: "- b", through: a}
   refused: INVALID_ARGUMENT
+
+- name: a note inserted first in a document, after the text it starts with
+  before: |
+    intro
+
+    - a
+  operations:
+    - {op: insert, parent: README.md, text: "- b", position: first}
+  after: |
+    intro
+
+    - b
+
+    - a

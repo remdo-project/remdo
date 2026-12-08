@@ -1,16 +1,16 @@
 import type { ListItemNode, ListNode } from '@lexical/list';
 import { $applyNoteOperations, applies } from '../../../headless/outline-tree/operations';
 import { $autoExpandIfFolded } from './fold-state';
-import { getChildItems, getContentSiblings, getPreviousContentSibling, isBodyItem } from './list-structure';
+import { getChildItems, getPreviousContentSibling, isBodyItem } from './list-structure';
 import { $requireContentItemNoteId } from './schema';
 import type { OutlineSelectionRange } from './selection/model';
 import { $resolveStructuralHeadsFromRange } from './selection/range';
 import { resolveContiguousSiblingRangeFromHeads } from './selection/sibling-run';
-import { getNestedList, getNextContentSibling, getParentContentItem, isContentDescendantOf, isWithinBoundary } from './selection/tree';
+import { getNextContentSibling, getParentContentItem, isContentDescendantOf, isWithinBoundary } from './selection/tree';
 
 interface Place {
   parent: ListItemNode | null;
-  position: 'last' | 'before' | 'after';
+  position: 'first' | 'last' | 'before' | 'after';
   sibling?: ListItemNode;
 }
 
@@ -97,11 +97,7 @@ function resolveMovePlace(
 
   const under = down ? getNextContentSibling(parent) : getPreviousContentSibling(parent);
   if (under && isWithinBoundary(under, boundaryRoot)) {
-    // Moving down, the range goes first among the new parent's outline notes, after any body it starts with.
-    const children = down ? getNestedList(under) : null;
-    const firstChild = children ? getContentSiblings(children)[0] : undefined;
-    const place: Place = firstChild ? { parent: under, position: 'before', sibling: firstChild } : { parent: under, position: 'last' };
-    return { place, under };
+    return { place: { parent: under, position: down ? 'first' : 'last' }, under };
   }
   if (!canLeave(parent, boundaryRoot)) {
     return null;

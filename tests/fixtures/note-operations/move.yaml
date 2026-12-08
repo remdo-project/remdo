@@ -355,3 +355,17 @@
         >
         > b
     - m
+
+- name: a note moves first under a note, after the bodies it starts with
+  before: |
+    - n
+        > text
+        - c
+    - m
+  operations:
+    - {op: move, target: m, parent: n, position: first}
+  after: |
+    - n
+        > text
+        - m
+        - c

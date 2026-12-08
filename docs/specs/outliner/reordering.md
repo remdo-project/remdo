@@ -25,7 +25,8 @@ cascade:
 
 1. Swap the target note range with its adjacent sibling in the requested direction.
 2. If there is no adjacent sibling, move the range through the parent's
-   adjacent sibling: moving down places it as the next parent's first child;
+   adjacent sibling: moving down places it as the next parent's first child,
+   after any body that parent starts with;
    moving up places it as the previous parent's last child.
 3. If that reparenting is unavailable, outdent one level: moving down places
    the range immediately after its former parent; moving up places it
