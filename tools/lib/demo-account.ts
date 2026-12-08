@@ -66,7 +66,7 @@ export interface DemoReset {
 export async function resetDemoAccount(
   origin: string,
   account: DemoAccount,
-  { emptyNotebook = 'New Document' }: { emptyNotebook?: string | false } = {},
+  { emptyNotebook = 'My notebook' }: { emptyNotebook?: string | false } = {},
 ): Promise<DemoReset> {
   const session = new Session(origin);
   await session.refreshCsrfToken();

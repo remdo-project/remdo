@@ -38,7 +38,7 @@ describe('development fixture setup', { timeout: 60_000 }, () => {
       await authenticateDjangoTestUser(user, baseURL, STABLE_AUTH_USERS.user);
       const userNotebooks = await notebooks(user);
       expect(userNotebooks.map(({ text }) => text).sort()).toEqual([
-        'New Document', 'fixture: reset-contract', 'fixture: second-fixture', 'fixture: tree', 'shared fixture: tree',
+        'My notebook', 'fixture: reset-contract', 'fixture: second-fixture', 'fixture: tree', 'shared fixture: tree',
       ]);
       for (const [name, content] of [['fixture: reset-contract', basic], ['fixture: second-fixture', flat]] as const) {
         expect(await readme(user, userNotebooks.find(({ text }) => text === name)!.ref)).toBe(content);

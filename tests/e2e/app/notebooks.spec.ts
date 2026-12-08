@@ -60,7 +60,7 @@ test('a notebook opens from Home as its document, saves, renames and deletes', a
   await page.getByRole('dialog', { name: 'Delete “Lisbon 2027”?' }).getByRole('button', { name: 'Delete' }).click();
 
   await expect(notebookList.getByRole('button', { name: 'Lisbon 2027' })).toHaveCount(0);
-  expect((await accountNotebooks(page)).map(({ text }) => text)).toEqual(['New Document']);
+  expect((await accountNotebooks(page)).map(({ text }) => text)).toEqual(['My notebook']);
 });
 
 test('a notebook opens at its URL, and a note in it at its zoom URL', async ({ page }) => {

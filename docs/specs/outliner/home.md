@@ -111,7 +111,7 @@ action target.
 
 ### New notebook
 
-The dialog selects **New Notebook**, adding the first unused numeric suffix
+The dialog selects **Untitled notebook**, adding the first unused numeric suffix
 starting at **1** when taken. Suggestions compare listed notebook names,
 including shared notebooks, ignoring case and outer whitespace. Listing updates
 leave the draft intact.

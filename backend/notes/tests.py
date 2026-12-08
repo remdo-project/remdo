@@ -54,7 +54,7 @@ class AccountRootAndReferenceTests(TestCase):
     def test_the_account_root_lists_workspaces_by_name(self):
         user = User.objects.create_user("new@example.test", "New-password-123")
         self.assertEqual(
-            [child["text"] for child in notes.read(user, depth=1)["children"]], ["New Document"]
+            [child["text"] for child in notes.read(user, depth=1)["children"]], ["My notebook"]
         )
         for name in ("Team", "Home"):
             Workspace.objects.create(name=name, owner=user)
@@ -64,7 +64,7 @@ class AccountRootAndReferenceTests(TestCase):
         self.assertEqual((root["kind"], root["text"]), ("account", "new@example.test"))
         self.assertEqual(root["operations"], ["read", "insert"])
         self.assertEqual(
-            [child["text"] for child in root["children"]], ["Home", "New Document", "Team"]
+            [child["text"] for child in root["children"]], ["Home", "My notebook", "Team"]
         )
 
     def test_inserting_under_the_account_root_creates_a_workspace(self):
@@ -79,7 +79,7 @@ class AccountRootAndReferenceTests(TestCase):
         self.assertTrue(preview["dryRun"])
         self.assertEqual(
             [child["text"] for child in notes.read(self.owner)["children"]],
-            ["New Document", "Personal", "Team"],
+            ["My notebook", "Personal", "Team"],
         )
 
     def test_a_new_workspace_may_come_with_its_document(self):
@@ -166,8 +166,8 @@ class WorkspaceMemberTests(TestCase):
         Workspace.objects.create(name="Home", owner=self.member)
 
         for user, names in (
-            (self.owner, ["New Document", "Team"]),
-            (self.member, ["Home", "New Document", "Team"]),
+            (self.owner, ["My notebook", "Team"]),
+            (self.member, ["Home", "My notebook", "Team"]),
         ):
             with self.subTest(user=user.email):
                 children = notes.read(user, depth=1)["children"]

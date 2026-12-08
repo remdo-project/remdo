@@ -14,7 +14,7 @@ async function signIn(page: Page, account: { email: string; password: string }) 
   await page.waitForURL(url => url.pathname === '/', { waitUntil: 'load' });
   await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole('list', { name: 'Notebooks', exact: true })
-    .getByRole('button', { name: 'New Document', exact: true }).first()).toBeVisible();
+    .getByRole('button', { name: 'My notebook', exact: true }).first()).toBeVisible();
 }
 
 test('Django sign-in, notebook creation, collaboration, reopen, and account isolation', async ({ browser, contextOptions, page }) => {
