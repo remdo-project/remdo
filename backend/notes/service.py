@@ -74,16 +74,22 @@ class AccountCall(Call):
 def read(
     user,
     ref=None,
-    depth=1,
+    depth=None,
     content=False,
     runs=False,
     query=None,
     exclude=None,
-    limit=search.LIMIT,
-    childLimit=search.CHILD_LIMIT,
+    limit=None,
+    childLimit=None,
 ):
     """Read the note `ref` names, resolved from the user's account root; with a query, only the
     notes leading to its matches."""
+    if query is None:
+        _refuse_given(
+            {"exclude": exclude, "limit": limit, "childLimit": childLimit}, "only a query takes it."
+        )
+    else:
+        _refuse_given({"depth": depth, "content": content or None}, "a query doesn't take it.")
     account = AccountCall(user, read_runs=runs or query is not None)
     workspace_id = account.parsed(ref, "ref")[0]
     if workspace_id is None:
@@ -92,8 +98,22 @@ def read(
         call = workspaces.open_call(user, workspace_id, read_runs=account.read_runs)
         note = call.note(ref, "ref")
     if query is None:
-        return note.read(depth, content)
-    return search.read(note, query, exclude, limit, childLimit)
+        if content and not isinstance(note, workspaces.File):
+            raise Refusal("INVALID_ARGUMENT", "content: only a document has content.")
+        return note.read(1 if depth is None else depth, content)
+    return search.read(
+        note,
+        query,
+        exclude,
+        search.LIMIT if limit is None else limit,
+        search.CHILD_LIMIT if childLimit is None else childLimit,
+    )
+
+
+def _refuse_given(fields, reason):
+    for field, value in fields.items():
+        if value is not None:
+            raise Refusal("INVALID_ARGUMENT", f"{field}: {reason}")
 
 
 def call(user, operations, expected=None, dry_run=False):

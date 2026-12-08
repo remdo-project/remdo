@@ -127,7 +127,6 @@ CASES = {
     ),
     "set content by exact replacement": dict(
         before={"a.md": DOC},
-        read=["a.md"],
         ops=[
             {
                 "op": "setContent",
@@ -139,7 +138,6 @@ CASES = {
     ),
     "a replacement matching twice": dict(
         before={"a.md": "- x\n- x\n"},
-        read=["a.md"],
         ops=[
             {
                 "op": "setContent",
@@ -784,25 +782,64 @@ class SingleFileWorkspaceTests(TestCase):
             f"- id:: {document_id}\n\n- a2\n- b3\n- c\n    - id:: {note_id}\n".encode(),
         )
 
-    def test_set_content_from_an_earlier_version_applies_replacements_but_not_whole_content(self):
+    def test_set_content_given_as_replacements_applies_to_the_document_as_it_is_stating_no_version(
+        self,
+    ):
         _, read = self.saved_over()
+        replace = [
+            {
+                "op": "setContent",
+                "target": self.readme,
+                "replacements": [{"old": "- a", "new": "- a2"}],
+            }
+        ]
 
-        with self.assertRaises(notes.Refusal) as refusal:
+        with self.assertRaises(notes.Refusal) as whole:
             self.set_content("- a2\n- b2\n", read)
-        notes.call(
-            self.owner,
-            [
-                {
-                    "op": "setContent",
-                    "target": self.readme,
-                    "replacements": [{"old": "- a", "new": "- a2"}],
-                }
-            ],
-            {self.readme: read},
-        )
+        with self.assertRaises(notes.Refusal) as stated:
+            notes.call(self.owner, replace, {self.readme: read})
+        notes.call(self.owner, replace)
 
-        self.assertEqual(refusal.exception.code, "FAILED_PRECONDITION")
+        self.assertEqual(whole.exception.code, "FAILED_PRECONDITION")
+        self.assertEqual(stated.exception.code, "INVALID_ARGUMENT")
         self.assertEqual(store.read(self.workspace, "README.md").content, b"- a2\n- b2\n")
+
+    def test_a_value_with_replacements_and_an_encoding_without_content_are_refused(self):
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n")})
+        [a], read = self.read_notes()
+        replacements = [{"old": "a", "new": "z"}]
+        calls = [
+            ({"op": "setText", "target": a, "text": "b", "replacements": replacements}, None),
+            (
+                {"op": "setContent", "target": self.readme, "content": "- b\n"}
+                | {"replacements": replacements},
+                {self.readme: read},
+            ),
+            (
+                {"op": "setContent", "target": self.readme, "replacements": replacements}
+                | {"contentEncoding": "utf8"},
+                None,
+            ),
+            (
+                {"op": "insert", "parent": self.readme, "text": "- b", "contentEncoding": "utf8"},
+                None,
+            ),
+        ]
+
+        for operation, expected in calls:
+            with self.subTest(operation), self.assertRaises(notes.Refusal) as refusal:
+                notes.call(self.owner, [operation], expected)
+            self.assertEqual(refusal.exception.code, "INVALID_ARGUMENT")
+        self.assertEqual(store.read(self.workspace, "README.md").content, b"- a\n")
+
+    def test_read_refuses_content_of_a_note_that_isnt_a_document(self):
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n")})
+        [a], _ = self.read_notes()
+
+        for ref in ("me", self.workspace.pk, a):
+            with self.subTest(ref), self.assertRaises(notes.Refusal) as refusal:
+                notes.read(self.owner, ref, content=True)
+            self.assertEqual(refusal.exception.code, "INVALID_ARGUMENT")
 
     def test_set_content_keeps_the_references_of_the_notes_it_continues(self):
         store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n- b\n- c\n- d\n")})

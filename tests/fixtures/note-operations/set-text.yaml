@@ -35,6 +35,16 @@
   after: |
     - buy bread
 
+- name: text with replacements is refused
+  before: |
+    - buy milk
+  operations:
+    - op: setText
+      target: buy milk
+      text: buy bread
+      replacements: [{old: milk, new: bread}]
+  refused: INVALID_ARGUMENT
+
 - name: notes named by cache-ID references change together
   before: |
     - a

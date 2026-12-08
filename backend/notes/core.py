@@ -117,6 +117,8 @@ class Call:
             self.refuse("INVALID_ARGUMENT", f"{op} needs {', '.join(missing)}.")
         if "through" in operation and op != "move":
             self.refuse("INVALID_ARGUMENT", "through: only move takes it.")
+        if "contentEncoding" in operation and "content" not in operation:
+            self.refuse("INVALID_ARGUMENT", "contentEncoding: only content takes it.")
         field = "parent" if op == "insert" else "target"
         note = self.note(operation.get(field), field)
         if op not in note.operations:
@@ -171,6 +173,8 @@ class Call:
         return text
 
     def replaced(self, value, operation, field):
+        if "replacements" in operation and field in operation:
+            self.refuse("INVALID_ARGUMENT", f"Give {field} or replacements, not both.")
         if "replacements" not in operation:
             new = operation.get(field)
             if new is None:

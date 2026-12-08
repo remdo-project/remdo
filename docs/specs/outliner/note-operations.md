@@ -13,7 +13,8 @@ agents and integrations use them alike.
    it: its kind, its number among its siblings or its heading level, and
    whether it has a checkbox and is checked. A note at the depth limit reports
    whether it has children, except a document, so listing notebooks doesn't
-   read their documents. When asked, it also returns a document's content, and
+   read their documents. When asked, it also returns a document's content,
+   refused for any other note, and
    each outline note's name and runs and each body's blocks as the
    [outline tree](../../architecture.md#outline-tree) holds them.
    **Deterministic.**
@@ -49,14 +50,16 @@ agents and integrations use them alike.
 9. **Ensure ID** returns a note's [ID](./note-ids.md#ids-in-notebooks),
    writing one into its document when the note has none. **Deterministic.**
 
-Set text and Set content take the new value, or exact replacements applied in
-order, each matching exactly once in the value left by the previous one,
+Set text and Set content take the new value or exact replacements, not both,
+applied in order, each matching exactly once in the value left by the previous one,
 whitespace included. Replacements apply only to text. **Deterministic.**
 
 ## Read with a query
 
 Read with a query finds outline notes under the account root, a notebook, a
-folder or a document; any other start is refused.
+folder or a document; any other start is refused. Its options, the number of
+matches and of a match's children and the notebook left out, are refused
+without a query.
 
 1. It goes through notebooks in the account root's order, a notebook's
    documents by path and a document's notes in
@@ -74,7 +77,7 @@ folder or a document; any other start is refused.
    leading to a further match, which counts toward the limit. Every other note
    given lists only children leading to matches. A match, and each outline
    note or document leading to one, gives how many outline children it has.
-   The start says whether more notes match. Depth and content don't apply.
+   The start says whether more notes match. Depth and content are refused.
    **Deterministic.**
 4. A notebook deleted, or whose document changes, while it is read is left
    out. **Deterministic.**
@@ -105,11 +108,13 @@ content, and deletes the notebook's history with it.
    requires. Operations on the notes of a notebook's document, Ensure ID on
    the document, and Set content given as replacements don't check it: they
    apply to the document as it is when the call runs, so changes since the
-   caller's read stay except where an operation overwrites them.
-   **Deterministic.**
-3. An operation is refused when its target path is taken, or when it would put
-   a note somewhere the [text format](../../format.md) can't hold it, such as a
-   heading under a list item. **Deterministic.**
+   caller's read stay except where an operation overwrites them. Set content
+   given as replacements is refused when the call states its document's
+   version. **Deterministic.**
+3. An operation is refused when given a field it doesn't take, such as a
+   content encoding without content, when its target path is taken, or when
+   it would put a note somewhere the [text format](../../format.md) can't hold
+   it, such as a heading under a list item. **Deterministic.**
 4. An operation changes only the notes it names. Every other note keeps its
    text, parent and place among its siblings, and gains or loses children only
    as the operation inserts, moves or deletes them. Set text changes only its

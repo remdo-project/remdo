@@ -251,6 +251,7 @@ class Call {
   }
 
   replaced(value: string, operation: Extract<NoteOperation, { op: 'setText' }>): string {
+    if (operation.replacements && operation.text !== undefined) this.refuse('Give text or replacements, not both.');
     if (!operation.replacements) return operation.text ?? this.refuse('Give text or replacements.');
     return operation.replacements.reduce((current, replacement, number) => {
       const count = replacement.old ? current.split(replacement.old).length - 1 : 0;

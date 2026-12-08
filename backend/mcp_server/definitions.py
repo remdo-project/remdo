@@ -196,7 +196,8 @@ EXPECTED = {
     "type": "object",
     "description": "The versions read_note returned, by reference, for the document this "
     "operation changes; null for a document read before it was first saved. Whole content "
-    "is refused when the document changed since; read it again. Replacements need none.",
+    "is refused when the document changed since; read it again. Replacements take none: "
+    "they apply to the document as it is.",
     "additionalProperties": {"type": ["string", "null"]},
 }
 POSITION = {
@@ -289,7 +290,7 @@ NOTE_TOOLS = [
                 "word, case ignored: each match is marked `matched`, with its bodies and first "
                 "children, and the note read says whether more match. Starts at `me`, a "
                 "notebook, a folder or a document; notes come with their runs, and depth and "
-                "content don't apply.",
+                "content are refused.",
             },
             "exclude": {
                 "type": "string",
