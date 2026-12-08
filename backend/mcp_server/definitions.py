@@ -282,7 +282,7 @@ NOTE_TOOLS = [
             "runs": {
                 "type": "boolean",
                 "description": "Also return each outline note's name and runs and each body's "
-                "blocks, as structured JSON.",
+                "blocks, as structured JSON. A query implies it.",
             },
             "query": {
                 "type": "string",
