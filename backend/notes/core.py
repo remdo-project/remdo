@@ -119,8 +119,9 @@ class Call:
         missing = [field for field in required if field not in operation]
         if missing:
             self.refuse("INVALID_ARGUMENT", f"{op} needs {', '.join(missing)}.")
-        for field in operation.keys() - {"op", *required, *optional}:
-            self.refuse("INVALID_ARGUMENT", f"{field}: {op} doesn't take it.")
+        for field in operation:
+            if field not in {"op", *required, *optional}:
+                self.refuse("INVALID_ARGUMENT", f"{field}: {op} doesn't take it.")
         if "contentEncoding" in operation and "content" not in operation:
             self.refuse("INVALID_ARGUMENT", "contentEncoding: only content takes it.")
         if "replacements" in operation:

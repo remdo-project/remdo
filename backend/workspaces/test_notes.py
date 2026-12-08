@@ -831,6 +831,8 @@ class SingleFileWorkspaceTests(TestCase):
             with self.subTest(operation), self.assertRaises(notes.Refusal) as refusal:
                 notes.call(self.owner, [operation])
             self.assertEqual(refusal.exception.code, "INVALID_ARGUMENT")
+        with self.assertRaisesMessage(notes.Refusal, "parent: setText doesn't take it."):
+            notes.call(self.owner, [{"op": "setText", "target": a, "text": "b", "parent": "me"}])
         self.assertEqual(store.read(self.workspace, "README.md").content, b"- a\n")
 
     def test_read_refuses_content_of_a_note_that_isnt_a_document(self):
