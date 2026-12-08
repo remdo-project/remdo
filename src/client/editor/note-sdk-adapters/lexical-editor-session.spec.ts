@@ -1,3 +1,4 @@
+import { stopHistoryCapture } from '#client/editor/runtime/history';
 import { $getNoteById, $getNoteByText, createMountedLexicalEditor, getNoteKey, meta, placeCaretAtNote, selectNoteRange, typeText } from '#tests';
 import { $getNoteChecked, markerState } from '#client/editor/outline/note-state';
 import { waitFor } from '@testing-library/react';
@@ -671,6 +672,8 @@ describe('lexical editor session', () => {
       $setState($getNoteByText('h'), markerState, 'heading:2');
       $setState($getNoteByText('g'), markerState, 'heading:3');
     });
+    // Keeps the setup out of the step undo reverts.
+    stopHistoryCapture(remdo.editor);
     const editorSession = remdo.editorSession;
     const parent = editorSession.noteRef('q');
 

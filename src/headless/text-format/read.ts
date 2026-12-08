@@ -255,7 +255,7 @@ function fill(note: OutlineNote, content: string, inline: Token | null, checkbox
   const name = nameOf(content);
   if (name !== null) {
     note.name = name;
-    tokens = stripPrefix(tokens, new RegExp(`${name.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)}:: ?`));
+    tokens = stripPrefix(tokens, new RegExp(`${name}:: ?`));
     const after = name.length + 2;
     content = content.slice(content[after] === ' ' ? after + 1 : after);
   }

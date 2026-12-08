@@ -436,10 +436,10 @@ describe('applying to an editor', () => {
   });
 
   // Both text format readers read the same notes from their text (test_text_format.py, tests/fixtures/outline-tree/read.yaml).
-  it('keeps a verbatim line\'s whitespace outside spaces and tabs, and a name holding U+2028', () => {
+  it('keeps a verbatim line\'s whitespace outside spaces and tabs, and a name holding a mark and a run of spaces', () => {
     const tree: Document = {
       id: null,
-      children: [note([{ kind: 'verbatim', text: 'a\\\n\u3000b' }]), note('c', { name: 'a\u2028b' })],
+      children: [note([{ kind: 'verbatim', text: 'a\\\n\u3000b' }]), note('c', { name: 'Zoe\u0308  2' })],
     };
     const editor = editorWith(tree);
 

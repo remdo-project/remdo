@@ -125,9 +125,18 @@
   source: "- <http://x>\\\\\n  \u3000b \n  \tc\n"
   children: [{ kind: outline, runs: [{ kind: verbatim, text: "<http://x>\\\\ \u3000b  c" }] }]
 
-- name: a name may hold a line separator
-  source: "- a\u2028b:: c\n"
-  children: [{ kind: outline, name: "a\u2028b", runs: [{ kind: text, text: c }] }]
+- name: a name holds letters, marks and numbers in words parted by spaces
+  source: "- Zoe\u0308  2:: c\n"
+  # eslint-disable-next-line yaml/plain-scalar -- An escape shows the combining mark.
+  children: [{ kind: outline, name: "Zoe\u0308  2", runs: [{ kind: text, text: c }] }]
+
+- name: text whose `::` follows any other character has no name
+  source: "- a~~b~~c:: x\n- e-mail:: x\n- a\u2028b:: c\n"
+  children:
+    - kind: outline
+      runs: [{ kind: text, text: a }, { kind: text, text: b, marks: [strike] }, { kind: text, text: "c:: x" }]
+    - { kind: outline, runs: [{ kind: text, text: "e-mail:: x" }] }
+    - { kind: outline, runs: [{ kind: text, text: "a\u2028b:: c" }] }
 
 - name: a date link reads as a date only when it names a real one, from year 1
   source: "- [a](date:2026-02-30) [b](date:0000-01-01) [c](date:2024-02-29)\n"

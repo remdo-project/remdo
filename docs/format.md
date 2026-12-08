@@ -49,7 +49,9 @@ An outline note holds:
     >   or autolink and so is kept as written, reads unchecked
 - Name:: optional plain text at the start of a note, written as `name:: text`
     > - `::` must be followed by a space or the end of the line
-    > - May contain spaces
+    > - Letters, marks and numbers (Unicode categories L, M and N) in words
+    >   separated by U+0020 spaces; text whose `::` follows anything else has
+    >   no name
     > - Only a note that would otherwise look named needs escaping: `Foo\:: bar`
 - Text:: one line of inline rich text, including links
     > - Tools write one line; continuation lines in a paragraph join into Text
@@ -121,5 +123,3 @@ The [text format migration](todo.md#text-format-migration) tracks repository int
 - Insert a blank line before a list that follows an HTML block
 - Keep inline HTML when its note is edited
 - Define spellings for autolinks, flanking cases and an empty document
-- Read a name written with Markdown that `::` follows, such as `~~a~~:: x`,
-  as text rather than a name
