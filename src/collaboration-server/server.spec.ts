@@ -721,11 +721,12 @@ it('refuses a viewer\'s edits while the room\'s editors keep editing', async () 
   bob.document.getText('text').insert(0, 'bob');
   await expect.poll(() => ann.document.getText('text').toString()).toBe('bob');
   ann.document.getText('text').insert(0, 'ann ');
-  // Handled after the edit sent before it on the same connection.
-  expect(await persist(ann)).toBe('persisted');
+  // Handled after the edit sent before it on the same connection; a read-only one never stores.
+  expect(await persist(ann)).toBe('failed');
 
   expect(roomText('notebook:ws')).toBe('bob');
   expect(bob.document.getText('text').toString()).toBe('bob');
+  expect(await persist(bob)).toBe('persisted');
   expect(text(persisted)).toBe('bob');
 });
 
@@ -779,8 +780,8 @@ it('opens a room read-only to its link and closes only the link\'s connections w
   ann.document.getText('text').insert(0, 'ann');
   await expect.poll(() => visitor.document.getText('text').toString()).toBe('ann');
   visitor.document.getText('text').insert(3, ' visitor');
-  // Handled after the edit sent before it on the same connection.
-  expect(await persist(visitor)).toBe('persisted');
+  // Handled after the edit sent before it on the same connection; a read-only one never stores.
+  expect(await persist(visitor)).toBe('failed');
   expect(roomText('notebook:ws')).toBe('ann');
   const authorized = authorizations;
   linkKey = 'new';
