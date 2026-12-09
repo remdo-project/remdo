@@ -223,6 +223,9 @@ After cutover:
   `@` note link in a notebook's document saves as an editor-document route
   rather than a `note:` link, and a link target without a scheme opens as
   `https://` plus the target rather than resolving against its document's file.
+  Such a route names its target's cache ID, written nowhere in the file, so
+  writing `note:` links then also gives each linked note an ID and converts
+  the routes saved meanwhile.
 - **Repair from the tree.** A file can't hold an invalid outline, so invalid
   shapes arise only when Yjs merges concurrent edits to Lexical nodes. Spike
   repairing them as `$applyTree($readTree())`, the reader's reading of an odd
