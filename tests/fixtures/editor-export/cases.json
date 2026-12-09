@@ -780,6 +780,33 @@
     }
   },
   {
+    "name": "a note whose words end in a name's escape export their text, unescaped",
+    "state": "AQfgp5LHBwAHAQdyb290LXYyAwRsaXN0BwDgp5LHBwADCGxpc3RpdGVtBwDgp5LHBwEGBADgp5LHBwIKRm8gb1w6OiBiYSgA4KeSxwcBCHNfbm90ZUlkAXcCbjEoAOCnkscHAAVfX3RhZwF3AnVsKADgp5LHBwAKX19saXN0VHlwZQF3BmJ1bGxldAA=",
+    "tree": {
+      "id": null,
+      "children": [
+        {
+          "kind": "outline",
+          "marker": {
+            "kind": "bullet"
+          },
+          "checkbox": null,
+          "name": null,
+          "runs": [
+            {
+              "kind": "text",
+              "text": "Fo o:: ba",
+              "marks": []
+            }
+          ],
+          "id": null,
+          "cacheId": "n1",
+          "children": []
+        }
+      ]
+    }
+  },
+  {
     "name": "a note whose text holds a name's escape exports its text, unescaped",
     "state": "AQfgp5LHBwAHAQdyb290LXYyAwRsaXN0BwDgp5LHBwADCGxpc3RpdGVtBwDgp5LHBwEGBADgp5LHBwIKRm9vXDo6IGJhcigA4KeSxwcBCHNfbm90ZUlkAXcCbjEoAOCnkscHAAVfX3RhZwF3AnVsKADgp5LHBwAKX19saXN0VHlwZQF3BmJ1bGxldAA=",
     "tree": {
