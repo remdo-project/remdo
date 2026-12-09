@@ -59,3 +59,15 @@ export function parseDocumentRef(docRef: string | undefined): ParsedDocumentRef 
     noteId,
   };
 }
+
+const LINK_KEY_FRAGMENT = 'key';
+
+/** The fragment carrying a notebook link's key, which never reaches the server in a URL. */
+export function createLinkFragment(key: string): string {
+  return `#${new URLSearchParams({ [LINK_KEY_FRAGMENT]: key })}`;
+}
+
+/** The link key a URL fragment carries, if any. */
+export function readLinkKey(hash: string): string | null {
+  return new URLSearchParams(hash.replace(/^#/u, '')).get(LINK_KEY_FRAGMENT) || null;
+}

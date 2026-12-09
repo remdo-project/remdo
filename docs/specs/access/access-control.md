@@ -74,7 +74,7 @@ authorization sources of truth. Session UI and [client metadata caches](../../ar
 their results but do not authorize a request.
 
 The client metadata runtime starts only inside the authenticated app. Login,
-administration and offline surfaces render outside that runtime,
+administration, offline and signed-out [link view](#notebook-links) surfaces render outside that runtime,
 including when the surface requires an authenticated session. A browser may
 cache its last validated bootstrap for offline reopen.
 
@@ -179,6 +179,17 @@ owner can copy the link again; only the owner receives it.
 
 App pages, a notebook's link included, are excluded from search indexing.
 
+The link view shows the notebook read-only under the site header: its title,
+**Shared by** its owner's name, and a banner stating that it is viewed with a
+link, read-only, with **Sign in** when signed out, or that it isn't added to the
+visitor's notebooks when signed in. It offers zooming and searching the
+document; the breadcrumb starts at the notebook, after **Home** when signed in.
+It offers no editing toolbar, sharing, status, or menu action that changes
+anything, and keeps nothing on the device. A refused link, on opening or when a
+reset or No access ends it while open, shows that the link doesn't open a
+notebook and to ask its owner for a new one, with **Sign in**, or **Go to Home**
+when signed in.
+
 ### Notebook sharing
 
 The sharing surface names the notebook it acts on. Owners see current members
@@ -205,6 +216,19 @@ Because a rejection reveals whether an address has an account, each user's
 additions of addresses that aren't members are rate limited, whether or not
 they succeed; a limited addition reports that the user should try again later.
 Role changes reveal nothing and aren't limited.
+
+An address no account uses is reported as such. While the notebook's link is
+Can view, the report offers to email the link from the owner's own mail app,
+addressed to them and subject to the notebook's name; otherwise it says to turn
+the link on.
+
+After the add form, the owner's surface shows the
+[notebook's link](#notebook-links): **Anyone with the link** with a **No access** or
+**Can view** select. While Can view, it shows the link read-only with **Copy**,
+states that anyone who has it can read the notebook without an account, and
+offers **Reset link** to cut them off; the member list then omits that only the
+owner has access. While No access, it states that only the people listed can
+open the notebook. Each change applies at once and reports its result.
 
 The email field shows a green border and a checkmark as a well-formed address is
 typed, requiring a dotted domain except for `localhost`. Format errors appear on

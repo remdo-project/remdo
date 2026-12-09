@@ -162,6 +162,8 @@ function tryDeleteIndexedDbProbe(indexedDb: IDBFactory) {
 interface CollaborationEndpointOptions {
   visibleOrigin?: string;
   accountId?: string;
+  /** A notebook link's key, which authorizes the connection when the session grants nothing. */
+  linkKey?: string;
   WebSocketPolyfill?: typeof WebSocket;
 }
 
@@ -214,7 +216,7 @@ class SessionWebsocket extends HocuspocusProviderWebsocket {
   }
 }
 
-export function createProviderFactory({ visibleOrigin, accountId, WebSocketPolyfill }: CollaborationEndpointOptions = {}): ProviderFactory {
+export function createProviderFactory({ visibleOrigin, accountId, linkKey, WebSocketPolyfill }: CollaborationEndpointOptions = {}): ProviderFactory {
   return (id, docMap) => {
     let doc = docMap.get(id);
     if (!doc) {
@@ -229,7 +231,7 @@ export function createProviderFactory({ visibleOrigin, accountId, WebSocketPolyf
       autoConnect: false,
       ...(WebSocketPolyfill ? { WebSocketPolyfill } : {}),
     });
-    const network = new LexicalNetworkProvider({ name: id, document: doc, websocketProvider: websocket });
+    const network = new LexicalNetworkProvider({ name: id, document: doc, websocketProvider: websocket, token: linkKey ?? null });
     let status: CollaborationProviderConnectionStatus = 'offline';
     let localPersistenceStatus: LocalPersistenceStatus = accountId ? 'loading' : 'disabled';
     let saveRefusal: string | null = null;

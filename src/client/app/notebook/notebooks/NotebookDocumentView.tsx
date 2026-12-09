@@ -122,7 +122,11 @@ function NotebookDocument({ notebook, notebooks, zoomed, onClose, onDeleted, onO
   const sharing = notebook.getSharing();
   const shareLabels = {
     private: 'Share notebook — Private · Only you have access',
-    'shared-by-you': `Share notebook — Shared by you · ${notebook.getMembers().length + 1} people have access`,
+    'shared-by-you': [
+      'Share notebook — Shared by you',
+      ...(notebook.getMembers().length > 0 ? [`${notebook.getMembers().length + 1} people have access`] : []),
+      ...(notebook.getLink()?.role === 'view' ? ['Anyone with the link can view'] : []),
+    ].join(' · '),
     'shared-with-you': `View notebook access — Shared with you · You can ${notebook.getRole() === 'view' ? 'view' : 'edit'}`,
   };
   const label = formatNavigationLabel(name);

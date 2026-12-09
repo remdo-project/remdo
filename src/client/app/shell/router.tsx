@@ -18,7 +18,7 @@ import {
 import HomeRoute from './HomeRoute';
 import SignOutRoute from '#client/app/session/SignOutRoute';
 import OnlineGate from '#client/app/session/OnlineGate';
-import NoteRoute from '#client/app/notebook/NoteRoute';
+import DocumentRoute from './DocumentRoute';
 import { getCachedCurrentUserBootstrap } from '#client/app/user-data/current-user-bootstrap';
 import {
   createDocumentPath,
@@ -82,12 +82,13 @@ async function homeRouteLoader(request: Request): Promise<{ sessionState: Sessio
   };
 }
 
+// A signed-out visit stays, since only the route sees whether the URL's fragment holds a link key.
 async function documentLoader({ request, params }: {
   request: Request;
   params: { docRef?: string };
 }) {
   const url = new URL(request.url);
-  const sessionState = await requireAuthenticatedRoute(request);
+  const sessionState = await resolveSessionGateState();
   if (sessionState.status === 'offline-unavailable') {
     return { sessionState };
   }
@@ -103,7 +104,8 @@ async function documentLoader({ request, params }: {
   }
   const canonicalPath = createDocumentPath(parsed.docId, parsed.noteId);
   if (url.pathname !== canonicalPath) {
-    throw redirect(`${canonicalPath}${url.search}`);
+    // The request omits the fragment, where a link keeps its key.
+    throw redirect(`${canonicalPath}${url.search}${location.hash}`);
   }
 
   return { ...parsed, sessionState };
@@ -139,11 +141,7 @@ const appRoutes = [
   {
     path: 'n/:docRef',
     loader: documentLoader,
-    element: (
-      <AuthenticatedRoute>
-        <NoteRoute />
-      </AuthenticatedRoute>
-    ),
+    element: <DocumentRoute />,
     hydrateFallbackElement,
   },
   {

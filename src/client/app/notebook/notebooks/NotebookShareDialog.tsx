@@ -1,35 +1,41 @@
-import { Avatar, Button, Group, InputBase, Stack, Text, VisuallyHidden } from '@mantine/core';
+import { Anchor, Avatar, Button, Group, InputBase, Stack, Text, TextInput, VisuallyHidden } from '@mantine/core';
 import { IconCheck, IconChevronDown } from '@tabler/icons-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Button as AriaButton, ComboBox, Input, ListBox, ListBoxItem, Popover, Select, SelectValue } from 'react-aria-components';
 import { Icon } from '#client/ui/Icon';
 import { RemdoDialog } from '#client/ui/RemdoDialog';
-import { useNotebooks } from './use-notebooks';
-import type { MemberRole, NotebookMember } from './use-notebooks';
+import { createDocumentPath, createLinkFragment } from '#document-routes';
+import { NoAccountError, useNotebooks } from './use-notebooks';
+import type { LinkRole, MemberRole, NotebookEntry, NotebookLink, NotebookMember } from './use-notebooks';
 
 type ShareState =
   | { status: 'idle' | 'pending' }
   | { status: 'error' | 'success'; message: string };
 
-const ROLES: { id: MemberRole; label: string }[] = [
-  { id: 'view', label: 'Can view' },
-  { id: 'edit', label: 'Can edit' },
-];
+type Role = MemberRole | LinkRole;
+
+const ROLE_LABELS: Record<Role, string> = { none: 'No access', view: 'Can view', edit: 'Can edit' };
+
+const MEMBER_ROLES: MemberRole[] = ['view', 'edit'];
+
+const LINK_ROLES: LinkRole[] = ['none', 'view'];
 
 const CAN: Record<MemberRole, string> = { view: 'can view', edit: 'can edit' };
 
-function RoleSelect({ label, value, onChange, isDisabled }: {
+function RoleSelect<R extends Role>({ label, value, onChange, isDisabled, roles }: {
   label: string;
-  value: MemberRole;
-  onChange: (role: MemberRole) => void;
+  value: R;
+  onChange: (role: R) => void;
   isDisabled?: boolean;
+  roles: readonly R[];
 }) {
+  const items = roles.map((id) => ({ id, label: ROLE_LABELS[id] }));
   return (
     <Select
       aria-label={label}
       className="document-share-role"
       isDisabled={isDisabled}
-      onChange={(key) => { if (key !== value) onChange(key as MemberRole); }}
+      onChange={(key) => { if (key !== value) onChange(key as R); }}
       value={value}
     >
       <AriaButton className="document-share-role-button">
@@ -37,11 +43,113 @@ function RoleSelect({ label, value, onChange, isDisabled }: {
         <Icon aria-hidden icon={IconChevronDown} size={14} />
       </AriaButton>
       <Popover className="document-share-suggestions document-share-role-options" placement="bottom end">
-        <ListBox className="document-share-suggestions-list" items={ROLES}>
+        <ListBox className="document-share-suggestions-list" items={items}>
           {(role) => <ListBoxItem className="document-share-suggestion" id={role.id}>{role.label}</ListBoxItem>}
         </ListBox>
       </Popover>
     </Select>
+  );
+}
+
+function linkUrl(notebookId: string, link: NotebookLink | null) {
+  return link?.key ? `${location.origin}${createDocumentPath(notebookId)}${createLinkFragment(link.key)}` : null;
+}
+
+function LinkSection({ notebook }: { notebook: NotebookEntry }) {
+  const link = notebook.getLink();
+  const [state, setState] = useState<ShareState>({ status: 'idle' });
+  const pending = state.status === 'pending';
+  const url = linkUrl(notebook.getId(), link);
+  if (!link) return null;
+
+  const change = async (apply: () => Promise<NotebookLink>, done: string) => {
+    setState({ status: 'pending' });
+    try {
+      await apply();
+      setState({ status: 'success', message: done });
+    } catch (failure) {
+      setState({ status: 'error', message: failure instanceof Error ? failure.message : 'Could not change the link.' });
+    }
+  };
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url!);
+      setState({ status: 'success', message: 'Link copied.' });
+    } catch {
+      setState({ status: 'error', message: 'Could not copy the link. Select it and copy it instead.' });
+    }
+  };
+
+  return (
+    <Stack gap="xs">
+      <Text component="h3" fw={500}>Link</Text>
+      <Group wrap="nowrap">
+        <Text style={{ flex: 1 }}>Anyone with the link</Text>
+        <RoleSelect
+          isDisabled={pending}
+          label="Access for anyone with the link"
+          onChange={(role) => {
+            void change(() => notebook.setLinkRole(role), role === 'view' ? 'Anyone with the link can view this notebook.' : 'The link no longer opens this notebook.');
+          }}
+          roles={LINK_ROLES}
+          value={link.role}
+        />
+      </Group>
+      {url
+        ? (
+            <>
+              <Group align="stretch" gap="xs" wrap="nowrap">
+                <TextInput
+                  aria-label="Link to this notebook"
+                  onFocus={(event) => event.currentTarget.select()}
+                  readOnly
+                  style={{ flex: 1 }}
+                  value={url}
+                />
+                <Button disabled={pending} onClick={() => { void copy(); }} variant="default">Copy</Button>
+              </Group>
+              <Text c="dimmed" size="sm">
+                Anyone who has it can read this notebook without an account.
+                {' '}
+                <Anchor
+                  c="dark.0"
+                  component="button"
+                  disabled={pending}
+                  inherit
+                  onClick={() => { void change(notebook.resetLink, 'The link was reset. The old one no longer opens this notebook.'); }}
+                  type="button"
+                  underline="always"
+                >
+                  Reset link
+                </Anchor>
+                {' '}to cut off everyone who has it.
+              </Text>
+            </>
+          )
+        : <Text c="dimmed" size="sm">Only the people above can open this notebook.</Text>}
+      {state.status === 'success' && <Text c="green" role="status" size="sm">{state.message}</Text>}
+      {state.status === 'error' && <Text c="red" role="alert" size="sm">{state.message}</Text>}
+    </Stack>
+  );
+}
+
+/** What to do for an address no account uses: mail them the link from the user's own client. */
+function NoAccount({ address, notebook, name }: { address: string; notebook: NotebookEntry | undefined; name: string }) {
+  const url = notebook ? linkUrl(notebook.getId(), notebook.getLink()) : null;
+  const mailto = url && `mailto:${encodeURIComponent(address)}?${new URLSearchParams({ subject: name, body: url }).toString().replaceAll('+', '%20')}`;
+  return (
+    <Text role="status" size="sm">
+      No account uses this address.
+      {' '}
+      {mailto
+        ? (
+            <>
+              <Anchor c="dark.0" href={mailto} inherit underline="always">Email them the link ↗</Anchor>
+              {' '}from your own mail app.
+            </>
+          )
+        : 'Turn on the link below to send it to them.'}
+    </Text>
   );
 }
 
@@ -60,7 +168,7 @@ export function NotebookShareDialog({ notebookId, onClose }: { notebookId: strin
   const [selectedContactId, setSelectedContactId] = useState<string | null>(null);
   const emailInputRef = useRef<HTMLInputElement>(null);
   const [emailFormat, setEmailFormat] = useState<'idle' | 'valid' | 'invalid'>('idle');
-  const [state, setState] = useState<ShareState>({ status: 'idle' });
+  const [state, setState] = useState<ShareState | { status: 'no-account'; address: string }>({ status: 'idle' });
   const [role, setRole] = useState<MemberRole>('edit');
   const [roleChange, setRoleChange] = useState<ShareState>({ status: 'idle' });
   const pending = state.status === 'pending';
@@ -103,6 +211,10 @@ export function NotebookShareDialog({ notebookId, onClose }: { notebookId: strin
         message: `${member.email} has access. They ${CAN[member.role]} this notebook. No email was sent.`,
       });
     } catch (failure) {
+      if (failure instanceof NoAccountError) {
+        setState({ status: 'no-account', address: recipient });
+        return;
+      }
       const message = failure instanceof Error ? failure.message : 'Could not add access.';
       setState({ status: 'error', message: `${recipient}: ${message}` });
     }
@@ -134,7 +246,7 @@ export function NotebookShareDialog({ notebookId, onClose }: { notebookId: strin
                 <Text style={{ flex: 1 }}>You</Text>
                 <Text c="dimmed" size="xs">Owner</Text>
               </Group>
-              {recipients.length === 0 && <Text c="dimmed" size="sm">Only you have access.</Text>}
+              {recipients.length === 0 && listed.getLink()?.role !== 'view' && <Text c="dimmed" size="sm">Only you have access.</Text>}
               {recipients.map((recipient) => (
                 <Group key={recipient.memberUserId} wrap="nowrap">
                   <Avatar size="sm">{(recipient.name || recipient.email).slice(0, 1).toUpperCase()}</Avatar>
@@ -146,6 +258,7 @@ export function NotebookShareDialog({ notebookId, onClose }: { notebookId: strin
                     isDisabled={roleChange.status === 'pending'}
                     label={`Access for ${recipient.name || recipient.email}`}
                     onChange={(next) => { void changeRole(recipient, next); }}
+                    roles={MEMBER_ROLES}
                     value={recipient.role}
                   />
                 </Group>
@@ -232,14 +345,17 @@ export function NotebookShareDialog({ notebookId, onClose }: { notebookId: strin
                 </Popover>
               </ComboBox>
               <Group align="stretch" gap="xs">
-                <RoleSelect isDisabled={pending} label="Access to give" onChange={setRole} value={role} />
+                <RoleSelect isDisabled={pending} label="Access to give" onChange={setRole} roles={MEMBER_ROLES} value={role} />
                 <Button className="document-share-add" color="violet" loading={pending} type="submit">Add access</Button>
               </Group>
               {email.trim() && state.status === 'idle' && !emailError && <Text c="dimmed" size="sm">Not added yet. Select Add access.</Text>}
               {state.status === 'success' && <Text c="green" role="status" size="sm">{state.message}</Text>}
+              {state.status === 'no-account' && <NoAccount address={state.address} name={name} notebook={listed} />}
             </Stack>
           </form>
         )}
+
+        {owner && listed && <LinkSection notebook={listed} />}
 
         <Group justify="flex-end">
           <Button onClick={onClose} variant="default">Close</Button>
