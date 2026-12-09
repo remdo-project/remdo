@@ -398,10 +398,9 @@ viewer](specs/outliner/editor-session.md#operations-and-ownership), such as the
 persistence barrier, requested after synchronization while the document remains
 attached. Any connection authorized for the document may request it over that
 connection. It completes only after Django commits the full current state,
-including deletion-only changes, and rejects on persistence failure. A request
-for a room with no unsaved change completes without storing it again; a
-read-only connection's request never stores, rejecting while the room has
-unsaved changes.
+including deletion-only changes, and rejects on persistence failure. A
+read-only connection's request never stores: it completes when the room has
+nothing unsaved and rejects otherwise.
 If an operation fails after changing the document, other than by
 [load-time normalization](specs/editor/lexical-outline.md#runtime-and-persistence-boundaries),
 the host reports the cause and that the write's outcome is unconfirmed: changes

@@ -462,14 +462,9 @@ it('backs off repeated store failures and resets the delay after recovery', asyn
     expect(await persist(provider)).toBe('persisted');
     expect(text(persisted)).toBe('retry with backoff');
     storeStatus = 503;
-    // An unchanged room persists without a store, so an edit's debounced store fails instead.
-    provider.document.getText('text').insert(0, '!');
-    await vi.waitFor(() => expect(provider.unsyncedChanges).toBe(0));
-    await vi.advanceTimersByTimeAsync(1000);
-    await vi.waitFor(() => expect(stores).toHaveLength(6));
+    expect(await persist(provider)).toBe('failed');
     await vi.advanceTimersByTimeAsync(1000);
     await vi.waitFor(() => expect(stores).toHaveLength(7));
-    expectDiagnostics(['[onStoreDocument]', 'Caught error during storeDocumentHooks. Document stays in memory to avoid data loss']);
   } finally {
     vi.useRealTimers();
   }
@@ -798,7 +793,7 @@ it('opens a room read-only to its link and closes only the link\'s connections w
   expectDiagnostics(['[onAuthenticate]']);
 });
 
-it('persists an unchanged room without storing it again, whoever asks', async () => {
+it('answers a read-only connection\'s persistence request without storing', async () => {
   linkKey = 'key';
   const ann = connect('notebook:ws', { cookie: 'user=ann', origin: 'http://remdo.test' });
   const visitor = connect('notebook:ws', signedOut, 'key');
@@ -807,7 +802,6 @@ it('persists an unchanged room without storing it again, whoever asks', async ()
   expect(await persist(ann)).toBe('persisted');
   const stored = stores.length;
 
-  expect(await persist(ann)).toBe('persisted');
   expect(await persist(visitor)).toBe('persisted');
 
   expect(stores).toHaveLength(stored);
