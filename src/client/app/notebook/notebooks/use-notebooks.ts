@@ -46,6 +46,7 @@ export interface NotebookEntry {
   delete: () => Promise<void>;
   /** Adds the member with `role`, or sets the role of one already added. */
   shareWith: (email: string, role: MemberRole) => Promise<NotebookMember>;
+  removeMember: (member: NotebookMember) => Promise<void>;
   /** The notebook's link, with its key while it can view; for the owner only, null until sharing loads. */
   getLink: () => NotebookLink | null;
   setLinkRole: (role: LinkRole) => Promise<NotebookLink>;
@@ -146,6 +147,20 @@ async function share(account: Account, notebookId: string, email: string, role: 
   return result.data;
 }
 
+const REMOVE_FAILED = 'Could not remove access. Try again.';
+
+async function removeMember(account: Account, notebookId: string, member: NotebookMember): Promise<void> {
+  const result = await api.DELETE('/api/notebooks/{notebook_id}/members/{member_user_id}', {
+    params: { path: { notebook_id: notebookId, member_user_id: member.memberUserId } }, signal: account.lifetime,
+  }).catch((error: unknown) => {
+    if (account.lifetime.aborted) throw error;
+    throw new Error(REMOVE_FAILED);
+  });
+  if (result.response.status === 404) throw new Error('This notebook is no longer available.');
+  if (!result.response.ok) throw new Error(REMOVE_FAILED);
+  await confirm(account, SHARING_QUERY, readSharing);
+}
+
 const LINK_FAILED = 'Could not change the link. Try again.';
 
 async function changeLink(account: Account, notebookId: string, role: LinkRole | 'reset'): Promise<NotebookLink> {
@@ -219,6 +234,7 @@ function notebookEntry(
     rename: async (name) => { await change(account, { op: 'setText', target: ref, text: name }); },
     delete: async () => { await change(account, { op: 'delete', target: ref, withChildren: true }); },
     shareWith: (email, role) => share(account, ref, email, role),
+    removeMember: (member) => removeMember(account, ref, member),
     getLink: () => sharing?.link ?? null,
     setLinkRole: (role) => changeLink(account, ref, role),
     resetLink: () => changeLink(account, ref, 'reset'),

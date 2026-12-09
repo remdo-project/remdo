@@ -48,7 +48,8 @@ const NO_LINK: NotebookLink = { role: 'none', key: null };
 
 /**
  * Serves `notebooks` to the signed-in user, as the notes and notebook sharing APIs
- * list them. `share` answers adding a member; an accepted member joins the notebook's list.
+ * list them. `share` answers adding a member; an accepted member joins the notebook's list,
+ * and removing one takes them off it.
  * `server.apps` is what apps can do in every notebook, which setting a role changes.
  */
 export function serveNotebooks(
@@ -100,6 +101,12 @@ export function serveNotebooks(
       }
       return Response.json(notebook.link);
     }
+    const member = /^\/api\/notebooks\/([^/]+)\/members\/([^/]+)$/u.exec(pathname);
+    if (member && request.method === 'DELETE') {
+      const notebook = server.notebooks.find(({ id }) => id === member[1])!;
+      notebook.members = notebook.members.filter(({ memberUserId }) => memberUserId !== member[2]);
+      return new Response(null, { status: 204 });
+    }
     const access = /^\/api\/notebooks\/([^/]+)\/access$/u.exec(pathname);
     if (access) {
       const { email, role } = await request.json() as { email: string; role: MemberRole };
@@ -131,6 +138,7 @@ export const testNotebookEntry = (id: string, text: string, sharing: NotebookSha
   rename: async () => {},
   delete: async () => {},
   shareWith: async () => { throw new Error('Not shared in this test.'); },
+  removeMember: async () => { throw new Error('Not shared in this test.'); },
   getLink: () => null,
   setLinkRole: async () => { throw new Error('Not linked in this test.'); },
   resetLink: async () => { throw new Error('Not linked in this test.'); },

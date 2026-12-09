@@ -126,8 +126,7 @@ Access tokens, [app access](specs/access/access-control.md#app-access), and
 [notebook links](specs/access/access-control.md#notebook-links) implement it
 already. **Viewer role** (step 1) leaves gaps.
 
-1. **Viewer role.** Direct-grant revocation is unbuilt and reuses the closing
-   a role change uses. A member demoted with unsaved edits sees them as still
+1. **Viewer role.** A member demoted with unsaved edits sees them as still
    saving rather than refused. A member who can view, opening a notebook no
    editor has opened, normalizes its empty outline locally, a change the server
    refuses, so it too shows as saving.

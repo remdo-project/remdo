@@ -136,7 +136,8 @@ change it, only its owner can delete it, and other users are refused as if it
 didn't exist. [Note operations](../outliner/note-operations.md) offer a member who can view only Read and
 refuse each change they request. **Deterministic.**
 
-Only the owner can add a member to a notebook or change a member's role.
+Only the owner can add a member to a notebook, change a member's role, or
+remove a member; removing someone who isn't a member changes nothing.
 Sharing identifies the recipient by email and gives the role the owner chooses;
 a membership is created only when that email matches an account on the
 source's server. Adding an existing member sets their role. Only the owner
@@ -148,8 +149,9 @@ Django authorizes each [collaboration connection](../../architecture.md#collabor
 using its browser session; other users are denied before document content loads.
 A member who can view connects read-only. A read-only connection only
 receives: the collaboration server takes none of its updates or presence, so
-others in the notebook don't see it. A role change closes the member's open
-connections to the notebook's document, so each reconnects under its new role.
+others in the notebook don't see it. A role change or removal closes the
+member's open connections to the notebook's document, so each reconnects under
+its new role or is refused.
 
 ### Notebook links
 
@@ -205,7 +207,9 @@ shows the current member list.
 
 The owner's member list includes **You · Owner** and, in the order they were
 added, each member with a role select. Choosing a role applies it at once and
-reports the result against the member's address. The form chooses the role to
+reports the result against the member's address. After the roles, set apart,
+the select offers **Remove access**, which removes the member at once and
+reports it the same way. The form chooses the role to
 give, **Can edit** by default, beside **Add access**, gives **Add access**
 consistent primary emphasis, and identifies a typed, unsubmitted address as
 not yet added. It states
