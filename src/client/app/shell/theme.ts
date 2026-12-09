@@ -6,6 +6,7 @@ const dark = DEFAULT_THEME.colors.dark.map((shade, index) => (index === 2 ? '#8f
 
 export const theme = createTheme({
   colors: { dark },
+  cursorType: 'pointer',
   fontFamily: 'var(--remdo-font-family)',
   fontFamilyMonospace: 'var(--remdo-font-family-monospace)',
   primaryColor: 'dark',

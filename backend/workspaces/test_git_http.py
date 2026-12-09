@@ -69,8 +69,7 @@ class GitAccessTests(LiveServerTestCase):
         )
 
     def clone(self, token):
-        # As the clone dialog's command does, so an empty notebook's clone tracks main.
-        result = self.git("-c", "init.defaultBranch=main", "clone", self.url(token))
+        result = self.git("clone", self.url(token))
         self.assertEqual(result.returncode, 0, result.stderr)
         return self.home / "research-notes"
 
@@ -92,8 +91,13 @@ class GitAccessTests(LiveServerTestCase):
         self.assertEqual((clone / "README.md").read_text(), "- one\n- two\n- three\n")
         self.assertEqual(self.git("rev-parse", "HEAD", cwd=clone).stdout.strip(), latest)
 
-    def test_an_empty_notebook_clones_and_pulls_its_first_revision(self):
-        clone = self.clone(git_tokens.issue(self.owner, "Laptop"))
+    def test_a_never_saved_notebook_clones_onto_main_and_pulls_its_first_save(self):
+        clone = self.clone(git_tokens.issue(self.member, "Laptop"))
+        self.assertEqual(self.git("branch", "--show-current", cwd=clone).stdout.strip(), "main")
+        self.assertEqual(
+            self.git("log", "--format=%an %s", cwd=clone).stdout.strip(),
+            "RemDo user Start the notebook",
+        )
         first = self.save("- first\n")
 
         pull = self.git("pull", cwd=clone)

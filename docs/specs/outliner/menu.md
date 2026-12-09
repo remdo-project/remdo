@@ -49,7 +49,8 @@ contract.
    - Zoom per [Zoom](./zoom.md), shortcut `Z`.
    - Rename… on a Home notebook row and Delete… for a notebook, per
      [Notebook actions](./home.md#notebook-actions). Share… for one the current user owns follows
-     [Notebook sharing](../access/access-control.md#notebook-sharing).
+     [Notebook sharing](../access/access-control.md#notebook-sharing). Clone with Git… follows
+     [Git access](../notebooks/store.md#git-access).
 4. Children actions:
    - Child list type actions per [List types](./list-types.md#type-conversion):
      bulleted list, numbered list and check list, each shown when it would

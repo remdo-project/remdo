@@ -26,6 +26,8 @@ export interface NotebookEntry {
   /** Whether the user owns the notebook, so can add members; false until sharing loads. */
   canShareWith: () => boolean;
   canDelete: () => boolean;
+  /** Whether Git can clone the notebook, as for every notebook the user can open; false until sharing loads. */
+  canClone: () => boolean;
   /** Who else has access, from the user's side; null until sharing loads. */
   getSharing: () => NotebookSharingStatus | null;
   /** The members, in the order they were added; listed for the owner only. */
@@ -169,6 +171,7 @@ function notebookEntry(
     canRename: () => operations.includes('setText'),
     canShareWith: () => owned,
     canDelete: () => operations.includes('delete'),
+    canClone: () => sharing !== undefined,
     getSharing: () => sharingStatus(sharing),
     getMembers: () => sharing?.members ?? [],
     getSharingSuggestions: () => sharing && owned ? suggestions ??= sharingSuggestions(listed, sharing) : [],

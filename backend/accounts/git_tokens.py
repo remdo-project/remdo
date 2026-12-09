@@ -9,8 +9,14 @@ from django.db import transaction
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.utils.dateformat import format as format_date
+from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
+from drf_spectacular.utils import OpenApiResponse, extend_schema
+from rest_framework import serializers, status
+from rest_framework.authentication import SessionAuthentication
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from .models import GitToken, User
 
@@ -106,3 +112,26 @@ def git_tokens(request):
     )
     response.delete_cookie(CREATED_COOKIE, path=request.path, samesite="Strict")
     return response
+
+
+class CreatedGitTokenSerializer(serializers.Serializer):
+    token = serializers.CharField()
+
+
+@method_decorator(never_cache, name="dispatch")
+class GitTokenCreateView(APIView):
+    # A delegated access token must not mint a credential that outlives the app's revocation.
+    authentication_classes = [SessionAuthentication]
+
+    @extend_schema(
+        request=None,
+        responses={
+            201: CreatedGitTokenSerializer,
+            409: OpenApiResponse(description="The user already holds the most tokens allowed."),
+        },
+    )
+    def post(self, request):
+        token = issue(request.user, "")
+        if token is None:
+            return Response(status=status.HTTP_409_CONFLICT)
+        return Response({"token": token}, status=status.HTTP_201_CREATED)

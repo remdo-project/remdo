@@ -117,7 +117,7 @@ def info_refs(request, notebook_id):
         return _plain(403, "RemDo serves Git's smart HTTP protocol only.")
     # The advertised head must never change, or the client's next pull wouldn't fast-forward.
     head = store.seal(workspace)
-    refs = {b"HEAD": b"ref: refs/heads/main", b"refs/heads/main": head.encode()} if head else {}
+    refs = {b"HEAD": b"ref: refs/heads/main", b"refs/heads/main": head.encode()}
     output = BytesIO()
     proto = Protocol(BytesIO().read, output.write)
     proto.write_pkt_line(f"# service={UPLOAD_PACK}\n".encode())
