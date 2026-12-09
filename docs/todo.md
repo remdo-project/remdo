@@ -251,6 +251,11 @@ Gaps:
   followed by `1) b` in the editor leaves `b` its start of 1, which shows and
   saves as none until a numbered note lands before `b`: Enter at the start of
   `b` then gives `1. n` and `1) b` where the appliers give `1. n` and `2. b`.
+- **A literal name escape in a note's text.** The editor reads `\::` after a
+  note's leading text as a name's escape and can't escape that backslash, so a
+  note whose text holds `Foo\:: bar`, as a note operation can write, loses its
+  backslash at the editor's next save. `splitName` and `joinName` in
+  `src/headless/outline-tree/runs.ts` need an escape for it.
 - **Slow saves of large documents.** A live save that changes a 10,000-note
   document's text takes about 2 seconds of Python CPU in the hub's write path,
   mostly reading three texts: the room's, the file's and the edit's. Django's
