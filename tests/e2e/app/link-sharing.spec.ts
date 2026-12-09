@@ -44,6 +44,11 @@ test('a signed-out visitor reads a notebook through its link until the owner res
     await page.keyboard.type(' edited');
     await expect(outline).toContainText('Day two edited');
 
+    // The canonical address keeps the key the request never carries.
+    await visitor.goto(`/n/%20${id}${new URL(link).hash}`);
+    await expect(visitor).toHaveURL(link);
+    await expect(outline).toContainText('Day two edited');
+
     // A zoomed address keeps the key, so it reloads to the same note.
     const menu = await openNoteMenu(visitor, 'Day one');
     await menu.item('zoom').click();

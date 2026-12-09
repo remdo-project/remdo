@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
-import type { useZoomPath } from '#client/editor/view/EditorViewProvider';
+import type { NotePathItem } from '#client/editor/view/app-surface';
 import { APP_TITLE, formatNavigationLabel } from '#client/ui/navigation-label';
 
-export function useNotebookPageTitle(label: string, zoomPath: ReturnType<typeof useZoomPath>): void {
+export function useNotebookPageTitle(label: string, zoomPath: readonly NotePathItem[]): void {
   const titleItem = zoomPath.at(-1) ?? null;
   const pageTitle = titleItem
     ? `${formatNavigationLabel(titleItem.label)} · ${label} · ${APP_TITLE}`

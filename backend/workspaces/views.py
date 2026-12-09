@@ -116,9 +116,9 @@ class WorkspaceLinkView(WorkspacesView):
         workspace = self.owned(SETS_LINK)
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        viewable = serializer.validated_data["role"] == CAN_VIEW
-        if viewable != bool(workspace.link_key):
-            self.replace_key(workspace, link_key() if viewable else "")
+        role = serializer.validated_data["role"]
+        if role != workspace.link_role:
+            self.replace_key(workspace, link_key() if role == CAN_VIEW else "")
         return Response(NotebookLinkSerializer(workspace).data)
 
     @extend_schema(request=None, responses={200: NotebookLinkSerializer})

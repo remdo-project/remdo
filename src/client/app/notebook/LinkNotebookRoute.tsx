@@ -38,27 +38,24 @@ async function readLinkedNotebook(id: string, key: string, signal: AbortSignal):
 export function LinkNotebookRoute({ linkKey, signInPath }: { linkKey: string; signInPath?: string }) {
   const { docId, noteId } = useLoaderData<ParsedDocumentRef>();
   const [attempt, setAttempt] = useState(0);
-  // Back and Forward between two links keep this route mounted, so an answer counts only for its own request.
-  const request = `${docId}#${linkKey}#${attempt}`;
   // A signed-out visitor has no query client, which only the account's runtime provides.
-  const [answer, setAnswer] = useState<{ request: string; data?: LinkedNotebook | null; failed?: true } | null>(null);
-  const linked = answer?.request === request ? answer : { request };
+  const [linked, setLinked] = useState<{ data?: LinkedNotebook | null; failed?: true }>({});
   useEffect(() => {
     const controller = new AbortController();
     readLinkedNotebook(docId, linkKey, controller.signal).then(
-      (data) => setAnswer({ request, data }),
-      () => { if (!controller.signal.aborted) setAnswer({ request, failed: true }); },
+      (data) => setLinked({ data }),
+      () => { if (!controller.signal.aborted) setLinked({ failed: true }); },
     );
     return () => controller.abort();
-  }, [docId, linkKey, request]);
+  }, [attempt, docId, linkKey]);
   const zoomRequestId = useZoomRequestId();
   const { navigateToZoomNote } = useNoteRouteNavigation(docId);
-  const refuse = useCallback(() => setAnswer({ request, data: null }), [request]);
+  const refuse = useCallback(() => setLinked({ data: null }), []);
 
   let content = null;
   if (linked.data === null) content = <DeadLink signInPath={signInPath} />;
   else if (linked.failed) {
-    content = <NotebooksError onRetry={() => { setAttempt((count) => count + 1); }} />;
+    content = <NotebooksError onRetry={() => { setLinked({}); setAttempt((count) => count + 1); }} />;
   }
   else if (linked.data) {
     content = (

@@ -135,9 +135,9 @@ async function share(account: Account, notebookId: string, email: string, role: 
   });
   if (result.response.status === 404) throw new Error('This notebook is no longer available.');
   if (result.response.status === 429) throw new Error('Too many attempts. Try again later.');
+  if (result.error?.noAccount) throw new NoAccountError();
   if (result.response.status === 400) {
-    const message = result.error?.email?.[0] ?? 'That email was rejected. Check the address and try again.';
-    throw result.error?.noAccount ? new NoAccountError() : new Error(message);
+    throw new Error(result.error?.email?.[0] ?? 'That email was rejected. Check the address and try again.');
   }
   if (!result.data) throw new Error(ADD_FAILED);
   await confirm(account, SHARING_QUERY, readSharing);

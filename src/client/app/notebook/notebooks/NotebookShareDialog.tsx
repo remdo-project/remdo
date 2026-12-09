@@ -119,7 +119,7 @@ function LinkSection({ notebook, link }: { notebook: NotebookEntry; link: Notebo
 /** What to do for an address no account uses: mail them the link from the user's own client. */
 function NoAccount({ address, notebook, name }: { address: string; notebook: NotebookEntry | undefined; name: string }) {
   const url = notebook ? linkUrl(notebook.getId(), notebook.getLink()) : null;
-  const mailto = url && `mailto:${encodeURIComponent(address)}?${new URLSearchParams({ subject: name, body: url }).toString().replaceAll('+', '%20')}`;
+  const mailto = url && `mailto:${encodeURIComponent(address)}?subject=${encodeURIComponent(name)}&body=${encodeURIComponent(url)}`;
   return (
     <Text role="status" size="sm">
       No account uses this address.

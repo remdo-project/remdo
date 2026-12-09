@@ -102,15 +102,8 @@ async function documentLoader({ request, params }: {
   if (availableSessionState.status === 'offline-unavailable') {
     return { sessionState: availableSessionState };
   }
-  const canonicalPath = createDocumentPath(parsed.docId, parsed.noteId);
-  if (url.pathname !== canonicalPath) {
-    // The request omits the fragment, where a link keeps its key; the window holds it only once it
-    // shows the requested page, not before a navigation from another one.
-    const hash = location.pathname === url.pathname ? location.hash : '';
-    throw redirect(`${canonicalPath}${url.search}${hash}`);
-  }
-
-  return { ...parsed, sessionState };
+  // The request omits the fragment, where a link keeps its key, so the route redirects to this path.
+  return { ...parsed, sessionState, canonicalPath: createDocumentPath(parsed.docId, parsed.noteId) };
 }
 
 const hydrateFallbackElement = <div aria-hidden="true" />;
