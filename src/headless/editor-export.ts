@@ -70,10 +70,10 @@ function getNoteBody(item: ListItemNode) {
 function $exportBody(body: NoteBodyNode): Run[][] {
   const text = body.getTextContent();
   const lines = text.split('\n');
-  if (!lines.some((line) => /^[ \t]+[^ \t]/.test(line))) return $bodyBlocks(body.getChildren());
   const filled = (line: string) => trim(line) !== '';
+  if (!lines.some((line) => /^[ \t]/.test(line) && filled(line))) return $bodyBlocks(body.getChildren());
   const kept = lines.slice(lines.findIndex(filled), lines.findLastIndex(filled) + 1);
-  const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
+  const longest = (text.match(/`+/g) ?? []).reduce((most, run) => Math.max(most, run.length), 0);
   const fence = '`'.repeat(Math.max(3, longest + 1));
   return [[{ kind: 'verbatim', text: [fence, ...kept, fence].join('\n') }]];
 }
