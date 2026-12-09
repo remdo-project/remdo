@@ -8,8 +8,20 @@
   </div>
   <div>
     <h2 class="remdo-section-title">Connected apps</h2>
-    <p class="remdo-description">These apps can access and edit your documents as you.</p>
+    {% if clients %}
+      <p class="remdo-description">These apps act as you. They {{ app_reach }}.</p>
+    {% else %}
+      <p class="remdo-description">No apps are connected, so none can reach your notebooks. An app you connect acts as you and {{ app_reach }}.</p>
+    {% endif %}
   </div>
+  {% if clients %}
+    {% include "accounts/app_access.html" %}
+  {% else %}
+    <details class="remdo-disclosure"{% if not user.apps_edit_all %} open{% endif %}>
+      <summary>Limit what apps you connect can do</summary>
+      <div class="remdo-stack">{% include "accounts/app_access.html" %}</div>
+    </details>
+  {% endif %}
   {% for client in clients %}
     {% element form method="post" %}
       {% slot body %}
@@ -20,8 +32,6 @@
         {% element button type="submit" name="client" value=client.pk %}Disconnect{% endelement %}
       {% endslot %}
     {% endelement %}
-  {% empty %}
-    <p class="remdo-description">No apps are connected.</p>
   {% endfor %}
   <div>
     <h2 class="remdo-section-title">Access tokens</h2>
