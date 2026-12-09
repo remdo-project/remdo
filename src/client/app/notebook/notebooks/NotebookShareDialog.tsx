@@ -34,9 +34,12 @@ function RoleSelect<Role extends AppRole>({ label, value, onChange, onRemove, is
   isDisabled?: boolean;
   roles: readonly Role[];
 }) {
+  const openRef = useRef(false);
   const choose = (key: unknown) => {
-    if (key === REMOVE) onRemove?.();
-    else if (key !== value) onChange(key as Role);
+    // A closed select also steps through its options by arrow key or typed letter.
+    if (key === REMOVE) {
+      if (openRef.current) onRemove?.();
+    } else if (key !== value) onChange(key as Role);
   };
   return (
     <Select
@@ -44,6 +47,7 @@ function RoleSelect<Role extends AppRole>({ label, value, onChange, onRemove, is
       className="document-share-role"
       isDisabled={isDisabled}
       onChange={choose}
+      onOpenChange={(isOpen) => { openRef.current = isOpen; }}
       value={value}
     >
       <AriaButton className="document-share-role-button">

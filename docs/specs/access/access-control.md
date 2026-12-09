@@ -208,8 +208,9 @@ shows the current member list.
 The owner's member list includes **You · Owner** and, in the order they were
 added, each member with a role select. Choosing a role applies it at once and
 reports the result against the member's address. After the roles, set apart,
-the select offers **Remove access**, which removes the member at once and
-reports it the same way. The form chooses the role to
+the select offers **Remove access**. Choosing it from the open list removes
+the member at once and reports it the same way; stepping through a closed
+select's choices never removes anyone. The form chooses the role to
 give, **Can edit** by default, beside **Add access**, gives **Add access**
 consistent primary emphasis, and identifies a typed, unsubmitted address as
 not yet added. It states

@@ -180,6 +180,17 @@ describe('notebook share dialog', () => {
     expect(screen.getByText('Only you have access.')).toBeInTheDocument();
   });
 
+  it('removes no member from their closed role select by keyboard', async () => {
+    listed[0]!.members = [BOB];
+    const { fetch } = await renderDialog();
+
+    fireEvent.keyDown(screen.getByRole('button', { name: /Access for Bob/u }), { key: 'ArrowRight' });
+    await act(() => new Promise((resolve) => { setTimeout(resolve, 50); }));
+
+    expect(fetch).not.toHaveBeenCalledWith(expect.objectContaining({ method: 'DELETE' }));
+    expect(screen.queryByText(/no longer has access/u)).not.toBeInTheDocument();
+  });
+
   it('confirms adding a listed member again', async () => {
     listed[0]!.members = [BOB];
     await renderDialog();
