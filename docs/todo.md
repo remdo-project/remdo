@@ -124,39 +124,21 @@ rewritten when that access changes, and every surface shows the capped role.
 [Notebook sharing](specs/access/access-control.md#notebook-sharing) still rejects
 addresses without an account until link sharing lands.
 
-Four pull requests deliver it. **Access tokens** (steps 1–3, one commit each)
-stacks on the Git clone dialog and lands before the Git branches reach `main`,
-which deploys automatically, so migration `0005_git_token` is edited in place
-and no issued token is invalidated. **Viewer role** (step 4, enforcement and
-interface as separate commits) can proceed in parallel. **App access** (step 5)
-follows both; **Link sharing** (step 6) follows step 4.
+Access tokens implement it already. Three pull requests deliver the rest.
+**Viewer role** (step 1, enforcement and interface as separate commits) comes
+first; **App access** (step 2) and **Link sharing** (step 3) follow it.
 
-1. **Rename to access tokens.** Rename [Git tokens](specs/access/access-control.md#git-tokens) to access
-   tokens in the model, migration, routes, API, `remdo_pat_` prefix, copy, and
-   spec. The spec calls the short-lived OAuth token only a delegated access
-   token. Mechanical only.
-2. **Apps and tokens page.** Merge Connected apps and the tokens page into one
-   **Apps and tokens** page with matching list rows, and point the clone
-   dialog's link there. The consent page's link to it opens in a new tab, so
-   the authorization request stays open. Layout only.
-3. **Token scope.** A token reaches every notebook its user can open, new ones
-   included, or exactly one, with role Can view; Git access answers a notebook
-   outside its scope as missing. Tokens are created and revoked, never changed;
-   a user holds at most 50. The clone dialog lists the user's tokens that can
-   view the notebook — name, scope, last use, never the secret — above
-   **Create token**, with the page link right-aligned under the list.
-   access-control.md states the grantor cap once.
-4. **Viewer role.** Direct-grant revocation is unbuilt and reuses the closing
+1. **Viewer role.** Direct-grant revocation is unbuilt and reuses the closing
    a role change uses. A member demoted with unsaved edits sees them as still
    saving rather than refused.
-5. **App access.** Every connected app uses one per-user setting, with no
+2. **App access.** Every connected app uses one per-user setting, with no
    per-app grants: **Apps can edit all notebooks**, on for existing accounts.
    Off, other notebooks, new ones included, get No access or Can view, and
    listed notebooks get a higher role, added and removed like tokens. A
    notebook's Share… shows **Your apps and tokens**, setting this notebook's
    app role directly. Consent offers no choices and states the setting,
    counting only listed notebooks.
-6. **Link sharing.** An owner sets **Anyone with the link** to
+3. **Link sharing.** An owner sets **Anyone with the link** to
    No access or Can view. One link per notebook is the notebook's URL with the
    key in the fragment, `/n/<notebookId>#key=<key>`, so the key never reaches
    the server in a request line, log, or Referer: the client sends it to the
@@ -247,6 +229,11 @@ Gaps:
   followed by `1) b` in the editor leaves `b` its start of 1, which shows and
   saves as none until a numbered note lands before `b`: Enter at the start of
   `b` then gives `1. n` and `1) b` where the appliers give `1. n` and `2. b`.
+- **A literal name escape in a note's text.** The editor reads `\::` after a
+  note's leading text as a name's escape and can't escape that backslash, so a
+  note whose text holds `Foo\:: bar`, as a note operation can write, loses its
+  backslash at the editor's next save. `splitName` and `joinName` in
+  `src/headless/outline-tree/runs.ts` need an escape for it.
 - **Slow saves of large documents.** A live save that changes a 10,000-note
   document's text takes about 2 seconds of Python CPU in the hub's write path,
   mostly reading three texts: the room's, the file's and the edit's. Django's

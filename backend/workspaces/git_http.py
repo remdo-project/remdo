@@ -5,7 +5,7 @@ import gzip
 import zlib
 from io import BytesIO
 
-from accounts.git_tokens import user_for
+from accounts import access_tokens
 from django.http import HttpResponse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
@@ -17,7 +17,6 @@ from dulwich.repo import MemoryRepo
 from dulwich.server import Backend, UploadPackHandler
 
 from . import store
-from .models import Workspace
 
 UPLOAD_PACK = "git-upload-pack"
 # Far above what negotiating a notebook's history sends, and a gzip body can expand far beyond
@@ -85,20 +84,30 @@ def _basic_password(request):
         return None
 
 
-def _readable_notebook(request, notebook_id):
-    """The notebook the request's Git token may read, or the response refusing the request.
+def _challenge(message):
+    response = _plain(401, message)
+    response["WWW-Authenticate"] = 'Basic realm="RemDo"'
+    return response
 
-    Only a Git token authenticates, so a browser session can't trigger the seal a fetch makes.
+
+def _readable_notebook(request, notebook_id):
+    """The notebook the request's access token may read, or the response refusing the request.
+
+    Only an access token authenticates, so a browser session can't trigger the seal a fetch makes.
     Authentication comes first, so a refusal reveals nothing about a notebook to a caller
     without a valid token.
     """
     token = _basic_password(request)
-    user = user_for(token) if token else None
-    if user is None:
-        response = _plain(401, "Invalid Git token." if token else "A Git token is required.")
-        response["WWW-Authenticate"] = 'Basic realm="RemDo"'
-        return None, response
-    workspace = Workspace.objects.accessible_to(user).filter(pk=notebook_id).first()
+    access_token = access_tokens.authenticate(token) if token else None
+    if access_token is None:
+        return None, _challenge(
+            "Invalid access token." if token else "An access token is required."
+        )
+    # Only a 401 makes Git drop a credential helper's saved token, which is saved per host, so
+    # another notebook's token can be entered. It depends on the scope alone, revealing nothing.
+    if access_token.notebook_id not in (None, notebook_id):
+        return None, _challenge("This access token can't read this notebook.")
+    workspace = access_tokens.read(access_token, notebook_id)
     if workspace is None:
         return None, _plain(404, "Repository not found.")
     return workspace, None

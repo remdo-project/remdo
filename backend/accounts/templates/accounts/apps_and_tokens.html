@@ -1,0 +1,88 @@
+{% extends "allauth/layouts/entrance.html" %}
+{% load allauth delegated %}
+{% block head_title %}Apps and tokens · RemDo{% endblock %}
+{% block content %}
+  <div>
+    <h1 class="remdo-title">Apps and tokens</h1>
+    <p class="remdo-description">Everything that acts as you. None of it can do more than you can.</p>
+  </div>
+  <div>
+    <h2 class="remdo-section-title">Connected apps</h2>
+    <p class="remdo-description">These apps can access and edit your documents as you.</p>
+  </div>
+  {% for client in clients %}
+    {% element form method="post" %}
+      {% slot body %}
+        {% csrf_token %}
+        <p>{{ client|client_label }}</p>
+      {% endslot %}
+      {% slot actions %}
+        {% element button type="submit" name="client" value=client.pk %}Disconnect{% endelement %}
+      {% endslot %}
+    {% endelement %}
+  {% empty %}
+    <p class="remdo-description">No apps are connected.</p>
+  {% endfor %}
+  <div>
+    <h2 class="remdo-section-title">Access tokens</h2>
+    <p class="remdo-description">A token lets Git clone and pull, as you, every notebook you can open or just one. It can't change anything.</p>
+  </div>
+  {% if created %}
+    <div class="remdo-account-form remdo-stack" role="status">
+      <p>
+        <label for="created-token">Your new token</label>
+        <input id="created-token" readonly value="{{ created }}" autocomplete="off">
+        <span class="helptext">Copy it now: RemDo won't show it again. Paste it when Git asks for a password.</span>
+      </p>
+    </div>
+  {% endif %}
+  {% for token in tokens %}
+    {% element form method="post" %}
+      {% slot body %}
+        {% csrf_token %}
+        <p>
+          {{ token.name }}
+          <span class="helptext">
+            {% if not token.notebook %}All notebooks · {{ token.get_role_display }}
+            {% elif token.notebook_id in reachable %}Only “{{ token.notebook.name }}” · {{ token.get_role_display }}
+            {% else %}A notebook you can't open · No access{% endif %}
+            · Created {{ token.created_at|date:"j M Y" }}
+            · {% if token.last_used_at %}Last used {{ token.last_used_at|date:"j M Y" }}{% else %}Never used{% endif %}
+          </span>
+        </p>
+      {% endslot %}
+      {% slot actions %}
+        {% element button type="submit" name="revoke" value=token.pk %}Revoke{% endelement %}
+      {% endslot %}
+    {% endelement %}
+  {% empty %}
+    <p class="remdo-description">You have no access tokens.</p>
+  {% endfor %}
+  {% if tokens|length >= limit %}
+    <p class="remdo-description">You have {{ limit }} access tokens, the most you can have. Revoke one to create another.</p>
+  {% else %}
+    {% element form method="post" %}
+      {% slot body %}
+        {% csrf_token %}
+        <p>
+          <label for="token-name">Token name (optional)</label>
+          <input id="token-name" name="name" maxlength="100" placeholder="Laptop" autocomplete="off">
+          <span class="helptext">Name it after where you'll use it. A token works until you revoke it.</span>
+        </p>
+        <p>
+          <label for="token-notebook">Notebooks</label>
+          <select id="token-notebook" name="notebook">
+            <option value="">All notebooks, including new ones</option>
+            {% for notebook in notebooks %}
+              <option value="{{ notebook.pk }}">Only “{{ notebook.name }}”</option>
+            {% endfor %}
+          </select>
+          <span class="helptext">A token can't be changed: to change its notebooks, create another and revoke it.</span>
+        </p>
+      {% endslot %}
+      {% slot actions %}
+        {% element button type="submit" %}Create token{% endelement %}
+      {% endslot %}
+    {% endelement %}
+  {% endif %}
+{% endblock %}

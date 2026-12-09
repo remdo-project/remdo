@@ -7,8 +7,8 @@ state and collaborative document state a user can access.
 ## Access Scope
 
 User-facing access to a source is authenticated by a session, a
-[delegated access](#delegated-access) token, or, for Git, a
-[Git token](#git-tokens), on the server that owns it.
+[delegated access](#delegated-access) token, or, for Git, an
+[access token](#access-tokens), on the server that owns it.
 RemDo does not expose anonymous documents, public documents, document-access
 links carrying bearer credentials, or a local-only no-login mode.
 
@@ -248,10 +248,12 @@ user. The application requests it through the OAuth authorization-code flow with
 PKCE; the user signs in and consents on RemDo. Consent and connected-app
 management name the application by the host serving its client metadata,
 followed by its declared name, and consent states that it can access and edit
-the user's documents. Applications identify themselves only by a client metadata
-document URL served over HTTPS. A registered `http` redirect URI on `localhost`,
-`127.0.0.1`, or `::1` accepts any port, so native applications can receive the
-grant on an ephemeral local port. Staff and superuser accounts cannot grant or use
+the user's documents. Consent links to the [Apps and tokens](#apps-and-tokens)
+page in a new tab, keeping the authorization request open. Applications
+identify themselves only by a client metadata document URL served over HTTPS.
+A registered `http` redirect URI on `localhost`, `127.0.0.1`, or `::1` accepts
+any port, so native applications can receive the grant on an ephemeral local
+port. Staff and superuser accounts cannot grant or use
 delegated access, including a grant made before promotion.
 
 A delegated access token authenticates as its user on the RemDo API, under
@@ -261,26 +263,47 @@ The [MCP server](../integrations/mcp.md) accepts only tokens with the `openid`
 scope and issued for it as their target resource
 ([RFC 8707](https://www.rfc-editor.org/rfc/rfc8707)); the API accepts a token
 whatever its resource. Account pages, sign-out,
-administration, connected-app management, and creating a
-[Git token](#git-tokens) accept only the browser session. Access tokens are short-lived; the
-application renews them with a refresh token that each renewal replaces.
+administration, connected-app management, and creating an
+[access token](#access-tokens) accept only the browser session. Delegated access
+tokens are short-lived; the application renews them with a refresh token that
+each renewal replaces.
 
-A signed-in user's **Connected apps** page lists the applications they granted
-and revokes each one. Revocation ends that application's tokens at once;
-established collaboration connections keep their authorization until disconnect.
+The **Connected apps** section of the [Apps and tokens](#apps-and-tokens) page
+lists the applications the user granted and disconnects each one.
+Disconnecting ends that application's tokens at once; established collaboration
+connections keep their authorization until disconnect.
 
-## Git tokens
+## Access tokens
 
-A Git token lets Git read, as its user and under their current
-[access](#sources), the notebooks they can open, through
-[Git access](../notebooks/store.md#git-access); it authenticates nothing else.
-A token works until it is revoked, and a deactivated account's tokens
-authenticate nothing. **Deterministic.**
+An access token lets Git read, through
+[Git access](../notebooks/store.md#git-access), every notebook its user can
+open, new ones included, or exactly one of them; it authenticates nothing else.
+Its role is **Can view**, [capped](#apps-and-tokens) by its user's access.
+Git refuses a notebook outside a token's scope as a failed sign-in, which
+makes a Git credential helper drop the saved token so another can be entered;
+it answers a notebook the user can no longer open as missing. A token can't be
+changed. It works until it is revoked, deleting
+its notebook deletes it, and a deactivated account's tokens authenticate
+nothing. **Deterministic.**
 
-A signed-in user's **Git tokens** page creates a token and shows it only then;
-a token left unnamed is named after its creation date. A user holds at most 10
-tokens. The page lists each token's name, creation and last use, and
-revokes each one, ending it at once.
+The **Access tokens** section of the [Apps and tokens](#apps-and-tokens) page
+creates a token for every notebook or for one the user can open, and shows it
+only then; a token left unnamed is named after its creation date. A user holds
+at most 50 tokens. The section lists each token's name, notebooks, role,
+creation and last use, and revokes each one, ending it at once. A token whose
+notebook its user can no longer open is listed with **No access**, without
+that notebook's name.
+
+## Apps and tokens
+
+A signed-in user's **Apps and tokens** page holds everything that acts as them:
+its **Connected apps** section, then its **Access tokens** section, each listing
+its entries as rows with one action.
+
+Each of them acts under its user's current [access](#sources), never reaching
+more than the user can now. A change in that access never rewrites it, so its
+own limits still hold if access returns, and every surface shows what it can
+do now.
 
 ## Future
 

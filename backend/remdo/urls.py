@@ -1,13 +1,13 @@
+from accounts.access_tokens import AccessTokenCreateView, NotebookAccessTokenListView
+from accounts.apps_and_tokens import apps_and_tokens
 from accounts.delegated import (
     authorize,
-    connected_apps,
     mcp_user,
     protected_resource_metadata,
     revoke,
     token,
     unavailable,
 )
-from accounts.git_tokens import GitTokenCreateView, git_tokens
 from accounts.views import (
     LoginView,
     admin_logout,
@@ -40,7 +40,8 @@ from .blog import blog_index, blog_post
 from .domain_verification import openai_apps_challenge
 from .public_pages import SLUG_PATTERN, public_page
 
-GIT_REPOSITORY = r"(?P<notebook_id>[A-Za-z0-9]+)(?:/[^/]+)?\.git"
+NOTEBOOK_ID = r"(?P<notebook_id>[A-Za-z0-9]+)"
+GIT_REPOSITORY = rf"{NOTEBOOK_ID}(?:/[^/]+)?\.git"
 
 admin.site.login = secure_admin_login(require_safe(admin.site.login))
 
@@ -63,8 +64,7 @@ urlpatterns = [
         confirm_email_code,
         name="account_email_verification_sent",
     ),
-    path("accounts/connected-apps/", connected_apps),
-    path("accounts/git-tokens/", git_tokens),
+    path("accounts/apps-and-tokens/", apps_and_tokens),
     path(".well-known/oauth-protected-resource/mcp", protected_resource_metadata),
     path("identity/o/authorize", authorize),
     path("identity/o/api/token", token),
@@ -78,13 +78,14 @@ urlpatterns = [
     path("admin/logout/", admin_logout),
     path("admin/", admin.site.urls),
     path("api/auth/", include("accounts.headless_urls")),
-    path("api/git-tokens", GitTokenCreateView.as_view()),
+    path("api/tokens", AccessTokenCreateView.as_view()),
     path("api/health", views.HealthView.as_view()),
     path("api/config", views.ConfigView.as_view()),
     path("api/current-user", views.CurrentUserView.as_view()),
     path("api/mcp/current-user", mcp_user),
     path("api/notebooks", workspaces.WorkspaceSharingListView.as_view()),
-    path("api/notebooks/<str:notebook_id>/access", workspaces.WorkspaceShareView.as_view()),
+    re_path(rf"^api/notebooks/{NOTEBOOK_ID}/access$", workspaces.WorkspaceShareView.as_view()),
+    re_path(rf"^api/notebooks/{NOTEBOOK_ID}/tokens$", NotebookAccessTokenListView.as_view()),
     path("api/notes", notes.CallView.as_view()),
     path("api/notes/<path:ref>", notes.NoteView.as_view()),
     path("api/text-format/write", text_format_api.WriteView.as_view()),

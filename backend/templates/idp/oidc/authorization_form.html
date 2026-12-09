@@ -6,7 +6,7 @@
     <h1 class="remdo-title">Connect {{ client|client_label }}</h1>
     <p class="remdo-description">
       {{ client|client_label }} will be able to access and edit your RemDo documents as you.
-      You can disconnect it at any time from <a href="/accounts/connected-apps/">Connected apps</a>.
+      You can disconnect it at any time from <a href="/accounts/apps-and-tokens/" target="_blank" rel="noopener">Apps and tokens</a>.
     </p>
   </div>
   {% url 'idp:oidc:authorization' as authorize_url %}
