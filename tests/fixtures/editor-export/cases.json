@@ -451,6 +451,122 @@
     }
   },
   {
+    "name": "a body whose first line starts with an ideographic space exports as a code block",
+    "state": "AgW2os+ADgBH3OPphQYKBgQAtqLPgA4AC+OAgGluZGVudGVkx7aiz4AOANzj6YUGCgMJbGluZWJyZWFrx7aiz4AOCtzj6YUGCgYEALaiz4AOCwRuZXh0F9zj6YUGAAcBB3Jvb3QtdjIDBGxpc3QHANzj6YUGAAMIbGlzdGl0ZW0HANzj6YUGAQYEANzj6YUGAgRub3RlKADc4+mFBgEIc19ub3RlSWQBdwJuMYfc4+mFBgEDEW5vdGUtYm9keS13cmFwcGVyBwDc4+mFBggDCW5vdGUtYm9keQEA3OPphQYJAQADgdzj6YUGCgIAAygA3OPphQYIB19fdmFsdWUBfQKH3OPphQYIAwhsaXN0aXRlbQcA3OPphQYUAwRsaXN0BwDc4+mFBhUDCGxpc3RpdGVtBwDc4+mFBhYGBADc4+mFBhcFY2hpbGQoANzj6YUGFghzX25vdGVJZAF3Am4yKADc4+mFBhUFX190YWcBdwJ1bCgA3OPphQYVCl9fbGlzdFR5cGUBdwZidWxsZXQoANzj6YUGFAdfX3ZhbHVlAX0DKADc4+mFBgAFX190YWcBdwJ1bCgA3OPphQYACl9fbGlzdFR5cGUBdwZidWxsZXQB3OPphQYBCgk=",
+    "tree": {
+      "id": null,
+      "children": [
+        {
+          "kind": "outline",
+          "marker": {
+            "kind": "bullet"
+          },
+          "checkbox": null,
+          "name": null,
+          "runs": [
+            {
+              "kind": "text",
+              "text": "note",
+              "marks": []
+            }
+          ],
+          "id": null,
+          "cacheId": "n1",
+          "children": [
+            {
+              "kind": "body",
+              "blocks": [
+                [
+                  {
+                    "kind": "verbatim",
+                    "text": "```\n　indented\nnext\n```"
+                  }
+                ]
+              ],
+              "cacheId": null
+            },
+            {
+              "kind": "outline",
+              "marker": {
+                "kind": "bullet"
+              },
+              "checkbox": null,
+              "name": null,
+              "runs": [
+                {
+                  "kind": "text",
+                  "text": "child",
+                  "marks": []
+                }
+              ],
+              "id": null,
+              "cacheId": "n2",
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "a body of paragraphs with an indented line exports whole, its fence longer than one inside",
+    "state": "Agz61pKeDgBH3OPphQYKBgQA+taSng4ABWludHJvx/rWkp4OANzj6YUGCgMJbGluZWJyZWFrx/rWkp4OBtzj6YUGCgMJbGluZWJyZWFrx/rWkp4OB9zj6YUGCgYEAPrWkp4OCANgYGDH+taSng4I3OPphQYKAwlsaW5lYnJlYWvH+taSng4M3OPphQYKBgQA+taSng4NBiAgY29kZcf61pKeDg3c4+mFBgoDCWxpbmVicmVha8f61pKeDhTc4+mFBgoGBAD61pKeDhUDYGBgF9zj6YUGAAcBB3Jvb3QtdjIDBGxpc3QHANzj6YUGAAMIbGlzdGl0ZW0HANzj6YUGAQYEANzj6YUGAgRub3RlKADc4+mFBgEIc19ub3RlSWQBdwJuMYfc4+mFBgEDEW5vdGUtYm9keS13cmFwcGVyBwDc4+mFBggDCW5vdGUtYm9keQEA3OPphQYJAQADgdzj6YUGCgIAAygA3OPphQYIB19fdmFsdWUBfQKH3OPphQYIAwhsaXN0aXRlbQcA3OPphQYUAwRsaXN0BwDc4+mFBhUDCGxpc3RpdGVtBwDc4+mFBhYGBADc4+mFBhcFY2hpbGQoANzj6YUGFghzX25vdGVJZAF3Am4yKADc4+mFBhUFX190YWcBdwJ1bCgA3OPphQYVCl9fbGlzdFR5cGUBdwZidWxsZXQoANzj6YUGFAdfX3ZhbHVlAX0DKADc4+mFBgAFX190YWcBdwJ1bCgA3OPphQYACl9fbGlzdFR5cGUBdwZidWxsZXQB3OPphQYBCgk=",
+    "tree": {
+      "id": null,
+      "children": [
+        {
+          "kind": "outline",
+          "marker": {
+            "kind": "bullet"
+          },
+          "checkbox": null,
+          "name": null,
+          "runs": [
+            {
+              "kind": "text",
+              "text": "note",
+              "marks": []
+            }
+          ],
+          "id": null,
+          "cacheId": "n1",
+          "children": [
+            {
+              "kind": "body",
+              "blocks": [
+                [
+                  {
+                    "kind": "verbatim",
+                    "text": "````\nintro\n\n```\n  code\n```\n````"
+                  }
+                ]
+              ],
+              "cacheId": null
+            },
+            {
+              "kind": "outline",
+              "marker": {
+                "kind": "bullet"
+              },
+              "checkbox": null,
+              "name": null,
+              "runs": [
+                {
+                  "kind": "text",
+                  "text": "child",
+                  "marks": []
+                }
+              ],
+              "id": null,
+              "cacheId": "n2",
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
     "name": "formatting, dates and links carry over, without link targets",
     "state": "AR7TycY3AAcBB3Jvb3QtdjIDBGxpc3QHANPJxjcAAwhsaXN0aXRlbQcA08nGNwEGBADTycY3AgRib2xkhNPJxjcGBSBhbmQghNPJxjcLBGJvdGiE08nGNw8EIG9uIEbTycY3AwFwDnsiX19mb3JtYXQiOjF9xtPJxjcG08nGNwcBcARudWxsxtPJxjcV08nGNwcBaQExxtPJxjcL08nGNwwBaQRudWxsxtPJxjcX08nGNwwBcA97Il9fZm9ybWF0IjoxMH3G08nGNxjTycY3DAFpATLG08nGNw/TycY3EAFwBG51bGzG08nGNxrTycY3EAFpBG51bGzG08nGNxvTycY3EAFpATOG08nGNxMBaQRudWxsh9PJxjcCAwRkYXRlKADTycY3HglfX2lzb0RhdGUBdwoyMDI2LTAxLTAyh9PJxjceBgQA08nGNyAEIGF0IIfTycY3IAMEbGluawcA08nGNyUGBADTycY3JgZhIHNpdGUoANPJxjclBV9fdXJsAXcTaHR0cHM6Ly9leGFtcGxlLmNvbSgA08nGNyUIX190YXJnZXQBdwZfYmxhbmsoANPJxjclBV9fcmVsAXcIbm9vcGVuZXIoANPJxjcBCHNfbm90ZUlkAXcCbjEoANPJxjcABV9fdGFnAXcCdWwoANPJxjcACl9fbGlzdFR5cGUBdwZidWxsZXQA",
     "tree": {
