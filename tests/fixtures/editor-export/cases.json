@@ -276,6 +276,64 @@
     }
   },
   {
+    "name": "a body with an indented line exports as a code block, as written",
+    "state": "Ahjc4+mFBgAHAQdyb290LXYyAwRsaXN0BwDc4+mFBgADCGxpc3RpdGVtBwDc4+mFBgEGBADc4+mFBgIEbm90ZSgA3OPphQYBCHNfbm90ZUlkAXcCbjGH3OPphQYBAxFub3RlLWJvZHktd3JhcHBlcgcA3OPphQYIAwlub3RlLWJvZHkHANzj6YUGCQYEANzj6YUGCgNvbmWH3OPphQYKAwlsaW5lYnJlYWuH3OPphQYOBgQA3OPphQYPA3R3bygA3OPphQYIB19fdmFsdWUBfQKH3OPphQYIAwhsaXN0aXRlbQcA3OPphQYUAwRsaXN0BwDc4+mFBhUDCGxpc3RpdGVtBwDc4+mFBhYGBADc4+mFBhcFY2hpbGQoANzj6YUGFghzX25vdGVJZAF3Am4yKADc4+mFBhUFX190YWcBdwJ1bCgA3OPphQYVCl9fbGlzdFR5cGUBdwZidWxsZXQoANzj6YUGFAdfX3ZhbHVlAX0DKADc4+mFBgAFX190YWcBdwJ1bCgA3OPphQYACl9fbGlzdFR5cGUBdwZidWxsZXQE3KSlIgBE3OPphQYQAiAgh9zj6YUGDwMJbGluZWJyZWFrh9ykpSICBgQA3KSlIgMMCXRocmVlIGBgYCB4AA==",
+    "tree": {
+      "id": null,
+      "children": [
+        {
+          "kind": "outline",
+          "marker": {
+            "kind": "bullet"
+          },
+          "checkbox": null,
+          "name": null,
+          "runs": [
+            {
+              "kind": "text",
+              "text": "note",
+              "marks": []
+            }
+          ],
+          "id": null,
+          "cacheId": "n1",
+          "children": [
+            {
+              "kind": "body",
+              "blocks": [
+                [
+                  {
+                    "kind": "verbatim",
+                    "text": "````\none\n  two\n\tthree ``` x\n````"
+                  }
+                ]
+              ],
+              "cacheId": null
+            },
+            {
+              "kind": "outline",
+              "marker": {
+                "kind": "bullet"
+              },
+              "checkbox": null,
+              "name": null,
+              "runs": [
+                {
+                  "kind": "text",
+                  "text": "child",
+                  "marks": []
+                }
+              ],
+              "id": null,
+              "cacheId": "n2",
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
     "name": "formatting, dates and links carry over, without link targets",
     "state": "AR7TycY3AAcBB3Jvb3QtdjIDBGxpc3QHANPJxjcAAwhsaXN0aXRlbQcA08nGNwEGBADTycY3AgRib2xkhNPJxjcGBSBhbmQghNPJxjcLBGJvdGiE08nGNw8EIG9uIEbTycY3AwFwDnsiX19mb3JtYXQiOjF9xtPJxjcG08nGNwcBcARudWxsxtPJxjcV08nGNwcBaQExxtPJxjcL08nGNwwBaQRudWxsxtPJxjcX08nGNwwBcA97Il9fZm9ybWF0IjoxMH3G08nGNxjTycY3DAFpATLG08nGNw/TycY3EAFwBG51bGzG08nGNxrTycY3EAFpBG51bGzG08nGNxvTycY3EAFpATOG08nGNxMBaQRudWxsh9PJxjcCAwRkYXRlKADTycY3HglfX2lzb0RhdGUBdwoyMDI2LTAxLTAyh9PJxjceBgQA08nGNyAEIGF0IIfTycY3IAMEbGluawcA08nGNyUGBADTycY3JgZhIHNpdGUoANPJxjclBV9fdXJsAXcTaHR0cHM6Ly9leGFtcGxlLmNvbSgA08nGNyUIX190YXJnZXQBdwZfYmxhbmsoANPJxjclBV9fcmVsAXcIbm9vcGVuZXIoANPJxjcBCHNfbm90ZUlkAXcCbjEoANPJxjcABV9fdGFnAXcCdWwoANPJxjcACl9fbGlzdFR5cGUBdwZidWxsZXQA",
     "tree": {
