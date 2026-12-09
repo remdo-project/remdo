@@ -262,9 +262,9 @@ NOTE_TOOLS = [
         "outline note's text without its marker or checkbox, or a body's Markdown), the "
         "operations it offers, its version, an outline note's "
         "marker and whether it is checked, and its children to the given depth. A note without "
-        "an ID comes with a reference to pass back, which holds until the note is deleted or "
-        "replaced. Pass the versions you read as `expected` when replacing a document's whole "
-        "content.",
+        "an ID of its own comes with a reference to pass back, which may name another note or "
+        "none once the document changes; ensure_note_id gives an outline note one that lasts. "
+        "Pass the versions you read as `expected` when replacing a document's whole content.",
         {
             "ref": {**REF, "description": "The note to read. Defaults to `me`."},
             "depth": {
@@ -428,9 +428,10 @@ NOTE_TOOLS = [
         "ensure_note_id",
         "Ensure note ID",
         "Return the ID of a notebook document or one of its outline notes, writing a new one "
-        "into the document when the note has none. A `note:<id>` link in the same notebook, "
-        "or the reference `<notebookId>_<id>`, reaches the note through edits and moves; the "
-        "reference read_note gives a note without an ID may not.",
+        "into the document when the note has none of its own. A `note:<id>` link in the same "
+        "notebook, or the reference `<notebookId>_<id>`, reaches the note through moves and "
+        "edits while it alone holds that ID; the reference read_note gives a note without an ID "
+        "of its own may not.",
         {
             "target": {**REF, "description": "The note whose ID to return."},
             "dryRun": DRY_RUN,
