@@ -4,7 +4,7 @@ from django.db import models, transaction
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 from django.utils import timezone
-from workspaces.models import CAN_VIEW, MEMBER_ROLES, NO_ACCESS
+from workspaces.models import APP_BASE_ROLES, CAN_VIEW, MEMBER_ROLES, NO_ACCESS
 
 
 class UserManager(BaseUserManager):
@@ -30,10 +30,19 @@ class User(AbstractUser):
     REQUIRED_FIELDS = []
     # Off, a connected app reaches a listed notebook at its role and any other at apps_other_role.
     apps_edit_all = models.BooleanField(default=True)
-    apps_other_role = models.CharField(
-        max_length=4, choices=[(NO_ACCESS, "No access"), (CAN_VIEW, "Can view")], default=NO_ACCESS
-    )
+    apps_other_role = models.CharField(max_length=4, choices=APP_BASE_ROLES, default=NO_ACCESS)
+    # Set on the instance a delegated access token authenticates.
+    through_app = False
     objects = UserManager()
+
+    @property
+    def apps_limited(self):
+        """Whether app access caps this instance's reach."""
+        return self.through_app and not self.apps_edit_all
+
+    @property
+    def apps_view_others(self):
+        return self.apps_other_role == CAN_VIEW
 
     @property
     def is_administrator(self):

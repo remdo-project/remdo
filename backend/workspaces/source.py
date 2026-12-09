@@ -1269,7 +1269,7 @@ def create_workspace(call, name, content):
 
     The caller commits that call with its own, so the README's revision is part of its result.
     """
-    if getattr(call.user, "through_app", False) and not call.user.apps_edit_all:
+    if call.user.apps_limited:
         call.refuse("PERMISSION_DENIED", APPS_CANT_CREATE)
     workspace = models.Workspace.objects.create(name=name, owner=call.user)
     workspace.role = models.OWNER
@@ -1429,10 +1429,11 @@ class WorkspaceCall(Call):
     def commit(self, operations, dry_run):
         # Every change commits here, including those made without applying an operation.
         if self.viewing:
+            own_role = getattr(self.workspace, "own_role", self.workspace.role)
             raise Refusal(
                 "PERMISSION_DENIED",
                 APPS_CAN_VIEW
-                if self.workspace.own_role != models.CAN_VIEW
+                if own_role != models.CAN_VIEW
                 else "You can view this notebook, not change it.",
             )
         if self.deleted:

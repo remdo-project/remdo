@@ -1,10 +1,11 @@
-import { Anchor, Avatar, Button, Group, InputBase, Stack, Text, VisuallyHidden } from '@mantine/core';
+import { Avatar, Button, Group, InputBase, Stack, Text, VisuallyHidden } from '@mantine/core';
 import { IconCheck, IconChevronDown } from '@tabler/icons-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Button as AriaButton, ComboBox, Input, ListBox, ListBoxItem, Popover, Select, SelectValue } from 'react-aria-components';
 import { Icon } from '#client/ui/Icon';
 import { RemdoDialog } from '#client/ui/RemdoDialog';
-import { TOKENS_PAGE, useNotebookApps, useNotebookTokens } from './use-notebook-access';
+import { TokensPageLink } from './TokensPageLink';
+import { tokenScope, useNotebookApps, useNotebookTokens } from './use-notebook-access';
 import type { AppRole } from './use-notebook-access';
 import { useNotebooks } from './use-notebooks';
 import type { MemberRole, NotebookMember } from './use-notebooks';
@@ -295,18 +296,16 @@ function YourAppsAndTokens({ notebookId }: { notebookId: string }) {
         <Group key={token.id} wrap="nowrap">
           <Stack gap={0} style={{ flex: 1, minWidth: 0 }}>
             <Text truncate>{token.name}</Text>
-            <Text c="dimmed" size="sm">Access token</Text>
+            <Text c="dimmed" size="sm">Access token · Can view</Text>
           </Stack>
-          <Text c="dimmed" size="xs">
-            Can view · {token.notebookId === null ? 'all notebooks' : 'only this notebook'}
-          </Text>
+          <Text c="dimmed" size="xs">{tokenScope(token)}</Text>
         </Group>
       ))}
       {change.status === 'success' && <Text c="green" role="status" size="sm">{change.message}</Text>}
       {change.status === 'error' && <Text c="red" role="alert" size="sm">{change.message}</Text>}
       <Text c="dimmed" size="sm">
         Only you see these. They act as you, so they never do more than you can. Manage them on the
-        {' '}<Anchor c="dark.0" href={TOKENS_PAGE} inherit rel="noopener" target="_blank" underline="always">Apps and tokens</Anchor> page.
+        {' '}<TokensPageLink>Apps and tokens</TokensPageLink> page.
       </Text>
     </Stack>
   );

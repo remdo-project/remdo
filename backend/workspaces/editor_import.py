@@ -48,11 +48,14 @@ def exported(states):
 @transaction.atomic
 def import_documents(export=exported, member_model=WorkspaceMember):
     """Make a workspace of each editor document, or raise ImportFailed, writing nothing."""
-    # Migration 0010 runs this before later user columns exist.
-    owner = ("owner__first_name", "owner__last_name")
     documents = list(
         Document.objects.select_related("owner", "documentcontent").only(
-            "title", "created_at", *owner, "documentcontent__state"
+            # Migration 0010 runs this before later user columns exist.
+            "title",
+            "created_at",
+            "owner__first_name",
+            "owner__last_name",
+            "documentcontent__state",
         )
     )
     states = {

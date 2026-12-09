@@ -1,5 +1,7 @@
 """What a user's connected apps can do: every notebook the user can open, or limited by notebook."""
 
+import copy
+
 from django.db import transaction
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
@@ -7,7 +9,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import exceptions, serializers
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.response import Response
-from workspaces.models import APP_ROLES, CAN_EDIT, CAN_VIEW, NO_ACCESS, Workspace
+from workspaces.models import APP_ROLES, CAN_EDIT, CAN_VIEW, NO_ACCESS, OWNER, Workspace
 from workspaces.views import WorkspacesView
 
 from .delegated import connected_apps
@@ -17,46 +19,60 @@ ROLE_LABELS = dict(APP_ROLES)
 RANK = [NO_ACCESS, CAN_VIEW, CAN_EDIT]
 
 
-def _capped(role, own_role):
-    """An app role capped by the user's own role in the notebook."""
-    return CAN_VIEW if role == CAN_EDIT and own_role == CAN_VIEW else role
-
-
-def roles_above_base(user, own_role):
+def roles_above_base(user, user_role):
     """The roles a listed notebook can give apps: above the base, never above the user's."""
-    top = CAN_VIEW if own_role == CAN_VIEW else CAN_EDIT
+    top = CAN_VIEW if user_role == CAN_VIEW else CAN_EDIT
     return RANK[RANK.index(user.apps_other_role) + 1 : RANK.index(top) + 1]
 
 
+def _reached(user, notebook_ids):
+    """The name and app role now of each of these notebooks that the user's apps reach."""
+    app = copy.copy(user)
+    app.through_app = True
+    reached = Workspace.objects.accessible_to(app).filter(pk__in=notebook_ids)
+    return {
+        pk: (name, CAN_EDIT if role == OWNER else role)
+        for pk, name, role in reached.values_list("pk", "name", "role")
+    }
+
+
 def listed_notebooks(user):
-    """The user's listed notebooks, each with `capped`, its app role now, and `notebook_name`,
-    None for one the user can no longer open."""
-    open_ = {notebook.pk: notebook for notebook in Workspace.objects.accessible_to(user)}
+    """The user's listed notebooks, each with `capped`, its app role now, its label, and
+    `notebook_name`, None for one the user can no longer open."""
     listed = list(AppNotebook.objects.filter(user=user))
+    reached = _reached(user, [entry.notebook_id for entry in listed])
     for entry in listed:
-        notebook = open_.get(entry.notebook_id)
-        entry.notebook_name = notebook and notebook.name
-        entry.capped = _capped(entry.role, notebook.own_role) if notebook else NO_ACCESS
+        entry.notebook_name, entry.capped = reached.get(entry.notebook_id, (None, NO_ACCESS))
+        entry.capped_label = ROLE_LABELS[entry.capped]
     return listed
+
+
+def notebook_role(user, notebook):
+    """The role apps have now in a notebook the user can open."""
+    return _reached(user, [notebook.pk]).get(notebook.pk, (None, NO_ACCESS))[1]
 
 
 def _count(number):
     return f"{number} notebook" if number == 1 else f"{number} notebooks"
 
 
-def reach(user):
-    """What the user's apps can do, as a clause after "they" or "it"."""
+def reach(user, listed=None):
+    """What the user's apps can do, as a clause after "they" or "it", given `listed_notebooks`."""
     if user.apps_edit_all:
         return "can view and edit every notebook you can open, including new ones"
-    capped = [entry.capped for entry in listed_notebooks(user)]
+    capped = [entry.capped for entry in (listed_notebooks(user) if listed is None else listed)]
     edit, view = capped.count(CAN_EDIT), capped.count(CAN_VIEW)
-    if user.apps_other_role == CAN_VIEW:
-        rest = "view every other notebook" if edit else "view every notebook"
-        return f"can {'edit ' + _count(edit) + ' and ' if edit else ''}{rest} you can open, including new ones"
-    parts = [f"edit {_count(edit)}" if edit else "", f"view {_count(view)}" if view else ""]
-    if not edit and not view:
+    if user.apps_view_others:
+        what = (
+            f"edit {_count(edit)} and view every other notebook" if edit else "view every notebook"
+        )
+        return f"can {what} you can open, including new ones"
+    parts = [
+        f"{verb} {_count(number)}" for verb, number in (("edit", edit), ("view", view)) if number
+    ]
+    if not parts:
         return "can't reach any of your notebooks"
-    return f"can {' and '.join(part for part in parts if part)}, and no other notebook, including new ones"
+    return f"can {' and '.join(parts)}, and no other notebook, including new ones"
 
 
 def set_edit_all(user, on):
@@ -72,25 +88,19 @@ def set_other_role(user, role):
 
 
 def set_notebook_role(user, notebook, role):
-    """Give apps `role` in a notebook the user can open: the base role removes it from the list.
+    """Give limited apps `role` in a notebook the user can open: the base role unlists it.
 
-    Returns whether the role was one the notebook can give apps.
+    Returns whether apps are limited and the role is one the notebook can give them.
     """
+    if user.apps_edit_all:
+        return False
     if role == user.apps_other_role:
         AppNotebook.objects.filter(user=user, notebook=notebook).delete()
         return True
-    if role not in roles_above_base(user, notebook.own_role):
+    if role not in roles_above_base(user, notebook.role):
         return False
     AppNotebook.objects.update_or_create(user=user, notebook=notebook, defaults={"role": role})
     return True
-
-
-def notebook_role(user, notebook):
-    """The role apps have now in a notebook the user can open."""
-    if user.apps_edit_all:
-        return _capped(CAN_EDIT, notebook.own_role)
-    entry = AppNotebook.objects.filter(user=user, notebook=notebook).first()
-    return _capped(entry.role, notebook.own_role) if entry else user.apps_other_role
 
 
 class NotebookAppAccessSerializer(serializers.Serializer):
@@ -114,7 +124,7 @@ def _state(user, notebook):
         "role": notebook_role(user, notebook),
         "roles": []
         if user.apps_edit_all
-        else [user.apps_other_role, *roles_above_base(user, notebook.own_role)],
+        else [user.apps_other_role, *roles_above_base(user, notebook.role)],
         "apps": [client.name for client in connected_apps(user)],
     }
 
@@ -136,6 +146,6 @@ class NotebookAppAccessView(WorkspacesView):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         role = serializer.validated_data["role"]
-        if request.user.apps_edit_all or not set_notebook_role(request.user, notebook, role):
+        if not set_notebook_role(request.user, notebook, role):
             raise exceptions.ValidationError({"role": "Apps can't get this role here."})
-        return Response(_state(User.objects.get(pk=request.user.pk), notebook))
+        return Response(_state(request.user, notebook))

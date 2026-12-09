@@ -14,14 +14,19 @@ from .delegated import delegated_user
 from .models import AppNotebook, User
 
 
+def bearer_value(user):
+    value = secrets.token_urlsafe()
+    token = Token(type=Token.Type.ACCESS_TOKEN, user=user, scopes="openid")
+    token.set_value(value)
+    token.save()
+    return value
+
+
 class AppAccessTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(email="owner@example.test", password="pw-123456789")
         self.other = User.objects.create_user(email="other@example.test")
-        self.value = secrets.token_urlsafe()
-        token = Token(type=Token.Type.ACCESS_TOKEN, user=self.user, scopes="openid")
-        token.set_value(self.value)
-        token.save()
+        self.value = bearer_value(self.user)
         self.own = Workspace.objects.create(owner=self.user, name="Own")
         self.edited = Workspace.objects.create(owner=self.other, name="Edited")
         self.viewed = Workspace.objects.create(owner=self.other, name="Viewed")
@@ -246,12 +251,9 @@ class NotebookAppAccessApiTests(TestCase):
     def test_a_connected_app_cant_change_what_apps_can_do(self):
         User.objects.filter(pk=self.user.pk).update(apps_edit_all=False)
         self.client.logout()
-        value = secrets.token_urlsafe()
-        token = Token(type=Token.Type.ACCESS_TOKEN, user=self.user, scopes="openid")
-        token.set_value(value)
-        token.save()
-
-        response = self.set_role(self.own, "edit", Authorization=f"Bearer {value}")
+        response = self.set_role(
+            self.own, "edit", Authorization=f"Bearer {bearer_value(self.user)}"
+        )
 
         self.assertIn(response.status_code, (401, 403))
         self.assertFalse(AppNotebook.objects.exists())

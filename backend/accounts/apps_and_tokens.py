@@ -24,11 +24,7 @@ def _created_salt(user):
 
 
 def _list_notebook(request):
-    notebook = (
-        Workspace.objects.accessible_to(request.user)
-        .filter(pk=request.POST["app_notebook"])
-        .first()
-    )
+    notebook = Workspace.objects.accessible_by_id(request.user, request.POST["app_notebook"])
     role = request.POST.get("app_role", "")
     if notebook is None:
         messages.error(request, "Nothing was added: you can't open that notebook.")
@@ -80,22 +76,23 @@ def apps_and_tokens(request):
             )
         return response
     notebooks = list(Workspace.objects.accessible_to(request.user).order_by("name", "pk"))
-    app_notebooks = app_access.listed_notebooks(request.user)
+    limited = not request.user.apps_edit_all
+    app_notebooks = app_access.listed_notebooks(request.user) if limited else []
     listed = {entry.notebook_id for entry in app_notebooks}
     response = render(
         request,
         "accounts/apps_and_tokens.html",
         {
             "clients": connected_apps(request.user),
-            "app_reach": app_access.reach(request.user),
+            "app_reach": app_access.reach(request.user, app_notebooks),
             "app_notebooks": app_notebooks,
             "app_addable": [
                 notebook
                 for notebook in notebooks
-                if notebook.pk not in listed
-                and app_access.roles_above_base(request.user, notebook.own_role)
+                if limited
+                and notebook.pk not in listed
+                and app_access.roles_above_base(request.user, notebook.role)
             ],
-            "app_role_labels": app_access.ROLE_LABELS,
             "tokens": tokens,
             "notebooks": notebooks,
             "reachable": {notebook.pk for notebook in notebooks},

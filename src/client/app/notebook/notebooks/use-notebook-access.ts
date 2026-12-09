@@ -6,8 +6,6 @@ export type ListedToken = components['schemas']['NotebookAccessToken'];
 export type AppAccess = components['schemas']['NotebookAppAccess'];
 export type AppRole = components['schemas']['AppRoleEnum'];
 
-export const TOKENS_PAGE = '/accounts/apps-and-tokens/';
-
 export function useNotebookTokens(notebookId: string): ListedToken[] {
   const { data } = useQuery({
     queryKey: ['notebook-tokens', notebookId],
@@ -38,3 +36,5 @@ export function useNotebookApps(notebookId: string) {
   };
   return { access: data, setRole };
 }
+
+export const tokenScope = (token: ListedToken) => (token.notebookId === null ? 'All notebooks' : 'Only this notebook');

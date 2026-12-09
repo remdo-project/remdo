@@ -11,8 +11,8 @@
     {% csrf_token %}
     <span id="apps-other-view">Apps can view other notebooks, including new ones</span>
     <button class="remdo-switch" type="submit" role="switch" aria-labelledby="apps-other-view"
-      aria-checked="{% if user.apps_other_role == 'view' %}true{% else %}false{% endif %}"
-      name="apps_other_view" value="{% if user.apps_other_role == 'view' %}off{% else %}on{% endif %}"></button>
+      aria-checked="{{ user.apps_view_others|yesno:'true,false' }}"
+      name="apps_other_view" value="{{ user.apps_view_others|yesno:'off,on' }}"></button>
   </form>
   {% for entry in app_notebooks %}
     {% element form method="post" %}
@@ -21,7 +21,7 @@
         <p>
           {% if entry.notebook_name %}{{ entry.notebook_name }}{% else %}A notebook you can't open{% endif %}
           <span class="helptext">
-            {% for role, label in app_role_labels.items %}{% if role == entry.capped %}{{ label }}{% endif %}{% endfor %}
+            {{ entry.capped_label }}
             · Added {{ entry.created_at|date:"j M Y" }}
           </span>
         </p>
@@ -42,7 +42,7 @@
           </select>
           <span class="helptext">Change one later in the notebook's Share…, or remove it and add it again.</span>
         </p>
-        {% if user.apps_other_role == 'view' %}
+        {% if user.apps_view_others %}
           <input type="hidden" name="app_role" value="edit">
         {% else %}
           <fieldset class="remdo-radios">
