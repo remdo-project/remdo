@@ -485,6 +485,15 @@ removal; an accepted interface change must still keep ChatGPT's published contra
   to Yjs, because `simpleDiffWithCursor` in `@lexical/yjs` splits a surrogate
   pair. It was reproduced headlessly, not yet in a browser.
 
+- **A renewed shared ID moves a note's node.** When Ensure ID renews the first
+  of two notes sharing a written ID, [Apply](architecture.md#outline-tree)
+  claims that note's node for the other holder, which now owns the ID, and
+  creates the renewed note afresh, so in an open room its fold state and what
+  was typed into either note concurrently can land on the other. Claim a
+  holder only while its cache ID still matches, in `outline_tree.match` and
+  `$applyTree` alike. Found by reading the code, not reproduced; it needs a
+  hand-typed duplicate `id::`.
+
 - **Touch and menu entry for note bodies.** [Body](specs/outliner/body.md#core-behavior)
   creation is reachable only through `Shift+Enter`, so touch devices cannot add
   a body at all, and iOS hardware keyboards can report `Enter` as
