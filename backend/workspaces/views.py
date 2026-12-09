@@ -108,7 +108,10 @@ class WorkspaceLinkView(WorkspacesView):
         rows = Workspace.objects.filter(pk=workspace.pk)
         rows = rows.exclude(link_key="") if was_on else rows.filter(link_key="")
         stored = rows.update(link_key=key)
-        workspace.refresh_from_db(fields=["link_key"])
+        try:
+            workspace.refresh_from_db(fields=["link_key"])
+        except Workspace.DoesNotExist:
+            raise exceptions.NotFound() from None
         if stored:
             if was_on:
                 notify_link_changed(workspace.pk)

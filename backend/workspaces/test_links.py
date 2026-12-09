@@ -131,6 +131,17 @@ class NotebookLinkTests(TestCase):
             [404, 404, 404],
         )
 
+    def test_a_notebook_deleted_since_the_read_is_not_found(self):
+        read = WorkspaceLinkView.owned
+
+        def read_then_delete_elsewhere(view, refusal):
+            workspace = read(view, refusal)
+            Workspace.objects.filter(pk=workspace.pk).delete()
+            return workspace
+
+        with patch.object(WorkspaceLinkView, "owned", read_then_delete_elsewhere):
+            self.assertEqual(self.set_link("view").status_code, 404)
+
     def test_only_the_owner_sets_or_resets_the_link(self):
         self.assertEqual(self.reset_link().status_code, 400)
 

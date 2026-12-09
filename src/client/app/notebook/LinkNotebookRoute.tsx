@@ -21,8 +21,11 @@ type LinkedNotebook = components['schemas']['LinkedNotebook'];
 
 const NO_OTHER_NOTEBOOKS = [] as const;
 const ignore = () => {};
+// Keys are alphanumeric; `fetch` throws on some other characters in a header, which would read as a failure.
+const POSSIBLE_KEY = /^[A-Za-z0-9]+$/u;
 
 async function readLinkedNotebook(id: string, key: string, signal: AbortSignal): Promise<LinkedNotebook | null> {
+  if (!POSSIBLE_KEY.test(key)) return null;
   const result = await api.GET('/api/linked-notebooks/{notebook_id}', {
     params: { path: { notebook_id: id }, header: { [LINK_KEY_HEADER]: key } },
     signal,
