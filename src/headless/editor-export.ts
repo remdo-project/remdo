@@ -13,9 +13,9 @@ import { $isDateNode } from '#client/editor/features/date/date-node';
 import { $isNoteLinkNode } from '#client/editor/features/links/note-link-node';
 import { $isNoteBodyNode, BodyWrapperNode, isBodyWrapper, NoteBodyNode } from './editor-document-nodes';
 import { $getDocumentTextId } from '#client/editor/runtime/note-ids/text-id-state';
-import { $bodyBlocks, $readNote, $runsOf, FORMAT_MARKS, isNumbered } from './outline-tree/read';
+import { $bodyBlocks, $readNote, FORMAT_MARKS, isNumbered } from './outline-tree/read';
 import type { Document, Run, TreeNote } from './outline-tree/tree';
-import { normalizeRuns, trim, trimRuns, trimStart } from './outline-tree/runs';
+import { trim, trimStart } from './outline-tree/runs';
 import { readDoc } from './outline-tree/yjs';
 
 const V2_ROOT = 'root-v2';
@@ -120,9 +120,6 @@ class Reader {
     if ($getState(item, markerState) === undefined) {
       note.marker = listType === 'number' ? { kind: 'number', start: null } : { kind: 'bullet' };
     }
-    // The tree reader takes `::` as a name or its escape, where the editor showed it as typed.
-    note.name = null;
-    note.runs = trimRuns(normalizeRuns($runsOf(item.getChildren())));
     const body = getNoteBody(item);
     const blocks = body ? $exportBody(body) : [];
     if (blocks.length > 0) {

@@ -150,7 +150,7 @@ function asWrittenLines(runs: readonly Run[]): Run[] {
   return lines;
 }
 
-export function $runsOf(nodes: readonly LexicalNode[], breaks = false): Run[] {
+function $runsOf(nodes: readonly LexicalNode[], breaks = false): Run[] {
   const runs: Run[] = [];
   for (const node of nodes) {
     if ($isTextNode(node)) {

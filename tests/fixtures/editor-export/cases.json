@@ -724,7 +724,7 @@
     }
   },
   {
-    "name": "plain text ending in `::` before formatted text keeps it as typed",
+    "name": "plain text ending in `::` before formatted text exports as a name",
     "state": "AQ+hkcOyDQAHAQdyb290LXYyAwRsaXN0BwChkcOyDQADCGxpc3RpdGVtBwChkcOyDQEGBAChkcOyDQIDZm9vgaGRw7INBQGEoZHDsg0GAjo6hKGRw7INCANiYXLGoZHDsg0IoZHDsg0JAXAOeyJfX2Zvcm1hdCI6MX3GoZHDsg0MoZHDsg0JAWkBMYahkcOyDQsBcARudWxshqGRw7INDgFpBG51bGwoAKGRw7INAQhzX25vdGVJZAF3CmpWR1FUZUR3MW4oAKGRw7INAQhzX21hcmtlcgF3BmJ1bGxldCgAoZHDsg0ABV9fdGFnAXcCdWwoAKGRw7INAApfX2xpc3RUeXBlAXcGYnVsbGV0AaGRw7INAQYB",
     "tree": {
       "id": null,
@@ -735,13 +735,8 @@
             "kind": "bullet"
           },
           "checkbox": null,
-          "name": null,
+          "name": "foo",
           "runs": [
-            {
-              "kind": "text",
-              "text": "foo::",
-              "marks": []
-            },
             {
               "kind": "text",
               "text": "bar",
@@ -758,7 +753,7 @@
     }
   },
   {
-    "name": "a note whose text reads as a name keeps it as typed",
+    "name": "a note whose text reads as a name exports its name",
     "state": "AQfgp5LHBwAHAQdyb290LXYyAwRsaXN0BwDgp5LHBwADCGxpc3RpdGVtBwDgp5LHBwEGBADgp5LHBwIKRm9vbzo6IGJhcigA4KeSxwcBCHNfbm90ZUlkAXcCbjEoAOCnkscHAAVfX3RhZwF3AnVsKADgp5LHBwAKX19saXN0VHlwZQF3BmJ1bGxldAA=",
     "tree": {
       "id": null,
@@ -769,11 +764,11 @@
             "kind": "bullet"
           },
           "checkbox": null,
-          "name": null,
+          "name": "Fooo",
           "runs": [
             {
               "kind": "text",
-              "text": "Fooo:: bar",
+              "text": "bar",
               "marks": []
             }
           ],
@@ -785,7 +780,7 @@
     }
   },
   {
-    "name": "a note whose text holds a name's escape keeps its backslash",
+    "name": "a note whose text holds a name's escape exports its text, unescaped",
     "state": "AQfgp5LHBwAHAQdyb290LXYyAwRsaXN0BwDgp5LHBwADCGxpc3RpdGVtBwDgp5LHBwEGBADgp5LHBwIKRm9vXDo6IGJhcigA4KeSxwcBCHNfbm90ZUlkAXcCbjEoAOCnkscHAAVfX3RhZwF3AnVsKADgp5LHBwAKX19saXN0VHlwZQF3BmJ1bGxldAA=",
     "tree": {
       "id": null,
@@ -800,7 +795,7 @@
           "runs": [
             {
               "kind": "text",
-              "text": "Foo\\:: bar",
+              "text": "Foo:: bar",
               "marks": []
             }
           ],
