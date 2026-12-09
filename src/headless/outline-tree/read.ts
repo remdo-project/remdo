@@ -90,11 +90,6 @@ function $splitLead(nodes: readonly LexicalNode[]) {
   return { runs, plain, name, asTyped: name === null && rest === lead, rest };
 }
 
-/** Whether a note's content reads as typed: no name taken from it and no escape dropped. */
-export function $readsAsTyped(nodes: readonly LexicalNode[]): boolean {
-  return $splitLead(nodes).asTyped;
-}
-
 function $nameAndRuns(nodes: readonly LexicalNode[]): { name: string | null; runs: Run[] } {
   const { runs, plain, name, asTyped, rest } = $splitLead(nodes);
   if (asTyped) return { name: null, runs };
