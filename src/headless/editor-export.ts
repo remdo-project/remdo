@@ -15,6 +15,7 @@ import { $isNoteBodyNode, BodyWrapperNode, isBodyWrapper, NoteBodyNode } from '.
 import { $getDocumentTextId } from '#client/editor/runtime/note-ids/text-id-state';
 import { $bodyBlocks, $readNote, $readsAsTyped, FORMAT_MARKS, isNumbered } from './outline-tree/read';
 import type { Document, Run, TreeNote } from './outline-tree/tree';
+import { trim } from './outline-tree/runs';
 import { readDoc } from './outline-tree/yjs';
 
 const V2_ROOT = 'root-v2';
@@ -70,12 +71,11 @@ function $exportBody(body: NoteBodyNode): Run[][] {
   const text = body.getTextContent();
   const lines = text.split('\n');
   if (!lines.some((line) => /^[ \t]+[^ \t]/.test(line))) return $bodyBlocks(body.getChildren());
-  const isBlank = (line: string | undefined) => line !== undefined && !/[^ \t]/.test(line);
-  while (isBlank(lines[0])) lines.shift();
-  while (isBlank(lines.at(-1))) lines.pop();
+  const filled = (line: string) => trim(line) !== '';
+  const kept = lines.slice(lines.findIndex(filled), lines.findLastIndex(filled) + 1);
   const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
   const fence = '`'.repeat(Math.max(3, longest + 1));
-  return [[{ kind: 'verbatim', text: [fence, ...lines, fence].join('\n') }]];
+  return [[{ kind: 'verbatim', text: [fence, ...kept, fence].join('\n') }]];
 }
 
 function unsupported(node: LexicalNode): never {
