@@ -9,6 +9,7 @@ from notes.core import Refusal
 from workspaces.models import Workspace, WorkspaceMember
 from workspaces.source import APPS_CAN_VIEW, APPS_CANT_CREATE
 
+from .app_access import reach
 from .delegated import delegated_user
 from .models import AppNotebook, User
 
@@ -126,4 +127,82 @@ class AppAccessTests(TestCase):
 
         self.assertLessEqual(
             {self.own.pk, self.edited.pk, self.viewed.pk}, {notebook["id"] for notebook in listed}
+        )
+
+
+class AppsAndTokensPageTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(email="owner@example.test")
+        self.other = User.objects.create_user(email="other@example.test")
+        self.own = Workspace.objects.create(owner=self.user, name="Own")
+        self.viewed = Workspace.objects.create(owner=self.other, name="Viewed")
+        WorkspaceMember.objects.create(workspace=self.viewed, user=self.user, role="view")
+        self.client.force_login(self.user)
+
+    def post(self, **data):
+        return self.client.post("/accounts/apps-and-tokens/", data, follow=True)
+
+    def user_now(self):
+        return User.objects.get(pk=self.user.pk)
+
+    def test_apps_are_limited_and_given_listed_notebooks_on_the_page(self):
+        self.post(apps_edit_all="off")
+        page = self.post(app_notebook=self.own.pk, app_role="edit")
+
+        self.assertFalse(self.user_now().apps_edit_all)
+        self.assertEqual(AppNotebook.objects.get(user=self.user).role, "edit")
+        self.assertContains(page, "An app you connect acts as you and can edit 1 notebook, and no")
+
+        self.post(app_notebook_remove=AppNotebook.objects.get(user=self.user).pk)
+        self.post(apps_edit_all="on")
+        self.assertFalse(AppNotebook.objects.exists())
+        self.assertTrue(self.user_now().apps_edit_all)
+
+    def test_letting_apps_view_other_notebooks_drops_listed_notebooks_they_only_view(self):
+        self.post(apps_edit_all="off")
+        self.post(app_notebook=self.own.pk, app_role="view")
+
+        self.post(apps_other_view="on")
+
+        self.assertEqual(self.user_now().apps_other_role, "view")
+        self.assertFalse(AppNotebook.objects.exists())
+
+    def test_apps_get_no_more_than_the_user_nor_a_notebook_the_user_cant_open(self):
+        self.post(apps_edit_all="off")
+        hidden = Workspace.objects.create(owner=self.other, name="Hidden")
+
+        higher = self.post(app_notebook=self.viewed.pk, app_role="edit")
+        unopened = self.post(app_notebook=hidden.pk, app_role="view")
+
+        self.assertFalse(AppNotebook.objects.exists())
+        self.assertContains(higher, "Apps can&#x27;t get more access to “Viewed” than you have.")
+        self.assertContains(unopened, "Nothing was added: you can&#x27;t open that notebook.")
+
+    def test_a_listed_notebook_shows_what_apps_can_do_now(self):
+        User.objects.filter(pk=self.user.pk).update(apps_edit_all=False)
+        AppNotebook.objects.create(user=self.user, notebook=self.viewed, role="view")
+        WorkspaceMember.objects.filter(user=self.user).delete()
+
+        page = self.client.get("/accounts/apps-and-tokens/")
+
+        self.assertContains(page, "A notebook you can't open")
+        self.assertNotContains(page, "Viewed")
+
+    def test_reach_states_what_apps_can_do(self):
+        user = self.user_now()
+        self.assertEqual(
+            reach(user), "can view and edit every notebook you can open, including new ones"
+        )
+        User.objects.filter(pk=user.pk).update(apps_edit_all=False)
+        self.assertEqual(reach(self.user_now()), "can't reach any of your notebooks")
+        AppNotebook.objects.create(user=user, notebook=self.own, role="edit")
+        AppNotebook.objects.create(user=user, notebook=self.viewed, role="edit")
+        self.assertEqual(
+            reach(self.user_now()),
+            "can edit 1 notebook and view 1 notebook, and no other notebook, including new ones",
+        )
+        User.objects.filter(pk=user.pk).update(apps_other_role="view")
+        self.assertEqual(
+            reach(self.user_now()),
+            "can edit 1 notebook and view every other notebook you can open, including new ones",
         )

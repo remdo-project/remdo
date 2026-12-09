@@ -6,8 +6,9 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
-from workspaces.models import Workspace
+from workspaces.models import CAN_VIEW, NO_ACCESS, Workspace
 
+from . import app_access
 from .access_tokens import LIMIT, issue
 from .delegated import connected_apps, disconnect
 from .models import AccessToken
@@ -22,6 +23,19 @@ def _created_salt(user):
     return f"{CREATED_COOKIE}:{user.pk}"
 
 
+def _list_notebook(request):
+    notebook = (
+        Workspace.objects.accessible_to(request.user)
+        .filter(pk=request.POST["app_notebook"])
+        .first()
+    )
+    role = request.POST.get("app_role", "")
+    if notebook is None:
+        messages.error(request, "Nothing was added: you can't open that notebook.")
+    elif not app_access.set_notebook_role(request.user, notebook, role):
+        messages.error(request, f"Apps can't get more access to “{notebook.name}” than you have.")
+
+
 @never_cache
 @login_required
 @require_http_methods(["GET", "POST"])
@@ -34,6 +48,17 @@ def apps_and_tokens(request):
         elif "revoke" in request.POST:
             if request.POST["revoke"].isdecimal():
                 tokens.filter(pk=request.POST["revoke"]).delete()
+        elif "apps_edit_all" in request.POST:
+            app_access.set_edit_all(request.user, request.POST["apps_edit_all"] == "on")
+        elif "apps_other_view" in request.POST:
+            app_access.set_other_role(
+                request.user, CAN_VIEW if request.POST["apps_other_view"] == "on" else NO_ACCESS
+            )
+        elif "app_notebook_remove" in request.POST:
+            if request.POST["app_notebook_remove"].isdecimal():
+                request.user.app_notebooks.filter(pk=request.POST["app_notebook_remove"]).delete()
+        elif "app_notebook" in request.POST:
+            _list_notebook(request)
         elif not (
             created := issue(
                 request.user, request.POST.get("name", ""), request.POST.get("notebook") or None
@@ -55,11 +80,22 @@ def apps_and_tokens(request):
             )
         return response
     notebooks = list(Workspace.objects.accessible_to(request.user).order_by("name", "pk"))
+    app_notebooks = app_access.listed_notebooks(request.user)
+    listed = {entry.notebook_id for entry in app_notebooks}
     response = render(
         request,
         "accounts/apps_and_tokens.html",
         {
             "clients": connected_apps(request.user),
+            "app_reach": app_access.reach(request.user),
+            "app_notebooks": app_notebooks,
+            "app_addable": [
+                notebook
+                for notebook in notebooks
+                if notebook.pk not in listed
+                and app_access.roles_above_base(request.user, notebook.own_role)
+            ],
+            "app_role_labels": app_access.ROLE_LABELS,
             "tokens": tokens,
             "notebooks": notebooks,
             "reachable": {notebook.pk for notebook in notebooks},
