@@ -107,11 +107,12 @@ callers.
    opens a dialog that names the notebook. It gives a copyable plain
    `git clone` command into a folder named after the notebook, safe to paste
    into a shell and creatable on Windows. It states that an access token is the
-   password. It lists the user's tokens that can view the notebook, with their
-   name, notebooks and last use but never the token itself, then a link to the
-   [Apps and tokens](../access/access-control.md#apps-and-tokens) page under
-   the list. It creates a token for every notebook in place and shows it only
-   then, and points to the page when the user holds the most tokens allowed.
+   password and links to the
+   [Apps and tokens](../access/access-control.md#apps-and-tokens) page. It lists
+   the user's tokens that can view the notebook, with their name, notebooks and
+   last use but never the token itself. It creates a token for every notebook
+   in place and shows it only then, and points to the page when the user holds
+   the most tokens allowed.
    A closing note, apart from the setup steps, mentions `git pull` for later
    edits and states that Git access is read-only.
 

@@ -1,6 +1,6 @@
 import { Anchor, Button, Divider, Group, Stack, Text, TextInput } from '@mantine/core';
 import { useClipboard } from '@mantine/hooks';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { formatNavigationLabel } from '#client/ui/navigation-label';
 import { RemdoDialog } from '#client/ui/RemdoDialog';
@@ -23,11 +23,9 @@ function lastUse(lastUsedAt: string | null) {
   return `Last used ${day}`;
 }
 
-const notebookTokensKey = (notebookId: string) => ['notebook-tokens', notebookId];
-
 function useNotebookTokens(notebookId: string): ListedToken[] {
   const { data } = useQuery({
-    queryKey: notebookTokensKey(notebookId),
+    queryKey: ['notebook-tokens', notebookId],
     queryFn: async ({ signal }) => requireData(
       await api.GET('/api/notebooks/{notebook_id}/tokens', { params: { path: { notebook_id: notebookId } }, signal }),
     ),
@@ -54,25 +52,21 @@ function CopyField({ label, value }: { label: string; value: string }) {
 
 export function NotebookCloneDialog({ note, onClose }: { note: NotebookEntry; onClose: () => void }) {
   const name = note.getText();
-  const queryClient = useQueryClient();
   const tokens = useNotebookTokens(note.getId());
   const hasTokens = tokens.length > 0;
   const [tokenState, setTokenState] = useState<TokenState>({ status: 'idle' });
   const pending = tokenState.status === 'pending';
+  const created = tokenState.status === 'created';
 
   const createToken = async () => {
     setTokenState({ status: 'pending' });
     const result = await api.POST('/api/tokens').catch(() => null);
-    if (result?.data) {
-      setTokenState({ status: 'created', token: result.data.token });
-      void queryClient.invalidateQueries({ queryKey: notebookTokensKey(note.getId()) });
-    } else {
-      setTokenState({ status: result?.response.status === 409 ? 'full' : 'failed' });
-    }
+    if (result?.data) setTokenState({ status: 'created', token: result.data.token });
+    else setTokenState({ status: result?.response.status === 409 ? 'full' : 'failed' });
   };
 
   const tokensPage = (text: string) => (
-    <Anchor c="dark.0" href={TOKENS_PAGE} rel="noopener" size="sm" target="_blank" underline="always">{text}</Anchor>
+    <Anchor c="dark.0" href={TOKENS_PAGE} inherit rel="noopener" target="_blank" underline="always">{text}</Anchor>
   );
 
   return (
@@ -86,7 +80,8 @@ export function NotebookCloneDialog({ note, onClose }: { note: NotebookEntry; on
         <Stack gap="xs">
           <Text component="h3" fw={500}>2. When Git asks for a password</Text>
           <Text c="dimmed" size="sm">
-            Any username works. The password is an access token, not your RemDo password.
+            Any username works. The password is an access token, not your RemDo password. Manage your
+            tokens on the {tokensPage('Apps and tokens')} page.
           </Text>
           {hasTokens && (
             <Stack gap={4}>
@@ -105,8 +100,13 @@ export function NotebookCloneDialog({ note, onClose }: { note: NotebookEntry; on
               </Stack>
             </Stack>
           )}
-          <Group justify="flex-end">{tokensPage('Manage apps and tokens')}</Group>
-          {tokenState.status === 'created'
+          {hasTokens && !created && (
+            <Text c="dimmed" size="sm">
+              If Git on this computer saved one of them, you&apos;re set. RemDo can&apos;t show a token again,
+              so otherwise create a new one.
+            </Text>
+          )}
+          {created
             ? (
                 <Stack gap={4} role="status">
                   <CopyField label="Your new access token" value={tokenState.token} />
@@ -116,19 +116,11 @@ export function NotebookCloneDialog({ note, onClose }: { note: NotebookEntry; on
                 </Stack>
               )
             : (
-                <Stack gap="xs">
-                  {hasTokens && (
-                    <Text c="dimmed" size="sm">
-                      If Git on this computer saved one of them, you&apos;re set. RemDo can&apos;t show a token
-                      again, so otherwise create a new one.
-                    </Text>
-                  )}
-                  <div>
-                    <Button loading={pending} onClick={() => { void createToken(); }} variant="default">
-                      Create access token
-                    </Button>
-                  </div>
-                </Stack>
+                <div>
+                  <Button loading={pending} onClick={() => { void createToken(); }} variant="default">
+                    Create access token
+                  </Button>
+                </div>
               )}
           {tokenState.status === 'failed' && <Text c="red" role="alert" size="sm">Could not create a token. Try again.</Text>}
           {tokenState.status === 'full' && (

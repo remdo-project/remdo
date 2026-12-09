@@ -65,14 +65,11 @@ describe('notebook clone dialog', () => {
     expect(await screen.findByRole('textbox', { name: 'Your new access token' })).toHaveValue('remdo_pat_new');
     expect(screen.getByText(/won't show it again/u)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Create access token' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Manage apps and tokens' })).toHaveAttribute('href', '/accounts/apps-and-tokens/');
+    expect(screen.getByRole('link', { name: 'Apps and tokens' })).toHaveAttribute('href', '/accounts/apps-and-tokens/');
     expect(fetch.mock.calls.filter(([request]) => new URL(request.url).pathname === '/api/tokens')).toHaveLength(1);
-    await vi.waitFor(() => {
-      expect(fetch.mock.calls.filter(([request]) => new URL(request.url).pathname === '/api/notebooks/w1/tokens')).toHaveLength(2);
-    });
   });
 
-  it('lists the tokens that can view the notebook, with the page link under the list', async () => {
+  it('lists the tokens that can view the notebook above Create', async () => {
     serveTokens(() => new Response(null, { status: 500 }), [
       { id: 1, name: 'Laptop', notebookId: null, lastUsedAt: null },
       { id: 2, name: 'Backup cron', notebookId: 'w1', lastUsedAt: '2026-12-08T12:00:00Z' },
@@ -83,10 +80,9 @@ describe('notebook clone dialog', () => {
     const rows = within(list).getAllByRole('listitem');
     expect(rows[0]).toHaveTextContent('LaptopAll notebooks · Never used');
     expect(rows[1]).toHaveTextContent(/^Backup cronOnly this notebook · Last used /u);
-    const link = screen.getByRole('link', { name: 'Manage apps and tokens' });
-    expect(list.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const create = screen.getByRole('button', { name: 'Create access token' });
+    expect(list.compareDocumentPosition(create) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText(/If Git on this computer saved one of them/u)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Create access token' })).toBeInTheDocument();
   });
 
   it('links to the page without a list when no token can view the notebook', async () => {
@@ -98,7 +94,7 @@ describe('notebook clone dialog', () => {
     });
     expect(screen.queryByRole('list')).toBeNull();
     expect(screen.queryByText(/If Git on this computer saved one of them/u)).toBeNull();
-    expect(screen.getByRole('link', { name: 'Manage apps and tokens' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Apps and tokens' })).toHaveAttribute('href', '/accounts/apps-and-tokens/');
   });
 
   it('stays open while a token is being created, so it is never lost unseen', async () => {
