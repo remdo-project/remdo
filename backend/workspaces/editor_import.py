@@ -46,7 +46,7 @@ def exported(states):
 
 
 @transaction.atomic
-def import_documents(export=exported):
+def import_documents(export=exported, member_model=WorkspaceMember):
     """Make a workspace of each editor document, or raise ImportFailed, writing nothing."""
     documents = list(Document.objects.select_related("owner", "documentcontent"))
     states = {
@@ -72,8 +72,8 @@ def import_documents(export=exported):
             # A note keeps its editor note ID as its cache ID, so its URL and the references
             # tools returned keep reaching it.
             outline_tree.keep(workspace, outline_tree.match(trees[document.pk]))
-    WorkspaceMember.objects.bulk_create(
-        WorkspaceMember(workspace_id=grant.document_id, user_id=grant.user_id)
+    member_model.objects.bulk_create(
+        member_model(workspace_id=grant.document_id, user_id=grant.user_id)
         for grant in DocumentGrant.objects.all()
     )
 

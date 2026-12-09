@@ -66,15 +66,20 @@ class WorkspaceRoomTests(TestCase):
     def readme(self):
         return store.read(self.workspace, "README.md")
 
-    def test_only_the_owner_and_members_may_open_the_room(self):
+    def test_only_the_owner_and_members_may_open_the_room_and_only_editors_change_it(self):
+        viewer = User.objects.create_user("viewer@example.test")
+        WorkspaceMember.objects.create(workspace=self.workspace, user=viewer, role="view")
+
         def authorize(user):
             self.client.force_login(user)
             return self.client.get(
                 self.authorize_url, HTTP_ORIGIN="https://app.example", **self.headers
             )
 
-        self.assertEqual(authorize(self.owner).json(), {"userId": str(self.owner.pk)})
-        self.assertEqual(authorize(self.member).json(), {"userId": str(self.member.pk)})
+        for user, can_edit in ((self.owner, True), (self.member, True), (viewer, False)):
+            self.assertEqual(
+                authorize(user).json(), {"userId": str(user.pk), "canEdit": can_edit}, user
+            )
         self.assertEqual(authorize(self.other).status_code, 403)
 
     def test_a_browser_session_opens_the_room_only_from_a_trusted_origin(self):

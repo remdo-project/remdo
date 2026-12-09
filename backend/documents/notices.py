@@ -16,6 +16,11 @@ def notify_document_list_changed(user_ids):
     relay("/internal/document-list-changed", {"userIds": [str(user_id) for user_id in user_ids]})
 
 
+def notify_access_changed(notebook_id, user_id):
+    # A lost notice leaves the user's open connections their earlier role until they reconnect.
+    relay(f"/internal/notebooks/{notebook_id}/access-changed", {"userIds": [str(user_id)]})
+
+
 def relay(path, payload):
     body = json.dumps(payload).encode()
 

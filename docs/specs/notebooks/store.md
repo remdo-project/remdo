@@ -115,7 +115,7 @@ callers.
 
 - Move large file content to an object store, keyed by the same object ID,
   when database size or cost makes it worthwhile.
-- **Git push:** owners and members push to a notebook over
+- **Git push:** owners and members who can edit push to a notebook over
   [Git access](#git-access).
 - Stream a fetch's pack while reading its object rows in batches, when clone
   size makes it worthwhile.

@@ -27,6 +27,8 @@ let refusedDocument: string | undefined;
 let deletedDocument: string | undefined;
 let savedDocuments: Map<string, Uint8Array>;
 let authorizations: number;
+let viewers: Set<string>;
+let holdAuthorize: Promise<void> | undefined;
 let sessionHeaders: Array<Record<string, string | string[] | undefined>>;
 let holdSession: Promise<void> | undefined;
 const runtimeCleanup: Array<() => void> = [];
@@ -72,7 +74,9 @@ const backend = createServer((request, response) => {
     if (request.url!.endsWith('/authorize')) {
       authorizations++;
       const userId = /user=(\w+)/u.exec(request.headers.cookie ?? '')?.[1];
-      response.writeHead(authorizeStatus).end(JSON.stringify(userId ? { userId } : {}));
+      const body = JSON.stringify(userId ? { userId, canEdit: !viewers.has(userId) } : {});
+      await holdAuthorize;
+      response.writeHead(authorizeStatus).end(body);
       return;
     }
     if (request.method === 'GET') {
@@ -112,6 +116,8 @@ beforeEach(async () => {
   deletedDocument = undefined;
   savedDocuments = new Map();
   authorizations = 0;
+  viewers = new Set();
+  holdAuthorize = undefined;
   sessionHeaders = [];
   holdSession = undefined;
   stores = [];
@@ -674,6 +680,71 @@ function stateWith(value: string) {
   doc.getText('file').insert(0, value);
   return encodeState(doc);
 }
+
+function noticeAccess(notebook: string, userIds: string[], headers: Record<string, string> = { [INTERNAL_SECRET_HEADER]: secret }) {
+  return fetch(`${origin}/internal/notebooks/${notebook}/access-changed`, { method: 'POST', headers, body: JSON.stringify({ userIds }) });
+}
+
+function roomText(room: string) {
+  return runtime.server.hocuspocus.documents.get(room)!.getText('text').toString();
+}
+
+it('refuses a viewer\'s edits while the room\'s editors keep editing', async () => {
+  viewers.add('ann');
+  const ann = connect('notebook:ws', { cookie: 'user=ann', origin: 'http://remdo.test' });
+  const bob = connect('notebook:ws', { cookie: 'user=bob', origin: 'http://remdo.test' });
+  await expect.poll(() => ann.synced && bob.synced).toBe(true);
+
+  bob.document.getText('text').insert(0, 'bob');
+  await expect.poll(() => ann.document.getText('text').toString()).toBe('bob');
+  ann.document.getText('text').insert(0, 'ann ');
+  // Handled after the edit sent before it on the same connection.
+  expect(await persist(ann)).toBe('persisted');
+
+  expect(roomText('notebook:ws')).toBe('bob');
+  expect(bob.document.getText('text').toString()).toBe('bob');
+  expect(text(persisted)).toBe('bob');
+});
+
+it('reconnects only the members an access notice names, under their current access', async () => {
+  const ann = connect('notebook:ws', { cookie: 'user=ann', origin: 'http://remdo.test' });
+  const bob = connect('notebook:ws', { cookie: 'user=bob', origin: 'http://remdo.test' });
+  await expect.poll(() => ann.synced && bob.synced).toBe(true);
+  const authorized = authorizations;
+  viewers.add('ann');
+
+  expect((await noticeAccess('ws', ['ann'], {})).status).toBe(403);
+  expect((await noticeAccess('ws', ['ann'])).status).toBe(204);
+
+  // The provider waits a second before reconnecting.
+  await expect.poll(() => authorizations, { timeout: 5000 }).toBe(authorized + 1);
+  await expect.poll(() => ann.isAuthenticated && ann.synced).toBe(true);
+  ann.document.getText('text').insert(0, 'ann');
+  expect(await persist(ann)).toBe('persisted');
+  bob.document.getText('text').insert(0, 'bob');
+  expect(await persist(bob)).toBe('persisted');
+  expect(roomText('notebook:ws')).toBe('bob');
+  expect(authorizations).toBe(authorized + 1);
+});
+
+it('closes a connection authorized before an access notice once it joins its room', async () => {
+  const held = createDeferred();
+  holdAuthorize = held.promise;
+  const ann = connect('notebook:ws', { cookie: 'user=ann', origin: 'http://remdo.test' });
+  await expect.poll(() => authorizations).toBe(1);
+  viewers.add('ann');
+
+  expect((await noticeAccess('ws', ['ann'])).status).toBe(204);
+  holdAuthorize = undefined;
+  held.resolve();
+
+  // The provider waits a second before reconnecting.
+  await expect.poll(() => authorizations, { timeout: 5000 }).toBe(2);
+  await expect.poll(() => ann.isAuthenticated && ann.synced).toBe(true);
+  ann.document.getText('text').insert(0, 'ann');
+  expect(await persist(ann)).toBe('persisted');
+  expect(roomText('notebook:ws')).toBe('');
+});
 
 it('merges a changed file into an open notebook room at once, keeping what its clients typed', async () => {
   const provider = connect('notebook:ws');

@@ -7,7 +7,7 @@ import { serveNotebooks, TestAccountProvider, TestMantineProvider } from '#tests
 import type { TestNotebook } from '#tests';
 import { NotebookShareDialog } from './NotebookShareDialog';
 
-const BOB: NotebookMember = { notebookId: 'w1', memberUserId: 'bob', email: 'bob@example.test', name: 'Bob' };
+const BOB: NotebookMember = { notebookId: 'w1', memberUserId: 'bob', email: 'bob@example.test', name: 'Bob', role: 'edit' };
 let client: QueryClient;
 let listed: TestNotebook[];
 

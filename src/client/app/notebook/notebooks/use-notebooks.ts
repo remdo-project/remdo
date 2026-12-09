@@ -112,7 +112,7 @@ async function change(account: Account, operation: NoteOperation, alsoSharing = 
 
 async function share(account: Account, notebookId: string, email: string): Promise<NotebookMember> {
   const result = await api.POST('/api/notebooks/{notebook_id}/access', {
-    params: { path: { notebook_id: notebookId } }, body: { email }, signal: account.lifetime,
+    params: { path: { notebook_id: notebookId } }, body: { email, role: 'edit' }, signal: account.lifetime,
   }).catch((error: unknown) => {
     if (account.lifetime.aborted) throw error;
     throw new Error(ADD_FAILED);

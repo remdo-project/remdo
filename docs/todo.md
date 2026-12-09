@@ -146,13 +146,9 @@ follows both; **Link sharing** (step 6) follows step 4.
    view the notebook — name, scope, last use, never the secret — above
    **Create token**, with the page link right-aligned under the list.
    access-control.md states the grantor cap once.
-4. **Viewer role.** Members get Can view or Can edit. The collaboration server
-   refuses a viewer's updates; API and MCP writes refuse viewers; Can view
-   includes Git and connected-app reads. A role change or removal closes or
-   re-authorizes the member's open collaboration connections, which otherwise
-   keep their authorization until disconnect. Then Share… gains the role
-   select and the editor opens read-only for viewers, in a separate change.
-   Direct-grant revocation is also unbuilt and reuses the same closing.
+4. **Viewer role.** Share… gains the role select and the editor opens
+   read-only for viewers. Direct-grant revocation is also unbuilt and reuses
+   the closing a role change uses.
 5. **App access.** Every connected app uses one per-user setting, with no
    per-app grants: **Apps can edit all notebooks**, on for existing accounts.
    Off, other notebooks, new ones included, get No access or Can view, and

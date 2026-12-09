@@ -25,6 +25,7 @@ import { notebookRoom, notebookOfRoom as notebookOf } from '#platform/net/notebo
 export const INTERNAL_SECRET_HEADER = 'X-Remdo-Collaboration-Secret';
 
 const NOTEBOOK_NOTICE = /^\/internal\/notebooks\/([^/]+)\/changed$/u;
+const ACCESS_NOTICE = /^\/internal\/notebooks\/([^/]+)\/access-changed$/u;
 
 interface NotebookContent { version: string | null; state?: string | null; tree?: OutlineDocument }
 
@@ -106,6 +107,8 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
   const warnedClientIds = new WeakSet<Document>();
   // By room name, so a client joining a room reloaded since its save was refused still learns it.
   const saveRefusals = new Map<string, string>();
+  // Counts each room's access notices, so a connection authorized before one closes when it joins.
+  const accessChanges = new Map<string, number>();
   let revision = 0;
   let stopping = false;
   let server: Server;
@@ -322,6 +325,26 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
     if (document) await server.hocuspocus.unloadDocument(document);
   }
 
+  /**
+   * Close the named users' connections to a notebook room, so each reconnects under its current
+   * access.
+   */
+  async function takeAccessNotice(request: IncomingMessage, response: ServerResponse, notebook: string) {
+    if (!holdsSecret(request)) {
+      response.writeHead(403).end();
+      return;
+    }
+    const chunks: Buffer[] = [];
+    for await (const chunk of request) chunks.push(Buffer.from(chunk));
+    const { userIds } = JSON.parse(Buffer.concat(chunks).toString()) as { userIds: string[] };
+    response.writeHead(204).end();
+    const room = notebookRoom(notebook);
+    accessChanges.set(room, (accessChanges.get(room) ?? 0) + 1);
+    for (const connection of server.hocuspocus.documents.get(room)?.getConnections() ?? []) {
+      if (userIds.includes(connection.context.userId)) connection.webSocket.close();
+    }
+  }
+
   async function loadContent(name: string) {
     let response: Awaited<ReturnType<typeof requestDjango>>;
     try {
@@ -408,8 +431,9 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
         throw null;
       }
     },
-    async onAuthenticate({ documentName, requestHeaders }) {
+    async onAuthenticate({ documentName, requestHeaders, connectionConfig }) {
       if (notebookOf(documentName) === null) throw new Error('collaboration.access-denied');
+      const accessChangesSeen = accessChanges.get(documentName);
       const headers = { ...internalHeaders, Cookie: requestHeaders.get('cookie') ?? '', Origin: requestHeaders.get('origin') ?? '' };
       let response: Awaited<ReturnType<typeof requestDjango>>;
       try {
@@ -421,11 +445,16 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
       }
       if ([403, 404].includes(response.status)) throw new Error('collaboration.access-denied');
       if (!response.ok) throw new CollaborationUnavailable();
-      const { userId } = JSON.parse(response.body.toString()) as { userId?: string };
-      return { userId };
+      const { userId, canEdit } = JSON.parse(response.body.toString()) as { userId?: string; canEdit?: boolean };
+      connectionConfig.readOnly = canEdit !== true;
+      return { userId, accessChangesSeen };
     },
     // A client that missed the save changing it, such as one reconnecting, still learns the state.
     async connected({ connection }) {
+      if (accessChanges.get(connection.document.name) !== connection.context.accessChangesSeen) {
+        connection.webSocket.close();
+        return;
+      }
       const code = saveRefusals.get(connection.document.name) ?? null;
       connection.sendStateless(encodePersistenceMessage({ type: 'save-refused', code }));
     },
@@ -453,12 +482,15 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
     },
     async onRequest({ request, response }) {
       const notice = NOTEBOOK_NOTICE.exec(request.url ?? '');
+      const accessNotice = ACCESS_NOTICE.exec(request.url ?? '');
       if (request.url === '/ready' && request.method === 'GET') {
         response.writeHead(stopping ? 503 : 200).end();
       } else if (request.url === '/internal/document-list-changed' && request.method === 'POST') {
         await relayDocumentListNotice(request, response);
       } else if (notice && request.method === 'POST') {
         await takeNotice(request, response, notice[1]!);
+      } else if (accessNotice && request.method === 'POST') {
+        await takeAccessNotice(request, response, accessNotice[1]!);
       } else response.writeHead(404).end();
       // eslint-disable-next-line no-throw-literal
       throw null;

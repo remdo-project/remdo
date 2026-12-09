@@ -129,18 +129,26 @@ The following rules apply to each user authenticated by the server.
 
 Every source has one owner. An [account root](../outliner/note-model.md#definitions) takes no direct grants and
 cannot be renamed or deleted. A [notebook](../notebooks/store.md#definitions)
-may have zero or more members; a new one has none. Its owner and members can
-read and change it through the app and its integrations, only its owner can
-delete it, and other users are refused as if it didn't exist. **Deterministic.**
+may have zero or more members, each with the role **Can view** or **Can edit**;
+a new one has none. Its owner and members can read it through the app and its
+integrations, including Git; its owner and members who can edit can also
+change it, only its owner can delete it, and other users are refused as if it
+didn't exist. [Note operations](../outliner/note-operations.md) offer a member who can view only Read and
+refuse each change they request. **Deterministic.**
 
-Only the owner can add a member to a notebook.
-Sharing identifies the recipient by email; a membership is created only
-when that email matches an account on the source's server, and gives that user
-full access. Only the owner receives the recipient list.
-A recipient also receives the owner's email and available display name.
+Only the owner can add a member to a notebook or change a member's role.
+Sharing identifies the recipient by email and gives the role the owner chooses;
+a membership is created only when that email matches an account on the
+source's server. Adding an existing member sets their role. Only the owner
+receives the recipient list, with each member's role.
+A recipient also receives the owner's email and available display name, and
+their own role.
 
 Django authorizes each [collaboration connection](../../architecture.md#collaboration-credentials-and-paths) to a notebook's document
 using its browser session; other users are denied before document content loads.
+A member who can view connects read-only: the collaboration server refuses
+their updates. A role change closes the member's open connections to the
+notebook's document, so each reconnects under its new role.
 
 ### Notebook sharing
 
