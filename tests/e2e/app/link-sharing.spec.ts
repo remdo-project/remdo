@@ -2,7 +2,8 @@ import { attachPageGuards, expect, test } from '#e2e/fixtures';
 import { ensureReady } from '../editor/_support/bridge';
 import { noteRow, zoomBreadcrumbs } from '../editor/_support/locators';
 import { openNoteMenu } from '../editor/_support/menu';
-import { createUserNotebook } from '../_support/documents';
+import { createAuthenticatedContext } from '../_support/auth-context';
+import { accountNotebooks, createUserNotebook } from '../_support/documents';
 
 test('a signed-out visitor reads a notebook through its link until the owner resets it', async ({ page, browser, contextOptions }) => {
   test.slow();
@@ -23,9 +24,12 @@ test('a signed-out visitor reads a notebook through its link until the owner res
   await expect(shareButton).toHaveAccessibleName('Share notebook — Shared by you · Anyone with the link can view');
 
   const visitorContext = await browser.newContext(contextOptions);
+  const strangerContext = await createAuthenticatedContext(browser, contextOptions);
   try {
     const visitor = await visitorContext.newPage();
     const detach = attachPageGuards(visitor);
+    const stranger = await strangerContext.newPage();
+    const detachStranger = attachPageGuards(stranger);
     await visitor.goto(link);
     const outline = visitor.getByRole('textbox', { name: 'Outline' });
     await expect(outline).toContainText('Day two');
@@ -51,6 +55,21 @@ test('a signed-out visitor reads a notebook through its link until the owner res
     await expect(visitor.getByRole('button', { name: 'Bold' })).toHaveCount(0);
     expect(await visitor.evaluate(async () => (await indexedDB.databases()).length)).toBe(0);
 
+    // A signed-in account the notebook isn't shared with reads it the same way, without keeping it.
+    await stranger.goto(link);
+    const strangerOutline = stranger.getByRole('textbox', { name: 'Outline' });
+    await expect(strangerOutline).toContainText('Day two edited');
+    await expect(strangerOutline).toHaveAttribute('contenteditable', 'false');
+    await expect(stranger.getByText('You\'re viewing with a link. It isn\'t added to your notebooks.')).toBeVisible();
+    await expect(stranger.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('button', { name: 'Home' })).toBeVisible();
+    await expect(stranger.getByRole('button', { name: 'Bold' })).toHaveCount(0);
+    expect((await accountNotebooks(stranger)).map(({ ref }) => ref)).not.toContain(id);
+
+    // The owner opening their own link gets their own editable notebook.
+    await page.goto(link);
+    await expect(editor).toHaveAttribute('contenteditable', 'true');
+    await expect(page.getByText(/^You're viewing with a link/u)).toHaveCount(0);
+
     await shareButton.click();
     await dialog.getByRole('button', { name: 'Reset link', exact: true }).click();
     await expect(dialog.getByText('The link was reset. The old one no longer opens this notebook.')).toBeVisible();
@@ -58,8 +77,13 @@ test('a signed-out visitor reads a notebook through its link until the owner res
 
     await expect(visitor.getByRole('heading', { name: 'This link doesn\'t open a notebook' })).toBeVisible();
     await expect(visitor.getByRole('textbox', { name: 'Outline' })).toHaveCount(0);
+    await expect(stranger.getByRole('heading', { name: 'This link doesn\'t open a notebook' })).toBeVisible();
+    await stranger.getByRole('link', { name: 'Go to Home' }).click();
+    await expect(stranger.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
     detach();
+    detachStranger();
   } finally {
     await visitorContext.close();
+    await strangerContext.close();
   }
 });
