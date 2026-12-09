@@ -31,12 +31,15 @@ class WorkspaceQuerySet(models.QuerySet):
         member_role = WorkspaceMember.objects.filter(
             workspace=models.OuterRef("pk"), user=user
         ).values("role")
-        return self.annotate(
+        return self.filter(
+            models.Q(owner=user)
+            | models.Q(pk__in=WorkspaceMember.objects.filter(user=user).values("workspace"))
+        ).annotate(
             role=models.Case(
                 models.When(owner=user, then=models.Value(OWNER)),
                 default=models.Subquery(member_role),
             )
-        ).filter(role__isnull=False)
+        )
 
 
 class Workspace(models.Model):

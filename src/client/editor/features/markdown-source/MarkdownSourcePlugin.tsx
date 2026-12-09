@@ -1,5 +1,5 @@
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { useEditable } from '#client/editor/foundation/useEditable';
+import { useLexicalEditable } from '@lexical/react/useLexicalEditable';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { applyUpdate, Doc, encodeStateAsUpdate, encodeStateVector } from 'yjs';
@@ -66,7 +66,7 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
   const sequenceRef = useRef(0);
   // Source edits apply only while the outline reads back the same from its Markdown.
   const [faithful, setFaithful] = useState(true);
-  const editable = useEditable(editor);
+  const editable = useLexicalEditable();
   const [status, setStatus] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
 

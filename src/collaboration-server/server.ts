@@ -107,8 +107,9 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
   const warnedClientIds = new WeakSet<Document>();
   // By room name, so a client joining a room reloaded since its save was refused still learns it.
   const saveRefusals = new Map<string, string>();
-  // Counts each room's access notices, so a connection authorized before one closes when it joins.
-  const accessChanges = new Map<string, number>();
+  // Counts access notices, so a connection authorized before one closes when it joins; one in
+  // another room only costs that connection a reconnect.
+  let accessChanges = 0;
   let revision = 0;
   let stopping = false;
   let server: Server;
@@ -165,14 +166,20 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
     });
   }
 
-  async function relayDocumentListNotice(request: IncomingMessage, response: ServerResponse) {
+  /** Read a notice naming users, answering 403 and returning null without the internal secret. */
+  async function readNoticeUserIds(request: IncomingMessage, response: ServerResponse): Promise<string[] | null> {
     if (!holdsSecret(request)) {
       response.writeHead(403).end();
-      return;
+      return null;
     }
     const chunks: Buffer[] = [];
     for await (const chunk of request) chunks.push(Buffer.from(chunk));
-    const { userIds } = JSON.parse(Buffer.concat(chunks).toString()) as { userIds: string[] };
+    return (JSON.parse(Buffer.concat(chunks).toString()) as { userIds: string[] }).userIds;
+  }
+
+  async function relayDocumentListNotice(request: IncomingMessage, response: ServerResponse) {
+    const userIds = await readNoticeUserIds(request, response);
+    if (!userIds) return;
     for (const userId of userIds) {
       for (const listener of documentListSockets.get(userId) ?? []) listener.send(DOCUMENT_LIST_CHANGED);
     }
@@ -330,17 +337,11 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
    * access.
    */
   async function takeAccessNotice(request: IncomingMessage, response: ServerResponse, notebook: string) {
-    if (!holdsSecret(request)) {
-      response.writeHead(403).end();
-      return;
-    }
-    const chunks: Buffer[] = [];
-    for await (const chunk of request) chunks.push(Buffer.from(chunk));
-    const { userIds } = JSON.parse(Buffer.concat(chunks).toString()) as { userIds: string[] };
+    const userIds = await readNoticeUserIds(request, response);
+    if (!userIds) return;
     response.writeHead(204).end();
-    const room = notebookRoom(notebook);
-    accessChanges.set(room, (accessChanges.get(room) ?? 0) + 1);
-    for (const connection of server.hocuspocus.documents.get(room)?.getConnections() ?? []) {
+    accessChanges += 1;
+    for (const connection of server.hocuspocus.documents.get(notebookRoom(notebook))?.getConnections() ?? []) {
       if (userIds.includes(connection.context.userId)) connection.webSocket.close();
     }
   }
@@ -433,7 +434,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
     },
     async onAuthenticate({ documentName, requestHeaders, connectionConfig }) {
       if (notebookOf(documentName) === null) throw new Error('collaboration.access-denied');
-      const accessChangesSeen = accessChanges.get(documentName);
+      const accessChangesSeen = accessChanges;
       const headers = { ...internalHeaders, Cookie: requestHeaders.get('cookie') ?? '', Origin: requestHeaders.get('origin') ?? '' };
       let response: Awaited<ReturnType<typeof requestDjango>>;
       try {
@@ -451,7 +452,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
     },
     // A client that missed the save changing it, such as one reconnecting, still learns the state.
     async connected({ connection }) {
-      if (accessChanges.get(connection.document.name) !== connection.context.accessChangesSeen) {
+      if (accessChanges !== connection.context.accessChangesSeen) {
         connection.webSocket.close();
         return;
       }

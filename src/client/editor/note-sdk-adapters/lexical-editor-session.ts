@@ -588,9 +588,9 @@ export function createLexicalEditorSessionRuntime({
       getFolded: () => requireAddressedNote(noteId, $isNoteFolded),
       getChecked: () => requireAddressedNote(noteId, (note) => $getNoteChecked(note) === true),
       getChildListType: () => requireAddressedNote(noteId, $getNestedListType),
-      canToggleFold: () => editor.isEditable() && readAddressedNote(noteId, (note) => note !== null && noteHasChildren(note)),
-      canToggleChecked: () => editor.isEditable() && readAddressedNote(noteId, (note) => note !== null && $canToggleChecked(note)),
-      canSetChildListType: () => editor.isEditable() && readAddressedNote(noteId, (note) => note !== null && noteHasChildren(note)),
+      canToggleFold: () => writable() && readAddressedNote(noteId, (note) => note !== null && noteHasChildren(note)),
+      canToggleChecked: () => writable() && readAddressedNote(noteId, (note) => note !== null && $canToggleChecked(note)),
+      canSetChildListType: () => writable() && readAddressedNote(noteId, (note) => note !== null && noteHasChildren(note)),
       toggleFold: () => updateAddressedNote(noteId, (note) => {
         if (!noteHasChildren(note)) {
           throw new IneligibleOperationError('Only a note with children can fold.');

@@ -11,7 +11,7 @@ import { EditorPopupOverlay } from '#client/editor/triggers/overlay';
 import { resolveCaretTargetRect, resolveNoteStartRect } from '#client/editor/triggers/target-rect';
 import { resolveMenuNoteElement, resolveMenuNoteId } from './note-menu-target';
 import { NoteMenu } from './NoteMenu';
-import { useEditable } from '#client/editor/foundation/useEditable';
+import { useLexicalEditable } from '@lexical/react/useLexicalEditable';
 
 type NoteMenuTarget = 'caret' | 'controls' | 'row';
 
@@ -24,7 +24,7 @@ const DOUBLE_SHIFT_WINDOW_MS = 500;
 
 export function NoteMenuPlugin({ editorSession }: { editorSession: EditorSession }) {
   const [editor] = useLexicalComposerContext();
-  const editable = useEditable(editor);
+  const editable = useLexicalEditable();
   const coarsePointer = useCoarsePointer();
   const popupToken = useRef(Symbol('note-menu')).current;
   const rootRef = useRef(editor.getRootElement());

@@ -55,10 +55,8 @@ export function serveNotebooks(
     if (response.ok) {
       const member = await response.clone().json() as NotebookMember;
       const notebook = server.notebooks.find(({ id }) => id === notebookId)!;
-      const others = notebook.members.filter(({ memberUserId }) => memberUserId !== member.memberUserId);
-      notebook.members = notebook.members.length === others.length
-        ? [...others, member]
-        : notebook.members.map((listed) => listed.memberUserId === member.memberUserId ? member : listed);
+      const index = notebook.members.findIndex(({ memberUserId }) => memberUserId === member.memberUserId);
+      notebook.members = index < 0 ? [...notebook.members, member] : notebook.members.with(index, member);
     }
     return response;
   });

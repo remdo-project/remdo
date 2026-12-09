@@ -11,11 +11,6 @@ type ShareState =
   | { status: 'idle' | 'pending' }
   | { status: 'error' | 'success'; message: string };
 
-type RoleChange =
-  | { status: 'idle' }
-  | { status: 'pending'; userId: string }
-  | { status: 'error' | 'success'; message: string };
-
 const ROLES: { id: MemberRole; label: string }[] = [
   { id: 'view', label: 'Can view' },
   { id: 'edit', label: 'Can edit' },
@@ -67,7 +62,7 @@ export function NotebookShareDialog({ notebookId, onClose }: { notebookId: strin
   const [emailFormat, setEmailFormat] = useState<'idle' | 'valid' | 'invalid'>('idle');
   const [state, setState] = useState<ShareState>({ status: 'idle' });
   const [role, setRole] = useState<MemberRole>('edit');
-  const [roleChange, setRoleChange] = useState<RoleChange>({ status: 'idle' });
+  const [roleChange, setRoleChange] = useState<ShareState>({ status: 'idle' });
   const pending = state.status === 'pending';
   const recipients = listed?.getMembers() ?? [];
   const validEmailFormat = emailFormat === 'valid' && state.status === 'idle';
@@ -115,7 +110,7 @@ export function NotebookShareDialog({ notebookId, onClose }: { notebookId: strin
 
   const changeRole = async (member: NotebookMember, next: MemberRole) => {
     if (!notebook) return;
-    setRoleChange({ status: 'pending', userId: member.memberUserId });
+    setRoleChange({ status: 'pending' });
     setState(previous => previous.status === 'success' ? { status: 'idle' } : previous);
     try {
       const changed = await notebook.shareWith(member.email, next);
