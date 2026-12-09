@@ -128,13 +128,11 @@ Access tokens implement it already. Three pull requests deliver the rest.
 **Viewer role** (step 1, enforcement and interface as separate commits) comes
 first; **App access** (step 2) and **Link sharing** (step 3) follow it.
 
-1. **Viewer role.** Members get Can view or Can edit. The collaboration server
-   refuses a viewer's updates; API and MCP writes refuse viewers; Can view
-   includes Git and connected-app reads. A role change or removal closes or
-   re-authorizes the member's open collaboration connections, which otherwise
-   keep their authorization until disconnect. Then Share… gains the role
-   select and the editor opens read-only for viewers, in a separate change.
-   Direct-grant revocation is also unbuilt and reuses the same closing.
+1. **Viewer role.** Direct-grant revocation is unbuilt and reuses the closing
+   a role change uses. A member demoted with unsaved edits sees them as still
+   saving rather than refused. A member who can view, opening a notebook no
+   editor has opened, normalizes its empty outline locally, a change the server
+   refuses, so it too shows as saving.
 2. **App access.** Every connected app uses one per-user setting, with no
    per-app grants: **Apps can edit all notebooks**, on for existing accounts.
    Off, other notebooks, new ones included, get No access or Can view, and

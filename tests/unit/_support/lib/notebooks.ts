@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import type { NotebookContact, NotebookEntry, NotebookMember, NotebookSharingStatus } from '#client/app/notebook/notebooks/use-notebooks';
+import type { MemberRole, NotebookContact, NotebookEntry, NotebookMember, NotebookSharingStatus } from '#client/app/notebook/notebooks/use-notebooks';
 
 export interface TestNotebook {
   id: string;
@@ -7,6 +7,8 @@ export interface TestNotebook {
   /** The owner when another user owns it; null for the signed-in user's own. */
   sharedBy: NotebookContact | null;
   members: NotebookMember[];
+  /** The signed-in user's role in another user's notebook; Can edit unless given. */
+  role?: MemberRole;
 }
 
 /** A note a Read with a query matches, under `ancestors` in its notebook's README. */
@@ -45,15 +47,16 @@ export function noteSearchAnswer(matches: TestNoteMatch[], moreMatches = false) 
  */
 export function serveNotebooks(
   notebooks: TestNotebook[],
-  share: (notebookId: string, email: string) => Promise<Response> = async () => new Response(null, { status: 404 }),
+  share: (notebookId: string, email: string, role: MemberRole) => Promise<Response> = async () => new Response(null, { status: 404 }),
 ) {
   const server: { notebooks: TestNotebook[]; search: NoteSearchAnswer } = { notebooks, search: () => noteSearchAnswer([]) };
-  const added = vi.fn(async (notebookId: string, email: string) => {
-    const response = await share(notebookId, email);
+  const added = vi.fn(async (notebookId: string, email: string, role: MemberRole) => {
+    const response = await share(notebookId, email, role);
     if (response.ok) {
       const member = await response.clone().json() as NotebookMember;
       const notebook = server.notebooks.find(({ id }) => id === notebookId)!;
-      if (!notebook.members.some(({ memberUserId }) => memberUserId === member.memberUserId)) notebook.members = [...notebook.members, member];
+      const index = notebook.members.findIndex(({ memberUserId }) => memberUserId === member.memberUserId);
+      notebook.members = index < 0 ? [...notebook.members, member] : notebook.members.with(index, member);
     }
     return response;
   });
@@ -64,14 +67,21 @@ export function serveNotebooks(
     if (pathname === '/api/notes/me') {
       return Response.json({
         ref: 'me', kind: 'account', text: 'alice@example.test', operations: ['read', 'insert'],
-        children: server.notebooks.map(({ id, text }) => ({ ref: id, kind: 'notebook', text, operations: ['read', 'setText'], version: 'v' })),
+        children: server.notebooks.map(({ id, text, role }) => ({
+          ref: id, kind: 'notebook', text, operations: role === 'view' ? ['read'] : ['read', 'setText'], version: 'v',
+        })),
       });
     }
     if (pathname === '/api/notebooks') {
-      return Response.json(server.notebooks.map(({ id, sharedBy, members }) => ({ id, sharedBy, members })));
+      return Response.json(server.notebooks.map(({ id, sharedBy, members, role = 'edit' }) => ({
+        id, sharedBy, members, role: sharedBy ? role : 'owner',
+      })));
     }
     const access = /^\/api\/notebooks\/([^/]+)\/access$/u.exec(pathname);
-    if (access) return added(access[1]!, ((await request.json()) as { email: string }).email);
+    if (access) {
+      const { email, role } = await request.json() as { email: string; role: MemberRole };
+      return added(access[1]!, email, role);
+    }
     return new Response(null, { status: 404 });
   });
   vi.stubGlobal('fetch', fetch);
@@ -82,10 +92,12 @@ export const testNotebookEntry = (id: string, text: string, sharing: NotebookSha
   getId: () => id,
   getText: () => text,
   canRename: () => true,
+  canEdit: () => true,
   canShareWith: () => false,
   canDelete: () => true,
   canClone: () => sharing !== null,
   getSharing: () => sharing,
+  getRole: () => null,
   getMembers: () => [],
   getSharingSuggestions: () => [],
   rename: async () => {},

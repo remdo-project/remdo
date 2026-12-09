@@ -18,11 +18,27 @@ def workspace_id():
     return "".join(secrets.choice(WORKSPACE_ID_ALPHABET) for _ in range(WORKSPACE_ID_LENGTH))
 
 
+OWNER = "owner"
+CAN_EDIT = "edit"
+CAN_VIEW = "view"
+MEMBER_ROLES = [(CAN_VIEW, "Can view"), (CAN_EDIT, "Can edit")]
+NOTEBOOK_ROLES = [(OWNER, "Owner"), *MEMBER_ROLES]
+
+
 class WorkspaceQuerySet(models.QuerySet):
     def accessible_to(self, user):
+        """The workspaces the user owns or is a member of, each with the user's `role`."""
+        member_role = WorkspaceMember.objects.filter(
+            workspace=models.OuterRef("pk"), user=user
+        ).values("role")
         return self.filter(
             models.Q(owner=user)
             | models.Q(pk__in=WorkspaceMember.objects.filter(user=user).values("workspace"))
+        ).annotate(
+            role=models.Case(
+                models.When(owner=user, then=models.Value(OWNER)),
+                default=models.Subquery(member_role),
+            )
         )
 
 
@@ -48,6 +64,7 @@ class Workspace(models.Model):
 class WorkspaceMember(models.Model):
     workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE, related_name="members")
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    role = models.CharField(max_length=4, choices=MEMBER_ROLES, default=CAN_EDIT)
 
     class Meta:
         ordering = ["id"]

@@ -5,7 +5,7 @@ from django.test import TestCase
 from documents.errors import OperationError
 from notes import service as notes
 from workspaces import store
-from workspaces.models import Workspace
+from workspaces.models import Workspace, WorkspaceMember
 from workspaces.source import CANT_HOLD, open_call
 
 from mcp_server import published
@@ -149,3 +149,22 @@ class PublishedToolTests(TestCase):
             )
         self.assertEqual(str(refused.exception), f"notes: {CANT_HOLD}")
         self.assertEqual(self.file(document_id), "")
+
+    def test_a_viewer_reads_a_document_and_every_change_is_refused(self):
+        document_id = self.workspace("- Trip\n  - Visa\n")
+        published.append_children(self.user, document_id, None, [{"text": "Hotel"}])
+        before = self.file(document_id)
+        viewer = User.objects.create_user(email="viewer@example.test")
+        WorkspaceMember.objects.create(workspace_id=document_id, user=viewer, role="view")
+
+        self.assertIn("Hotel", published.read_document(viewer, document_id, None, 1, str))
+        for change in (
+            lambda: published.append_children(viewer, document_id, None, [{"text": "x"}]),
+            lambda: published.set_child_list_type(viewer, document_id, None, "check"),
+            lambda: published.rename_document(viewer, document_id, "Mine"),
+        ):
+            with self.assertRaises(OperationError) as refusal:
+                change()
+            self.assertEqual(refusal.exception.code, "PERMISSION_DENIED")
+        self.assertEqual(self.file(document_id), before)
+        self.assertEqual(Workspace.objects.get(pk=document_id).name, "Doc")

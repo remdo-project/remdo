@@ -71,6 +71,16 @@ describe('document menu', () => {
     expect(itemNames()).toEqual(['Zoom out', 'Fold to level [0-9]']);
   });
 
+  it('offers only zooming out of the view to a member who can view', async () => {
+    const view = openView();
+    renderMenu({ note: { ...notebook(), canEdit: () => false }, view });
+    const menu = await openMenu();
+
+    expect(itemNames()).toEqual(['Zoom out']);
+    fireEvent.keyDown(menu, { key: '5' });
+    expect(view.foldToLevel).not.toHaveBeenCalled();
+  });
+
   it('zooms out from its item', async () => {
     const view = openView();
     renderMenu({ view });

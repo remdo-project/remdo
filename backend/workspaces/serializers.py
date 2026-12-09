@@ -4,7 +4,7 @@ from documents.serializers import DocumentContactSerializer
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import exceptions, serializers
 
-from .models import Workspace, WorkspaceMember
+from .models import CAN_EDIT, MEMBER_ROLES, NOTEBOOK_ROLES, Workspace, WorkspaceMember
 
 
 class NotebookMemberSerializer(serializers.ModelSerializer):
@@ -15,11 +15,13 @@ class NotebookMemberSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = WorkspaceMember
-        fields = ["notebookId", "memberUserId", "email", "name"]
+        fields = ["notebookId", "memberUserId", "email", "name", "role"]
+        read_only_fields = ["role"]
 
 
 class NotebookSharingSerializer(serializers.ModelSerializer):
     sharedBy = serializers.SerializerMethodField(method_name="get_shared_by", allow_null=True)
+    role = serializers.ChoiceField(NOTEBOOK_ROLES, read_only=True, help_text="The caller's role.")
     members = serializers.SerializerMethodField()
 
     @extend_schema_field(DocumentContactSerializer(allow_null=True))
@@ -36,13 +38,22 @@ class NotebookSharingSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Workspace
-        fields = ["id", "sharedBy", "members"]
+        fields = ["id", "sharedBy", "role", "members"]
 
 
 class ShareNotebookSerializer(serializers.Serializer):
     email = serializers.EmailField()
+    role = serializers.ChoiceField(MEMBER_ROLES, default=CAN_EDIT)
 
     def validate_email(self, value):
+        member = (
+            self.context["workspace"]
+            .members.filter(user__email=value.lower())
+            .select_related("user")
+            .first()
+        )
+        if member:
+            return member.user
         # Each lookup reveals whether an address has an account on this server.
         if not ratelimit.consume(self.context["request"], action="share_lookup"):
             raise exceptions.Throttled()

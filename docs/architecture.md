@@ -252,7 +252,10 @@ collaboration authorization.
 The Django session cookie authenticates browser connections to `/collaboration`.
 Hocuspocus forwards the cookie and browser origin to Django before loading each
 requested document. Reconnecting repeats authorization; an established
-connection retains its authorization until disconnect.
+connection retains its authorization until disconnect, except that Django's
+notice of a member's role change closes that member's connections to the
+notebook's room. A notice that does not reach the hub leaves them open until
+they disconnect.
 
 Private authorization, notebook content load/store, and notebook-list and notebook
 change notices are loopback-only and require the internal collaboration secret.
@@ -269,7 +272,8 @@ failure does not become an empty document.
 ### Notebook document state
 
 A notebook's document is the hub room `notebook:<id>`, open to its owner's
-and members' browser sessions; integrations change it through
+and members' browser sessions, read-only to members who can view; integrations
+change it through
 [note operations](specs/outliner/note-operations.md). Its cache row holds the document's Yjs
 state, with the file version it builds on, and its tree; it is deleted with its
 notebook. The document's current tree is the

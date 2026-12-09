@@ -18,9 +18,11 @@ class WorkspaceSharingTests(TestCase):
         self.workspace = Workspace.objects.create(name="Team", owner=self.owner)
         self.access = f"/api/notebooks/{self.workspace.pk}/access"
 
-    def share(self, user, email):
+    def share(self, user, email, **role):
         self.client.force_login(user)
-        return self.client.post(self.access, {"email": email}, content_type="application/json")
+        return self.client.post(
+            self.access, {"email": email, **role}, content_type="application/json"
+        )
 
     def listing(self, user):
         self.client.force_login(user)
@@ -34,6 +36,7 @@ class WorkspaceSharingTests(TestCase):
             "memberUserId": str(self.member.pk),
             "email": "member@example.test",
             "name": "Mia",
+            "role": "edit",
         }
         with patch("workspaces.views.notify_document_list_changed") as notify:
             first = self.share(self.owner, " MEMBER@example.test ")
@@ -43,13 +46,32 @@ class WorkspaceSharingTests(TestCase):
         notify.assert_called_once_with({self.owner.pk, self.member.pk})
         self.assertEqual(
             self.listing(self.owner),
-            [{"id": self.workspace.pk, "sharedBy": None, "members": [added]}],
+            [{"id": self.workspace.pk, "sharedBy": None, "role": "owner", "members": [added]}],
         )
         owner = {"userId": str(self.owner.pk), "email": "owner@example.test", "name": "Olga"}
         self.assertEqual(
-            self.listing(self.member), [{"id": self.workspace.pk, "sharedBy": owner, "members": []}]
+            self.listing(self.member),
+            [{"id": self.workspace.pk, "sharedBy": owner, "role": "edit", "members": []}],
         )
         self.assertEqual(self.listing(self.other), [])
+
+    def test_adding_a_member_again_sets_their_role_and_closes_their_connections(self):
+        with (
+            patch("workspaces.views.notify_document_list_changed") as list_changed,
+            patch("workspaces.views.notify_access_changed") as access_changed,
+        ):
+            added = self.share(self.owner, "member@example.test", role="view")
+            again = self.share(self.owner, "member@example.test", role="view")
+            access_changed.assert_not_called()
+            promoted = self.share(self.owner, "member@example.test", role="edit")
+
+        self.assertEqual(
+            [added.json()["role"], again.json()["role"], promoted.json()["role"]],
+            ["view", "view", "edit"],
+        )
+        access_changed.assert_called_once_with(self.workspace.pk, self.member.pk)
+        self.assertEqual(list_changed.call_count, 2)
+        self.assertEqual(self.listing(self.member)[0]["role"], "edit")
 
     def test_only_the_owner_adds_members_and_only_existing_accounts(self):
         WorkspaceMember.objects.create(workspace=self.workspace, user=self.member)
@@ -84,3 +106,15 @@ class WorkspaceSharingTests(TestCase):
 
         self.assertEqual(limited.status_code, 429)
         self.assertFalse(self.workspace.members.exists())
+
+    @override_settings(ACCOUNT_RATE_LIMITS={"share_lookup": "1/h/user"})
+    def test_changing_a_members_role_looks_up_no_account(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+        self.assertEqual(self.share(self.owner, "member@example.test").status_code, 200)
+
+        changed = self.share(self.owner, "MEMBER@example.test", role="view")
+
+        self.assertEqual(changed.status_code, 200)
+        self.assertEqual(self.workspace.members.get().role, "view")
+        self.assertEqual(self.share(self.owner, "nobody@example.test").status_code, 429)

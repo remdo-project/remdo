@@ -1,6 +1,6 @@
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
-from documents.notices import notify_document_list_changed
+from documents.notices import notify_access_changed, notify_document_list_changed
 from documents.serializers import ShareDocumentErrorSerializer
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import exceptions, generics, permissions
@@ -46,11 +46,19 @@ class WorkspaceShareView(WorkspacesView):
         workspace = self.get_object()
         if workspace.owner_id != request.user.pk:
             raise exceptions.PermissionDenied("Only the notebook's owner adds members.")
-        serializer = self.get_serializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        member, created = WorkspaceMember.objects.get_or_create(
-            workspace=workspace, user=serializer.validated_data["email"]
+        serializer = self.get_serializer(
+            data=request.data, context={**self.get_serializer_context(), "workspace": workspace}
         )
-        if created:
+        serializer.is_valid(raise_exception=True)
+        role = serializer.validated_data["role"]
+        member, created = WorkspaceMember.objects.get_or_create(
+            workspace=workspace, user=serializer.validated_data["email"], defaults={"role": role}
+        )
+        changed = not created and member.role != role
+        if changed:
+            member.role = role
+            member.save(update_fields=["role"])
+            notify_access_changed(workspace.pk, member.user_id)
+        if created or changed:
             notify_document_list_changed({workspace.owner_id, member.user_id})
         return Response(NotebookMemberSerializer(member).data)

@@ -295,6 +295,8 @@ export function createLexicalEditorSessionRuntime({
     }
   };
 
+  const writable = () => started && !disposed && sourceReady && editor.isEditable();
+
   const readCanToggleFold = () => {
     if (!started || disposed || !sourceReady) return false;
     return editor.getEditorState().read(() => {
@@ -304,17 +306,17 @@ export function createLexicalEditorSessionRuntime({
   };
 
   const readCanDelete = () => {
-    if (!started || disposed || !sourceReady) return false;
+    if (!writable()) return false;
     return editor.getEditorState().read(() => $canDeleteFocusedOrSelectedNotes(editor), { editor });
   };
 
   const readCanUndo = () => {
-    if (!started || disposed || !sourceReady) return false;
+    if (!writable()) return false;
     return canUndo;
   };
 
   const readCanRedo = () => {
-    if (!started || disposed || !sourceReady) return false;
+    if (!writable()) return false;
     return canRedo;
   };
 
@@ -354,6 +356,9 @@ export function createLexicalEditorSessionRuntime({
   const updateDocument = <T>(operation: () => T): Promise<T> => {
     if (!started || disposed || !sourceReady) {
       return Promise.reject(new IneligibleOperationError('The document is not available.'));
+    }
+    if (!writable()) {
+      return Promise.reject(new IneligibleOperationError('The document is read-only.'));
     }
     return new Promise<T>((resolve, reject) => {
       let result: T;
@@ -583,9 +588,9 @@ export function createLexicalEditorSessionRuntime({
       getFolded: () => requireAddressedNote(noteId, $isNoteFolded),
       getChecked: () => requireAddressedNote(noteId, (note) => $getNoteChecked(note) === true),
       getChildListType: () => requireAddressedNote(noteId, $getNestedListType),
-      canToggleFold: () => readAddressedNote(noteId, (note) => note !== null && noteHasChildren(note)),
-      canToggleChecked: () => readAddressedNote(noteId, (note) => note !== null && $canToggleChecked(note)),
-      canSetChildListType: () => readAddressedNote(noteId, (note) => note !== null && noteHasChildren(note)),
+      canToggleFold: () => writable() && readAddressedNote(noteId, (note) => note !== null && noteHasChildren(note)),
+      canToggleChecked: () => writable() && readAddressedNote(noteId, (note) => note !== null && $canToggleChecked(note)),
+      canSetChildListType: () => writable() && readAddressedNote(noteId, (note) => note !== null && noteHasChildren(note)),
       toggleFold: () => updateAddressedNote(noteId, (note) => {
         if (!noteHasChildren(note)) {
           throw new IneligibleOperationError('Only a note with children can fold.');
@@ -599,7 +604,10 @@ export function createLexicalEditorSessionRuntime({
         }
         $asNoteOperation(() => $applyNoteOperations([{ op: 'setListType', target: noteId, listType }]));
       }),
-      getChildListTypeChanges: () => requireAddressedNote(noteId, $childListTypeChanges),
+      getChildListTypeChanges: () => {
+        const changes = requireAddressedNote(noteId, $childListTypeChanges);
+        return editor.isEditable() ? changes : [];
+      },
       zoom: () => {
         if (readAddressedNote(noteId, (note) => note !== null)) {
           editor.dispatchCommand(ZOOM_TO_NOTE_COMMAND, { noteId });
@@ -664,7 +672,7 @@ export function createLexicalEditorSessionRuntime({
         if (started && !disposed && sourceReady) editor.dispatchCommand(ZOOM_OUT_COMMAND, undefined);
       },
       foldToLevel: (level) => {
-        if (started && !disposed && sourceReady) editor.dispatchCommand(FOLD_VIEW_TO_LEVEL_COMMAND, { level });
+        if (writable()) editor.dispatchCommand(FOLD_VIEW_TO_LEVEL_COMMAND, { level });
       },
     },
     focus: {
@@ -674,19 +682,19 @@ export function createLexicalEditorSessionRuntime({
     selection: {
       canDelete: readCanDelete,
       indent: () => {
-        if (started && !disposed && sourceReady) editor.dispatchCommand(INDENT_NOTES_COMMAND, undefined);
+        if (writable()) editor.dispatchCommand(INDENT_NOTES_COMMAND, undefined);
       },
       outdent: () => {
-        if (started && !disposed && sourceReady) editor.dispatchCommand(OUTDENT_NOTES_COMMAND, undefined);
+        if (writable()) editor.dispatchCommand(OUTDENT_NOTES_COMMAND, undefined);
       },
       moveUp: () => {
-        if (started && !disposed && sourceReady) editor.dispatchCommand(REORDER_NOTES_UP_COMMAND, undefined);
+        if (writable()) editor.dispatchCommand(REORDER_NOTES_UP_COMMAND, undefined);
       },
       moveDown: () => {
-        if (started && !disposed && sourceReady) editor.dispatchCommand(REORDER_NOTES_DOWN_COMMAND, undefined);
+        if (writable()) editor.dispatchCommand(REORDER_NOTES_DOWN_COMMAND, undefined);
       },
       toggleChecked: (target) => {
-        if (!started || disposed || !sourceReady) return;
+        if (!writable()) return;
         if (!target) {
           editor.dispatchCommand(SET_NOTE_CHECKED_COMMAND, { state: 'toggle' });
           return;
@@ -699,17 +707,17 @@ export function createLexicalEditorSessionRuntime({
         });
       },
       delete: () => {
-        if (started && !disposed && sourceReady) editor.dispatchCommand(DELETE_SELECTED_NOTES_COMMAND, undefined);
+        if (writable()) editor.dispatchCommand(DELETE_SELECTED_NOTES_COMMAND, undefined);
       },
     },
     history: {
       canUndo: readCanUndo,
       canRedo: readCanRedo,
       undo: () => {
-        if (started && !disposed && sourceReady) editor.dispatchCommand(UNDO_COMMAND, undefined);
+        if (writable()) editor.dispatchCommand(UNDO_COMMAND, undefined);
       },
       redo: () => {
-        if (started && !disposed && sourceReady) editor.dispatchCommand(REDO_COMMAND, undefined);
+        if (writable()) editor.dispatchCommand(REDO_COMMAND, undefined);
       },
     },
   };
@@ -744,6 +752,14 @@ export function createLexicalEditorSessionRuntime({
           capabilitiesDirty = true;
           schedule();
         }
+      }),
+      // Editability gates what can change without changing the document, so the values compared stay equal.
+      editor.registerEditableListener(() => {
+        capabilityValues = undefined;
+        capabilitiesDirty = capabilityListeners.size > 0;
+        for (const observation of addressedNotes.values()) observation.values = undefined;
+        addressedNotesDirty = addressedNotes.size > 0;
+        schedule();
       }),
     );
 

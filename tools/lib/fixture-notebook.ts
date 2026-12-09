@@ -8,7 +8,7 @@ export interface FixtureNotebook {
   id?: string;
   name: string;
   readme: string;
-  members?: string[];
+  members?: { email: string; role: 'view' | 'edit' }[];
 }
 
 /** Create notebooks holding fixture READMEs in one Django process. */

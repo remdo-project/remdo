@@ -8,7 +8,7 @@ import type { TestNotebook } from '#tests';
 import { SharedDocumentsButton } from './SharedDocumentsButton';
 
 const OLGA = { userId: 'olga', email: 'olga@example.test', name: 'Olga' };
-const BOB = { notebookId: 'mineShared', memberUserId: 'bob', email: 'bob@example.test', name: 'Bob' };
+const BOB = { notebookId: 'mineShared', memberUserId: 'bob', email: 'bob@example.test', name: 'Bob', role: 'edit' as const };
 let client: QueryClient;
 let host: HTMLElement;
 

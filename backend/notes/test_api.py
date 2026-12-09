@@ -3,7 +3,7 @@ from urllib.parse import quote
 from accounts.models import User
 from django.test import TestCase
 from workspaces import store
-from workspaces.models import Workspace
+from workspaces.models import Workspace, WorkspaceMember
 from workspaces.source import NOTE_KINDS
 
 from .serializers import NOTE_SHAPES
@@ -134,3 +134,37 @@ class NotesApiTests(TestCase):
         )
         self.assertEqual(missing.status_code, 404)
         self.assertEqual(malformed.status_code, 400)
+
+    def test_a_viewer_reads_a_notebook_and_every_change_is_refused(self):
+        owner = User.objects.create_user("sharer@example.test")
+        workspace = Workspace.objects.create(name="Shared", owner=owner)
+        store.commit(workspace, owner, "", {"README.md": (None, b"- a\n")})
+        WorkspaceMember.objects.create(workspace=workspace, user=self.user, role="view")
+        readme = f"{workspace.pk}/README.md"
+        version = store.read(workspace, "README.md").blob_hash
+
+        read = self.read(workspace.pk, depth=3)
+        note = read.json()["children"][0]["children"][0]["ref"]
+        changes = [
+            {"op": "setText", "target": workspace.pk, "text": "Mine"},
+            {"op": "setContent", "target": readme, "content": "- b\n"},
+            {"op": "ensureId", "target": readme},
+            {"op": "insert", "parent": note, "position": "last", "text": "b"},
+            {"op": "setChecked", "target": note, "checked": True},
+        ]
+        refused = [self.call([change], {readme: version}) for change in changes]
+
+        self.assertEqual(read.status_code, 200)
+
+        def offered(node):
+            yield node["operations"]
+            for child in node.get("children", []):
+                yield from offered(child)
+
+        self.assertEqual(set(map(tuple, offered(read.json()))), {("read",)})
+        for change, response in zip(changes, refused, strict=True):
+            with self.subTest(change["op"]):
+                self.assertEqual(response.status_code, 403)
+                self.assertEqual(response.json()["code"], "PERMISSION_DENIED")
+        self.assertEqual(Workspace.objects.get(pk=workspace.pk).name, "Shared")
+        self.assertEqual(store.read(workspace, "README.md").blob_hash, version)

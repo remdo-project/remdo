@@ -301,6 +301,9 @@ export function NoteControlsPlugin() {
     const unregisterUpdate = editor.registerUpdateListener(() => {
       syncActiveControls('latest');
     });
+    const unregisterEditable = editor.registerEditableListener(() => {
+      syncActiveControls('latest');
+    });
 
     globalThis.addEventListener('resize', handleResize);
 
@@ -308,6 +311,7 @@ export function NoteControlsPlugin() {
       syncActiveControlsRef.current = null;
       unregisterRootListener();
       unregisterUpdate();
+      unregisterEditable();
       resizeObserver.disconnect();
       globalThis.removeEventListener('resize', handleResize);
       document.removeEventListener('pointermove', handlePointerMove);

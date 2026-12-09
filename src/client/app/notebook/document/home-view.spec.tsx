@@ -76,7 +76,7 @@ async function renderHomeWithNotebooks(notebooks: TestNotebook[], props: HomeVie
 
 const OLGA = { userId: 'olga', email: 'olga@example.test', name: 'Olga' };
 const member = (notebookId: string, name: string) => ({
-  notebookId, memberUserId: name.toLowerCase(), email: `${name.toLowerCase()}@example.test`, name,
+  notebookId, memberUserId: name.toLowerCase(), email: `${name.toLowerCase()}@example.test`, name, role: 'edit' as const,
 });
 const SHARING: TestNotebook[] = [
   { id: 'w1', text: 'Trip', sharedBy: null, members: [] },

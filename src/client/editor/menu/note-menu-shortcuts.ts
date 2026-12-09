@@ -4,7 +4,7 @@ export type NoteMenuShortcutEvent = Pick<
 >;
 
 interface NoteMenuShortcutActions {
-  foldViewToLevel: (level: number) => void;
+  foldViewToLevel?: (level: number) => void;
   toggleFold?: () => void;
   zoom: () => void;
   zoomOut?: () => void;
@@ -24,7 +24,7 @@ export const handleNoteMenuShortcut = (
     actions.zoomOut();
     return true;
   }
-  if (key >= '0' && key <= '9') {
+  if (key >= '0' && key <= '9' && actions.foldViewToLevel) {
     event.preventDefault();
     event.stopPropagation();
     actions.foldViewToLevel(Number(key));

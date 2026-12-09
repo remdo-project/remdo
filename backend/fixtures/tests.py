@@ -31,7 +31,7 @@ class DevelopmentUsersTests(TestCase):
         self.assertTrue(admin.check_password("changed-password"))
         self.assertFalse(admin.is_staff or admin.is_superuser)
         self.assertTrue(Workspace.objects.filter(pk=workspace.pk, owner=admin).exists())
-        self.assertEqual(User.objects.count(), 2)
+        self.assertEqual(User.objects.count(), 3)
 
     def test_reset_restores_roles_and_preserves_unrelated_accounts(self):
         call_command("setup_development_users")
@@ -89,7 +89,7 @@ class FixtureWorkspacesTests(TestCase):
                             "email": owner.email,
                             "name": "Shared",
                             "readme": "- shared\n",
-                            "members": [member.email],
+                            "members": [{"email": member.email, "role": "view"}],
                         },
                     ]
                 )
@@ -99,4 +99,4 @@ class FixtureWorkspacesTests(TestCase):
         flat, shared = (Workspace.objects.get(name=name) for name in ("fixture: flat", "Shared"))
         self.assertEqual(flat.owner, owner)
         self.assertEqual(store.read(flat, store.README).content, b"- note1\n")
-        self.assertEqual(list(shared.members.values_list("user", flat=True)), [member.pk])
+        self.assertEqual(list(shared.members.values_list("user", "role")), [(member.pk, "view")])

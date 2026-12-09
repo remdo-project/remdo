@@ -147,7 +147,7 @@ it('leaves the cache alone when the session ends during a member addition', asyn
   });
   await waitFor(() => expect(result.current.notebooks).toHaveLength(1));
 
-  const adding = result.current.notebooks[0]!.shareWith('bob@example.test');
+  const adding = result.current.notebooks[0]!.shareWith('bob@example.test', 'edit');
   runtime.dispose();
   answer();
 

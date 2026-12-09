@@ -1,6 +1,6 @@
 import { $getNoteByText, getNoteElement, getNoteKey, meta, placeCaretAtNote } from '#tests';
 import { fireEvent, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { $setState } from 'lexical';
 import { OPEN_NOTE_MENU_COMMAND } from '#client/editor/foundation/commands';
@@ -46,6 +46,20 @@ describe('quick action menu (docs/specs/outliner/menu.md)', () => {
     expect(document.querySelector('[data-note-menu-item="list-check"]')).not.toBeNull();
     expect(document.querySelector('[data-note-menu-item="list-bullet"]')).not.toBeNull();
     expect(document.querySelector('[data-note-menu-item="view-fold-to-level"]')).not.toBeNull();
+  });
+
+  it('offers only zooming in a read-only editor', meta({ fixture: 'tree-list-types' }), async ({ remdo }) => {
+    remdo.editor.setEditable(false);
+    onTestFinished(() => remdo.editor.setEditable(true));
+    await remdo.dispatchCommand(OPEN_NOTE_MENU_COMMAND, { noteItemKey: getNoteKey(remdo, 'note1') });
+    await waitFor(() => expect(document.querySelector('[data-note-menu]')).not.toBeNull());
+
+    expect([...document.querySelectorAll('[data-note-menu-item]')].map((item) => item.getAttribute('data-note-menu-item')))
+      .toEqual(['zoom', 'zoom-out']);
+    const before = JSON.stringify(remdo.editor.getEditorState().toJSON());
+    fireEvent.keyDown(document.querySelector('[data-note-menu]')!, { key: '1' });
+    fireEvent.keyDown(document.querySelector('[data-note-menu]')!, { key: 'f' });
+    expect(JSON.stringify(remdo.editor.getEditorState().toJSON())).toBe(before);
   });
 
   it('shows no list type the text format can\'t hold', meta({ document: '- p\n    - h\n        - g' }), async ({ remdo }) => {

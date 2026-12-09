@@ -1,4 +1,5 @@
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
+import { useLexicalEditable } from '@lexical/react/useLexicalEditable';
 import { useCallback, useEffect, useState } from 'react';
 import type { EditorSession } from '#note-sdk';
 
@@ -8,6 +9,7 @@ import { MobileActionToolbar } from './MobileActionToolbar';
 /** Lexical host binding for the otherwise adapter-neutral toolbar surface. */
 export function MobileActionToolbarPlugin({ editorSession }: { editorSession: EditorSession }) {
   const [editor] = useLexicalComposerContext();
+  const editable = useLexicalEditable();
   const [portalRoot, setPortalRoot] = useState<Element | null>(null);
 
   useEffect(
@@ -22,6 +24,7 @@ export function MobileActionToolbarPlugin({ editorSession }: { editorSession: Ed
     editor.dispatchCommand(OPEN_NOTE_MENU_COMMAND, undefined);
   }, [editor]);
 
+  if (!editable) return null;
   return (
     <MobileActionToolbar
       editorSession={editorSession}

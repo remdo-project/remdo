@@ -18,6 +18,7 @@ from .serializers import (
 REFUSAL_STATUS = {
     "INVALID_ARGUMENT": status.HTTP_400_BAD_REQUEST,
     "NOT_FOUND": status.HTTP_404_NOT_FOUND,
+    "PERMISSION_DENIED": status.HTTP_403_FORBIDDEN,
     "FAILED_PRECONDITION": status.HTTP_409_CONFLICT,
 }
 REFUSALS = {code: RefusalSerializer for code in REFUSAL_STATUS.values()}

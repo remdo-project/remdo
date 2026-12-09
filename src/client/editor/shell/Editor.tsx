@@ -51,6 +51,7 @@ interface EditorProps {
   editingToolbarPortalRoot?: HTMLElement | null;
   /** Shows the document's Markdown beside the outline, kept in step both ways. */
   markdownSource?: MarkdownSourcePane | null;
+  readOnly?: boolean;
 }
 
 export default function Editor({
@@ -61,6 +62,7 @@ export default function Editor({
   editingToolbarPortalRoot,
   onSelectHome,
   markdownSource,
+  readOnly = false,
 }: EditorProps) {
   return (
     <div className="editor-container">
@@ -73,6 +75,7 @@ export default function Editor({
             editingToolbarPortalRoot={editingToolbarPortalRoot}
             onSelectHome={onSelectHome}
             markdownSource={markdownSource}
+            readOnly={readOnly}
           />
         </CollaborationPlugin>
       </LexicalExtensionComposer>
@@ -102,6 +105,7 @@ function EditorRuntime({
   editingToolbarPortalRoot = null,
   onSelectHome,
   markdownSource,
+  readOnly,
 }: Omit<EditorProps, 'room' | 'accountId'>) {
   const [editor] = useLexicalComposerContext();
   const coarse = useCoarsePointer();
@@ -143,7 +147,7 @@ function EditorRuntime({
             }
             ErrorBoundary={LexicalErrorBoundary}
           />
-          <RootSchemaPlugin onSchemaReadyChange={handleSchemaReadyChange} />
+          <RootSchemaPlugin editable={!readOnly} onSchemaReadyChange={handleSchemaReadyChange} />
           {schemaReady ? (
             <>
               <NoteIdPlugin />

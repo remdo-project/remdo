@@ -11,7 +11,7 @@ from django.shortcuts import get_object_or_404
 from django.views.decorators.http import require_GET, require_http_methods
 
 from . import outline_tree, store, text_format
-from .models import FILE_MAX_BYTES, DocumentState, Workspace
+from .models import CAN_VIEW, FILE_MAX_BYTES, DocumentState, Workspace
 from .source import README
 
 SAVE_MESSAGE = "Edit in the editor"
@@ -19,16 +19,20 @@ SAVE_MESSAGE = "Edit in the editor"
 
 @require_GET
 def authorize(request, workspace_id):
-    """Owners' and members' browser sessions open the room; integrations use note operations."""
+    """Owners' and members' browser sessions open the room, read-only to viewers; integrations use
+    note operations."""
     workspace = get_object_or_404(Workspace, pk=workspace_id)
     user = request.user
     if (
         request.headers.get("Origin") not in settings.CSRF_TRUSTED_ORIGINS
         or not user.is_authenticated
-        or user.pk not in workspace.audience()
     ):
         return HttpResponse(status=403)
-    return JsonResponse({"userId": str(user.pk)})
+    accessible = Workspace.objects.accessible_to(user).filter(pk=workspace.pk)
+    role = accessible.values_list("role", flat=True).first()
+    if role is None:
+        return HttpResponse(status=403)
+    return JsonResponse({"userId": str(user.pk), "canEdit": role != CAN_VIEW})
 
 
 @require_http_methods(["GET", "PUT"])

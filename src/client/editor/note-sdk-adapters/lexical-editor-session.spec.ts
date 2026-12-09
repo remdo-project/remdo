@@ -1079,6 +1079,76 @@ describe('lexical editor session', () => {
     });
   }
 
+  it('refuses changes and withdraws change capabilities while the editor is read-only, keeping zoom', meta({ fixture: 'tree' }), async ({ remdo }) => {
+    const runtime = createLexicalEditorSessionRuntime({
+      editor: remdo.editor,
+      docId: remdo.getCollabDocId(),
+    });
+    runtime.start();
+    runtime.setSourceReady(true);
+    onTestFinished(() => runtime.dispose());
+    await placeCaretAtNote(remdo, 'note2');
+    setCanUndo(remdo.editor, true);
+    remdo.editor.setEditable(false);
+    onTestFinished(() => remdo.editor.setEditable(true));
+    const note = runtime.editorSession.noteRef('note2');
+    const dispatch = vi.spyOn(remdo.editor, 'dispatchCommand');
+    dispatch.mockClear();
+
+    expect(runtime.editorSession.focus.canToggleFold()).toBe(false);
+    expect(runtime.editorSession.selection.canDelete()).toBe(false);
+    expect(runtime.editorSession.history.canUndo()).toBe(false);
+    expect(note.canToggleFold()).toBe(false);
+    expect(note.canToggleChecked()).toBe(false);
+    expect(note.canSetChildListType()).toBe(false);
+    expect(note.getChildListTypeChanges()).toEqual([]);
+    await expect(note.toggleFold()).rejects.toThrow(IneligibleOperationError);
+    await expect(note.toggleChecked()).rejects.toThrow(IneligibleOperationError);
+    await expect(note.setChildListType('check')).rejects.toThrow(IneligibleOperationError);
+    await expect(runtime.editorSession.root.content.appendChildren([{ text: 'new' }])).rejects.toThrow(IneligibleOperationError);
+    runtime.editorSession.focus.toggleFold();
+    runtime.editorSession.view.foldToLevel(1);
+    runtime.editorSession.selection.toggleChecked({ noteId: 'note2' });
+    runtime.editorSession.selection.indent();
+    runtime.editorSession.selection.outdent();
+    runtime.editorSession.selection.moveUp();
+    runtime.editorSession.selection.moveDown();
+    runtime.editorSession.selection.toggleChecked();
+    runtime.editorSession.selection.delete();
+    runtime.editorSession.history.undo();
+    runtime.editorSession.history.redo();
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(remdo).toMatchOutline('- note1\n- note2\n    - note3');
+
+    note.zoom();
+    expect(dispatch).toHaveBeenCalledTimes(1);
+  });
+
+  it('notifies capability and addressed-note subscribers when editability changes', meta({ fixture: 'tree' }), async ({ remdo }) => {
+    const runtime = createLexicalEditorSessionRuntime({
+      editor: remdo.editor,
+      docId: remdo.getCollabDocId(),
+    });
+    runtime.start();
+    runtime.setSourceReady(true);
+    onTestFinished(() => runtime.dispose());
+    await placeCaretAtNote(remdo, 'note2');
+    const capabilities = vi.fn();
+    const addressed = vi.fn();
+    onTestFinished(runtime.editorSession.subscribeCapabilities(capabilities));
+    onTestFinished(runtime.editorSession.noteRef('note2').subscribe(addressed));
+    await flushObservations();
+    capabilities.mockClear();
+    addressed.mockClear();
+
+    remdo.editor.setEditable(false);
+    onTestFinished(() => remdo.editor.setEditable(true));
+    await waitFor(() => expect(capabilities).toHaveBeenCalled());
+    expect(addressed).toHaveBeenCalled();
+    expect(runtime.editorSession.focus.canToggleFold()).toBe(false);
+    expect(runtime.editorSession.noteRef('note2').canToggleFold()).toBe(false);
+  });
+
   it('rejects addressed operations and makes others inert after stop and dispose', meta({ fixture: 'tree' }), async ({ remdo }) => {
     const runtime = createLexicalEditorSessionRuntime({
       editor: remdo.editor,

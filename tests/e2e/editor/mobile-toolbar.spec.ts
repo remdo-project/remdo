@@ -56,6 +56,18 @@ test.describe('Mobile action toolbar', () => {
       .toBe(600);
   });
 
+  test('is absent while the document can\'t be changed', async ({ page, editor }) => {
+    await editor.load('flat');
+    const toolbar = page.getByRole('toolbar', { name: 'Note actions' });
+    await expect(toolbar).toBeVisible();
+
+    await page.evaluate(() => globalThis.__remdoTestBridges!.list()[0]!.editor.setEditable(false));
+    await expect(toolbar).toHaveCount(0);
+
+    await page.evaluate(() => globalThis.__remdoTestBridges!.list()[0]!.editor.setEditable(true));
+    await expect(toolbar).toBeVisible();
+  });
+
   test('opens the note menu inside the viewport beside a deeply nested note', async ({ page, editor }) => {
     await editor.load('flat');
     await setCaretAtText(page, 'note1', Number.POSITIVE_INFINITY);

@@ -21,6 +21,16 @@ async function readme(client: APIRequestContext, notebook: string) {
   return (await response.json() as components['schemas']['DocumentNote']).content;
 }
 
+/** The caller's role in each shared notebook, by name. */
+async function roles(client: APIRequestContext) {
+  const response = await client.get('/api/notebooks', { failOnStatusCode: true });
+  const sharing = await response.json() as components['schemas']['NotebookSharing'][];
+  const names = new Map((await notebooks(client)).map(({ ref, text }) => [ref, text]));
+  return Object.fromEntries(sharing
+    .map(({ id, role }) => [names.get(id)!, role] as const)
+    .filter(([name]) => name.startsWith('shared: ')));
+}
+
 describe('development fixture setup', { timeout: 60_000 }, () => {
   it('recreates complete fixtures while preserving unrelated notebooks and revoking old sessions', async () => {
     const baseURL = resolveApiServerOrigin();
@@ -34,12 +44,18 @@ describe('development fixture setup', { timeout: 60_000 }, () => {
       const tree = await readFixtureMarkdown('tree');
       expect(await resetDevelopmentData(new Map([
         ['reset-contract', basic], ['second-fixture', flat], ['tree', tree],
-      ]))).toEqual({ notebookCount: 7, userCount: 2 });
+      ]))).toEqual({ notebookCount: 12, userCount: 3 });
       await authenticateDjangoTestUser(user, baseURL, STABLE_AUTH_USERS.user);
       const userNotebooks = await notebooks(user);
       expect(userNotebooks.map(({ text }) => text).sort()).toEqual([
-        'My notebook', 'fixture: reset-contract', 'fixture: second-fixture', 'fixture: tree', 'shared fixture: tree',
+        'My notebook', 'fixture: reset-contract', 'fixture: second-fixture', 'fixture: tree',
+        'shared: admin can view', 'shared: user can edit, guest can view', 'shared: user can view',
       ]);
+      expect(await roles(user)).toEqual({
+        'shared: admin can view': 'owner',
+        'shared: user can edit, guest can view': 'edit',
+        'shared: user can view': 'view',
+      });
       for (const [name, content] of [['fixture: reset-contract', basic], ['fixture: second-fixture', flat]] as const) {
         expect(await readme(user, userNotebooks.find(({ text }) => text === name)!.ref)).toBe(content);
       }

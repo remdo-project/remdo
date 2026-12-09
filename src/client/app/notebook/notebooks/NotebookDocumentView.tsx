@@ -123,7 +123,7 @@ function NotebookDocument({ notebook, notebooks, zoomed, onClose, onDeleted, onO
   const shareLabels = {
     private: 'Share notebook — Private · Only you have access',
     'shared-by-you': `Share notebook — Shared by you · ${notebook.getMembers().length + 1} people have access`,
-    'shared-with-you': 'View notebook access — Shared with you · You can edit',
+    'shared-with-you': `View notebook access — Shared with you · You can ${notebook.getRole() === 'view' ? 'view' : 'edit'}`,
   };
   const label = formatNavigationLabel(name);
   const titleItem = zoomPath.at(-1) ?? null;
@@ -253,6 +253,7 @@ function NotebookDocument({ notebook, notebooks, zoomed, onClose, onDeleted, onO
             statusPortalRoot={statusHost}
             editingToolbarPortalRoot={editingToolbarHost}
             markdownSource={sourceShown ? { loadSource: readReadme, portalRoot: sourceHost } : null}
+            readOnly={!notebook.canEdit()}
           />
         </div>
         {sourceShown && <div className="notebook-document-source" ref={setSourceHost} />}

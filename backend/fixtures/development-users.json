@@ -10,5 +10,11 @@
     "name": "User",
     "password": "user-password-1234",
     "admin": false
+  },
+  "guest": {
+    "email": "guest@example.test",
+    "name": "Guest",
+    "password": "guest-password-1234",
+    "admin": false
   }
 }

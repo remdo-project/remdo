@@ -308,6 +308,12 @@ export interface components {
          * @enum {string}
          */
         ListTypeEnum: "bullet" | "number" | "check" | "heading";
+        /**
+         * @description * `view` - Can view
+         *     * `edit` - Can edit
+         * @enum {string}
+         */
+        MemberRoleEnum: "view" | "edit";
         Note: components["schemas"]["AccountNote"] | components["schemas"]["NotebookNote"] | components["schemas"]["FolderNote"] | components["schemas"]["FileNote"] | components["schemas"]["DocumentNote"] | components["schemas"]["OutlineNote"] | components["schemas"]["BodyNote"];
         NoteMarker: {
             kind: components["schemas"]["NoteMarkerKindEnum"];
@@ -335,6 +341,7 @@ export interface components {
             /** Format: email */
             readonly email: string;
             readonly name: string;
+            readonly role: components["schemas"]["MemberRoleEnum"];
         };
         NotebookNote: {
             moreMatches?: boolean;
@@ -350,9 +357,24 @@ export interface components {
             children?: components["schemas"]["Note"][];
             version: string | null;
         };
+        /**
+         * @description * `owner` - Owner
+         *     * `view` - Can view
+         *     * `edit` - Can edit
+         * @enum {string}
+         */
+        NotebookRoleEnum: "owner" | "view" | "edit";
         NotebookSharing: {
             readonly id: string;
             readonly sharedBy: components["schemas"]["DocumentContact"] | null;
+            /**
+             * @description The caller's role.
+             *
+             *     * `owner` - Owner
+             *     * `view` - Can view
+             *     * `edit` - Can edit
+             */
+            readonly role: components["schemas"]["NotebookRoleEnum"];
             readonly members: components["schemas"]["NotebookMember"][];
         };
         /**
@@ -428,6 +450,8 @@ export interface components {
         ShareNotebookRequest: {
             /** Format: email */
             email: string;
+            /** @default edit */
+            role: components["schemas"]["MemberRoleEnum"];
         };
         WriteRequestRequest: {
             tree: unknown;
@@ -613,6 +637,14 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -667,6 +699,14 @@ export interface operations {
                 };
             };
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

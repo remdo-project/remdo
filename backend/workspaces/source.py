@@ -516,7 +516,7 @@ class Note:
             "ref": self.read_ref(depth, content),
             "kind": self.kind,
             "text": self.text,
-            "operations": list(self.operations),
+            "operations": list(self.call.offered(self)),
             "version": self.version(),
         }
 
@@ -1261,6 +1261,7 @@ def create_workspace(call, name, content):
     The caller commits that call with its own, so the README's revision is part of its result.
     """
     workspace = models.Workspace.objects.create(name=name, owner=call.user)
+    workspace.role = models.OWNER
     if not content:
         return workspace.pk, None
     files = WorkspaceCall(call.user, workspace)
@@ -1280,6 +1281,7 @@ class WorkspaceCall(Call):
     def __init__(self, user, workspace, expected=None, read_runs=False):
         super().__init__(user, read_runs)
         self.workspace = workspace
+        self.viewing = workspace.role == models.CAN_VIEW
         self.tree = Tree(workspace)
         self.name = workspace.name
         self.deleted = False
@@ -1288,6 +1290,9 @@ class WorkspaceCall(Call):
         self._holders_of = None
         self.outlines = {}
         self.expectations = Expectations(self.tree, self.expected_paths(expected or {}), self.ref)
+
+    def offered(self, note):
+        return ("read",) if self.viewing else note.operations
 
     def apply(self, operation):
         if self.deleted:
@@ -1411,6 +1416,9 @@ class WorkspaceCall(Call):
         return self.single_file and path == README
 
     def commit(self, operations, dry_run):
+        # Every change commits here, including those made without applying an operation.
+        if self.viewing:
+            raise Refusal("PERMISSION_DENIED", "You can view this notebook, not change it.")
         if self.deleted:
             # The store's commit lock, so a concurrent save can't add history the deletion misses.
             locked = (

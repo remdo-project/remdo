@@ -27,13 +27,14 @@ export function DocumentMenu({
   const canShare = note.canShareWith();
   const canClone = note.canClone();
   const canDelete = note.canDelete();
+  const canFold = note.canEdit();
   const hasActions = Boolean(rename) || canShare || canClone || canDelete;
   if (!hasActions && !view) return null;
 
   const handleViewShortcut = (event: KeyboardEvent<HTMLElement>) => {
     if (!view || event.altKey || event.ctrlKey || event.metaKey) return;
     const key = event.key.toLowerCase();
-    const isFoldLevel = key >= '0' && key <= '9';
+    const isFoldLevel = canFold && key >= '0' && key <= '9';
     if (key !== 'o' && !isFoldLevel) return;
     event.preventDefault();
     event.stopPropagation();
@@ -83,9 +84,11 @@ export function DocumentMenu({
                 <MenuItem onAction={view.zoomOut}>
                   Zoom <span className="note-menu-shortcut">o</span>ut
                 </MenuItem>
-                <MenuItem onAction={() => { view.foldToLevel(1); }}>
-                  Fold to level [<span className="note-menu-shortcut">0-9</span>]
-                </MenuItem>
+                {canFold && (
+                  <MenuItem onAction={() => { view.foldToLevel(1); }}>
+                    Fold to level [<span className="note-menu-shortcut">0-9</span>]
+                  </MenuItem>
+                )}
               </MenuSection>
             )}
           </Menu>

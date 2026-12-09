@@ -25,6 +25,7 @@ import { notebookRoom, notebookOfRoom as notebookOf } from '#platform/net/notebo
 export const INTERNAL_SECRET_HEADER = 'X-Remdo-Collaboration-Secret';
 
 const NOTEBOOK_NOTICE = /^\/internal\/notebooks\/([^/]+)\/changed$/u;
+const ACCESS_NOTICE = /^\/internal\/notebooks\/([^/]+)\/access-changed$/u;
 
 interface NotebookContent { version: string | null; state?: string | null; tree?: OutlineDocument }
 
@@ -106,6 +107,13 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
   const warnedClientIds = new WeakSet<Document>();
   // By room name, so a client joining a room reloaded since its save was refused still learns it.
   const saveRefusals = new Map<string, string>();
+  // Numbers access notices; each room and user maps to its latest, so a connection authorized
+  // before one naming its user stops.
+  let accessChanges = 0;
+  const accessNotices = new Map<string, number>();
+  const accessKey = (room: string, userId: string | undefined) => `${room}\0${userId}`;
+  const accessChangedSince = (room: string, context: { userId?: string; accessChangesSeen: number }) =>
+    (accessNotices.get(accessKey(room, context.userId)) ?? 0) > context.accessChangesSeen;
   let revision = 0;
   let stopping = false;
   let server: Server;
@@ -162,14 +170,20 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
     });
   }
 
-  async function relayDocumentListNotice(request: IncomingMessage, response: ServerResponse) {
+  /** Read a notice naming users, answering 403 and returning null without the internal secret. */
+  async function readNoticeUserIds(request: IncomingMessage, response: ServerResponse): Promise<string[] | null> {
     if (!holdsSecret(request)) {
       response.writeHead(403).end();
-      return;
+      return null;
     }
     const chunks: Buffer[] = [];
     for await (const chunk of request) chunks.push(Buffer.from(chunk));
-    const { userIds } = JSON.parse(Buffer.concat(chunks).toString()) as { userIds: string[] };
+    return (JSON.parse(Buffer.concat(chunks).toString()) as { userIds: string[] }).userIds;
+  }
+
+  async function relayDocumentListNotice(request: IncomingMessage, response: ServerResponse) {
+    const userIds = await readNoticeUserIds(request, response);
+    if (!userIds) return;
     for (const userId of userIds) {
       for (const listener of documentListSockets.get(userId) ?? []) listener.send(DOCUMENT_LIST_CHANGED);
     }
@@ -322,6 +336,22 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
     if (document) await server.hocuspocus.unloadDocument(document);
   }
 
+  /**
+   * Close the named users' connections to a notebook room, so each reconnects under its current
+   * access.
+   */
+  async function takeAccessNotice(request: IncomingMessage, response: ServerResponse, notebook: string) {
+    const userIds = await readNoticeUserIds(request, response);
+    if (!userIds) return;
+    response.writeHead(204).end();
+    const room = notebookRoom(notebook);
+    accessChanges += 1;
+    for (const userId of userIds) accessNotices.set(accessKey(room, userId), accessChanges);
+    for (const connection of server.hocuspocus.documents.get(room)?.getConnections() ?? []) {
+      if (userIds.includes(connection.context.userId)) connection.webSocket.close();
+    }
+  }
+
   async function loadContent(name: string) {
     let response: Awaited<ReturnType<typeof requestDjango>>;
     try {
@@ -408,8 +438,9 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
         throw null;
       }
     },
-    async onAuthenticate({ documentName, requestHeaders }) {
+    async onAuthenticate({ documentName, requestHeaders, connectionConfig }) {
       if (notebookOf(documentName) === null) throw new Error('collaboration.access-denied');
+      const accessChangesSeen = accessChanges;
       const headers = { ...internalHeaders, Cookie: requestHeaders.get('cookie') ?? '', Origin: requestHeaders.get('origin') ?? '' };
       let response: Awaited<ReturnType<typeof requestDjango>>;
       try {
@@ -421,11 +452,23 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
       }
       if ([403, 404].includes(response.status)) throw new Error('collaboration.access-denied');
       if (!response.ok) throw new CollaborationUnavailable();
-      const { userId } = JSON.parse(response.body.toString()) as { userId?: string };
-      return { userId };
+      const { userId, canEdit } = JSON.parse(response.body.toString()) as { userId?: string; canEdit?: boolean };
+      connectionConfig.readOnly = canEdit !== true;
+      return { userId, accessChangesSeen };
+    },
+    // Hocuspocus applies messages queued during authorization before `connected`, so a notice
+    // that arrived meanwhile is honored here; the client reconnects under its current access.
+    async beforeHandleMessage({ connection, context, documentName }) {
+      if (!accessChangedSince(documentName, context)) return;
+      connection.readOnly = true;
+      connection.webSocket.close();
     },
     // A client that missed the save changing it, such as one reconnecting, still learns the state.
-    async connected({ connection }) {
+    async connected({ connection, context, documentName }) {
+      if (accessChangedSince(documentName, context)) {
+        connection.webSocket.close();
+        return;
+      }
       const code = saveRefusals.get(connection.document.name) ?? null;
       connection.sendStateless(encodePersistenceMessage({ type: 'save-refused', code }));
     },
@@ -453,12 +496,15 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
     },
     async onRequest({ request, response }) {
       const notice = NOTEBOOK_NOTICE.exec(request.url ?? '');
+      const accessNotice = ACCESS_NOTICE.exec(request.url ?? '');
       if (request.url === '/ready' && request.method === 'GET') {
         response.writeHead(stopping ? 503 : 200).end();
       } else if (request.url === '/internal/document-list-changed' && request.method === 'POST') {
         await relayDocumentListNotice(request, response);
       } else if (notice && request.method === 'POST') {
         await takeNotice(request, response, notice[1]!);
+      } else if (accessNotice && request.method === 'POST') {
+        await takeAccessNotice(request, response, accessNotice[1]!);
       } else response.writeHead(404).end();
       // eslint-disable-next-line no-throw-literal
       throw null;
