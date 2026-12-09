@@ -1,9 +1,11 @@
-import { Avatar, Button, Group, InputBase, Stack, Text, VisuallyHidden } from '@mantine/core';
+import { Anchor, Avatar, Button, Group, InputBase, Stack, Text, VisuallyHidden } from '@mantine/core';
 import { IconCheck, IconChevronDown } from '@tabler/icons-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Button as AriaButton, ComboBox, Input, ListBox, ListBoxItem, Popover, Select, SelectValue } from 'react-aria-components';
 import { Icon } from '#client/ui/Icon';
 import { RemdoDialog } from '#client/ui/RemdoDialog';
+import { TOKENS_PAGE, useNotebookApps, useNotebookTokens } from './use-notebook-access';
+import type { AppRole } from './use-notebook-access';
 import { useNotebooks } from './use-notebooks';
 import type { MemberRole, NotebookMember } from './use-notebooks';
 
@@ -11,25 +13,26 @@ type ShareState =
   | { status: 'idle' | 'pending' }
   | { status: 'error' | 'success'; message: string };
 
-const ROLES: { id: MemberRole; label: string }[] = [
-  { id: 'view', label: 'Can view' },
-  { id: 'edit', label: 'Can edit' },
-];
+const ROLE_LABELS: Record<AppRole, string> = { none: 'No access', view: 'Can view', edit: 'Can edit' };
 
-const CAN: Record<MemberRole, string> = { view: 'can view', edit: 'can edit' };
+const MEMBER_ROLES: MemberRole[] = ['view', 'edit'];
 
-function RoleSelect({ label, value, onChange, isDisabled }: {
+const CAN: Record<AppRole, string> = { none: "can't open", view: 'can view', edit: 'can edit' };
+
+function RoleSelect<Role extends AppRole>({ label, value, onChange, isDisabled, roles }: {
   label: string;
-  value: MemberRole;
-  onChange: (role: MemberRole) => void;
+  value: Role;
+  onChange: (role: Role) => void;
   isDisabled?: boolean;
+  roles: readonly Role[];
 }) {
+  const items = roles.map((id) => ({ id, label: ROLE_LABELS[id] }));
   return (
     <Select
       aria-label={label}
       className="document-share-role"
       isDisabled={isDisabled}
-      onChange={(key) => { if (key !== value) onChange(key as MemberRole); }}
+      onChange={(key) => { if (key !== value) onChange(key as Role); }}
       value={value}
     >
       <AriaButton className="document-share-role-button">
@@ -37,7 +40,7 @@ function RoleSelect({ label, value, onChange, isDisabled }: {
         <Icon aria-hidden icon={IconChevronDown} size={14} />
       </AriaButton>
       <Popover className="document-share-suggestions document-share-role-options" placement="bottom end">
-        <ListBox className="document-share-suggestions-list" items={ROLES}>
+        <ListBox className="document-share-suggestions-list" items={items}>
           {(role) => <ListBoxItem className="document-share-suggestion" id={role.id}>{role.label}</ListBoxItem>}
         </ListBox>
       </Popover>
@@ -146,6 +149,7 @@ export function NotebookShareDialog({ notebookId, onClose }: { notebookId: strin
                     isDisabled={roleChange.status === 'pending'}
                     label={`Access for ${recipient.name || recipient.email}`}
                     onChange={(next) => { void changeRole(recipient, next); }}
+                    roles={MEMBER_ROLES}
                     value={recipient.role}
                   />
                 </Group>
@@ -232,7 +236,7 @@ export function NotebookShareDialog({ notebookId, onClose }: { notebookId: strin
                 </Popover>
               </ComboBox>
               <Group align="stretch" gap="xs">
-                <RoleSelect isDisabled={pending} label="Access to give" onChange={setRole} value={role} />
+                <RoleSelect isDisabled={pending} label="Access to give" onChange={setRole} roles={MEMBER_ROLES} value={role} />
                 <Button className="document-share-add" color="violet" loading={pending} type="submit">Add access</Button>
               </Group>
               {email.trim() && state.status === 'idle' && !emailError && <Text c="dimmed" size="sm">Not added yet. Select Add access.</Text>}
@@ -241,10 +245,69 @@ export function NotebookShareDialog({ notebookId, onClose }: { notebookId: strin
           </form>
         )}
 
+        {listed && <YourAppsAndTokens notebookId={notebookId} />}
+
         <Group justify="flex-end">
           <Button onClick={onClose} variant="default">Close</Button>
         </Group>
       </Stack>
     </RemdoDialog>
+  );
+}
+
+function YourAppsAndTokens({ notebookId }: { notebookId: string }) {
+  const { access, setRole } = useNotebookApps(notebookId);
+  const tokens = useNotebookTokens(notebookId);
+  const [change, setChange] = useState<ShareState>({ status: 'idle' });
+  if (!access) return null;
+
+  const changeRole = async (next: AppRole) => {
+    setChange({ status: 'pending' });
+    try {
+      const changed = await setRole(next);
+      setChange({ status: 'success', message: `Your apps ${CAN[changed.role]} this notebook.` });
+    } catch {
+      setChange({ status: 'error', message: 'Could not change what your apps can do.' });
+    }
+  };
+
+  return (
+    <Stack gap="xs">
+      <Text component="h3" fw={500}>Your apps and tokens</Text>
+      <Group wrap="nowrap">
+        <Stack gap={0} style={{ flex: 1, minWidth: 0 }}>
+          <Text>Your apps</Text>
+          <Text c="dimmed" size="sm" truncate>{access.apps.join(', ') || 'None connected yet'}</Text>
+        </Stack>
+        {access.allNotebooks
+          ? <Text c="dimmed" size="xs">{ROLE_LABELS[access.role]} · all notebooks</Text>
+          : (
+              <RoleSelect
+                isDisabled={change.status === 'pending' || access.roles.length < 2}
+                label="Access for your apps"
+                onChange={(next) => { void changeRole(next); }}
+                roles={access.roles}
+                value={access.role}
+              />
+            )}
+      </Group>
+      {tokens.map((token) => (
+        <Group key={token.id} wrap="nowrap">
+          <Stack gap={0} style={{ flex: 1, minWidth: 0 }}>
+            <Text truncate>{token.name}</Text>
+            <Text c="dimmed" size="sm">Access token</Text>
+          </Stack>
+          <Text c="dimmed" size="xs">
+            Can view · {token.notebookId === null ? 'all notebooks' : 'only this notebook'}
+          </Text>
+        </Group>
+      ))}
+      {change.status === 'success' && <Text c="green" role="status" size="sm">{change.message}</Text>}
+      {change.status === 'error' && <Text c="red" role="alert" size="sm">{change.message}</Text>}
+      <Text c="dimmed" size="sm">
+        Only you see these. They act as you, so they never do more than you can. Manage them on the
+        {' '}<Anchor c="dark.0" href={TOKENS_PAGE} inherit rel="noopener" target="_blank" underline="always">Apps and tokens</Anchor> page.
+      </Text>
+    </Stack>
   );
 }

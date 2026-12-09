@@ -25,6 +25,7 @@ CAN_VIEW = "view"
 NO_ACCESS = "none"
 MEMBER_ROLES = [(CAN_VIEW, "Can view"), (CAN_EDIT, "Can edit")]
 NOTEBOOK_ROLES = [(OWNER, "Owner"), *MEMBER_ROLES]
+APP_ROLES = [(NO_ACCESS, "No access"), *MEMBER_ROLES]
 
 
 class WorkspaceQuerySet(models.QuerySet):

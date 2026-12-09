@@ -1,11 +1,19 @@
 """What a user's connected apps can do: every notebook the user can open, or limited by notebook."""
 
 from django.db import transaction
-from workspaces.models import CAN_EDIT, CAN_VIEW, NO_ACCESS, Workspace
+from django.utils.decorators import method_decorator
+from django.views.decorators.cache import never_cache
+from drf_spectacular.utils import extend_schema
+from rest_framework import exceptions, serializers
+from rest_framework.authentication import SessionAuthentication
+from rest_framework.response import Response
+from workspaces.models import APP_ROLES, CAN_EDIT, CAN_VIEW, NO_ACCESS, Workspace
+from workspaces.views import WorkspacesView
 
+from .delegated import connected_apps
 from .models import AppNotebook, User
 
-ROLE_LABELS = {NO_ACCESS: "No access", CAN_VIEW: "Can view", CAN_EDIT: "Can edit"}
+ROLE_LABELS = dict(APP_ROLES)
 RANK = [NO_ACCESS, CAN_VIEW, CAN_EDIT]
 
 
@@ -78,10 +86,56 @@ def set_notebook_role(user, notebook, role):
 
 
 def notebook_role(user, notebook):
-    """The role apps have in a notebook the user can open, and whether the notebook sets it."""
+    """The role apps have now in a notebook the user can open."""
     if user.apps_edit_all:
-        return (CAN_VIEW if notebook.own_role == CAN_VIEW else CAN_EDIT), False
+        return _capped(CAN_EDIT, notebook.own_role)
     entry = AppNotebook.objects.filter(user=user, notebook=notebook).first()
-    if entry is None:
-        return user.apps_other_role, False
-    return _capped(entry.role, notebook.own_role), True
+    return _capped(entry.role, notebook.own_role) if entry else user.apps_other_role
+
+
+class NotebookAppAccessSerializer(serializers.Serializer):
+    allNotebooks = serializers.BooleanField(
+        read_only=True, help_text="Whether apps can edit every notebook the user can open."
+    )
+    role = serializers.ChoiceField(APP_ROLES, help_text="What apps can do here now.")
+    roles = serializers.ListField(
+        child=serializers.ChoiceField(APP_ROLES),
+        read_only=True,
+        help_text="The roles this notebook can give apps, none while they can edit all notebooks.",
+    )
+    apps = serializers.ListField(
+        child=serializers.CharField(), read_only=True, help_text="The connected apps' names."
+    )
+
+
+def _state(user, notebook):
+    return {
+        "allNotebooks": user.apps_edit_all,
+        "role": notebook_role(user, notebook),
+        "roles": []
+        if user.apps_edit_all
+        else [user.apps_other_role, *roles_above_base(user, notebook.own_role)],
+        "apps": [client.name for client in connected_apps(user)],
+    }
+
+
+@method_decorator(never_cache, name="dispatch")
+class NotebookAppAccessView(WorkspacesView):
+    """What the user's apps can do in a notebook, which a connected app can't change."""
+
+    authentication_classes = [SessionAuthentication]
+    lookup_url_kwarg = "notebook_id"
+    serializer_class = NotebookAppAccessSerializer
+
+    def get(self, request, notebook_id):
+        return Response(_state(request.user, self.get_object()))
+
+    @extend_schema(responses={200: NotebookAppAccessSerializer})
+    def post(self, request, notebook_id):
+        notebook = self.get_object()
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        role = serializer.validated_data["role"]
+        if request.user.apps_edit_all or not set_notebook_role(request.user, notebook, role):
+            raise exceptions.ValidationError({"role": "Apps can't get this role here."})
+        return Response(_state(User.objects.get(pk=request.user.pk), notebook))

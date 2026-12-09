@@ -1,17 +1,12 @@
 import { Anchor, Button, Divider, Group, Stack, Text, TextInput } from '@mantine/core';
 import { useClipboard } from '@mantine/hooks';
-import { useQuery } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { formatNavigationLabel } from '#client/ui/navigation-label';
 import { RemdoDialog } from '#client/ui/RemdoDialog';
-import { api, requireData } from '#platform/http/api-client';
-import type { components } from '#platform/http/api-schema';
+import { api } from '#platform/http/api-client';
 import { cloneCommand } from './clone-command';
+import { TOKENS_PAGE, useNotebookTokens } from './use-notebook-access';
 import type { NotebookEntry } from './use-notebooks';
-
-const TOKENS_PAGE = '/accounts/apps-and-tokens/';
-
-type ListedToken = components['schemas']['NotebookAccessToken'];
 
 type TokenState =
   | { status: 'idle' | 'pending' | 'failed' | 'full' }
@@ -21,17 +16,6 @@ function lastUse(lastUsedAt: string | null) {
   if (!lastUsedAt) return 'Never used';
   const day = new Date(lastUsedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
   return `Last used ${day}`;
-}
-
-function useNotebookTokens(notebookId: string): ListedToken[] {
-  const { data } = useQuery({
-    queryKey: ['notebook-tokens', notebookId],
-    queryFn: async ({ signal }) => requireData(
-      await api.GET('/api/notebooks/{notebook_id}/tokens', { params: { path: { notebook_id: notebookId } }, signal }),
-    ),
-  });
-  // Without the list, the dialog still creates a token.
-  return data ?? [];
 }
 
 function CopyField({ label, value }: { label: string; value: string }) {

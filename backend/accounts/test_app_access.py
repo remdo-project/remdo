@@ -206,3 +206,52 @@ class AppsAndTokensPageTests(TestCase):
             reach(self.user_now()),
             "can edit 1 notebook and view every other notebook you can open, including new ones",
         )
+
+
+class NotebookAppAccessApiTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(email="owner@example.test")
+        self.other = User.objects.create_user(email="other@example.test")
+        self.own = Workspace.objects.create(owner=self.user, name="Own")
+        self.viewed = Workspace.objects.create(owner=self.other, name="Viewed")
+        WorkspaceMember.objects.create(workspace=self.viewed, user=self.user, role="view")
+        self.client.force_login(self.user)
+
+    def url(self, notebook):
+        return f"/api/notebooks/{notebook.pk}/apps"
+
+    def set_role(self, notebook, role, **headers):
+        return self.client.post(
+            self.url(notebook), {"role": role}, content_type="application/json", headers=headers
+        )
+
+    def test_apps_that_can_edit_all_notebooks_take_no_role_here(self):
+        state = self.client.get(self.url(self.viewed)).json()
+
+        self.assertEqual(state, {"allNotebooks": True, "role": "view", "roles": [], "apps": []})
+        self.assertEqual(self.set_role(self.own, "view").status_code, 400)
+
+    def test_a_notebook_gives_apps_a_role_from_the_base_up_to_the_users(self):
+        User.objects.filter(pk=self.user.pk).update(apps_edit_all=False)
+
+        self.assertEqual(self.client.get(self.url(self.viewed)).json()["roles"], ["none", "view"])
+        raised = self.set_role(self.own, "edit").json()
+        self.assertEqual((raised["role"], raised["roles"]), ("edit", ["none", "view", "edit"]))
+        self.assertEqual(AppNotebook.objects.get(user=self.user).role, "edit")
+        self.assertEqual(self.set_role(self.viewed, "edit").status_code, 400)
+
+        self.assertEqual(self.set_role(self.own, "none").json()["role"], "none")
+        self.assertFalse(AppNotebook.objects.exists())
+
+    def test_a_connected_app_cant_change_what_apps_can_do(self):
+        User.objects.filter(pk=self.user.pk).update(apps_edit_all=False)
+        self.client.logout()
+        value = secrets.token_urlsafe()
+        token = Token(type=Token.Type.ACCESS_TOKEN, user=self.user, scopes="openid")
+        token.set_value(value)
+        token.save()
+
+        response = self.set_role(self.own, "edit", Authorization=f"Bearer {value}")
+
+        self.assertIn(response.status_code, (401, 403))
+        self.assertFalse(AppNotebook.objects.exists())

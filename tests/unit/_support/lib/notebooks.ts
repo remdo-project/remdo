@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import type { AppAccess } from '#client/app/notebook/notebooks/use-notebook-access';
 import type { MemberRole, NotebookContact, NotebookEntry, NotebookMember, NotebookSharingStatus } from '#client/app/notebook/notebooks/use-notebooks';
 
 export interface TestNotebook {
@@ -44,12 +45,17 @@ export function noteSearchAnswer(matches: TestNoteMatch[], moreMatches = false) 
 /**
  * Serves `notebooks` to the signed-in user, as the notes and notebook sharing APIs
  * list them. `share` answers adding a member; an accepted member joins the notebook's list.
+ * `server.apps` is what apps can do in every notebook, which setting a role changes.
  */
 export function serveNotebooks(
   notebooks: TestNotebook[],
   share: (notebookId: string, email: string, role: MemberRole) => Promise<Response> = async () => new Response(null, { status: 404 }),
 ) {
-  const server: { notebooks: TestNotebook[]; search: NoteSearchAnswer } = { notebooks, search: () => noteSearchAnswer([]) };
+  const server: { notebooks: TestNotebook[]; search: NoteSearchAnswer; apps: AppAccess } = {
+    notebooks,
+    search: () => noteSearchAnswer([]),
+    apps: { allNotebooks: true, role: 'edit', roles: [], apps: [] },
+  };
   const added = vi.fn(async (notebookId: string, email: string, role: MemberRole) => {
     const response = await share(notebookId, email, role);
     if (response.ok) {
@@ -81,6 +87,11 @@ export function serveNotebooks(
     if (access) {
       const { email, role } = await request.json() as { email: string; role: MemberRole };
       return added(access[1]!, email, role);
+    }
+    if (/^\/api\/notebooks\/[^/]+\/tokens$/u.test(pathname)) return Response.json([]);
+    if (/^\/api\/notebooks\/[^/]+\/apps$/u.test(pathname)) {
+      if (request.method === 'POST') server.apps = { ...server.apps, ...await request.json() as Pick<AppAccess, 'role'> };
+      return Response.json(server.apps);
     }
     return new Response(null, { status: 404 });
   });
