@@ -12,13 +12,15 @@ import { DocumentSearchInput, DocumentSearchResults } from './document/DocumentS
 import DocumentToolbar from './document/DocumentToolbar';
 import { useFocusEditorInput } from './document/useFocusEditorInput';
 import { useNotebookPageTitle } from './document/useNotebookPageTitle';
-import { keepLinkKeyForSignIn } from './link-key-sign-in';
 import { useNoteRouteNavigation, useZoomRequestId } from './note-route-navigation';
 import { NotebooksError } from './notebooks/NotebooksError';
 import { useDocumentSearchModel } from './useDocumentSearchModel';
 import { useDocumentSearchShortcut } from './useDocumentSearchShortcut';
 
 type LinkedNotebook = components['schemas']['LinkedNotebook'];
+
+/** Signing in back to the link, keeping its key meanwhile. */
+interface LinkSignIn { href: string; keep: () => void }
 
 const NO_OTHER_NOTEBOOKS = [] as const;
 const ignore = () => {};
@@ -35,9 +37,9 @@ async function readLinkedNotebook(id: string, key: string, signal: AbortSignal):
 /**
  * A notebook its link opens read-only, to a visitor it isn't shared with. Nothing of it stays on the
  * device, and its account's notebooks, if any, are left as they are. A signed-out visitor, offered
- * `signInPath`, has no Home.
+ * `signIn`, has no Home.
  */
-export function LinkNotebookRoute({ linkKey, signInPath }: { linkKey: string; signInPath?: string }) {
+export function LinkNotebookRoute({ linkKey, signIn }: { linkKey: string; signIn?: LinkSignIn }) {
   const { docId, noteId } = useLoaderData<ParsedDocumentRef>();
   const [attempt, setAttempt] = useState(0);
   // A signed-out visitor has no query client, which only the account's runtime provides.
@@ -55,7 +57,7 @@ export function LinkNotebookRoute({ linkKey, signInPath }: { linkKey: string; si
   const refuse = useCallback(() => setLinked('refused'), []);
 
   let content = null;
-  if (linked === 'refused') content = <DeadLink signInPath={signInPath} />;
+  if (linked === 'refused') content = <DeadLink signInPath={signIn?.href} />;
   else if (linked === 'failed') {
     content = <NotebooksError title="Could not open this notebook" onRetry={() => { setLinked('loading'); setAttempt((count) => count + 1); }} />;
   }
@@ -66,7 +68,7 @@ export function LinkNotebookRoute({ linkKey, signInPath }: { linkKey: string; si
           linkKey={linkKey}
           notebook={linked}
           onRefused={refuse}
-          signInPath={signInPath}
+          signIn={signIn}
           zoomed={noteId !== null}
         />
       </EditorViewProvider>
@@ -75,12 +77,12 @@ export function LinkNotebookRoute({ linkKey, signInPath }: { linkKey: string; si
   return <Container className="document-route-container" component="main" fluid>{content}</Container>;
 }
 
-function LinkNotebookDocument({ notebook, linkKey, zoomed, onRefused, signInPath }: {
+function LinkNotebookDocument({ notebook, linkKey, zoomed, onRefused, signIn }: {
   notebook: LinkedNotebook;
   linkKey: string;
   zoomed: boolean;
   onRefused: () => void;
-  signInPath?: string;
+  signIn?: LinkSignIn;
 }) {
   const shellRef = useRef<HTMLDivElement | null>(null);
   const { requestZoomNoteId } = useEditorViewActions();
@@ -88,7 +90,7 @@ function LinkNotebookDocument({ notebook, linkKey, zoomed, onRefused, signInPath
   const focusEditorInput = useFocusEditorInput(shellRef);
   const { id, name, sharedBy } = notebook;
   const { navigateHome } = useNoteRouteNavigation(id);
-  const onHome = signInPath === undefined ? navigateHome : undefined;
+  const onHome = signIn === undefined ? navigateHome : undefined;
   const headingName = formatNavigationLabel(name, Number.POSITIVE_INFINITY);
   const label = formatNavigationLabel(name);
   const search = useDocumentSearchModel({
@@ -110,12 +112,12 @@ function LinkNotebookDocument({ notebook, linkKey, zoomed, onRefused, signInPath
         searchControl={<DocumentSearchInput model={search} />}
       />
       <p className="link-view-banner">
-        {signInPath === undefined
+        {signIn === undefined
           ? 'You\'re viewing with a link. It isn\'t added to your notebooks.'
           : (
               <>
                 You&apos;re viewing with a link, read-only.
-                <a href={signInPath} onClick={() => { keepLinkKeyForSignIn(id, linkKey); }}>Sign in</a>
+                <a href={signIn.href} onClick={signIn.keep}>Sign in</a>
               </>
             )}
       </p>

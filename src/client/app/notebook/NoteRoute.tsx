@@ -12,7 +12,7 @@ import { NOTEBOOK_UNAVAILABLE_STATE } from './notebooks/notebook-unavailable';
 /** Opens `/n/<id>` as the account's notebook with that ID; any other ID reports it unavailable on Home. */
 export default function NoteRoute() {
   const { docId, noteId } = useLoaderData<ParsedDocumentRef>();
-  const { notebooks, notebook, gone, unreadable } = useAccountNotebook(docId);
+  const { notebooks, notebook, gone } = useAccountNotebook(docId);
   const zoomRequestId = useZoomRequestId();
   const { navigateHome, navigateHomeToSearch, navigateToZoomNote } = useNoteRouteNavigation(docId);
   const navigate = useNavigate();
@@ -31,7 +31,7 @@ export default function NoteRoute() {
   }, [gone, location.key, navigate]);
 
   if (!notebook) {
-    return unreadable
+    return notebooks.listUnavailable && !notebooks.listed
       ? <Container className="document-route-container" component="main" fluid><NotebooksError onRetry={notebooks.retry} /></Container>
       : null;
   }

@@ -160,10 +160,8 @@ async function changeLink(account: Account, notebookId: string, role: LinkRole |
   if (result.response.status === 404) throw new Error('This notebook is no longer available.');
   // A change made elsewhere meanwhile can refuse this one, so the dialog rereads the link either way.
   await confirm(account, SHARING_QUERY, readSharing);
-  if (!result.data) {
-    const [detail] = Array.isArray(result.error) ? result.error as unknown[] : [];
-    throw new Error(typeof detail === 'string' ? detail : LINK_FAILED);
-  }
+  if (result.response.status === 400) throw new Error(result.error?.[0] ?? LINK_FAILED);
+  if (!result.data) throw new Error(LINK_FAILED);
   return result.data;
 }
 
@@ -227,10 +225,7 @@ function notebookEntry(
   };
 }
 
-/**
- * The account's notebook `docId`: `gone` once a read since opening finds the account without it,
- * `unreadable` while the account's list can't be read at all.
- */
+/** The account's notebook `docId`, `gone` once a read since opening finds the account without it. */
 export function useAccountNotebook(docId: string) {
   const notebooks = useNotebooks();
   const notebook = notebooks.notebooks.find((entry) => entry.getId() === docId);
@@ -239,7 +234,6 @@ export function useAccountNotebook(docId: string) {
     notebook,
     // A cached list may predate the notebook, so only the read since opening decides it's gone.
     gone: notebooks.listed && !notebooks.refreshing && !notebook,
-    unreadable: notebooks.listUnavailable && !notebooks.listed,
   };
 }
 

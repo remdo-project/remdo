@@ -131,7 +131,13 @@ class WorkspaceLinkView(WorkspacesView):
             self.store_key(workspace, "", was_on=True)
         return Response(NotebookLinkSerializer(workspace).data)
 
-    @extend_schema(request=None, responses={200: NotebookLinkSerializer})
+    @extend_schema(
+        request=None,
+        responses={
+            200: NotebookLinkSerializer,
+            400: OpenApiResponse({"type": "array", "items": {"type": "string"}}),
+        },
+    )
     def post(self, request, *args, **kwargs):
         """Reset the link: issue a new key, so the old one opens nothing."""
         workspace = self.owned(SETS_LINK)

@@ -39,9 +39,10 @@ test('a signed-out visitor reads a notebook through its link until the owner res
     await expect(outline).toHaveAttribute('contenteditable', 'false');
     await expect(visitor.getByText('You\'re viewing with a link, read-only.')).toBeVisible();
     await expect(visitor.getByText(/^Shared by /u)).toBeVisible();
-    // Sign-in's address carries the notebook's path, never the key.
+    // Sign-in's address carries the notebook's path, never the key, from the banner and header alike.
     const signIn = await visitor.locator('.link-view-banner').getByRole('link', { name: 'Sign in' }).getAttribute('href');
     expect(new URL(signIn!, link).searchParams.get('next')).toBe(`/?${new URLSearchParams({ next: `/n/${id}` })}`);
+    await expect(visitor.locator('[data-slot="header-links"]').getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', signIn!);
     await expect(visitor.getByRole('button', { name: /^Share notebook/u })).toHaveCount(0);
     await expect(visitor.getByRole('button', { name: 'Bold' })).toHaveCount(0);
 
@@ -82,7 +83,7 @@ test('a signed-out visitor reads a notebook through its link until the owner res
     const signingIn = await signInContext.newPage();
     const detachSigningIn = attachPageGuards(signingIn);
     await signingIn.goto(link);
-    await signingIn.locator('.link-view-banner').getByRole('link', { name: 'Sign in' }).click();
+    await signingIn.locator('[data-slot="header-links"]').getByRole('link', { name: 'Sign in' }).click();
     await signingIn.getByRole('textbox', { name: 'Email:', exact: true }).fill(newcomer.email);
     await signingIn.getByLabel(/^Password/u).fill(newcomer.password);
     await signingIn.getByRole('button', { name: 'Sign in', exact: true }).click();

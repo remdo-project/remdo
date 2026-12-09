@@ -815,6 +815,14 @@ export interface operations {
                     "application/json": components["schemas"]["NotebookLink"];
                 };
             };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
         };
     };
     notebooks_tokens_list: {

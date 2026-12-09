@@ -11,6 +11,7 @@ import type { UIMatch } from 'react-router-dom';
 import type { SessionGateState } from '#client/app/session/client';
 import { LogoutProvider, useLogout } from '#client/app/session/useLogout';
 import { createSignInPath } from '#client/app/session/post-auth-path';
+import { linkSignIn } from './link-key-sign-in';
 import BuildStatus from '#client/ui/BuildStatus';
 import UnsyncedLogoutDialog from '#client/ui/UnsyncedLogoutDialog';
 import { DevToolbarLinksSeam } from './DevToolbarSeam';
@@ -80,13 +81,14 @@ function AppFrameContent() {
       trackAnalyticsEvent('app-opened');
     }
   }, [signedIn]);
+  const linkExit = linkSignIn(location);
   const headerLinks = connectionUnavailable ? null : (
     <>
       <a href="/blog/">Blog</a>
       <a className="site-about" href="/about/">About</a>
       {signedIn && <span className="shared-documents-host" ref={setSharedDocumentsHost} />}
       {signedIn && <Link to="/sign-out">Logout</Link>}
-      {signedOut && <a href={createSignInPath(location.search)}>Sign in</a>}
+      {signedOut && <a href={linkExit?.href ?? createSignInPath(location.search)} onClick={linkExit?.keep}>Sign in</a>}
       <DevToolbarLinksSeam />
     </>
   );
