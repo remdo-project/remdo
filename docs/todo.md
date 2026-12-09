@@ -245,7 +245,8 @@ After cutover:
 
 - **Note layer.** `resolve(uri)` for `note:` across the account's notebooks.
   Until then an
-  `@` note link in a notebook's document saves as an editor-document route
+  `@` note link in a notebook's document, typed or imported from an editor
+  document, saves as an editor-document route
   rather than a `note:` link, and a link target without a scheme opens as
   `https://` plus the target rather than resolving against its document's file.
   Such a route names its target's cache ID, written nowhere in the file, so

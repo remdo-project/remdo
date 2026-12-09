@@ -159,10 +159,11 @@ class Reader {
   }
 
   checkText(node: LexicalNode) {
-    if ($isNoteLinkNode(node)) unsupported(node);
+    // Without its document a note link reads as a link to nowhere.
+    if ($isNoteLinkNode(node) && !node.getDocId()) unsupported(node);
     if ($isLinkNode(node)) {
       for (const child of node.getChildren()) this.checkText(child);
-    } else if (!$isDateNode(node) && !($isTextNode(node) && !(node.getFormat() & ~SUPPORTED_FORMATS) && !node.getStyle())) {
+    } else if (!$isDateNode(node) && !$isLineBreakNode(node) && !($isTextNode(node) && !(node.getFormat() & ~SUPPORTED_FORMATS) && !node.getStyle())) {
       unsupported(node);
     }
   }
