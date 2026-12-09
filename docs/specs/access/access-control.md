@@ -259,9 +259,11 @@ connections keep their authorization until disconnect.
 An access token lets Git read, through
 [Git access](../notebooks/store.md#git-access), every notebook its user can
 open, new ones included, or exactly one of them; it authenticates nothing else.
-Its role is **Can view**, [capped](#apps-and-tokens) by its user's access, so
-Git answers a notebook outside its scope, or one its user can no longer open,
-as missing. A token can't be changed. It works until it is revoked, deleting
+Its role is **Can view**, [capped](#apps-and-tokens) by its user's access.
+Git refuses a notebook outside a token's scope as a failed sign-in, which
+makes a Git credential helper drop the saved token so another can be entered;
+it answers a notebook the user can no longer open as missing. A token can't be
+changed. It works until it is revoked, deleting
 its notebook deletes it, and a deactivated account's tokens authenticate
 nothing. **Deterministic.**
 

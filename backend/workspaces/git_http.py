@@ -84,6 +84,12 @@ def _basic_password(request):
         return None
 
 
+def _challenge(message):
+    response = _plain(401, message)
+    response["WWW-Authenticate"] = 'Basic realm="RemDo"'
+    return response
+
+
 def _readable_notebook(request, notebook_id):
     """The notebook the request's access token may read, or the response refusing the request.
 
@@ -94,9 +100,13 @@ def _readable_notebook(request, notebook_id):
     token = _basic_password(request)
     access_token = access_tokens.authenticate(token) if token else None
     if access_token is None:
-        response = _plain(401, "Invalid access token." if token else "An access token is required.")
-        response["WWW-Authenticate"] = 'Basic realm="RemDo"'
-        return None, response
+        return None, _challenge(
+            "Invalid access token." if token else "An access token is required."
+        )
+    # Only a 401 makes Git drop a credential helper's saved token, which is saved per host, so
+    # another notebook's token can be entered. It depends on the scope alone, revealing nothing.
+    if access_token.notebook_id not in (None, notebook_id):
+        return None, _challenge("This access token can't read this notebook.")
     workspace = access_tokens.read(access_token, notebook_id)
     if workspace is None:
         return None, _plain(404, "Repository not found.")

@@ -167,9 +167,28 @@ class GitAccessTests(LiveServerTestCase):
         token = access_tokens.issue(self.owner, "Backup", self.workspace.pk)
 
         self.clone(token)
-        result = self.git("clone", self.url(token, other.pk), "refused")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("remote: Repository not found.", result.stderr)
+        for notebook_id in (other.pk, "missing"):
+            result = self.git("clone", self.url(token, notebook_id), "refused")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("remote: This access token can't read this notebook.", result.stderr)
+            self.assertIn("Authentication failed", result.stderr)
+
+    def test_a_credential_helper_drops_a_token_refused_for_another_notebook(self):
+        other = Workspace.objects.create(name="Other", owner=self.owner)
+        token = access_tokens.issue(self.owner, "Backup", self.workspace.pk)
+        saved = self.home / "credentials"
+        host = self.live_server_url.removeprefix("http://")
+        saved.write_text(f"http://git:{token}@{host}\n")
+
+        result = self.git(
+            "-c",
+            f"credential.helper=store --file={saved}",
+            "clone",
+            f"http://{host}/git/{other.pk}/other.git",
+        )
+
+        self.assertIn("Authentication failed", result.stderr)
+        self.assertEqual(saved.read_text(), "")
 
     def test_a_token_reaches_nothing_its_user_can_no_longer_open(self):
         self.save("- one\n")
