@@ -70,6 +70,15 @@ class GitTokensPageTests(TestCase):
 
         self.assertEqual(git_tokens.user_for(token), other)
 
+    def test_the_api_creates_a_working_token_up_to_the_limit(self):
+        created = self.client.post("/api/git-tokens")
+
+        self.assertEqual(created.status_code, 201)
+        self.assertEqual(git_tokens.user_for(created.json()["token"]), self.user)
+        for _ in range(git_tokens.LIMIT - 1):
+            git_tokens.issue(self.user, "Laptop")
+        self.assertEqual(self.client.post("/api/git-tokens").status_code, 409)
+
     def test_signing_in_is_required(self):
         self.client.logout()
 

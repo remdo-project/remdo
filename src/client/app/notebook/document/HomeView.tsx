@@ -140,6 +140,7 @@ function NotebookList({
   highlightId,
   highlightInput,
   onSelect,
+  onClone,
   onDelete,
   onRename,
   onShare,
@@ -150,6 +151,7 @@ function NotebookList({
   highlightId: string | null;
   highlightInput: ActiveInput;
   onSelect: (entry: NotebookEntry) => void;
+  onClone: (note: NotebookEntry, trigger: HTMLButtonElement | null) => void;
   onDelete: (note: NotebookEntry, trigger: HTMLButtonElement | null) => void;
   onRename: (note: NotebookEntry, trigger: HTMLButtonElement | null) => void;
   onShare: (note: NotebookEntry, trigger: HTMLButtonElement | null) => void;
@@ -175,7 +177,7 @@ function NotebookList({
               menuTargetId={menuTargetId}
               onActivate={onActivate}
             >
-              <DocumentMenu label={label} note={note} onDelete={onDelete} onRename={onRename} onShare={onShare} />
+              <DocumentMenu label={label} note={note} onClone={onClone} onDelete={onDelete} onRename={onRename} onShare={onShare} />
               <button
                 aria-describedby={sharedNote ? sharedId : undefined}
                 className="home-doc remdo-interaction-surface"
@@ -222,7 +224,7 @@ export function HomeView({
   const arrivalFocusSettledRef = useRef(false);
   const listId = useId();
   const coarsePointer = useCoarsePointer();
-  const { documentDialog, openDelete, openRename, openShare } = useDocumentDialogs(headingRef);
+  const { documentDialog, openClone, openDelete, openRename, openShare } = useDocumentDialogs(headingRef);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState<{ id: string | null; input: ActiveInput | null }>({ id: null, input: null });
   const lastInputRef = useRef<LastInput>('keyboard');
@@ -460,6 +462,7 @@ export function HomeView({
             highlightId={highlightId}
             highlightInput={highlightInput}
             documents={visibleDocuments}
+            onClone={openClone}
             onDelete={openDelete}
             onRename={openRename}
             onSelect={onSelectNotebook}

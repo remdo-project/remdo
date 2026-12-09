@@ -242,8 +242,8 @@ The [MCP server](../integrations/mcp.md) accepts only tokens with the `openid`
 scope and issued for it as their target resource
 ([RFC 8707](https://www.rfc-editor.org/rfc/rfc8707)); the API accepts a token
 whatever its resource. Account pages, sign-out,
-administration, and connected-app
-management accept only the browser session. Access tokens are short-lived; the
+administration, connected-app management, and creating a
+[Git token](#git-tokens) accept only the browser session. Access tokens are short-lived; the
 application renews them with a refresh token that each renewal replaces.
 
 A signed-in user's **Connected apps** page lists the applications they granted

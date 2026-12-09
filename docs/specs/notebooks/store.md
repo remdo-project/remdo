@@ -94,13 +94,22 @@ callers.
 2. A fetch returns everything committed until it seals the head, and every
    revision it returns stays unchanged, so later fetches fast-forward.
    **Deterministic.**
-3. A notebook without commits clones as an empty repository. Git can't learn
-   its branch then, so a clone made with `main` as its default branch pulls
-   later revisions with a plain `git pull`.
+3. A fetch of a notebook without commits first gives it an empty revision, so
+   every clone checks out `main` and pulls later revisions with a plain
+   `git pull`.
 4. Git access is read-only: Git shows a push's refusal as
    `RemDo Git access is read-only.` A request without a valid token is refused
    before the notebook is looked up, and a notebook the token's user can't
    open is refused as if it didn't exist. **Deterministic.**
+5. **Clone with Git…** in a notebook's [quick action menu](../outliner/menu.md)
+   opens a dialog that names the notebook. It gives a copyable plain
+   `git clone` command into a folder named after the notebook and safe to paste
+   into a shell. It states that a Git token is the password, creates one in
+   place and shows it only then. It links to the
+   [Git tokens](../access/access-control.md#git-tokens) page, and points there
+   when the user holds the most tokens allowed. A closing note, apart from the
+   setup steps, mentions `git pull` for later edits and states that Git access
+   is read-only.
 
 ## Future
 

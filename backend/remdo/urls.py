@@ -7,7 +7,7 @@ from accounts.delegated import (
     token,
     unavailable,
 )
-from accounts.git_tokens import git_tokens
+from accounts.git_tokens import GitTokenCreateView, git_tokens
 from accounts.views import (
     LoginView,
     admin_logout,
@@ -78,6 +78,7 @@ urlpatterns = [
     path("admin/logout/", admin_logout),
     path("admin/", admin.site.urls),
     path("api/auth/", include("accounts.headless_urls")),
+    path("api/git-tokens", GitTokenCreateView.as_view()),
     path("api/health", views.HealthView.as_view()),
     path("api/config", views.ConfigView.as_view()),
     path("api/current-user", views.CurrentUserView.as_view()),

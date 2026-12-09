@@ -90,7 +90,7 @@ function NotebookDocument({ notebook, notebooks, zoomed, onClose, onDeleted, onO
   const { userId } = useUserDataRuntime();
   const zoomPath = useZoomPath();
   const editorSession = useEditorSession();
-  const { documentDialog, openDelete, openShare } = useDocumentDialogs(headingRef, () => {
+  const { documentDialog, openClone, openDelete, openShare } = useDocumentDialogs(headingRef, () => {
     renameTriggerRef.current = null;
     // eslint-disable-next-line react/dom-no-flush-sync -- An open name field's blocker would otherwise cancel leaving the deleted notebook.
     flushSync(() => setRenameOpening(null));
@@ -193,6 +193,7 @@ function NotebookDocument({ notebook, notebooks, zoomed, onClose, onDeleted, onO
             <DocumentMenu
               label={label}
               note={notebook}
+              onClone={openClone}
               onDelete={openDelete}
               onShare={openShare}
               view={editorSession?.view}

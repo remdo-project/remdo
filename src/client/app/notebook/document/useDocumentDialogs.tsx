@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import type { NotebookEntry } from '../notebooks/use-notebooks';
 import { DocumentDeleteDialog } from './DocumentDeleteDialog';
 import { DocumentRenameDialog } from './DocumentRenameDialog';
+import { NotebookCloneDialog } from '../notebooks/NotebookCloneDialog';
 import { NotebookShareDialog } from '../notebooks/NotebookShareDialog';
 
-type DialogKind = 'delete' | 'rename' | 'share';
+type DialogKind = 'clone' | 'delete' | 'rename' | 'share';
 interface Target {
   kind: DialogKind;
   note: NotebookEntry;
@@ -42,10 +43,12 @@ export function useDocumentDialogs(fallbackRef: { current: HTMLElement | null },
   };
 
   return {
+    openClone: open('clone'),
     openDelete: open('delete'),
     openRename: open('rename'),
     openShare: open('share'),
     documentDialog: target && {
+      clone: <NotebookCloneDialog key={target.note.getId()} note={target.note} onClose={close} />,
       delete: (
         <DocumentDeleteDialog
           key={target.note.getId()}

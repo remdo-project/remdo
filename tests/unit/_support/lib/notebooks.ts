@@ -84,6 +84,7 @@ export const testNotebookEntry = (id: string, text: string, sharing: NotebookSha
   canRename: () => true,
   canShareWith: () => false,
   canDelete: () => true,
+  canClone: () => sharing !== null,
   getSharing: () => sharing,
   getMembers: () => [],
   getSharingSuggestions: () => [],

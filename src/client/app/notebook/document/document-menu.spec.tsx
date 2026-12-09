@@ -18,6 +18,7 @@ const renderMenu = (props: Partial<Parameters<typeof DocumentMenu>[0]> = {}) => 
       <DocumentMenu
         label="Ideas"
         note={notebook({ canRename: true, canShareWith: true, canDelete: true })}
+        onClone={vi.fn()}
         onDelete={vi.fn()}
         onShare={vi.fn()}
         {...props}
@@ -39,6 +40,16 @@ describe('document menu', () => {
     await openMenu();
 
     expect(itemNames()).toEqual(['Rename…', 'Share…', 'Delete…']);
+  });
+
+  it('offers Git cloning for a notebook shared with the user', async () => {
+    const onClone = vi.fn();
+    renderMenu({ note: { ...testNotebookEntry('ideas', 'Ideas', 'shared-with-you'), canDelete: () => false }, onClone });
+    await openMenu();
+
+    expect(itemNames()).toEqual(['Clone with Git…']);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Clone with Git…' }));
+    expect(onClone).toHaveBeenCalledTimes(1);
   });
 
   it('adds the view actions after the document actions when a view is open', async () => {

@@ -16,6 +16,7 @@ from .models import FILE_MAX_BYTES, PATH_MAX_LENGTH, GitObject, Workspace
 
 # A workspace's one document, until multi-file workspaces return.
 README = "README.md"
+START_MESSAGE = "Start the notebook"
 CONTINUE_WITHIN = timedelta(minutes=2)
 # A Git identity's name can't hold these, or the commit header doesn't parse.
 IDENT_FORBIDDEN = str.maketrans("", "", "<>\n\0")
@@ -291,17 +292,40 @@ def _apply(workspace, author, message, prepared, folders, continuing):
 
 
 def seal(workspace):
-    """Seal the open head, so no commit can change it, and return the head's commit ID."""
-    if not workspace.head_open:
+    """Seal the open head, so no commit can change it, and return the head's commit ID. A
+    notebook without commits first gets an empty revision, as Git can't learn the branch of a
+    repository without one."""
+    if workspace.head and not workspace.head_open:
         # A sealed head never changes, so returning it needs no lock.
         return workspace.head
     with transaction.atomic():
         locked = Workspace.objects.select_for_update().get(pk=workspace.pk)
-        if locked.head_open:
+        if locked.head is None:
+            _start(locked)
+        elif locked.head_open:
             _seal(locked)
-            locked.save(update_fields=["head_open"])
+        locked.save(update_fields=["head", "head_open"])
     workspace.head, workspace.head_open = locked.head, False
     return locked.head
+
+
+def _start(locked):
+    tree = Tree()
+    revision = Commit()
+    revision.tree = tree.id
+    revision.author = revision.committer = ident(locked.owner)
+    revision.author_time = revision.commit_time = int(timezone.now().timestamp())
+    revision.author_timezone = revision.commit_timezone = 0
+    revision.message = START_MESSAGE.encode()
+    GitObject.objects.bulk_create(
+        [
+            GitObject(
+                workspace=locked, oid=obj.id.decode(), type=obj.type_num, data=obj.as_raw_string()
+            )
+            for obj in (tree, revision)
+        ]
+    )
+    locked.head = revision.id.decode()
 
 
 def _seal(locked):

@@ -7,6 +7,7 @@ import type { NotebookEntry } from '../notebooks/use-notebooks';
 export function DocumentMenu({
   label,
   note,
+  onClone,
   onDelete,
   onRename,
   onShare,
@@ -14,6 +15,7 @@ export function DocumentMenu({
 }: {
   label: string;
   note: NotebookEntry;
+  onClone: (note: NotebookEntry, trigger: HTMLButtonElement | null) => void;
   onDelete: (note: NotebookEntry, trigger: HTMLButtonElement | null) => void;
   onRename?: (note: NotebookEntry, trigger: HTMLButtonElement | null) => void;
   onShare: (note: NotebookEntry, trigger: HTMLButtonElement | null) => void;
@@ -23,8 +25,9 @@ export function DocumentMenu({
   const [isOpen, setIsOpen] = useState(false);
   const rename = note.canRename() ? onRename : undefined;
   const canShare = note.canShareWith();
+  const canClone = note.canClone();
   const canDelete = note.canDelete();
-  const hasActions = Boolean(rename) || canShare || canDelete;
+  const hasActions = Boolean(rename) || canShare || canClone || canDelete;
   if (!hasActions && !view) return null;
 
   const handleViewShortcut = (event: KeyboardEvent<HTMLElement>) => {
@@ -60,6 +63,11 @@ export function DocumentMenu({
                 {canShare && (
                   <MenuItem onAction={() => onShare(note, triggerRef.current)}>
                     Share…
+                  </MenuItem>
+                )}
+                {canClone && (
+                  <MenuItem onAction={() => onClone(note, triggerRef.current)}>
+                    Clone with Git…
                   </MenuItem>
                 )}
                 {canDelete && (

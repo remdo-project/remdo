@@ -191,6 +191,14 @@ class DelegatedAccessTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertTrue(response["Location"].startswith("/accounts/login/"))
 
+    def test_a_delegated_token_cannot_create_git_tokens(self):
+        tokens = self.grant()
+
+        response = self.client.post("/api/git-tokens", headers=self.bearer(tokens["access_token"]))
+
+        self.assertIn(response.status_code, (401, 403))
+        self.assertFalse(self.user.git_tokens.exists())
+
     def test_staff_accounts_cannot_grant_or_keep_delegated_access(self):
         tokens = self.grant()
         self.user.is_staff = True
