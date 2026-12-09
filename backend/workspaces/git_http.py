@@ -97,7 +97,7 @@ def _readable_notebook(request, notebook_id):
         response = _plain(401, "Invalid access token." if token else "An access token is required.")
         response["WWW-Authenticate"] = 'Basic realm="RemDo"'
         return None, response
-    workspace = access_tokens.notebooks(access_token).filter(pk=notebook_id).first()
+    workspace = access_tokens.read(access_token, notebook_id)
     if workspace is None:
         return None, _plain(404, "Repository not found.")
     return workspace, None

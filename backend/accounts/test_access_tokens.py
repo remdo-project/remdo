@@ -26,7 +26,11 @@ class AccessTokensPageTests(TestCase):
         self.assertContains(listed, "Never used")
         self.assertNotContains(listed, token)
 
-        self.assertEqual(access_tokens.authenticate(token).user, self.user)
+        access_token = access_tokens.authenticate(token)
+        self.assertEqual(access_token.user, self.user)
+        self.assertContains(self.client.get(PAGE), "Never used")
+        home = Workspace.objects.accessible_to(self.user).get()
+        self.assertEqual(access_tokens.read(access_token, home.pk), home)
         self.assertContains(self.client.get(PAGE), "Last used")
 
         revoke = re.search(r'name="revoke"\s+value="(\d+)"', listed.content.decode())[1]
@@ -92,6 +96,17 @@ class AccessTokensPageTests(TestCase):
         everywhere, backup = self.user.access_tokens.all()
         self.assertLessEqual({notes, plans}, set(access_tokens.notebooks(everywhere)))
         self.assertCountEqual(access_tokens.notebooks(backup), [plans])
+
+    def test_a_refused_read_is_not_a_use(self):
+        notes = Workspace.objects.create(name="Notes", owner=self.user)
+        plans = Workspace.objects.create(name="Plans", owner=self.user)
+        access_tokens.issue(self.user, "Backup", notes.pk)
+        backup = self.user.access_tokens.get()
+
+        self.assertIsNone(access_tokens.read(backup, plans.pk))
+
+        backup.refresh_from_db()
+        self.assertIsNone(backup.last_used_at)
 
     def test_a_notebook_the_user_cant_open_creates_no_token(self):
         other = User.objects.create_user("other@example.test", "Other-password-123")

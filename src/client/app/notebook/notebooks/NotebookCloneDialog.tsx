@@ -1,6 +1,6 @@
 import { Anchor, Button, Divider, Group, Stack, Text, TextInput } from '@mantine/core';
 import { useClipboard } from '@mantine/hooks';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { formatNavigationLabel } from '#client/ui/navigation-label';
 import { RemdoDialog } from '#client/ui/RemdoDialog';
@@ -23,9 +23,11 @@ function lastUse(lastUsedAt: string | null) {
   return `Last used ${day}`;
 }
 
+const notebookTokensKey = (notebookId: string) => ['notebook-tokens', notebookId];
+
 function useNotebookTokens(notebookId: string): ListedToken[] {
   const { data } = useQuery({
-    queryKey: ['notebook-tokens', notebookId],
+    queryKey: notebookTokensKey(notebookId),
     queryFn: async ({ signal }) => requireData(
       await api.GET('/api/notebooks/{notebook_id}/tokens', { params: { path: { notebook_id: notebookId } }, signal }),
     ),
@@ -52,6 +54,7 @@ function CopyField({ label, value }: { label: string; value: string }) {
 
 export function NotebookCloneDialog({ note, onClose }: { note: NotebookEntry; onClose: () => void }) {
   const name = note.getText();
+  const queryClient = useQueryClient();
   const tokens = useNotebookTokens(note.getId());
   const hasTokens = tokens.length > 0;
   const [tokenState, setTokenState] = useState<TokenState>({ status: 'idle' });
@@ -60,8 +63,12 @@ export function NotebookCloneDialog({ note, onClose }: { note: NotebookEntry; on
   const createToken = async () => {
     setTokenState({ status: 'pending' });
     const result = await api.POST('/api/tokens').catch(() => null);
-    if (result?.data) setTokenState({ status: 'created', token: result.data.token });
-    else setTokenState({ status: result?.response.status === 409 ? 'full' : 'failed' });
+    if (result?.data) {
+      setTokenState({ status: 'created', token: result.data.token });
+      void queryClient.invalidateQueries({ queryKey: notebookTokensKey(note.getId()) });
+    } else {
+      setTokenState({ status: result?.response.status === 409 ? 'full' : 'failed' });
+    }
   };
 
   const tokensPage = (text: string) => (

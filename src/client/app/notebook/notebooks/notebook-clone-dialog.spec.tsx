@@ -67,6 +67,9 @@ describe('notebook clone dialog', () => {
     expect(screen.queryByRole('button', { name: 'Create access token' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Manage apps and tokens' })).toHaveAttribute('href', '/accounts/apps-and-tokens/');
     expect(fetch.mock.calls.filter(([request]) => new URL(request.url).pathname === '/api/tokens')).toHaveLength(1);
+    await vi.waitFor(() => {
+      expect(fetch.mock.calls.filter(([request]) => new URL(request.url).pathname === '/api/notebooks/w1/tokens')).toHaveLength(2);
+    });
   });
 
   it('lists the tokens that can view the notebook, with the page link under the list', async () => {

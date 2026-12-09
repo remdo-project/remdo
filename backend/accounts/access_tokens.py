@@ -39,6 +39,9 @@ def issue(user, name, notebook_id=None):
         return None
     notebook = None
     if notebook_id is not None:
+        # PostgreSQL text can't hold NUL, so no notebook ID does.
+        if "\0" in notebook_id:
+            return None
         notebook = Workspace.objects.accessible_to(user).filter(pk=notebook_id).first()
         if notebook is None:
             return None
@@ -55,21 +58,25 @@ def issue(user, name, notebook_id=None):
 
 
 def authenticate(token):
-    """The token of an active user matching `token`, or None; records the use."""
-    now = timezone.now()
-    found = (
+    """The token of an active user matching `token`, or None."""
+    return (
         AccessToken.objects.select_related("user")
         .filter(digest=_digest(token), user__is_active=True)
         .first()
     )
-    if found is None:
-        return None
+
+
+def read(access_token, notebook_id):
+    """The notebook `notebook_id` if `access_token` reaches it, recording the use, or None."""
+    notebook = notebooks(access_token).filter(pk=notebook_id).first()
+    now = timezone.now()
     # The page shows the day of last use, so one write a day is enough.
-    if found.last_used_at is None or timezone.localdate(found.last_used_at) < timezone.localdate(
-        now
+    if notebook is not None and (
+        access_token.last_used_at is None
+        or timezone.localdate(access_token.last_used_at) < timezone.localdate(now)
     ):
-        AccessToken.objects.filter(pk=found.pk).update(last_used_at=now)
-    return found
+        AccessToken.objects.filter(pk=access_token.pk).update(last_used_at=now)
+    return notebook
 
 
 def reaching(user, notebook):
