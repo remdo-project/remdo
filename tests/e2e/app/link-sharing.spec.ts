@@ -36,6 +36,9 @@ test('a signed-out visitor reads a notebook through its link until the owner res
     await expect(outline).toHaveAttribute('contenteditable', 'false');
     await expect(visitor.getByText('You\'re viewing with a link, read-only.')).toBeVisible();
     await expect(visitor.getByText(/^Shared by /u)).toBeVisible();
+    // Signing in returns to the notebook, without the key.
+    const signIn = await visitor.locator('.link-view-banner').getByRole('link', { name: 'Sign in' }).getAttribute('href');
+    expect(new URL(signIn!, link).searchParams.get('next')).toBe(`/?${new URLSearchParams({ next: `/n/${id}` })}`);
     await expect(visitor.getByRole('button', { name: /^Share notebook/u })).toHaveCount(0);
     await expect(visitor.getByRole('button', { name: 'Bold' })).toHaveCount(0);
 

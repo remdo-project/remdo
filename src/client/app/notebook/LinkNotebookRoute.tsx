@@ -55,7 +55,7 @@ export function LinkNotebookRoute({ linkKey, signInPath }: { linkKey: string; si
   let content = null;
   if (linked.data === null) content = <DeadLink signInPath={signInPath} />;
   else if (linked.failed) {
-    content = <NotebooksError onRetry={() => { setLinked({}); setAttempt((count) => count + 1); }} />;
+    content = <NotebooksError title="Could not open this notebook" onRetry={() => { setLinked({}); setAttempt((count) => count + 1); }} />;
   }
   else if (linked.data) {
     content = (

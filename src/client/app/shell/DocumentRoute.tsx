@@ -19,7 +19,7 @@ export default function DocumentRoute() {
   }
   if (sessionState.status === 'unauthenticated') {
     return linkKey
-      ? <LinkNotebookRoute key={`${docId}#${linkKey}`} linkKey={linkKey} signInPath={createSignInPath('')} />
+      ? <LinkNotebookRoute key={`${docId}#${linkKey}`} linkKey={linkKey} signInPath={createSignInPath(createPostAuthNextSearch(location))} />
       : <Navigate replace to={`/${createPostAuthNextSearch(location)}`} />;
   }
   return (
@@ -31,12 +31,13 @@ export default function DocumentRoute() {
 
 function AccountDocument({ linkKey }: { linkKey: string | null }) {
   const { docId } = useLoaderData<ParsedDocumentRef>();
-  const { notebooks, listed, refreshing } = useNotebooks();
+  const { notebooks, listed, refreshing, listUnavailable } = useNotebooks();
   const absent = listed && !notebooks.some((entry) => entry.getId() === docId);
   // A cached list may predate the notebook, so only a read since opening decides that the account
   // lacks it; later rereads keep that decision rather than remounting the view each time.
   const [absentFor, setAbsentFor] = useState<string | null>(null);
   if (absent && !refreshing && absentFor !== docId) setAbsentFor(docId);
-  const viaLink = linkKey !== null && absent && absentFor === docId;
+  // The link opens the notebook whether or not the account's list can be read.
+  const viaLink = linkKey !== null && ((absent && absentFor === docId) || (listUnavailable && !listed));
   return viaLink ? <LinkNotebookRoute key={`${docId}#${linkKey}`} linkKey={linkKey} /> : <NoteRoute />;
 }
