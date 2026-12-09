@@ -85,6 +85,8 @@ urlpatterns = [
     path("api/mcp/current-user", mcp_user),
     path("api/notebooks", workspaces.WorkspaceSharingListView.as_view()),
     re_path(rf"^api/notebooks/{NOTEBOOK_ID}/access$", workspaces.WorkspaceShareView.as_view()),
+    re_path(rf"^api/notebooks/{NOTEBOOK_ID}/link$", workspaces.WorkspaceLinkView.as_view()),
+    re_path(rf"^api/linked-notebooks/{NOTEBOOK_ID}$", workspaces.LinkedNotebookView.as_view()),
     re_path(rf"^api/notebooks/{NOTEBOOK_ID}/tokens$", NotebookAccessTokenListView.as_view()),
     path("api/notes", notes.CallView.as_view()),
     path("api/notes/<path:ref>", notes.NoteView.as_view()),

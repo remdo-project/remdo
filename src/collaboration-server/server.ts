@@ -20,7 +20,7 @@ import {
   DOCUMENT_LIST_KEEPALIVE_INTERVAL_MS,
   DOCUMENT_LIST_PATH,
 } from '#platform/net/document-list-socket';
-import { notebookRoom, notebookOfRoom as notebookOf } from '#platform/net/notebook-room';
+import { LINK_KEY_HEADER, notebookRoom, notebookOfRoom as notebookOf } from '#platform/net/notebook-room';
 
 export const INTERNAL_SECRET_HEADER = 'X-Remdo-Collaboration-Secret';
 
@@ -35,6 +35,13 @@ const TAKEN = { source: 'local', skipStoreHooks: true } as const;
 // Every Yjs client ID stays in the state each load and save carries; 5000 cost about 115 KB and
 // 13 ms per save, well before either slows a room.
 const MANY_CLIENT_IDS = 5000;
+
+// Whom an access notice names: a user, or everyone holding the notebook's link.
+const LINK_HOLDERS = '\0link';
+
+interface AccessContext { userId?: string; accessSubject: string; accessChangesSeen: number }
+
+interface AccessNotice { userIds: string[]; link?: boolean }
 
 interface ServerOptions {
   port: number;
@@ -107,13 +114,13 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
   const warnedClientIds = new WeakSet<Document>();
   // By room name, so a client joining a room reloaded since its save was refused still learns it.
   const saveRefusals = new Map<string, string>();
-  // Numbers access notices; each room and user maps to its latest, so a connection authorized
-  // before one naming its user stops.
+  // Numbers access notices; each room and subject maps to its latest, so a connection authorized
+  // before one naming its subject stops.
   let accessChanges = 0;
   const accessNotices = new Map<string, number>();
-  const accessKey = (room: string, userId: string | undefined) => `${room}\0${userId}`;
-  const accessChangedSince = (room: string, context: { userId?: string; accessChangesSeen: number }) =>
-    (accessNotices.get(accessKey(room, context.userId)) ?? 0) > context.accessChangesSeen;
+  const accessKey = (room: string, subject: string) => `${room}\0${subject}`;
+  const accessChangedSince = (room: string, context: AccessContext) =>
+    (accessNotices.get(accessKey(room, context.accessSubject)) ?? 0) > context.accessChangesSeen;
   let revision = 0;
   let stopping = false;
   let server: Server;
@@ -171,20 +178,20 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
   }
 
   /** Read a notice naming users, answering 403 and returning null without the internal secret. */
-  async function readNoticeUserIds(request: IncomingMessage, response: ServerResponse): Promise<string[] | null> {
+  async function readNotice(request: IncomingMessage, response: ServerResponse): Promise<AccessNotice | null> {
     if (!holdsSecret(request)) {
       response.writeHead(403).end();
       return null;
     }
     const chunks: Buffer[] = [];
     for await (const chunk of request) chunks.push(Buffer.from(chunk));
-    return (JSON.parse(Buffer.concat(chunks).toString()) as { userIds: string[] }).userIds;
+    return JSON.parse(Buffer.concat(chunks).toString()) as AccessNotice;
   }
 
   async function relayDocumentListNotice(request: IncomingMessage, response: ServerResponse) {
-    const userIds = await readNoticeUserIds(request, response);
-    if (!userIds) return;
-    for (const userId of userIds) {
+    const notice = await readNotice(request, response);
+    if (!notice) return;
+    for (const userId of notice.userIds) {
       for (const listener of documentListSockets.get(userId) ?? []) listener.send(DOCUMENT_LIST_CHANGED);
     }
     response.writeHead(204).end();
@@ -341,14 +348,15 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
    * access.
    */
   async function takeAccessNotice(request: IncomingMessage, response: ServerResponse, notebook: string) {
-    const userIds = await readNoticeUserIds(request, response);
-    if (!userIds) return;
+    const notice = await readNotice(request, response);
+    if (!notice) return;
     response.writeHead(204).end();
     const room = notebookRoom(notebook);
+    const subjects = notice.link ? [...notice.userIds, LINK_HOLDERS] : notice.userIds;
     accessChanges += 1;
-    for (const userId of userIds) accessNotices.set(accessKey(room, userId), accessChanges);
+    for (const subject of subjects) accessNotices.set(accessKey(room, subject), accessChanges);
     for (const connection of server.hocuspocus.documents.get(room)?.getConnections() ?? []) {
-      if (userIds.includes(connection.context.userId)) connection.webSocket.close();
+      if (subjects.includes((connection.context as AccessContext).accessSubject)) connection.webSocket.close();
     }
   }
 
@@ -438,10 +446,15 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
         throw null;
       }
     },
-    async onAuthenticate({ documentName, requestHeaders, connectionConfig }) {
+    async onAuthenticate({ documentName, requestHeaders, connectionConfig, token }): Promise<AccessContext> {
       if (notebookOf(documentName) === null) throw new Error('collaboration.access-denied');
       const accessChangesSeen = accessChanges;
-      const headers = { ...internalHeaders, Cookie: requestHeaders.get('cookie') ?? '', Origin: requestHeaders.get('origin') ?? '' };
+      const headers = {
+        ...internalHeaders,
+        Cookie: requestHeaders.get('cookie') ?? '',
+        Origin: requestHeaders.get('origin') ?? '',
+        ...(token ? { [LINK_KEY_HEADER]: token } : {}),
+      };
       let response: Awaited<ReturnType<typeof requestDjango>>;
       try {
         response = await requestDjango(endpoint(documentName, 'authorize'), {
@@ -452,9 +465,11 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
       }
       if ([403, 404].includes(response.status)) throw new Error('collaboration.access-denied');
       if (!response.ok) throw new CollaborationUnavailable();
-      const { userId, canEdit } = JSON.parse(response.body.toString()) as { userId?: string; canEdit?: boolean };
+      const { userId, canEdit, viaLink } = JSON.parse(response.body.toString()) as {
+        userId?: string; canEdit?: boolean; viaLink?: boolean;
+      };
       connectionConfig.readOnly = canEdit !== true;
-      return { userId, accessChangesSeen };
+      return { userId, accessSubject: viaLink ? LINK_HOLDERS : userId!, accessChangesSeen };
     },
     // Hocuspocus applies messages queued during authorization before `connected`, so a notice
     // that arrived meanwhile is honored here; the client reconnects under its current access.

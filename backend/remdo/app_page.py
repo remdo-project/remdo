@@ -14,7 +14,10 @@ from django.views.decorators.http import require_http_methods, require_safe
 @never_cache
 @require_safe
 def app_page(request):
-    return render(request, "app.html")
+    response = render(request, "app.html")
+    # A notebook's link opens it without an account; its page is never a search result.
+    response["X-Robots-Tag"] = "noindex"
+    return response
 
 
 @never_cache

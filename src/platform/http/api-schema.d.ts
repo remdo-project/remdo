@@ -52,6 +52,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/linked-notebooks/{notebook_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The notebook its link opens, for anyone holding the link. */
+        get: operations["linked_notebooks_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notebooks": {
         parameters: {
             query?: never;
@@ -78,6 +95,24 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["notebooks_access_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notebooks/{notebook_id}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Set the link's role; turning it on issues a new key. */
+        put: operations["notebooks_link_update"];
+        /** @description Reset the link: issue a new key, so the old one opens nothing. */
+        post: operations["notebooks_link_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -301,6 +336,18 @@ export interface components {
             ok: boolean;
         };
         /**
+         * @description * `none` - No access
+         *     * `view` - Can view
+         * @enum {string}
+         */
+        LinkRoleEnum: "none" | "view";
+        LinkedNotebook: {
+            readonly id: string;
+            name: string;
+            /** @description The owner's display name, if any. */
+            readonly sharedBy: string;
+        };
+        /**
          * @description * `bullet` - bullet
          *     * `number` - number
          *     * `check` - check
@@ -334,6 +381,10 @@ export interface components {
             readonly notebookId: string | null;
             /** Format: date-time */
             readonly lastUsedAt: string | null;
+        };
+        NotebookLink: {
+            readonly role: components["schemas"]["LinkRoleEnum"];
+            readonly key: string | null;
         };
         NotebookMember: {
             readonly notebookId: string;
@@ -376,6 +427,7 @@ export interface components {
              */
             readonly role: components["schemas"]["NotebookRoleEnum"];
             readonly members: components["schemas"]["NotebookMember"][];
+            readonly link: components["schemas"]["NotebookLink"] | null;
         };
         /**
          * @description * `insert` - insert
@@ -444,8 +496,13 @@ export interface components {
             old: string;
             new: string;
         };
+        SetNotebookLinkRequest: {
+            role: components["schemas"]["LinkRoleEnum"];
+        };
         ShareDocumentError: {
             email?: string[];
+            /** @description Whether the rejection is that no account uses the address. */
+            noAccount?: boolean;
         };
         ShareNotebookRequest: {
             /** Format: email */
@@ -528,6 +585,36 @@ export interface operations {
             };
         };
     };
+    linked_notebooks_retrieve: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Remdo-Link-Key": string;
+            };
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkedNotebook"];
+                };
+            };
+            /** @description No link. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     notebooks_list: {
         parameters: {
             query?: never;
@@ -584,6 +671,52 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    notebooks_link_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetNotebookLinkRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotebookLink"];
+                };
+            };
+        };
+    };
+    notebooks_link_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotebookLink"];
+                };
             };
         };
     };

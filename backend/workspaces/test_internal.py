@@ -82,6 +82,36 @@ class WorkspaceRoomTests(TestCase):
             )
         self.assertEqual(authorize(self.other).status_code, 403)
 
+    def test_the_notebooks_link_opens_the_room_read_only_when_the_session_grants_nothing(self):
+        self.workspace.link_key = "k" * 22
+        self.workspace.save()
+
+        def authorize(user, key, origin="https://app.example"):
+            if user:
+                self.client.force_login(user)
+            else:
+                self.client.logout()
+            return self.client.get(
+                self.authorize_url, HTTP_ORIGIN=origin, HTTP_X_REMDO_LINK_KEY=key, **self.headers
+            )
+
+        via_link = {"canEdit": False, "viaLink": True}
+        self.assertEqual(authorize(None, "k" * 22).json(), via_link)
+        self.assertEqual(authorize(self.other, "k" * 22).json(), via_link)
+        self.assertEqual(
+            authorize(self.member, "k" * 22).json(),
+            {"userId": str(self.member.pk), "canEdit": True},
+        )
+        refused = [
+            authorize(None, "x" * 22),
+            authorize(None, ""),
+            authorize(None, "k" * 22, origin="https://attacker.example"),
+        ]
+        self.workspace.link_key = ""
+        self.workspace.save()
+        refused.append(authorize(None, "k" * 22))
+        self.assertEqual([response.status_code for response in refused], [403] * 4)
+
     def test_a_browser_session_opens_the_room_only_from_a_trusted_origin(self):
         self.client.force_login(self.owner)
         for origin in ("", "https://attacker.example", "null"):

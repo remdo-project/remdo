@@ -4,7 +4,17 @@ from documents.serializers import DocumentContactSerializer
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import exceptions, serializers
 
-from .models import CAN_EDIT, MEMBER_ROLES, NOTEBOOK_ROLES, Workspace, WorkspaceMember
+from .models import (
+    CAN_EDIT,
+    LINK_ROLES,
+    MEMBER_ROLES,
+    NOTEBOOK_ROLES,
+    OWNER,
+    Workspace,
+    WorkspaceMember,
+)
+
+NO_ACCOUNT = "no_account"
 
 
 class NotebookMemberSerializer(serializers.ModelSerializer):
@@ -19,10 +29,33 @@ class NotebookMemberSerializer(serializers.ModelSerializer):
         read_only_fields = ["role"]
 
 
+class NotebookLinkSerializer(serializers.Serializer):
+    role = serializers.ChoiceField(LINK_ROLES, source="link_role", read_only=True)
+    key = serializers.SerializerMethodField()
+
+    def get_key(self, workspace) -> str | None:
+        return workspace.link_key or None
+
+
+class SetNotebookLinkSerializer(serializers.Serializer):
+    role = serializers.ChoiceField(LINK_ROLES)
+
+
+class LinkedNotebookSerializer(serializers.ModelSerializer):
+    sharedBy = serializers.CharField(
+        source="owner.get_full_name", read_only=True, help_text="The owner's display name, if any."
+    )
+
+    class Meta:
+        model = Workspace
+        fields = ["id", "name", "sharedBy"]
+
+
 class NotebookSharingSerializer(serializers.ModelSerializer):
     sharedBy = serializers.SerializerMethodField(method_name="get_shared_by", allow_null=True)
     role = serializers.ChoiceField(NOTEBOOK_ROLES, read_only=True, help_text="The caller's role.")
     members = serializers.SerializerMethodField()
+    link = serializers.SerializerMethodField()
 
     @extend_schema_field(DocumentContactSerializer(allow_null=True))
     def get_shared_by(self, workspace):
@@ -36,9 +69,15 @@ class NotebookSharingSerializer(serializers.ModelSerializer):
             return []
         return NotebookMemberSerializer(workspace.members.all(), many=True).data
 
+    @extend_schema_field(NotebookLinkSerializer(allow_null=True))
+    def get_link(self, workspace):
+        if workspace.role != OWNER:
+            return None
+        return NotebookLinkSerializer(workspace).data
+
     class Meta:
         model = Workspace
-        fields = ["id", "sharedBy", "role", "members"]
+        fields = ["id", "sharedBy", "role", "members", "link"]
 
 
 class ShareNotebookSerializer(serializers.Serializer):
@@ -60,7 +99,7 @@ class ShareNotebookSerializer(serializers.Serializer):
         try:
             user = get_user_model().objects.get(email=value.lower())
         except get_user_model().DoesNotExist:
-            raise serializers.ValidationError("No account with this email exists on this server.")
+            raise serializers.ValidationError("No account uses this address.", code=NO_ACCOUNT)
         if user.pk == self.context["request"].user.pk:
             raise serializers.ValidationError("You already own this notebook.")
         return user

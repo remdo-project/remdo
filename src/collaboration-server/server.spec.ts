@@ -28,6 +28,7 @@ let deletedDocument: string | undefined;
 let savedDocuments: Map<string, Uint8Array>;
 let authorizations: number;
 let viewers: Set<string>;
+let linkKey: string | undefined;
 let holdAuthorize: Promise<void> | undefined;
 let sessionHeaders: Array<Record<string, string | string[] | undefined>>;
 let holdSession: Promise<void> | undefined;
@@ -74,9 +75,10 @@ const backend = createServer((request, response) => {
     if (request.url!.endsWith('/authorize')) {
       authorizations++;
       const userId = /user=(\w+)/u.exec(request.headers.cookie ?? '')?.[1];
-      const body = JSON.stringify(userId ? { userId, canEdit: !viewers.has(userId) } : {});
+      const viaLink = !userId && linkKey !== undefined && request.headers['x-remdo-link-key'] === linkKey;
+      const body = JSON.stringify(userId ? { userId, canEdit: !viewers.has(userId) } : viaLink ? { canEdit: false, viaLink } : {});
       await holdAuthorize;
-      response.writeHead(authorizeStatus).end(body);
+      response.writeHead(userId || viaLink ? authorizeStatus : 403).end(body);
       return;
     }
     if (request.method === 'GET') {
@@ -117,6 +119,7 @@ beforeEach(async () => {
   savedDocuments = new Map();
   authorizations = 0;
   viewers = new Set();
+  linkKey = undefined;
   holdAuthorize = undefined;
   sessionHeaders = [];
   holdSession = undefined;
@@ -170,7 +173,7 @@ function socketWith(headers: Record<string, string>) {
 
 const SignedInSocket = socketWith(signedIn);
 
-function connect(name = 'notebook:document', headers: Record<string, string> = signedIn) {
+function connect(name = 'notebook:document', headers: Record<string, string> = signedIn, token: string | null = null) {
   const provider = new HocuspocusProvider({
     websocketProvider: new HocuspocusProviderWebsocket({
       url: `${origin.replace('http:', 'ws:')}/collaboration`,
@@ -178,6 +181,7 @@ function connect(name = 'notebook:document', headers: Record<string, string> = s
     }),
     name,
     document: new Y.Doc(),
+    token,
   });
   provider.attach();
   clients.push(provider);
@@ -681,8 +685,16 @@ function stateWith(value: string) {
   return encodeState(doc);
 }
 
-function noticeAccess(notebook: string, userIds: string[], headers: Record<string, string> = { [INTERNAL_SECRET_HEADER]: secret }) {
-  return fetch(`${origin}/internal/notebooks/${notebook}/access-changed`, { method: 'POST', headers, body: JSON.stringify({ userIds }) });
+function noticeAccess(notebook: string, userIds: string[], headers: Record<string, string> = { [INTERNAL_SECRET_HEADER]: secret }, link = false) {
+  return fetch(`${origin}/internal/notebooks/${notebook}/access-changed`, { method: 'POST', headers, body: JSON.stringify({ userIds, link }) });
+}
+
+const signedOut = { origin: 'http://remdo.test' };
+
+function refusal(provider: HocuspocusProvider) {
+  return new Promise<string>(resolve => {
+    provider.on('authenticationFailed', ({ reason }: { reason: string }) => resolve(reason));
+  });
 }
 
 function roomText(room: string) {
@@ -746,6 +758,49 @@ it('refuses what a connection authorized before an access notice sends, and reco
   ann.document.getText('text').insert(0, 'ann');
   expect(await persist(ann)).toBe('persisted');
   expect(roomText('notebook:ws')).toBe('');
+});
+
+it('opens a room read-only to its link and closes only the link\'s connections when the link changes', async () => {
+  linkKey = 'old';
+  const visitor = connect('notebook:ws', signedOut, 'old');
+  const ann = connect('notebook:ws', { cookie: 'user=ann', origin: 'http://remdo.test' });
+  await expect.poll(() => visitor.synced && ann.synced).toBe(true);
+  ann.document.getText('text').insert(0, 'ann');
+  await expect.poll(() => visitor.document.getText('text').toString()).toBe('ann');
+  visitor.document.getText('text').insert(3, ' visitor');
+  // Handled after the edit sent before it on the same connection.
+  expect(await persist(visitor)).toBe('persisted');
+  expect(roomText('notebook:ws')).toBe('ann');
+  const authorized = authorizations;
+  linkKey = 'new';
+
+  const refused = refusal(visitor);
+  expect((await noticeAccess('ws', [], undefined, true)).status).toBe(204);
+
+  // The provider waits a second before reconnecting.
+  expect(await refused).toBe('permission-denied');
+  expect(authorizations).toBe(authorized + 1);
+  ann.document.getText('text').insert(3, '!');
+  expect(await persist(ann)).toBe('persisted');
+  expect(roomText('notebook:ws')).toBe('ann!');
+  expectDiagnostics(['[onAuthenticate]']);
+});
+
+it('closes a link connection authorized before a notice changing the link', async () => {
+  linkKey = 'old';
+  const held = createDeferred();
+  holdAuthorize = held.promise;
+  const visitor = connect('notebook:ws', signedOut, 'old');
+  await expect.poll(() => authorizations).toBe(1);
+  linkKey = undefined;
+
+  const refused = refusal(visitor);
+  expect((await noticeAccess('ws', [], undefined, true)).status).toBe(204);
+  holdAuthorize = undefined;
+  held.resolve();
+
+  expect(await refused).toBe('permission-denied');
+  expectDiagnostics(['[onAuthenticate]']);
 });
 
 it('merges a changed file into an open notebook room at once, keeping what its clients typed', async () => {

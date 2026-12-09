@@ -4,3 +4,6 @@ const NOTEBOOK_ROOM_PREFIX = 'notebook:';
 export const notebookRoom = (notebookId: string) => `${NOTEBOOK_ROOM_PREFIX}${notebookId}`;
 
 export const notebookOfRoom = (room: string) => (room.startsWith(NOTEBOOK_ROOM_PREFIX) ? room.slice(NOTEBOOK_ROOM_PREFIX.length) : null);
+
+/** Carries a notebook link's key to Django; mirrors LINK_KEY_HEADER in backend/workspaces/models.py. */
+export const LINK_KEY_HEADER = 'X-Remdo-Link-Key';

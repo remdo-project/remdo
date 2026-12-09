@@ -12,17 +12,25 @@ WORKSPACE_ID_ALPHABET = "".join(
     char for char in string.ascii_letters + string.digits if char not in "0OIl"
 )
 WORKSPACE_ID_LENGTH = 10
+# 128 bits, so guessing a link is as hopeless as guessing a session.
+LINK_KEY_LENGTH = 22
 
 
 def workspace_id():
     return "".join(secrets.choice(WORKSPACE_ID_ALPHABET) for _ in range(WORKSPACE_ID_LENGTH))
 
 
+def link_key():
+    return "".join(secrets.choice(WORKSPACE_ID_ALPHABET) for _ in range(LINK_KEY_LENGTH))
+
+
 OWNER = "owner"
 CAN_EDIT = "edit"
 CAN_VIEW = "view"
+NO_ACCESS = "none"
 MEMBER_ROLES = [(CAN_VIEW, "Can view"), (CAN_EDIT, "Can edit")]
 NOTEBOOK_ROLES = [(OWNER, "Owner"), *MEMBER_ROLES]
+LINK_ROLES = [(NO_ACCESS, "No access"), (CAN_VIEW, "Can view")]
 
 
 class WorkspaceQuerySet(models.QuerySet):
@@ -53,12 +61,30 @@ class Workspace(models.Model):
     head = models.CharField(max_length=40, null=True, blank=True)
     # Only the head can be open, taking a live document's further saves until it is sealed.
     head_open = models.BooleanField(default=False)
+    # Opens the notebook read-only to anyone holding it; empty while its link has No access.
+    link_key = models.CharField(max_length=LINK_KEY_LENGTH, blank=True, default="")
 
     class Meta:
         ordering = ["created_at", "id"]
 
     def audience(self):
         return {self.owner_id, *self.members.values_list("user_id", flat=True)}
+
+    @property
+    def link_role(self):
+        return CAN_VIEW if self.link_key else NO_ACCESS
+
+
+LINK_KEY_HEADER = "X-Remdo-Link-Key"
+
+
+def opened_by_link(workspace_id, key):
+    """The workspace whose link `key` opens it, or None alike for a wrong key, a link with No
+    access, and a missing workspace."""
+    workspace = Workspace.objects.filter(pk=workspace_id).exclude(link_key="").first()
+    if workspace and key and secrets.compare_digest(workspace.link_key.encode(), key.encode()):
+        return workspace
+    return None
 
 
 class WorkspaceMember(models.Model):

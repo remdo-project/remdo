@@ -21,6 +21,11 @@ def notify_access_changed(notebook_id, user_id):
     relay(f"/internal/notebooks/{notebook_id}/access-changed", {"userIds": [str(user_id)]})
 
 
+def notify_link_changed(notebook_id):
+    # A lost notice leaves connections opened by the old link open until they reconnect.
+    relay(f"/internal/notebooks/{notebook_id}/access-changed", {"userIds": [], "link": True})
+
+
 def relay(path, payload):
     body = json.dumps(payload).encode()
 

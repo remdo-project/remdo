@@ -8,9 +8,9 @@ state and collaborative document state a user can access.
 
 User-facing access to a source is authenticated by a session, a
 [delegated access](#delegated-access) token, or, for Git, an
-[access token](#access-tokens), on the server that owns it.
-RemDo does not expose anonymous documents, public documents, document-access
-links carrying bearer credentials, or a local-only no-login mode.
+[access token](#access-tokens), on the server that owns it, or granted by a
+[notebook link](#notebook-links). Beyond notebook links, RemDo exposes no
+anonymous or public documents and has no local-only no-login mode.
 
 ## Authenticated App Access
 
@@ -149,6 +149,35 @@ using its browser session; other users are denied before document content loads.
 A member who can view connects read-only: the collaboration server refuses
 their updates. A role change closes the member's open connections to the
 notebook's document, so each reconnects under its new role.
+
+### Notebook links
+
+A notebook's owner sets its link to **No access**, as a new notebook's is, or
+**Can view**. While it is Can view, the link is the notebook's URL with a key in
+its fragment, `/n/<notebookId>#key=<key>`, or a zoomed note's,
+`/n/<notebookId>_<noteId>#key=<key>`. The key is a random secret of at least
+128 bits. The client sends it to the API in a request header and to the
+collaboration server in its authentication message, never in a request URL, so
+it reaches no request line, log, or `Referer`. The server stores the key so the
+owner can copy the link again; only the owner receives it.
+
+- **Issuance.** Setting the link to Can view issues a new key. Setting the role
+  it already has changes nothing.
+- **Resolution.** Anyone holding the link, signed in or not, reads the
+  notebook's name, its owner's display name, and its document, connecting
+  read-only. The key opens nothing else: note operations, Git, and every other
+  API refuse it. A session that grants access to the notebook keeps its own
+  role, and the key applies only when it grants none. Opening a link never
+  adds the notebook to the visitor's notebooks. **Deterministic.**
+- **Regeneration.** **Reset link** issues a new key while the link is Can view.
+- **Revocation.** Reset and No access end the old key at once and close the
+  collaboration connections it opened; members' connections stay open.
+  Deleting the notebook ends its link. **Deterministic.**
+- **Invalid link.** A wrong key, a link with No access, and a missing notebook
+  are refused alike, so a refusal reveals nothing about the notebook.
+  **Deterministic.**
+
+App pages, a notebook's link included, are excluded from search indexing.
 
 ### Notebook sharing
 
@@ -311,7 +340,8 @@ do now.
 - Consider offering a readable export before document deletion.
 - Consider password changes when adding account self-service.
 - Add audit logging and rate limiting to future public-policy changes.
-- Define anonymous access and public documents.
+- Define public documents.
+- Consider links that can edit once users ask for them.
 - Define a local-only no-login mode.
 
 ## References

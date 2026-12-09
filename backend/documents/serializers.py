@@ -4,6 +4,9 @@ from rest_framework import serializers
 
 class ShareDocumentErrorSerializer(serializers.Serializer):
     email = serializers.ListField(child=serializers.CharField(), required=False)
+    noAccount = serializers.BooleanField(
+        required=False, help_text="Whether the rejection is that no account uses the address."
+    )
 
 
 class DocumentContactSerializer(serializers.Serializer):

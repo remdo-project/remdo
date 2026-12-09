@@ -46,12 +46,28 @@ class WorkspaceSharingTests(TestCase):
         notify.assert_called_once_with({self.owner.pk, self.member.pk})
         self.assertEqual(
             self.listing(self.owner),
-            [{"id": self.workspace.pk, "sharedBy": None, "role": "owner", "members": [added]}],
+            [
+                {
+                    "id": self.workspace.pk,
+                    "sharedBy": None,
+                    "role": "owner",
+                    "members": [added],
+                    "link": {"role": "none", "key": None},
+                }
+            ],
         )
         owner = {"userId": str(self.owner.pk), "email": "owner@example.test", "name": "Olga"}
         self.assertEqual(
             self.listing(self.member),
-            [{"id": self.workspace.pk, "sharedBy": owner, "role": "edit", "members": []}],
+            [
+                {
+                    "id": self.workspace.pk,
+                    "sharedBy": owner,
+                    "role": "edit",
+                    "members": [],
+                    "link": None,
+                }
+            ],
         )
         self.assertEqual(self.listing(self.other), [])
 
@@ -83,7 +99,7 @@ class WorkspaceSharingTests(TestCase):
                 self.owner,
                 "nobody@example.test",
                 400,
-                {"email": ["No account with this email exists on this server."]},
+                {"email": ["No account uses this address."], "noAccount": True},
             ),
             (self.owner, "owner@example.test", 400, {"email": ["You already own this notebook."]}),
         ):
