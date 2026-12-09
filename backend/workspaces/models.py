@@ -3,6 +3,7 @@ import string
 
 from django.conf import settings
 from django.db import models
+from django.db.models.functions import Coalesce
 
 WORKSPACE_NAME_MAX_LENGTH = 200
 PATH_MAX_LENGTH = 200
@@ -21,23 +22,47 @@ def workspace_id():
 OWNER = "owner"
 CAN_EDIT = "edit"
 CAN_VIEW = "view"
+NO_ACCESS = "none"
 MEMBER_ROLES = [(CAN_VIEW, "Can view"), (CAN_EDIT, "Can edit")]
 NOTEBOOK_ROLES = [(OWNER, "Owner"), *MEMBER_ROLES]
 
 
 class WorkspaceQuerySet(models.QuerySet):
     def accessible_to(self, user):
-        """The workspaces the user owns or is a member of, each with the user's `role`."""
+        """The workspaces the user owns or is a member of, each with the user's `role`.
+
+        Through a connected app, the user's app access caps them: a workspace apps can't reach
+        is left out, and one they can view has the role Can view, its `own_role` the user's.
+        """
         member_role = WorkspaceMember.objects.filter(
             workspace=models.OuterRef("pk"), user=user
         ).values("role")
-        return self.filter(
+        workspaces = self.filter(
             models.Q(owner=user)
             | models.Q(pk__in=WorkspaceMember.objects.filter(user=user).values("workspace"))
         ).annotate(
-            role=models.Case(
+            own_role=models.Case(
                 models.When(owner=user, then=models.Value(OWNER)),
                 default=models.Subquery(member_role),
+            )
+        )
+        if not getattr(user, "through_app", False) or user.apps_edit_all:
+            return workspaces.annotate(role=models.F("own_role"))
+        from accounts.models import AppNotebook
+
+        listed = AppNotebook.objects.filter(user=user, notebook=models.OuterRef("pk"))
+        return (
+            workspaces.annotate(
+                app_role=Coalesce(
+                    models.Subquery(listed.values("role")), models.Value(user.apps_other_role)
+                )
+            )
+            .exclude(app_role=NO_ACCESS)
+            .annotate(
+                role=models.Case(
+                    models.When(app_role=CAN_VIEW, then=models.Value(CAN_VIEW)),
+                    default=models.F("own_role"),
+                )
             )
         )
 

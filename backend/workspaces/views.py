@@ -6,7 +6,7 @@ from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import exceptions, generics, permissions
 from rest_framework.response import Response
 
-from .models import Workspace, WorkspaceMember
+from .models import OWNER, Workspace, WorkspaceMember
 from .serializers import (
     NotebookMemberSerializer,
     NotebookSharingSerializer,
@@ -44,7 +44,7 @@ class WorkspaceShareView(WorkspacesView):
     )
     def post(self, request, *args, **kwargs):
         workspace = self.get_object()
-        if workspace.owner_id != request.user.pk:
+        if workspace.role != OWNER:
             raise exceptions.PermissionDenied("Only the notebook's owner adds members.")
         serializer = self.get_serializer(
             data=request.data, context={**self.get_serializer_context(), "workspace": workspace}

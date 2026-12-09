@@ -1,0 +1,129 @@
+import secrets
+
+from allauth.idp.oidc.models import Token
+from django.test import TestCase
+from documents.errors import OperationError
+from mcp_server import published
+from notes import service as notes
+from notes.core import Refusal
+from workspaces.models import Workspace, WorkspaceMember
+from workspaces.source import APPS_CAN_VIEW, APPS_CANT_CREATE
+
+from .delegated import delegated_user
+from .models import AppNotebook, User
+
+
+class AppAccessTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(email="owner@example.test", password="pw-123456789")
+        self.other = User.objects.create_user(email="other@example.test")
+        self.value = secrets.token_urlsafe()
+        token = Token(type=Token.Type.ACCESS_TOKEN, user=self.user, scopes="openid")
+        token.set_value(self.value)
+        token.save()
+        self.own = Workspace.objects.create(owner=self.user, name="Own")
+        self.edited = Workspace.objects.create(owner=self.other, name="Edited")
+        self.viewed = Workspace.objects.create(owner=self.other, name="Viewed")
+        WorkspaceMember.objects.create(workspace=self.edited, user=self.user, role="edit")
+        WorkspaceMember.objects.create(workspace=self.viewed, user=self.user, role="view")
+
+    def bearer(self):
+        return {"Authorization": f"Bearer {self.value}"}
+
+    def app(self):
+        return delegated_user(f"Bearer {self.value}")
+
+    def limit(self, other="none", **listed):
+        User.objects.filter(pk=self.user.pk).update(apps_edit_all=False, apps_other_role=other)
+        for notebook, role in listed.items():
+            AppNotebook.objects.create(user=self.user, notebook=getattr(self, notebook), role=role)
+
+    def reached(self):
+        return {document["title"] for document in published.list_documents(self.app())}
+
+    def append(self, notebook, actor=None):
+        published.append_children(actor or self.app(), notebook.pk, None, [{"text": "x"}])
+
+    def refusal(self, change):
+        with self.assertRaises((OperationError, Refusal)) as refused:
+            change()
+        return refused.exception
+
+    def test_apps_reach_what_the_user_can_by_default(self):
+        self.assertTrue(User.objects.get(pk=self.user.pk).apps_edit_all)
+        self.assertLessEqual({"Own", "Edited", "Viewed"}, self.reached())
+        self.append(self.own)
+        self.append(self.edited)
+        self.assertEqual(
+            str(self.refusal(lambda: self.append(self.viewed))),
+            "You can view this notebook, not change it.",
+        )
+
+    def test_limited_apps_reach_listed_notebooks_at_their_role_and_others_at_the_base(self):
+        self.limit(own="edit", edited="view")
+
+        self.assertEqual(self.reached(), {"Own", "Edited"})
+        self.append(self.own)
+        refused = self.refusal(lambda: self.append(self.edited))
+        self.assertEqual((refused.code, str(refused)), ("PERMISSION_DENIED", APPS_CAN_VIEW))
+        self.assertEqual(self.refusal(lambda: self.append(self.viewed)).code, "NOT_FOUND")
+
+        User.objects.filter(pk=self.user.pk).update(apps_other_role="view")
+        self.assertIn("Viewed", self.reached())
+        self.assertEqual(self.refusal(lambda: self.append(self.viewed)).code, "PERMISSION_DENIED")
+
+    def test_an_app_never_does_more_than_its_user(self):
+        self.limit(viewed="edit")
+
+        refused = self.refusal(lambda: self.append(self.viewed))
+
+        self.assertEqual(str(refused), "You can view this notebook, not change it.")
+
+    def test_an_app_that_can_view_its_users_notebook_cant_delete_share_or_list_members(self):
+        WorkspaceMember.objects.create(workspace=self.own, user=self.other, role="edit")
+        self.limit(own="view")
+
+        delete = [{"op": "delete", "target": self.own.pk, "withChildren": True}]
+        self.refusal(lambda: notes.call(self.app(), delete))
+        shared = self.client.post(
+            f"/api/notebooks/{self.own.pk}/access",
+            {"email": "other@example.test", "role": "view"},
+            headers=self.bearer(),
+            content_type="application/json",
+        )
+        listed = self.client.get("/api/notebooks", headers=self.bearer()).json()
+
+        self.assertTrue(Workspace.objects.filter(pk=self.own.pk).exists())
+        self.assertEqual(shared.status_code, 403)
+        self.assertEqual(WorkspaceMember.objects.get(workspace=self.own).role, "edit")
+        self.assertEqual(
+            listed, [{"id": self.own.pk, "sharedBy": None, "role": "view", "members": []}]
+        )
+
+    def test_limited_apps_create_no_notebook(self):
+        self.limit(other="view")
+
+        refused = self.refusal(lambda: published.create_document(self.app(), "New"))
+
+        self.assertEqual((refused.code, str(refused)), ("PERMISSION_DENIED", APPS_CANT_CREATE))
+        self.assertFalse(Workspace.objects.filter(name="New").exists())
+
+    def test_the_api_reaches_only_what_apps_can(self):
+        self.limit(own="edit")
+
+        listed = self.client.get("/api/notebooks", headers=self.bearer()).json()
+        missing = self.client.get(f"/api/notes/{self.edited.pk}", headers=self.bearer())
+
+        self.assertEqual([notebook["id"] for notebook in listed], [self.own.pk])
+        self.assertEqual(missing.status_code, 404)
+
+    def test_the_session_and_access_tokens_ignore_app_access(self):
+        self.limit()
+        self.client.force_login(self.user)
+
+        listed = self.client.get("/api/notebooks").json()
+        self.append(self.edited, actor=User.objects.get(pk=self.user.pk))
+
+        self.assertLessEqual(
+            {self.own.pk, self.edited.pk, self.viewed.pk}, {notebook["id"] for notebook in listed}
+        )

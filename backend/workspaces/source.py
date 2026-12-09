@@ -564,7 +564,7 @@ class Workspace(Container):
             operations = ("read", "delete", "setText")
         else:
             operations = ("read", "insert", "delete", "setText")
-        if self.call.user.pk != self.call.workspace.owner_id:
+        if self.call.workspace.role != models.OWNER:
             return tuple(op for op in operations if op != "delete")
         return operations
 
@@ -1234,6 +1234,15 @@ CHANGES_OTHERS = (
 
 NOTE_KINDS = [*Note.registry, *TextNote.kinds]
 
+APPS_CAN_VIEW = (
+    "Your apps can view this notebook, not change it. You can let them edit it on RemDo's "
+    "Apps and tokens page or in the notebook's Share…."
+)
+APPS_CANT_CREATE = (
+    "Your apps can create notebooks only while they can edit all notebooks. You can let them "
+    "on RemDo's Apps and tokens page."
+)
+
 
 def workspace_notes(user, read_runs=False):
     """The workspaces the user owns or is a member of, as notes by name, for the account root."""
@@ -1260,6 +1269,8 @@ def create_workspace(call, name, content):
 
     The caller commits that call with its own, so the README's revision is part of its result.
     """
+    if getattr(call.user, "through_app", False) and not call.user.apps_edit_all:
+        call.refuse("PERMISSION_DENIED", APPS_CANT_CREATE)
     workspace = models.Workspace.objects.create(name=name, owner=call.user)
     workspace.role = models.OWNER
     if not content:
@@ -1418,7 +1429,12 @@ class WorkspaceCall(Call):
     def commit(self, operations, dry_run):
         # Every change commits here, including those made without applying an operation.
         if self.viewing:
-            raise Refusal("PERMISSION_DENIED", "You can view this notebook, not change it.")
+            raise Refusal(
+                "PERMISSION_DENIED",
+                APPS_CAN_VIEW
+                if self.workspace.own_role != models.CAN_VIEW
+                else "You can view this notebook, not change it.",
+            )
         if self.deleted:
             # The store's commit lock, so a concurrent save can't add history the deletion misses.
             locked = (

@@ -4,6 +4,7 @@ from django.db import models, transaction
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 from django.utils import timezone
+from workspaces.models import CAN_VIEW, MEMBER_ROLES, NO_ACCESS
 
 
 class UserManager(BaseUserManager):
@@ -27,6 +28,11 @@ class User(AbstractUser):
     email = models.EmailField(unique=True)
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = []
+    # Off, a connected app reaches a listed notebook at its role and any other at apps_other_role.
+    apps_edit_all = models.BooleanField(default=True)
+    apps_other_role = models.CharField(
+        max_length=4, choices=[(NO_ACCESS, "No access"), (CAN_VIEW, "Can view")], default=NO_ACCESS
+    )
     objects = UserManager()
 
     @property
@@ -103,3 +109,19 @@ class AccessToken(models.Model):
     class Meta:
         ordering = ["created_at", "id"]
         default_permissions = ()
+
+
+class AppNotebook(models.Model):
+    """A notebook connected apps reach at a higher role than the user's other notebooks."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="app_notebooks")
+    notebook = models.ForeignKey("workspaces.Workspace", on_delete=models.CASCADE, related_name="+")
+    role = models.CharField(max_length=4, choices=MEMBER_ROLES)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        default_permissions = ()
+        constraints = [
+            models.UniqueConstraint(fields=["user", "notebook"], name="one_app_role_per_notebook")
+        ]
