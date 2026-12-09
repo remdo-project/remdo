@@ -642,9 +642,37 @@
     }
   },
   {
-    "name": "anything else fails",
+    "name": "a note link exports as a link to its note's route",
     "state": "AQrSnfKwBAAHAQdyb290LXYyAwRsaXN0BwDSnfKwBAADCGxpc3RpdGVtBwDSnfKwBAEDCW5vdGUtbGluawcA0p3ysAQCBgQA0p3ysAQDBXRoZXJlKADSnfKwBAIHX19kb2NJZAF3A2RvYygA0p3ysAQCCF9fbm90ZUlkAXcEbm90ZSgA0p3ysAQBCHNfbm90ZUlkAXcCbjEoANKd8rAEAAVfX3RhZwF3AnVsKADSnfKwBAAKX19saXN0VHlwZQF3BmJ1bGxldAA=",
-    "error": "An editor document holds an unsupported note-link node."
+    "tree": {
+      "id": null,
+      "children": [
+        {
+          "kind": "outline",
+          "marker": {
+            "kind": "bullet"
+          },
+          "checkbox": null,
+          "name": null,
+          "runs": [
+            {
+              "kind": "link",
+              "href": "/n/doc_note",
+              "runs": [
+                {
+                  "kind": "text",
+                  "text": "there",
+                  "marks": []
+                }
+              ]
+            }
+          ],
+          "id": null,
+          "cacheId": "n1",
+          "children": []
+        }
+      ]
+    }
   },
   {
     "name": "a block note fails",
