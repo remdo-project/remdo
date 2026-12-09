@@ -107,9 +107,11 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
   const warnedClientIds = new WeakSet<Document>();
   // By room name, so a client joining a room reloaded since its save was refused still learns it.
   const saveRefusals = new Map<string, string>();
-  // Counts access notices, so a connection authorized before one closes when it joins; one in
-  // another room only costs that connection a reconnect.
+  // Numbers access notices; each room and user maps to its latest, so a connection authorized
+  // before one naming its user stops.
   let accessChanges = 0;
+  const accessNotices = new Map<string, number>();
+  const accessKey = (room: string, userId: string | undefined) => `${room}\0${userId}`;
   let revision = 0;
   let stopping = false;
   let server: Server;
@@ -340,8 +342,10 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
     const userIds = await readNoticeUserIds(request, response);
     if (!userIds) return;
     response.writeHead(204).end();
+    const room = notebookRoom(notebook);
     accessChanges += 1;
-    for (const connection of server.hocuspocus.documents.get(notebookRoom(notebook))?.getConnections() ?? []) {
+    for (const userId of userIds) accessNotices.set(accessKey(room, userId), accessChanges);
+    for (const connection of server.hocuspocus.documents.get(room)?.getConnections() ?? []) {
       if (userIds.includes(connection.context.userId)) connection.webSocket.close();
     }
   }
@@ -450,12 +454,15 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
       connectionConfig.readOnly = canEdit !== true;
       return { userId, accessChangesSeen };
     },
+    // Hocuspocus applies messages queued during authorization before `connected`, so a notice
+    // that arrived meanwhile is honored here; the client reconnects under its current access.
+    async beforeHandleMessage({ connection, context, documentName }) {
+      if ((accessNotices.get(accessKey(documentName, context.userId)) ?? 0) <= context.accessChangesSeen) return;
+      connection.readOnly = true;
+      connection.webSocket.close();
+    },
     // A client that missed the save changing it, such as one reconnecting, still learns the state.
     async connected({ connection }) {
-      if (accessChanges !== connection.context.accessChangesSeen) {
-        connection.webSocket.close();
-        return;
-      }
       const code = saveRefusals.get(connection.document.name) ?? null;
       connection.sendStateless(encodePersistenceMessage({ type: 'save-refused', code }));
     },

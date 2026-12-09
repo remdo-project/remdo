@@ -727,11 +727,13 @@ it('reconnects only the members an access notice names, under their current acce
   expect(authorizations).toBe(authorized + 1);
 });
 
-it('closes a connection authorized before an access notice once it joins its room', async () => {
+it('refuses what a connection authorized before an access notice sends, and reconnects it', async () => {
   const held = createDeferred();
   holdAuthorize = held.promise;
   const ann = connect('notebook:ws', { cookie: 'user=ann', origin: 'http://remdo.test' });
   await expect.poll(() => authorizations).toBe(1);
+  // Queued until authorization completes, then handled before the connection joins its room.
+  ann.document.getText('text').insert(0, 'early ');
   viewers.add('ann');
 
   expect((await noticeAccess('ws', ['ann'])).status).toBe(204);
