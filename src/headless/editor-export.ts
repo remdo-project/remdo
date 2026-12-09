@@ -10,6 +10,7 @@ import type { LexicalNode } from 'lexical';
 import { $getRoot, $getState, $isLineBreakNode, $isParagraphNode, $isTextNode, TEXT_TYPE_TO_FORMAT } from 'lexical';
 import { applyUpdate, Doc } from 'yjs';
 import { $isDateNode } from '#client/editor/features/date/date-node';
+import { $isNoteLinkNode } from '#client/editor/features/links/note-link-node';
 import { $isNoteBodyNode, BodyWrapperNode, isBodyWrapper, NoteBodyNode } from './editor-document-nodes';
 import { $getDocumentTextId } from '#client/editor/runtime/note-ids/text-id-state';
 import { $bodyBlocks, $readNote, FORMAT_MARKS, isNumbered } from './outline-tree/read';
@@ -158,6 +159,8 @@ class Reader {
   }
 
   checkText(node: LexicalNode) {
+    // Without its document a note link reads as a link to nowhere.
+    if ($isNoteLinkNode(node) && !node.getDocId()) unsupported(node);
     if ($isLinkNode(node)) {
       for (const child of node.getChildren()) this.checkText(child);
     } else if (!$isDateNode(node) && !$isLineBreakNode(node) && !($isTextNode(node) && !(node.getFormat() & ~SUPPORTED_FORMATS) && !node.getStyle())) {

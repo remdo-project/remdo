@@ -1,10 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { Buffer } from 'node:buffer';
+import type { ListItemNode, ListNode } from '@lexical/list';
 import type { TextNode } from 'lexical';
-import { $createLineBreakNode, $getRoot } from 'lexical';
+import { $createTextNode, $getRoot } from 'lexical';
 import { describe, expect, it } from 'vitest';
 import { Doc, encodeStateAsUpdate } from 'yjs';
-import type { Document } from './outline-tree/tree';
+import { $createNoteLinkNode } from '#client/editor/features/links/note-link-node';
+import type { Document, Run } from './outline-tree/tree';
 import { applyTree, updateDoc } from './outline-tree/yjs';
 import { exportEditorDocument } from './editor-export';
 
@@ -19,22 +21,33 @@ describe('exporting an editor document', () => {
     else expect(exported()).toEqual(tree);
   });
 
-  // The text of a one-note document, `ab`, as `change` leaves it.
-  function changed(change: (text: TextNode) => void): Uint8Array {
+  function noteState(runs: Run[], edit?: (item: ListItemNode) => void): Uint8Array {
     const doc = new Doc();
-    const runs = [{ kind: 'text' as const, text: 'ab', marks: [] }];
     applyTree(doc, { id: null, children: [{ kind: 'outline', marker: { kind: 'bullet' }, checkbox: null, name: null, runs, id: null, cacheId: null, children: [] }] });
-    updateDoc(doc, () => change($getRoot().getFirstDescendant() as TextNode));
+    if (edit) updateDoc(doc, () => edit(($getRoot().getFirstChildOrThrow() as ListNode).getFirstChildOrThrow() as ListItemNode));
     return encodeStateAsUpdate(doc);
   }
 
   it('reads a line break in a note\'s text as a space', () => {
-    const exported = exportEditorDocument(changed((text) => text.splitText(1)[0]!.insertAfter($createLineBreakNode())));
+    const exported = exportEditorDocument(noteState([{ kind: 'text', text: 'a\nb', marks: [] }]));
 
     expect(exported.children[0]).toMatchObject({ runs: [{ kind: 'text', text: 'a b', marks: [] }] });
   });
 
   it('fails on text the format can\'t hold', () => {
-    expect(() => exportEditorDocument(changed((text) => text.setStyle('color: red')))).toThrow('An editor document holds an unsupported text node.');
+    const state = noteState([{ kind: 'text', text: 'ab', marks: [] }], (item) => (item.getFirstChildOrThrow() as TextNode).setStyle('color: red'));
+
+    expect(() => exportEditorDocument(state)).toThrow('An editor document holds an unsupported text node.');
+  });
+
+  // Editors once left out the document of a link to a note in the same document.
+  it('fails on a note link without its document', () => {
+    const state = noteState([{ kind: 'text', text: 'ab', marks: [] }], (item) => {
+      const link = $createNoteLinkNode({ docId: 'doc', noteId: 'note' }).append($createTextNode('link'));
+      item.append(link);
+      link.getWritable().__docId = undefined;
+    });
+
+    expect(() => exportEditorDocument(state)).toThrow('An editor document holds an unsupported note-link node.');
   });
 });
