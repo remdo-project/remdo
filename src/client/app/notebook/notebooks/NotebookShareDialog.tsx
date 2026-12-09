@@ -119,7 +119,9 @@ function LinkSection({ notebook, link }: { notebook: NotebookEntry; link: Notebo
 
 /** What to do for an address no account uses: mail them the link from the user's own client. */
 function NoAccount({ address, name, url }: { address: string; name: string; url: string | null }) {
-  const mailto = url && `mailto:${encodeURIComponent(address)}?subject=${encodeURIComponent(name)}&body=${encodeURIComponent(url)}`;
+  // RFC 6068 keeps the address's `@` literal.
+  const to = address.split('@').map(encodeURIComponent).join('@');
+  const mailto = url && `mailto:${to}?subject=${encodeURIComponent(name)}&body=${encodeURIComponent(url)}`;
   return (
     <Text role="status" size="sm">
       No account uses this address.

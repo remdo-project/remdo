@@ -15,6 +15,10 @@ export default function DocumentRoute() {
   const { sessionState, docId, canonicalPath } = useLoaderData<{ sessionState: SessionGateState; docId?: string; canonicalPath?: string }>();
   const location = useLocation();
   const linkKey = readLinkKey(location.hash);
+  // Returning to the link without signing in leaves the kept key unrestored; it must not outlive that.
+  useEffect(() => {
+    if (linkKey !== null && docId) forgetKeptLinkKey(docId);
+  }, [docId, linkKey]);
   if (canonicalPath && location.pathname !== canonicalPath) {
     return <Navigate replace to={{ ...location, pathname: canonicalPath }} />;
   }

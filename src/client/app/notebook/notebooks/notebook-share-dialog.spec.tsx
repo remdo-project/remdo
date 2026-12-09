@@ -311,7 +311,7 @@ describe('notebook share dialog', () => {
 
     const mail = await screen.findByRole('link', { name: 'Email them the link ↗' });
     const url = `${location.origin}/n/w1#key=secret`;
-    expect(mail).toHaveAttribute('href', `mailto:friend%40example.test?subject=Project%20Roadmap&body=${encodeURIComponent(url)}`);
+    expect(mail).toHaveAttribute('href', `mailto:friend@example.test?subject=Project%20Roadmap&body=${encodeURIComponent(url)}`);
   });
 
   it('turns the link on, shows it and states who it lets in', async () => {

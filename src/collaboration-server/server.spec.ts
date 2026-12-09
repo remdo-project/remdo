@@ -785,8 +785,11 @@ it('opens a room read-only to its link and closes only the link\'s connections w
   expectDiagnostics(['[onAuthenticate]']);
 });
 
-it('refuses a link key no link could have without asking Django', async () => {
-  const visitor = connect('notebook:ws', signedOut, 'a\nb');
+it.each([
+  ['a character no header carries', 'a\nb'],
+  ['a length past any key', 'a'.repeat(65)],
+])('refuses a link key no link could have, with %s, without asking Django', async (_, key) => {
+  const visitor = connect('notebook:ws', signedOut, key);
   expect(await refusal(visitor)).toBe('permission-denied');
   expect(authorizations).toBe(0);
   expectDiagnostics(['[onAuthenticate]']);
