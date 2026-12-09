@@ -204,10 +204,7 @@ function text(state: Uint8Array) {
 it('denies authorization before loading any document content', async () => {
   authorizeStatus = 403;
   const provider = connect();
-  const failure = await new Promise<string>(resolve => {
-    provider.on('authenticationFailed', ({ reason }: { reason: string }) => resolve(reason));
-  });
-  expect(failure).toBe('permission-denied');
+  expect(await refusal(provider)).toBe('permission-denied');
   expect(notebookLoadCount).toBe(0);
   expect(provider.synced).toBe(false);
   expectDiagnostics(['[onAuthenticate]']);
@@ -215,10 +212,7 @@ it('denies authorization before loading any document content', async () => {
 
 it('denies a room that names no notebook without asking Django', async () => {
   const provider = connect('document');
-  const failure = await new Promise<string>(resolve => {
-    provider.on('authenticationFailed', ({ reason }: { reason: string }) => resolve(reason));
-  });
-  expect(failure).toBe('permission-denied');
+  expect(await refusal(provider)).toBe('permission-denied');
   expect(authorizations).toBe(0);
   expectDiagnostics(['[onAuthenticate]']);
 });
@@ -356,8 +350,7 @@ it('retires deleted documents instead of retrying missing content or claiming a 
   provider.configuration.websocketProvider.disconnect();
   await expect.poll(() => runtime.server.hocuspocus.documents.has('notebook:document')).toBe(false);
   const reconnect = connect();
-  const denied = await new Promise<string>(resolve => reconnect.on('authenticationFailed', ({ reason }: { reason: string }) => resolve(reason)));
-  expect(denied).toBe('permission-denied');
+  expect(await refusal(reconnect)).toBe('permission-denied');
   expectDiagnostics(['[onAuthenticate]']);
 });
 
@@ -686,13 +679,12 @@ function stateWith(value: string) {
   return encodeState(doc);
 }
 
-function noticeAccess(notebook: string, userIds: string[], headers: Record<string, string> = { [INTERNAL_SECRET_HEADER]: secret }) {
-  return fetch(`${origin}/internal/notebooks/${notebook}/access-changed`, { method: 'POST', headers, body: JSON.stringify({ userIds }) });
+function noticeAccess(notebook: string, userIds: string[], headers: Record<string, string> = { [INTERNAL_SECRET_HEADER]: secret }, link?: true) {
+  return fetch(`${origin}/internal/notebooks/${notebook}/access-changed`, { method: 'POST', headers, body: JSON.stringify({ userIds, link }) });
 }
 
 function noticeLinkChanged(notebook: string) {
-  const headers = { [INTERNAL_SECRET_HEADER]: secret };
-  return fetch(`${origin}/internal/notebooks/${notebook}/access-changed`, { method: 'POST', headers, body: JSON.stringify({ userIds: [], link: true }) });
+  return noticeAccess(notebook, [], undefined, true);
 }
 
 const signedOut = { origin: 'http://remdo.test' };

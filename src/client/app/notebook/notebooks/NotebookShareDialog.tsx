@@ -118,8 +118,7 @@ function LinkSection({ notebook, link }: { notebook: NotebookEntry; link: Notebo
 }
 
 /** What to do for an address no account uses: mail them the link from the user's own client. */
-function NoAccount({ address, notebook, name }: { address: string; notebook: NotebookEntry | undefined; name: string }) {
-  const url = notebook ? linkUrl(notebook.getId(), notebook.getLink()) : null;
+function NoAccount({ address, name, url }: { address: string; name: string; url: string | null }) {
   const mailto = url && `mailto:${encodeURIComponent(address)}?subject=${encodeURIComponent(name)}&body=${encodeURIComponent(url)}`;
   return (
     <Text role="status" size="sm">
@@ -335,7 +334,7 @@ export function NotebookShareDialog({ notebookId, onClose }: { notebookId: strin
               </Group>
               {email.trim() && state.status === 'idle' && !emailError && <Text c="dimmed" size="sm">Not added yet. Select Add access.</Text>}
               {state.status === 'success' && <Text c="green" role="status" size="sm">{state.message}</Text>}
-              {state.status === 'no-account' && <NoAccount address={state.address} name={name} notebook={listed} />}
+              {state.status === 'no-account' && <NoAccount address={state.address} name={name} url={listed ? linkUrl(listed.getId(), listed.getLink()) : null} />}
             </Stack>
           </form>
         )}

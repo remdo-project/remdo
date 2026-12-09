@@ -99,12 +99,12 @@ class AppAccessTests(TestCase):
             headers=self.bearer(),
             content_type="application/json",
         )
+        link = f"/api/notebooks/{self.own.pk}/link"
         linked = [
-            send(f"/api/notebooks/{self.own.pk}/link", **arguments, headers=self.bearer())
-            for send, arguments in (
-                (self.client.put, {"data": {"role": "none"}, "content_type": "application/json"}),
-                (self.client.post, {}),
-            )
+            self.client.put(
+                link, {"role": "none"}, content_type="application/json", headers=self.bearer()
+            ),
+            self.client.post(link, headers=self.bearer()),
         ]
         listed = self.client.get("/api/notebooks", headers=self.bearer()).json()
 

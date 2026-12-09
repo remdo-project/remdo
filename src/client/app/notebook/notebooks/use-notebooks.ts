@@ -223,6 +223,22 @@ function notebookEntry(
   };
 }
 
+/**
+ * The account's notebook `docId`: `gone` once a read since opening finds the account without it,
+ * `unreadable` while the account's list can't be read at all.
+ */
+export function useAccountNotebook(docId: string) {
+  const notebooks = useNotebooks();
+  const notebook = notebooks.notebooks.find((entry) => entry.getId() === docId);
+  return {
+    notebooks,
+    notebook,
+    // A cached list may predate the notebook, so only the read since opening decides it's gone.
+    gone: notebooks.listed && !notebooks.refreshing && !notebook,
+    unreadable: notebooks.listUnavailable && !notebooks.listed,
+  };
+}
+
 /** The account's notebooks, which the account's change notice keeps current. */
 export function useNotebooks() {
   const client = useQueryClient();

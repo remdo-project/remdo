@@ -39,30 +39,30 @@ export function LinkNotebookRoute({ linkKey, signInPath }: { linkKey: string; si
   const { docId, noteId } = useLoaderData<ParsedDocumentRef>();
   const [attempt, setAttempt] = useState(0);
   // A signed-out visitor has no query client, which only the account's runtime provides.
-  const [linked, setLinked] = useState<{ data?: LinkedNotebook | null; failed?: true }>({});
+  const [linked, setLinked] = useState<LinkedNotebook | 'loading' | 'refused' | 'failed'>('loading');
   useEffect(() => {
     const controller = new AbortController();
     readLinkedNotebook(docId, linkKey, controller.signal).then(
-      (data) => setLinked({ data }),
-      () => { if (!controller.signal.aborted) setLinked({ failed: true }); },
+      (data) => setLinked(data ?? 'refused'),
+      () => { if (!controller.signal.aborted) setLinked('failed'); },
     );
     return () => controller.abort();
   }, [attempt, docId, linkKey]);
   const zoomRequestId = useZoomRequestId();
   const { navigateToZoomNote } = useNoteRouteNavigation(docId);
-  const refuse = useCallback(() => setLinked({ data: null }), []);
+  const refuse = useCallback(() => setLinked('refused'), []);
 
   let content = null;
-  if (linked.data === null) content = <DeadLink signInPath={signInPath} />;
-  else if (linked.failed) {
-    content = <NotebooksError title="Could not open this notebook" onRetry={() => { setLinked({}); setAttempt((count) => count + 1); }} />;
+  if (linked === 'refused') content = <DeadLink signInPath={signInPath} />;
+  else if (linked === 'failed') {
+    content = <NotebooksError title="Could not open this notebook" onRetry={() => { setLinked('loading'); setAttempt((count) => count + 1); }} />;
   }
-  else if (linked.data) {
+  else if (linked !== 'loading') {
     content = (
       <EditorViewProvider docId={docId} onZoomNoteIdChange={navigateToZoomNote} zoomNoteId={noteId} zoomRequestId={zoomRequestId}>
         <LinkNotebookDocument
           linkKey={linkKey}
-          notebook={linked.data}
+          notebook={linked}
           onRefused={refuse}
           signInPath={signInPath}
           zoomed={noteId !== null}

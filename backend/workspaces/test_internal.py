@@ -63,6 +63,14 @@ class WorkspaceRoomTests(TestCase):
             **self.headers,
         )
 
+    def authorize(self, user, key=None, origin="https://app.example"):
+        if user:
+            self.client.force_login(user)
+        else:
+            self.client.logout()
+        link = {LINK_KEY_HEADER: key} if key is not None else {}
+        return self.client.get(self.authorize_url, HTTP_ORIGIN=origin, headers=link, **self.headers)
+
     def readme(self):
         return store.read(self.workspace, "README.md")
 
@@ -70,49 +78,31 @@ class WorkspaceRoomTests(TestCase):
         viewer = User.objects.create_user("viewer@example.test")
         WorkspaceMember.objects.create(workspace=self.workspace, user=viewer, role="view")
 
-        def authorize(user):
-            self.client.force_login(user)
-            return self.client.get(
-                self.authorize_url, HTTP_ORIGIN="https://app.example", **self.headers
-            )
-
         for user, can_edit in ((self.owner, True), (self.member, True), (viewer, False)):
             self.assertEqual(
-                authorize(user).json(), {"userId": str(user.pk), "canEdit": can_edit}, user
+                self.authorize(user).json(), {"userId": str(user.pk), "canEdit": can_edit}, user
             )
-        self.assertEqual(authorize(self.other).status_code, 403)
+        self.assertEqual(self.authorize(self.other).status_code, 403)
 
     def test_the_notebooks_link_opens_the_room_read_only_when_the_session_grants_nothing(self):
         self.workspace.link_key = "k" * 22
         self.workspace.save()
 
-        def authorize(user, key, origin="https://app.example"):
-            if user:
-                self.client.force_login(user)
-            else:
-                self.client.logout()
-            return self.client.get(
-                self.authorize_url,
-                HTTP_ORIGIN=origin,
-                headers={LINK_KEY_HEADER: key},
-                **self.headers,
-            )
-
         via_link = {"canEdit": False, "viaLink": True}
-        self.assertEqual(authorize(None, "k" * 22).json(), via_link)
-        self.assertEqual(authorize(self.other, "k" * 22).json(), via_link)
+        self.assertEqual(self.authorize(None, "k" * 22).json(), via_link)
+        self.assertEqual(self.authorize(self.other, "k" * 22).json(), via_link)
         self.assertEqual(
-            authorize(self.member, "k" * 22).json(),
+            self.authorize(self.member, "k" * 22).json(),
             {"userId": str(self.member.pk), "canEdit": True},
         )
         refused = [
-            authorize(None, "x" * 22),
-            authorize(None, ""),
-            authorize(None, "k" * 22, origin="https://attacker.example"),
+            self.authorize(None, "x" * 22),
+            self.authorize(None, ""),
+            self.authorize(None, "k" * 22, origin="https://attacker.example"),
         ]
         self.workspace.link_key = ""
         self.workspace.save()
-        refused.append(authorize(None, "k" * 22))
+        refused.append(self.authorize(None, "k" * 22))
         self.assertEqual([response.status_code for response in refused], [403] * 4)
 
     def test_a_browser_session_opens_the_room_only_from_a_trusted_origin(self):
