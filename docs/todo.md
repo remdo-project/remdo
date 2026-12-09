@@ -115,16 +115,63 @@ checked against the viewer's own access, as in Notion and Confluence, cannot.
   through the record rather than the viewer's own access, and
   [public audiences](specs/access/access-control.md#future).
 
-### Sharing invitations
+### Sharing and delegated access
 
-Research inviting an address that has no account on this server: sharing
-records a pending invitation, the response no longer reveals whether the
-address has an account, and an account that later signs in with that verified
-address claims it. Google Docs visitor sharing, Notion guest invites, and
-Outline invitations work this way. Hiding the account's existence there gains
-privacy only if [email sign-in](specs/access/access-control.md#authenticated-app-access)
-stops revealing it too. Until then, [notebook sharing](specs/access/access-control.md#notebook-sharing)
-rejects such addresses and rate limits additions.
+One model covers people, connected apps, access tokens, and links:
+each grant names a notebook scope and a role, **Can view** or **Can edit**, and
+is capped by its grantor's current access when checked. A stored grant is never
+rewritten when that access changes, and every surface shows the capped role.
+[Notebook sharing](specs/access/access-control.md#notebook-sharing) still rejects
+addresses without an account until link sharing lands.
+
+Four pull requests deliver it. **Access tokens** (steps 1–3, one commit each)
+stacks on the Git clone dialog and lands before the Git branches reach `main`,
+which deploys automatically, so migration `0005_git_token` is edited in place
+and no issued token is invalidated. **Viewer role** (step 4, enforcement and
+interface as separate commits) can proceed in parallel. **App access** (step 5)
+follows both; **Link sharing** (step 6) follows step 4.
+
+1. **Rename to access tokens.** Rename [Git tokens](specs/access/access-control.md#git-tokens) to access
+   tokens in the model, migration, routes, API, `remdo_pat_` prefix, copy, and
+   spec. The spec calls the short-lived OAuth token only a delegated access
+   token. Mechanical only.
+2. **Apps and tokens page.** Merge Connected apps and the tokens page into one
+   **Apps and tokens** page with matching list rows, and point the clone
+   dialog's link there. The consent page's link to it opens in a new tab, so
+   the authorization request stays open. Layout only.
+3. **Token scope.** A token reaches every notebook its user can open, new ones
+   included, or exactly one, with role Can view; Git access answers a notebook
+   outside its scope as missing. Tokens are created and revoked, never changed;
+   a user holds at most 50. The clone dialog lists the user's tokens that can
+   view the notebook — name, scope, last use, never the secret — above
+   **Create token**, with the page link right-aligned under the list.
+   access-control.md states the grantor cap once.
+4. **Viewer role.** Members get Can view or Can edit. The collaboration server
+   refuses a viewer's updates; API and MCP writes refuse viewers; Can view
+   includes Git and connected-app reads. A role change or removal closes or
+   re-authorizes the member's open collaboration connections, which otherwise
+   keep their authorization until disconnect. Then Share… gains the role
+   select and the editor opens read-only for viewers, in a separate change.
+   Direct-grant revocation is also unbuilt and reuses the same closing.
+5. **App access.** Every connected app uses one per-user setting, with no
+   per-app grants: **Apps can edit all notebooks**, on for existing accounts.
+   Off, other notebooks, new ones included, get No access or Can view, and
+   listed notebooks get a higher role, added and removed like tokens. A
+   notebook's Share… shows **Your apps and tokens**, setting this notebook's
+   app role directly. Consent offers no choices and states the setting,
+   counting only listed notebooks.
+6. **Link sharing.** An owner sets **Anyone with the link** to
+   No access or Can view. One link per notebook is the notebook's URL with the
+   key in the fragment, `/n/<notebookId>#key=<key>`, so the key never reaches
+   the server in a request line, log, or Referer: the client sends it to the
+   API in a header and to the collaboration server in an authentication
+   message. The server stores the key so Share… can show
+   it again. **Reset link** issues a new key; Reset and No access close
+   connections opened with the old key. An address without an account gets a
+   `mailto:` link from the user's own mail client, never email sent by RemDo.
+   Define issuance, resolution, regeneration, revocation, and invalid-link
+   behavior in [Access Scope](specs/access/access-control.md#access-scope),
+   which today excludes bearer links.
 
 ### Text format migration
 
@@ -391,13 +438,6 @@ removal; an accepted interface change must still keep ChatGPT's published contra
   semantic regression coverage; preserve provenance in Git history.
 
 
-### Delegated access
-
-- **Limit connected apps.** Let users limit what connected apps can access, for
-  example per document from the share dialog. Until then, a connected app can
-  use every operation the [MCP server](specs/integrations/mcp.md) exposes,
-  including deleting notes once that is exposed.
-
 ### SDK
 
 - **Shared note implementation.** The non-editor kinds use the
@@ -517,11 +557,6 @@ concrete unmet need.
   authentication failure gets its own surface with a route to sign-in rather than
   a Retry that cannot succeed, and whether that surface replaces the stale
   listing.
-
-- **Link sharing.** Bearer-link issuance, resolution, regeneration, revocation,
-  and invalid-link behavior are unbuilt. Define their behavior in
-  [Access Scope](specs/access/access-control.md#access-scope) before implementing them. Direct-grant revocation is
-  also unbuilt; consider it when extending sharing management.
 
 - **Notebook deletion in open sessions.** [Notebook deletion](specs/access/access-control.md#notebook-deletion) sends the
   hub no notice for the deleted notebook's room, which it closes only when a
