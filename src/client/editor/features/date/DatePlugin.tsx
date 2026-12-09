@@ -438,7 +438,7 @@ export function DatePlugin() {
 
     const handleRootClick = (event: MouseEvent) => {
       const target = resolveDatePointerTarget(event);
-      if (!target) {
+      if (!target || !editor.isEditable()) {
         return;
       }
 

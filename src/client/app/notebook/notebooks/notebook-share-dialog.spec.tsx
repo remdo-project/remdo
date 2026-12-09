@@ -45,7 +45,6 @@ async function changeElsewhere(server: { notebooks: TestNotebook[] }, next: Test
   await act(() => client.invalidateQueries({ queryKey: NOTES_QUERY_KEY }));
 }
 
-/** Picks `role` from the role select `label` names. */
 async function pickRole(label: string | RegExp, role: string) {
   fireEvent.click(screen.getByRole('button', { name: label }));
   fireEvent.click(await screen.findByRole('option', { name: role }));
