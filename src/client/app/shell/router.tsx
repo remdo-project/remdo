@@ -104,8 +104,10 @@ async function documentLoader({ request, params }: {
   }
   const canonicalPath = createDocumentPath(parsed.docId, parsed.noteId);
   if (url.pathname !== canonicalPath) {
-    // The request omits the fragment, where a link keeps its key.
-    throw redirect(`${canonicalPath}${url.search}${location.hash}`);
+    // The request omits the fragment, where a link keeps its key; the window holds it only once it
+    // shows the requested page, not before a navigation from another one.
+    const hash = location.pathname === url.pathname ? location.hash : '';
+    throw redirect(`${canonicalPath}${url.search}${hash}`);
   }
 
   return { ...parsed, sessionState };
