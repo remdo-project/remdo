@@ -4,9 +4,10 @@ from unittest import mock
 
 from django.test import TestCase
 from django.utils import timezone
+from workspaces.models import Workspace, WorkspaceMember
 
 from . import access_tokens
-from .models import User
+from .models import AccessToken, User
 
 PAGE = "/accounts/apps-and-tokens/"
 
@@ -25,13 +26,13 @@ class AccessTokensPageTests(TestCase):
         self.assertContains(listed, "Never used")
         self.assertNotContains(listed, token)
 
-        self.assertEqual(access_tokens.user_for(token), self.user)
+        self.assertEqual(access_tokens.authenticate(token).user, self.user)
         self.assertContains(self.client.get(PAGE), "Last used")
 
         revoke = re.search(r'name="revoke"\s+value="(\d+)"', listed.content.decode())[1]
         self.client.post(PAGE, {"revoke": revoke})
         self.assertContains(self.client.get(PAGE), "You have no access tokens.")
-        self.assertIsNone(access_tokens.user_for(token))
+        self.assertIsNone(access_tokens.authenticate(token))
 
     def test_an_unnamed_token_is_named_after_its_creation_date(self):
         created_at = timezone.make_aware(datetime(2026, 12, 8, 12))
@@ -68,16 +69,78 @@ class AccessTokensPageTests(TestCase):
 
         self.client.post(PAGE, {"revoke": str(other.access_tokens.get().pk)})
 
-        self.assertEqual(access_tokens.user_for(token), other)
+        self.assertEqual(access_tokens.authenticate(token).user, other)
 
     def test_the_api_creates_a_working_token_up_to_the_limit(self):
         created = self.client.post("/api/tokens")
 
         self.assertEqual(created.status_code, 201)
-        self.assertEqual(access_tokens.user_for(created.json()["token"]), self.user)
+        self.assertEqual(access_tokens.authenticate(created.json()["token"]).notebook, None)
         for _ in range(access_tokens.LIMIT - 1):
             access_tokens.issue(self.user, "Laptop")
         self.assertEqual(self.client.post("/api/tokens").status_code, 409)
+
+    def test_a_token_reaches_every_notebook_or_the_one_chosen(self):
+        notes = Workspace.objects.create(name="Notes", owner=self.user)
+        plans = Workspace.objects.create(name="Plans", owner=self.user)
+        self.client.post(PAGE, {"name": "Everywhere"})
+        self.client.post(PAGE, {"name": "Backup", "notebook": plans.pk})
+
+        page = self.client.get(PAGE)
+        self.assertContains(page, "All notebooks · Can view")
+        self.assertContains(page, "Only “Plans” · Can view")
+        everywhere, backup = self.user.access_tokens.all()
+        self.assertCountEqual(
+            access_tokens.notebooks(everywhere), Workspace.objects.accessible_to(self.user)
+        )
+        self.assertIn(notes, access_tokens.notebooks(everywhere))
+        self.assertCountEqual(access_tokens.notebooks(backup), [plans])
+
+    def test_a_notebook_the_user_cant_open_creates_no_token(self):
+        other = User.objects.create_user("other@example.test", "Other-password-123")
+        theirs = Workspace.objects.create(name="Secret plans", owner=other)
+
+        self.client.post(PAGE, {"name": "Sneaky", "notebook": theirs.pk})
+
+        self.assertFalse(self.user.access_tokens.exists())
+
+    def test_a_notebook_the_user_can_no_longer_open_is_shown_without_its_name(self):
+        owner = User.objects.create_user("owner2@example.test", "Owner-password-123")
+        shared = Workspace.objects.create(name="Shared plans", owner=owner)
+        WorkspaceMember.objects.create(workspace=shared, user=self.user)
+        access_tokens.issue(self.user, "Laptop", shared)
+        WorkspaceMember.objects.filter(user=self.user).delete()
+
+        page = self.client.get(PAGE)
+
+        self.assertContains(page, "A notebook you can't open · No access")
+        self.assertNotContains(page, "Shared plans")
+
+    def test_deleting_a_notebook_deletes_the_tokens_limited_to_it(self):
+        notes = Workspace.objects.create(name="Notes", owner=self.user)
+        access_tokens.issue(self.user, "Everywhere")
+        access_tokens.issue(self.user, "Backup", notes)
+
+        notes.delete()
+
+        self.assertQuerySetEqual(AccessToken.objects.values_list("name", flat=True), ["Everywhere"])
+
+    def test_the_api_lists_the_tokens_that_reach_a_notebook(self):
+        notes = Workspace.objects.create(name="Notes", owner=self.user)
+        plans = Workspace.objects.create(name="Plans", owner=self.user)
+        access_tokens.issue(self.user, "Everywhere")
+        access_tokens.issue(self.user, "Notes only", notes)
+        access_tokens.issue(self.user, "Plans only", plans)
+        other = User.objects.create_user("other@example.test", "Other-password-123")
+        access_tokens.issue(other, "Theirs")
+
+        listed = self.client.get(f"/api/notebooks/{notes.pk}/tokens").json()
+
+        self.assertEqual([token["name"] for token in listed], ["Everywhere", "Notes only"])
+        self.assertEqual(listed[1]["notebookId"], notes.pk)
+        self.assertEqual(set(listed[0]), {"id", "name", "notebookId", "lastUsedAt"})
+        theirs = Workspace.objects.create(name="Theirs", owner=other)
+        self.assertEqual(self.client.get(f"/api/notebooks/{theirs.pk}/tokens").status_code, 404)
 
     def test_signing_in_is_required(self):
         self.client.logout()

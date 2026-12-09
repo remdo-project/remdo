@@ -25,7 +25,7 @@
   {% endfor %}
   <div>
     <h2 class="remdo-section-title">Access tokens</h2>
-    <p class="remdo-description">A token lets Git clone and pull every notebook you can open, as you. It can't change anything.</p>
+    <p class="remdo-description">A token lets Git clone and pull, as you, every notebook you can open or just one. It can't change anything.</p>
   </div>
   {% if created %}
     <div class="remdo-account-form remdo-stack" role="status">
@@ -43,7 +43,10 @@
         <p>
           {{ token.name }}
           <span class="helptext">
-            Created {{ token.created_at|date:"j M Y" }}
+            {% if not token.notebook %}All notebooks · {{ token.get_role_display }}
+            {% elif token.notebook_id in reachable %}Only “{{ token.notebook.name }}” · {{ token.get_role_display }}
+            {% else %}A notebook you can't open · No access{% endif %}
+            · Created {{ token.created_at|date:"j M Y" }}
             · {% if token.last_used_at %}Last used {{ token.last_used_at|date:"j M Y" }}{% else %}Never used{% endif %}
           </span>
         </p>
@@ -65,6 +68,16 @@
           <label for="token-name">Token name (optional)</label>
           <input id="token-name" name="name" maxlength="100" placeholder="Laptop" autocomplete="off">
           <span class="helptext">Name it after where you'll use it. A token works until you revoke it.</span>
+        </p>
+        <p>
+          <label for="token-notebook">Notebooks</label>
+          <select id="token-notebook" name="notebook">
+            <option value="">All notebooks, including new ones</option>
+            {% for notebook in notebooks %}
+              <option value="{{ notebook.pk }}">Only “{{ notebook.name }}”</option>
+            {% endfor %}
+          </select>
+          <span class="helptext">A token can't be changed: to change its notebooks, create another and revoke it.</span>
         </p>
       {% endslot %}
       {% slot actions %}

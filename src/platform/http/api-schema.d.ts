@@ -84,6 +84,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/notebooks/{notebook_id}/tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The user's tokens that reach a notebook, for a client that can't show a token again. */
+        get: operations["notebooks_tokens_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notes": {
         parameters: {
             query?: never;
@@ -305,6 +322,13 @@ export interface components {
          * @enum {string}
          */
         NoteMarkerKindEnum: "bullet" | "number" | "heading";
+        NotebookAccessToken: {
+            readonly id: number;
+            readonly name: string;
+            readonly notebookId: string | null;
+            /** Format: date-time */
+            readonly lastUsedAt: string | null;
+        };
         NotebookMember: {
             readonly notebookId: string;
             readonly memberUserId: string;
@@ -536,6 +560,27 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    notebooks_tokens_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotebookAccessToken"][];
+                };
             };
         };
     };

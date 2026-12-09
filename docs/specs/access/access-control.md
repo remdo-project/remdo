@@ -256,23 +256,33 @@ connections keep their authorization until disconnect.
 
 ## Access tokens
 
-An access token lets Git read, as its user and under their current
-[access](#sources), the notebooks they can open, through
-[Git access](../notebooks/store.md#git-access); it authenticates nothing else.
-A token works until it is revoked, and a deactivated account's tokens
-authenticate nothing. **Deterministic.**
+An access token lets Git read, through
+[Git access](../notebooks/store.md#git-access), every notebook its user can
+open, new ones included, or exactly one of them; it authenticates nothing else.
+Its role is **Can view**, [capped](#apps-and-tokens) by its user's access, so
+Git answers a notebook outside its scope, or one its user can no longer open,
+as missing. A token can't be changed. It works until it is revoked, deleting
+its notebook deletes it, and a deactivated account's tokens authenticate
+nothing. **Deterministic.**
 
 The **Access tokens** section of the [Apps and tokens](#apps-and-tokens) page
-creates a token and shows it only then;
-a token left unnamed is named after its creation date. A user holds at most 10
-tokens. The section lists each token's name, creation and last use, and
-revokes each one, ending it at once.
+creates a token for every notebook or for one the user can open, and shows it
+only then; a token left unnamed is named after its creation date. A user holds
+at most 50 tokens. The section lists each token's name, notebooks, role,
+creation and last use, and revokes each one, ending it at once. A token whose
+notebook its user can no longer open is listed with **No access**, without
+that notebook's name.
 
 ## Apps and tokens
 
 A signed-in user's **Apps and tokens** page holds everything that acts as them:
 its **Connected apps** section, then its **Access tokens** section, each listing
 its entries as rows with one action.
+
+Each of them acts under its user's current [access](#sources), never reaching
+more than the user can now. A change in that access never rewrites it, so its
+own limits still hold if access returns, and every surface shows what it can
+do now.
 
 ## Future
 

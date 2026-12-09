@@ -1,4 +1,4 @@
-from accounts.access_tokens import AccessTokenCreateView
+from accounts.access_tokens import AccessTokenCreateView, NotebookAccessTokenListView
 from accounts.apps_and_tokens import apps_and_tokens
 from accounts.delegated import (
     authorize,
@@ -84,6 +84,7 @@ urlpatterns = [
     path("api/mcp/current-user", mcp_user),
     path("api/notebooks", workspaces.WorkspaceSharingListView.as_view()),
     path("api/notebooks/<str:notebook_id>/access", workspaces.WorkspaceShareView.as_view()),
+    path("api/notebooks/<str:notebook_id>/tokens", NotebookAccessTokenListView.as_view()),
     path("api/notes", notes.CallView.as_view()),
     path("api/notes/<path:ref>", notes.NoteView.as_view()),
     path("api/text-format/write", text_format_api.WriteView.as_view()),

@@ -1,17 +1,39 @@
 import { Anchor, Button, Divider, Group, Stack, Text, TextInput } from '@mantine/core';
 import { useClipboard } from '@mantine/hooks';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { formatNavigationLabel } from '#client/ui/navigation-label';
 import { RemdoDialog } from '#client/ui/RemdoDialog';
 import { api } from '#platform/http/api-client';
+import type { components } from '#platform/http/api-schema';
 import { cloneCommand } from './clone-command';
 import type { NotebookEntry } from './use-notebooks';
 
 const TOKENS_PAGE = '/accounts/apps-and-tokens/';
 
+type ListedToken = components['schemas']['NotebookAccessToken'];
+
 type TokenState =
   | { status: 'idle' | 'pending' | 'failed' | 'full' }
   | { status: 'created'; token: string };
+
+function lastUse(lastUsedAt: string | null) {
+  if (!lastUsedAt) return 'Never used';
+  const day = new Date(lastUsedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  return `Last used ${day}`;
+}
+
+function useNotebookTokens(notebookId: string) {
+  const [tokens, setTokens] = useState<ListedToken[]>([]);
+  useEffect(() => {
+    const controller = new AbortController();
+    api.GET('/api/notebooks/{notebook_id}/tokens', { params: { path: { notebook_id: notebookId } }, signal: controller.signal })
+      .then(({ data }) => { if (data) setTokens(data); })
+      // Without the list, the dialog still creates a token.
+      .catch(() => {});
+    return () => { controller.abort(); };
+  }, [notebookId]);
+  return tokens;
+}
 
 function CopyField({ label, value }: { label: string; value: string }) {
   const clipboard = useClipboard();
@@ -31,6 +53,7 @@ function CopyField({ label, value }: { label: string; value: string }) {
 
 export function NotebookCloneDialog({ note, onClose }: { note: NotebookEntry; onClose: () => void }) {
   const name = note.getText();
+  const tokens = useNotebookTokens(note.getId());
   const [tokenState, setTokenState] = useState<TokenState>({ status: 'idle' });
   const pending = tokenState.status === 'pending';
 
@@ -58,29 +81,47 @@ export function NotebookCloneDialog({ note, onClose }: { note: NotebookEntry; on
           <Text c="dimmed" size="sm">
             Any username works. The password is an access token, not your RemDo password.
           </Text>
+          {tokens.length > 0 && (
+            <Stack gap={4}>
+              <Text c="dimmed" size="sm">Your tokens that can view this notebook:</Text>
+              <Stack component="ul" gap={4} m={0} p={0} style={{ listStyle: 'none' }}>
+                {tokens.map((token) => (
+                  <Group component="li" gap="xs" justify="space-between" key={token.id} wrap="nowrap">
+                    <Text size="sm" truncate>{token.name}</Text>
+                    <Text c="dimmed" size="xs" style={{ flexShrink: 0 }}>
+                      {token.notebookId === null ? 'All notebooks' : 'Only this notebook'}
+                      {' · '}
+                      {lastUse(token.lastUsedAt)}
+                    </Text>
+                  </Group>
+                ))}
+              </Stack>
+            </Stack>
+          )}
+          <Group justify="flex-end">{tokensPage('Manage apps and tokens')}</Group>
           {tokenState.status === 'created'
             ? (
-                <>
-                  <Stack gap={4} role="status">
-                    <CopyField label="Your new access token" value={tokenState.token} />
-                    <Text c="dimmed" size="sm">
-                      Copy it now: RemDo won&apos;t show it again. It reads every notebook you can open.
-                    </Text>
-                  </Stack>
-                  <div>{tokensPage('Manage access tokens')}</div>
-                </>
+                <Stack gap={4} role="status">
+                  <CopyField label="Your new access token" value={tokenState.token} />
+                  <Text c="dimmed" size="sm">
+                    Copy it now: RemDo won&apos;t show it again. It reads every notebook you can open.
+                  </Text>
+                </Stack>
               )
             : (
-                <Group gap="sm">
-                  <Button
-                    loading={pending}
-                    onClick={() => { void createToken(); }}
-                    variant="default"
-                  >
-                    Create access token
-                  </Button>
-                  {tokensPage('Manage access tokens')}
-                </Group>
+                <Stack gap="xs">
+                  {tokens.length > 0 && (
+                    <Text c="dimmed" size="sm">
+                      If Git on this computer saved one of them, you&apos;re set. RemDo can&apos;t show a token
+                      again, so otherwise create a new one.
+                    </Text>
+                  )}
+                  <div>
+                    <Button loading={pending} onClick={() => { void createToken(); }} variant="default">
+                      Create access token
+                    </Button>
+                  </div>
+                </Stack>
               )}
           {tokenState.status === 'failed' && <Text c="red" role="alert" size="sm">Could not create a token. Try again.</Text>}
           {tokenState.status === 'full' && (

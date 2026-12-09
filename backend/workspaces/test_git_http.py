@@ -161,6 +161,25 @@ class GitAccessTests(LiveServerTestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("remote: Repository not found.", result.stderr)
 
+    def test_a_one_notebook_token_reaches_only_that_notebook(self):
+        self.save("- one\n")
+        other = Workspace.objects.create(name="Other", owner=self.owner)
+        token = access_tokens.issue(self.owner, "Backup", self.workspace)
+
+        self.clone(token)
+        result = self.git("clone", self.url(token, other.pk), "refused")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("remote: Repository not found.", result.stderr)
+
+    def test_a_token_reaches_nothing_its_user_can_no_longer_open(self):
+        self.save("- one\n")
+        token = access_tokens.issue(self.member, "Laptop", self.workspace)
+        WorkspaceMember.objects.filter(user=self.member).delete()
+
+        result = self.git("clone", self.url(token), "refused")
+
+        self.assertIn("remote: Repository not found.", result.stderr)
+
 
 class UploadPackRequestTests(TestCase):
     def setUp(self):

@@ -5,7 +5,7 @@ import gzip
 import zlib
 from io import BytesIO
 
-from accounts.access_tokens import user_for
+from accounts import access_tokens
 from django.http import HttpResponse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
@@ -17,7 +17,6 @@ from dulwich.repo import MemoryRepo
 from dulwich.server import Backend, UploadPackHandler
 
 from . import store
-from .models import Workspace
 
 UPLOAD_PACK = "git-upload-pack"
 # Far above what negotiating a notebook's history sends, and a gzip body can expand far beyond
@@ -93,12 +92,12 @@ def _readable_notebook(request, notebook_id):
     without a valid token.
     """
     token = _basic_password(request)
-    user = user_for(token) if token else None
-    if user is None:
+    access_token = access_tokens.authenticate(token) if token else None
+    if access_token is None:
         response = _plain(401, "Invalid access token." if token else "An access token is required.")
         response["WWW-Authenticate"] = 'Basic realm="RemDo"'
         return None, response
-    workspace = Workspace.objects.accessible_to(user).filter(pk=notebook_id).first()
+    workspace = access_tokens.notebooks(access_token).filter(pk=notebook_id).first()
     if workspace is None:
         return None, _plain(404, "Repository not found.")
     return workspace, None

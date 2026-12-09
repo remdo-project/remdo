@@ -99,17 +99,20 @@ callers.
    `git pull`.
 4. Git access is read-only: Git shows a push's refusal as
    `RemDo Git access is read-only.` A request without a valid token is refused
-   before the notebook is looked up, and a notebook the token's user can't
-   open is refused as if it didn't exist. **Deterministic.**
+   before the notebook is looked up, and a notebook outside the token's
+   [scope](../access/access-control.md#access-tokens), or one its user can't
+   open, is refused as if it didn't exist. **Deterministic.**
 5. **Clone with Git…** in a notebook's [quick action menu](../outliner/menu.md)
    opens a dialog that names the notebook. It gives a copyable plain
    `git clone` command into a folder named after the notebook, safe to paste
    into a shell and creatable on Windows. It states that an access token is the
-   password, creates one in place and shows it only then. It links to the
-   [Apps and tokens](../access/access-control.md#apps-and-tokens) page, and
-   points there when the user holds the most tokens allowed. A closing note,
-   apart from the setup steps, mentions `git pull` for later edits and states
-   that Git access is read-only.
+   password. It lists the user's tokens that can view the notebook, with their
+   name, notebooks and last use but never the token itself, then a link to the
+   [Apps and tokens](../access/access-control.md#apps-and-tokens) page under
+   the list. It creates a token for every notebook in place and shows it only
+   then, and points to the page when the user holds the most tokens allowed.
+   A closing note, apart from the setup steps, mentions `git pull` for later
+   edits and states that Git access is read-only.
 
 ## Future
 

@@ -1,9 +1,11 @@
-"""Access tokens: credentials that let Git clone and fetch the notebooks a user can open."""
+"""Access tokens: credentials that let Git clone and fetch, as their user, every notebook the user
+can open or just one."""
 
 import hashlib
 import secrets
 
-from django.db import transaction
+from django.db import models, transaction
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.dateformat import format as format_date
 from django.utils.decorators import method_decorator
@@ -13,12 +15,13 @@ from rest_framework import serializers, status
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from workspaces.models import Workspace
 
 from .models import AccessToken, User
 
 # Lets secret scanners recognize a leaked token.
 PREFIX = "remdo_pat_"
-LIMIT = 10
+LIMIT = 50
 
 
 def _digest(token):
@@ -26,9 +29,10 @@ def _digest(token):
 
 
 @transaction.atomic
-def issue(user, name):
-    """Create a token for `user` and return it: the only time it can be read. Return None when
-    `user` already holds the most tokens allowed."""
+def issue(user, name, notebook=None):
+    """Create a token for `user` reaching `notebook`, one they can open, or every notebook when
+    None, and return it: the only time it can be read. Return None when `user` already holds the
+    most tokens allowed."""
     # Serializes a user's issues, so concurrent ones can't pass the limit together.
     User.objects.select_for_update().get(pk=user.pk)
     if AccessToken.objects.filter(user=user).count() >= LIMIT:
@@ -40,12 +44,13 @@ def issue(user, name):
         name=name.replace("\0", "").strip()[: AccessToken._meta.get_field("name").max_length]
         or f"Access token · {format_date(timezone.localdate(), 'j M Y')}",
         digest=_digest(token),
+        notebook=notebook,
     )
     return token
 
 
-def user_for(token):
-    """The active user a token belongs to, or None; records the use."""
+def authenticate(token):
+    """The token of an active user matching `token`, or None; records the use."""
     now = timezone.now()
     found = (
         AccessToken.objects.select_related("user")
@@ -59,11 +64,29 @@ def user_for(token):
         now
     ):
         AccessToken.objects.filter(pk=found.pk).update(last_used_at=now)
-    return found.user
+    return found
+
+
+def notebooks(access_token):
+    """The notebooks `access_token` reaches: those in its scope that its user can open now."""
+    reachable = Workspace.objects.accessible_to(access_token.user)
+    if access_token.notebook_id is not None:
+        reachable = reachable.filter(pk=access_token.notebook_id)
+    return reachable
 
 
 class CreatedAccessTokenSerializer(serializers.Serializer):
     token = serializers.CharField()
+
+
+class NotebookAccessTokenSerializer(serializers.ModelSerializer):
+    notebookId = serializers.CharField(source="notebook_id", allow_null=True, read_only=True)
+    lastUsedAt = serializers.DateTimeField(source="last_used_at", allow_null=True, read_only=True)
+
+    class Meta:
+        model = AccessToken
+        fields = ["id", "name", "notebookId", "lastUsedAt"]
+        read_only_fields = fields
 
 
 @method_decorator(never_cache, name="dispatch")
@@ -83,3 +106,18 @@ class AccessTokenCreateView(APIView):
         if token is None:
             return Response(status=status.HTTP_409_CONFLICT)
         return Response({"token": token}, status=status.HTTP_201_CREATED)
+
+
+@method_decorator(never_cache, name="dispatch")
+class NotebookAccessTokenListView(APIView):
+    """The user's tokens that reach a notebook, for a client that can't show a token again."""
+
+    authentication_classes = [SessionAuthentication]
+
+    @extend_schema(responses={200: NotebookAccessTokenSerializer(many=True)})
+    def get(self, request, notebook_id):
+        notebook = get_object_or_404(Workspace.objects.accessible_to(request.user), pk=notebook_id)
+        tokens = AccessToken.objects.filter(user=request.user).filter(
+            models.Q(notebook=None) | models.Q(notebook=notebook)
+        )
+        return Response(NotebookAccessTokenSerializer(tokens, many=True).data)

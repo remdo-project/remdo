@@ -64,7 +64,8 @@ h2.remdo-section-title {
   line-height: 1.5rem;
 }
 
-.remdo-account-form input:not([type='checkbox'], [type='radio'], [type='hidden']) {
+.remdo-account-form input:not([type='checkbox'], [type='radio'], [type='hidden']),
+.remdo-account-form select {
   box-sizing: border-box;
   display: block;
   width: 100%;

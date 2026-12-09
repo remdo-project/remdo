@@ -82,10 +82,19 @@ class ProductUpdateSubscription(models.Model):
 
 
 class AccessToken(models.Model):
-    """A credential that lets Git read the notebooks its user can open."""
+    """A credential that lets Git read, as its user, every notebook they can open or just one."""
+
+    class Role(models.TextChoices):
+        VIEW = "view", "Can view"
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="access_tokens")
     name = models.CharField(max_length=100)
+    # None reaches every notebook the user can open. Deleting the notebook deletes the token,
+    # which would otherwise reach every notebook.
+    notebook = models.ForeignKey(
+        "workspaces.Workspace", null=True, blank=True, on_delete=models.CASCADE, related_name="+"
+    )
+    role = models.CharField(max_length=10, choices=Role.choices, default=Role.VIEW, editable=False)
     # The token's SHA-256: the token itself is shown once and never stored.
     digest = models.CharField(max_length=64, unique=True)
     created_at = models.DateTimeField(auto_now_add=True)
