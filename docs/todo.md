@@ -223,6 +223,9 @@ After cutover:
   `@` note link in a notebook's document saves as an editor-document route
   rather than a `note:` link, and a link target without a scheme opens as
   `https://` plus the target rather than resolving against its document's file.
+  Such a route names its target's cache ID, written nowhere in the file, so
+  writing `note:` links then also gives each linked note an ID and converts
+  the routes saved meanwhile.
 - **Repair from the tree.** A file can't hold an invalid outline, so invalid
   shapes arise only when Yjs merges concurrent edits to Lexical nodes. Spike
   repairing them as `$applyTree($readTree())`, the reader's reading of an odd
@@ -481,6 +484,15 @@ removal; an accepted interface change must still keep ChatGPT's published contra
 - **Emoji replacement corrupts text.** Replacing 😀 with 😁 saves corrupted text
   to Yjs, because `simpleDiffWithCursor` in `@lexical/yjs` splits a surrogate
   pair. It was reproduced headlessly, not yet in a browser.
+
+- **A renewed shared ID moves a note's node.** When Ensure ID renews the first
+  of two notes sharing a written ID, [Apply](architecture.md#outline-tree)
+  claims that note's node for the other holder, which now owns the ID, and
+  creates the renewed note afresh, so in an open room its fold state and what
+  was typed into either note concurrently can land on the other. Claim a
+  holder only while its cache ID still matches, in `outline_tree.match` and
+  `$applyTree` alike. Found by reading the code, not reproduced; it needs a
+  hand-typed duplicate `id::`.
 
 - **Touch and menu entry for note bodies.** [Body](specs/outliner/body.md#core-behavior)
   creation is reachable only through `Shift+Enter`, so touch devices cannot add

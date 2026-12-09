@@ -3,10 +3,11 @@ from datetime import UTC, datetime
 from accounts.models import User
 from django.test import TestCase
 from documents.models import Document, DocumentContent, DocumentGrant
+from notes import service as notes
 
-from . import store, text_format
+from . import outline_tree, store, text_format
 from .editor_import import IMPORT_MESSAGE, ImportFailed, import_documents
-from .models import WORKSPACE_NAME_MAX_LENGTH, Workspace
+from .models import WORKSPACE_NAME_MAX_LENGTH, DocumentState, Workspace
 
 
 def export(states):
@@ -49,6 +50,23 @@ class EditorImportTests(TestCase):
             (revision.author, revision.open, commit.message.decode()),
             (store.ident(self.owner), False, IMPORT_MESSAGE),
         )
+
+    def test_keep_a_notes_editor_id_so_its_reference_still_reaches_it(self):
+        document = self.document("Plans", "- a\n    - b\n\n  body\n")
+
+        def exporting(states):
+            trees = export(states)
+            a = trees[document.pk]["children"][0]
+            a["cacheId"] = a["children"][0]["cacheId"] = "n1"
+            return trees
+
+        import_documents(exporting)
+
+        self.assertEqual(notes.read(self.owner, f"{document.pk}_n1")["text"], "a")
+        tree = DocumentState.objects.get(workspace_id=document.pk).tree
+        cache_ids = [note["cacheId"] for note in outline_tree.in_order(tree["children"])]
+        self.assertNotIn(None, cache_ids)
+        self.assertEqual(len(set(cache_ids)), len(cache_ids))
 
     def test_name_a_blank_title_and_leave_an_empty_document_without_a_revision(self):
         never_opened = self.document("  ")
