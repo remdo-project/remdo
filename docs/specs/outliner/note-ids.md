@@ -149,7 +149,6 @@ Behavioral clipboard rules (capture, removal, placement, and focus) live in
    `/n/<notebookId>_<id>` with its ID or, when it has none, its
    [cache ID](../../architecture.md#outline-tree). The ID first written for a
    note is its cache ID, so its URL stays the same. A note keeps its cache ID
-   through every note operation except Delete, an Ensure ID that rule 5 renews,
-   and Set content, which, as any edit of the document's text, keeps only the
-   cache IDs [Track](../../architecture.md#outline-tree) gives the notes it
-   continues. A URL's cache ID resolves only in the opened document.
+   while [Track and Apply](../../architecture.md#outline-tree) carry it through
+   its document's changes. A URL's cache ID resolves only in the opened
+   document.
