@@ -31,6 +31,7 @@ export function useNotebookApps(notebookId: string) {
       params: { path: { notebook_id: notebookId } },
       body: { role },
     }));
+    await client.cancelQueries({ queryKey });
     client.setQueryData(queryKey, access);
     return access;
   };

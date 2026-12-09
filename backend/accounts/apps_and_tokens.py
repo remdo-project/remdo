@@ -28,8 +28,12 @@ def _list_notebook(request):
     role = request.POST.get("app_role", "")
     if notebook is None:
         messages.error(request, "Nothing was added: you can't open that notebook.")
-    elif not app_access.set_notebook_role(request.user, notebook, role):
+    elif request.user.apps_edit_all:
+        messages.error(request, "Nothing was added: apps can already edit all notebooks.")
+    elif role not in app_access.roles_above_base(request.user, notebook.role):
         messages.error(request, f"Apps can't get more access to “{notebook.name}” than you have.")
+    else:
+        app_access.set_notebook_role(request.user, notebook, role)
 
 
 @never_cache

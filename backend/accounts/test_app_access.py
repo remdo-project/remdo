@@ -1,6 +1,6 @@
 import secrets
 
-from allauth.idp.oidc.models import Token
+from allauth.idp.oidc.models import Client, Token
 from django.test import TestCase
 from documents.errors import OperationError
 from mcp_server import published
@@ -111,6 +111,7 @@ class AppAccessTests(TestCase):
 
         refused = self.refusal(lambda: published.create_document(self.app(), "New"))
 
+        self.assertEqual(notes.read(self.app(), depth=0)["operations"], ["read"])
         self.assertEqual((refused.code, str(refused)), ("PERMISSION_DENIED", APPS_CANT_CREATE))
         self.assertFalse(Workspace.objects.filter(name="New").exists())
 
@@ -183,6 +184,18 @@ class AppsAndTokensPageTests(TestCase):
         self.assertContains(higher, "Apps can&#x27;t get more access to “Viewed” than you have.")
         self.assertContains(unopened, "Nothing was added: you can&#x27;t open that notebook.")
 
+    def test_a_stale_add_form_changes_nothing(self):
+        stale_edit_all = self.post(app_notebook=self.own.pk, app_role="edit")
+        self.assertContains(
+            stale_edit_all, "Nothing was added: apps can already edit all notebooks."
+        )
+
+        User.objects.filter(pk=self.user.pk).update(apps_edit_all=False, apps_other_role="view")
+        AppNotebook.objects.create(user=self.user, notebook=self.own, role="edit")
+        self.post(app_notebook=self.own.pk, app_role="view")
+
+        self.assertEqual(AppNotebook.objects.get(user=self.user).role, "edit")
+
     def test_a_listed_notebook_shows_what_apps_can_do_now(self):
         User.objects.filter(pk=self.user.pk).update(apps_edit_all=False)
         AppNotebook.objects.create(user=self.user, notebook=self.viewed, role="view")
@@ -235,6 +248,16 @@ class NotebookAppAccessApiTests(TestCase):
 
         self.assertEqual(state, {"allNotebooks": True, "role": "view", "roles": [], "apps": []})
         self.assertEqual(self.set_role(self.own, "view").status_code, 400)
+
+    def test_apps_are_named_by_their_metadata_host(self):
+        client = Client.objects.create(id="https://claude.example/client.json", name="Claude")
+        Token.objects.create(
+            type=Token.Type.ACCESS_TOKEN, user=self.user, client=client, hash="connected"
+        )
+
+        apps = self.client.get(self.url(self.own)).json()["apps"]
+
+        self.assertEqual(apps, ["claude.example (“Claude”)"])
 
     def test_a_notebook_gives_apps_a_role_from_the_base_up_to_the_users(self):
         User.objects.filter(pk=self.user.pk).update(apps_edit_all=False)

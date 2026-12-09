@@ -14,6 +14,7 @@ from workspaces.views import WorkspacesView
 
 from .delegated import connected_apps
 from .models import AppNotebook, User
+from .templatetags.delegated import client_label
 
 ROLE_LABELS = dict(APP_ROLES)
 RANK = [NO_ACCESS, CAN_VIEW, CAN_EDIT]
@@ -114,7 +115,9 @@ class NotebookAppAccessSerializer(serializers.Serializer):
         help_text="The roles this notebook can give apps, none while they can edit all notebooks.",
     )
     apps = serializers.ListField(
-        child=serializers.CharField(), read_only=True, help_text="The connected apps' names."
+        child=serializers.CharField(),
+        read_only=True,
+        help_text="The connected apps, each by its metadata host, then its declared name.",
     )
 
 
@@ -125,7 +128,7 @@ def _state(user, notebook):
         "roles": []
         if user.apps_edit_all
         else [user.apps_other_role, *roles_above_base(user, notebook.role)],
-        "apps": [client.name for client in connected_apps(user)],
+        "apps": [client_label(client) for client in connected_apps(user)],
     }
 
 

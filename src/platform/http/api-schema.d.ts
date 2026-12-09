@@ -373,7 +373,7 @@ export interface components {
             role: components["schemas"]["AppRoleEnum"];
             /** @description The roles this notebook can give apps, none while they can edit all notebooks. */
             readonly roles: components["schemas"]["AppRoleEnum"][];
-            /** @description The connected apps' names. */
+            /** @description The connected apps, each by its metadata host, then its declared name. */
             readonly apps: string[];
         };
         NotebookAppAccessRequest: {
