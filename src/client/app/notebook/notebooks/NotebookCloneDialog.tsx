@@ -1,10 +1,10 @@
-import { Button, Divider, Group, Stack, Text, TextInput } from '@mantine/core';
-import { useClipboard } from '@mantine/hooks';
-import { useRef, useState } from 'react';
+import { Button, Divider, Group, Stack, Text } from '@mantine/core';
+import { useState } from 'react';
 import { formatNavigationLabel } from '#client/ui/navigation-label';
 import { RemdoDialog } from '#client/ui/RemdoDialog';
 import { api } from '#platform/http/api-client';
 import { cloneCommand } from './clone-command';
+import { CopyField } from './CopyField';
 import { TokensPageLink } from './TokensPageLink';
 import { tokenScope, useNotebookTokens } from './use-notebook-access';
 import type { NotebookEntry } from './use-notebooks';
@@ -17,22 +17,6 @@ function lastUse(lastUsedAt: string | null) {
   if (!lastUsedAt) return 'Never used';
   const day = new Date(lastUsedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
   return `Last used ${day}`;
-}
-
-function CopyField({ label, value }: { label: string; value: string }) {
-  const clipboard = useClipboard();
-  const inputRef = useRef<HTMLInputElement>(null);
-  const copy = () => {
-    clipboard.copy(value);
-    // Without clipboard access, as on a plain-HTTP origin, the text stays selected to copy by hand.
-    inputRef.current?.select();
-  };
-  return (
-    <Group gap="xs" wrap="nowrap">
-      <TextInput aria-label={label} autoComplete="off" readOnly ref={inputRef} style={{ flex: 1 }} value={value} />
-      <Button onClick={copy} variant="default">{clipboard.copied ? 'Copied' : 'Copy'}</Button>
-    </Group>
-  );
 }
 
 export function NotebookCloneDialog({ note, onClose }: { note: NotebookEntry; onClose: () => void }) {

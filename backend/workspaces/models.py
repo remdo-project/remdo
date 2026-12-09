@@ -4,6 +4,7 @@ import string
 from django.conf import settings
 from django.db import models
 from django.db.models.functions import Coalesce
+from django.utils.crypto import constant_time_compare
 
 WORKSPACE_NAME_MAX_LENGTH = 200
 PATH_MAX_LENGTH = 200
@@ -17,12 +18,12 @@ WORKSPACE_ID_LENGTH = 10
 LINK_KEY_LENGTH = 22
 
 
-def workspace_id():
-    return "".join(secrets.choice(WORKSPACE_ID_ALPHABET) for _ in range(WORKSPACE_ID_LENGTH))
+def workspace_id(length=WORKSPACE_ID_LENGTH):
+    return "".join(secrets.choice(WORKSPACE_ID_ALPHABET) for _ in range(length))
 
 
 def link_key():
-    return "".join(secrets.choice(WORKSPACE_ID_ALPHABET) for _ in range(LINK_KEY_LENGTH))
+    return workspace_id(LINK_KEY_LENGTH)
 
 
 OWNER = "owner"
@@ -111,13 +112,15 @@ class Workspace(models.Model):
 LINK_KEY_HEADER = "X-Remdo-Link-Key"
 
 
+def link_opens(workspace, key):
+    return bool(workspace.link_key) and constant_time_compare(workspace.link_key, key)
+
+
 def opened_by_link(workspace_id, key):
     """The workspace whose link `key` opens it, or None alike for a wrong key, a link with No
     access, and a missing workspace."""
-    workspace = Workspace.objects.filter(pk=workspace_id).exclude(link_key="").first()
-    if workspace and key and secrets.compare_digest(workspace.link_key.encode(), key.encode()):
-        return workspace
-    return None
+    workspace = Workspace.objects.select_related("owner").filter(pk=workspace_id).first()
+    return workspace if workspace and link_opens(workspace, key) else None
 
 
 class WorkspaceMember(models.Model):

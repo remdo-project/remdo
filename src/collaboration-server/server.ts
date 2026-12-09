@@ -177,7 +177,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
     });
   }
 
-  /** Read a notice naming users, answering 403 and returning null without the internal secret. */
+  /** Read a notice naming users or link holders, answering 403 and returning null without the internal secret. */
   async function readNotice(request: IncomingMessage, response: ServerResponse): Promise<AccessNotice | null> {
     if (!holdsSecret(request)) {
       response.writeHead(403).end();

@@ -249,9 +249,9 @@ describe('notebook share dialog', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('bob@example.test: Too many attempts. Try again later.');
   });
 
-  it.each([
-    ['alice@example.test', 'You already own this notebook.'],
-  ])('reports a rejected invite to %s while retaining the address and members', async (email, message) => {
+  it('reports a rejected invite while retaining the address and members', async () => {
+    const email = 'alice@example.test';
+    const message = 'You already own this notebook.';
     listed[0]!.members = [BOB];
     await renderDialog(rejected(message));
 
@@ -349,7 +349,7 @@ describe('notebook share dialog', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
 
-    expect(await screen.findByText('Link copied.')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument();
     expect(writeText).toHaveBeenCalledWith(`${location.origin}/n/w1#key=secret`);
   });
 

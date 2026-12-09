@@ -8,7 +8,7 @@ from django.db import DatabaseError
 from django.test import Client, TestCase, override_settings
 
 from . import outline_tree, store, text_format
-from .models import DocumentState, GitObject, Workspace, WorkspaceMember
+from .models import LINK_KEY_HEADER, DocumentState, GitObject, Workspace, WorkspaceMember
 
 EMPTY = {"id": None, "children": []}
 
@@ -92,7 +92,10 @@ class WorkspaceRoomTests(TestCase):
             else:
                 self.client.logout()
             return self.client.get(
-                self.authorize_url, HTTP_ORIGIN=origin, HTTP_X_REMDO_LINK_KEY=key, **self.headers
+                self.authorize_url,
+                HTTP_ORIGIN=origin,
+                headers={LINK_KEY_HEADER: key},
+                **self.headers,
             )
 
         via_link = {"canEdit": False, "viaLink": True}

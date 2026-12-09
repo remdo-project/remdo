@@ -6,10 +6,9 @@ export function createSignInPath(search: string): string {
   return search ? `/accounts/login/?${new URLSearchParams({ next: `/${search}` })}` : '/accounts/login/';
 }
 
-export function createPostAuthNextSearch(request: Request): string {
-  const url = new URL(request.url);
+export function createPostAuthNextSearch({ pathname, search }: { pathname: string; search: string }): string {
   const searchParams = new URLSearchParams();
-  searchParams.set('next', `${url.pathname}${url.search}`);
+  searchParams.set('next', `${pathname}${search}`);
   return `?${searchParams.toString()}`;
 }
 

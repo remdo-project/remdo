@@ -53,7 +53,6 @@ export interface NotebookEntry {
   resetLink: () => Promise<NotebookLink>;
 }
 
-/** No account uses the address a share named. */
 export class NoAccountError extends Error {}
 
 const ADD_FAILED = 'Could not add access. Try again.';
@@ -138,7 +137,7 @@ async function share(account: Account, notebookId: string, email: string, role: 
   if (result.response.status === 429) throw new Error('Too many attempts. Try again later.');
   if (result.response.status === 400) {
     const message = result.error?.email?.[0] ?? 'That email was rejected. Check the address and try again.';
-    throw result.error?.noAccount ? new NoAccountError(message) : new Error(message);
+    throw result.error?.noAccount ? new NoAccountError() : new Error(message);
   }
   if (!result.data) throw new Error(ADD_FAILED);
   await confirm(account, SHARING_QUERY, readSharing);

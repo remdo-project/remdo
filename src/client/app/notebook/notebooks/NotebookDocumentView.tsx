@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { useUserDataRuntime } from '#client/app/user-data/user-data';
@@ -11,12 +11,13 @@ import { useDocumentSearchShortcut } from '#client/app/notebook/useDocumentSearc
 import Editor from '#client/editor/shell/Editor';
 import { KeyboardReference } from '#client/editor/shell/KeyboardReference';
 import { EditorViewProvider, useEditorViewActions, useEditorSession, useZoomPath } from '#client/editor/view/EditorViewProvider';
-import { APP_TITLE, formatNavigationLabel } from '#client/ui/navigation-label';
+import { formatNavigationLabel } from '#client/ui/navigation-label';
 import { notebookRoom } from '#platform/net/notebook-room';
 import { DocumentMenu } from '../document/DocumentMenu';
 import { DocumentSearchInput, DocumentSearchResults } from '../document/DocumentSearch';
 import DocumentToolbar from '../document/DocumentToolbar';
 import { useDocumentDialogs } from '../document/useDocumentDialogs';
+import { useNotebookPageTitle } from '../document/useNotebookPageTitle';
 import { noteMenuTargetHandlers } from '../document/note-menu-target';
 import { useFocusEditorInput } from '../document/useFocusEditorInput';
 import { NotebookNameField } from './NotebookNameField';
@@ -130,10 +131,7 @@ function NotebookDocument({ notebook, notebooks, zoomed, onClose, onDeleted, onO
     'shared-with-you': `View notebook access — Shared with you · You can ${notebook.getRole() === 'view' ? 'view' : 'edit'}`,
   };
   const label = formatNavigationLabel(name);
-  const titleItem = zoomPath.at(-1) ?? null;
-  const pageTitle = titleItem
-    ? `${formatNavigationLabel(titleItem.label)} · ${label} · ${APP_TITLE}`
-    : `${label} · ${APP_TITLE}`;
+  useNotebookPageTitle(label, zoomPath);
 
   const focusEditorInput = useFocusEditorInput(shellRef);
   const otherNotebooks = useMemo(() => notebooks.filter((entry) => entry.getId() !== id), [id, notebooks]);
@@ -158,11 +156,6 @@ function NotebookDocument({ notebook, notebooks, zoomed, onClose, onDeleted, onO
   const targetHeader = () => {
     if (!shellRef.current?.querySelector('[data-note-menu]')) setMenuTarget('header');
   };
-
-  useEffect(() => {
-    document.title = pageTitle;
-    return () => { document.title = APP_TITLE; };
-  }, [pageTitle]);
 
   return (
     <div className="document-editor-shell" data-menu-target={activeMenuTarget} ref={shellRef}>

@@ -9,6 +9,7 @@ import * as Y from 'yjs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createCollaborationServer, INTERNAL_SECRET_HEADER } from './server';
 import { DOCUMENT_LIST_KEEPALIVE, DOCUMENT_LIST_KEEPALIVE_INTERVAL_MS, DOCUMENT_LIST_PATH } from '#platform/net/document-list-socket';
+import { LINK_KEY_HEADER } from '#platform/net/notebook-room';
 import { requestPersistence } from '../collaboration/persistence-barrier';
 import { asCollaborationProviderEvents, createProviderFactory, waitForSync } from '../collaboration/runtime';
 import { CollabSession } from '../collaboration/session';
@@ -75,7 +76,7 @@ const backend = createServer((request, response) => {
     if (request.url!.endsWith('/authorize')) {
       authorizations++;
       const userId = /user=(\w+)/u.exec(request.headers.cookie ?? '')?.[1];
-      const viaLink = !userId && linkKey !== undefined && request.headers['x-remdo-link-key'] === linkKey;
+      const viaLink = !userId && linkKey !== undefined && request.headers[LINK_KEY_HEADER.toLowerCase()] === linkKey;
       const body = JSON.stringify(userId ? { userId, canEdit: !viewers.has(userId) } : viaLink ? { canEdit: false, viaLink } : {});
       await holdAuthorize;
       response.writeHead(userId || viaLink ? authorizeStatus : 403).end(body);

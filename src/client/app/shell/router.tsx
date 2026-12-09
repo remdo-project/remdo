@@ -31,7 +31,7 @@ async function requireAuthenticatedRoute(request: Request): Promise<SessionGateS
     return sessionState;
   }
 
-  throw redirect(`/${createPostAuthNextSearch(request)}`);
+  throw redirect(`/${createPostAuthNextSearch(new URL(request.url))}`);
 }
 
 function withBootstrapAvailability(sessionState: SessionGateState): SessionGateState {

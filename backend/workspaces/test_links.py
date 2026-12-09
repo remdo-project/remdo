@@ -3,7 +3,7 @@ from unittest.mock import patch
 from accounts.models import User
 from django.test import TestCase
 
-from .models import Workspace, WorkspaceMember
+from .models import LINK_KEY_HEADER, Workspace, WorkspaceMember
 
 
 class NotebookLinkTests(TestCase):
@@ -35,7 +35,7 @@ class NotebookLinkTests(TestCase):
     def open_link(self, key, notebook_id=None):
         return self.client.get(
             f"/api/linked-notebooks/{notebook_id or self.workspace.pk}",
-            **({"HTTP_X_REMDO_LINK_KEY": key} if key is not None else {}),
+            headers={LINK_KEY_HEADER: key} if key is not None else {},
         )
 
     def sharing_link(self, user):
@@ -110,6 +110,8 @@ class NotebookLinkTests(TestCase):
         key = self.set_link("view").json()["key"]
         self.client.logout()
 
-        response = self.client.get(f"/api/notes/{self.workspace.pk}", HTTP_X_REMDO_LINK_KEY=key)
+        response = self.client.get(
+            f"/api/notes/{self.workspace.pk}", headers={LINK_KEY_HEADER: key}
+        )
 
         self.assertIn(response.status_code, (401, 403))

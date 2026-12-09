@@ -17,7 +17,7 @@ from .models import (
     LINK_KEY_HEADER,
     DocumentState,
     Workspace,
-    opened_by_link,
+    link_opens,
 )
 from .source import README
 
@@ -37,7 +37,7 @@ def authorize(request, workspace_id):
         role = accessible.values_list("role", flat=True).first()
         if role is not None:
             return JsonResponse({"userId": str(user.pk), "canEdit": role != CAN_VIEW})
-    if opened_by_link(workspace.pk, request.headers.get(LINK_KEY_HEADER, "")):
+    if link_opens(workspace, request.headers.get(LINK_KEY_HEADER, "")):
         return JsonResponse({"canEdit": False, "viaLink": True})
     return HttpResponse(status=403)
 

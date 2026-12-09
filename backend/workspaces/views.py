@@ -39,6 +39,14 @@ class WorkspacesView(generics.GenericAPIView):
     def get_queryset(self):
         return Workspace.objects.accessible_to(self.request.user)
 
+    def owned(self, refusal):
+        workspace = self.get_object()
+        if workspace.owner_id != self.request.user.pk:
+            raise exceptions.PermissionDenied(refusal)
+        if workspace.role != OWNER:
+            raise exceptions.PermissionDenied(APPS_CAN_VIEW)
+        return workspace
+
 
 @method_decorator(never_cache, name="dispatch")
 class WorkspaceSharingListView(generics.ListAPIView, WorkspacesView):
@@ -61,11 +69,7 @@ class WorkspaceShareView(WorkspacesView):
         }
     )
     def post(self, request, *args, **kwargs):
-        workspace = self.get_object()
-        if workspace.owner_id != request.user.pk:
-            raise exceptions.PermissionDenied("Only the notebook's owner adds members.")
-        if workspace.role != OWNER:
-            raise exceptions.PermissionDenied(APPS_CAN_VIEW)
+        workspace = self.owned("Only the notebook's owner adds members.")
         serializer = self.get_serializer(
             data=request.data, context={**self.get_serializer_context(), "workspace": workspace}
         )
@@ -90,18 +94,13 @@ class WorkspaceShareView(WorkspacesView):
         return Response(NotebookMemberSerializer(member).data)
 
 
+SETS_LINK = "Only the notebook's owner sets its link."
+
+
 @method_decorator(never_cache, name="dispatch")
 class WorkspaceLinkView(WorkspacesView):
     lookup_url_kwarg = "notebook_id"
     serializer_class = SetNotebookLinkSerializer
-
-    def owned(self):
-        workspace = self.get_object()
-        if workspace.owner_id != self.request.user.pk:
-            raise exceptions.PermissionDenied("Only the notebook's owner sets its link.")
-        if workspace.role != OWNER:
-            raise exceptions.PermissionDenied(APPS_CAN_VIEW)
-        return workspace
 
     def replace_key(self, workspace, key):
         revoked = bool(workspace.link_key)
@@ -114,7 +113,7 @@ class WorkspaceLinkView(WorkspacesView):
     @extend_schema(responses={200: NotebookLinkSerializer})
     def put(self, request, *args, **kwargs):
         """Set the link's role; turning it on issues a new key."""
-        workspace = self.owned()
+        workspace = self.owned(SETS_LINK)
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         viewable = serializer.validated_data["role"] == CAN_VIEW
@@ -125,7 +124,7 @@ class WorkspaceLinkView(WorkspacesView):
     @extend_schema(request=None, responses={200: NotebookLinkSerializer})
     def post(self, request, *args, **kwargs):
         """Reset the link: issue a new key, so the old one opens nothing."""
-        workspace = self.owned()
+        workspace = self.owned(SETS_LINK)
         if not workspace.link_key:
             raise exceptions.ValidationError("The link has No access.")
         self.replace_key(workspace, link_key())

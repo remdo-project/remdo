@@ -1,10 +1,11 @@
-import { Anchor, Avatar, Button, Group, InputBase, Stack, Text, TextInput, VisuallyHidden } from '@mantine/core';
+import { Anchor, Avatar, Button, Group, InputBase, Stack, Text, VisuallyHidden } from '@mantine/core';
 import { IconCheck, IconChevronDown } from '@tabler/icons-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Button as AriaButton, ComboBox, Input, ListBox, ListBoxItem, Popover, Select, SelectValue } from 'react-aria-components';
 import { Icon } from '#client/ui/Icon';
 import { RemdoDialog } from '#client/ui/RemdoDialog';
 import { createDocumentPath, createLinkFragment } from '#document-routes';
+import { CopyField } from './CopyField';
 import { TokensPageLink } from './TokensPageLink';
 import { tokenScope, useNotebookApps, useNotebookTokens } from './use-notebook-access';
 import type { AppRole } from './use-notebook-access';
@@ -56,12 +57,10 @@ function linkUrl(notebookId: string, link: NotebookLink | null) {
   return link?.key ? `${location.origin}${createDocumentPath(notebookId)}${createLinkFragment(link.key)}` : null;
 }
 
-function LinkSection({ notebook }: { notebook: NotebookEntry }) {
-  const link = notebook.getLink();
+function LinkSection({ notebook, link }: { notebook: NotebookEntry; link: NotebookLink }) {
   const [state, setState] = useState<ShareState>({ status: 'idle' });
   const pending = state.status === 'pending';
   const url = linkUrl(notebook.getId(), link);
-  if (!link) return null;
 
   const change = async (apply: () => Promise<NotebookLink>, done: string) => {
     setState({ status: 'pending' });
@@ -70,14 +69,6 @@ function LinkSection({ notebook }: { notebook: NotebookEntry }) {
       setState({ status: 'success', message: done });
     } catch (failure) {
       setState({ status: 'error', message: failure instanceof Error ? failure.message : 'Could not change the link.' });
-    }
-  };
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(url!);
-      setState({ status: 'success', message: 'Link copied.' });
-    } catch {
-      setState({ status: 'error', message: 'Could not copy the link. Select it and copy it instead.' });
     }
   };
 
@@ -99,16 +90,7 @@ function LinkSection({ notebook }: { notebook: NotebookEntry }) {
       {url
         ? (
             <>
-              <Group align="stretch" gap="xs" wrap="nowrap">
-                <TextInput
-                  aria-label="Link to this notebook"
-                  onFocus={(event) => event.currentTarget.select()}
-                  readOnly
-                  style={{ flex: 1 }}
-                  value={url}
-                />
-                <Button disabled={pending} onClick={() => { void copy(); }} variant="default">Copy</Button>
-              </Group>
+              <CopyField label="Link to this notebook" value={url} />
               <Text c="dimmed" size="sm">
                 Anyone who has it can read this notebook without an account.
                 {' '}
@@ -174,6 +156,7 @@ export function NotebookShareDialog({ notebookId, onClose }: { notebookId: strin
   const [roleChange, setRoleChange] = useState<ShareState>({ status: 'idle' });
   const pending = state.status === 'pending';
   const recipients = listed?.getMembers() ?? [];
+  const link = listed?.getLink();
   const validEmailFormat = emailFormat === 'valid' && state.status === 'idle';
   const emailError = state.status === 'error'
     ? state.message
@@ -247,7 +230,7 @@ export function NotebookShareDialog({ notebookId, onClose }: { notebookId: strin
                 <Text style={{ flex: 1 }}>You</Text>
                 <Text c="dimmed" size="xs">Owner</Text>
               </Group>
-              {recipients.length === 0 && listed.getLink()?.role !== 'view' && <Text c="dimmed" size="sm">Only you have access.</Text>}
+              {listed.getSharing() === 'private' && <Text c="dimmed" size="sm">Only you have access.</Text>}
               {recipients.map((recipient) => (
                 <Group key={recipient.memberUserId} wrap="nowrap">
                   <Avatar size="sm">{(recipient.name || recipient.email).slice(0, 1).toUpperCase()}</Avatar>
@@ -356,7 +339,7 @@ export function NotebookShareDialog({ notebookId, onClose }: { notebookId: strin
           </form>
         )}
 
-        {owner && listed && <LinkSection notebook={listed} />}
+        {owner && listed && link && <LinkSection link={link} notebook={listed} />}
         {listed && <YourAppsAndTokens notebookId={notebookId} />}
 
         <Group justify="flex-end">
