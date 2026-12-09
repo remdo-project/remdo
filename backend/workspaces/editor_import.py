@@ -69,7 +69,7 @@ def import_documents(export=exported):
         content = contents.get(document.pk)
         if content:
             store.commit(workspace, document.owner, IMPORT_MESSAGE, {store.README: (None, content)})
-            # Each note keeps its editor note ID as its cache ID, so its URL and the references
+            # A note keeps its editor note ID as its cache ID, so its URL and the references
             # tools returned keep reaching it.
             outline_tree.keep(workspace, outline_tree.match(trees[document.pk]))
     WorkspaceMember.objects.bulk_create(
