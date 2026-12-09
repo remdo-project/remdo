@@ -130,7 +130,9 @@ first; **App access** (step 2) and **Link sharing** (step 3) follow it.
 
 1. **Viewer role.** Direct-grant revocation is unbuilt and reuses the closing
    a role change uses. A member demoted with unsaved edits sees them as still
-   saving rather than refused.
+   saving rather than refused. A member who can view, opening a notebook no
+   editor has opened, normalizes its empty outline locally, a change the server
+   refuses, so it too shows as saving.
 2. **App access.** Every connected app uses one per-user setting, with no
    per-app grants: **Apps can edit all notebooks**, on for existing accounts.
    Off, other notebooks, new ones included, get No access or Can view, and

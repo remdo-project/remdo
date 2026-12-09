@@ -22,6 +22,14 @@ export function RootSchemaPlugin({ editable, onSchemaReadyChange }: RootSchemaPl
   const { hydrated, docEpoch } = useCollaborationStatus();
   const repairingRef = useRef(false);
   const repairScheduledRef = useRef(false);
+  const editableRef = useRef(editable);
+  const readyRef = useRef(false);
+
+  // Applied in place, so a role change doesn't remount the plugins schema readiness gates.
+  useLayoutEffect(() => {
+    editableRef.current = editable;
+    if (readyRef.current) editor.setEditable(editable);
+  }, [editor, editable]);
 
   /**
    * Root schema lifecycle contract:
@@ -73,16 +81,18 @@ export function RootSchemaPlugin({ editable, onSchemaReadyChange }: RootSchemaPl
     let disposed = false;
     normalizeRootOnce(editor, () => {
       if (disposed) return;
-      editor.setEditable(editable);
+      readyRef.current = true;
+      editor.setEditable(editableRef.current);
       onSchemaReadyChange(true);
     });
 
     return mergeRegister(unregisterNormalization, unregisterRepair, () => {
       disposed = true;
+      readyRef.current = false;
       editor.setEditable(false);
       onSchemaReadyChange(false);
     });
-  }, [editor, hydrated, docEpoch, editable, onSchemaReadyChange]);
+  }, [editor, hydrated, docEpoch, onSchemaReadyChange]);
 
   return null;
 }
