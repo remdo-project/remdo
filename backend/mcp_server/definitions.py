@@ -262,8 +262,9 @@ NOTE_TOOLS = [
         "outline note's text without its marker or checkbox, or a body's Markdown), the "
         "operations it offers, its version, an outline note's "
         "marker and whether it is checked, and its children to the given depth. A note without "
-        "an ID comes with a reference to pass back, which holds until the note is deleted or "
-        "replaced. Pass the versions you read as `expected` when replacing a document's whole "
+        "an ID comes with a reference to pass back, which holds through note operations other "
+        "than delete; once the document's content is replaced or edited elsewhere, it may name "
+        "another note, so use ensure_note_id for one that lasts. Pass the versions you read as `expected` when replacing a document's whole "
         "content.",
         {
             "ref": {**REF, "description": "The note to read. Defaults to `me`."},
