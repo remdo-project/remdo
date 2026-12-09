@@ -186,3 +186,58 @@ test('owner shares a notebook with a local account; the member edits and an unre
     await strangerContext.close();
   }
 });
+
+test('a member who can view reads the notebook read-only until the owner lets them edit', async ({ page, browser, contextOptions }, testInfo) => {
+  test.slow();
+  const recipient = createTestAuthAccount();
+  const peerContext = await createAuthenticatedContext(browser, contextOptions, recipient);
+  try {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'New notebook', exact: true }).click();
+    const create = page.getByRole('dialog', { name: 'New notebook' });
+    await create.getByRole('textbox', { name: 'Notebook name' }).fill('Read plan');
+    await create.getByRole('button', { name: 'Create notebook' }).click();
+    const editor = page.getByRole('textbox', { name: 'Outline' });
+    await expect(editor).toHaveAttribute('contenteditable', 'true');
+    await ensureReady(page);
+    await page.keyboard.type('Owner content');
+    await waitForSynced(page);
+
+    await page.getByRole('button', { name: /^Share notebook —/u }).click();
+    const shareDialog = page.getByRole('dialog', { name: 'Share “Read plan”', exact: true });
+    await shareDialog.getByRole('combobox', { name: 'Add a person by email', exact: true }).fill(recipient.email);
+    await shareDialog.getByRole('button', { name: /Access to give/u }).click();
+    await page.getByRole('option', { name: 'Can view', exact: true }).click();
+    await shareDialog.getByRole('button', { name: 'Add access', exact: true }).click();
+    await expect(shareDialog.getByRole('status')).toHaveText(`${recipient.email} has access. They can view this notebook. No email was sent.`);
+
+    const peer = await peerContext.newPage();
+    await withPageGuards(peer, async () => {
+      await peer.goto(page.url());
+      const peerEditor = peer.getByRole('textbox', { name: 'Outline' });
+      await ensureReady(peer);
+      await expect(peerEditor).toContainText('Owner content');
+      await expect(peerEditor).toHaveAttribute('contenteditable', 'false');
+      await expect(peer.getByRole('button', { name: 'View notebook access — Shared with you · You can view', exact: true })).toBeVisible();
+      const noteMenu = await openNoteMenu(peer, 'Owner content');
+      await expect(noteMenu.itemOrder).toHaveCount(2);
+      await expect(noteMenu.item('zoom')).toBeVisible();
+      await expect(noteMenu.item('zoom-out')).toBeVisible();
+      await noteMenu.close();
+
+      await shareDialog.getByRole('button', { name: /^Can view Access for/u }).click();
+      await page.getByRole('option', { name: 'Can edit', exact: true }).click();
+      await expect(shareDialog.getByRole('status')).toHaveText(`${recipient.email} can edit this notebook.`);
+
+      await expect(peerEditor).toHaveAttribute('contenteditable', 'true');
+      await expect(peer.getByRole('button', { name: 'View notebook access — Shared with you · You can edit', exact: true })).toBeVisible();
+      await peerEditor.click();
+      await peer.keyboard.press('ControlOrMeta+End');
+      await peer.keyboard.type(' and member content');
+      await waitForSynced(peer);
+      await expect(editor).toContainText('Owner content and member content');
+    }, testInfo);
+  } finally {
+    await peerContext.close();
+  }
+});

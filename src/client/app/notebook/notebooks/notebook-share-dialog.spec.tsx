@@ -2,7 +2,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NOTES_QUERY_KEY } from '#client/app/user-data/stored-user-data';
-import type { NotebookMember } from './use-notebooks';
+import type { MemberRole, NotebookMember } from './use-notebooks';
 import { serveNotebooks, TestAccountProvider, TestMantineProvider } from '#tests';
 import type { TestNotebook } from '#tests';
 import { NotebookShareDialog } from './NotebookShareDialog';
@@ -25,7 +25,7 @@ function rejected(message: string) {
   return async () => Response.json({ email: [message] }, { status: 400 });
 }
 
-async function renderDialog(share: (notebookId: string, email: string) => Promise<Response> = async () => Response.json(BOB)) {
+async function renderDialog(share: (notebookId: string, email: string, role: MemberRole) => Promise<Response> = async () => Response.json(BOB)) {
   const { server, added } = serveNotebooks(listed, share);
   const onClose = vi.fn();
   render(
@@ -43,6 +43,12 @@ async function renderDialog(share: (notebookId: string, email: string) => Promis
 async function changeElsewhere(server: { notebooks: TestNotebook[] }, next: TestNotebook[]) {
   server.notebooks = next;
   await act(() => client.invalidateQueries({ queryKey: NOTES_QUERY_KEY }));
+}
+
+/** Picks `role` from the role select `label` names. */
+async function pickRole(label: string | RegExp, role: string) {
+  fireEvent.click(screen.getByRole('button', { name: label }));
+  fireEvent.click(await screen.findByRole('option', { name: role }));
 }
 
 const invite = (email: string) => {
@@ -131,10 +137,36 @@ describe('notebook share dialog', () => {
 
     expect(await screen.findByRole('status')).toHaveTextContent('bob@example.test has access. They can edit this notebook. No email was sent.');
     expect(screen.getByText('Bob')).toBeInTheDocument();
-    expect(screen.getByText('Can edit')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Access for Bob/u })).toHaveTextContent('Can edit');
     expect(screen.queryByText('Only you have access.')).toBeNull();
     expect(screen.getByLabelText(/Add a person by email/u)).toHaveValue('');
     expect(screen.queryByText('Not added yet. Select Add access.')).toBeNull();
+  });
+
+  it('adds a member with the role chosen beside the address', async () => {
+    const { added } = await renderDialog(async (_notebookId, _email, role) => Response.json({ ...BOB, role }));
+
+    await pickRole(/Access to give/u, 'Can view');
+    invite('bob@example.test');
+
+    expect(await screen.findByRole('status')).toHaveTextContent('bob@example.test has access. They can view this notebook. No email was sent.');
+    expect(added).toHaveBeenCalledWith('w1', 'bob@example.test', 'view');
+    expect(screen.getByRole('button', { name: /Access for Bob/u })).toHaveTextContent('Can view');
+
+    await pickRole(/Access for Bob/u, 'Can edit');
+
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('bob@example.test can edit this notebook.'));
+  });
+
+  it('changes a member\'s role from their row', async () => {
+    listed[0]!.members = [BOB];
+    const { added } = await renderDialog(async (_notebookId, _email, role) => Response.json({ ...BOB, role }));
+
+    await pickRole(/Access for Bob/u, 'Can view');
+
+    expect(await screen.findByRole('status')).toHaveTextContent('bob@example.test can view this notebook.');
+    expect(added).toHaveBeenCalledWith('w1', 'bob@example.test', 'view');
+    expect(screen.getByRole('button', { name: /Access for Bob/u })).toHaveTextContent('Can view');
   });
 
   it('confirms adding a listed member again', async () => {
@@ -252,8 +284,16 @@ describe('notebook share dialog', () => {
     await renderDialog();
 
     expect(screen.getByText('Your access')).toBeInTheDocument();
-    expect(screen.getByText(/Only its owner can add people/u)).toBeInTheDocument();
+    expect(screen.getByText(/You can edit and rename this notebook. Only its owner can add people/u)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add access' })).toBeNull();
+  });
+
+  it('tells a member who can view that they can view the notebook', async () => {
+    listed[0]!.sharedBy = { userId: 'olga', email: 'olga@example.test', name: 'Olga' };
+    listed[0]!.role = 'view';
+    await renderDialog();
+
+    expect(await screen.findByText(/You can view this notebook. Only its owner can add people/u)).toBeInTheDocument();
   });
 
   it('closes without adding an unsubmitted address', async () => {

@@ -146,9 +146,9 @@ follows both; **Link sharing** (step 6) follows step 4.
    view the notebook — name, scope, last use, never the secret — above
    **Create token**, with the page link right-aligned under the list.
    access-control.md states the grantor cap once.
-4. **Viewer role.** Share… gains the role select and the editor opens
-   read-only for viewers. Direct-grant revocation is also unbuilt and reuses
-   the closing a role change uses.
+4. **Viewer role.** Direct-grant revocation is unbuilt and reuses the closing
+   a role change uses. A member demoted with unsaved edits sees them as still
+   saving rather than refused.
 5. **App access.** Every connected app uses one per-user setting, with no
    per-app grants: **Apps can edit all notebooks**, on for existing accounts.
    Off, other notebooks, new ones included, get No access or Can view, and

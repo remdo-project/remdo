@@ -36,9 +36,11 @@ interface NoteMenuProps {
   editorRoot: HTMLElement | null;
   closeMenu: () => void;
   focusRoot: () => void;
+  /** Whether the user can change the document; otherwise the menu offers only zooming. */
+  editable: boolean;
 }
 
-export function NoteMenu({ note, view, selection, editorRoot, closeMenu, focusRoot }: NoteMenuProps) {
+export function NoteMenu({ note, view, selection, editorRoot, closeMenu, focusRoot, editable }: NoteMenuProps) {
   const state = useNoteMenuState(note);
   const zoomNoteId = useZoomNoteId();
   // Folding does not offer the zoom root, whose children stay visible anyway.
@@ -60,7 +62,7 @@ export function NoteMenu({ note, view, selection, editorRoot, closeMenu, focusRo
   const triggerFoldViewToLevel = (level: number) => runAction(() => view.foldToLevel(level));
   const convertChildList = (listType: NoteListType) => runAction(() => note.setChildListType(listType));
   const actions = {
-    foldViewToLevel: triggerFoldViewToLevel,
+    foldViewToLevel: editable ? triggerFoldViewToLevel : undefined,
     toggleFold: canToggleFold ? triggerFoldToggle : undefined,
     zoom: triggerZoom,
     zoomOut: triggerZoomOut,
@@ -105,9 +107,13 @@ export function NoteMenu({ note, view, selection, editorRoot, closeMenu, focusRo
       >
         <MenuSection>
           <Header data-note-menu-section="note">Note</Header>
-          <MenuItem data-note-menu-item="toggle-checked" id="toggle-checked" onAction={triggerToggleChecked}>
-            Toggle checked
-          </MenuItem>
+          {editable
+            ? (
+                <MenuItem data-note-menu-item="toggle-checked" id="toggle-checked" onAction={triggerToggleChecked}>
+                  Toggle checked
+                </MenuItem>
+              )
+            : null}
           {canToggleFold
             ? (
                 <MenuItem data-note-menu-item="fold" id="fold" onAction={triggerFoldToggle}>
@@ -143,13 +149,17 @@ export function NoteMenu({ note, view, selection, editorRoot, closeMenu, focusRo
           <MenuItem data-note-menu-item="zoom-out" id="zoom-out" onAction={triggerZoomOut}>
             <span>Zoom {renderShortcutLabel('out', 'O')}</span>
           </MenuItem>
-          <MenuItem data-note-menu-item="view-fold-to-level" id="view-fold-to-level" onAction={() => triggerFoldViewToLevel(1)}>
-            <span>
-              Fold to level [
-              <span className="note-menu-shortcut">0-9</span>
-              ]
-            </span>
-          </MenuItem>
+          {editable
+            ? (
+                <MenuItem data-note-menu-item="view-fold-to-level" id="view-fold-to-level" onAction={() => triggerFoldViewToLevel(1)}>
+                  <span>
+                    Fold to level [
+                    <span className="note-menu-shortcut">0-9</span>
+                    ]
+                  </span>
+                </MenuItem>
+              )
+            : null}
         </MenuSection>
       </Menu>
     </div>

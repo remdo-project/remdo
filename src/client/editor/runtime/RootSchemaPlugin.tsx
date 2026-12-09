@@ -8,10 +8,12 @@ import { markSchemaValidationSkipOnce } from '#client/editor/foundation/schema-v
 import { ROOT_SCHEMA_NORMALIZE_TAG } from '#client/editor/foundation/update-tags';
 
 interface RootSchemaPluginProps {
+  /** Whether the user can change the document once it is ready. */
+  editable: boolean;
   onSchemaReadyChange: (ready: boolean) => void;
 }
 
-export function RootSchemaPlugin({ onSchemaReadyChange }: RootSchemaPluginProps) {
+export function RootSchemaPlugin({ editable, onSchemaReadyChange }: RootSchemaPluginProps) {
   const [editor] = useLexicalComposerContext();
   // `hydrated` is true once the current document is ready for editing:
   // either collaboration sync has completed or local cached state was restored
@@ -71,7 +73,7 @@ export function RootSchemaPlugin({ onSchemaReadyChange }: RootSchemaPluginProps)
     let disposed = false;
     normalizeRootOnce(editor, () => {
       if (disposed) return;
-      editor.setEditable(true);
+      editor.setEditable(editable);
       onSchemaReadyChange(true);
     });
 
@@ -80,7 +82,7 @@ export function RootSchemaPlugin({ onSchemaReadyChange }: RootSchemaPluginProps)
       editor.setEditable(false);
       onSchemaReadyChange(false);
     });
-  }, [editor, hydrated, docEpoch, onSchemaReadyChange]);
+  }, [editor, hydrated, docEpoch, editable, onSchemaReadyChange]);
 
   return null;
 }

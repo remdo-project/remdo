@@ -1,14 +1,54 @@
 import { Avatar, Button, Group, InputBase, Stack, Text, VisuallyHidden } from '@mantine/core';
-import { IconCheck } from '@tabler/icons-react';
+import { IconCheck, IconChevronDown } from '@tabler/icons-react';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { ComboBox, Input, ListBox, ListBoxItem, Popover } from 'react-aria-components';
+import { Button as AriaButton, ComboBox, Input, ListBox, ListBoxItem, Popover, Select, SelectValue } from 'react-aria-components';
 import { Icon } from '#client/ui/Icon';
 import { RemdoDialog } from '#client/ui/RemdoDialog';
 import { useNotebooks } from './use-notebooks';
+import type { MemberRole, NotebookMember } from './use-notebooks';
 
 type ShareState =
   | { status: 'idle' | 'pending' }
   | { status: 'error' | 'success'; message: string };
+
+type RoleChange =
+  | { status: 'idle' }
+  | { status: 'pending'; userId: string }
+  | { status: 'error' | 'success'; message: string };
+
+const ROLES: { id: MemberRole; label: string }[] = [
+  { id: 'view', label: 'Can view' },
+  { id: 'edit', label: 'Can edit' },
+];
+
+const CAN: Record<MemberRole, string> = { view: 'can view', edit: 'can edit' };
+
+function RoleSelect({ label, value, onChange, isDisabled }: {
+  label: string;
+  value: MemberRole;
+  onChange: (role: MemberRole) => void;
+  isDisabled?: boolean;
+}) {
+  return (
+    <Select
+      aria-label={label}
+      className="document-share-role"
+      isDisabled={isDisabled}
+      onChange={(key) => { if (key !== value) onChange(key as MemberRole); }}
+      value={value}
+    >
+      <AriaButton className="document-share-role-button">
+        <SelectValue />
+        <Icon aria-hidden icon={IconChevronDown} size={14} />
+      </AriaButton>
+      <Popover className="document-share-suggestions document-share-role-options" placement="bottom end">
+        <ListBox className="document-share-suggestions-list" items={ROLES}>
+          {(role) => <ListBoxItem className="document-share-suggestion" id={role.id}>{role.label}</ListBoxItem>}
+        </ListBox>
+      </Popover>
+    </Select>
+  );
+}
 
 export function NotebookShareDialog({ notebookId, onClose }: { notebookId: string; onClose: () => void }) {
   const { notebooks, loading } = useNotebooks();
@@ -26,6 +66,8 @@ export function NotebookShareDialog({ notebookId, onClose }: { notebookId: strin
   const emailInputRef = useRef<HTMLInputElement>(null);
   const [emailFormat, setEmailFormat] = useState<'idle' | 'valid' | 'invalid'>('idle');
   const [state, setState] = useState<ShareState>({ status: 'idle' });
+  const [role, setRole] = useState<MemberRole>('edit');
+  const [roleChange, setRoleChange] = useState<RoleChange>({ status: 'idle' });
   const pending = state.status === 'pending';
   const recipients = listed?.getMembers() ?? [];
   const validEmailFormat = emailFormat === 'valid' && state.status === 'idle';
@@ -55,18 +97,32 @@ export function NotebookShareDialog({ notebookId, onClose }: { notebookId: strin
       return;
     }
     setState({ status: 'pending' });
+    setRoleChange({ status: 'idle' });
     try {
-      const member = await notebook.shareWith(recipient);
+      const member = await notebook.shareWith(recipient, role);
       setEmail('');
       setSelectedContactId(null);
       setEmailFormat('idle');
       setState({
         status: 'success',
-        message: `${member.email} has access. They can edit this notebook. No email was sent.`,
+        message: `${member.email} has access. They ${CAN[member.role]} this notebook. No email was sent.`,
       });
     } catch (failure) {
       const message = failure instanceof Error ? failure.message : 'Could not add access.';
       setState({ status: 'error', message: `${recipient}: ${message}` });
+    }
+  };
+
+  const changeRole = async (member: NotebookMember, next: MemberRole) => {
+    if (!notebook) return;
+    setRoleChange({ status: 'pending', userId: member.memberUserId });
+    setState(previous => previous.status === 'success' ? { status: 'idle' } : previous);
+    try {
+      const changed = await notebook.shareWith(member.email, next);
+      setRoleChange({ status: 'success', message: `${changed.email} ${CAN[changed.role]} this notebook.` });
+    } catch (failure) {
+      const message = failure instanceof Error ? failure.message : 'Could not change access.';
+      setRoleChange({ status: 'error', message: `${member.email}: ${message}` });
     }
   };
 
@@ -91,12 +147,24 @@ export function NotebookShareDialog({ notebookId, onClose }: { notebookId: strin
                     <Text>{recipient.name || recipient.email}</Text>
                     {recipient.name && <Text c="dimmed" size="sm">{recipient.email}</Text>}
                   </Stack>
-                  <Text c="dimmed" size="xs">Can edit</Text>
+                  <RoleSelect
+                    isDisabled={roleChange.status === 'pending'}
+                    label={`Access for ${recipient.name || recipient.email}`}
+                    onChange={(next) => { void changeRole(recipient, next); }}
+                    value={recipient.role}
+                  />
                 </Group>
               ))}
+              {roleChange.status === 'success' && <Text c="green" role="status" size="sm">{roleChange.message}</Text>}
+              {roleChange.status === 'error' && <Text c="red" role="alert" size="sm">{roleChange.message}</Text>}
             </>
           )}
-          {listed && !owner && <Text c="dimmed" size="sm">You can edit and rename this notebook. Only its owner can add people.</Text>}
+          {listed && !owner && (
+            <Text c="dimmed" size="sm">
+              {listed.getRole() === 'view' ? 'You can view this notebook.' : 'You can edit and rename this notebook.'}
+              {' '}Only its owner can add people.
+            </Text>
+          )}
         </Stack>
 
         {owner && (
@@ -126,7 +194,7 @@ export function NotebookShareDialog({ notebookId, onClose }: { notebookId: strin
                   data-format-valid={validEmailFormat || undefined}
                   description={(
                     <>
-                      Needs an account on this RemDo server. Can edit and rename; cannot invite others. No email is sent.
+                      Needs an account on this RemDo server and can&apos;t invite others. Can view reads the notebook; Can edit also changes and renames it. No email is sent.
                       {validEmailFormat && <VisuallyHidden>Valid email format</VisuallyHidden>}
                       <span className="document-share-email-feedback">
                         {emailError && <span role="alert">{emailError}</span>}
@@ -168,7 +236,10 @@ export function NotebookShareDialog({ notebookId, onClose }: { notebookId: strin
                   </ListBox>
                 </Popover>
               </ComboBox>
-              <Button className="document-share-add" color="violet" loading={pending} style={{ alignSelf: 'flex-start' }} type="submit">Add access</Button>
+              <Group align="stretch" gap="xs">
+                <RoleSelect isDisabled={pending} label="Access to give" onChange={setRole} value={role} />
+                <Button className="document-share-add" color="violet" loading={pending} type="submit">Add access</Button>
+              </Group>
               {email.trim() && state.status === 'idle' && !emailError && <Text c="dimmed" size="sm">Not added yet. Select Add access.</Text>}
               {state.status === 'success' && <Text c="green" role="status" size="sm">{state.message}</Text>}
             </Stack>

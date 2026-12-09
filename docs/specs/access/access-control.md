@@ -153,19 +153,24 @@ notebook's document, so each reconnects under its new role.
 ### Notebook sharing
 
 The sharing surface names the notebook it acts on. Owners see current members
-before the controls that add them; members see their own access summary. Each
+before the controls that add them; members see their own role and that only the
+owner can add people. Each
 addition applies on its own, without a separate save step. **Close** dismisses
 the surface, keeping members already added and discarding an address that was
 not added. Closing while an addition is pending does not cancel it; reopening
 shows the current member list.
 
-The owner's member list includes **You · Owner** and labels members **Can edit**,
-in the order they were added. The form gives **Add access** consistent primary
-emphasis and identifies a typed, unsubmitted address as not yet added. It states
-that the recipient needs an account on this server and no email is sent, and
-reports success or rejection against the submitted address. Success confirms
-that the address has access, including repeated additions, once the server
-accepts it, and updates the open member list.
+The owner's member list includes **You · Owner** and, in the order they were
+added, each member with a role select. Choosing a role applies it at once and
+reports the result against the member's address. The form chooses the role to
+give, **Can edit** by default, beside **Add access**, gives **Add access**
+consistent primary emphasis, and identifies a typed, unsubmitted address as
+not yet added. It states
+that the recipient needs an account on this server and no email is sent, what
+each role allows, and reports success or rejection against the submitted
+address. Success confirms that the address has access and its role, including
+repeated additions, once the server accepts it, and updates the open member
+list.
 Pending submission locks the email and action; failure retains the draft.
 Because a rejection reveals whether an address has an account, each user's
 additions are rate limited, whether or not they succeed; a limited addition
@@ -181,6 +186,12 @@ notebooks shared with the caller. Suggestions are deduplicated and exclude the
 caller and current members. Outgoing or mutual connections precede
 incoming-only connections, with each group ordered by display name or email.
 Choosing a suggestion fills the address; **Add access** adds the member.
+
+A member who can view sees the notebook read-only: the outline takes no edits,
+and its menus and toolbars offer only actions that change nothing, such as
+zooming. Folding is unavailable to them, since fold state is part of the
+document. When a member's role drops to **Can view**, edits the server has not
+acknowledged stay on their device unsaved and save if they can edit again.
 
 ### Notebook deletion
 

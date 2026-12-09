@@ -18,11 +18,15 @@ type NotebookSharing = components['schemas']['NotebookSharing'];
 export type NotebookMember = components['schemas']['NotebookMember'];
 export type NotebookContact = components['schemas']['DocumentContact'];
 export type NotebookSharingStatus = 'private' | 'shared-by-you' | 'shared-with-you';
+export type MemberRole = components['schemas']['MemberRoleEnum'];
+export type NotebookRole = components['schemas']['NotebookRoleEnum'];
 
 export interface NotebookEntry {
   getId: () => string;
   getText: () => string;
   canRename: () => boolean;
+  /** Whether the user can change the notebook's document, as its owner or a member who can edit. */
+  canEdit: () => boolean;
   /** Whether the user owns the notebook, so can add members; false until sharing loads. */
   canShareWith: () => boolean;
   canDelete: () => boolean;
@@ -30,13 +34,16 @@ export interface NotebookEntry {
   canClone: () => boolean;
   /** Who else has access, from the user's side; null until sharing loads. */
   getSharing: () => NotebookSharingStatus | null;
+  /** The user's own role; null until sharing loads. */
+  getRole: () => NotebookRole | null;
   /** The members, in the order they were added; listed for the owner only. */
   getMembers: () => readonly NotebookMember[];
   /** People to suggest as members, from the user's other notebooks. */
   getSharingSuggestions: () => readonly NotebookContact[];
   rename: (name: string) => Promise<void>;
   delete: () => Promise<void>;
-  shareWith: (email: string) => Promise<NotebookMember>;
+  /** Adds the member with `role`, or sets the role of one already added. */
+  shareWith: (email: string, role: MemberRole) => Promise<NotebookMember>;
 }
 
 const ADD_FAILED = 'Could not add access. Try again.';
@@ -110,9 +117,9 @@ async function change(account: Account, operation: NoteOperation, alsoSharing = 
   }
 }
 
-async function share(account: Account, notebookId: string, email: string): Promise<NotebookMember> {
+async function share(account: Account, notebookId: string, email: string, role: MemberRole): Promise<NotebookMember> {
   const result = await api.POST('/api/notebooks/{notebook_id}/access', {
-    params: { path: { notebook_id: notebookId } }, body: { email, role: 'edit' }, signal: account.lifetime,
+    params: { path: { notebook_id: notebookId } }, body: { email, role }, signal: account.lifetime,
   }).catch((error: unknown) => {
     if (account.lifetime.aborted) throw error;
     throw new Error(ADD_FAILED);
@@ -169,15 +176,18 @@ function notebookEntry(
     getId: () => ref,
     getText: () => text,
     canRename: () => operations.includes('setText'),
+    // Unlike the sharing list, the notebook list is stored for offline use.
+    canEdit: () => operations.some((op) => op !== 'read'),
     canShareWith: () => owned,
     canDelete: () => operations.includes('delete'),
     canClone: () => sharing !== undefined,
     getSharing: () => sharingStatus(sharing),
+    getRole: () => sharing?.role ?? null,
     getMembers: () => sharing?.members ?? [],
     getSharingSuggestions: () => sharing && owned ? suggestions ??= sharingSuggestions(listed, sharing) : [],
     rename: async (name) => { await change(account, { op: 'setText', target: ref, text: name }); },
     delete: async () => { await change(account, { op: 'delete', target: ref, withChildren: true }); },
-    shareWith: (email) => share(account, ref, email),
+    shareWith: (email, role) => share(account, ref, email, role),
   };
 }
 
