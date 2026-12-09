@@ -24,6 +24,8 @@ export interface MinimalProviderEvents {
   off: (event: string, handler: (payload: unknown) => void) => void;
   synced?: boolean;
   hasLocalChanges?: boolean;
+  /** Whether the server authorized this connection only to read, so it refuses every update. */
+  readOnly?: boolean;
 }
 
 export type LocalPersistenceStatus = 'disabled' | 'loading' | 'enabled' | 'error';
@@ -301,7 +303,9 @@ export function createProviderFactory({ visibleOrigin, accountId, linkKey, WebSo
       localPersistenceStatus: { get: () => localPersistenceStatus },
       saveRefusal: { get: () => saveRefusal },
       hasLocalChanges: { get: () => network.hasUnsyncedChanges },
+      readOnly: { get: () => network.authorizedScope === 'readonly' },
     });
+    network.on('authenticated', () => network.notify('access-scope', network.authorizedScope));
     network.on('synced', ({ state }: { state: boolean }) => network.notify('sync', state));
     network.on('unsyncedChanges', () => network.notify('local-changes', network.hasUnsyncedChanges));
     network.on('status', ({ status: next }: { status: string }) => {

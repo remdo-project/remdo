@@ -170,6 +170,43 @@ describe('collaboration session unsynced document ledger', () => {
     expect(session.snapshot().hasLocalChanges).toBe(false);
   });
 
+  it('does not count a read-only connection\'s own writes as unsaved work', () => {
+    const doc = new Y.Doc();
+    const mock = createMockProvider();
+    mock.synced = true;
+    const session = new CollabSession({ docId: 'viewed', room: 'viewed', enabled: true, providerFactory: createMockProviderFactory(mock) });
+    session.attach(new Map([['viewed', doc]]));
+    sessions.push(session);
+
+    mock.readOnly = true;
+    mock.emit('access-scope');
+    // The provider counts an update before the session observes it.
+    mock.hasLocalChanges = true;
+    doc.getText('outline').insert(0, 'normalized');
+    mock.emit('local-changes', true);
+
+    expect(session.snapshot()).toMatchObject({ hasLocalChanges: false, readOnly: true });
+    expect(hasUnsyncedLocalChanges()).toBe(false);
+  });
+
+  it('keeps edits made before the connection became read-only unsaved', () => {
+    const doc = new Y.Doc();
+    const mock = createMockProvider();
+    mock.synced = true;
+    const session = new CollabSession({ docId: 'demoted', room: 'demoted', enabled: true, providerFactory: createMockProviderFactory(mock) });
+    session.attach(new Map([['demoted', doc]]));
+    sessions.push(session);
+    mock.hasLocalChanges = true;
+    doc.getText('outline').insert(0, 'edit');
+    mock.emit('local-changes', true);
+
+    mock.readOnly = true;
+    mock.emit('access-scope');
+
+    expect(session.snapshot()).toMatchObject({ hasLocalChanges: true, readOnly: true });
+    expect(hasUnsyncedLocalChanges()).toBe(true);
+  });
+
   it('records a document when the provider reports local changes', () => {
     const { mock, session } = createSession('doc-a');
     sessions.push(session);

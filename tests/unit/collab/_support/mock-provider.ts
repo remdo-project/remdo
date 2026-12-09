@@ -11,6 +11,7 @@ type Handler = (payload: unknown) => void;
 export interface MockProvider extends MinimalProviderEvents {
   synced: boolean;
   hasLocalChanges: boolean;
+  readOnly: boolean;
   status: CollaborationSessionProvider['status'];
   emit: (event: string, payload?: unknown) => void;
   destroy: () => void;
@@ -22,6 +23,7 @@ export function createMockProvider(): MockProvider {
   return {
     synced: false,
     hasLocalChanges: false,
+    readOnly: false,
     status: 'offline',
     on(event: string, handler: Handler) {
       const set = listeners.get(event) ?? new Set<Handler>();

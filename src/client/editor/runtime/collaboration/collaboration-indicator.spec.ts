@@ -24,6 +24,7 @@ function resolveView({
     hasLocalChanges,
     saveRefusal: null,
     denial: null,
+    readOnly: false,
   });
 }
 
@@ -100,6 +101,7 @@ describe('collaboration indicator refusals', () => {
     connectionStatus: 'connected',
     hasLocalChanges: false,
     denial: null,
+    readOnly: false,
   } as const;
 
   it.each([
@@ -123,6 +125,14 @@ describe('collaboration indicator refusals', () => {
   it('says a document whose saved state RemDo can\'t read can\'t open', () => {
     expect(buildCollaborationIndicator({ ...snapshot, connectionStatus: 'error', saveRefusal: null, denial: 'state-refused' }).text)
       .toBe('Can\'t open · RemDo can\'t read this outline');
+  });
+
+  it('says edits from before the connection became read-only are not saved', () => {
+    const indicator = buildCollaborationIndicator({ ...snapshot, saveRefusal: null, hasLocalChanges: true, readOnly: true });
+
+    expect(indicator.text).toBe('Not saved · you can only view this notebook');
+    expect(indicator.ariaLabel).toContain('Not saved · you can only view this notebook');
+    expect(indicator.className).toContain('collab-status--interrupted');
   });
 
   it('says nothing of a refusal once a save succeeds', () => {

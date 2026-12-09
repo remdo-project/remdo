@@ -34,6 +34,8 @@ interface CollabSnapshot {
   saveRefusal: string | null;
   /** Why the connection stopped for good, while `connectionStatus` is `error`. */
   denial: ConnectionDenial | null;
+  /** Whether the server refuses this connection's updates, so `hasLocalChanges` can't save. */
+  readOnly: boolean;
   connectionStatus: CollaborationConnectionStatus;
   docEpoch: number;
   enabled: boolean;
@@ -98,6 +100,7 @@ export class CollabSession {
       localPersistenceStatus: 'disabled',
       saveRefusal: null,
       denial: null,
+      readOnly: false,
       connectionStatus: enabled ? 'connecting' : 'disconnected',
       docEpoch: 0,
       enabled,
@@ -167,6 +170,7 @@ export class CollabSession {
         const computedSynced = hydrated && events.synced === true && events.hasLocalChanges !== true;
         const synced = options.forceUnsynced ? false : computedSynced;
         const providerUnacked = events.hasLocalChanges === true;
+        const readOnly = events.readOnly === true;
         if (!providerUnacked) {
           if (events.synced === true) {
             this.sawProviderAck = true;
@@ -174,11 +178,13 @@ export class CollabSession {
           }
           this.unsavedLocalEdits = false;
         }
+        // A read-only connection's server never acknowledges an update, so only edits from before
+        // it, made or restored, are unsaved; the rest are this tab's own normalization.
         const hasLocalChanges = this.unsavedLocalEdits
-          || ((this.sawProviderAck || this.restoredUnsyncedEdits) && providerUnacked);
+          || (((this.sawProviderAck && !readOnly) || this.restoredUnsyncedEdits) && providerUnacked);
         this.recordProviderLocalChanges(hasLocalChanges);
         const nextState: CollabSnapshot = {
-          ...base, hasLocalChanges, hydrated, synced,
+          ...base, hasLocalChanges, hydrated, synced, readOnly,
           localPersistenceStatus: events.localPersistenceStatus ?? 'disabled',
           saveRefusal: events.saveRefusal ?? null,
         };
@@ -191,6 +197,7 @@ export class CollabSession {
           nextState.localPersistenceStatus === this.state.localPersistenceStatus &&
           nextState.saveRefusal === this.state.saveRefusal &&
           nextState.denial === this.state.denial &&
+          nextState.readOnly === this.state.readOnly &&
           nextState.connectionStatus === this.state.connectionStatus &&
           nextState.docEpoch === this.state.docEpoch &&
           nextState.enabled === this.state.enabled
@@ -209,7 +216,7 @@ export class CollabSession {
           this.restoredUnsyncedEdits = true;
           recomputeState();
         }
-        if (!fromCache && origin !== provider) {
+        if (!fromCache && origin !== provider && events.readOnly !== true) {
           this.unsavedLocalEdits = true;
           recomputeState();
         }
@@ -252,6 +259,7 @@ export class CollabSession {
       events.on('local-changes', updateFromProvider);
       events.on('local-persistence-status', updateFromProvider);
       events.on('save-refusal', updateFromProvider);
+      events.on('access-scope', updateFromProvider);
       events.on('connection-status', handleConnectionStatus);
       events.on('connection-close', handleConnectionClose);
       events.on('connection-error', handleConnectionError);
@@ -262,6 +270,7 @@ export class CollabSession {
         events.off('local-changes', updateFromProvider);
         events.off('local-persistence-status', updateFromProvider);
         events.off('save-refusal', updateFromProvider);
+        events.off('access-scope', updateFromProvider);
         events.off('connection-status', handleConnectionStatus);
         events.off('connection-close', handleConnectionClose);
         events.off('connection-error', handleConnectionError);

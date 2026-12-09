@@ -115,22 +115,6 @@ checked against the viewer's own access, as in Notion and Confluence, cannot.
   through the record rather than the viewer's own access, and
   [public audiences](specs/access/access-control.md#future).
 
-### Sharing and delegated access
-
-One model covers people, connected apps, access tokens, and links:
-each grant names a notebook scope and a role, **Can view** or **Can edit**, and
-is capped by its grantor's current access when checked. A stored grant is never
-rewritten when that access changes, and every surface shows the capped role.
-
-Access tokens, [app access](specs/access/access-control.md#app-access), and
-[notebook links](specs/access/access-control.md#notebook-links) implement it
-already. **Viewer role** (step 1) leaves gaps.
-
-1. **Viewer role.** A member demoted with unsaved edits sees them as still
-   saving rather than refused. A member who can view, opening a notebook no
-   editor has opened, normalizes its empty outline locally, a change the server
-   refuses, so it too shows as saving.
-
 ### Text format migration
 
 Goal: every user's notes are documents in the [RemDo text format](format.md), kept in
