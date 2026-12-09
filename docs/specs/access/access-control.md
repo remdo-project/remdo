@@ -7,8 +7,8 @@ state and collaborative document state a user can access.
 ## Access Scope
 
 User-facing access to a source is authenticated by a session, a
-[delegated access](#delegated-access) token, or, for Git, a
-[Git token](#git-tokens), on the server that owns it.
+[delegated access](#delegated-access) token, or, for Git, an
+[access token](#access-tokens), on the server that owns it.
 RemDo does not expose anonymous documents, public documents, document-access
 links carrying bearer credentials, or a local-only no-login mode.
 
@@ -243,22 +243,23 @@ scope and issued for it as their target resource
 ([RFC 8707](https://www.rfc-editor.org/rfc/rfc8707)); the API accepts a token
 whatever its resource. Account pages, sign-out,
 administration, connected-app management, and creating a
-[Git token](#git-tokens) accept only the browser session. Access tokens are short-lived; the
-application renews them with a refresh token that each renewal replaces.
+[access token](#access-tokens) accept only the browser session. Delegated access
+tokens are short-lived; the application renews them with a refresh token that
+each renewal replaces.
 
 A signed-in user's **Connected apps** page lists the applications they granted
 and revokes each one. Revocation ends that application's tokens at once;
 established collaboration connections keep their authorization until disconnect.
 
-## Git tokens
+## Access tokens
 
-A Git token lets Git read, as its user and under their current
+An access token lets Git read, as its user and under their current
 [access](#sources), the notebooks they can open, through
 [Git access](../notebooks/store.md#git-access); it authenticates nothing else.
 A token works until it is revoked, and a deactivated account's tokens
 authenticate nothing. **Deterministic.**
 
-A signed-in user's **Git tokens** page creates a token and shows it only then;
+A signed-in user's **Access tokens** page creates a token and shows it only then;
 a token left unnamed is named after its creation date. A user holds at most 10
 tokens. The page lists each token's name, creation and last use, and
 revokes each one, ending it at once.

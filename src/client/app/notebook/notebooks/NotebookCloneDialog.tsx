@@ -7,7 +7,7 @@ import { api } from '#platform/http/api-client';
 import { cloneCommand } from './clone-command';
 import type { NotebookEntry } from './use-notebooks';
 
-const GIT_TOKENS_PAGE = '/accounts/git-tokens/';
+const TOKENS_PAGE = '/accounts/tokens/';
 
 type TokenState =
   | { status: 'idle' | 'pending' | 'failed' | 'full' }
@@ -36,13 +36,13 @@ export function NotebookCloneDialog({ note, onClose }: { note: NotebookEntry; on
 
   const createToken = async () => {
     setTokenState({ status: 'pending' });
-    const result = await api.POST('/api/git-tokens').catch(() => null);
+    const result = await api.POST('/api/tokens').catch(() => null);
     if (result?.data) setTokenState({ status: 'created', token: result.data.token });
     else setTokenState({ status: result?.response.status === 409 ? 'full' : 'failed' });
   };
 
   const tokensPage = (text: string) => (
-    <Anchor c="dark.0" href={GIT_TOKENS_PAGE} rel="noopener" size="sm" target="_blank" underline="always">{text}</Anchor>
+    <Anchor c="dark.0" href={TOKENS_PAGE} rel="noopener" size="sm" target="_blank" underline="always">{text}</Anchor>
   );
 
   return (
@@ -56,18 +56,18 @@ export function NotebookCloneDialog({ note, onClose }: { note: NotebookEntry; on
         <Stack gap="xs">
           <Text component="h3" fw={500}>2. When Git asks for a password</Text>
           <Text c="dimmed" size="sm">
-            Any username works. The password is a Git token, not your RemDo password.
+            Any username works. The password is an access token, not your RemDo password.
           </Text>
           {tokenState.status === 'created'
             ? (
                 <>
                   <Stack gap={4} role="status">
-                    <CopyField label="Your new Git token" value={tokenState.token} />
+                    <CopyField label="Your new access token" value={tokenState.token} />
                     <Text c="dimmed" size="sm">
                       Copy it now: RemDo won&apos;t show it again. It reads every notebook you can open.
                     </Text>
                   </Stack>
-                  <div>{tokensPage('Manage Git tokens')}</div>
+                  <div>{tokensPage('Manage access tokens')}</div>
                 </>
               )
             : (
@@ -77,17 +77,17 @@ export function NotebookCloneDialog({ note, onClose }: { note: NotebookEntry; on
                     onClick={() => { void createToken(); }}
                     variant="default"
                   >
-                    Create Git token
+                    Create access token
                   </Button>
-                  {tokensPage('Manage Git tokens')}
+                  {tokensPage('Manage access tokens')}
                 </Group>
               )}
           {tokenState.status === 'failed' && <Text c="red" role="alert" size="sm">Could not create a token. Try again.</Text>}
           {tokenState.status === 'full' && (
             <Text c="red" role="alert" size="sm">
-              You already have the most Git tokens allowed.
+              You already have the most access tokens allowed.
               {' '}
-              {tokensPage('Revoke one on the Git tokens page.')}
+              {tokensPage('Revoke one on the access tokens page.')}
             </Text>
           )}
           <Text c="dimmed" size="sm">A Git credential helper saves the token so Git stops asking.</Text>

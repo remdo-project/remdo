@@ -124,43 +124,39 @@ rewritten when that access changes, and every surface shows the capped role.
 [Notebook sharing](specs/access/access-control.md#notebook-sharing) still rejects
 addresses without an account until link sharing lands.
 
-Four pull requests deliver it. **Access tokens** (steps 1–3, one commit each)
-stacks on the Git clone dialog and lands before the Git branches reach `main`,
-which deploys automatically, so migration `0005_git_token` is edited in place
-and no issued token is invalidated. **Viewer role** (step 4, enforcement and
-interface as separate commits) can proceed in parallel. **App access** (step 5)
-follows both; **Link sharing** (step 6) follows step 4.
+Four pull requests deliver it. **Access tokens** (renaming Git tokens, then
+steps 1–2, one commit each) stacks on the Git clone dialog and lands before the
+Git branches reach `main`, which deploys automatically, since it edits
+migration `0005` in place. **Viewer role** (step 3,
+enforcement and interface as separate commits) can proceed in parallel. **App
+access** (step 4) follows both; **Link sharing** (step 5) follows step 3.
 
-1. **Rename to access tokens.** Rename [Git tokens](specs/access/access-control.md#git-tokens) to access
-   tokens in the model, migration, routes, API, `remdo_pat_` prefix, copy, and
-   spec. The spec calls the short-lived OAuth token only a delegated access
-   token. Mechanical only.
-2. **Apps and tokens page.** Merge Connected apps and the tokens page into one
+1. **Apps and tokens page.** Merge Connected apps and the tokens page into one
    **Apps and tokens** page with matching list rows, and point the clone
    dialog's link there. The consent page's link to it opens in a new tab, so
    the authorization request stays open. Layout only.
-3. **Token scope.** A token reaches every notebook its user can open, new ones
+2. **Token scope.** A token reaches every notebook its user can open, new ones
    included, or exactly one, with role Can view; Git access answers a notebook
    outside its scope as missing. Tokens are created and revoked, never changed;
    a user holds at most 50. The clone dialog lists the user's tokens that can
    view the notebook — name, scope, last use, never the secret — above
    **Create token**, with the page link right-aligned under the list.
    access-control.md states the grantor cap once.
-4. **Viewer role.** Members get Can view or Can edit. The collaboration server
+3. **Viewer role.** Members get Can view or Can edit. The collaboration server
    refuses a viewer's updates; API and MCP writes refuse viewers; Can view
    includes Git and connected-app reads. A role change or removal closes or
    re-authorizes the member's open collaboration connections, which otherwise
    keep their authorization until disconnect. Then Share… gains the role
    select and the editor opens read-only for viewers, in a separate change.
    Direct-grant revocation is also unbuilt and reuses the same closing.
-5. **App access.** Every connected app uses one per-user setting, with no
+4. **App access.** Every connected app uses one per-user setting, with no
    per-app grants: **Apps can edit all notebooks**, on for existing accounts.
    Off, other notebooks, new ones included, get No access or Can view, and
    listed notebooks get a higher role, added and removed like tokens. A
    notebook's Share… shows **Your apps and tokens**, setting this notebook's
    app role directly. Consent offers no choices and states the setting,
    counting only listed notebooks.
-6. **Link sharing.** An owner sets **Anyone with the link** to
+5. **Link sharing.** An owner sets **Anyone with the link** to
    No access or Can view. One link per notebook is the notebook's URL with the
    key in the fragment, `/n/<notebookId>#key=<key>`, so the key never reaches
    the server in a request line, log, or Referer: the client sends it to the

@@ -1,9 +1,9 @@
 {% extends "allauth/layouts/entrance.html" %}
 {% load allauth %}
-{% block head_title %}Git tokens · RemDo{% endblock %}
+{% block head_title %}Access tokens · RemDo{% endblock %}
 {% block content %}
   <div>
-    <h1 class="remdo-title">Git tokens</h1>
+    <h1 class="remdo-title">Access tokens</h1>
     <p class="remdo-description">A token lets Git clone and pull every notebook you can open, as you. It can't change anything.</p>
   </div>
   {% if created %}
@@ -32,10 +32,10 @@
       {% endslot %}
     {% endelement %}
   {% empty %}
-    <p class="remdo-description">You have no Git tokens.</p>
+    <p class="remdo-description">You have no access tokens.</p>
   {% endfor %}
   {% if tokens|length >= limit %}
-    <p class="remdo-description">You have {{ limit }} Git tokens, the most you can have. Revoke one to create another.</p>
+    <p class="remdo-description">You have {{ limit }} access tokens, the most you can have. Revoke one to create another.</p>
   {% else %}
     {% element form method="post" %}
       {% slot body %}

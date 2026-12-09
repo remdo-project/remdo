@@ -12,7 +12,7 @@ class Migration(migrations.Migration):
 
     operations = [
         migrations.CreateModel(
-            name="GitToken",
+            name="AccessToken",
             fields=[
                 (
                     "id",
@@ -28,7 +28,7 @@ class Migration(migrations.Migration):
                     "user",
                     models.ForeignKey(
                         on_delete=django.db.models.deletion.CASCADE,
-                        related_name="git_tokens",
+                        related_name="access_tokens",
                         to=settings.AUTH_USER_MODEL,
                     ),
                 ),

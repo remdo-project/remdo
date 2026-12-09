@@ -81,10 +81,10 @@ class ProductUpdateSubscription(models.Model):
         return self.email
 
 
-class GitToken(models.Model):
+class AccessToken(models.Model):
     """A credential that lets Git read the notebooks its user can open."""
 
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="git_tokens")
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="access_tokens")
     name = models.CharField(max_length=100)
     # The token's SHA-256: the token itself is shown once and never stored.
     digest = models.CharField(max_length=64, unique=True)

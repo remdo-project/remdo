@@ -88,7 +88,7 @@ callers.
 
 1. A notebook's owner and members clone and fetch its repository over Git's
    smart HTTP protocol, authenticated by a
-   [Git token](../access/access-control.md#git-tokens). Its URL is
+   [access token](../access/access-control.md#access-tokens). Its URL is
    `/git/<notebook ID>.git`, or `/git/<notebook ID>/<name>.git` with any name,
    which names the folder Git clones into.
 2. A fetch returns everything committed until it seals the head, and every
@@ -104,9 +104,9 @@ callers.
 5. **Clone with Git…** in a notebook's [quick action menu](../outliner/menu.md)
    opens a dialog that names the notebook. It gives a copyable plain
    `git clone` command into a folder named after the notebook and safe to paste
-   into a shell. It states that a Git token is the password, creates one in
+   into a shell. It states that an access token is the password, creates one in
    place and shows it only then. It links to the
-   [Git tokens](../access/access-control.md#git-tokens) page, and points there
+   [Access tokens](../access/access-control.md#access-tokens) page, and points there
    when the user holds the most tokens allowed. A closing note, apart from the
    setup steps, mentions `git pull` for later edits and states that Git access
    is read-only.

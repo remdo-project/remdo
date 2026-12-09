@@ -7,8 +7,8 @@ from datetime import timedelta
 from pathlib import Path
 from unittest.mock import patch
 
-from accounts import git_tokens
-from accounts.models import GitToken, User
+from accounts import access_tokens
+from accounts.models import AccessToken, User
 from django.test import LiveServerTestCase, TestCase
 from django.utils import timezone
 from dulwich.protocol import pkt_line
@@ -76,7 +76,7 @@ class GitAccessTests(LiveServerTestCase):
     def test_a_member_clones_and_pulls_everything_saved_up_to_each_fetch(self):
         self.save("- one\n")
         cloned_revision = self.save("- one\n- two\n")
-        clone = self.clone(git_tokens.issue(self.member, "Laptop"))
+        clone = self.clone(access_tokens.issue(self.member, "Laptop"))
 
         self.assertEqual((clone / "README.md").read_text(), "- one\n- two\n")
         self.assertEqual(self.git("rev-parse", "HEAD", cwd=clone).stdout.strip(), cloned_revision)
@@ -92,7 +92,7 @@ class GitAccessTests(LiveServerTestCase):
         self.assertEqual(self.git("rev-parse", "HEAD", cwd=clone).stdout.strip(), latest)
 
     def test_a_never_saved_notebook_clones_onto_main_and_pulls_its_first_save(self):
-        clone = self.clone(git_tokens.issue(self.member, "Laptop"))
+        clone = self.clone(access_tokens.issue(self.member, "Laptop"))
         self.assertEqual(self.git("branch", "--show-current", cwd=clone).stdout.strip(), "main")
         self.assertEqual(
             self.git("log", "--format=%an %s", cwd=clone).stdout.strip(),
@@ -106,7 +106,7 @@ class GitAccessTests(LiveServerTestCase):
 
     def test_a_token_works_when_git_sends_no_username(self):
         self.save("- one\n")
-        token = git_tokens.issue(self.owner, "Laptop")
+        token = access_tokens.issue(self.owner, "Laptop")
 
         result = self.git("clone", self.url(token).replace("//git:", "//:"))
 
@@ -115,14 +115,16 @@ class GitAccessTests(LiveServerTestCase):
     def test_a_partial_clone_checks_out_every_file(self):
         self.save("- one\n")
 
-        result = self.git("clone", "--filter=blob:none", self.url(git_tokens.issue(self.owner, "")))
+        result = self.git(
+            "clone", "--filter=blob:none", self.url(access_tokens.issue(self.owner, ""))
+        )
 
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual((self.home / "research-notes" / "README.md").read_text(), "- one\n")
 
     def test_a_push_is_refused_as_read_only(self):
         self.save("- one\n")
-        clone = self.clone(git_tokens.issue(self.owner, "Laptop"))
+        clone = self.clone(access_tokens.issue(self.owner, "Laptop"))
         self.git(
             "-c",
             "user.name=Owner",
@@ -141,18 +143,18 @@ class GitAccessTests(LiveServerTestCase):
 
     def test_refused_tokens_and_unreadable_notebooks_reveal_nothing(self):
         self.save("- one\n")
-        revoked = git_tokens.issue(self.owner, "Revoked")
-        GitToken.objects.filter(name="Revoked").delete()
+        revoked = access_tokens.issue(self.owner, "Revoked")
+        AccessToken.objects.filter(name="Revoked").delete()
         outsider = User.objects.create_user("outsider@example.test", "Outsider-password-123")
-        outsider_token = git_tokens.issue(outsider, "Laptop")
-        deactivated = git_tokens.issue(self.member, "Laptop")
+        outsider_token = access_tokens.issue(outsider, "Laptop")
+        deactivated = access_tokens.issue(self.member, "Laptop")
         self.member.is_active = False
         self.member.save()
 
-        for token in (revoked, deactivated, "remdo_git_guess"):
+        for token in (revoked, deactivated, "remdo_pat_guess"):
             result = self.git("clone", self.url(token), "refused")
             self.assertNotEqual(result.returncode, 0)
-            self.assertIn("remote: Invalid Git token.", result.stderr)
+            self.assertIn("remote: Invalid access token.", result.stderr)
             self.assertIn("Authentication failed", result.stderr)
         for notebook_id in (self.workspace.pk, "missing"):
             result = self.git("clone", self.url(outsider_token, notebook_id), "refused")
@@ -165,7 +167,7 @@ class UploadPackRequestTests(TestCase):
         self.owner = User.objects.create_user("owner@example.test", "Owner-password-123")
         self.workspace = Workspace.objects.create(name="Notes", owner=self.owner)
         self.head = store.commit(self.workspace, self.owner, "", {store.README: (None, b"- a\n")})
-        token = git_tokens.issue(self.owner, "Laptop")
+        token = access_tokens.issue(self.owner, "Laptop")
         self.authorization = "Basic " + base64.b64encode(f"git:{token}".encode()).decode()
 
     def upload_pack(self, want, encoding=None, haves=0):

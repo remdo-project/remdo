@@ -5,13 +5,13 @@ from unittest import mock
 from django.test import TestCase
 from django.utils import timezone
 
-from . import git_tokens
+from . import access_tokens
 from .models import User
 
-PAGE = "/accounts/git-tokens/"
+PAGE = "/accounts/tokens/"
 
 
-class GitTokensPageTests(TestCase):
+class AccessTokensPageTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user("owner@example.test", "Owner-password-123")
         self.client.force_login(self.user)
@@ -19,65 +19,65 @@ class GitTokensPageTests(TestCase):
     def test_a_created_token_is_shown_once_and_works_until_revoked(self):
         created = self.client.post(PAGE, {"name": "Laptop"}, follow=True)
         self.assertEqual(created.redirect_chain, [(PAGE, 302)])
-        token = re.search(r'value="(remdo_git_[^"]+)"', created.content.decode())[1]
+        token = re.search(r'value="(remdo_pat_[^"]+)"', created.content.decode())[1]
         listed = self.client.get(PAGE)
         self.assertContains(listed, "Laptop")
         self.assertContains(listed, "Never used")
         self.assertNotContains(listed, token)
 
-        self.assertEqual(git_tokens.user_for(token), self.user)
+        self.assertEqual(access_tokens.user_for(token), self.user)
         self.assertContains(self.client.get(PAGE), "Last used")
 
         revoke = re.search(r'name="revoke"\s+value="(\d+)"', listed.content.decode())[1]
         self.client.post(PAGE, {"revoke": revoke})
-        self.assertContains(self.client.get(PAGE), "You have no Git tokens.")
-        self.assertIsNone(git_tokens.user_for(token))
+        self.assertContains(self.client.get(PAGE), "You have no access tokens.")
+        self.assertIsNone(access_tokens.user_for(token))
 
     def test_an_unnamed_token_is_named_after_its_creation_date(self):
         created_at = timezone.make_aware(datetime(2026, 12, 8, 12))
         with mock.patch("django.utils.timezone.now", return_value=created_at):
-            git_tokens.issue(self.user, "  ")
+            access_tokens.issue(self.user, "  ")
 
-        self.assertEqual(self.user.git_tokens.get().name, "Git token · 8 Dec 2026")
+        self.assertEqual(self.user.access_tokens.get().name, "Access token · 8 Dec 2026")
 
     def test_a_name_with_nul_characters_is_kept_without_them(self):
         self.client.post(PAGE, {"name": "Lap\0top"})
 
-        self.assertEqual(self.user.git_tokens.get().name, "Laptop")
+        self.assertEqual(self.user.access_tokens.get().name, "Laptop")
 
     def test_a_user_holds_at_most_the_token_limit(self):
-        for _ in range(git_tokens.LIMIT):
-            git_tokens.issue(self.user, "Laptop")
+        for _ in range(access_tokens.LIMIT):
+            access_tokens.issue(self.user, "Laptop")
 
         page = self.client.post(PAGE, {"name": "One more"}, follow=True)
 
-        self.assertEqual(self.user.git_tokens.count(), git_tokens.LIMIT)
+        self.assertEqual(self.user.access_tokens.count(), access_tokens.LIMIT)
         self.assertContains(page, "Revoke one to create another.")
-        self.assertNotContains(page, "remdo_git_")
+        self.assertNotContains(page, "remdo_pat_")
 
     def test_a_new_token_is_shown_only_to_the_account_that_created_it(self):
         self.client.post(PAGE, {"name": "Laptop"})
         other = User.objects.create_user("other@example.test", "Other-password-123")
         self.client.force_login(other)
 
-        self.assertNotContains(self.client.get(PAGE), "remdo_git_")
+        self.assertNotContains(self.client.get(PAGE), "remdo_pat_")
 
     def test_another_users_token_cant_be_revoked(self):
         other = User.objects.create_user("other@example.test", "Other-password-123")
-        token = git_tokens.issue(other, "Laptop")
+        token = access_tokens.issue(other, "Laptop")
 
-        self.client.post(PAGE, {"revoke": str(other.git_tokens.get().pk)})
+        self.client.post(PAGE, {"revoke": str(other.access_tokens.get().pk)})
 
-        self.assertEqual(git_tokens.user_for(token), other)
+        self.assertEqual(access_tokens.user_for(token), other)
 
     def test_the_api_creates_a_working_token_up_to_the_limit(self):
-        created = self.client.post("/api/git-tokens")
+        created = self.client.post("/api/tokens")
 
         self.assertEqual(created.status_code, 201)
-        self.assertEqual(git_tokens.user_for(created.json()["token"]), self.user)
-        for _ in range(git_tokens.LIMIT - 1):
-            git_tokens.issue(self.user, "Laptop")
-        self.assertEqual(self.client.post("/api/git-tokens").status_code, 409)
+        self.assertEqual(access_tokens.user_for(created.json()["token"]), self.user)
+        for _ in range(access_tokens.LIMIT - 1):
+            access_tokens.issue(self.user, "Laptop")
+        self.assertEqual(self.client.post("/api/tokens").status_code, 409)
 
     def test_signing_in_is_required(self):
         self.client.logout()

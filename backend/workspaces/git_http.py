@@ -5,7 +5,7 @@ import gzip
 import zlib
 from io import BytesIO
 
-from accounts.git_tokens import user_for
+from accounts.access_tokens import user_for
 from django.http import HttpResponse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
@@ -86,16 +86,16 @@ def _basic_password(request):
 
 
 def _readable_notebook(request, notebook_id):
-    """The notebook the request's Git token may read, or the response refusing the request.
+    """The notebook the request's access token may read, or the response refusing the request.
 
-    Only a Git token authenticates, so a browser session can't trigger the seal a fetch makes.
+    Only an access token authenticates, so a browser session can't trigger the seal a fetch makes.
     Authentication comes first, so a refusal reveals nothing about a notebook to a caller
     without a valid token.
     """
     token = _basic_password(request)
     user = user_for(token) if token else None
     if user is None:
-        response = _plain(401, "Invalid Git token." if token else "A Git token is required.")
+        response = _plain(401, "Invalid access token." if token else "An access token is required.")
         response["WWW-Authenticate"] = 'Basic realm="RemDo"'
         return None, response
     workspace = Workspace.objects.accessible_to(user).filter(pk=notebook_id).first()

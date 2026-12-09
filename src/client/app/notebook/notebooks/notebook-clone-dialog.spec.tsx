@@ -12,7 +12,7 @@ function serveTokens(created: () => Response | Promise<Response>) {
   const fetch = vi.fn(async (request: Request) => {
     const { pathname } = new URL(request.url);
     if (pathname === '/api/config') return Response.json({ csrfCookieName: 'csrftoken' });
-    if (pathname === '/api/git-tokens' && request.method === 'POST') return created();
+    if (pathname === '/api/tokens' && request.method === 'POST') return created();
     return new Response(null, { status: 404 });
   });
   vi.stubGlobal('fetch', fetch);
@@ -47,16 +47,16 @@ describe('notebook clone dialog', () => {
   });
 
   it('creates a token in place and shows it once', async () => {
-    const fetch = serveTokens(() => Response.json({ token: 'remdo_git_new' }, { status: 201 }));
+    const fetch = serveTokens(() => Response.json({ token: 'remdo_pat_new' }, { status: 201 }));
     renderDialog();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Create Git token' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create access token' }));
 
-    expect(await screen.findByRole('textbox', { name: 'Your new Git token' })).toHaveValue('remdo_git_new');
+    expect(await screen.findByRole('textbox', { name: 'Your new access token' })).toHaveValue('remdo_pat_new');
     expect(screen.getByText(/won't show it again/u)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Create Git token' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Manage Git tokens' })).toHaveAttribute('href', '/accounts/git-tokens/');
-    expect(fetch.mock.calls.filter(([request]) => new URL(request.url).pathname === '/api/git-tokens')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Create access token' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Manage access tokens' })).toHaveAttribute('href', '/accounts/tokens/');
+    expect(fetch.mock.calls.filter(([request]) => new URL(request.url).pathname === '/api/tokens')).toHaveLength(1);
   });
 
   it('stays open while a token is being created, so it is never lost unseen', async () => {
@@ -64,7 +64,7 @@ describe('notebook clone dialog', () => {
     serveTokens(() => new Promise<Response>((resolve) => { respond = resolve; }));
     const { onClose } = renderDialog();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Create Git token' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create access token' }));
 
     await vi.waitFor(() => { expect(respond).toBeDefined(); });
     for (const close of screen.getAllByRole('button', { name: 'Close' })) {
@@ -72,19 +72,19 @@ describe('notebook clone dialog', () => {
       fireEvent.click(close);
     }
     expect(onClose).not.toHaveBeenCalled();
-    respond(Response.json({ token: 'remdo_git_new' }, { status: 201 }));
-    expect(await screen.findByRole('textbox', { name: 'Your new Git token' })).toHaveValue('remdo_git_new');
+    respond(Response.json({ token: 'remdo_pat_new' }, { status: 201 }));
+    expect(await screen.findByRole('textbox', { name: 'Your new access token' })).toHaveValue('remdo_pat_new');
   });
 
-  it('points to the Git tokens page when the user holds the most tokens allowed', async () => {
+  it('points to the access tokens page when the user holds the most tokens allowed', async () => {
     serveTokens(() => new Response(null, { status: 409 }));
     renderDialog();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Create Git token' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create access token' }));
 
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('You already have the most Git tokens allowed.');
-    expect(screen.getByRole('link', { name: 'Revoke one on the Git tokens page.' })).toHaveAttribute('href', '/accounts/git-tokens/');
+    expect(alert).toHaveTextContent('You already have the most access tokens allowed.');
+    expect(screen.getByRole('link', { name: 'Revoke one on the access tokens page.' })).toHaveAttribute('href', '/accounts/tokens/');
   });
 
   it('closes from its Close button', () => {
