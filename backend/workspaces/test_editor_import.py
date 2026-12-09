@@ -3,10 +3,11 @@ from datetime import UTC, datetime
 from accounts.models import User
 from django.test import TestCase
 from documents.models import Document, DocumentContent, DocumentGrant
+from notes import service as notes
 
 from . import store, text_format
 from .editor_import import IMPORT_MESSAGE, ImportFailed, import_documents
-from .models import WORKSPACE_NAME_MAX_LENGTH, Workspace
+from .models import WORKSPACE_NAME_MAX_LENGTH, DocumentState, Workspace
 
 
 def export(states):
@@ -49,6 +50,26 @@ class EditorImportTests(TestCase):
             (revision.author, revision.open, commit.message.decode()),
             (store.ident(self.owner), False, IMPORT_MESSAGE),
         )
+
+    def test_keep_each_notes_editor_id_so_its_reference_still_reaches_it(self):
+        document = self.document("Plans", "- a\n    - b\n\n  body\n")
+
+        def exporting(states):
+            trees = export(states)
+            a = trees[document.pk]["children"][0]
+            b, body = a["children"]
+            a["cacheId"] = b["cacheId"] = "n1"
+            self.assertIsNone(body["cacheId"])
+            return trees
+
+        import_documents(exporting)
+
+        self.assertEqual(notes.read(self.owner, f"{document.pk}_n1")["text"], "a")
+        a = DocumentState.objects.get(workspace_id=document.pk).tree["children"][0]
+        cache_ids = [a["cacheId"], *(child["cacheId"] for child in a["children"])]
+        self.assertEqual(cache_ids[0], "n1")
+        self.assertNotIn(None, cache_ids)
+        self.assertEqual(len(set(cache_ids)), 3)
 
     def test_name_a_blank_title_and_leave_an_empty_document_without_a_revision(self):
         never_opened = self.document("  ")
