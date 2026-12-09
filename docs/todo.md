@@ -121,30 +121,16 @@ One model covers people, connected apps, access tokens, and links:
 each grant names a notebook scope and a role, **Can view** or **Can edit**, and
 is capped by its grantor's current access when checked. A stored grant is never
 rewritten when that access changes, and every surface shows the capped role.
-[Notebook sharing](specs/access/access-control.md#notebook-sharing) still rejects
-addresses without an account until link sharing lands.
 
-Access tokens and [app access](specs/access/access-control.md#app-access)
-implement it already. **Viewer role** (step 1) leaves gaps, and **Link sharing**
-(step 2) delivers the rest.
+Access tokens, [app access](specs/access/access-control.md#app-access), and
+[notebook links](specs/access/access-control.md#notebook-links) implement it
+already. **Viewer role** (step 1) leaves gaps.
 
 1. **Viewer role.** Direct-grant revocation is unbuilt and reuses the closing
    a role change uses. A member demoted with unsaved edits sees them as still
    saving rather than refused. A member who can view, opening a notebook no
    editor has opened, normalizes its empty outline locally, a change the server
    refuses, so it too shows as saving.
-2. **Link sharing.** An owner sets **Anyone with the link** to
-   No access or Can view. One link per notebook is the notebook's URL with the
-   key in the fragment, `/n/<notebookId>#key=<key>`, so the key never reaches
-   the server in a request line, log, or Referer: the client sends it to the
-   API in a header and to the collaboration server in an authentication
-   message. The server stores the key so Share… can show
-   it again. **Reset link** issues a new key; Reset and No access close
-   connections opened with the old key. An address without an account gets a
-   `mailto:` link from the user's own mail client, never email sent by RemDo.
-   Define issuance, resolution, regeneration, revocation, and invalid-link
-   behavior in [Access Scope](specs/access/access-control.md#access-scope),
-   which today excludes bearer links.
 
 ### Text format migration
 
