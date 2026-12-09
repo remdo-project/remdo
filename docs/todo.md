@@ -124,23 +124,16 @@ rewritten when that access changes, and every surface shows the capped role.
 [Notebook sharing](specs/access/access-control.md#notebook-sharing) still rejects
 addresses without an account until link sharing lands.
 
-Access tokens implement it already. Three pull requests deliver the rest.
-**Viewer role** (step 1, enforcement and interface as separate commits) comes
-first; **App access** (step 2) and **Link sharing** (step 3) follow it.
+Access tokens and [app access](specs/access/access-control.md#app-access)
+implement it already. **Viewer role** (step 1) leaves gaps, and **Link sharing**
+(step 2) delivers the rest.
 
 1. **Viewer role.** Direct-grant revocation is unbuilt and reuses the closing
    a role change uses. A member demoted with unsaved edits sees them as still
    saving rather than refused. A member who can view, opening a notebook no
    editor has opened, normalizes its empty outline locally, a change the server
    refuses, so it too shows as saving.
-2. **App access.** Every connected app uses one per-user setting, with no
-   per-app grants: **Apps can edit all notebooks**, on for existing accounts.
-   Off, other notebooks, new ones included, get No access or Can view, and
-   listed notebooks get a higher role, added and removed like tokens. A
-   notebook's Share… shows **Your apps and tokens**, setting this notebook's
-   app role directly. Consent offers no choices and states the setting,
-   counting only listed notebooks.
-3. **Link sharing.** An owner sets **Anyone with the link** to
+2. **Link sharing.** An owner sets **Anyone with the link** to
    No access or Can view. One link per notebook is the notebook's URL with the
    key in the fragment, `/n/<notebookId>#key=<key>`, so the key never reaches
    the server in a request line, log, or Referer: the client sends it to the

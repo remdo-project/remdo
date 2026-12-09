@@ -244,9 +244,11 @@ class DelegatedAccessTests(TestCase):
         )
         self.assertEqual(response.status_code, 403)
 
-    def test_consent_opens_apps_and_tokens_in_a_new_tab(self):
+    def test_consent_states_what_apps_can_do_and_opens_apps_and_tokens_in_a_new_tab(self):
+        User.objects.filter(pk=self.user.pk).update(apps_edit_all=False, apps_other_role="view")
         self.client.force_login(self.user)
         page = self.client.get(f"/identity/o/authorize?{self.authorize_query()}")
+        self.assertContains(page, "It can view every notebook you can open, including new ones.")
         self.assertContains(
             page,
             '<a href="/accounts/apps-and-tokens/" target="_blank" rel="noopener">Apps and tokens</a>',
@@ -309,7 +311,10 @@ class DelegatedAccessTests(TestCase):
         page = self.client.get("/accounts/apps-and-tokens/")
         self.assertContains(page, "claude.example (“Claude”)")
         self.client.post("/accounts/apps-and-tokens/", {"client": CLIENT_ID})
-        self.assertContains(self.client.get("/accounts/apps-and-tokens/"), "No apps are connected.")
+        self.assertContains(
+            self.client.get("/accounts/apps-and-tokens/"),
+            "No apps are connected, so none can reach your notebooks.",
+        )
         self.client.logout()
         self.assertEqual(self.account(tokens["access_token"]).status_code, 401)
         self.assertEqual(self.refresh(tokens["refresh_token"]).status_code, 400)

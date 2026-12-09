@@ -14,6 +14,7 @@ from rest_framework.response import Response
 from .models import (
     CAN_VIEW,
     LINK_KEY_HEADER,
+    OWNER,
     Workspace,
     WorkspaceMember,
     link_key,
@@ -28,6 +29,7 @@ from .serializers import (
     SetNotebookLinkSerializer,
     ShareNotebookSerializer,
 )
+from .source import APPS_CAN_VIEW
 
 
 class WorkspacesView(generics.GenericAPIView):
@@ -62,6 +64,8 @@ class WorkspaceShareView(WorkspacesView):
         workspace = self.get_object()
         if workspace.owner_id != request.user.pk:
             raise exceptions.PermissionDenied("Only the notebook's owner adds members.")
+        if workspace.role != OWNER:
+            raise exceptions.PermissionDenied(APPS_CAN_VIEW)
         serializer = self.get_serializer(
             data=request.data, context={**self.get_serializer_context(), "workspace": workspace}
         )
@@ -95,6 +99,8 @@ class WorkspaceLinkView(WorkspacesView):
         workspace = self.get_object()
         if workspace.owner_id != self.request.user.pk:
             raise exceptions.PermissionDenied("Only the notebook's owner sets its link.")
+        if workspace.role != OWNER:
+            raise exceptions.PermissionDenied(APPS_CAN_VIEW)
         return workspace
 
     def replace_key(self, workspace, key):

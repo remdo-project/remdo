@@ -101,6 +101,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/notebooks/{notebook_id}/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description What the user's apps can do in a notebook, which a connected app can't change. */
+        get: operations["notebooks_apps_retrieve"];
+        put?: never;
+        /** @description What the user's apps can do in a notebook, which a connected app can't change. */
+        post: operations["notebooks_apps_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notebooks/{notebook_id}/link": {
         parameters: {
             query?: never;
@@ -217,6 +235,13 @@ export interface components {
             hasChildren?: boolean;
             children?: components["schemas"]["Note"][];
         };
+        /**
+         * @description * `none` - No access
+         *     * `view` - Can view
+         *     * `edit` - Can edit
+         * @enum {string}
+         */
+        AppRoleEnum: "none" | "view" | "edit";
         BodyNote: {
             ref: string;
             /**
@@ -381,6 +406,32 @@ export interface components {
             readonly notebookId: string | null;
             /** Format: date-time */
             readonly lastUsedAt: string | null;
+        };
+        NotebookAppAccess: {
+            /** @description Whether apps can edit every notebook the user can open. */
+            readonly allNotebooks: boolean;
+            /**
+             * @description What apps can do here now.
+             *
+             *     * `none` - No access
+             *     * `view` - Can view
+             *     * `edit` - Can edit
+             */
+            role: components["schemas"]["AppRoleEnum"];
+            /** @description The roles this notebook can give apps, none while they can edit all notebooks. */
+            readonly roles: components["schemas"]["AppRoleEnum"][];
+            /** @description The connected apps, each by its metadata host, then its declared name. */
+            readonly apps: string[];
+        };
+        NotebookAppAccessRequest: {
+            /**
+             * @description What apps can do here now.
+             *
+             *     * `none` - No access
+             *     * `view` - Can view
+             *     * `edit` - Can edit
+             */
+            role: components["schemas"]["AppRoleEnum"];
         };
         NotebookLink: {
             readonly role: components["schemas"]["LinkRoleEnum"];
@@ -671,6 +722,52 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    notebooks_apps_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotebookAppAccess"];
+                };
+            };
+        };
+    };
+    notebooks_apps_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotebookAppAccessRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotebookAppAccess"];
+                };
             };
         };
     };

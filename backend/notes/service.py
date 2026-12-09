@@ -35,7 +35,7 @@ class AccountRoot:
             "ref": ACCOUNT_ROOT,
             "kind": self.kind,
             "text": self.user.email,
-            "operations": list(self.operations),
+            "operations": ["read"] if self.user.apps_limited else list(self.operations),
         }
         if depth == 0:
             # Opening every workspace only to say whether there is one would cost a search a

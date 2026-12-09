@@ -3,6 +3,7 @@ import string
 
 from django.conf import settings
 from django.db import models
+from django.db.models.functions import Coalesce
 
 WORKSPACE_NAME_MAX_LENGTH = 200
 PATH_MAX_LENGTH = 200
@@ -31,23 +32,55 @@ NO_ACCESS = "none"
 MEMBER_ROLES = [(CAN_VIEW, "Can view"), (CAN_EDIT, "Can edit")]
 NOTEBOOK_ROLES = [(OWNER, "Owner"), *MEMBER_ROLES]
 LINK_ROLES = [(NO_ACCESS, "No access"), (CAN_VIEW, "Can view")]
+APP_BASE_ROLES = [(NO_ACCESS, "No access"), (CAN_VIEW, "Can view")]
+APP_ROLES = [*APP_BASE_ROLES, (CAN_EDIT, "Can edit")]
 
 
 class WorkspaceQuerySet(models.QuerySet):
     def accessible_to(self, user):
-        """The workspaces the user owns or is a member of, each with the user's `role`."""
+        """The workspaces the user owns or is a member of, each with the user's `role`.
+
+        Through a limited connected app, the user's app access caps them: a workspace apps can't
+        reach is left out, and one they can view has the role Can view, its `own_role` the user's.
+        """
         member_role = WorkspaceMember.objects.filter(
             workspace=models.OuterRef("pk"), user=user
         ).values("role")
-        return self.filter(
+        own_role = models.Case(
+            models.When(owner=user, then=models.Value(OWNER)),
+            default=models.Subquery(member_role),
+        )
+        workspaces = self.filter(
             models.Q(owner=user)
             | models.Q(pk__in=WorkspaceMember.objects.filter(user=user).values("workspace"))
-        ).annotate(
-            role=models.Case(
-                models.When(owner=user, then=models.Value(OWNER)),
-                default=models.Subquery(member_role),
+        )
+        if not user.apps_limited:
+            return workspaces.annotate(role=own_role)
+        from accounts.models import AppNotebook
+
+        listed = AppNotebook.objects.filter(user=user, notebook=models.OuterRef("pk")).order_by()
+        return (
+            workspaces.alias(
+                app_role=Coalesce(
+                    models.Subquery(listed.values("role")), models.Value(user.apps_other_role)
+                )
+            )
+            .exclude(app_role=NO_ACCESS)
+            .annotate(own_role=own_role)
+            .annotate(
+                role=models.Case(
+                    models.When(app_role=CAN_VIEW, then=models.Value(CAN_VIEW)),
+                    default=models.F("own_role"),
+                )
             )
         )
+
+    def accessible_by_id(self, user, workspace_id):
+        """The workspace with this ID that `accessible_to` gives the user, or None."""
+        # PostgreSQL text can't hold NUL, so no workspace ID does.
+        if "\0" in workspace_id:
+            return None
+        return self.accessible_to(user).filter(pk=workspace_id).first()
 
 
 class Workspace(models.Model):

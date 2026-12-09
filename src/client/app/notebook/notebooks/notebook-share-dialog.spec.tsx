@@ -26,7 +26,7 @@ function rejected(message: string) {
 }
 
 async function renderDialog(share: (notebookId: string, email: string, role: MemberRole) => Promise<Response> = async () => Response.json(BOB)) {
-  const { server, added } = serveNotebooks(listed, share);
+  const { server, added, fetch } = serveNotebooks(listed, share);
   const onClose = vi.fn();
   render(
     <TestAccountProvider client={client}>
@@ -36,7 +36,7 @@ async function renderDialog(share: (notebookId: string, email: string, role: Mem
     </TestAccountProvider>,
   );
   await screen.findByRole('dialog', { name: /Project Roadmap/u });
-  return { server, added, onClose };
+  return { server, added, fetch, onClose };
 }
 
 /** A change made elsewhere, as the account's change notice rereads it. */
@@ -358,6 +358,27 @@ describe('notebook share dialog', () => {
     await renderDialog();
 
     expect(screen.queryByRole('heading', { name: 'Link' })).toBeNull();
+  });
+
+  it('shows that apps can edit every notebook and links to Apps and tokens', async () => {
+    await renderDialog();
+    expect(await screen.findByText('Can edit · all notebooks')).toBeInTheDocument();
+    expect(screen.getByText('None connected yet')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Apps and tokens' })).toHaveAttribute('href', '/accounts/apps-and-tokens/');
+  });
+
+  it('sets what limited apps can do in this notebook', async () => {
+    const { server, fetch } = await renderDialog();
+    server.apps = { allNotebooks: false, role: 'none', roles: ['none', 'view', 'edit'], apps: ['Claude'] };
+    await act(() => client.invalidateQueries({ queryKey: ['notebook-apps', 'w1'] }));
+
+    await screen.findByRole('button', { name: /Access for your apps/u });
+    await pickRole(/Access for your apps/u, 'Can edit');
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Your apps can edit this notebook.');
+    expect(screen.getByText('Claude')).toBeInTheDocument();
+    const posted = fetch.mock.calls.map(([request]) => request).find((request) => request.method === 'POST' && request.url.endsWith('/apps'));
+    expect(posted).toBeDefined();
   });
 
   it('closes without adding an unsubmitted address', async () => {

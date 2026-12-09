@@ -202,6 +202,7 @@ SPECTACULAR_SETTINGS = {
         "MemberRoleEnum": "workspaces.models.MEMBER_ROLES",
         "NotebookRoleEnum": "workspaces.models.NOTEBOOK_ROLES",
         "LinkRoleEnum": "workspaces.models.LINK_ROLES",
+        "AppRoleEnum": "workspaces.models.APP_ROLES",
     },
 }
 

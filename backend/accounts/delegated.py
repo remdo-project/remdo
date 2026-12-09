@@ -67,6 +67,8 @@ def delegated_token(authorization_header):
     token = Token.objects.lookup(Token.Type.ACCESS_TOKEN, value)
     if token is None or token.user is None or not may_delegate(token.user):
         return None
+    # Read by Workspace.objects.accessible_to, which caps what the app reaches.
+    token.user.through_app = True
     return token
 
 

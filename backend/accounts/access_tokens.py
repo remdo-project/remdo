@@ -39,10 +39,7 @@ def issue(user, name, notebook_id=None):
         return None
     notebook = None
     if notebook_id is not None:
-        # PostgreSQL text can't hold NUL, so no notebook ID does.
-        if "\0" in notebook_id:
-            return None
-        notebook = Workspace.objects.accessible_to(user).filter(pk=notebook_id).first()
+        notebook = Workspace.objects.accessible_by_id(user, notebook_id)
         if notebook is None:
             return None
     token = PREFIX + secrets.token_urlsafe(32)

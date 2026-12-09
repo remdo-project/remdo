@@ -301,8 +301,8 @@ A signed-in user can grant a third-party application access that acts as that
 user. The application requests it through the OAuth authorization-code flow with
 PKCE; the user signs in and consents on RemDo. Consent and connected-app
 management name the application by the host serving its client metadata,
-followed by its declared name, and consent states that it can access and edit
-the user's documents. Consent links to the [Apps and tokens](#apps-and-tokens)
+followed by its declared name. Consent offers no choices: it states what the
+application will reach under the user's [app access](#app-access) and links to the [Apps and tokens](#apps-and-tokens)
 page in a new tab, keeping the authorization request open. Applications
 identify themselves only by a client metadata document URL served over HTTPS.
 A registered `http` redirect URI on `localhost`, `127.0.0.1`, or `::1` accepts
@@ -311,13 +311,14 @@ port. Staff and superuser accounts cannot grant or use
 delegated access, including a grant made before promotion.
 
 A delegated access token authenticates as its user on the RemDo API, under
-that user's current [access](#sources), without a browser origin; it opens no
+that user's current [access](#sources) capped by their
+[app access](#app-access), without a browser origin; it opens no
 [collaboration connection](../../architecture.md#collaboration-credentials-and-paths).
 The [MCP server](../integrations/mcp.md) accepts only tokens with the `openid`
 scope and issued for it as their target resource
 ([RFC 8707](https://www.rfc-editor.org/rfc/rfc8707)); the API accepts a token
 whatever its resource. Account pages, sign-out,
-administration, connected-app management, and creating an
+administration, connected-app management, setting app access, and creating an
 [access token](#access-tokens) accept only the browser session. Delegated access
 tokens are short-lived; the application renews them with a refresh token that
 each renewal replaces.
@@ -326,6 +327,28 @@ The **Connected apps** section of the [Apps and tokens](#apps-and-tokens) page
 lists the applications the user granted and disconnects each one.
 Disconnecting ends that application's tokens at once; established collaboration
 connections keep their authorization until disconnect.
+
+### App access
+
+One per-user setting covers every connected application, with no per-app
+grants. **Apps can edit all notebooks**, on for every account, lets them do
+whatever the user can in every notebook the user can open, new ones included.
+Off, a notebook the user lists gives them its role, **Can view** or
+**Can edit**, and every other notebook, new ones included, gives them the
+base role, **No access** or **Can view**. Each role is capped by the user's own,
+so an application never does more than its user. A notebook they can't reach
+is refused as missing, and in one they can view, every change is refused with a
+message naming Apps and tokens. The owner's applications keep owner-only
+actions, deleting, sharing and listing members, only where they can edit.
+While the setting is off, applications create no notebook. **Deterministic.**
+
+A notebook is listed only to give applications more than the base role:
+**Can edit**, or **Can view** while the base role is **No access**. Raising the
+base role to **Can view** therefore unlists the notebooks listed at
+**Can view**. Apps and tokens adds and removes listed notebooks; a notebook's
+sharing surface sets its role directly, and choosing the base role there
+unlists it. Deleting a notebook unlists it; a notebook the user can no longer
+open stays listed with **No access**, without its name.
 
 ## Access tokens
 
@@ -353,6 +376,20 @@ that notebook's name.
 A signed-in user's **Apps and tokens** page holds everything that acts as them:
 its **Connected apps** section, then its **Access tokens** section, each listing
 its entries as rows with one action.
+
+**Connected apps** opens by stating what applications can do. Until one is
+connected, it says none can reach the user's notebooks and folds the
+[app access](#app-access) controls under **Limit what apps you connect can do**,
+open while the setting is off. The controls are two switches, **Apps can edit
+all notebooks** and, while it is off, **Apps can view other notebooks,
+including new ones**, then the listed notebooks with their role and **Remove**,
+and a form that adds a notebook the user can open at a role above the base.
+
+A notebook's [sharing surface](#notebook-sharing) shows **Your apps and
+tokens**, only to the user: the connected applications with what they can do
+there, a select setting the notebook's app role, from the base role up to the
+user's own, while the setting is off, and the access tokens that can view it,
+linking to the page.
 
 Each of them acts under its user's current [access](#sources), never reaching
 more than the user can now. A change in that access never rewrites it, so its

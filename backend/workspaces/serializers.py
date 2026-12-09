@@ -65,7 +65,7 @@ class NotebookSharingSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(NotebookMemberSerializer(many=True))
     def get_members(self, workspace):
-        if workspace.owner_id != self.context["request"].user.pk:
+        if workspace.role != OWNER:
             return []
         return NotebookMemberSerializer(workspace.members.all(), many=True).data
 
