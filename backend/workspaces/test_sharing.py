@@ -102,7 +102,7 @@ class WorkspaceSharingTests(TestCase):
             again = self.client.delete(removal)
 
         self.assertEqual([removed.status_code, again.status_code], [204, 204])
-        access_changed.assert_called_once_with(self.workspace.pk, str(self.member.pk))
+        access_changed.assert_called_once_with(self.workspace.pk, self.member.pk)
         list_changed.assert_called_once_with({self.owner.pk, self.member.pk})
         self.assertEqual(self.listing(self.owner)[0]["members"], [])
         self.assertEqual(self.listing(self.member), [])

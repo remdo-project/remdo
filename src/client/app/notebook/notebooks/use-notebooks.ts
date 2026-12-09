@@ -129,7 +129,6 @@ async function change(account: Account, operation: NoteOperation, alsoSharing = 
   }
 }
 
-/** Answers a sharing request, refusing it in plain words when it fails or the notebook is gone. */
 async function sharingRequest<T extends { response: Response }>(account: Account, request: Promise<T>, failed: string): Promise<T> {
   const result = await request.catch((error: unknown) => {
     if (account.lifetime.aborted) throw error;

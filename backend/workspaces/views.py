@@ -103,12 +103,11 @@ class WorkspaceMemberView(WorkspacesView):
     def delete(self, request, notebook_id, member_user_id):
         """Remove a member, closing their connections; removing a non-member changes nothing."""
         workspace = self.owned("Only the notebook's owner removes members.")
-        removed, _ = WorkspaceMember.objects.filter(
-            workspace=workspace, user_id=member_user_id
-        ).delete()
+        user_id = int(member_user_id)
+        removed, _ = WorkspaceMember.objects.filter(workspace=workspace, user_id=user_id).delete()
         if removed:
-            notify_access_changed(workspace.pk, member_user_id)
-            notify_document_list_changed({workspace.owner_id, int(member_user_id)})
+            notify_access_changed(workspace.pk, user_id)
+            notify_document_list_changed({workspace.owner_id, user_id})
         return Response(status=204)
 
 
