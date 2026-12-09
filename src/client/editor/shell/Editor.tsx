@@ -53,7 +53,6 @@ interface EditorProps {
   onSelectHome: () => void;
   statusPortalRoot: HTMLElement | null;
   editingToolbarPortalRoot?: HTMLElement | null;
-  /** Whether the desktop editing toolbar shows, as it does unless a surface offers no editing. */
   editingToolbar?: boolean;
   /** Shows the document's Markdown beside the outline, kept in step both ways. */
   markdownSource?: MarkdownSourcePane | null;

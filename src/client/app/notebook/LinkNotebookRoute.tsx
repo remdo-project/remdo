@@ -22,7 +22,6 @@ type LinkedNotebook = components['schemas']['LinkedNotebook'];
 const NO_OTHER_NOTEBOOKS = [] as const;
 const ignore = () => {};
 
-/** The notebook the link opens, or null when it opens none. */
 async function readLinkedNotebook(id: string, key: string, signal: AbortSignal): Promise<LinkedNotebook | null> {
   const result = await api.GET('/api/linked-notebooks/{notebook_id}', {
     params: { path: { notebook_id: id }, header: { [LINK_KEY_HEADER]: key } },

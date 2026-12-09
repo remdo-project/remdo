@@ -25,7 +25,6 @@ export default function DocumentRoute() {
   );
 }
 
-/** The account's notebook, or the link's when the account has no notebook with that ID. */
 function AccountDocument({ linkKey }: { linkKey: string | null }) {
   const { docId } = useLoaderData<ParsedDocumentRef>();
   const { notebooks, listed } = useNotebooks();
