@@ -236,6 +236,8 @@ export function NotebookShareDialog({ notebookId, onClose }: { notebookId: strin
 
   const removeMember = (member: NotebookMember) => changeMember(member, async (entry) => {
     await entry.removeMember(member.memberUserId);
+    // Their row, the select that had focus included, is gone.
+    emailInputRef.current?.focus();
     return `${member.email} no longer has access.`;
   }, 'Could not remove access.');
 

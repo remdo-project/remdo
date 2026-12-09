@@ -175,6 +175,7 @@ describe('notebook share dialog', () => {
     await pickRole(/Access for Bob/u, 'Remove access');
 
     expect(await screen.findByRole('status')).toHaveTextContent('bob@example.test no longer has access.');
+    expect(screen.getByLabelText(/Add a person by email/u)).toHaveFocus();
     expect(screen.queryByRole('button', { name: /Access for Bob/u })).not.toBeInTheDocument();
     expect(screen.getByText('Only you have access.')).toBeInTheDocument();
   });
