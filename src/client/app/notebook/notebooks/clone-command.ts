@@ -1,4 +1,5 @@
-// Windows can't create a folder with a device's name.
+// Windows can't create a folder with a device's name. Mirrors WINDOWS_RESERVED_NAMES in
+// backend/workspaces/store.py, as left after slugging.
 const WINDOWS_DEVICE = /^(?:con|prn|aux|nul|com\d|lpt\d)$/u;
 
 /** A folder name that is safe to paste into a shell and valid on Windows, whatever the notebook is called. */

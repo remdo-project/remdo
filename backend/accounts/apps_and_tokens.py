@@ -26,7 +26,6 @@ def _created_salt(user):
 @require_http_methods(["GET", "POST"])
 def apps_and_tokens(request):
     tokens = AccessToken.objects.filter(user=request.user).select_related("notebook")
-    notebooks = Workspace.objects.accessible_to(request.user).order_by("name", "pk")
     if request.method == "POST":
         response = redirect(request.path)
         if "client" in request.POST:
@@ -34,27 +33,21 @@ def apps_and_tokens(request):
         elif "revoke" in request.POST:
             if request.POST["revoke"].isdecimal():
                 tokens.filter(pk=request.POST["revoke"]).delete()
-        else:
-            notebook_id = request.POST.get("notebook", "")
-            notebook = notebooks.filter(pk=notebook_id).first() if notebook_id else None
-            # A notebook the user can't open, as after losing access, creates nothing.
-            created = (
-                issue(request.user, request.POST.get("name", ""), notebook)
-                if notebook or not notebook_id
-                else None
+        elif created := issue(
+            request.user, request.POST.get("name", ""), request.POST.get("notebook") or None
+        ):
+            response.set_signed_cookie(
+                CREATED_COOKIE,
+                created,
+                salt=_created_salt(request.user),
+                max_age=CREATED_MAX_AGE,
+                path=request.path,
+                secure=settings.SESSION_COOKIE_SECURE,
+                httponly=True,
+                samesite="Strict",
             )
-            if created:
-                response.set_signed_cookie(
-                    CREATED_COOKIE,
-                    created,
-                    salt=_created_salt(request.user),
-                    max_age=CREATED_MAX_AGE,
-                    path=request.path,
-                    secure=settings.SESSION_COOKIE_SECURE,
-                    httponly=True,
-                    samesite="Strict",
-                )
         return response
+    notebooks = list(Workspace.objects.accessible_to(request.user).order_by("name", "pk"))
     response = render(
         request,
         "accounts/apps_and_tokens.html",
@@ -62,7 +55,7 @@ def apps_and_tokens(request):
             "clients": connected_apps(request.user),
             "tokens": tokens,
             "notebooks": notebooks,
-            "reachable": set(notebooks.values_list("pk", flat=True)),
+            "reachable": {notebook.pk for notebook in notebooks},
             "created": request.get_signed_cookie(
                 CREATED_COOKIE,
                 default=None,

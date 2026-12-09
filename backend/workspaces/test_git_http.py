@@ -164,7 +164,7 @@ class GitAccessTests(LiveServerTestCase):
     def test_a_one_notebook_token_reaches_only_that_notebook(self):
         self.save("- one\n")
         other = Workspace.objects.create(name="Other", owner=self.owner)
-        token = access_tokens.issue(self.owner, "Backup", self.workspace)
+        token = access_tokens.issue(self.owner, "Backup", self.workspace.pk)
 
         self.clone(token)
         result = self.git("clone", self.url(token, other.pk), "refused")
@@ -173,7 +173,7 @@ class GitAccessTests(LiveServerTestCase):
 
     def test_a_token_reaches_nothing_its_user_can_no_longer_open(self):
         self.save("- one\n")
-        token = access_tokens.issue(self.member, "Laptop", self.workspace)
+        token = access_tokens.issue(self.member, "Laptop", self.workspace.pk)
         WorkspaceMember.objects.filter(user=self.member).delete()
 
         result = self.git("clone", self.url(token), "refused")

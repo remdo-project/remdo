@@ -1,9 +1,10 @@
 import { Anchor, Button, Divider, Group, Stack, Text, TextInput } from '@mantine/core';
 import { useClipboard } from '@mantine/hooks';
-import { useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useRef, useState } from 'react';
 import { formatNavigationLabel } from '#client/ui/navigation-label';
 import { RemdoDialog } from '#client/ui/RemdoDialog';
-import { api } from '#platform/http/api-client';
+import { api, requireData } from '#platform/http/api-client';
 import type { components } from '#platform/http/api-schema';
 import { cloneCommand } from './clone-command';
 import type { NotebookEntry } from './use-notebooks';
@@ -22,17 +23,15 @@ function lastUse(lastUsedAt: string | null) {
   return `Last used ${day}`;
 }
 
-function useNotebookTokens(notebookId: string) {
-  const [tokens, setTokens] = useState<ListedToken[]>([]);
-  useEffect(() => {
-    const controller = new AbortController();
-    api.GET('/api/notebooks/{notebook_id}/tokens', { params: { path: { notebook_id: notebookId } }, signal: controller.signal })
-      .then(({ data }) => { if (data) setTokens(data); })
-      // Without the list, the dialog still creates a token.
-      .catch(() => {});
-    return () => { controller.abort(); };
-  }, [notebookId]);
-  return tokens;
+function useNotebookTokens(notebookId: string): ListedToken[] {
+  const { data } = useQuery({
+    queryKey: ['notebook-tokens', notebookId],
+    queryFn: async ({ signal }) => requireData(
+      await api.GET('/api/notebooks/{notebook_id}/tokens', { params: { path: { notebook_id: notebookId } }, signal }),
+    ),
+  });
+  // Without the list, the dialog still creates a token.
+  return data ?? [];
 }
 
 function CopyField({ label, value }: { label: string; value: string }) {
@@ -54,6 +53,7 @@ function CopyField({ label, value }: { label: string; value: string }) {
 export function NotebookCloneDialog({ note, onClose }: { note: NotebookEntry; onClose: () => void }) {
   const name = note.getText();
   const tokens = useNotebookTokens(note.getId());
+  const hasTokens = tokens.length > 0;
   const [tokenState, setTokenState] = useState<TokenState>({ status: 'idle' });
   const pending = tokenState.status === 'pending';
 
@@ -81,7 +81,7 @@ export function NotebookCloneDialog({ note, onClose }: { note: NotebookEntry; on
           <Text c="dimmed" size="sm">
             Any username works. The password is an access token, not your RemDo password.
           </Text>
-          {tokens.length > 0 && (
+          {hasTokens && (
             <Stack gap={4}>
               <Text c="dimmed" size="sm">Your tokens that can view this notebook:</Text>
               <Stack component="ul" gap={4} m={0} p={0} style={{ listStyle: 'none' }}>
@@ -110,7 +110,7 @@ export function NotebookCloneDialog({ note, onClose }: { note: NotebookEntry; on
               )
             : (
                 <Stack gap="xs">
-                  {tokens.length > 0 && (
+                  {hasTokens && (
                     <Text c="dimmed" size="sm">
                       If Git on this computer saved one of them, you&apos;re set. RemDo can&apos;t show a token
                       again, so otherwise create a new one.

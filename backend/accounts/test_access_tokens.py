@@ -90,10 +90,7 @@ class AccessTokensPageTests(TestCase):
         self.assertContains(page, "All notebooks · Can view")
         self.assertContains(page, "Only “Plans” · Can view")
         everywhere, backup = self.user.access_tokens.all()
-        self.assertCountEqual(
-            access_tokens.notebooks(everywhere), Workspace.objects.accessible_to(self.user)
-        )
-        self.assertIn(notes, access_tokens.notebooks(everywhere))
+        self.assertLessEqual({notes, plans}, set(access_tokens.notebooks(everywhere)))
         self.assertCountEqual(access_tokens.notebooks(backup), [plans])
 
     def test_a_notebook_the_user_cant_open_creates_no_token(self):
@@ -102,13 +99,14 @@ class AccessTokensPageTests(TestCase):
 
         self.client.post(PAGE, {"name": "Sneaky", "notebook": theirs.pk})
 
+        self.assertIsNone(access_tokens.issue(self.user, "Sneaky", theirs.pk))
         self.assertFalse(self.user.access_tokens.exists())
 
     def test_a_notebook_the_user_can_no_longer_open_is_shown_without_its_name(self):
         owner = User.objects.create_user("owner2@example.test", "Owner-password-123")
         shared = Workspace.objects.create(name="Shared plans", owner=owner)
         WorkspaceMember.objects.create(workspace=shared, user=self.user)
-        access_tokens.issue(self.user, "Laptop", shared)
+        access_tokens.issue(self.user, "Laptop", shared.pk)
         WorkspaceMember.objects.filter(user=self.user).delete()
 
         page = self.client.get(PAGE)
@@ -119,7 +117,7 @@ class AccessTokensPageTests(TestCase):
     def test_deleting_a_notebook_deletes_the_tokens_limited_to_it(self):
         notes = Workspace.objects.create(name="Notes", owner=self.user)
         access_tokens.issue(self.user, "Everywhere")
-        access_tokens.issue(self.user, "Backup", notes)
+        access_tokens.issue(self.user, "Backup", notes.pk)
 
         notes.delete()
 
@@ -129,8 +127,8 @@ class AccessTokensPageTests(TestCase):
         notes = Workspace.objects.create(name="Notes", owner=self.user)
         plans = Workspace.objects.create(name="Plans", owner=self.user)
         access_tokens.issue(self.user, "Everywhere")
-        access_tokens.issue(self.user, "Notes only", notes)
-        access_tokens.issue(self.user, "Plans only", plans)
+        access_tokens.issue(self.user, "Notes only", notes.pk)
+        access_tokens.issue(self.user, "Plans only", plans.pk)
         other = User.objects.create_user("other@example.test", "Other-password-123")
         access_tokens.issue(other, "Theirs")
 

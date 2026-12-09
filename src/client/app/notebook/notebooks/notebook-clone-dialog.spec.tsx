@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TestMantineProvider, testNotebookEntry } from '#tests';
@@ -23,9 +24,11 @@ function serveTokens(created: () => Response | Promise<Response>, listed: unknow
 function renderDialog() {
   const onClose = vi.fn();
   render(
-    <TestMantineProvider>
-      <NotebookCloneDialog note={testNotebookEntry('w1', 'Project Roadmap', 'private')} onClose={onClose} />
-    </TestMantineProvider>,
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <TestMantineProvider>
+        <NotebookCloneDialog note={testNotebookEntry('w1', 'Project Roadmap', 'private')} onClose={onClose} />
+      </TestMantineProvider>
+    </QueryClientProvider>,
   );
   return { onClose };
 }

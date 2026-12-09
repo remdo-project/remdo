@@ -324,7 +324,7 @@ export interface components {
         NoteMarkerKindEnum: "bullet" | "number" | "heading";
         NotebookAccessToken: {
             readonly id: number;
-            readonly name: string;
+            name: string;
             readonly notebookId: string | null;
             /** Format: date-time */
             readonly lastUsedAt: string | null;

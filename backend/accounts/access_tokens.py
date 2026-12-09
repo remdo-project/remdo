@@ -5,7 +5,6 @@ import hashlib
 import secrets
 
 from django.db import models, transaction
-from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.dateformat import format as format_date
 from django.utils.decorators import method_decorator
@@ -16,6 +15,7 @@ from rest_framework.authentication import SessionAuthentication
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from workspaces.models import Workspace
+from workspaces.views import WorkspacesView
 
 from .models import AccessToken, User
 
@@ -29,14 +29,19 @@ def _digest(token):
 
 
 @transaction.atomic
-def issue(user, name, notebook=None):
-    """Create a token for `user` reaching `notebook`, one they can open, or every notebook when
-    None, and return it: the only time it can be read. Return None when `user` already holds the
-    most tokens allowed."""
+def issue(user, name, notebook_id=None):
+    """Create a token for `user` reaching the notebook `notebook_id`, or every notebook when None,
+    and return it: the only time it can be read. Return None when `user` can't open that notebook
+    or already holds the most tokens allowed."""
     # Serializes a user's issues, so concurrent ones can't pass the limit together.
     User.objects.select_for_update().get(pk=user.pk)
     if AccessToken.objects.filter(user=user).count() >= LIMIT:
         return None
+    notebook = None
+    if notebook_id is not None:
+        notebook = Workspace.objects.accessible_to(user).filter(pk=notebook_id).first()
+        if notebook is None:
+            return None
     token = PREFIX + secrets.token_urlsafe(32)
     AccessToken.objects.create(
         user=user,
@@ -67,6 +72,13 @@ def authenticate(token):
     return found
 
 
+def reaching(user, notebook):
+    """The tokens of `user` that reach `notebook`, one they can open."""
+    return AccessToken.objects.filter(
+        models.Q(notebook=None) | models.Q(notebook=notebook), user=user
+    )
+
+
 def notebooks(access_token):
     """The notebooks `access_token` reaches: those in its scope that its user can open now."""
     reachable = Workspace.objects.accessible_to(access_token.user)
@@ -86,7 +98,6 @@ class NotebookAccessTokenSerializer(serializers.ModelSerializer):
     class Meta:
         model = AccessToken
         fields = ["id", "name", "notebookId", "lastUsedAt"]
-        read_only_fields = fields
 
 
 @method_decorator(never_cache, name="dispatch")
@@ -109,15 +120,13 @@ class AccessTokenCreateView(APIView):
 
 
 @method_decorator(never_cache, name="dispatch")
-class NotebookAccessTokenListView(APIView):
+class NotebookAccessTokenListView(WorkspacesView):
     """The user's tokens that reach a notebook, for a client that can't show a token again."""
 
     authentication_classes = [SessionAuthentication]
+    lookup_url_kwarg = "notebook_id"
 
     @extend_schema(responses={200: NotebookAccessTokenSerializer(many=True)})
     def get(self, request, notebook_id):
-        notebook = get_object_or_404(Workspace.objects.accessible_to(request.user), pk=notebook_id)
-        tokens = AccessToken.objects.filter(user=request.user).filter(
-            models.Q(notebook=None) | models.Q(notebook=notebook)
-        )
+        tokens = reaching(request.user, self.get_object())
         return Response(NotebookAccessTokenSerializer(tokens, many=True).data)
