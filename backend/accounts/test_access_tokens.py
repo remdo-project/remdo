@@ -112,8 +112,11 @@ class AccessTokensPageTests(TestCase):
         other = User.objects.create_user("other@example.test", "Other-password-123")
         theirs = Workspace.objects.create(name="Secret plans", owner=other)
 
-        self.client.post(PAGE, {"name": "Sneaky", "notebook": theirs.pk})
+        page = self.client.post(PAGE, {"name": "Sneaky", "notebook": theirs.pk}, follow=True)
 
+        self.assertContains(
+            page, "<p>No token was created: you can't open that notebook.</p>", html=True
+        )
         self.assertIsNone(access_tokens.issue(self.user, "Sneaky", theirs.pk))
         self.assertFalse(self.user.access_tokens.exists())
 
@@ -154,6 +157,9 @@ class AccessTokensPageTests(TestCase):
         self.assertEqual(set(listed[0]), {"id", "name", "notebookId", "lastUsedAt"})
         theirs = Workspace.objects.create(name="Theirs", owner=other)
         self.assertEqual(self.client.get(f"/api/notebooks/{theirs.pk}/tokens").status_code, 404)
+
+    def test_the_api_refuses_a_notebook_id_outside_the_id_alphabet(self):
+        self.assertEqual(self.client.get("/api/notebooks/a%00b/tokens").status_code, 404)
 
     def test_signing_in_is_required(self):
         self.client.logout()

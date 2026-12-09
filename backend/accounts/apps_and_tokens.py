@@ -1,6 +1,7 @@
 """The Apps and tokens page: everything that acts as a user, from connected apps to access tokens."""
 
 from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
 from django.views.decorators.cache import never_cache
@@ -33,9 +34,15 @@ def apps_and_tokens(request):
         elif "revoke" in request.POST:
             if request.POST["revoke"].isdecimal():
                 tokens.filter(pk=request.POST["revoke"]).delete()
-        elif created := issue(
-            request.user, request.POST.get("name", ""), request.POST.get("notebook") or None
+        elif not (
+            created := issue(
+                request.user, request.POST.get("name", ""), request.POST.get("notebook") or None
+            )
         ):
+            # At the limit the page itself says so.
+            if tokens.count() < LIMIT:
+                messages.error(request, "No token was created: you can't open that notebook.")
+        else:
             response.set_signed_cookie(
                 CREATED_COOKIE,
                 created,

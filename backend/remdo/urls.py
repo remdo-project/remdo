@@ -40,7 +40,8 @@ from .blog import blog_index, blog_post
 from .domain_verification import openai_apps_challenge
 from .public_pages import SLUG_PATTERN, public_page
 
-GIT_REPOSITORY = r"(?P<notebook_id>[A-Za-z0-9]+)(?:/[^/]+)?\.git"
+NOTEBOOK_ID = r"(?P<notebook_id>[A-Za-z0-9]+)"
+GIT_REPOSITORY = rf"{NOTEBOOK_ID}(?:/[^/]+)?\.git"
 
 admin.site.login = secure_admin_login(require_safe(admin.site.login))
 
@@ -83,8 +84,8 @@ urlpatterns = [
     path("api/current-user", views.CurrentUserView.as_view()),
     path("api/mcp/current-user", mcp_user),
     path("api/notebooks", workspaces.WorkspaceSharingListView.as_view()),
-    path("api/notebooks/<str:notebook_id>/access", workspaces.WorkspaceShareView.as_view()),
-    path("api/notebooks/<str:notebook_id>/tokens", NotebookAccessTokenListView.as_view()),
+    re_path(rf"^api/notebooks/{NOTEBOOK_ID}/access$", workspaces.WorkspaceShareView.as_view()),
+    re_path(rf"^api/notebooks/{NOTEBOOK_ID}/tokens$", NotebookAccessTokenListView.as_view()),
     path("api/notes", notes.CallView.as_view()),
     path("api/notes/<path:ref>", notes.NoteView.as_view()),
     path("api/text-format/write", text_format_api.WriteView.as_view()),
