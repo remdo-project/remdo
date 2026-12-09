@@ -53,7 +53,9 @@ export interface NotebookEntry {
   resetLink: () => Promise<NotebookLink>;
 }
 
-export class NoAccountError extends Error {}
+export class NoAccountError extends Error {
+  constructor() { super('No account uses this address.'); }
+}
 
 const ADD_FAILED = 'Could not add access. Try again.';
 

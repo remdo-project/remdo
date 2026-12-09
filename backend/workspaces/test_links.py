@@ -96,6 +96,19 @@ class NotebookLinkTests(TestCase):
             [self.open_link(key).status_code for key in (first, second, third)], [404, 404, 200]
         )
 
+    def test_a_change_landing_after_the_read_wins_over_the_request(self):
+        concurrent = "c" * 22
+
+        def issue_after_another_request():
+            Workspace.objects.filter(pk=self.workspace.pk).update(link_key=concurrent)
+            return "n" * 22
+
+        with patch("workspaces.views.link_key", issue_after_another_request):
+            link = self.set_link("view").json()
+
+        self.assertEqual(link, {"role": "view", "key": concurrent})
+        self.link_changed.assert_not_called()
+
     def test_only_the_owner_sets_or_resets_the_link(self):
         self.assertEqual(self.reset_link().status_code, 400)
 

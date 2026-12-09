@@ -103,9 +103,12 @@ class WorkspaceLinkView(WorkspacesView):
     serializer_class = SetNotebookLinkSerializer
 
     def replace_key(self, workspace, key):
-        revoked = bool(workspace.link_key)
+        revoked = workspace.link_key
+        # A concurrent change since the read wins, so two Can view requests issue one key.
+        if not Workspace.objects.filter(pk=workspace.pk, link_key=revoked).update(link_key=key):
+            workspace.refresh_from_db(fields=["link_key"])
+            return
         workspace.link_key = key
-        workspace.save(update_fields=["link_key"])
         if revoked:
             notify_link_changed(workspace.pk)
         notify_document_list_changed({workspace.owner_id})
