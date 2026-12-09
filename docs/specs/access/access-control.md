@@ -229,10 +229,12 @@ user. The application requests it through the OAuth authorization-code flow with
 PKCE; the user signs in and consents on RemDo. Consent and connected-app
 management name the application by the host serving its client metadata,
 followed by its declared name, and consent states that it can access and edit
-the user's documents. Applications identify themselves only by a client metadata
-document URL served over HTTPS. A registered `http` redirect URI on `localhost`,
-`127.0.0.1`, or `::1` accepts any port, so native applications can receive the
-grant on an ephemeral local port. Staff and superuser accounts cannot grant or use
+the user's documents. Consent links to the [Apps and tokens](#apps-and-tokens)
+page in a new tab, keeping the authorization request open. Applications
+identify themselves only by a client metadata document URL served over HTTPS.
+A registered `http` redirect URI on `localhost`, `127.0.0.1`, or `::1` accepts
+any port, so native applications can receive the grant on an ephemeral local
+port. Staff and superuser accounts cannot grant or use
 delegated access, including a grant made before promotion.
 
 A delegated access token authenticates as its user on the RemDo API, under
@@ -242,14 +244,15 @@ The [MCP server](../integrations/mcp.md) accepts only tokens with the `openid`
 scope and issued for it as their target resource
 ([RFC 8707](https://www.rfc-editor.org/rfc/rfc8707)); the API accepts a token
 whatever its resource. Account pages, sign-out,
-administration, connected-app management, and creating a
+administration, connected-app management, and creating an
 [access token](#access-tokens) accept only the browser session. Delegated access
 tokens are short-lived; the application renews them with a refresh token that
 each renewal replaces.
 
-A signed-in user's **Connected apps** page lists the applications they granted
-and revokes each one. Revocation ends that application's tokens at once;
-established collaboration connections keep their authorization until disconnect.
+The **Connected apps** section of the [Apps and tokens](#apps-and-tokens) page
+lists the applications the user granted and disconnects each one.
+Disconnecting ends that application's tokens at once; established collaboration
+connections keep their authorization until disconnect.
 
 ## Access tokens
 
@@ -259,10 +262,17 @@ An access token lets Git read, as its user and under their current
 A token works until it is revoked, and a deactivated account's tokens
 authenticate nothing. **Deterministic.**
 
-A signed-in user's **Access tokens** page creates a token and shows it only then;
+The **Access tokens** section of the [Apps and tokens](#apps-and-tokens) page
+creates a token and shows it only then;
 a token left unnamed is named after its creation date. A user holds at most 10
-tokens. The page lists each token's name, creation and last use, and
+tokens. The section lists each token's name, creation and last use, and
 revokes each one, ending it at once.
+
+## Apps and tokens
+
+A signed-in user's **Apps and tokens** page holds everything that acts as them:
+its **Connected apps** section, then its **Access tokens** section, each listing
+its entries as rows with one action.
 
 ## Future
 

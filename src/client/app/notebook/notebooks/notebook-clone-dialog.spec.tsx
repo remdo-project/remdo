@@ -55,7 +55,7 @@ describe('notebook clone dialog', () => {
     expect(await screen.findByRole('textbox', { name: 'Your new access token' })).toHaveValue('remdo_pat_new');
     expect(screen.getByText(/won't show it again/u)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Create access token' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Manage access tokens' })).toHaveAttribute('href', '/accounts/tokens/');
+    expect(screen.getByRole('link', { name: 'Manage access tokens' })).toHaveAttribute('href', '/accounts/apps-and-tokens/');
     expect(fetch.mock.calls.filter(([request]) => new URL(request.url).pathname === '/api/tokens')).toHaveLength(1);
   });
 
@@ -76,7 +76,7 @@ describe('notebook clone dialog', () => {
     expect(await screen.findByRole('textbox', { name: 'Your new access token' })).toHaveValue('remdo_pat_new');
   });
 
-  it('points to the access tokens page when the user holds the most tokens allowed', async () => {
+  it('points to the Apps and tokens page when the user holds the most tokens allowed', async () => {
     serveTokens(() => new Response(null, { status: 409 }));
     renderDialog();
 
@@ -84,7 +84,7 @@ describe('notebook clone dialog', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('You already have the most access tokens allowed.');
-    expect(screen.getByRole('link', { name: 'Revoke one on the access tokens page.' })).toHaveAttribute('href', '/accounts/tokens/');
+    expect(screen.getByRole('link', { name: 'Revoke one on the Apps and tokens page.' })).toHaveAttribute('href', '/accounts/apps-and-tokens/');
   });
 
   it('closes from its Close button', () => {

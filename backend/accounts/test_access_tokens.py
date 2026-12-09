@@ -8,7 +8,7 @@ from django.utils import timezone
 from . import access_tokens
 from .models import User
 
-PAGE = "/accounts/tokens/"
+PAGE = "/accounts/apps-and-tokens/"
 
 
 class AccessTokensPageTests(TestCase):

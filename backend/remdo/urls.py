@@ -1,7 +1,7 @@
-from accounts.access_tokens import AccessTokenCreateView, access_tokens
+from accounts.access_tokens import AccessTokenCreateView
+from accounts.apps_and_tokens import apps_and_tokens
 from accounts.delegated import (
     authorize,
-    connected_apps,
     mcp_user,
     protected_resource_metadata,
     revoke,
@@ -63,8 +63,7 @@ urlpatterns = [
         confirm_email_code,
         name="account_email_verification_sent",
     ),
-    path("accounts/connected-apps/", connected_apps),
-    path("accounts/tokens/", access_tokens),
+    path("accounts/apps-and-tokens/", apps_and_tokens),
     path(".well-known/oauth-protected-resource/mcp", protected_resource_metadata),
     path("identity/o/authorize", authorize),
     path("identity/o/api/token", token),

@@ -29,6 +29,19 @@ h1.remdo-title {
   margin-top: 0.5rem;
 }
 
+h2.remdo-section-title {
+  margin: 1rem 0 0;
+  color: var(--chrome-text);
+  font-family: var(--remdo-font-serif);
+  font-size: 1.75rem;
+  font-weight: 400;
+  line-height: 2.25rem;
+}
+
+.remdo-section-title + .remdo-description {
+  margin-top: 0.25rem;
+}
+
 .remdo-description a {
   color: var(--chrome-text);
   text-decoration: underline;

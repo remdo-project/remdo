@@ -7,7 +7,7 @@ import { api } from '#platform/http/api-client';
 import { cloneCommand } from './clone-command';
 import type { NotebookEntry } from './use-notebooks';
 
-const TOKENS_PAGE = '/accounts/tokens/';
+const TOKENS_PAGE = '/accounts/apps-and-tokens/';
 
 type TokenState =
   | { status: 'idle' | 'pending' | 'failed' | 'full' }
@@ -87,7 +87,7 @@ export function NotebookCloneDialog({ note, onClose }: { note: NotebookEntry; on
             <Text c="red" role="alert" size="sm">
               You already have the most access tokens allowed.
               {' '}
-              {tokensPage('Revoke one on the access tokens page.')}
+              {tokensPage('Revoke one on the Apps and tokens page.')}
             </Text>
           )}
           <Text c="dimmed" size="sm">A Git credential helper saves the token so Git stops asking.</Text>
