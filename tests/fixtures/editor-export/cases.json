@@ -724,13 +724,64 @@
     }
   },
   {
-    "name": "plain text ending in `::` before formatted text fails",
+    "name": "plain text ending in `::` before formatted text keeps it as typed",
     "state": "AQ+hkcOyDQAHAQdyb290LXYyAwRsaXN0BwChkcOyDQADCGxpc3RpdGVtBwChkcOyDQEGBAChkcOyDQIDZm9vgaGRw7INBQGEoZHDsg0GAjo6hKGRw7INCANiYXLGoZHDsg0IoZHDsg0JAXAOeyJfX2Zvcm1hdCI6MX3GoZHDsg0MoZHDsg0JAWkBMYahkcOyDQsBcARudWxshqGRw7INDgFpBG51bGwoAKGRw7INAQhzX25vdGVJZAF3CmpWR1FUZUR3MW4oAKGRw7INAQhzX21hcmtlcgF3BmJ1bGxldCgAoZHDsg0ABV9fdGFnAXcCdWwoAKGRw7INAApfX2xpc3RUeXBlAXcGYnVsbGV0AaGRw7INAQYB",
-    "error": "An editor document holds a note whose text reads as a name."
+    "tree": {
+      "id": null,
+      "children": [
+        {
+          "kind": "outline",
+          "marker": {
+            "kind": "bullet"
+          },
+          "checkbox": null,
+          "name": null,
+          "runs": [
+            {
+              "kind": "text",
+              "text": "foo::",
+              "marks": []
+            },
+            {
+              "kind": "text",
+              "text": "bar",
+              "marks": [
+                "bold"
+              ]
+            }
+          ],
+          "id": null,
+          "cacheId": "jVGQTeDw1n",
+          "children": []
+        }
+      ]
+    }
   },
   {
-    "name": "a note whose text reads as a name fails",
+    "name": "a note whose text reads as a name keeps it as typed",
     "state": "AQfgp5LHBwAHAQdyb290LXYyAwRsaXN0BwDgp5LHBwADCGxpc3RpdGVtBwDgp5LHBwEGBADgp5LHBwIKRm9vXDo6IGJhcigA4KeSxwcBCHNfbm90ZUlkAXcCbjEoAOCnkscHAAVfX3RhZwF3AnVsKADgp5LHBwAKX19saXN0VHlwZQF3BmJ1bGxldAA=",
-    "error": "An editor document holds a note whose text reads as a name."
+    "tree": {
+      "id": null,
+      "children": [
+        {
+          "kind": "outline",
+          "marker": {
+            "kind": "bullet"
+          },
+          "checkbox": null,
+          "name": null,
+          "runs": [
+            {
+              "kind": "text",
+              "text": "Foo\\:: bar",
+              "marks": []
+            }
+          ],
+          "id": null,
+          "cacheId": "n1",
+          "children": []
+        }
+      ]
+    }
   }
 ]
