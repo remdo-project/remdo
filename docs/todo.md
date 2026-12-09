@@ -488,6 +488,16 @@ removal; an accepted interface change must still keep ChatGPT's published contra
   `$applyTree` alike. Found by reading the code, not reproduced; it needs a
   hand-typed duplicate `id::`.
 
+- **Note-link clicks within the open notebook.** [Links](specs/outliner/links.md)
+  item 7 gives note-link clicks native `href` navigation, which keeps only the
+  path: in a [link view](specs/access/access-control.md#notebook-links) a note
+  link drops the `#key=` fragment, so the visitor loses the notebook. It also
+  diverges from a bullet click, which zooms in place. Decided: keep real hrefs,
+  but a plain primary click on a link into the open notebook zooms in place;
+  modified and middle clicks and links to other notebooks stay native. A link
+  view's hrefs into its notebook carry its key, so new tabs and copied
+  addresses keep it.
+
 - **Touch and menu entry for note bodies.** [Body](specs/outliner/body.md#core-behavior)
   creation is reachable only through `Shift+Enter`, so touch devices cannot add
   a body at all, and iOS hardware keyboards can report `Enter` as
