@@ -106,3 +106,15 @@ class WorkspaceSharingTests(TestCase):
 
         self.assertEqual(limited.status_code, 429)
         self.assertFalse(self.workspace.members.exists())
+
+    @override_settings(ACCOUNT_RATE_LIMITS={"share_lookup": "1/h/user"})
+    def test_changing_a_members_role_looks_up_no_account(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+        self.assertEqual(self.share(self.owner, "member@example.test").status_code, 200)
+
+        changed = self.share(self.owner, "MEMBER@example.test", role="view")
+
+        self.assertEqual(changed.status_code, 200)
+        self.assertEqual(self.workspace.members.get().role, "view")
+        self.assertEqual(self.share(self.owner, "nobody@example.test").status_code, 429)

@@ -46,6 +46,14 @@ class ShareNotebookSerializer(serializers.Serializer):
     role = serializers.ChoiceField(MEMBER_ROLES, default=CAN_EDIT)
 
     def validate_email(self, value):
+        member = (
+            self.context["workspace"]
+            .members.filter(user__email=value.lower())
+            .select_related("user")
+            .first()
+        )
+        if member:
+            return member.user
         # Each lookup reveals whether an address has an account on this server.
         if not ratelimit.consume(self.context["request"], action="share_lookup"):
             raise exceptions.Throttled()

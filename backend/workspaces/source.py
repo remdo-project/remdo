@@ -1292,7 +1292,6 @@ class WorkspaceCall(Call):
         self.expectations = Expectations(self.tree, self.expected_paths(expected or {}), self.ref)
 
     def offered(self, note):
-        """The operations `note` offers the call's user."""
         return ("read",) if self.viewing else note.operations
 
     def apply(self, operation):
