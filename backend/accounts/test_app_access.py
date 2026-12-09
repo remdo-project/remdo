@@ -174,7 +174,7 @@ class AppsAndTokensPageTests(TestCase):
 
         self.assertFalse(self.user_now().apps_edit_all)
         self.assertEqual(AppNotebook.objects.get(user=self.user).role, "edit")
-        self.assertContains(page, "An app you connect acts as you and can edit 1 notebook, and no")
+        self.assertContains(page, "it acts as you and can edit 1 notebook, and no")
 
         self.post(app_notebook_remove=AppNotebook.objects.get(user=self.user).pk)
         self.post(apps_edit_all="on")

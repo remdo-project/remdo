@@ -4,14 +4,14 @@
 {% block content %}
   <div>
     <h1 class="remdo-title">Apps and tokens</h1>
-    <p class="remdo-description">Everything that acts as you. None of it can do more than you can.</p>
+    <p class="remdo-description">Everything that acts as you.</p>
   </div>
   <div>
     <h2 class="remdo-section-title">Connected apps</h2>
     {% if clients %}
       <p class="remdo-description">These apps act as you. They {{ app_reach }}.</p>
     {% else %}
-      <p class="remdo-description">No apps are connected, so none can reach your notebooks. An app you connect acts as you and {{ app_reach }}.</p>
+      <p class="remdo-description">No apps are connected. Once you connect an app, it acts as you and {{ app_reach }}.</p>
     {% endif %}
   </div>
   {% if clients %}
