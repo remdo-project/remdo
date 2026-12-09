@@ -14,7 +14,8 @@ import { $isNoteLinkNode } from '#client/editor/features/links/note-link-node';
 import { $isNoteBodyNode, BodyWrapperNode, isBodyWrapper, NoteBodyNode } from './editor-document-nodes';
 import { $getDocumentTextId } from '#client/editor/runtime/note-ids/text-id-state';
 import { $bodyBlocks, $readNote, $readsAsTyped, FORMAT_MARKS, isNumbered } from './outline-tree/read';
-import type { Document, TreeNote } from './outline-tree/tree';
+import type { Document, Run, TreeNote } from './outline-tree/tree';
+import { trim, trimStart } from './outline-tree/runs';
 import { readDoc } from './outline-tree/yjs';
 
 const V2_ROOT = 'root-v2';
@@ -61,6 +62,22 @@ function getNoteBody(item: ListItemNode) {
   return $isNoteBodyNode(body) ? body : null;
 }
 
+/**
+ * An editor document's body, plain text whose lines are hard breaks and blank lines paragraphs. A
+ * paragraph drops the whitespace starting its lines, so a body with an indented line exports as a
+ * code block, as written.
+ */
+function $exportBody(body: NoteBodyNode): Run[][] {
+  const text = body.getTextContent();
+  const lines = text.split('\n');
+  const filled = (line: string) => trim(line) !== '';
+  if (!lines.some((line) => filled(line) && trimStart(line) !== line)) return $bodyBlocks(body.getChildren());
+  const kept = lines.slice(lines.findIndex(filled), lines.findLastIndex(filled) + 1);
+  const longest = (text.match(/`+/g) ?? []).reduce((most, run) => Math.max(most, run.length), 0);
+  const fence = '`'.repeat(Math.max(3, longest + 1));
+  return [[{ kind: 'verbatim', text: [fence, ...kept, fence].join('\n') }]];
+}
+
 function unsupported(node: LexicalNode): never {
   throw new Error(`An editor document holds an unsupported ${node.getType()} node.`);
 }
@@ -103,8 +120,8 @@ class Reader {
     if ($getState(item, markerState) === undefined) {
       note.marker = listType === 'number' ? { kind: 'number', start: null } : { kind: 'bullet' };
     }
-    // An editor document's body is plain text, its lines hard breaks and blank lines paragraphs.
-    const blocks = $bodyBlocks(getNoteBody(item)?.getChildren() ?? []);
+    const body = getNoteBody(item);
+    const blocks = body ? $exportBody(body) : [];
     if (blocks.length > 0) {
       this.bodiesRead += 1;
       note.children.push({ kind: 'body', blocks, cacheId: null });
