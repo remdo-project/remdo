@@ -8,11 +8,12 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
     dependencies = [
         ("accounts", "0004_verify_existing_email_addresses"),
+        ("workspaces", "0011_delete_use_workspaces_permission"),
     ]
 
     operations = [
         migrations.CreateModel(
-            name="GitToken",
+            name="AccessToken",
             fields=[
                 (
                     "id",
@@ -21,14 +22,33 @@ class Migration(migrations.Migration):
                     ),
                 ),
                 ("name", models.CharField(max_length=100)),
+                (
+                    "role",
+                    models.CharField(
+                        choices=[("view", "Can view")],
+                        default="view",
+                        editable=False,
+                        max_length=10,
+                    ),
+                ),
                 ("digest", models.CharField(max_length=64, unique=True)),
                 ("created_at", models.DateTimeField(auto_now_add=True)),
                 ("last_used_at", models.DateTimeField(blank=True, null=True)),
                 (
+                    "notebook",
+                    models.ForeignKey(
+                        blank=True,
+                        null=True,
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="+",
+                        to="workspaces.workspace",
+                    ),
+                ),
+                (
                     "user",
                     models.ForeignKey(
                         on_delete=django.db.models.deletion.CASCADE,
-                        related_name="git_tokens",
+                        related_name="access_tokens",
                         to=settings.AUTH_USER_MODEL,
                     ),
                 ),

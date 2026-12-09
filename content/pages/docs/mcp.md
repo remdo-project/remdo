@@ -99,4 +99,4 @@ Codex, then sign in with `codex mcp login remdo` if not prompted:
 ## Disconnect
 
 Review and revoke assistant access on your
-[Connected apps](/accounts/connected-apps/) page.
+[Apps and tokens](/accounts/apps-and-tokens/) page.

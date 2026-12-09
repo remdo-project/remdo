@@ -186,18 +186,18 @@ class DelegatedAccessTests(TestCase):
     def test_token_is_not_accepted_on_session_only_pages(self):
         tokens = self.grant()
         response = self.client.get(
-            "/accounts/connected-apps/", headers=self.bearer(tokens["access_token"])
+            "/accounts/apps-and-tokens/", headers=self.bearer(tokens["access_token"])
         )
         self.assertEqual(response.status_code, 302)
         self.assertTrue(response["Location"].startswith("/accounts/login/"))
 
-    def test_a_delegated_token_cannot_create_git_tokens(self):
+    def test_a_delegated_token_cannot_create_access_tokens(self):
         tokens = self.grant()
 
-        response = self.client.post("/api/git-tokens", headers=self.bearer(tokens["access_token"]))
+        response = self.client.post("/api/tokens", headers=self.bearer(tokens["access_token"]))
 
         self.assertIn(response.status_code, (401, 403))
-        self.assertFalse(self.user.git_tokens.exists())
+        self.assertFalse(self.user.access_tokens.exists())
 
     def test_staff_accounts_cannot_grant_or_keep_delegated_access(self):
         tokens = self.grant()
@@ -243,6 +243,15 @@ class DelegatedAccessTests(TestCase):
             "/identity/o/authorize", {"request": signed, "scopes": "openid", "action": "grant"}
         )
         self.assertEqual(response.status_code, 403)
+
+    def test_consent_opens_apps_and_tokens_in_a_new_tab(self):
+        self.client.force_login(self.user)
+        page = self.client.get(f"/identity/o/authorize?{self.authorize_query()}")
+        self.assertContains(
+            page,
+            '<a href="/accounts/apps-and-tokens/" target="_blank" rel="noopener">Apps and tokens</a>',
+            html=True,
+        )
 
     def test_a_request_without_scope_reaches_consent_with_openid(self):
         self.client.force_login(self.user)
@@ -297,10 +306,10 @@ class DelegatedAccessTests(TestCase):
     def test_connected_apps_lists_and_revokes_a_grant(self):
         tokens = self.grant()
         self.client.force_login(self.user)
-        page = self.client.get("/accounts/connected-apps/")
+        page = self.client.get("/accounts/apps-and-tokens/")
         self.assertContains(page, "claude.example (“Claude”)")
-        self.client.post("/accounts/connected-apps/", {"client": CLIENT_ID})
-        self.assertContains(self.client.get("/accounts/connected-apps/"), "No apps are connected.")
+        self.client.post("/accounts/apps-and-tokens/", {"client": CLIENT_ID})
+        self.assertContains(self.client.get("/accounts/apps-and-tokens/"), "No apps are connected.")
         self.client.logout()
         self.assertEqual(self.account(tokens["access_token"]).status_code, 401)
         self.assertEqual(self.refresh(tokens["refresh_token"]).status_code, 400)
