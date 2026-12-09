@@ -217,31 +217,27 @@ export function NotebookShareDialog({ notebookId, onClose }: { notebookId: strin
     }
   };
 
-  const removeMember = async (member: NotebookMember) => {
+  const changeMember = async (member: NotebookMember, apply: (entry: NotebookEntry) => Promise<string>, failed: string) => {
     if (!notebook) return;
     setRoleChange({ status: 'pending' });
     setState(previous => previous.status === 'success' ? { status: 'idle' } : previous);
     try {
-      await notebook.removeMember(member);
-      setRoleChange({ status: 'success', message: `${member.email} no longer has access.` });
+      setRoleChange({ status: 'success', message: await apply(notebook) });
     } catch (failure) {
-      const message = failure instanceof Error ? failure.message : 'Could not remove access.';
+      const message = failure instanceof Error ? failure.message : failed;
       setRoleChange({ status: 'error', message: `${member.email}: ${message}` });
     }
   };
 
-  const changeRole = async (member: NotebookMember, next: MemberRole) => {
-    if (!notebook) return;
-    setRoleChange({ status: 'pending' });
-    setState(previous => previous.status === 'success' ? { status: 'idle' } : previous);
-    try {
-      const changed = await notebook.shareWith(member.email, next);
-      setRoleChange({ status: 'success', message: `${changed.email} ${CAN[changed.role]} this notebook.` });
-    } catch (failure) {
-      const message = failure instanceof Error ? failure.message : 'Could not change access.';
-      setRoleChange({ status: 'error', message: `${member.email}: ${message}` });
-    }
-  };
+  const changeRole = (member: NotebookMember, next: MemberRole) => changeMember(member, async (entry) => {
+    const changed = await entry.shareWith(member.email, next);
+    return `${changed.email} ${CAN[changed.role]} this notebook.`;
+  }, 'Could not change access.');
+
+  const removeMember = (member: NotebookMember) => changeMember(member, async (entry) => {
+    await entry.removeMember(member.memberUserId);
+    return `${member.email} no longer has access.`;
+  }, 'Could not remove access.');
 
   return (
     <RemdoDialog onClose={onClose} title={`Share “${name}”`}>

@@ -20,7 +20,7 @@ function createSession(docId: string) {
     providerFactory: createMockProviderFactory(mock),
   });
   session.attach(docMap);
-  return { mock, session };
+  return { mock, session, doc: docMap.get(docId)! };
 }
 
 describe('collaboration session unsynced document ledger', () => {
@@ -171,11 +171,7 @@ describe('collaboration session unsynced document ledger', () => {
   });
 
   it('does not count a read-only connection\'s own writes as unsaved work', () => {
-    const doc = new Y.Doc();
-    const mock = createMockProvider();
-    mock.synced = true;
-    const session = new CollabSession({ docId: 'viewed', room: 'viewed', enabled: true, providerFactory: createMockProviderFactory(mock) });
-    session.attach(new Map([['viewed', doc]]));
+    const { mock, session, doc } = createSession('viewed');
     sessions.push(session);
 
     mock.readOnly = true;
@@ -190,11 +186,7 @@ describe('collaboration session unsynced document ledger', () => {
   });
 
   it('keeps edits made before the connection became read-only unsaved', () => {
-    const doc = new Y.Doc();
-    const mock = createMockProvider();
-    mock.synced = true;
-    const session = new CollabSession({ docId: 'demoted', room: 'demoted', enabled: true, providerFactory: createMockProviderFactory(mock) });
-    session.attach(new Map([['demoted', doc]]));
+    const { mock, session, doc } = createSession('demoted');
     sessions.push(session);
     mock.hasLocalChanges = true;
     doc.getText('outline').insert(0, 'edit');

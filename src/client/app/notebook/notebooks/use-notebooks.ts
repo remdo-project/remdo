@@ -46,7 +46,7 @@ export interface NotebookEntry {
   delete: () => Promise<void>;
   /** Adds the member with `role`, or sets the role of one already added. */
   shareWith: (email: string, role: MemberRole) => Promise<NotebookMember>;
-  removeMember: (member: NotebookMember) => Promise<void>;
+  removeMember: (memberUserId: string) => Promise<void>;
   /** The notebook's link, with its key while it can view; for the owner only, null until sharing loads. */
   getLink: () => NotebookLink | null;
   setLinkRole: (role: LinkRole) => Promise<NotebookLink>;
@@ -129,14 +129,20 @@ async function change(account: Account, operation: NoteOperation, alsoSharing = 
   }
 }
 
-async function share(account: Account, notebookId: string, email: string, role: MemberRole): Promise<NotebookMember> {
-  const result = await api.POST('/api/notebooks/{notebook_id}/access', {
-    params: { path: { notebook_id: notebookId } }, body: { email, role }, signal: account.lifetime,
-  }).catch((error: unknown) => {
+/** Answers a sharing request, refusing it in plain words when it fails or the notebook is gone. */
+async function sharingRequest<T extends { response: Response }>(account: Account, request: Promise<T>, failed: string): Promise<T> {
+  const result = await request.catch((error: unknown) => {
     if (account.lifetime.aborted) throw error;
-    throw new Error(ADD_FAILED);
+    throw new Error(failed);
   });
   if (result.response.status === 404) throw new Error('This notebook is no longer available.');
+  return result;
+}
+
+async function share(account: Account, notebookId: string, email: string, role: MemberRole): Promise<NotebookMember> {
+  const result = await sharingRequest(account, api.POST('/api/notebooks/{notebook_id}/access', {
+    params: { path: { notebook_id: notebookId } }, body: { email, role }, signal: account.lifetime,
+  }), ADD_FAILED);
   if (result.response.status === 429) throw new Error('Too many attempts. Try again later.');
   if (result.error?.noAccount) throw new NoAccountError();
   if (result.response.status === 400) {
@@ -149,14 +155,10 @@ async function share(account: Account, notebookId: string, email: string, role: 
 
 const REMOVE_FAILED = 'Could not remove access. Try again.';
 
-async function removeMember(account: Account, notebookId: string, member: NotebookMember): Promise<void> {
-  const result = await api.DELETE('/api/notebooks/{notebook_id}/members/{member_user_id}', {
-    params: { path: { notebook_id: notebookId, member_user_id: member.memberUserId } }, signal: account.lifetime,
-  }).catch((error: unknown) => {
-    if (account.lifetime.aborted) throw error;
-    throw new Error(REMOVE_FAILED);
-  });
-  if (result.response.status === 404) throw new Error('This notebook is no longer available.');
+async function removeMember(account: Account, notebookId: string, memberUserId: string): Promise<void> {
+  const result = await sharingRequest(account, api.DELETE('/api/notebooks/{notebook_id}/members/{member_user_id}', {
+    params: { path: { notebook_id: notebookId, member_user_id: memberUserId } }, signal: account.lifetime,
+  }), REMOVE_FAILED);
   if (!result.response.ok) throw new Error(REMOVE_FAILED);
   await confirm(account, SHARING_QUERY, readSharing);
 }
@@ -165,14 +167,9 @@ const LINK_FAILED = 'Could not change the link. Try again.';
 
 async function changeLink(account: Account, notebookId: string, role: LinkRole | 'reset'): Promise<NotebookLink> {
   const path = { params: { path: { notebook_id: notebookId } }, signal: account.lifetime };
-  const result = await (role === 'reset'
+  const result = await sharingRequest(account, role === 'reset'
     ? api.POST('/api/notebooks/{notebook_id}/link', path)
-    : api.PUT('/api/notebooks/{notebook_id}/link', { ...path, body: { role } })
-  ).catch((error: unknown) => {
-    if (account.lifetime.aborted) throw error;
-    throw new Error(LINK_FAILED);
-  });
-  if (result.response.status === 404) throw new Error('This notebook is no longer available.');
+    : api.PUT('/api/notebooks/{notebook_id}/link', { ...path, body: { role } }), LINK_FAILED);
   // A change made elsewhere meanwhile can refuse this one, so the dialog rereads the link either way.
   await confirm(account, SHARING_QUERY, readSharing);
   if (result.response.status === 400) throw new Error(result.error?.[0] ?? LINK_FAILED);
@@ -234,7 +231,7 @@ function notebookEntry(
     rename: async (name) => { await change(account, { op: 'setText', target: ref, text: name }); },
     delete: async () => { await change(account, { op: 'delete', target: ref, withChildren: true }); },
     shareWith: (email, role) => share(account, ref, email, role),
-    removeMember: (member) => removeMember(account, ref, member),
+    removeMember: (memberUserId) => removeMember(account, ref, memberUserId),
     getLink: () => sharing?.link ?? null,
     setLinkRole: (role) => changeLink(account, ref, role),
     resetLink: () => changeLink(account, ref, 'reset'),
