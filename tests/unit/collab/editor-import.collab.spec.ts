@@ -39,9 +39,12 @@ describe('the migration to notebooks', { timeout: COLLAB_LONG_TIMEOUT_MS }, () =
     expect(trees!.separators!.children).toMatchObject([{ runs }]);
   });
 
-  it('fails naming a document the exporter refuses', async () => {
-    const refused = cases.find((c) => c.error)!;
+  it('fails naming every document the exporter refuses', async () => {
+    const [first, second] = cases.filter((c) => c.error);
+    const passing = cases.find((c) => c.tree)!;
 
-    expect(await exported({ refused: refused.state })).toEqual({ error: `Editor document refused: ${refused.error}` });
+    expect(await exported({ first: first!.state, passing: passing.state, second: second!.state })).toEqual({
+      error: `Editor document first: ${first!.error}\nEditor document second: ${second!.error}`,
+    });
   });
 });

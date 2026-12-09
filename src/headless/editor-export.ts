@@ -12,6 +12,7 @@ import { applyUpdate, Doc } from 'yjs';
 import { $isDateNode } from '#client/editor/features/date/date-node';
 import { $isNoteLinkNode } from '#client/editor/features/links/note-link-node';
 import { $isNoteBodyNode, BodyWrapperNode, isBodyWrapper, NoteBodyNode } from './editor-document-nodes';
+import { $getNoteId } from '#client/editor/runtime/note-ids/note-id-state';
 import { $getDocumentTextId } from '#client/editor/runtime/note-ids/text-id-state';
 import { $bodyBlocks, $readNote, FORMAT_MARKS, isNumbered } from './outline-tree/read';
 import type { Document, Run, TreeNote } from './outline-tree/tree';
@@ -78,8 +79,36 @@ function $exportBody(body: NoteBodyNode): Run[][] {
   return [[{ kind: 'verbatim', text: [fence, ...kept, fence].join('\n') }]];
 }
 
-function unsupported(node: LexicalNode): never {
-  throw new Error(`An editor document holds an unsupported ${node.getType()} node.`);
+function $unsupported(node: LexicalNode): never {
+  throw new Error(`An editor document holds an unsupported ${node.getType()} node${$where(node)}.`);
+}
+
+// The note an item's body or children follow.
+function $noteBefore(item: ListItemNode): ListItemNode | null {
+  const previous = item.getPreviousSibling();
+  const note = isBodyWrapper(previous) ? previous.getPreviousSibling() : previous;
+  return $isListItemNode(note) && !wrappedList(note) && !isBodyWrapper(note) ? note : null;
+}
+
+/**
+ * Where a refused node sits, for the operator to find it without the migration logging note text:
+ * its note's position among its siblings at each level, and the note ID its editor URL names.
+ */
+function $where(node: LexicalNode): string {
+  let note: ListItemNode | null = null;
+  for (let at: LexicalNode | null = node; at && !note; at = at.getParent()) {
+    if ($isListItemNode(at)) note = isBodyWrapper(at) || wrappedList(at) ? $noteBefore(at) : at;
+  }
+  if (!note) return '';
+  const id = $getNoteId(note);
+  const path: number[] = [];
+  for (let at: ListItemNode | null = note; at;) {
+    const list = at.getParent() as ListNode;
+    path.unshift(getContentSiblings(list).indexOf(at) + 1);
+    const wrapper = list.getParent();
+    at = $isListItemNode(wrapper) ? $noteBefore(wrapper) : null;
+  }
+  return ` at note ${path.join('.')}${id ? ` (note ID ${id})` : ''}`;
 }
 
 class Reader {
@@ -93,8 +122,8 @@ class Reader {
     // Lexical's Yjs binding leaves an empty paragraph in a document emptied of its notes.
     const [list, ...rest] = root.getChildren().filter((child) => !($isParagraphNode(child) && child.isEmpty()));
     if (list === undefined) return { id: $getDocumentTextId(root), children: [] };
-    if (!$isListNode(list)) unsupported(list);
-    if (rest[0]) unsupported(rest[0]);
+    if (!$isListNode(list)) $unsupported(list);
+    if (rest[0]) $unsupported(rest[0]);
     this.check(list);
     const tree: Document = { id: $getDocumentTextId(root), children: this.read(list) };
     if (this.notesRead < this.notes || this.bodiesRead < this.bodies) {
@@ -134,7 +163,7 @@ class Reader {
   /** Count the notes and bodies under `list`, throwing on any node the reader doesn't carry. */
   check(list: ListNode) {
     for (const item of list.getChildren()) {
-      if (!$isListItemNode(item)) unsupported(item);
+      if (!$isListItemNode(item)) $unsupported(item);
       const [first, ...rest] = item.getChildren();
       if (isBodyWrapper(item)) {
         for (const body of item.getChildren()) this.checkBody(body);
@@ -143,7 +172,7 @@ class Reader {
       } else {
         this.notes += 1;
         if ($getState(item, markerState) === 'block' || $getState(item, verbatimState) === true) {
-          throw new Error('An editor document holds a block or verbatim note.');
+          throw new Error(`An editor document holds a block or verbatim note${$where(item)}.`);
         }
         for (const child of item.getChildren()) this.checkText(child);
       }
@@ -151,19 +180,19 @@ class Reader {
   }
 
   checkBody(body: LexicalNode) {
-    if (!$isNoteBodyNode(body)) unsupported(body);
+    if (!$isNoteBodyNode(body)) $unsupported(body);
     for (const child of body.getChildren()) {
-      if (!$isLineBreakNode(child) && !($isTextNode(child) && child.getFormat() === 0 && !child.getStyle())) unsupported(child);
+      if (!$isLineBreakNode(child) && !($isTextNode(child) && child.getFormat() === 0 && !child.getStyle())) $unsupported(child);
     }
     if ($bodyBlocks(body.getChildren()).length > 0) this.bodies += 1;
   }
 
   checkText(node: LexicalNode) {
-    if ($isNoteLinkNode(node)) unsupported(node);
+    if ($isNoteLinkNode(node)) $unsupported(node);
     if ($isLinkNode(node)) {
       for (const child of node.getChildren()) this.checkText(child);
     } else if (!$isDateNode(node) && !($isTextNode(node) && !(node.getFormat() & ~SUPPORTED_FORMATS) && !node.getStyle())) {
-      unsupported(node);
+      $unsupported(node);
     }
   }
 }
