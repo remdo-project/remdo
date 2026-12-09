@@ -64,7 +64,8 @@ plain-text representation and follows the plain-text rule above.
 - Single-line plain text pastes into the note's text at the caret.
 - Pasting notes or multi-line plain text inserts multiple notes (one line per
   note for plain text).
-- Placement follows the caret-position rules from [Insertion](./insertion.md).
+- Placement follows the caret-position rules from [Insertion](./insertion.md),
+  using the start-of-note rule for a note with no content text.
 - When the document's only note is empty, pasting notes replaces that empty
   note instead of leaving it beside the pasted notes.
 - After a multi-note paste, focus lands at the end of the last inserted note.
