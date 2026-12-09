@@ -20,7 +20,7 @@ import {
   DOCUMENT_LIST_KEEPALIVE_INTERVAL_MS,
   DOCUMENT_LIST_PATH,
 } from '#platform/net/document-list-socket';
-import { LINK_KEY_HEADER, notebookRoom, notebookOfRoom as notebookOf } from '#platform/net/notebook-room';
+import { isPossibleLinkKey, LINK_KEY_HEADER, notebookRoom, notebookOfRoom as notebookOf } from '#platform/net/notebook-room';
 
 export const INTERNAL_SECRET_HEADER = 'X-Remdo-Collaboration-Secret';
 
@@ -447,7 +447,9 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
       }
     },
     async onAuthenticate({ documentName, requestHeaders, connectionConfig, token }): Promise<AccessContext> {
-      if (notebookOf(documentName) === null) throw new Error('collaboration.access-denied');
+      if (notebookOf(documentName) === null || (token && !isPossibleLinkKey(token))) {
+        throw new Error('collaboration.access-denied');
+      }
       const accessChangesSeen = accessChanges;
       const headers = {
         ...internalHeaders,
@@ -470,6 +472,13 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
       };
       connectionConfig.readOnly = canEdit !== true;
       return { userId, accessSubject: viaLink ? LINK_HOLDERS : userId!, accessChangesSeen };
+    },
+    // A link's visitors read unseen: their presence would show the room any name they chose,
+    // and a removal could take an editor's cursor away.
+    async beforeHandleAwareness({ context, states, removedClients }) {
+      if ((context as AccessContext | undefined)?.accessSubject !== LINK_HOLDERS) return;
+      states.clear();
+      removedClients.clear();
     },
     // Hocuspocus applies messages queued during authorization before `connected`, so a notice
     // that arrived meanwhile is honored here; the client reconnects under its current access.

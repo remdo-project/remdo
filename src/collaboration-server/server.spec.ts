@@ -785,6 +785,32 @@ it('opens a room read-only to its link and closes only the link\'s connections w
   expectDiagnostics(['[onAuthenticate]']);
 });
 
+it('refuses a link key no link could have without asking Django', async () => {
+  const visitor = connect('notebook:ws', signedOut, 'a\nb');
+  expect(await refusal(visitor)).toBe('permission-denied');
+  expect(authorizations).toBe(0);
+  expectDiagnostics(['[onAuthenticate]']);
+});
+
+it('keeps a link visitor\'s presence out of the room', async () => {
+  linkKey = 'key';
+  const ann = connect('notebook:ws', { cookie: 'user=ann', origin: 'http://remdo.test' });
+  const visitor = connect('notebook:ws', signedOut, 'key');
+  await expect.poll(() => ann.synced && visitor.synced).toBe(true);
+  ann.awareness!.setLocalStateField('user', { name: 'Ann' });
+  await expect.poll(() => visitor.awareness!.getStates().has(ann.document.clientID)).toBe(true);
+
+  visitor.awareness!.setLocalStateField('user', { name: 'Ann (owner)' });
+  // A removal of Ann's presence, as a hand-built client could send.
+  visitor.awareness!.states.delete(ann.document.clientID);
+  visitor.awareness!.emit('update', [{ added: [], updated: [], removed: [ann.document.clientID] }, 'forged']);
+  // Handled after the presence sent before it on the same connection.
+  expect(await persist(visitor)).toBe('persisted');
+
+  const room = runtime.server.hocuspocus.documents.get('notebook:ws')!.awareness.getStates();
+  expect([...room.keys()]).toEqual([ann.document.clientID]);
+});
+
 it('answers a read-only connection\'s persistence request without storing', async () => {
   linkKey = 'key';
   const ann = connect('notebook:ws', { cookie: 'user=ann', origin: 'http://remdo.test' });
