@@ -285,14 +285,17 @@ Off, a notebook the user lists gives them its role, **Can view** or
 base role, **No access** or **Can view**. Each role is capped by the user's own,
 so an application never does more than its user. A notebook they can't reach
 is refused as missing, and in one they can view, every change is refused with a
-message naming Apps and tokens. Only the owner's
-**Can edit** keeps owner-only actions, deleting, sharing and listing members.
+message naming Apps and tokens. The owner's applications keep owner-only
+actions, deleting, sharing and listing members, only where they can edit.
 While the setting is off, applications create no notebook. **Deterministic.**
 
-A listed notebook gives more than the base role. Listed notebooks are added and
-removed, never edited; raising the base role to **Can view** removes those
-listed at it. Deleting a notebook removes it from the list; a notebook the user
-can no longer open stays listed with **No access**, without its name.
+A notebook is listed only to give applications more than the base role:
+**Can edit**, or **Can view** while the base role is **No access**. Raising the
+base role to **Can view** therefore unlists the notebooks listed at
+**Can view**. Apps and tokens adds and removes listed notebooks; a notebook's
+sharing surface sets its role directly, and choosing the base role there
+unlists it. Deleting a notebook unlists it; a notebook the user can no longer
+open stays listed with **No access**, without its name.
 
 ## Access tokens
 

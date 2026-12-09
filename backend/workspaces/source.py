@@ -564,7 +564,8 @@ class Workspace(Container):
             operations = ("read", "delete", "setText")
         else:
             operations = ("read", "insert", "delete", "setText")
-        if self.call.workspace.role != models.OWNER:
+        # An owner's app that can only view still finds delete, so the commit refuses it as capped.
+        if self.call.user.pk != self.call.workspace.owner_id:
             return tuple(op for op in operations if op != "delete")
         return operations
 

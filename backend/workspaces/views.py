@@ -12,6 +12,7 @@ from .serializers import (
     NotebookSharingSerializer,
     ShareNotebookSerializer,
 )
+from .source import APPS_CAN_VIEW
 
 
 class WorkspacesView(generics.GenericAPIView):
@@ -44,8 +45,10 @@ class WorkspaceShareView(WorkspacesView):
     )
     def post(self, request, *args, **kwargs):
         workspace = self.get_object()
-        if workspace.role != OWNER:
+        if workspace.owner_id != request.user.pk:
             raise exceptions.PermissionDenied("Only the notebook's owner adds members.")
+        if workspace.role != OWNER:
+            raise exceptions.PermissionDenied(APPS_CAN_VIEW)
         serializer = self.get_serializer(
             data=request.data, context={**self.get_serializer_context(), "workspace": workspace}
         )

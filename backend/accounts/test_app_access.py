@@ -90,7 +90,7 @@ class AppAccessTests(TestCase):
         self.limit(own="view")
 
         delete = [{"op": "delete", "target": self.own.pk, "withChildren": True}]
-        self.refusal(lambda: notes.call(self.app(), delete))
+        refused = self.refusal(lambda: notes.call(self.app(), delete))
         shared = self.client.post(
             f"/api/notebooks/{self.own.pk}/access",
             {"email": "other@example.test", "role": "view"},
@@ -100,7 +100,8 @@ class AppAccessTests(TestCase):
         listed = self.client.get("/api/notebooks", headers=self.bearer()).json()
 
         self.assertTrue(Workspace.objects.filter(pk=self.own.pk).exists())
-        self.assertEqual(shared.status_code, 403)
+        self.assertEqual((refused.code, str(refused)), ("PERMISSION_DENIED", APPS_CAN_VIEW))
+        self.assertEqual((shared.status_code, shared.json()["detail"]), (403, APPS_CAN_VIEW))
         self.assertEqual(WorkspaceMember.objects.get(workspace=self.own).role, "edit")
         self.assertEqual(
             listed, [{"id": self.own.pk, "sharedBy": None, "role": "view", "members": []}]

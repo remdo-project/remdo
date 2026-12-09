@@ -1,7 +1,5 @@
 """What a user's connected apps can do: every notebook the user can open, or limited by notebook."""
 
-import copy
-
 from django.db import transaction
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
@@ -28,7 +26,8 @@ def roles_above_base(user, user_role):
 
 def _reached(user, notebook_ids):
     """The name and app role now of each of these notebooks that the user's apps reach."""
-    app = copy.copy(user)
+    # A concrete copy, since copying a lazy request.user would cap the request's own user.
+    app = User(pk=user.pk, apps_edit_all=user.apps_edit_all, apps_other_role=user.apps_other_role)
     app.through_app = True
     reached = Workspace.objects.accessible_to(app).filter(pk__in=notebook_ids)
     return {
