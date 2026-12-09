@@ -103,9 +103,9 @@ callers.
    open is refused as if it didn't exist. **Deterministic.**
 5. **Clone with Git…** in a notebook's [quick action menu](../outliner/menu.md)
    opens a dialog that names the notebook. It gives a copyable plain
-   `git clone` command into a folder named after the notebook and safe to paste
-   into a shell. It states that an access token is the password, creates one
-   in place and shows it only then. It links to the
+   `git clone` command into a folder named after the notebook, safe to paste
+   into a shell and creatable on Windows. It states that an access token is the
+   password, creates one in place and shows it only then. It links to the
    [Apps and tokens](../access/access-control.md#apps-and-tokens) page, and
    points there when the user holds the most tokens allowed. A closing note,
    apart from the setup steps, mentions `git pull` for later edits and states

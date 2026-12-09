@@ -46,6 +46,12 @@ describe('notebook clone dialog', () => {
     expect(cloneFolder('日本語')).toBe('notebook');
   });
 
+  it('keeps the folder name creatable on Windows', () => {
+    expect(cloneFolder('Con')).toBe('con-notebook');
+    expect(cloneFolder('COM1')).toBe('com1-notebook');
+    expect(cloneFolder('Console')).toBe('console');
+  });
+
   it('creates a token in place and shows it once', async () => {
     const fetch = serveTokens(() => Response.json({ token: 'remdo_pat_new' }, { status: 201 }));
     renderDialog();
