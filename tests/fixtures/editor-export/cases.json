@@ -479,7 +479,7 @@
                 [
                   {
                     "kind": "verbatim",
-                    "text": "```\n　indented\nnext\n```"
+                    "text": "```\n\u3000indented\nnext\n```"
                   }
                 ]
               ],
