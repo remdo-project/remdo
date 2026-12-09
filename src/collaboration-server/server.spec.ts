@@ -712,10 +712,11 @@ it('refuses a viewer\'s edits while the room\'s editors keep editing', async () 
   await expect.poll(() => ann.document.getText('text').toString()).toBe('bob');
   ann.document.getText('text').insert(0, 'ann ');
   // Handled after the edit sent before it on the same connection.
-  expect(await persist(ann)).toBe('persisted');
+  expect(await persist(ann)).toBe('failed');
 
   expect(roomText('notebook:ws')).toBe('bob');
   expect(bob.document.getText('text').toString()).toBe('bob');
+  expect(await persist(bob)).toBe('persisted');
   expect(text(persisted)).toBe('bob');
 });
 
@@ -733,7 +734,7 @@ it('reconnects only the members an access notice names, under their current acce
   await expect.poll(() => authorizations, { timeout: 5000 }).toBe(authorized + 1);
   await expect.poll(() => ann.isAuthenticated && ann.synced).toBe(true);
   ann.document.getText('text').insert(0, 'ann');
-  expect(await persist(ann)).toBe('persisted');
+  expect(await persist(ann)).toBe('failed');
   bob.document.getText('text').insert(0, 'bob');
   expect(await persist(bob)).toBe('persisted');
   expect(roomText('notebook:ws')).toBe('bob');
@@ -757,7 +758,7 @@ it('refuses what a connection authorized before an access notice sends, and reco
   await expect.poll(() => authorizations, { timeout: 5000 }).toBe(2);
   await expect.poll(() => ann.isAuthenticated && ann.synced).toBe(true);
   ann.document.getText('text').insert(0, 'ann');
-  expect(await persist(ann)).toBe('persisted');
+  expect(await persist(ann)).toBe('failed');
   expect(roomText('notebook:ws')).toBe('');
 });
 
@@ -770,7 +771,7 @@ it('opens a room read-only to its link and closes only the link\'s connections w
   await expect.poll(() => visitor.document.getText('text').toString()).toBe('ann');
   visitor.document.getText('text').insert(3, ' visitor');
   // Handled after the edit sent before it on the same connection.
-  expect(await persist(visitor)).toBe('persisted');
+  expect(await persist(visitor)).toBe('failed');
   expect(roomText('notebook:ws')).toBe('ann');
   const authorized = authorizations;
   linkKey = 'new';

@@ -490,6 +490,11 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
     async onStateless({ connection, document, payload }) {
       const message = decodePersistenceMessage(payload);
       if (message?.type !== 'persist') return;
+      // Its edits are refused, and saving for it would let anyone holding a link load the store.
+      if (connection.readOnly) {
+        connection.sendStateless(encodePersistenceMessage({ type: 'persist-failed', id: message.id }));
+        return;
+      }
       try {
         await requestSave(document);
         connection.sendStateless(encodePersistenceMessage({ type: 'persisted', id: message.id }));
