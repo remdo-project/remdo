@@ -112,6 +112,8 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
   let accessChanges = 0;
   const accessNotices = new Map<string, number>();
   const accessKey = (room: string, userId: string | undefined) => `${room}\0${userId}`;
+  const accessChangedSince = (room: string, context: { userId?: string; accessChangesSeen: number }) =>
+    (accessNotices.get(accessKey(room, context.userId)) ?? 0) > context.accessChangesSeen;
   let revision = 0;
   let stopping = false;
   let server: Server;
@@ -457,12 +459,16 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
     // Hocuspocus applies messages queued during authorization before `connected`, so a notice
     // that arrived meanwhile is honored here; the client reconnects under its current access.
     async beforeHandleMessage({ connection, context, documentName }) {
-      if ((accessNotices.get(accessKey(documentName, context.userId)) ?? 0) <= context.accessChangesSeen) return;
+      if (!accessChangedSince(documentName, context)) return;
       connection.readOnly = true;
       connection.webSocket.close();
     },
     // A client that missed the save changing it, such as one reconnecting, still learns the state.
-    async connected({ connection }) {
+    async connected({ connection, context, documentName }) {
+      if (accessChangedSince(documentName, context)) {
+        connection.webSocket.close();
+        return;
+      }
       const code = saveRefusals.get(connection.document.name) ?? null;
       connection.sendStateless(encodePersistenceMessage({ type: 'save-refused', code }));
     },
