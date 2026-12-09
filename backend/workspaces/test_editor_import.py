@@ -51,7 +51,7 @@ class EditorImportTests(TestCase):
             (store.ident(self.owner), False, IMPORT_MESSAGE),
         )
 
-    def test_keep_each_notes_editor_id_so_its_reference_still_reaches_it(self):
+    def test_keep_a_notes_editor_id_so_its_reference_still_reaches_it(self):
         document = self.document("Plans", "- a\n    - b\n\n  body\n")
 
         def exporting(states):
