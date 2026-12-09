@@ -4,6 +4,7 @@ from accounts.models import User
 from django.test import TestCase
 
 from .models import LINK_KEY_HEADER, Workspace, WorkspaceMember
+from .views import WorkspaceLinkView
 
 
 class NotebookLinkTests(TestCase):
@@ -108,6 +109,27 @@ class NotebookLinkTests(TestCase):
 
         self.assertEqual(link, {"role": "view", "key": concurrent})
         self.link_changed.assert_not_called()
+
+    def test_no_access_and_reset_end_a_key_stored_after_the_read(self):
+        read = WorkspaceLinkView.owned
+        stored_since = iter("st")
+
+        def read_then_reset_elsewhere(view, refusal):
+            workspace = read(view, refusal)
+            Workspace.objects.filter(pk=workspace.pk).update(link_key=next(stored_since) * 22)
+            return workspace
+
+        self.set_link("view")
+        with patch.object(WorkspaceLinkView, "owned", read_then_reset_elsewhere):
+            reset = self.reset_link().json()
+            off = self.set_link("none").json()
+
+        self.assertNotEqual(reset["key"], "s" * 22)
+        self.assertEqual(off, {"role": "none", "key": None})
+        self.assertEqual(
+            [self.open_link(key).status_code for key in ("s" * 22, "t" * 22, reset["key"])],
+            [404, 404, 404],
+        )
 
     def test_only_the_owner_sets_or_resets_the_link(self):
         self.assertEqual(self.reset_link().status_code, 400)

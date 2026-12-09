@@ -102,16 +102,18 @@ class WorkspaceLinkView(WorkspacesView):
     lookup_url_kwarg = "notebook_id"
     serializer_class = SetNotebookLinkSerializer
 
-    def replace_key(self, workspace, key):
-        revoked = workspace.link_key
-        # A concurrent change since the read wins, so two Can view requests issue one key.
-        if not Workspace.objects.filter(pk=workspace.pk, link_key=revoked).update(link_key=key):
-            workspace.refresh_from_db(fields=["link_key"])
-            return
-        workspace.link_key = key
-        if revoked:
-            notify_link_changed(workspace.pk)
-        notify_document_list_changed({workspace.owner_id})
+    def store_key(self, workspace, key, *, was_on):
+        """Store `key` if the link is still on, or still off, as `was_on` says, whatever key a
+        concurrent change stored since the read; report whether it did."""
+        rows = Workspace.objects.filter(pk=workspace.pk)
+        rows = rows.exclude(link_key="") if was_on else rows.filter(link_key="")
+        stored = rows.update(link_key=key)
+        workspace.refresh_from_db(fields=["link_key"])
+        if stored:
+            if was_on:
+                notify_link_changed(workspace.pk)
+            notify_document_list_changed({workspace.owner_id})
+        return stored
 
     @extend_schema(responses={200: NotebookLinkSerializer})
     def put(self, request, *args, **kwargs):
@@ -119,18 +121,19 @@ class WorkspaceLinkView(WorkspacesView):
         workspace = self.owned(SETS_LINK)
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        role = serializer.validated_data["role"]
-        if role != workspace.link_role:
-            self.replace_key(workspace, link_key() if role == CAN_VIEW else "")
+        if serializer.validated_data["role"] == CAN_VIEW:
+            # Only a link still off takes a key, so concurrent requests to turn it on issue one.
+            self.store_key(workspace, link_key(), was_on=False)
+        else:
+            self.store_key(workspace, "", was_on=True)
         return Response(NotebookLinkSerializer(workspace).data)
 
     @extend_schema(request=None, responses={200: NotebookLinkSerializer})
     def post(self, request, *args, **kwargs):
         """Reset the link: issue a new key, so the old one opens nothing."""
         workspace = self.owned(SETS_LINK)
-        if not workspace.link_key:
+        if not self.store_key(workspace, link_key(), was_on=True):
             raise exceptions.ValidationError("The link has No access.")
-        self.replace_key(workspace, link_key())
         return Response(NotebookLinkSerializer(workspace).data)
 
 

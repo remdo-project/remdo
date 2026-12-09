@@ -65,8 +65,9 @@ function LinkSection({ notebook, link }: { notebook: NotebookEntry; link: Notebo
   const change = async (apply: () => Promise<NotebookLink>, done: string) => {
     setState({ status: 'pending' });
     try {
-      await apply();
-      setState({ status: 'success', message: done });
+      // A change made elsewhere at the same moment can leave the link otherwise than asked.
+      const changed = await apply();
+      setState({ status: 'success', message: changed.role === 'view' ? done : 'The link no longer opens this notebook.' });
     } catch (failure) {
       setState({ status: 'error', message: failure instanceof Error ? failure.message : 'Could not change the link.' });
     }
@@ -81,7 +82,7 @@ function LinkSection({ notebook, link }: { notebook: NotebookEntry; link: Notebo
           isDisabled={pending}
           label="Access for anyone with the link"
           onChange={(role) => {
-            void change(() => notebook.setLinkRole(role), role === 'view' ? 'Anyone with the link can view this notebook.' : 'The link no longer opens this notebook.');
+            void change(() => notebook.setLinkRole(role), 'Anyone with the link can view this notebook.');
           }}
           roles={LINK_ROLES}
           value={link.role}
