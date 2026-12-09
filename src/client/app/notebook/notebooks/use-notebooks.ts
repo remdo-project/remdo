@@ -158,8 +158,12 @@ async function changeLink(account: Account, notebookId: string, role: LinkRole |
     throw new Error(LINK_FAILED);
   });
   if (result.response.status === 404) throw new Error('This notebook is no longer available.');
-  if (!result.data) throw new Error(LINK_FAILED);
+  // A change made elsewhere meanwhile can refuse this one, so the dialog rereads the link either way.
   await confirm(account, SHARING_QUERY, readSharing);
+  if (!result.data) {
+    const [detail] = Array.isArray(result.error) ? result.error as unknown[] : [];
+    throw new Error(typeof detail === 'string' ? detail : LINK_FAILED);
+  }
   return result.data;
 }
 

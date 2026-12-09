@@ -341,6 +341,21 @@ describe('notebook share dialog', () => {
     expect(screen.queryByRole('textbox', { name: 'Link to this notebook' })).toBeNull();
   });
 
+  it('reports a reset that a change made elsewhere refused, showing the link as it stands', async () => {
+    listed[0]!.link = { role: 'view', key: 'old' };
+    await renderDialog();
+    listed[0]!.link = { role: 'none', key: null };
+    const served = globalThis.fetch;
+    vi.stubGlobal('fetch', async (request: Request) => (request.method === 'POST' && request.url.endsWith('/link')
+      ? Response.json(['The link has No access.'], { status: 400 })
+      : served(request)));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset link' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The link has No access.');
+    expect(screen.queryByRole('textbox', { name: 'Link to this notebook' })).toBeNull();
+  });
+
   it('copies the link', async () => {
     const writeText = vi.fn(async () => {});
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });

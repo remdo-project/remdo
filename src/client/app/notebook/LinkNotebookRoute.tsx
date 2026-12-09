@@ -7,11 +7,12 @@ import { formatNavigationLabel } from '#client/ui/navigation-label';
 import type { ParsedDocumentRef } from '#document-routes';
 import { api, requireData } from '#platform/http/api-client';
 import type { components } from '#platform/http/api-schema';
-import { LINK_KEY_HEADER, notebookRoom } from '#platform/net/notebook-room';
+import { isPossibleLinkKey, LINK_KEY_HEADER, notebookRoom } from '#platform/net/notebook-room';
 import { DocumentSearchInput, DocumentSearchResults } from './document/DocumentSearch';
 import DocumentToolbar from './document/DocumentToolbar';
 import { useFocusEditorInput } from './document/useFocusEditorInput';
 import { useNotebookPageTitle } from './document/useNotebookPageTitle';
+import { keepLinkKeyForSignIn } from './link-key-sign-in';
 import { useNoteRouteNavigation, useZoomRequestId } from './note-route-navigation';
 import { NotebooksError } from './notebooks/NotebooksError';
 import { useDocumentSearchModel } from './useDocumentSearchModel';
@@ -21,11 +22,9 @@ type LinkedNotebook = components['schemas']['LinkedNotebook'];
 
 const NO_OTHER_NOTEBOOKS = [] as const;
 const ignore = () => {};
-// Keys are alphanumeric; `fetch` throws on some other characters in a header, which would read as a failure.
-const POSSIBLE_KEY = /^[A-Za-z0-9]+$/u;
 
 async function readLinkedNotebook(id: string, key: string, signal: AbortSignal): Promise<LinkedNotebook | null> {
-  if (!POSSIBLE_KEY.test(key)) return null;
+  if (!isPossibleLinkKey(key)) return null;
   const result = await api.GET('/api/linked-notebooks/{notebook_id}', {
     params: { path: { notebook_id: id }, header: { [LINK_KEY_HEADER]: key } },
     signal,
@@ -116,7 +115,7 @@ function LinkNotebookDocument({ notebook, linkKey, zoomed, onRefused, signInPath
           : (
               <>
                 You&apos;re viewing with a link, read-only.
-                <a href={signInPath}>Sign in</a>
+                <a href={signInPath} onClick={() => { keepLinkKeyForSignIn(id, linkKey); }}>Sign in</a>
               </>
             )}
       </p>

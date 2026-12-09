@@ -4,6 +4,8 @@ import { noteRow, zoomBreadcrumbs } from '../editor/_support/locators';
 import { openNoteMenu } from '../editor/_support/menu';
 import { createAuthenticatedContext } from '../_support/auth-context';
 import { accountNotebooks, createUserNotebook } from '../_support/documents';
+import { createTestAuthAccount } from '#tests-common/auth-account';
+import { provisionDjangoUser } from '../../../tools/lib/django-user';
 
 test('a signed-out visitor reads a notebook through its link until the owner resets it', async ({ page, browser, contextOptions }) => {
   test.slow();
@@ -25,6 +27,7 @@ test('a signed-out visitor reads a notebook through its link until the owner res
 
   const visitorContext = await browser.newContext(contextOptions);
   const strangerContext = await createAuthenticatedContext(browser, contextOptions);
+  const signInContext = await browser.newContext(contextOptions);
   try {
     const visitor = await visitorContext.newPage();
     const detach = attachPageGuards(visitor);
@@ -36,7 +39,7 @@ test('a signed-out visitor reads a notebook through its link until the owner res
     await expect(outline).toHaveAttribute('contenteditable', 'false');
     await expect(visitor.getByText('You\'re viewing with a link, read-only.')).toBeVisible();
     await expect(visitor.getByText(/^Shared by /u)).toBeVisible();
-    // Signing in returns to the notebook, without the key.
+    // Sign-in's address carries the notebook's path, never the key.
     const signIn = await visitor.locator('.link-view-banner').getByRole('link', { name: 'Sign in' }).getAttribute('href');
     expect(new URL(signIn!, link).searchParams.get('next')).toBe(`/?${new URLSearchParams({ next: `/n/${id}` })}`);
     await expect(visitor.getByRole('button', { name: /^Share notebook/u })).toHaveCount(0);
@@ -73,6 +76,21 @@ test('a signed-out visitor reads a notebook through its link until the owner res
     await expect(stranger.getByRole('button', { name: 'Bold' })).toHaveCount(0);
     expect((await accountNotebooks(stranger)).map(({ ref }) => ref)).not.toContain(id);
 
+    // Signing in from the link returns to it, for an account the notebook isn't shared with too.
+    const newcomer = createTestAuthAccount();
+    await provisionDjangoUser(newcomer);
+    const signingIn = await signInContext.newPage();
+    const detachSigningIn = attachPageGuards(signingIn);
+    await signingIn.goto(link);
+    await signingIn.locator('.link-view-banner').getByRole('link', { name: 'Sign in' }).click();
+    await signingIn.getByRole('textbox', { name: 'Email:', exact: true }).fill(newcomer.email);
+    await signingIn.getByLabel(/^Password/u).fill(newcomer.password);
+    await signingIn.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(signingIn).toHaveURL(link);
+    await expect(signingIn.getByText('You\'re viewing with a link. It isn\'t added to your notebooks.')).toBeVisible();
+    expect(await signingIn.evaluate(() => sessionStorage.length)).toBe(0);
+    detachSigningIn();
+
     // The owner opening their own link gets their own editable notebook.
     await page.goto(link);
     await expect(editor).toHaveAttribute('contenteditable', 'true');
@@ -93,5 +111,6 @@ test('a signed-out visitor reads a notebook through its link until the owner res
   } finally {
     await visitorContext.close();
     await strangerContext.close();
+    await signInContext.close();
   }
 });

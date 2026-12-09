@@ -165,10 +165,11 @@ owner can copy the link again; only the owner receives it.
   it already has changes nothing.
 - **Resolution.** Anyone holding the link, signed in or not, reads the
   notebook's name, its owner's display name, and its document, connecting
-  read-only. The key opens nothing else: note operations, Git, and every other
-  API refuse it. A session that grants access to the notebook keeps its own
-  role, and the key applies only when it grants none. Opening a link never
-  adds the notebook to the visitor's notebooks. **Deterministic.**
+  read-only and unseen: no presence of theirs reaches the notebook. The key
+  opens nothing else: note operations, Git, and every other API refuse it. A
+  session that grants access to the notebook keeps its own role, and the key
+  applies only when it grants none. Opening a link never adds the notebook to
+  the visitor's notebooks. **Deterministic.**
 - **Regeneration.** **Reset link** issues a new key while the link is Can view.
 - **Revocation.** Reset and No access end the old key at once and close the
   collaboration connections it opened; members' connections stay open.
@@ -185,7 +186,9 @@ link, read-only, with **Sign in** when signed out, or that it isn't added to the
 visitor's notebooks when signed in. It offers zooming and searching the
 document; the breadcrumb starts at the notebook, after **Home** when signed in.
 It offers no editing toolbar, sharing, status, or menu action that changes
-anything, and keeps nothing on the device. A refused link, on opening or when a
+anything, and keeps nothing of the notebook on the device. Its **Sign in**
+returns to the link: the key waits in the tab, never in sign-in's address, and
+is restored to the fragment once. A refused link, on opening or when a
 reset or No access ends it while open, shows that the link doesn't open a
 notebook and to ask its owner for a new one, with **Sign in**, or **Go to Home**
 when signed in.
