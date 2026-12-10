@@ -48,8 +48,8 @@ interface EditorProps {
   accountId: string | undefined;
   /** A notebook link's key, which opens the document read-only when the session grants nothing. */
   linkKey?: string;
-  /** Called once the server refuses the document, as when the link that opened it is reset. */
-  onAccessDenied?: () => void;
+  /** Called once the server refuses the document, as when the link that opened it is reset. The editor then renders nothing, so the host replaces it. */
+  onAccessDenied: () => void;
   onSelectHome: () => void;
   statusPortalRoot: HTMLElement | null;
   editingToolbarPortalRoot?: HTMLElement | null;
@@ -127,7 +127,7 @@ function EditorRuntime({
   const unavailable = useDocumentUnavailable();
   const { session } = useCollaborationStatus();
   useEffect(() => {
-    if (unavailable === 'access') onAccessDenied?.();
+    if (unavailable === 'access') onAccessDenied();
   }, [unavailable, onAccessDenied]);
   useLayoutEffect(() => {
     session.setReadOnly(readOnly === true);
