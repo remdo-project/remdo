@@ -52,12 +52,6 @@
   --bullet-gap: 0.6em;
   --checkbox-width: 0.85em;
   --checkbox-gap: 0.35em;
-  /* Horizontal space a note's text sits past its bullet (bullet width + gap).
-     Shared so other surfaces can anchor text to the same column. */
-  --remdo-bullet-allowance: calc(var(--bullet-width) + var(--bullet-gap));
-  --remdo-checklist-allowance: calc(
-    var(--bullet-width) + var(--checkbox-gap) + var(--checkbox-width) + var(--bullet-gap)
-  );
 }
 
 .editor-root {
@@ -140,6 +134,15 @@
   text-decoration-thickness: 2px;
 }
 
+.text-strikethrough {
+  text-decoration-line: line-through;
+}
+
+.text-underline-strikethrough {
+  text-decoration-line: underline line-through;
+  text-decoration-thickness: 2px;
+}
+
 .text-code {
   font-family: var(--mantine-font-family-monospace);
   background: var(--mantine-color-dark-5);
@@ -166,6 +169,9 @@
 }
 
 .remdo-outline li.list-item {
+  --marker-width: var(--bullet-width);
+  --remdo-bullet-allowance: calc(var(--marker-width) + var(--bullet-gap));
+  --remdo-checklist-allowance: calc(var(--remdo-bullet-allowance) + var(--checkbox-gap) + var(--checkbox-width));
   --row-line-height: 1.75rem;
   --list-line-height: var(--row-line-height);
   --indicator-color: var(--mantine-color-dark-2);
@@ -272,7 +278,13 @@
   font-size: calc(var(--heading-scale, 1) * 1em);
 }
 
+.remdo-outline li.list-item[data-number],
+.remdo-outline li.list-item[data-number] + li.list-nested-item {
+  --marker-width: var(--number-column-width);
+}
+
 .remdo-outline li.list-item[data-number]::before {
+  width: var(--marker-width);
   content: attr(data-number) '.';
   background-color: transparent;
   mask-image: none;
@@ -290,7 +302,7 @@
 }
 
 .remdo-outline li.list-item[data-checkbox] {
-  --checkbox-left: calc(var(--bullet-left) + var(--bullet-width) + var(--checkbox-gap));
+  --checkbox-left: calc(var(--bullet-left) + var(--marker-width) + var(--checkbox-gap));
   --checkbox-mask-image: url('/icons/checkbox-unchecked.svg');
   --checkbox-mask-size: var(--checkbox-width) var(--checkbox-width);
   --checkbox-mask-position: center;
@@ -339,12 +351,6 @@
   li.list-nested-item[data-note-under-checked='true']
   li.list-item:not([data-note-checked='true']) {
   color: var(--mantine-color-dark-2);
-}
-
-/* A top-level note's subtree is set off from the next top-level note; a folded
-   note has no subtree to set off. */
-.remdo-outline > :is(ul, ol) > li.list-item:not([data-folded='true'], .list-nested-item) + li.list-nested-item:has(> :is(ul, ol) > li:not(.note-body)) + li.list-item:not(.list-nested-item) {
-  margin-top: 0.75rem;
 }
 
 .note-controls-layer {
@@ -422,6 +428,15 @@
 .note-menu-overlay {
   z-index: 4;
   width: max-content;
+}
+
+.note-menu-overlay > div,
+.note-menu-overlay .remdo-menu {
+  max-height: inherit;
+}
+
+.note-menu-overlay .remdo-menu {
+  overflow-y: auto;
 }
 
 .note-link-picker {
@@ -502,8 +517,17 @@
   --checkbox-color: var(--indicator-highlight-color);
 }
 
-.editor-root li.list-item[data-zoom-bullet-hover='true']::before {
-  background-color: var(--indicator-color);
+@media (forced-colors: active) {
+  .editor-input.editor-input--structural::before {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .remdo-outline li.list-item:not([data-number])::before,
+  .remdo-outline li.list-item[data-checkbox]::after {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
 }
 
 .editor-root li.list-item.zoom-hidden {

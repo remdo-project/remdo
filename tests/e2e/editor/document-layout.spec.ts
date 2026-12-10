@@ -16,19 +16,19 @@ test.describe('Document layout', () => {
     expect(note3.x - note2.x).toBeCloseTo(32, 0);
   });
 
-  for (const fixture of ['tree', 'tree-ordered-root']) {
-    test(`sets a top-level subtree 12px apart from the next top-level note in ${fixture}`, async ({ page, editor }) => {
-      await page.setViewportSize({ width: 1440, height: 900 });
-      await editor.load(fixture);
-      await setCaretAtText(page, 'note3', Number.POSITIVE_INFINITY);
-      await page.keyboard.press('Enter');
-      await page.keyboard.press('Shift+Tab');
-      await page.keyboard.type('appended');
-      const top = async (label: string) => (await row(page, label).boundingBox())!.y;
+  test('keeps the following note in place when indenting a single-line note', async ({ page, editor }) => {
+    await editor.load('flat');
+    await setCaretAtText(page, 'note2');
+    const note2 = row(page, 'note2');
+    const note3 = row(page, 'note3');
+    const initialLeft = (await note2.boundingBox())!.x;
+    const initialTop = (await note3.boundingBox())!.y;
 
-      await expect.poll(async () => (await top('appended')) - (await top('note3'))).toBeCloseTo(44, 0);
-    });
-  }
+    await page.keyboard.press('Tab');
+
+    await expect.poll(async () => (await note2.boundingBox())!.x).toBeGreaterThan(initialLeft);
+    expect((await note3.boundingBox())!.y).toBe(initialTop);
+  });
 
   test('sets the note menu in a 280px panel with 36px items', async ({ page, editor }) => {
     await editor.load('tree');
