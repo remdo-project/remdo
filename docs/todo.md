@@ -122,40 +122,27 @@ Goal: every user's notes are documents in the [RemDo text format](format.md), ke
 and integrations change them as text through [note operations](specs/outliner/note-operations.md). Moving existing
 editor documents loses no note, and afterwards nothing reads editor documents.
 
-Until cutover, the work lands on the integration branch `feat/text-format`,
-since `main` deploys to production:
+While these steps last:
 
-- Topic branches merge into it through pull requests, and CI runs on those and
-  on pushes to it.
 - Each step deletes the editor-document code, tests and specification wording
   it replaces, except what the exporter (`src/headless/editor-export.ts`)
   imports, which moves beside it while its [stored cases](../tests/fixtures/editor-export/cases.json) keep passing.
-- `main` takes dependency updates and fixes, merged into the branch regularly;
-  editor work there pauses.
-- [test.remdo.com](guides/production-deployment.md#deploy-to-the-test-sandbox) previews the branch. A local copy of production data may be
-  handled only by people cleared to see users' notes, kept where Git can't
-  track it and deleted afterwards; nothing from it lands in the repository or
-  its tracking.
+- A local copy of production data may be handled only by people cleared to see
+  users' notes, kept where Git can't track it and deleted afterwards; nothing
+  from it lands in the repository or its tracking.
 - A behavior-preserving step changes only tests or only production code.
   Mechanical changes, scripted with the command in the pull request, stay apart
   from logic changes.
 
 Steps, in order:
 
-1. **Cutover.** Back up production, stop it, deploy, and check before writes
-   reopen; until then a problem rolls back by restoring the backup and
-   reverting `main`.
-   - Edits not synced before cutover are lost.
-   - The release's image first migrates a fresh copy of production, since the
-     migration to notebooks runs the current code and models.
-   - ChatGPT's submitted MCP tools keep their names and schemas, acting on
-     notebooks, until a new package version retires them.
-   - Then submit the [OpenAI plugin](specs/integrations/openai-plugin.md)'s
-     0.2.0 package, whose review cases use only the note tools, after
-     uploading its walkthrough to the manifest's review URL. Once OpenAI
-     accepts it, remove the superseded tools, `published.py`, their
-     compatibility guards and `list_children`'s `headings`, and rewrite the
-     MCP instructions for notebooks.
+1. **OpenAI plugin.** Submit the [OpenAI plugin](specs/integrations/openai-plugin.md)'s
+   0.2.0 package, whose review cases use only the note tools, after uploading
+   its walkthrough to the manifest's review URL. Until OpenAI accepts it,
+   ChatGPT's submitted MCP tools keep their names and schemas, acting on
+   notebooks. Once it does, remove the superseded tools, `published.py`, their
+   compatibility guards and `list_children`'s `headings`, and rewrite the MCP
+   instructions for notebooks.
 2. **Migration removal.** The next release deletes the migration, the
    exporter and what it imports, editor documents' tables, and their admin,
    kept until then to check the cutover. Then rename the
@@ -163,7 +150,7 @@ Steps, in order:
    and the Sentry event for refused room loads and saves, accepting that its
    issues regroup; the migration runs the live models, so they keep the old
    name until then.
-3. **Note API.** After cutover, on `main` and alongside step 2, give the
+3. **Note API.** Alongside step 2, give the
    editor the [note operations](specs/outliner/note-operations.md)
    files already have, so the MCP server, the menu, the toolbars and later
    plugins act on notes alike. Python applies them to files and the browser to
@@ -210,7 +197,7 @@ Gaps:
   for 10,000 notes and 750 ms for 50,000. Choose how to keep typing responsive,
   such as reading off the main thread, under the Client performance contract.
 
-After cutover:
+Later:
 
 - **Note layer.** `resolve(uri)` for `note:` across the account's notebooks.
   Until then an
