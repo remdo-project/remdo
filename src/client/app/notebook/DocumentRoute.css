@@ -509,8 +509,18 @@
   text-align: start;
 }
 
+.location-header-title:has(button:not([hidden])) {
+  flex: 1;
+}
+
 .location-header-title button {
+  width: 100%;
   cursor: text;
+}
+
+/* The label inside the button shows the native selection during the opening drag. */
+.location-header-title button span {
+  user-select: text;
 }
 
 .notebook-name-field {
@@ -519,7 +529,7 @@
 }
 
 .notebook-name-field input {
-  field-sizing: content;
+  width: 100%;
   min-width: 1ch;
   font-size: var(--mantine-font-size-xl);
   font-weight: bold;
