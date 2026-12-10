@@ -36,6 +36,12 @@ describe('document unavailable resolution', () => {
     expect(resolveDocumentUnavailable({ ...base, enabled: false })).toBeNull();
   });
 
+  it('reports an access denial whether or not a local copy is available', () => {
+    const refused = { ...base, connectionStatus: 'error', denial: 'access' } as const;
+    expect(resolveDocumentUnavailable(refused)).toBe('access');
+    expect(resolveDocumentUnavailable({ ...refused, localCacheHydrated: true })).toBe('access');
+  });
+
   it('reports a document whose file the hub refused to load', () => {
     expect(resolveDocumentUnavailable({ ...base, connectionStatus: 'error', denial: 'load-refused' })).toBe('load-refused');
     expect(resolveDocumentUnavailable({ ...base, localCacheHydrated: true, connectionStatus: 'error', denial: 'load-refused' }))

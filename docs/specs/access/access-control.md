@@ -151,7 +151,10 @@ A member who can view connects read-only. A read-only connection only
 receives: the collaboration server takes none of its updates or presence, so
 others in the notebook don't see it. A role change or removal closes the
 member's open connections to the notebook's document, so each reconnects under
-its new role or is refused.
+its new role or is refused. A refused open notebook leaves for [Home](../outliner/home.md)
+with a notice that the notebook is unavailable, unless its URL holds the
+notebook's link and the user's notebooks no longer include it; it then
+continues in the [link view](#notebook-links).
 
 ### Notebook links
 

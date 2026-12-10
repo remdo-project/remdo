@@ -53,7 +53,7 @@ function EditorWithConsumer() {
     <TestMantineProvider>
       <EditorViewProvider docId={hydration.docId} onZoomNoteIdChange={() => {}}>
         <ImmediateSearchConsumer />
-        <Editor docId={hydration.docId} room={notebookRoom(hydration.docId)} accountId={undefined} statusPortalRoot={null} onSelectHome={() => {}} />
+        <Editor docId={hydration.docId} room={notebookRoom(hydration.docId)} accountId={undefined} onAccessDenied={() => {}} statusPortalRoot={null} onSelectHome={() => {}} />
       </EditorViewProvider>
     </TestMantineProvider>
   );
