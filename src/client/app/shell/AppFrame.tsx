@@ -13,7 +13,6 @@ import { LogoutProvider, useLogout } from '#client/app/session/useLogout';
 import { createSignInPath } from '#client/app/session/post-auth-path';
 import { linkSignIn } from './link-key-sign-in';
 import BuildStatus from '#client/ui/BuildStatus';
-import UnsyncedLogoutDialog from '#client/ui/UnsyncedLogoutDialog';
 import { DevToolbarLinksSeam } from './DevToolbarSeam';
 
 interface SessionRouteData {
@@ -99,11 +98,6 @@ function AppFrameContent({ sessionState, userId }: { sessionState: SessionGateSt
         <BuildStatus serverRevision={configuration?.buildRevision ?? ''} />,
         pageElement('[data-slot="footer-status"]'),
       )}
-      <UnsyncedLogoutDialog
-        onCancel={logout.cancelLogout}
-        onConfirm={logout.confirmLogout}
-        loss={logout.pendingLoss}
-      />
       {logout.signingOut ? <div role="status">Signing out…</div> : <Outlet context={sharedDocumentsHost} />}
     </>
   );

@@ -86,12 +86,11 @@ test('public-page sign-out link opens the app without revoking the session until
   await page.getByRole('link', { name: 'Cancel', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
 
-  await page.evaluate(() => localStorage.setItem('remdo-unsynced:document:closed-tab', '1'));
+  await page.evaluate(() => localStorage.setItem('remdo-unsynced:previous-account:notebook%3Aold:closed-tab', '1'));
   await page.goto('/sign-out/');
   allowUnauthorizedNetwork(page);
-  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
-  await expect(page.getByRole('dialog')).toContainText('Some changes have not reached the server.');
-  await page.getByRole('button', { name: 'Sign out and discard', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Unsaved changes from another account on this device');
+  await page.getByRole('button', { name: 'Discard changes and sign out', exact: true }).click();
   await expect(page.getByRole('status')).toContainText("You're signed out");
 
   await page.goto('/sign-out/');

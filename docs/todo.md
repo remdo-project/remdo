@@ -454,7 +454,7 @@ removal; an accepted interface change must still keep ChatGPT's published contra
   stay on a member's device when their role
   [drops to Can view](specs/access/access-control.md#notebook-sharing), and on
   a removed member's device too. Each reload shows a demoted member those edits
-  as not saved, and the logout warning counts them for both, with no way to
+  as not saved, and the sign-out confirmation lists them for both, with no way to
   discard them; a removed member can't even open the notebook to see them.
   Decide how they end: an action that discards them, or dropping the device's
   copy when access ends.

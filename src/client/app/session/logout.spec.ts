@@ -13,9 +13,8 @@ import { resetUserData } from '#client/app/user-data/user-data';
 import { clearCurrentUserBootstrapCache } from '#client/app/user-data/current-user-bootstrap';
 import {
   clearUnsyncedLocalChanges,
-  hasUnsyncedLocalChanges,
   markDocumentUnsynced,
-  hasSaveRefusals,
+  readLocalRisk,
   recordSaveRefusal,
 } from '#collaboration/unsynced-local-changes';
 
@@ -59,13 +58,12 @@ describe('logout', () => {
   });
 
   it('drops origin-wide unsynced marks so the next session does not inherit them', async () => {
-    markDocumentUnsynced('doc-a');
+    markDocumentUnsynced('account', 'doc-a');
     recordSaveRefusal('account', 'notebook:travel', 'TOO_LARGE');
 
     await logoutCurrentUser();
 
-    expect(hasUnsyncedLocalChanges()).toBe(false);
-    expect(hasSaveRefusals()).toBe(false);
+    expect(readLocalRisk()).toEqual([]);
   });
 
   it('signs out locally when the server never answers', async () => {
