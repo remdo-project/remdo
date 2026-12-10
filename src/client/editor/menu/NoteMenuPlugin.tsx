@@ -1,3 +1,4 @@
+import { useMediaQuery } from '@mantine/hooks';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { COMMAND_PRIORITY_LOW, SELECTION_CHANGE_COMMAND, mergeRegister } from 'lexical';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -26,6 +27,8 @@ export function NoteMenuPlugin({ editorSession }: { editorSession: EditorSession
   const [editor] = useLexicalComposerContext();
   const editable = useLexicalEditable();
   const coarsePointer = useCoarsePointer();
+  // Below two menu widths plus edge/anchor clearance, neither side of a caret near the center may fit.
+  const narrowViewport = useMediaQuery('(max-width: 38em)');
   const popupToken = useRef(Symbol('note-menu')).current;
   const rootRef = useRef(editor.getRootElement());
   const [rootElement, setRootElement] = useState(() => editor.getRootElement());
@@ -251,9 +254,7 @@ export function NoteMenuPlugin({ editorSession }: { editorSession: EditorSession
       editor={editor}
       getTargetRect={resolveMenuTargetRect}
       offset={8}
-      // React Aria clamps only the cross axis, and a 280px menu beside a
-      // deeply nested row on a phone fits neither side.
-      placement={coarsePointer ? 'bottom start' : 'right'}
+      placement={coarsePointer || narrowViewport ? 'bottom start' : 'right'}
       portalRoot={portalRoot}
     >
       <NoteMenu

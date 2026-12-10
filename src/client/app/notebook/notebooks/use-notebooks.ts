@@ -269,6 +269,9 @@ export function useNotebooks() {
     // Whether the account's list is known, even while sharing still loads.
     listed: query.data !== undefined,
     refreshing: query.isFetching,
+    refresh: query.refetch,
+    // When the account's list last finished a read, with the list or an error.
+    readAt: Math.max(query.dataUpdatedAt, query.errorUpdatedAt),
     loading: query.isPending || sharing.isPending,
     // Unlike error, ignores sharing.
     listUnavailable: query.error !== null,

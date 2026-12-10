@@ -1,22 +1,31 @@
 import { expect, isolatedTest as test } from '#editor/fixtures';
-import { documentShell, editorLocator, homeSearch, homeView, homeZoomBreadcrumb } from '#editor/locators';
+import { documentShell, editorLocator, homeSearch, homeView, homeZoomBreadcrumb, noteRow, setCaretAtText } from '#editor/locators';
 import { openNoteMenu } from './_support/menu';
 import { waitForSynced } from './_support/bridge';
 import { createEditorDocumentPath } from './_support/routes';
 
 test.describe('Document-root header', () => {
-  test('shares the menu target with the note strip so one button shows at a time', async ({ page, editor }) => {
-    await editor.load('tree-complex');
+  test('shows row controls only for the active note when moving between a parent and the header', async ({ page, editor }) => {
+    await editor.load('flat');
+    await setCaretAtText(page, 'note2');
+    await page.keyboard.press('Tab');
     const headerButton = page.getByRole('button', { name: /^Actions for/u });
     const noteButton = editorLocator(page).locator('.note-controls__button--menu');
+    const foldButton = editorLocator(page).locator('.note-controls__button--expanded');
+    const parent = noteRow(page, 'note1');
+
+    await parent.hover();
+    await expect(noteButton).toBeVisible();
+    await expect(foldButton).toBeVisible();
 
     await page.getByRole('heading', { level: 1 }).hover();
     await expect(headerButton).toHaveCSS('opacity', '1');
     await expect(noteButton).toBeHidden();
-    await expect(editorLocator(page).locator('.note-controls__button--expanded')).toBeVisible();
+    await expect(foldButton).toBeHidden();
 
-    await editorLocator(page).locator('[data-lexical-text="true"]', { hasText: 'note2' }).first().hover();
+    await parent.hover();
     await expect(noteButton).toBeVisible();
+    await expect(foldButton).toBeVisible();
     await expect(headerButton).toHaveCSS('opacity', '0');
   });
 

@@ -41,6 +41,7 @@ export function NotebookDocumentView({
   zoomNoteId,
   zoomRequestId,
   onZoomNoteIdChange,
+  onAccessDenied,
   onClose,
   onDeleted,
   onOpenRef,
@@ -51,6 +52,7 @@ export function NotebookDocumentView({
   zoomNoteId: string | null;
   zoomRequestId?: number;
   onZoomNoteIdChange: (noteId: string | null, zoomRequestId: number) => void;
+  onAccessDenied: () => void;
   onClose: () => void;
   onDeleted: () => void;
   onOpenRef: (ref: string) => void;
@@ -58,6 +60,7 @@ export function NotebookDocumentView({
   return (
     <EditorViewProvider docId={notebook.getId()} onZoomNoteIdChange={onZoomNoteIdChange} zoomNoteId={zoomNoteId} zoomRequestId={zoomRequestId}>
       <NotebookDocument
+        onAccessDenied={onAccessDenied}
         onClose={onClose}
         onDeleted={onDeleted}
         onOpenRef={onOpenRef}
@@ -69,10 +72,11 @@ export function NotebookDocumentView({
   );
 }
 
-function NotebookDocument({ notebook, notebooks, zoomed, onClose, onDeleted, onOpenRef }: {
+function NotebookDocument({ notebook, notebooks, zoomed, onAccessDenied, onClose, onDeleted, onOpenRef }: {
   notebook: NotebookEntry;
   notebooks: readonly NotebookEntry[];
   zoomed: boolean;
+  onAccessDenied: () => void;
   onClose: () => void;
   onDeleted: () => void;
   onOpenRef: (ref: string) => void;
@@ -246,6 +250,7 @@ function NotebookDocument({ notebook, notebooks, zoomed, onClose, onDeleted, onO
             docId={id}
             room={notebookRoom(id)}
             accountId={userId}
+            onAccessDenied={onAccessDenied}
             onSelectHome={onClose}
             statusPortalRoot={statusHost}
             editingToolbarPortalRoot={editingToolbarHost}

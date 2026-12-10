@@ -10,6 +10,8 @@ export const editorTheme: EditorThemeClasses = {
     bold: 'text-bold',
     italic: 'text-italic',
     underline: 'text-underline',
+    strikethrough: 'text-strikethrough',
+    underlineStrikethrough: 'text-underline-strikethrough',
     code: 'text-code',
   },
   list: {

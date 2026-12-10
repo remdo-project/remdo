@@ -13,7 +13,7 @@ class Migration(migrations.Migration):
     dependencies = [
         ("auth", "0012_alter_user_first_name_max_length"),
         ("contenttypes", "0002_remove_content_type_name"),
-        ("workspaces", "0010_import_editor_documents"),
+        ("workspaces", "0009_workspace_members"),
     ]
 
     operations = [

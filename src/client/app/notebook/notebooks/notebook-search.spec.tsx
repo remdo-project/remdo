@@ -34,6 +34,7 @@ function renderTrip(listed: readonly NotebookEntry[] = notebooks, answer?: NoteS
     <QueryClientProvider client={new QueryClient()}>
       <TestMantineProvider>
         <NotebookDocumentView
+          onAccessDenied={vi.fn()}
           onClose={vi.fn()}
           onDeleted={vi.fn()}
           onOpenRef={onOpenRef}

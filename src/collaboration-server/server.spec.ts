@@ -10,6 +10,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createCollaborationServer, INTERNAL_SECRET_HEADER } from './server';
 import { DOCUMENT_LIST_KEEPALIVE, DOCUMENT_LIST_KEEPALIVE_INTERVAL_MS, DOCUMENT_LIST_PATH } from '#platform/net/document-list-socket';
 import { LINK_KEY_HEADER } from '#platform/net/notebook-room';
+import { ACCESS_DENIED } from '#platform/net/collaboration-errors';
 import { requestPersistence } from '../collaboration/persistence-barrier';
 import { asCollaborationProviderEvents, createProviderFactory, waitForSync } from '../collaboration/runtime';
 import { CollabSession } from '../collaboration/session';
@@ -21,6 +22,7 @@ vi.mock('#platform/server-error-reporting', () => ({ reportHandledError: vi.fn()
 
 const secret = config.env.COLLAB_INTERNAL_SECRET;
 let authorizeStatus: number;
+let authorizeBody: string | undefined;
 let sessionStatus: number | 'reset';
 let storeStatus: number;
 let failedDocument: string | undefined;
@@ -79,7 +81,7 @@ const backend = createServer((request, response) => {
       const viaLink = !userId && linkKey !== undefined && request.headers[LINK_KEY_HEADER.toLowerCase()] === linkKey;
       const body = JSON.stringify(userId ? { userId, canEdit: !viewers.has(userId) } : viaLink ? { canEdit: false, viaLink } : {});
       await holdAuthorize;
-      response.writeHead(userId || viaLink ? authorizeStatus : 403).end(body);
+      response.writeHead(userId || viaLink ? authorizeStatus : 403).end(authorizeBody ?? body);
       return;
     }
     if (request.method === 'GET') {
@@ -112,6 +114,7 @@ const backend = createServer((request, response) => {
 
 beforeEach(async () => {
   authorizeStatus = 200;
+  authorizeBody = undefined;
   sessionStatus = 200;
   storeStatus = 200;
   failedDocument = undefined;
@@ -204,7 +207,7 @@ function text(state: Uint8Array) {
 it('denies authorization before loading any document content', async () => {
   authorizeStatus = 403;
   const provider = connect();
-  expect(await refusal(provider)).toBe('permission-denied');
+  expect(await refusal(provider)).toBe(ACCESS_DENIED);
   expect(notebookLoadCount).toBe(0);
   expect(provider.synced).toBe(false);
   expectDiagnostics(['[onAuthenticate]']);
@@ -212,7 +215,7 @@ it('denies authorization before loading any document content', async () => {
 
 it('denies a room that names no notebook without asking Django', async () => {
   const provider = connect('document');
-  expect(await refusal(provider)).toBe('permission-denied');
+  expect(await refusal(provider)).toBe(ACCESS_DENIED);
   expect(authorizations).toBe(0);
   expectDiagnostics(['[onAuthenticate]']);
 });
@@ -350,7 +353,7 @@ it('retires deleted documents instead of retrying missing content or claiming a 
   provider.configuration.websocketProvider.disconnect();
   await expect.poll(() => runtime.server.hocuspocus.documents.has('notebook:document')).toBe(false);
   const reconnect = connect();
-  expect(await refusal(reconnect)).toBe('permission-denied');
+  expect(await refusal(reconnect)).toBe(ACCESS_DENIED);
   expectDiagnostics(['[onAuthenticate]']);
 });
 
@@ -364,6 +367,20 @@ it('recovers a document connection after a temporary authorization service outag
   void provider.connect();
   await expect.poll(() => authorizations).toBeGreaterThan(0);
   authorizeStatus = 200;
+  await expect.poll(() => provider.synced, { timeout: 3000 }).toBe(true);
+  expectDiagnostics(['[onAuthenticate]']);
+});
+
+it('retries a document connection after an authorization failure that is no refusal', async () => {
+  authorizeBody = 'not an authorization';
+  const { provider, doc } = createProviderFactory({
+    visibleOrigin: origin,
+    WebSocketPolyfill: SignedInSocket as unknown as typeof globalThis.WebSocket,
+  })('notebook:document', new Map());
+  runtimeCleanup.push(() => { provider.destroy(); doc.destroy(); });
+  void provider.connect();
+  await expect.poll(() => authorizations).toBeGreaterThan(0);
+  authorizeBody = undefined;
   await expect.poll(() => provider.synced, { timeout: 3000 }).toBe(true);
   expectDiagnostics(['[onAuthenticate]']);
 });
@@ -777,7 +794,7 @@ it('opens a room read-only to its link and closes only the link\'s connections w
   expect((await noticeLinkChanged('ws')).status).toBe(204);
 
   // The provider waits a second before reconnecting.
-  expect(await refused).toBe('permission-denied');
+  expect(await refused).toBe(ACCESS_DENIED);
   expect(authorizations).toBe(authorized + 1);
   ann.document.getText('text').insert(3, '!');
   expect(await persist(ann)).toBe('persisted');
@@ -790,7 +807,7 @@ it.each([
   ['a length past any key', 'a'.repeat(65)],
 ])('refuses a link key no link could have, with %s, without asking Django', async (_, key) => {
   const visitor = connect('notebook:ws', signedOut, key);
-  expect(await refusal(visitor)).toBe('permission-denied');
+  expect(await refusal(visitor)).toBe(ACCESS_DENIED);
   expect(authorizations).toBe(0);
   expectDiagnostics(['[onAuthenticate]']);
 });
@@ -850,7 +867,7 @@ it('closes a link connection authorized before a notice changing the link', asyn
   holdAuthorize = undefined;
   held.resolve();
 
-  expect(await refused).toBe('permission-denied');
+  expect(await refused).toBe(ACCESS_DENIED);
   expectDiagnostics(['[onAuthenticate]']);
 });
 

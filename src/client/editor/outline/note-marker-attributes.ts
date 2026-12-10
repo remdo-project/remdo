@@ -9,3 +9,12 @@ export function noteMarkerAttributes(view: NoteMarkerView): Record<string, strin
     'data-checkbox': view.checkbox ? 'true' : undefined,
   };
 }
+
+/** Tabular digits share a width; reserve a further character for the period. */
+export function numberColumnWidth(markers: readonly NoteMarkerView[]): string {
+  let digits = 0;
+  for (const { number } of markers) {
+    if (number !== null) digits = Math.max(digits, String(number).length);
+  }
+  return `${digits + 1}ch`;
+}

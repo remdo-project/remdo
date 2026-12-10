@@ -3,7 +3,7 @@ import { HocuspocusProvider, HocuspocusProviderWebsocket, WebSocketStatus } from
 import { trace } from '#platform/log';
 import { createLocalPersistence } from './local-persistence';
 import type { LocalPersistence } from './local-persistence';
-import { CollaborationUnavailableError, DocumentAccessDeniedError, LOAD_REFUSED, STATE_REFUSED } from '#platform/net/collaboration-errors';
+import { ACCESS_DENIED, CollaborationUnavailableError, DocumentAccessDeniedError, LOAD_REFUSED, STATE_REFUSED } from '#platform/net/collaboration-errors';
 import { recordSaveRefusal, storedSaveRefusal } from './unsynced-local-changes';
 import { requestPersistence } from './persistence-barrier';
 import { decodePersistenceMessage } from '#platform/net/persistence-barrier';
@@ -175,7 +175,8 @@ const DENIALS: Record<Exclude<ConnectionDenial, 'sync-failed'>, string> = {
   'state-refused': 'The document\'s saved state can\'t be read.',
 };
 
-const LOAD_DENIALS: Partial<Record<string, Exclude<ConnectionDenial, 'access' | 'sync-failed'>>> = {
+const REFUSALS: Partial<Record<string, Exclude<ConnectionDenial, 'sync-failed'>>> = {
+  [ACCESS_DENIED]: 'access',
   [LOAD_REFUSED]: 'load-refused',
   [STATE_REFUSED]: 'state-refused',
 };
@@ -356,14 +357,15 @@ export function createProviderFactory({ visibleOrigin, accountId, linkKey, WebSo
       if (cached) recordSaveRefusal(accountId, id, message.code);
     });
     network.on('authenticationFailed', ({ reason }: { reason: string }) => {
-      if (reason === 'collaboration.service-unavailable') {
-        // Keep the native reconnect policy active for temporary Django outages.
+      const denial = REFUSALS[reason];
+      if (!denial) {
+        // Only an explicit refusal is final; anything else, such as a temporary Django outage,
+        // keeps the native reconnect policy active.
         websocket.webSocket?.close();
         return;
       }
       websocket.disconnect();
       status = 'error';
-      const denial = LOAD_DENIALS[reason] ?? 'access';
       network.notify('connection-error', { reason: DENIALS[denial], denial });
     });
     function pageHide() {

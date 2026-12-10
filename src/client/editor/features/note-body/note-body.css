@@ -16,12 +16,21 @@
   content: none;
 }
 
-.remdo-outline li.list-nested-item:not([data-zoom-flatten='true']) > :is(ul, ol) > li.list-item.note-body {
-  margin-left: calc(-1 * (var(--remdo-nested-indent) + var(--remdo-bullet-allowance)));
+.remdo-outline li.list-nested-item {
+  --parent-marker-inset: var(--remdo-bullet-allowance);
+  --parent-text-inset: var(--parent-marker-inset);
 }
 
-.remdo-outline li.list-item[data-checkbox] + li.list-nested-item > :is(ul, ol) > li.list-item.note-body {
-  padding-left: var(--remdo-checklist-allowance);
+.remdo-outline li.list-item[data-checkbox] + li.list-nested-item {
+  --parent-text-inset: var(--remdo-checklist-allowance);
+}
+
+.remdo-outline li.list-nested-item > :is(ul, ol) > li.list-item.note-body {
+  padding-left: var(--parent-text-inset);
+}
+
+.remdo-outline li.list-nested-item:not([data-zoom-flatten='true']) > :is(ul, ol) > li.list-item.note-body {
+  margin-left: calc(-1 * (var(--remdo-nested-indent) + var(--parent-marker-inset)));
 }
 
 /* Matches the note text: a checked note strikes its bodies too. */

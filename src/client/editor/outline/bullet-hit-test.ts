@@ -125,13 +125,7 @@ export const isBulletHit = (element: HTMLElement, event: PointerEvent) => {
     }
   }
   if (isNumbered) {
-    let width = bulletWidth;
-    if (width === null && pseudoStyle) {
-      const fallbackWidth = Number.parseFloat(pseudoStyle.width);
-      if (Number.isFinite(fallbackWidth) && fallbackWidth > 0) {
-        width = fallbackWidth;
-      }
-    }
+    const width = pseudoStyle ? Number.parseFloat(pseudoStyle.width) : bulletWidth;
     if (width !== null && Number.isFinite(width) && width > 0) {
       const start = liRect.left + (bulletLeft !== null && Number.isFinite(bulletLeft) ? bulletLeft : 0);
       const end = start + width;
@@ -181,6 +175,7 @@ export const isBulletHit = (element: HTMLElement, event: PointerEvent) => {
 };
 
 export const isCheckboxHit = (element: HTMLElement, event: PointerEvent) => {
+  if (!element.hasAttribute('data-checkbox')) return false;
   let pseudoStyle: CSSStyleDeclaration | null = null;
   const baseStyle = globalThis.getComputedStyle(element);
   if (!config.isTest) {
@@ -225,9 +220,7 @@ export const isCheckboxHit = (element: HTMLElement, event: PointerEvent) => {
   if (Number.isFinite(width) && width > 0) {
     const start = liRect.left + (Number.isFinite(left) ? left : 0);
     const end = start + width;
-    if (event.clientX >= start && event.clientX <= end) {
-      return true;
-    }
+    return event.clientX >= start && event.clientX <= end;
   }
 
   const bounds = getCheckboxBounds();
