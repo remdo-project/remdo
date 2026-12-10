@@ -11,7 +11,7 @@ const CURRENT_ORIGIN = 'https://remdo.test';
 
 describe('post-auth paths', () => {
   it('builds a next search param from the current route', () => {
-    const search = createPostAuthNextSearch(new Request(`https://remdo.test${DEV_LEXICAL_DEMO_ROUTE}`));
+    const search = createPostAuthNextSearch(new URL(`https://remdo.test${DEV_LEXICAL_DEMO_ROUTE}`));
 
     expect(new URLSearchParams(search).get('next')).toBe(DEV_LEXICAL_DEMO_ROUTE);
   });

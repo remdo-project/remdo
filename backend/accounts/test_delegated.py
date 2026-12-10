@@ -313,7 +313,7 @@ class DelegatedAccessTests(TestCase):
         self.client.post("/accounts/apps-and-tokens/", {"client": CLIENT_ID})
         self.assertContains(
             self.client.get("/accounts/apps-and-tokens/"),
-            "No apps are connected, so none can reach your notebooks.",
+            "No apps are connected. Once you connect an app, it acts as you and",
         )
         self.client.logout()
         self.assertEqual(self.account(tokens["access_token"]).status_code, 401)

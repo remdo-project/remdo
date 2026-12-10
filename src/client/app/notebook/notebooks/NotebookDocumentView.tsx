@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { useUserDataRuntime } from '#client/app/user-data/user-data';
@@ -11,12 +11,13 @@ import { useDocumentSearchShortcut } from '#client/app/notebook/useDocumentSearc
 import Editor from '#client/editor/shell/Editor';
 import { KeyboardReference } from '#client/editor/shell/KeyboardReference';
 import { EditorViewProvider, useEditorViewActions, useEditorSession, useZoomPath } from '#client/editor/view/EditorViewProvider';
-import { APP_TITLE, formatNavigationLabel } from '#client/ui/navigation-label';
+import { formatNavigationLabel } from '#client/ui/navigation-label';
 import { notebookRoom } from '#platform/net/notebook-room';
 import { DocumentMenu } from '../document/DocumentMenu';
 import { DocumentSearchInput, DocumentSearchResults } from '../document/DocumentSearch';
 import DocumentToolbar from '../document/DocumentToolbar';
 import { useDocumentDialogs } from '../document/useDocumentDialogs';
+import { useNotebookPageTitle } from '../document/useNotebookPageTitle';
 import { noteMenuTargetHandlers } from '../document/note-menu-target';
 import { useFocusEditorInput } from '../document/useFocusEditorInput';
 import { NotebookNameField } from './NotebookNameField';
@@ -40,6 +41,7 @@ export function NotebookDocumentView({
   zoomNoteId,
   zoomRequestId,
   onZoomNoteIdChange,
+  onAccessDenied,
   onClose,
   onDeleted,
   onOpenRef,
@@ -50,6 +52,7 @@ export function NotebookDocumentView({
   zoomNoteId: string | null;
   zoomRequestId?: number;
   onZoomNoteIdChange: (noteId: string | null, zoomRequestId: number) => void;
+  onAccessDenied: () => void;
   onClose: () => void;
   onDeleted: () => void;
   onOpenRef: (ref: string) => void;
@@ -57,6 +60,7 @@ export function NotebookDocumentView({
   return (
     <EditorViewProvider docId={notebook.getId()} onZoomNoteIdChange={onZoomNoteIdChange} zoomNoteId={zoomNoteId} zoomRequestId={zoomRequestId}>
       <NotebookDocument
+        onAccessDenied={onAccessDenied}
         onClose={onClose}
         onDeleted={onDeleted}
         onOpenRef={onOpenRef}
@@ -68,10 +72,11 @@ export function NotebookDocumentView({
   );
 }
 
-function NotebookDocument({ notebook, notebooks, zoomed, onClose, onDeleted, onOpenRef }: {
+function NotebookDocument({ notebook, notebooks, zoomed, onAccessDenied, onClose, onDeleted, onOpenRef }: {
   notebook: NotebookEntry;
   notebooks: readonly NotebookEntry[];
   zoomed: boolean;
+  onAccessDenied: () => void;
   onClose: () => void;
   onDeleted: () => void;
   onOpenRef: (ref: string) => void;
@@ -122,14 +127,15 @@ function NotebookDocument({ notebook, notebooks, zoomed, onClose, onDeleted, onO
   const sharing = notebook.getSharing();
   const shareLabels = {
     private: 'Share notebook — Private · Only you have access',
-    'shared-by-you': `Share notebook — Shared by you · ${notebook.getMembers().length + 1} people have access`,
+    'shared-by-you': [
+      'Share notebook — Shared by you',
+      ...(notebook.getMembers().length > 0 ? [`${notebook.getMembers().length + 1} people have access`] : []),
+      ...(notebook.getLink()?.role === 'view' ? ['Anyone with the link can view'] : []),
+    ].join(' · '),
     'shared-with-you': `View notebook access — Shared with you · You can ${notebook.getRole() === 'view' ? 'view' : 'edit'}`,
   };
   const label = formatNavigationLabel(name);
-  const titleItem = zoomPath.at(-1) ?? null;
-  const pageTitle = titleItem
-    ? `${formatNavigationLabel(titleItem.label)} · ${label} · ${APP_TITLE}`
-    : `${label} · ${APP_TITLE}`;
+  useNotebookPageTitle(label, zoomPath);
 
   const focusEditorInput = useFocusEditorInput(shellRef);
   const otherNotebooks = useMemo(() => notebooks.filter((entry) => entry.getId() !== id), [id, notebooks]);
@@ -154,11 +160,6 @@ function NotebookDocument({ notebook, notebooks, zoomed, onClose, onDeleted, onO
   const targetHeader = () => {
     if (!shellRef.current?.querySelector('[data-note-menu]')) setMenuTarget('header');
   };
-
-  useEffect(() => {
-    document.title = pageTitle;
-    return () => { document.title = APP_TITLE; };
-  }, [pageTitle]);
 
   return (
     <div className="document-editor-shell" data-menu-target={activeMenuTarget} ref={shellRef}>
@@ -249,6 +250,7 @@ function NotebookDocument({ notebook, notebooks, zoomed, onClose, onDeleted, onO
             docId={id}
             room={notebookRoom(id)}
             accountId={userId}
+            onAccessDenied={onAccessDenied}
             onSelectHome={onClose}
             statusPortalRoot={statusHost}
             editingToolbarPortalRoot={editingToolbarHost}

@@ -3,7 +3,7 @@ import { HocuspocusProvider, HocuspocusProviderWebsocket, WebSocketStatus } from
 import { trace } from '#platform/log';
 import { createLocalPersistence } from './local-persistence';
 import type { LocalPersistence } from './local-persistence';
-import { CollaborationUnavailableError, DocumentAccessDeniedError, LOAD_REFUSED, STATE_REFUSED } from '#platform/net/collaboration-errors';
+import { ACCESS_DENIED, CollaborationUnavailableError, DocumentAccessDeniedError, LOAD_REFUSED, STATE_REFUSED } from '#platform/net/collaboration-errors';
 import { decodePersistenceMessage } from '#platform/net/persistence-barrier';
 import * as Y from 'yjs';
 
@@ -162,6 +162,8 @@ function tryDeleteIndexedDbProbe(indexedDb: IDBFactory) {
 interface CollaborationEndpointOptions {
   visibleOrigin?: string;
   accountId?: string;
+  /** A notebook link's key, which authorizes the connection when the session grants nothing. */
+  linkKey?: string;
   WebSocketPolyfill?: typeof WebSocket;
 }
 
@@ -171,7 +173,8 @@ const DENIALS: Record<Exclude<ConnectionDenial, 'sync-failed'>, string> = {
   'state-refused': 'The document\'s saved state can\'t be read.',
 };
 
-const LOAD_DENIALS: Partial<Record<string, Exclude<ConnectionDenial, 'access' | 'sync-failed'>>> = {
+const REFUSALS: Partial<Record<string, Exclude<ConnectionDenial, 'sync-failed'>>> = {
+  [ACCESS_DENIED]: 'access',
   [LOAD_REFUSED]: 'load-refused',
   [STATE_REFUSED]: 'state-refused',
 };
@@ -214,7 +217,7 @@ class SessionWebsocket extends HocuspocusProviderWebsocket {
   }
 }
 
-export function createProviderFactory({ visibleOrigin, accountId, WebSocketPolyfill }: CollaborationEndpointOptions = {}): ProviderFactory {
+export function createProviderFactory({ visibleOrigin, accountId, linkKey, WebSocketPolyfill }: CollaborationEndpointOptions = {}): ProviderFactory {
   return (id, docMap) => {
     let doc = docMap.get(id);
     if (!doc) {
@@ -229,7 +232,7 @@ export function createProviderFactory({ visibleOrigin, accountId, WebSocketPolyf
       autoConnect: false,
       ...(WebSocketPolyfill ? { WebSocketPolyfill } : {}),
     });
-    const network = new LexicalNetworkProvider({ name: id, document: doc, websocketProvider: websocket });
+    const network = new LexicalNetworkProvider({ name: id, document: doc, websocketProvider: websocket, token: linkKey ?? null });
     let status: CollaborationProviderConnectionStatus = 'offline';
     let localPersistenceStatus: LocalPersistenceStatus = accountId ? 'loading' : 'disabled';
     let saveRefusal: string | null = null;
@@ -314,14 +317,15 @@ export function createProviderFactory({ visibleOrigin, accountId, WebSocketPolyf
       network.notify('save-refusal', saveRefusal);
     });
     network.on('authenticationFailed', ({ reason }: { reason: string }) => {
-      if (reason === 'collaboration.service-unavailable') {
-        // Keep the native reconnect policy active for temporary Django outages.
+      const denial = REFUSALS[reason];
+      if (!denial) {
+        // Only an explicit refusal is final; anything else, such as a temporary Django outage,
+        // keeps the native reconnect policy active.
         websocket.webSocket?.close();
         return;
       }
       websocket.disconnect();
       status = 'error';
-      const denial = LOAD_DENIALS[reason] ?? 'access';
       network.notify('connection-error', { reason: DENIALS[denial], denial });
     });
     function pageHide() {

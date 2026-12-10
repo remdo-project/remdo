@@ -1,7 +1,9 @@
 from datetime import UTC, datetime
 
 from accounts.models import User
-from django.test import TestCase
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+from django.test import TestCase, TransactionTestCase
 from documents.models import Document, DocumentContent, DocumentGrant
 from notes import service as notes
 
@@ -97,3 +99,34 @@ class EditorImportTests(TestCase):
         with self.assertRaisesMessage(ImportFailed, long.pk):
             import_documents(export)
         self.assertFalse(Workspace.objects.filter(pk__in=Document.objects.values("pk")).exists())
+
+
+class EditorImportMigrationTests(TransactionTestCase):
+    # Main's schema before the text format.
+    before = [
+        ("accounts", "0004_verify_existing_email_addresses"),
+        ("documents", "0003_documentcontent"),
+        ("workspaces", "0004_open_head_and_document_state"),
+    ]
+
+    def tearDown(self):
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
+
+    def test_import_documents_while_upgrading_main(self):
+        executor = MigrationExecutor(connection)
+        executor.migrate(self.before)
+        apps = executor.loader.project_state(self.before).apps
+        owner = apps.get_model("accounts", "User").objects.create(email="owner@example.test")
+        member = apps.get_model("accounts", "User").objects.create(email="member@example.test")
+        document = apps.get_model("documents", "Document").objects.create(
+            owner=owner, title="Plans"
+        )
+        apps.get_model("documents", "DocumentGrant").objects.create(document=document, user=member)
+
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
+
+        workspace = Workspace.objects.get(pk=document.pk)
+        self.assertEqual((workspace.name, workspace.owner_id), ("Plans", owner.pk))
+        self.assertEqual(list(workspace.members.values_list("user", flat=True)), [member.pk])

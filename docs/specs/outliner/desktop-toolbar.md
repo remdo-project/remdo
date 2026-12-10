@@ -8,8 +8,8 @@ action's owner defines its operation.
 
 The toolbar is present in a document view on devices outside the
 [touch toolbar's presence](./mobile-toolbar.md#presence). It remains visible when
-there is no eligible formatting selection. Home and an unavailable document have
-no editing toolbar.
+there is no eligible formatting selection. Home, an unavailable document, and a
+[link view](../access/access-control.md#notebook-links) have no editing toolbar.
 
 The row sits beside the [location heading](./location-header.md), using bare
 icons without a surrounding background or border. When space is tight, it

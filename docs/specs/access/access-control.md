@@ -8,9 +8,9 @@ state and collaborative document state a user can access.
 
 User-facing access to a source is authenticated by a session, a
 [delegated access](#delegated-access) token, or, for Git, an
-[access token](#access-tokens), on the server that owns it.
-RemDo does not expose anonymous documents, public documents, document-access
-links carrying bearer credentials, or a local-only no-login mode.
+[access token](#access-tokens), on the server that owns it, or granted by a
+[notebook link](#notebook-links). Beyond notebook links, RemDo exposes no
+anonymous or public documents and has no local-only no-login mode.
 
 ## Authenticated App Access
 
@@ -74,7 +74,7 @@ authorization sources of truth. Session UI and [client metadata caches](../../ar
 their results but do not authorize a request.
 
 The client metadata runtime starts only inside the authenticated app. Login,
-administration and offline surfaces render outside that runtime,
+administration, offline and signed-out [link view](#notebook-links) surfaces render outside that runtime,
 including when the surface requires an authenticated session. A browser may
 cache its last validated bootstrap for offline reopen.
 
@@ -136,7 +136,8 @@ change it, only its owner can delete it, and other users are refused as if it
 didn't exist. [Note operations](../outliner/note-operations.md) offer a member who can view only Read and
 refuse each change they request. **Deterministic.**
 
-Only the owner can add a member to a notebook or change a member's role.
+Only the owner can add a member to a notebook, change a member's role, or
+remove a member; removing someone who isn't a member changes nothing.
 Sharing identifies the recipient by email and gives the role the owner chooses;
 a membership is created only when that email matches an account on the
 source's server. Adding an existing member sets their role. Only the owner
@@ -146,9 +147,56 @@ their own role.
 
 Django authorizes each [collaboration connection](../../architecture.md#collaboration-credentials-and-paths) to a notebook's document
 using its browser session; other users are denied before document content loads.
-A member who can view connects read-only: the collaboration server refuses
-their updates. A role change closes the member's open connections to the
-notebook's document, so each reconnects under its new role.
+A member who can view connects read-only. A read-only connection only
+receives: the collaboration server takes none of its updates or presence, so
+others in the notebook don't see it. A role change or removal closes the
+member's open connections to the notebook's document, so each reconnects under
+its new role or is refused. A refused open notebook leaves for [Home](../outliner/home.md)
+with a notice that the notebook is unavailable, unless its URL holds the
+notebook's link and the user's notebooks no longer include it; it then
+continues in the [link view](#notebook-links).
+
+### Notebook links
+
+A notebook's owner sets its link to **No access**, as a new notebook's is, or
+**Can view**. While it is Can view, the link is the notebook's URL with a key in
+its fragment, `/n/<notebookId>#key=<key>`, or a zoomed note's,
+`/n/<notebookId>_<noteId>#key=<key>`. The key is a random secret of at least
+128 bits. The client sends it to the API in a request header and to the
+collaboration server in its authentication message, never in a request URL, so
+it reaches no request line, log, or `Referer`. The server stores the key so the
+owner can copy the link again; only the owner receives it.
+
+- **Issuance.** Setting the link to Can view issues a new key. Setting the role
+  it already has changes nothing.
+- **Resolution.** Anyone holding the link, signed in or not, reads the
+  notebook's name, its owner's display name, and its document, connecting
+  read-only. The key opens nothing else: note operations, Git, and every other
+  API refuse it. A session that grants access to the notebook keeps its own
+  role, and the key applies only when it grants none. Opening a link never adds
+  the notebook to the visitor's notebooks. **Deterministic.**
+- **Regeneration.** **Reset link** issues a new key while the link is Can view.
+- **Revocation.** Reset and No access end the old key at once and close the
+  collaboration connections it opened; members' connections stay open.
+  Deleting the notebook ends its link. **Deterministic.**
+- **Invalid link.** A wrong key, a link with No access, and a missing notebook
+  are refused alike, so a refusal reveals nothing about the notebook.
+  **Deterministic.**
+
+App pages, a notebook's link included, are excluded from search indexing.
+
+The link view shows the notebook read-only under the site header: its title,
+**Shared by** its owner's name, and a banner stating that it is viewed with a
+link, read-only, with **Sign in** when signed out, or that it isn't added to the
+visitor's notebooks when signed in. It offers zooming and searching the
+document; the breadcrumb starts at the notebook, after **Home** when signed in.
+It offers no editing toolbar, sharing, status, or menu action that changes
+anything, and keeps nothing of the notebook on the device. Its **Sign in**
+returns to the link: the key waits in the tab, never in sign-in's address, and
+is restored to the fragment once. A refused link, on opening or when a
+reset or No access ends it while open, shows that the link doesn't open a
+notebook and to ask its owner for a new one, with **Sign in**, or **Go to Home**
+when signed in.
 
 ### Notebook sharing
 
@@ -162,7 +210,10 @@ shows the current member list.
 
 The owner's member list includes **You · Owner** and, in the order they were
 added, each member with a role select. Choosing a role applies it at once and
-reports the result against the member's address. The form chooses the role to
+reports the result against the member's address. After the roles, set apart,
+the select offers **Remove access**. Choosing it from the open list removes
+the member at once and reports it the same way; stepping through a closed
+select's choices never removes anyone. The form chooses the role to
 give, **Can edit** by default, beside **Add access**, gives **Add access**
 consistent primary emphasis, and identifies a typed, unsubmitted address as
 not yet added. It states
@@ -176,6 +227,19 @@ Because a rejection reveals whether an address has an account, each user's
 additions of addresses that aren't members are rate limited, whether or not
 they succeed; a limited addition reports that the user should try again later.
 Role changes reveal nothing and aren't limited.
+
+An address no account uses is reported as such. While the notebook's link is
+Can view, the report offers to email the link from the owner's own mail app,
+addressed to them and subject to the notebook's name; otherwise it says to turn
+the link on.
+
+After the add form, the owner's surface shows the
+[notebook's link](#notebook-links): **Anyone with the link** with a **No access** or
+**Can view** select. While Can view, it shows the link read-only with **Copy**,
+states that anyone who has it can read the notebook without an account, and
+offers **Reset link** to cut them off; the member list then omits that only the
+owner has access. While No access, it states that only the people listed can
+open the notebook. Each change applies at once and reports its result.
 
 The email field shows a green border and a checkmark as a well-formed address is
 typed, requiring a dotted domain except for `localhost`. Format errors appear on
@@ -348,7 +412,8 @@ do now.
 - Consider offering a readable export before document deletion.
 - Consider password changes when adding account self-service.
 - Add audit logging and rate limiting to future public-policy changes.
-- Define anonymous access and public documents.
+- Define public documents.
+- Consider links that can edit once users ask for them.
 - Define a local-only no-login mode.
 
 ## References

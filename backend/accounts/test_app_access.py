@@ -87,6 +87,8 @@ class AppAccessTests(TestCase):
 
     def test_an_app_that_can_view_its_users_notebook_cant_delete_share_or_list_members(self):
         WorkspaceMember.objects.create(workspace=self.own, user=self.other, role="edit")
+        self.own.link_key = "k" * 22
+        self.own.save(update_fields=["link_key"])
         self.limit(own="view")
 
         delete = [{"op": "delete", "target": self.own.pk, "withChildren": True}]
@@ -97,14 +99,32 @@ class AppAccessTests(TestCase):
             headers=self.bearer(),
             content_type="application/json",
         )
+        link = f"/api/notebooks/{self.own.pk}/link"
+        linked = [
+            self.client.put(
+                link, {"role": "none"}, content_type="application/json", headers=self.bearer()
+            ),
+            self.client.post(link, headers=self.bearer()),
+        ]
+        removed = self.client.delete(
+            f"/api/notebooks/{self.own.pk}/members/{self.other.pk}", headers=self.bearer()
+        )
         listed = self.client.get("/api/notebooks", headers=self.bearer()).json()
 
         self.assertTrue(Workspace.objects.filter(pk=self.own.pk).exists())
         self.assertEqual((refused.code, str(refused)), ("PERMISSION_DENIED", APPS_CAN_VIEW))
         self.assertEqual((shared.status_code, shared.json()["detail"]), (403, APPS_CAN_VIEW))
+        self.assertEqual((removed.status_code, removed.json()["detail"]), (403, APPS_CAN_VIEW))
         self.assertEqual(WorkspaceMember.objects.get(workspace=self.own).role, "edit")
         self.assertEqual(
-            listed, [{"id": self.own.pk, "sharedBy": None, "role": "view", "members": []}]
+            [(response.status_code, response.json()["detail"]) for response in linked],
+            [(403, APPS_CAN_VIEW)] * 2,
+        )
+        self.own.refresh_from_db()
+        self.assertEqual(self.own.link_key, "k" * 22)
+        self.assertEqual(
+            listed,
+            [{"id": self.own.pk, "sharedBy": None, "role": "view", "members": [], "link": None}],
         )
 
     def test_limited_apps_create_no_notebook(self):
@@ -158,7 +178,7 @@ class AppsAndTokensPageTests(TestCase):
 
         self.assertFalse(self.user_now().apps_edit_all)
         self.assertEqual(AppNotebook.objects.get(user=self.user).role, "edit")
-        self.assertContains(page, "An app you connect acts as you and can edit 1 notebook, and no")
+        self.assertContains(page, "it acts as you and can edit 1 notebook, and no")
 
         self.post(app_notebook_remove=AppNotebook.objects.get(user=self.user).pk)
         self.post(apps_edit_all="on")

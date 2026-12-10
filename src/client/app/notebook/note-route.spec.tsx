@@ -10,20 +10,26 @@ import { FOCUS_DOCUMENT_SEARCH_STATE } from './useDocumentSearchShortcut';
 
 // The views behind the route join live rooms, which this test of the choice between them doesn't run.
 vi.mock('./notebooks/NotebookDocumentView', () => ({
-  NotebookDocumentView: ({ notebook, zoomNoteId, onZoomNoteIdChange, onClose, onDeleted }: {
+  NotebookDocumentView: ({ notebook, zoomNoteId, onZoomNoteIdChange, onClose, onDeleted, onAccessDenied }: {
     notebook: { getId: () => string };
     zoomNoteId: string | null;
     onZoomNoteIdChange: (noteId: string | null, zoomRequestId: number) => void;
     onClose: () => void;
     onDeleted: () => void;
+    onAccessDenied: () => void;
   }) => (
     <>
       <p>{`notebook ${notebook.getId()} zoomed to ${zoomNoteId}`}</p>
       <button onClick={() => onZoomNoteIdChange('note1', 1)} type="button">Zoom</button>
       <button onClick={onClose} type="button">Close</button>
+      <button onClick={onAccessDenied} type="button">Refuse document connection</button>
       <button onClick={onDeleted} type="button">Deleted</button>
     </>
   ),
+}));
+
+vi.mock('./LinkNotebookRoute', () => ({
+  LinkNotebookRoute: ({ linkKey }: { linkKey: string }) => <p>{`Viewing with ${linkKey}`}</p>,
 }));
 
 let client: QueryClient;
@@ -34,14 +40,14 @@ function Home() {
   return <p>{`Home ${JSON.stringify(location.state)}`}</p>;
 }
 
-function renderRoute(path: string) {
+function renderRoute(path: string, linkKey: string | null = null) {
   const router = createMemoryRouter([
     // Like the app's, Home's loader keeps the route open while it runs.
     { path: '/', loader: () => new Promise((resolve) => { setTimeout(resolve, 50, null); }), element: <Home /> },
     {
       path: 'n/:docRef',
       loader: ({ params }) => parseDocumentRef(params.docRef),
-      element: <NoteRoute />,
+      element: <NoteRoute linkKey={linkKey} />,
       hydrateFallbackElement: <div />,
     },
   ], { initialEntries: [path] });
@@ -94,6 +100,82 @@ it('returns Home with a notice for an ID the account lists no notebook for', asy
   renderRoute('/n/other');
 
   expect(await screen.findByText('Home {"notebookUnavailable":true}')).toBeInTheDocument();
+});
+
+it('replaces a still-listed notebook with the Home notice when collaboration refuses access', async () => {
+  serveNotebooks([{ id: 'trip', text: 'Trip', sharedBy: null, members: [] }]);
+  const router = renderRoute('/n/trip');
+  fireEvent.click(await screen.findByRole('button', { name: 'Refuse document connection' }));
+
+  expect(await screen.findByText('Home {"notebookUnavailable":true}')).toBeInTheDocument();
+  expect(router.state.historyAction).toBe('REPLACE');
+});
+
+it('opens a notebook through its link once the list read after a refused connection drops it', async () => {
+  const { server } = serveNotebooks([{ id: 'trip', text: 'Trip', sharedBy: null, members: [] }]);
+  renderRoute('/n/trip', 'linkKey');
+  const refuse = await screen.findByRole('button', { name: 'Refuse document connection' });
+  server.notebooks = [];
+  fireEvent.click(refuse);
+
+  expect(await screen.findByText('Viewing with linkKey')).toBeInTheDocument();
+});
+
+it('returns Home with a notice, not the link, when the list read after a refused connection still lists the notebook', async () => {
+  serveNotebooks([{ id: 'trip', text: 'Trip', sharedBy: null, members: [] }]);
+  renderRoute('/n/trip', 'linkKey');
+  fireEvent.click(await screen.findByRole('button', { name: 'Refuse document connection' }));
+
+  expect(await screen.findByText('Home {"notebookUnavailable":true}')).toBeInTheDocument();
+});
+
+it('waits out a list read cancelled by a newer one before deciding a refused connection', async () => {
+  const { server, fetch } = serveNotebooks([{ id: 'trip', text: 'Trip', sharedBy: null, members: [] }]);
+  const router = renderRoute('/n/trip', 'linkKey');
+  const refuse = await screen.findByRole('button', { name: 'Refuse document connection' });
+  const served = fetch.getMockImplementation()!;
+  let held = false;
+  fetch.mockImplementationOnce(async () => { held = true; return await new Promise<Response>(() => {}); });
+  fireEvent.click(refuse);
+  await waitFor(() => expect(held).toBe(true));
+
+  // As the document list's notice does: cancel the read in flight, then read again.
+  await act(() => client.cancelQueries({ queryKey: NOTES_QUERY_KEY }));
+  server.notebooks = [];
+  fetch.mockImplementation(served);
+  await act(() => client.invalidateQueries({ queryKey: NOTES_QUERY_KEY }));
+
+  expect(await screen.findByText('Viewing with linkKey')).toBeInTheDocument();
+  await waitFor(() => expect(router.state.navigation.state).toBe('idle'));
+  expect(router.state.location.pathname).toBe('/n/trip');
+});
+
+it('returns Home with a notice when a notebook shared again after its link view refuses the connection', async () => {
+  const { server } = serveNotebooks([]);
+  renderRoute('/n/trip', 'linkKey');
+  await screen.findByText('Viewing with linkKey');
+
+  server.notebooks = [{ id: 'trip', text: 'Trip', sharedBy: null, members: [] }];
+  await act(() => client.invalidateQueries({ queryKey: NOTES_QUERY_KEY }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Refuse document connection' }));
+
+  expect(await screen.findByText('Home {"notebookUnavailable":true}')).toBeInTheDocument();
+});
+
+it('opens an unlisted notebook through its link', async () => {
+  serveNotebooks([{ id: 'trip', text: 'Trip', sharedBy: null, members: [] }]);
+  renderRoute('/n/other', 'linkKey');
+
+  expect(await screen.findByText('Viewing with linkKey')).toBeInTheDocument();
+});
+
+it('keeps leaving without a notice when collaboration refuses the notebook it deleted', async () => {
+  serveNotebooks([{ id: 'trip', text: 'Trip', sharedBy: null, members: [] }]);
+  renderRoute('/n/trip');
+  fireEvent.click(await screen.findByRole('button', { name: 'Deleted' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Refuse document connection' }));
+
+  expect(await screen.findByText('Home null')).toBeInTheDocument();
 });
 
 it('reports the notebook list with Retry when it doesn\'t load', async () => {

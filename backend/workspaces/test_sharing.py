@@ -46,12 +46,28 @@ class WorkspaceSharingTests(TestCase):
         notify.assert_called_once_with({self.owner.pk, self.member.pk})
         self.assertEqual(
             self.listing(self.owner),
-            [{"id": self.workspace.pk, "sharedBy": None, "role": "owner", "members": [added]}],
+            [
+                {
+                    "id": self.workspace.pk,
+                    "sharedBy": None,
+                    "role": "owner",
+                    "members": [added],
+                    "link": {"role": "none", "key": None},
+                }
+            ],
         )
         owner = {"userId": str(self.owner.pk), "email": "owner@example.test", "name": "Olga"}
         self.assertEqual(
             self.listing(self.member),
-            [{"id": self.workspace.pk, "sharedBy": owner, "role": "edit", "members": []}],
+            [
+                {
+                    "id": self.workspace.pk,
+                    "sharedBy": owner,
+                    "role": "edit",
+                    "members": [],
+                    "link": None,
+                }
+            ],
         )
         self.assertEqual(self.listing(self.other), [])
 
@@ -73,6 +89,34 @@ class WorkspaceSharingTests(TestCase):
         self.assertEqual(list_changed.call_count, 2)
         self.assertEqual(self.listing(self.member)[0]["role"], "edit")
 
+    def test_the_owner_removes_a_member_closing_their_connections(self):
+        WorkspaceMember.objects.create(workspace=self.workspace, user=self.member)
+        removal = f"/api/notebooks/{self.workspace.pk}/members/{self.member.pk}"
+        self.client.force_login(self.owner)
+
+        with (
+            patch("workspaces.views.notify_document_list_changed") as list_changed,
+            patch("workspaces.views.notify_access_changed") as access_changed,
+        ):
+            removed = self.client.delete(removal)
+            again = self.client.delete(removal)
+
+        self.assertEqual([removed.status_code, again.status_code], [204, 204])
+        access_changed.assert_called_once_with(self.workspace.pk, self.member.pk)
+        list_changed.assert_called_once_with({self.owner.pk, self.member.pk})
+        self.assertEqual(self.listing(self.owner)[0]["members"], [])
+        self.assertEqual(self.listing(self.member), [])
+
+    def test_only_the_owner_removes_members(self):
+        WorkspaceMember.objects.create(workspace=self.workspace, user=self.member, role="edit")
+        removal = f"/api/notebooks/{self.workspace.pk}/members/{self.member.pk}"
+
+        for user, status in ((self.member, 403), (self.other, 404)):
+            with self.subTest(user=user.email):
+                self.client.force_login(user)
+                self.assertEqual(self.client.delete(removal).status_code, status)
+        self.assertTrue(self.workspace.members.filter(user=self.member).exists())
+
     def test_only_the_owner_adds_members_and_only_existing_accounts(self):
         WorkspaceMember.objects.create(workspace=self.workspace, user=self.member)
 
@@ -83,7 +127,7 @@ class WorkspaceSharingTests(TestCase):
                 self.owner,
                 "nobody@example.test",
                 400,
-                {"email": ["No account with this email exists on this server."]},
+                {"email": ["No account uses this address."], "noAccount": True},
             ),
             (self.owner, "owner@example.test", 400, {"email": ["You already own this notebook."]}),
         ):

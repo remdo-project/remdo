@@ -1,14 +1,16 @@
-import { Avatar, Button, Group, InputBase, Stack, Text, VisuallyHidden } from '@mantine/core';
+import { Anchor, Avatar, Button, Group, InputBase, Stack, Text, VisuallyHidden } from '@mantine/core';
 import { IconCheck, IconChevronDown } from '@tabler/icons-react';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Button as AriaButton, ComboBox, Input, ListBox, ListBoxItem, Popover, Select, SelectValue } from 'react-aria-components';
+import { Button as AriaButton, ComboBox, Input, ListBox, ListBoxItem, ListBoxSection, Popover, Select, SelectValue } from 'react-aria-components';
 import { Icon } from '#client/ui/Icon';
 import { RemdoDialog } from '#client/ui/RemdoDialog';
+import { createDocumentPath, createLinkFragment } from '#document-routes';
+import { CopyField } from './CopyField';
 import { TokensPageLink } from './TokensPageLink';
 import { tokenScope, useNotebookApps, useNotebookTokens } from './use-notebook-access';
 import type { AppRole } from './use-notebook-access';
-import { useNotebooks } from './use-notebooks';
-import type { MemberRole, NotebookMember } from './use-notebooks';
+import { NoAccountError, useNotebooks } from './use-notebooks';
+import type { LinkRole, MemberRole, NotebookEntry, NotebookLink, NotebookMember } from './use-notebooks';
 
 type ShareState =
   | { status: 'idle' | 'pending' }
@@ -18,22 +20,34 @@ const ROLE_LABELS: Record<AppRole, string> = { none: 'No access', view: 'Can vie
 
 const MEMBER_ROLES: MemberRole[] = ['view', 'edit'];
 
+const LINK_ROLES: LinkRole[] = ['none', 'view'];
+
 const CAN: Record<AppRole, string> = { none: "can't open", view: 'can view', edit: 'can edit' };
 
-function RoleSelect<Role extends AppRole>({ label, value, onChange, isDisabled, roles }: {
+const REMOVE = 'remove';
+
+function RoleSelect<Role extends AppRole>({ label, value, onChange, onRemove, isDisabled, roles }: {
   label: string;
   value: Role;
   onChange: (role: Role) => void;
+  onRemove?: () => void;
   isDisabled?: boolean;
   roles: readonly Role[];
 }) {
-  const items = roles.map((id) => ({ id, label: ROLE_LABELS[id] }));
+  const openRef = useRef(false);
+  const choose = (key: unknown) => {
+    // A closed select also steps through its options by arrow key or typed letter.
+    if (key === REMOVE) {
+      if (openRef.current) onRemove?.();
+    } else if (key !== value) onChange(key as Role);
+  };
   return (
     <Select
       aria-label={label}
       className="document-share-role"
       isDisabled={isDisabled}
-      onChange={(key) => { if (key !== value) onChange(key as Role); }}
+      onChange={choose}
+      onOpenChange={(isOpen) => { openRef.current = isOpen; }}
       value={value}
     >
       <AriaButton className="document-share-role-button">
@@ -41,11 +55,101 @@ function RoleSelect<Role extends AppRole>({ label, value, onChange, isDisabled, 
         <Icon aria-hidden icon={IconChevronDown} size={14} />
       </AriaButton>
       <Popover className="document-share-suggestions document-share-role-options" placement="bottom end">
-        <ListBox className="document-share-suggestions-list" items={items}>
-          {(role) => <ListBoxItem className="document-share-suggestion" id={role.id}>{role.label}</ListBoxItem>}
+        <ListBox className="document-share-suggestions-list">
+          {roles.map((role) => <ListBoxItem className="document-share-suggestion" id={role} key={role}>{ROLE_LABELS[role]}</ListBoxItem>)}
+          {onRemove && (
+            <ListBoxSection className="document-share-role-remove">
+              <ListBoxItem className="document-share-suggestion" id={REMOVE}>Remove access</ListBoxItem>
+            </ListBoxSection>
+          )}
         </ListBox>
       </Popover>
     </Select>
+  );
+}
+
+function linkUrl(notebookId: string, link: NotebookLink | null) {
+  return link?.key ? `${location.origin}${createDocumentPath(notebookId)}${createLinkFragment(link.key)}` : null;
+}
+
+function LinkSection({ notebook, link }: { notebook: NotebookEntry; link: NotebookLink }) {
+  const [state, setState] = useState<ShareState>({ status: 'idle' });
+  const pending = state.status === 'pending';
+  const url = linkUrl(notebook.getId(), link);
+
+  const change = async (apply: () => Promise<NotebookLink>, done: string) => {
+    setState({ status: 'pending' });
+    try {
+      // A change made elsewhere at the same moment can leave the link otherwise than asked.
+      const changed = await apply();
+      setState({ status: 'success', message: changed.role === 'view' ? done : 'The link no longer opens this notebook.' });
+    } catch (failure) {
+      setState({ status: 'error', message: failure instanceof Error ? failure.message : 'Could not change the link.' });
+    }
+  };
+
+  return (
+    <Stack gap="xs">
+      <Text component="h3" fw={500}>Link</Text>
+      <Group wrap="nowrap">
+        <Text style={{ flex: 1 }}>Anyone with the link</Text>
+        <RoleSelect
+          isDisabled={pending}
+          label="Access for anyone with the link"
+          onChange={(role) => {
+            void change(() => notebook.setLinkRole(role), 'Anyone with the link can view this notebook.');
+          }}
+          roles={LINK_ROLES}
+          value={link.role}
+        />
+      </Group>
+      {url
+        ? (
+            <>
+              <CopyField label="Link to this notebook" value={url} />
+              <Text c="dimmed" size="sm">
+                Anyone who has it can read this notebook without an account.
+                {' '}
+                <Anchor
+                  c="dark.0"
+                  component="button"
+                  disabled={pending}
+                  inherit
+                  onClick={() => { void change(notebook.resetLink, 'The link was reset. The old one no longer opens this notebook.'); }}
+                  type="button"
+                  underline="always"
+                >
+                  Reset link
+                </Anchor>
+                {' '}to cut off everyone who has it.
+              </Text>
+            </>
+          )
+        : <Text c="dimmed" size="sm">Only the people above can open this notebook.</Text>}
+      {state.status === 'success' && <Text c="green" role="status" size="sm">{state.message}</Text>}
+      {state.status === 'error' && <Text c="red" role="alert" size="sm">{state.message}</Text>}
+    </Stack>
+  );
+}
+
+/** What to do for an address no account uses: mail them the link from the user's own client. */
+function NoAccount({ address, name, url }: { address: string; name: string; url: string | null }) {
+  // RFC 6068 keeps the address's `@` literal.
+  const to = address.split('@').map(encodeURIComponent).join('@');
+  const mailto = url && `mailto:${to}?subject=${encodeURIComponent(name)}&body=${encodeURIComponent(url)}`;
+  return (
+    <Text role="status" size="sm">
+      No account uses this address.
+      {' '}
+      {mailto
+        ? (
+            <>
+              <Anchor c="dark.0" href={mailto} inherit underline="always">Email them the link ↗</Anchor>
+              {' '}from your own mail app.
+            </>
+          )
+        : 'Turn on the link below to send it to them.'}
+    </Text>
   );
 }
 
@@ -64,11 +168,12 @@ export function NotebookShareDialog({ notebookId, onClose }: { notebookId: strin
   const [selectedContactId, setSelectedContactId] = useState<string | null>(null);
   const emailInputRef = useRef<HTMLInputElement>(null);
   const [emailFormat, setEmailFormat] = useState<'idle' | 'valid' | 'invalid'>('idle');
-  const [state, setState] = useState<ShareState>({ status: 'idle' });
+  const [state, setState] = useState<ShareState | { status: 'no-account'; address: string }>({ status: 'idle' });
   const [role, setRole] = useState<MemberRole>('edit');
   const [roleChange, setRoleChange] = useState<ShareState>({ status: 'idle' });
   const pending = state.status === 'pending';
   const recipients = listed?.getMembers() ?? [];
+  const link = listed?.getLink();
   const validEmailFormat = emailFormat === 'valid' && state.status === 'idle';
   const emailError = state.status === 'error'
     ? state.message
@@ -107,23 +212,38 @@ export function NotebookShareDialog({ notebookId, onClose }: { notebookId: strin
         message: `${member.email} has access. They ${CAN[member.role]} this notebook. No email was sent.`,
       });
     } catch (failure) {
+      if (failure instanceof NoAccountError) {
+        setState({ status: 'no-account', address: recipient });
+        return;
+      }
       const message = failure instanceof Error ? failure.message : 'Could not add access.';
       setState({ status: 'error', message: `${recipient}: ${message}` });
     }
   };
 
-  const changeRole = async (member: NotebookMember, next: MemberRole) => {
+  const changeMember = async (member: NotebookMember, apply: (entry: NotebookEntry) => Promise<string>, failed: string) => {
     if (!notebook) return;
     setRoleChange({ status: 'pending' });
     setState(previous => previous.status === 'success' ? { status: 'idle' } : previous);
     try {
-      const changed = await notebook.shareWith(member.email, next);
-      setRoleChange({ status: 'success', message: `${changed.email} ${CAN[changed.role]} this notebook.` });
+      setRoleChange({ status: 'success', message: await apply(notebook) });
     } catch (failure) {
-      const message = failure instanceof Error ? failure.message : 'Could not change access.';
+      const message = failure instanceof Error ? failure.message : failed;
       setRoleChange({ status: 'error', message: `${member.email}: ${message}` });
     }
   };
+
+  const changeRole = (member: NotebookMember, next: MemberRole) => changeMember(member, async (entry) => {
+    const changed = await entry.shareWith(member.email, next);
+    return `${changed.email} ${CAN[changed.role]} this notebook.`;
+  }, 'Could not change access.');
+
+  const removeMember = (member: NotebookMember) => changeMember(member, async (entry) => {
+    await entry.removeMember(member.memberUserId);
+    // Their row, the select that had focus included, is gone.
+    emailInputRef.current?.focus();
+    return `${member.email} no longer has access.`;
+  }, 'Could not remove access.');
 
   return (
     <RemdoDialog onClose={onClose} title={`Share “${name}”`}>
@@ -138,7 +258,7 @@ export function NotebookShareDialog({ notebookId, onClose }: { notebookId: strin
                 <Text style={{ flex: 1 }}>You</Text>
                 <Text c="dimmed" size="xs">Owner</Text>
               </Group>
-              {recipients.length === 0 && <Text c="dimmed" size="sm">Only you have access.</Text>}
+              {listed.getSharing() === 'private' && <Text c="dimmed" size="sm">Only you have access.</Text>}
               {recipients.map((recipient) => (
                 <Group key={recipient.memberUserId} wrap="nowrap">
                   <Avatar size="sm">{(recipient.name || recipient.email).slice(0, 1).toUpperCase()}</Avatar>
@@ -150,6 +270,7 @@ export function NotebookShareDialog({ notebookId, onClose }: { notebookId: strin
                     isDisabled={roleChange.status === 'pending'}
                     label={`Access for ${recipient.name || recipient.email}`}
                     onChange={(next) => { void changeRole(recipient, next); }}
+                    onRemove={() => { void removeMember(recipient); }}
                     roles={MEMBER_ROLES}
                     value={recipient.role}
                   />
@@ -242,10 +363,12 @@ export function NotebookShareDialog({ notebookId, onClose }: { notebookId: strin
               </Group>
               {email.trim() && state.status === 'idle' && !emailError && <Text c="dimmed" size="sm">Not added yet. Select Add access.</Text>}
               {state.status === 'success' && <Text c="green" role="status" size="sm">{state.message}</Text>}
+              {state.status === 'no-account' && <NoAccount address={state.address} name={name} url={listed ? linkUrl(listed.getId(), listed.getLink()) : null} />}
             </Stack>
           </form>
         )}
 
+        {owner && listed && link && <LinkSection link={link} notebook={listed} />}
         {listed && <YourAppsAndTokens notebookId={notebookId} />}
 
         <Group justify="flex-end">

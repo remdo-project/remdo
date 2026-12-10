@@ -27,7 +27,7 @@ export function TestEditorView({
       onZoomNoteIdChange={handleZoomNoteIdChange}
       zoomNoteId={zoomNoteId}
     >
-      <Editor docId={docId} room={room} accountId={undefined} onSelectHome={() => {}} statusPortalRoot={null} />
+      <Editor docId={docId} room={room} accountId={undefined} onAccessDenied={() => {}} onSelectHome={() => {}} statusPortalRoot={null} />
     </EditorViewProvider>
   );
 }

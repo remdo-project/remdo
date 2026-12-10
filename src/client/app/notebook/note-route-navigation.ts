@@ -6,6 +6,8 @@ import { FOCUS_DOCUMENT_SEARCH_STATE } from './useDocumentSearchShortcut';
 export function useNoteRouteNavigation(docId: string) {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  // A notebook link keeps its key there, so a zoomed note's address still opens.
+  const { hash } = useLocation();
 
   const navigateToZoomNote = useCallback((noteId: string | null, zoomRequestId: number) => {
     const nextSearch = searchParams.toString();
@@ -14,10 +16,11 @@ export function useNoteRouteNavigation(docId: string) {
       {
         pathname,
         search: nextSearch ? `?${nextSearch}` : '',
+        hash,
       },
       { replace: true, state: { zoomRequestId } }
     );
-  }, [docId, navigate, searchParams]);
+  }, [docId, hash, navigate, searchParams]);
 
   const navigateHome = useCallback(() => { void navigate('/'); }, [navigate]);
   const navigateHomeToSearch = useCallback(() => {

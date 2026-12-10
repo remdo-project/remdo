@@ -249,19 +249,22 @@ collaboration authorization.
 
 ### Collaboration credentials and paths
 
-The Django session cookie authenticates browser connections to `/collaboration`.
-Hocuspocus forwards the cookie and browser origin to Django before loading each
-requested document. Reconnecting repeats authorization; an established
+The Django session cookie authenticates browser connections to `/collaboration`;
+a [notebook link's](specs/access/access-control.md#notebook-links) key, sent in
+the authentication message, opens its notebook's room read-only. Hocuspocus
+forwards the cookie, browser origin, and any link key to Django before loading
+each requested document. Reconnecting repeats authorization; an established
 connection retains its authorization until disconnect, except that Django's
 notice of a member's role change closes that member's connections to the
-notebook's room. A notice that does not reach the hub leaves them open until
-they disconnect.
+notebook's room, and its notice of a link's reset or No access closes the
+connections the old key opened. A notice that does not reach the hub leaves
+them open until they disconnect.
 
 Private authorization, notebook content load/store, and notebook-list and notebook
 change notices are loopback-only and require the internal collaboration secret.
 Public gateways block internal routes and remove internal credential headers
 from browser traffic. The hub opens only notebook rooms, and only for browser
-sessions.
+sessions and notebook links.
 
 ## Runtime Persistence Boundary
 
@@ -272,7 +275,8 @@ failure does not become an empty document.
 ### Notebook document state
 
 A notebook's document is the hub room `notebook:<id>`, open to its owner's
-and members' browser sessions, read-only to members who can view; integrations
+and members' browser sessions, read-only to members who can view and to its
+link; integrations
 change it through
 [note operations](specs/outliner/note-operations.md). Its cache row holds the document's Yjs
 state, with the file version it builds on, and its tree; it is deleted with its
@@ -392,9 +396,10 @@ A [host without a
 viewer](specs/outliner/editor-session.md#operations-and-ownership), such as the
 [MCP server](specs/integrations/mcp.md), reports a write complete only after a
 persistence barrier, requested after synchronization while the document remains
-attached. Any connection authorized for the document may request it over that
+attached. A connection that can edit the document may request it over that
 connection. It completes only after Django commits the full current state,
-including deletion-only changes, and rejects on persistence failure.
+including deletion-only changes, and rejects on persistence failure. A
+read-only connection's request completes at once: it has nothing to persist.
 If an operation fails after changing the document, other than by
 [load-time normalization](specs/editor/lexical-outline.md#runtime-and-persistence-boundaries),
 the host reports the cause and that the write's outcome is unconfirmed: changes

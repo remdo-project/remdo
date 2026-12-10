@@ -22,7 +22,7 @@ it('opens the notebook\'s document in the editor, under Home and the notebook\'s
   render(
     <QueryClientProvider client={new QueryClient()}>
       <TestMantineProvider>
-        <NotebookDocumentView onClose={onClose} onDeleted={vi.fn()} onOpenRef={vi.fn()} onZoomNoteIdChange={vi.fn()} notebook={notebook} notebooks={[notebook]} zoomNoteId={null} />
+        <NotebookDocumentView onAccessDenied={vi.fn()} onClose={onClose} onDeleted={vi.fn()} onOpenRef={vi.fn()} onZoomNoteIdChange={vi.fn()} notebook={notebook} notebooks={[notebook]} zoomNoteId={null} />
       </TestMantineProvider>
     </QueryClientProvider>,
   );

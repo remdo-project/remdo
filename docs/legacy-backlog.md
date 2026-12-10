@@ -15,13 +15,6 @@ Rules:
 - Delete sections once fully done.
 - Move durable decisions and requirements into their owner under `docs/`.
 
-## Offline and local persistence follow-ups
-
-- Access-denied vs connection copy: opening an inaccessible document directly
-  shows "Connection unavailable" because `resolveOfflineDocumentUnavailable`
-  treats the collaboration `error` status like `disconnected`, although the
-  runtime already reports an access denial separately.
-
 ## Color standardization
 
 - Standardize the app's colors on a single accent token. `--remdo-accent`
