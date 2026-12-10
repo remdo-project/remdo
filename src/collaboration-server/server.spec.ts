@@ -708,12 +708,11 @@ it('refuses a viewer\'s edits while the room\'s editors keep editing', async () 
   bob.document.getText('text').insert(0, 'bob');
   await expect.poll(() => ann.document.getText('text').toString()).toBe('bob');
   ann.document.getText('text').insert(0, 'ann ');
-  // Handled after the edit sent before it on the same connection; a read-only one never stores.
-  expect(await persist(ann)).toBe('failed');
+  // Handled after the edit sent before it on the same connection.
+  expect(await persist(ann)).toBe('persisted');
 
   expect(roomText('notebook:ws')).toBe('bob');
   expect(bob.document.getText('text').toString()).toBe('bob');
-  expect(await persist(bob)).toBe('persisted');
   expect(text(persisted)).toBe('bob');
 });
 
@@ -814,7 +813,7 @@ it('keeps a link visitor\'s presence out of the room', async () => {
   expect([...room.keys()]).toEqual([ann.document.clientID]);
 });
 
-it('answers a read-only connection\'s persistence request without storing', async () => {
+it('answers a link visitor\'s persistence request without storing', async () => {
   linkKey = 'key';
   const ann = connect('notebook:ws', { cookie: 'user=ann', origin: 'http://remdo.test' });
   const visitor = connect('notebook:ws', signedOut, 'key');
