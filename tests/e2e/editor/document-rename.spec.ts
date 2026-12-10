@@ -127,6 +127,23 @@ test.describe('Document rename', () => {
     expect(await editor.getEditorState()).toEqual(before);
   });
 
+  test('moves Up from the first note to the end of a failed draft longer than the saved name', async ({ page, editor }) => {
+    await editor.load('basic');
+    await page.getByRole('button', { name: 'Rename notebook' }).click();
+    const name = page.getByRole('textbox', { name: 'Notebook name' });
+    const draft = 'A notebook name much longer than the one already saved';
+    await name.fill(draft);
+    await page.route('**/api/notes', route => route.abort(), { times: 1 });
+    setExpectedConsoleIssues(page, ['net::ERR_FAILED'], { mode: 'contains' });
+    await name.press('Enter');
+    await expect(page.getByRole('alert')).toHaveText('Name wasn’t saved.');
+    await noteRow(page, 'note1').getByText('note1', { exact: true }).click();
+    await page.keyboard.press('ArrowUp');
+    await expect(name).toBeFocused();
+    await page.keyboard.insertText('!');
+    await expect(name).toHaveValue(`${draft}!`);
+  });
+
   test('keeps Up inside a wrapped first note until the caret reaches its first line', async ({ page, editor }) => {
     await editor.load('basic');
     const row = noteRow(page, 'note1');

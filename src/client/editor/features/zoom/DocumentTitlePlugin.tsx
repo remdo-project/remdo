@@ -21,24 +21,19 @@ export interface DocumentTitleBindings {
   focusTitle: () => void;
 }
 
-/** Connects the editable document heading to the first note in the visible outline. */
 export function DocumentTitlePlugin({ enterOutlineRef, focusTitle }: DocumentTitleBindings) {
   const [editor] = useLexicalComposerContext();
   useImperativeHandle(enterOutlineRef, () => (action) => {
-    if (!editor.isEditable()) return;
     editor.update(() => {
       const list = $requireRootContentList();
-      let first = getFirstDescendantListItem(list);
+      let first = getFirstDescendantListItem(list)!;
       if (action === 'insert') {
-        const note = $createListItemNode();
-        $insertFirstNotes(list, [note]);
-        $placeNotes([note]);
-        first = note;
+        first = $createListItemNode();
+        $insertFirstNotes(list, [first]);
+        $placeNotes([first]);
       }
-      if (first) {
-        focusEditorRoot(editor);
-        $selectItemEdge(first, 'start');
-      }
+      focusEditorRoot(editor);
+      $selectItemEdge(first, 'start');
     });
   }, [editor]);
 

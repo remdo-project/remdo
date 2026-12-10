@@ -25,7 +25,8 @@ export function NotebookNameField({ openingSelection, enterOutline, openingName,
     const input = inputRef.current!;
     input.focus();
     if (openingSelection) {
-      const [anchor, focus] = openingSelection;
+      const anchor = Math.min(openingSelection[0], input.value.length);
+      const focus = Math.min(openingSelection[1], input.value.length);
       input.setSelectionRange(Math.min(anchor, focus), Math.max(anchor, focus), anchor > focus ? 'backward' : 'forward');
     } else input.select();
   }, [openingSelection]);

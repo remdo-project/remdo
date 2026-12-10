@@ -114,7 +114,8 @@ function NotebookDocument({ notebook, notebooks, zoomed, onAccessDenied, onClose
   const headingName = formatNavigationLabel(name, Number.POSITIVE_INFINITY);
   const focusTitle = useCallback(() => {
     renameTriggerRef.current = titleButtonRef.current;
-    setRenameOpening({ name, selection: [name.length, name.length] });
+    // An already open field keeps its draft, which can be longer than the saved name.
+    setRenameOpening({ name, selection: [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY] });
   }, [name]);
   const closeRename = (restoreFocus: boolean) => {
     if (!restoreFocus) renameTriggerRef.current = null;
