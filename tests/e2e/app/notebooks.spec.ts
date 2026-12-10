@@ -1,10 +1,14 @@
-import type { Page } from '@playwright/test';
-import { expect, setExpectedConsoleIssues, test } from '#e2e/fixtures';
+import { OutgoingMessage } from '@hocuspocus/server';
+import { Buffer } from 'node:buffer';
+import type { Page, WebSocketRoute } from '@playwright/test';
+import { allowUnauthorizedNetwork, expect, setExpectedConsoleIssues, signOutFromHeader, test } from '#e2e/fixtures';
+import { notebookRoom } from '#platform/net/notebook-room';
+import { encodePersistenceMessage } from '#platform/net/persistence-barrier';
 import { createDocumentPath } from '#document-routes';
 import { ensureReady } from '../editor/_support/bridge';
 import { clearZoom, noteRow, setCaretAtText, zoomBreadcrumbs } from '../editor/_support/locators';
 import { openNoteMenu } from '../editor/_support/menu';
-import { accountNotebooks, callNotes } from '../_support/documents';
+import { accountNotebooks, callNotes, createUserNotebook } from '../_support/documents';
 
 async function notebookRef(page: Page, name: string): Promise<string> {
   return (await accountNotebooks(page)).find(({ text }) => text === name)!.ref;
@@ -190,6 +194,59 @@ test('a notebook document keeps what was typed while its room was unreachable an
   reachable = true;
   await page.evaluate(() => globalThis.dispatchEvent(new Event('online')));
   await expect.poll(() => readme(page, notebook), { timeout: 30_000 }).toBe('- a typed offline\n');
+});
+
+async function openRefusedNotebook(page: Page, name: string) {
+  const id = await createUserNotebook(page, name, '- Flights\n');
+  let browser!: WebSocketRoute;
+  await page.routeWebSocket('**/collaboration', socket => {
+    browser = socket;
+    socket.connectToServer();
+  });
+  const outline = await openNotebook(page, name);
+  await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Saved to server.*Local persistence enabled/u);
+  // Supply the hub's refusal at the socket boundary without making a ten-megabyte fixture.
+  browser.send(Buffer.from(new OutgoingMessage(notebookRoom(id)).writeStateless(
+    encodePersistenceMessage({ type: 'save-refused', code: 'TOO_LARGE' }),
+  ).toUint8Array()));
+  await expect(page.getByText('Not saved · too large for its file')).toBeVisible();
+  return outline;
+}
+
+test('sign-out names a refused notebook after its editor closes and clears the warning after recovery', async ({ page }) => {
+  test.slow();
+  const name = 'Travel notes';
+  const outline = await openRefusedNotebook(page, name);
+  await signOutFromHeader(page);
+  const warning = page.getByRole('dialog');
+  await expect(warning).toContainText('The server could not save notebook changes');
+  await page.reload();
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await warning.getByRole('link', { name }).click();
+  await expect(outline).toContainText('Flights');
+  await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Saved to server.*Server connected/u);
+  allowUnauthorizedNetwork(page);
+  await signOutFromHeader(page);
+  await expect(page.getByRole('status')).toContainText("You're signed out");
+});
+
+test('a refused notebook can be discarded at sign-out while offline', async ({ page, context }) => {
+  const name = 'Offline travel notes';
+  await openRefusedNotebook(page, name);
+  await page.getByRole('link', { name: 'Logout', exact: true }).click();
+  const signOut = page.getByRole('button', { name: 'Sign out', exact: true });
+  await expect(signOut).toBeVisible();
+  setExpectedConsoleIssues(page, ['net::ERR_INTERNET_DISCONNECTED'], { mode: 'allowContains' });
+  await context.setOffline(true);
+  try {
+    await signOut.click();
+    const warning = page.getByRole('dialog');
+    await expect(warning.getByRole('link', { name })).toBeVisible();
+    await warning.getByRole('button', { name: 'Sign out and discard' }).click();
+    await expect(page.getByText('Sign-out incomplete', { exact: true })).toBeVisible();
+  } finally {
+    await context.setOffline(false);
+  }
 });
 
 test('the Markdown source pane follows the outline and edits it', async ({ page }) => {

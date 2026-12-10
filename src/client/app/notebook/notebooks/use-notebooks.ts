@@ -74,20 +74,12 @@ function keep({ userId, lifetime }: Account, list: NoteRead) {
   return list;
 }
 
-function storedAccount(stored: unknown): NoteRead | null {
-  const children = (stored as { children?: unknown } | null)?.children;
-  const listed = Array.isArray(children) && children.every((notebook: Partial<Record<keyof NoteRead, unknown>> | null) => (
-    typeof notebook?.ref === 'string' && typeof notebook.text === 'string' && Array.isArray(notebook.operations)
-  ));
-  return listed ? stored as NoteRead : null;
-}
-
 async function readAccountOrStored(account: Account, signal: AbortSignal) {
   let list: NoteRead;
   try {
     list = await readAccount(signal);
   } catch (error) {
-    return storedNotebookList(account.userId, error, storedAccount);
+    return storedNotebookList(account.userId, error);
   }
   return keep(account, list);
 }

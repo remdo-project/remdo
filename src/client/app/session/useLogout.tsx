@@ -5,7 +5,11 @@ import { createContext, use, useCallback, useEffect, useEffectEvent, useState } 
 import { flushSync } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { resetUserData } from '#client/app/user-data/user-data';
-import { hasUnsyncedLocalChanges } from '#collaboration/unsynced-local-changes';
+import { readStoredNotebookList } from '#client/app/user-data/current-user-bootstrap-storage';
+import { notebookOfRoom } from '#platform/net/notebook-room';
+import { createDocumentPath } from '#document-routes';
+import { normalizeDocumentId } from '#domain/documents/ids';
+import { hasUnsyncedLocalChanges, refusedRooms } from '#collaboration/unsynced-local-changes';
 import { forgetAuthenticatedSession } from './client';
 import { logoutCurrentUser } from './logout';
 import { subscribeToSignOut } from './logout-broadcast';
@@ -15,8 +19,8 @@ export const LOGGED_OUT_STATE_KEY = 'loggedOut';
 export interface LogoutController {
   /** The departing route must unmount before session revocation starts. */
   signingOut: boolean;
-  /** Whether logout is waiting for the user to accept losing local edits. */
-  confirmingLoss: boolean;
+  /** The local edits the user would discard by signing out. */
+  pendingLoss: ReturnType<typeof localEditsAtRisk>;
   /** Starts logout, or asks for confirmation when local edits would be lost. */
   requestLogout: () => void;
   confirmLogout: () => void;
@@ -38,12 +42,24 @@ export function useLogout(): LogoutController {
   return controller;
 }
 
-function useLogoutController(): LogoutController {
+function localEditsAtRisk(userId: string | null) {
+  const unacknowledged = hasUnsyncedLocalChanges();
+  const rooms = refusedRooms(userId);
+  if (!unacknowledged && !rooms.length) return null;
+  const list = userId && rooms.length ? readStoredNotebookList(userId)?.children : undefined;
+  const notebooks = rooms.flatMap(room => {
+    const id = room && normalizeDocumentId(notebookOfRoom(room));
+    return id ? [{ href: createDocumentPath(id), name: list?.find(note => note.ref === id)?.text ?? id }] : [];
+  });
+  return { unacknowledged, refused: rooms.length > 0, notebooks };
+}
+
+function useLogoutController(userId: string | null): LogoutController {
   const navigate = useNavigate();
   const { key: locationKey } = useLocation();
   // Keep the old route unmounted until navigation commits its replacement.
   const [departingLocationKey, setDepartingLocationKey] = useState<string | null>(null);
-  const [confirmingLoss, setConfirmingLoss] = useState(false);
+  const [pendingLoss, setPendingLoss] = useState<ReturnType<typeof localEditsAtRisk>>(null);
 
   const leaveCurrentRoute = useCallback(() => {
     // eslint-disable-next-line react/dom-no-flush-sync -- Editor cleanup must finish before session revocation starts.
@@ -59,23 +75,31 @@ function useLogoutController(): LogoutController {
   }, [leaveCurrentRoute, navigate]);
 
   const requestLogout = useCallback(() => {
-    // Work the server has acknowledged survives signing back in, so it gets no
-    // dialog; suppressing it there is what keeps the warning meaningful.
-    if (hasUnsyncedLocalChanges()) {
-      setConfirmingLoss(true);
+    const loss = localEditsAtRisk(userId);
+    if (loss) {
+      setPendingLoss(loss);
       return;
     }
     void signOut();
-  }, [signOut]);
+  }, [signOut, userId]);
 
   const confirmLogout = useCallback(() => {
-    setConfirmingLoss(false);
+    setPendingLoss(null);
     void signOut();
   }, [signOut]);
 
   const cancelLogout = useCallback(() => {
-    setConfirmingLoss(false);
+    setPendingLoss(null);
   }, []);
+
+  // A notebook may finish saving in another tab while the warning is open.
+  const warningOpen = pendingLoss !== null;
+  useEffect(() => {
+    if (!warningOpen) return;
+    const refresh = () => setPendingLoss(localEditsAtRisk(userId));
+    window.addEventListener('storage', refresh);
+    return () => window.removeEventListener('storage', refresh);
+  }, [warningOpen, userId]);
 
   const onPeerSignOut = useEffectEvent(() => {
     // Another tab is clearing this origin's storage. Tear the runtime down
@@ -88,10 +112,10 @@ function useLogoutController(): LogoutController {
   });
   useEffect(() => subscribeToSignOut(onPeerSignOut), []);
 
-  return { signingOut: departingLocationKey === locationKey, confirmingLoss, requestLogout, confirmLogout, cancelLogout };
+  return { signingOut: departingLocationKey === locationKey, pendingLoss, requestLogout, confirmLogout, cancelLogout };
 }
 
-export function LogoutProvider({ children }: { children: ReactNode }) {
-  const controller = useLogoutController();
+export function LogoutProvider({ children, userId }: { children: ReactNode; userId: string | null }) {
+  const controller = useLogoutController(userId);
   return <LogoutContext value={controller}>{children}</LogoutContext>;
 }

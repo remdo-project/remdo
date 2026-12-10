@@ -5,6 +5,8 @@
  * dies still dirty leaves its key; only that tab's ack or logout removes it.
  */
 const KEY_PREFIX = 'remdo-unsynced:';
+// A refused save affects the notebook's shared cache across all tabs.
+const REFUSED_PREFIX = 'remdo-save-refused:';
 const TAB_STORAGE_KEY = 'remdo-unsynced-tab-id';
 
 function getLocalStorage(): Storage | null {
@@ -43,11 +45,11 @@ function unsyncedKey(docId: string): string {
   return `${KEY_PREFIX}${encodeURIComponent(docId)}:${tabId()}`;
 }
 
-function unsyncedKeys(storage: Storage): string[] {
+function storageKeys(storage: Storage, prefix: string): string[] {
   const keys: string[] = [];
   for (let index = 0; index < storage.length; index += 1) {
     const key = storage.key(index);
-    if (key?.startsWith(KEY_PREFIX)) {
+    if (key?.startsWith(prefix)) {
       keys.push(key);
     }
   }
@@ -67,11 +69,33 @@ export function isDocumentUnsynced(docId: string): boolean {
   }
   // Rooms such as `notebook:<id>` hold the separator, so a document ID like `notebook` would match their keys.
   const documentPrefix = `${KEY_PREFIX}${encodeURIComponent(docId)}:`;
-  return unsyncedKeys(storage).some(key => key.startsWith(documentPrefix));
+  return storageKeys(storage, KEY_PREFIX).some(key => key.startsWith(documentPrefix));
 }
 
 export function markDocumentSynced(docId: string): void {
   getLocalStorage()?.removeItem(unsyncedKey(docId));
+}
+
+function refusalPrefix(accountId: string): string {
+  return `${REFUSED_PREFIX}${encodeURIComponent(accountId)}:`;
+}
+
+export function storedSaveRefusal(accountId: string, room: string): string | null {
+  return getLocalStorage()?.getItem(refusalPrefix(accountId) + room) ?? null;
+}
+
+export function recordSaveRefusal(accountId: string, room: string, code: string | null): void {
+  const storage = getLocalStorage();
+  if (code === null) storage?.removeItem(refusalPrefix(accountId) + room);
+  else storage?.setItem(refusalPrefix(accountId) + room, code);
+}
+
+/** A null entry warns about another account's copy without disclosing its notebook. */
+export function refusedRooms(accountId: string | null): (string | null)[] {
+  const storage = getLocalStorage();
+  if (!storage) return [];
+  const prefix = accountId && refusalPrefix(accountId);
+  return storageKeys(storage, REFUSED_PREFIX).map(key => prefix && key.startsWith(prefix) ? key.slice(prefix.length) : null);
 }
 
 export function clearUnsyncedLocalChanges(): void {
@@ -79,12 +103,12 @@ export function clearUnsyncedLocalChanges(): void {
   if (!storage) {
     return;
   }
-  for (const key of unsyncedKeys(storage)) {
+  for (const key of [...storageKeys(storage, KEY_PREFIX), ...storageKeys(storage, REFUSED_PREFIX)]) {
     storage.removeItem(key);
   }
 }
 
 export function hasUnsyncedLocalChanges(): boolean {
   const storage = getLocalStorage();
-  return !!storage && unsyncedKeys(storage).length > 0;
+  return !!storage && storageKeys(storage, KEY_PREFIX).length > 0;
 }

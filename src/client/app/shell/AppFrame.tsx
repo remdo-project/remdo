@@ -34,30 +34,29 @@ function pageElement(selector: string): HTMLElement {
 }
 
 export default function AppFrame() {
+  const sessionState = useMatches().findLast(hasSessionState)?.loaderData.sessionState ?? null;
+  const userId = sessionState?.status === 'authenticated'
+    ? String(sessionState.session.user.id)
+    : sessionState?.status === 'offline-remembered'
+      ? getCachedCurrentUserBootstrap()?.userId ?? null
+      : null;
   return (
-    <LogoutProvider>
-      <AppFrameContent />
+    <LogoutProvider userId={userId}>
+      <AppFrameContent sessionState={sessionState} userId={userId} />
     </LogoutProvider>
   );
 }
 
-function AppFrameContent() {
+function AppFrameContent({ sessionState, userId }: { sessionState: SessionGateState | null; userId: string | null }) {
   const [sharedDocumentsHost, setSharedDocumentsHost] = useState<HTMLElement | null>(null);
   const { data: configuration } = useQuery(apiConfiguration.query, apiConfiguration.client);
-  const matches = useMatches();
   const location = useLocation();
-  const sessionState = matches.findLast(hasSessionState)?.loaderData.sessionState ?? null;
   const signedIn = sessionState?.status === 'authenticated' || sessionState?.status === 'offline-remembered';
   const signedOut = sessionState?.status === 'unauthenticated';
   const connectionUnavailable = sessionState?.status === 'offline-unavailable';
   const logout = useLogout();
   const authenticated = sessionState?.status === 'authenticated';
   const appOpenedReportedRef = useRef(false);
-  const analyticsUserId = sessionState?.status === 'authenticated'
-    ? String(sessionState.session.user.id)
-    : sessionState?.status === 'offline-remembered'
-      ? getCachedCurrentUserBootstrap()?.userId ?? null
-      : null;
 
   // Offline entry is only for a device with a signed-in account; confirmed
   // logout removes it again.
@@ -68,12 +67,12 @@ function AppFrameContent() {
   }, [authenticated]);
 
   useEffect(() => {
-    if (!analyticsUserId) {
+    if (!userId) {
       return;
     }
-    identifyAnalyticsUser(analyticsUserId);
+    identifyAnalyticsUser(userId);
     return endAnalyticsIdentity;
-  }, [analyticsUserId]);
+  }, [userId]);
 
   useEffect(() => {
     if (signedIn && !appOpenedReportedRef.current) {
@@ -103,7 +102,7 @@ function AppFrameContent() {
       <UnsyncedLogoutDialog
         onCancel={logout.cancelLogout}
         onConfirm={logout.confirmLogout}
-        opened={logout.confirmingLoss}
+        loss={logout.pendingLoss}
       />
       {logout.signingOut ? <div role="status">Signing out…</div> : <Outlet context={sharedDocumentsHost} />}
     </>

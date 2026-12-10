@@ -277,15 +277,6 @@ After cutover:
   authorization and storage callbacks; MCP database calls run on separate
   threads and are exempt.
 
-### Operations
-
-- **Durable collaboration acknowledgements.** [Synced](architecture.md#hydration-vs-sync) currently acknowledges
-  receipt in the collaboration server before SQL persistence. The accepted crash
-  window can lose acknowledged edits and grows during database outages. Design
-  durable-save acknowledgements and their browser/logout semantics when stronger
-  guarantees are required; headless hosts already report writes complete only
-  after a committed persistence barrier.
-
 ### Claude MCP: save a conversation to RemDo
 
 Goal: a Claude web custom connector that saves a conversation outline into a

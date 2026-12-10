@@ -114,6 +114,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
   const warnedClientIds = new WeakSet<Document>();
   // By room name, so a client joining a room reloaded since its save was refused still learns it.
   const saveRefusals = new Map<string, string>();
+  const awaitingSaveConfirmation = new WeakMap<Document, number>();
   // Numbers access notices; each room and subject maps to its latest, so a connection authorized
   // before one naming its subject stops.
   let accessChanges = 0;
@@ -266,7 +267,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
       if (!response.ok) throw new Error('collaboration.store-failed');
       if (dirty.get(document) === savedRevision) dirty.delete(document);
       forgetRetry(document);
-      showSaveRefusal(document, null);
+      showSaveRefusal(document, null, savedRevision);
     } catch (error) {
       if (error instanceof DocumentDeleted) retire(document);
       if (error instanceof FileRefused) {
@@ -282,10 +283,17 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
     }
   }
 
-  function showSaveRefusal(document: Document, code: string | null) {
-    if ((saveRefusals.get(document.name) ?? null) === code) return;
-    if (code === null) saveRefusals.delete(document.name);
-    else saveRefusals.set(document.name, code);
+  function showSaveRefusal(document: Document, code: string | null, savedRevision?: number) {
+    if (code === null) {
+      const requested = awaitingSaveConfirmation.get(document);
+      if (requested !== undefined && (savedRevision ?? 0) < requested) return;
+      awaitingSaveConfirmation.delete(document);
+      if (!saveRefusals.delete(document.name) && requested === undefined) return;
+    } else {
+      awaitingSaveConfirmation.delete(document);
+      if (saveRefusals.get(document.name) === code) return;
+      saveRefusals.set(document.name, code);
+    }
     document.broadcastStateless(encodePersistenceMessage({ type: 'save-refused', code }));
   }
 
@@ -493,10 +501,18 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
         return;
       }
       const code = saveRefusals.get(connection.document.name) ?? null;
-      connection.sendStateless(encodePersistenceMessage({ type: 'save-refused', code }));
+      connection.sendStateless(encodePersistenceMessage({ type: 'save-refused', code, initial: true }));
     },
     async onStateless({ connection, document, payload }) {
       const message = decodePersistenceMessage(payload);
+      if (message?.type === 'confirm-save') {
+        // The client has replayed its cache. A restarted hub can confirm it only once that state is durable.
+        if (deleted.has(document) || saveRefusals.has(document.name)) return;
+        const pending = dirty.get(document);
+        if (pending !== undefined) awaitingSaveConfirmation.set(document, pending);
+        else connection.sendStateless(encodePersistenceMessage({ type: 'save-refused', code: null }));
+        return;
+      }
       if (message?.type !== 'persist') return;
       // A read-only connection only receives, so it has nothing to persist.
       if (connection.readOnly) {

@@ -392,9 +392,8 @@ headless consumers attach only the network provider.
   process crash can lose acknowledged edits before a save completes. Database
   outages can extend that window.
 
-A [host without a
-viewer](specs/outliner/editor-session.md#operations-and-ownership), such as the
-[MCP server](specs/integrations/mcp.md), reports a write complete only after a
+A [host without a viewer](specs/outliner/editor-session.md#operations-and-ownership) writing through a
+collaboration connection reports a write complete only after a
 persistence barrier, requested after synchronization while the document remains
 attached. A connection that can edit the document may request it over that
 connection. It completes only after Django commits the full current state,

@@ -4,7 +4,8 @@ import { trace } from '#platform/log';
 import { createLocalPersistence } from './local-persistence';
 import type { LocalPersistence } from './local-persistence';
 import { CollaborationUnavailableError, DocumentAccessDeniedError, LOAD_REFUSED, STATE_REFUSED } from '#platform/net/collaboration-errors';
-import { decodePersistenceMessage } from '#platform/net/persistence-barrier';
+import { recordSaveRefusal, storedSaveRefusal } from './unsynced-local-changes';
+import { decodePersistenceMessage, encodePersistenceMessage } from '#platform/net/persistence-barrier';
 import * as Y from 'yjs';
 
 export type CollaborationProviderInstance = Provider & { destroy: () => void };
@@ -234,7 +235,8 @@ export function createProviderFactory({ visibleOrigin, accountId, linkKey, WebSo
     const network = new LexicalNetworkProvider({ name: id, document: doc, websocketProvider: websocket, token: linkKey ?? null });
     let status: CollaborationProviderConnectionStatus = 'offline';
     let localPersistenceStatus: LocalPersistenceStatus = accountId ? 'loading' : 'disabled';
-    let saveRefusal: string | null = null;
+    let saveRefusal = accountId ? storedSaveRefusal(accountId, id) : null;
+    let confirmAfterSync = false;
     let destroyed = false;
     const isDestroyed = () => destroyed;
     let active = false;
@@ -302,16 +304,36 @@ export function createProviderFactory({ visibleOrigin, accountId, linkKey, WebSo
       saveRefusal: { get: () => saveRefusal },
       hasLocalChanges: { get: () => network.hasUnsyncedChanges },
     });
+    function confirmRecoveredSave() {
+      if (!confirmAfterSync || !network.synced || network.hasUnsyncedChanges) return;
+      confirmAfterSync = false;
+      network.sendStateless(encodePersistenceMessage({ type: 'confirm-save' }));
+    }
     network.on('synced', ({ state }: { state: boolean }) => network.notify('sync', state));
     network.on('unsyncedChanges', () => network.notify('local-changes', network.hasUnsyncedChanges));
+    network.on('synced', confirmRecoveredSave);
+    network.on('unsyncedChanges', confirmRecoveredSave);
     network.on('status', ({ status: next }: { status: string }) => {
       status = next === 'disconnected' ? 'offline' : next === 'connected' ? 'connected' : 'connecting';
       network.notify('connection-status', status);
     });
-    network.on('close', (event: unknown) => network.notify('connection-close', event));
+    network.on('close', (event: unknown) => {
+      confirmAfterSync = false;
+      network.notify('connection-close', event);
+    });
     network.on('stateless', ({ payload }: { payload: string }) => {
       const message = decodePersistenceMessage(payload);
       if (message?.type !== 'save-refused') return;
+      if (accountId && localPersistenceStatus === 'enabled') {
+        const needsReplay = message.initial || !network.synced || network.hasUnsyncedChanges;
+        if (message.code === null && needsReplay && storedSaveRefusal(accountId, id) !== null) {
+          confirmAfterSync = true;
+          confirmRecoveredSave();
+          return;
+        }
+        confirmAfterSync = false;
+        recordSaveRefusal(accountId, id, message.code);
+      }
       saveRefusal = message.code;
       network.notify('save-refusal', saveRefusal);
     });

@@ -1,18 +1,14 @@
 import type { ReactNode } from 'react';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { hasUnsyncedLocalChanges } from '#collaboration/unsynced-local-changes';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { clearUnsyncedLocalChanges, markDocumentUnsynced, recordSaveRefusal } from '#collaboration/unsynced-local-changes';
 import { resetUserData } from '#client/app/user-data/user-data';
 import { forgetAuthenticatedSession } from './client';
 import { LOGGED_OUT_STATE_KEY, LogoutProvider, useLogout } from './useLogout';
 import { logoutCurrentUser } from './logout';
 import UnsyncedLogoutDialog from '#client/ui/UnsyncedLogoutDialog';
 import { TestMantineProvider } from '#tests';
-
-vi.mock('#collaboration/unsynced-local-changes', () => ({
-  hasUnsyncedLocalChanges: vi.fn(() => false),
-}));
 
 vi.mock('#client/app/user-data/user-data', () => ({
   resetUserData: vi.fn(),
@@ -45,7 +41,7 @@ function LogoutHarness() {
       <UnsyncedLogoutDialog
         onCancel={logout.cancelLogout}
         onConfirm={logout.confirmLogout}
-        opened={logout.confirmingLoss}
+        loss={logout.pendingLoss}
       />
     </>
   );
@@ -69,7 +65,7 @@ function renderHarness(extra?: ReactNode) {
   const view = render(
     <TestMantineProvider>
       <MemoryRouter>
-        <LogoutProvider>
+        <LogoutProvider userId="owner">
           <LogoutHarness />
           {extra}
         </LogoutProvider>
@@ -87,20 +83,18 @@ describe('logout with unsynced local edits', () => {
     vi.clearAllMocks();
   });
 
-  it('signs out without asking when the server has acknowledged every edit', () => {
-    vi.mocked(hasUnsyncedLocalChanges).mockReturnValue(false);
+  afterEach(clearUnsyncedLocalChanges);
 
+  it('signs out without asking when there are no edits at risk', () => {
     const { dialog, ui } = renderHarness();
     fireEvent.click(ui.getByRole('button', { name: 'Logout' }));
 
-    // Acknowledged work survives signing back in, so a dialog here would be the
-    // routine prompt that trains users to dismiss it.
     expect(dialog()).toBeNull();
     expect(logoutCurrentUser).toHaveBeenCalledTimes(1);
   });
 
   it('states what is lost before discarding it', () => {
-    vi.mocked(hasUnsyncedLocalChanges).mockReturnValue(true);
+    markDocumentUnsynced('notebook:edited');
 
     const { dialog, ui } = renderHarness();
     fireEvent.click(ui.getByRole('button', { name: 'Logout' }));
@@ -110,8 +104,30 @@ describe('logout with unsynced local edits', () => {
     expect(logoutCurrentUser).not.toHaveBeenCalled();
   });
 
+  it('dismisses the warning when another tab recovers the last refused save', () => {
+    recordSaveRefusal('owner', 'notebook:travel', 'TOO_LARGE');
+    const { dialog, ui } = renderHarness();
+    fireEvent.click(ui.getByRole('button', { name: 'Logout' }));
+    expect(dialog()).toHaveTextContent('The server could not save notebook changes');
+
+    recordSaveRefusal('owner', 'notebook:travel', null);
+    act(() => { window.dispatchEvent(new StorageEvent('storage')); });
+
+    expect(dialog()).toBeNull();
+    expect(logoutCurrentUser).not.toHaveBeenCalled();
+  });
+
+  it('warns about cached edits from a previous account without naming its notebook', () => {
+    recordSaveRefusal('previous', 'notebook:private', 'TOO_LARGE');
+    const { dialog, ui } = renderHarness();
+    fireEvent.click(ui.getByRole('button', { name: 'Logout' }));
+
+    expect(dialog()).toHaveTextContent('The server could not save notebook changes');
+    expect(dialog()?.querySelector('a')).toBeNull();
+  });
+
   it('keeps the session when the warning is declined', () => {
-    vi.mocked(hasUnsyncedLocalChanges).mockReturnValue(true);
+    markDocumentUnsynced('notebook:edited');
 
     const { dialog, ui } = renderHarness();
     fireEvent.click(ui.getByRole('button', { name: 'Logout' }));
@@ -122,7 +138,7 @@ describe('logout with unsynced local edits', () => {
   });
 
   it('confirms once for every caller sharing the app frame', () => {
-    vi.mocked(hasUnsyncedLocalChanges).mockReturnValue(true);
+    markDocumentUnsynced('notebook:edited');
     const container = document.createElement('div');
     document.body.append(container);
     // A second caller in the same frame must reach the same controller rather
@@ -130,7 +146,7 @@ describe('logout with unsynced local edits', () => {
     render(
       <TestMantineProvider>
         <MemoryRouter>
-          <LogoutProvider>
+          <LogoutProvider userId="owner">
             <LogoutHarness />
             <SecondLogoutCaller />
           </LogoutProvider>
@@ -146,7 +162,7 @@ describe('logout with unsynced local edits', () => {
   });
 
   it('signs out once the loss is accepted', () => {
-    vi.mocked(hasUnsyncedLocalChanges).mockReturnValue(true);
+    markDocumentUnsynced('notebook:edited');
 
     const { ui } = renderHarness();
     fireEvent.click(ui.getByRole('button', { name: 'Logout' }));

@@ -138,8 +138,6 @@ to PostgreSQL requires a fresh dataset; no data transfer is provided.
 Schema changes apply on the first
 start of the new version.
 
-Application backup and recovery tooling is [separate follow-up](../todo.md#operations).
-
 1. Stop the instance. A schema change can rewrite tables that authentication
    writes to.
 2. Copy the [persistent storage root](../architecture.md#runtime-persistence-boundary),

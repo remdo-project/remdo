@@ -1,3 +1,7 @@
+import type { components } from '#platform/http/api-schema';
+
+type NoteRead = components['schemas']['Note'];
+
 export const CURRENT_USER_BOOTSTRAP_STORAGE_KEY = 'remdo-current-user-bootstrap';
 export const NOTEBOOK_LIST_STORAGE_KEY = 'remdo-notebook-list';
 
@@ -25,10 +29,18 @@ export function clearStoredNotebookList(): void {
   getAccountStorage()?.removeItem(NOTEBOOK_LIST_STORAGE_KEY);
 }
 
-export function readStoredNotebookList(userId: string): unknown {
+function storedAccount(stored: unknown): NoteRead | null {
+  const children = (stored as { children?: unknown } | null)?.children;
+  const listed = Array.isArray(children) && children.every((notebook: Partial<Record<keyof NoteRead, unknown>> | null) => (
+    typeof notebook?.ref === 'string' && typeof notebook.text === 'string' && Array.isArray(notebook.operations)
+  ));
+  return listed ? stored as NoteRead : null;
+}
+
+export function readStoredNotebookList(userId: string): NoteRead | null {
   try {
     const stored = JSON.parse(getAccountStorage()?.getItem(NOTEBOOK_LIST_STORAGE_KEY) ?? 'null') as { userId?: unknown; list?: unknown } | null;
-    return stored?.userId === userId ? stored.list : null;
+    return stored?.userId === userId ? storedAccount(stored.list) : null;
   } catch {
     return null;
   }

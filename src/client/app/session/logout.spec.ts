@@ -15,6 +15,8 @@ import {
   clearUnsyncedLocalChanges,
   hasUnsyncedLocalChanges,
   markDocumentUnsynced,
+  recordSaveRefusal,
+  refusedRooms,
 } from '#collaboration/unsynced-local-changes';
 
 vi.mock('#client/app/session/session-http', () => ({
@@ -58,10 +60,12 @@ describe('logout', () => {
 
   it('drops origin-wide unsynced marks so the next session does not inherit them', async () => {
     markDocumentUnsynced('doc-a');
+    recordSaveRefusal('account', 'notebook:travel', 'TOO_LARGE');
 
     await logoutCurrentUser();
 
     expect(hasUnsyncedLocalChanges()).toBe(false);
+    expect(refusedRooms('account')).toEqual([]);
   });
 
   it('signs out locally when the server never answers', async () => {

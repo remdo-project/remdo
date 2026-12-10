@@ -92,8 +92,10 @@ Deleting the offline encryption key satisfies that clearing: the remaining
 ciphertext is unreadable, so a database the browser refuses to drop does not
 leave readable user data behind.
 
-If this device holds edits the server has not acknowledged, logout asks
-before discarding them. Acknowledged work is not prompted.
+Logout asks before discarding unacknowledged edits or a cached notebook whose
+[save was refused](../../architecture.md#notebook-document-state). The warning links to the current account's notebooks
+with refused saves. A refusal counts across tabs and offline until the device
+learns the notebook was saved or the user confirms discard.
 
 Logout attempts to revoke the server session. Until the server confirms, report
 that local data is cleared and that sign-out is unfinished, and require one

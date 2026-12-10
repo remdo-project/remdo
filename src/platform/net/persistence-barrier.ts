@@ -7,7 +7,8 @@ export type PersistenceMessage =
   | { type: 'persist'; id: number }
   | { type: 'persisted'; id: number }
   | { type: 'persist-failed'; id: number }
-  | { type: 'save-refused'; code: string | null };
+  | { type: 'confirm-save' }
+  | { type: 'save-refused'; code: string | null; initial?: true };
 
 const TYPES = new Set(['persist', 'persisted', 'persist-failed']);
 
@@ -18,6 +19,7 @@ export function encodePersistenceMessage(message: PersistenceMessage): string {
 export function decodePersistenceMessage(payload: string): PersistenceMessage | null {
   try {
     const { remdo } = JSON.parse(payload) as { remdo?: { type?: unknown; id?: unknown; code?: unknown } };
+    if (remdo?.type === 'confirm-save') return { type: 'confirm-save' };
     if (remdo?.type === 'save-refused' && (remdo.code === null || typeof remdo.code === 'string')) {
       return remdo as PersistenceMessage;
     }

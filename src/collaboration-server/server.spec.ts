@@ -9,6 +9,7 @@ import * as Y from 'yjs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createCollaborationServer, INTERNAL_SECRET_HEADER } from './server';
 import { DOCUMENT_LIST_KEEPALIVE, DOCUMENT_LIST_KEEPALIVE_INTERVAL_MS, DOCUMENT_LIST_PATH } from '#platform/net/document-list-socket';
+import { decodePersistenceMessage, encodePersistenceMessage } from '#platform/net/persistence-barrier';
 import { LINK_KEY_HEADER } from '#platform/net/notebook-room';
 import { requestPersistence } from '../collaboration/persistence-barrier';
 import { asCollaborationProviderEvents, createProviderFactory, waitForSync } from '../collaboration/runtime';
@@ -283,6 +284,27 @@ it('serializes persistence requests so a deletion made during a save is committe
   expect(await second).toBe('persisted');
   expect(text(stores[0]!)).toBe('insert then delete');
   expect(text(persisted)).toBe('');
+});
+
+it('confirms a replayed edit only after the save that contains it', async () => {
+  const provider = connect();
+  const confirmed: string[] = [];
+  provider.on('stateless', ({ payload }: { payload: string }) => {
+    const message = decodePersistenceMessage(payload);
+    if (message?.type === 'save-refused' && !message.initial && message.code === null) confirmed.push(text(persisted));
+  });
+  await expect.poll(() => provider.synced).toBe(true);
+  provider.document.getText('text').insert(0, 'old');
+  await expect.poll(() => provider.unsyncedChanges).toBe(0);
+  holdStore = new Promise(resolve => { releaseStore = resolve; });
+  const first = persist(provider);
+  await expect.poll(() => stores.length).toBe(1);
+  provider.document.getText('text').insert(3, ' and replayed');
+  await expect.poll(() => provider.unsyncedChanges).toBe(0);
+  provider.sendStateless(encodePersistenceMessage({ type: 'confirm-save' }));
+  releaseStore!();
+  expect(await first).toBe('persisted');
+  await expect.poll(() => confirmed).toEqual(['old and replayed']);
 });
 
 it('shares one waiting save among persistence requests made during a save', async () => {
