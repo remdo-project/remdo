@@ -1,18 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LOCAL_CACHE_ORIGIN } from '#collaboration/local-persistence';
 import * as Y from 'yjs';
+import type { LocalPersistenceStatus } from '#collaboration/runtime';
 import { CollabSession } from '#collaboration/session';
 import {
   clearUnsyncedLocalChanges,
-  hasUnsyncedLocalChanges,
   markDocumentUnsynced,
+  readLocalRisk,
 } from '#collaboration/unsynced-local-changes';
 import { createMockProvider, createMockProviderFactory } from '#tests-collab/mock-provider';
 
-function createSession(docId: string) {
+const hasUnsyncedLocalChanges = () => readLocalRisk().length > 0;
+
+function createSession(docId: string, cache: LocalPersistenceStatus = 'enabled') {
   const docMap = new Map<string, Y.Doc>([[docId, new Y.Doc()]]);
   const mock = createMockProvider();
   mock.synced = true;
+  mock.localPersistenceStatus = cache;
   const session = new CollabSession({
     docId,
     room: docId,
@@ -76,9 +80,10 @@ describe('collaboration session unsynced document ledger', () => {
 
   it('reports cached edits this tab left unacknowledged until the provider acknowledges them', () => {
     const docId = 'cached-doc';
-    markDocumentUnsynced(docId);
+    markDocumentUnsynced(undefined, docId);
     const docMap = new Map([[docId, new Y.Doc()]]);
     const mock = createMockProvider();
+    mock.localPersistenceStatus = 'enabled';
     const session = new CollabSession({
       docId,
       room: docId,
@@ -108,7 +113,7 @@ describe('collaboration session unsynced document ledger', () => {
   });
 
   it('reports cached edits another tab left unacknowledged without clearing its mark', () => {
-    const otherTabMark = 'remdo-unsynced:shared-doc:other-tab';
+    const otherTabMark = 'remdo-unsynced::shared-doc:other-tab';
     localStorage.setItem(otherTabMark, '1');
     const mock = createMockProvider();
     const session = new CollabSession({
@@ -135,6 +140,7 @@ describe('collaboration session unsynced document ledger', () => {
   it('reports edits another open tab caches after this one attached', () => {
     const doc = new Y.Doc();
     const mock = createMockProvider();
+    mock.localPersistenceStatus = 'enabled';
     const session = new CollabSession({
       docId: 'shared-doc',
       room: 'shared-doc',
@@ -144,7 +150,7 @@ describe('collaboration session unsynced document ledger', () => {
     session.attach(new Map([['shared-doc', doc]]));
     sessions.push(session);
 
-    localStorage.setItem('remdo-unsynced:shared-doc:other-tab', '1');
+    localStorage.setItem('remdo-unsynced::shared-doc:other-tab', '1');
     // The provider counts the cached update before the session observes it.
     mock.hasLocalChanges = true;
     mock.emit('local-changes', true);
@@ -154,7 +160,7 @@ describe('collaboration session unsynced document ledger', () => {
   });
 
   it('does not count a mark for a document whose id extends this one', () => {
-    localStorage.setItem('remdo-unsynced:doc-ab:other-tab', '1');
+    localStorage.setItem('remdo-unsynced::doc-ab:other-tab', '1');
     const mock = createMockProvider();
     const session = new CollabSession({
       docId: 'doc-a',
@@ -217,6 +223,28 @@ describe('collaboration session unsynced document ledger', () => {
     expect(hasUnsyncedLocalChanges()).toBe(true);
   });
 
+  it('drops the mark of a session that dies dirty with a cache that never opened', () => {
+    const { mock, session } = createSession('doc-a', 'error');
+    mock.hasLocalChanges = true;
+    mock.emit('local-changes', true);
+
+    session.destroy();
+
+    expect(hasUnsyncedLocalChanges()).toBe(false);
+  });
+
+  it('keeps the mark of a session whose cache failed after it held edits', () => {
+    const { mock, session } = createSession('doc-a');
+    mock.hasLocalChanges = true;
+    mock.emit('local-changes', true);
+    mock.localPersistenceStatus = 'error';
+    mock.emit('local-persistence-status', 'error');
+
+    session.destroy();
+
+    expect(hasUnsyncedLocalChanges()).toBe(true);
+  });
+
   it('clears the mark only when the provider acknowledges the document', () => {
     const { mock, session } = createSession('doc-a');
     sessions.push(session);
@@ -230,7 +258,7 @@ describe('collaboration session unsynced document ledger', () => {
   });
 
   it('does not treat a later attach as an acknowledgement of another document', () => {
-    markDocumentUnsynced('doc-a');
+    markDocumentUnsynced(undefined, 'doc-a');
 
     const { session } = createSession('doc-b');
     sessions.push(session);

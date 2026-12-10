@@ -1,10 +1,15 @@
-import type { Page } from '@playwright/test';
-import { expect, setExpectedConsoleIssues, test } from '#e2e/fixtures';
+import { OutgoingMessage } from '@hocuspocus/server';
+import { Buffer } from 'node:buffer';
+import type { Page, WebSocketRoute } from '@playwright/test';
+import { allowUnauthorizedNetwork, expect, setExpectedConsoleIssues, signOutFromHeader, test } from '#e2e/fixtures';
+import { notebookRoom } from '#platform/net/notebook-room';
+import { encodePersistenceMessage } from '#platform/net/persistence-barrier';
+import type { PersistenceMessage } from '#platform/net/persistence-barrier';
 import { createDocumentPath } from '#document-routes';
 import { ensureReady } from '../editor/_support/bridge';
 import { clearZoom, noteRow, setCaretAtText, zoomBreadcrumbs } from '../editor/_support/locators';
 import { openNoteMenu } from '../editor/_support/menu';
-import { accountNotebooks, callNotes } from '../_support/documents';
+import { accountNotebooks, callNotes, createUserNotebook } from '../_support/documents';
 
 async function notebookRef(page: Page, name: string): Promise<string> {
   return (await accountNotebooks(page)).find(({ text }) => text === name)!.ref;
@@ -190,6 +195,154 @@ test('a notebook document keeps what was typed while its room was unreachable an
   reachable = true;
   await page.evaluate(() => globalThis.dispatchEvent(new Event('online')));
   await expect.poll(() => readme(page, notebook), { timeout: 30_000 }).toBe('- a typed offline\n');
+});
+
+function sendPersistenceMessage(socket: WebSocketRoute, room: string, message: PersistenceMessage) {
+  socket.send(Buffer.from(new OutgoingMessage(room).writeStateless(encodePersistenceMessage(message)).toUint8Array()));
+}
+
+type PersistAnswer = (id: number, reply: (message: PersistenceMessage) => void) => boolean;
+
+/** Routes each connection to the hub, letting a test drop what the page sends or answer its save requests. */
+async function routeHub(page: Page, room: string, answerPersist: PersistAnswer = () => false) {
+  const dropping = new Set<WebSocketRoute>();
+  const sockets: WebSocketRoute[] = [];
+  let droppingLater = false;
+  await page.routeWebSocket('**/collaboration', socket => {
+    sockets.push(socket);
+    const hub = socket.connectToServer();
+    socket.onMessage(frame => {
+      if (droppingLater || dropping.has(socket)) return;
+      const persist = /"type":"persist","id":(\d+)/u.exec(frame.toString())?.[1];
+      if (persist && answerPersist(Number(persist), message => sendPersistenceMessage(socket, room, message))) return;
+      hub.send(frame);
+    });
+  });
+  return {
+    /** Drops what the page's open connections send from now on, and with `later`, what its later ones send. */
+    dropSent: (later = false) => {
+      for (const socket of sockets) dropping.add(socket);
+      droppingLater = later;
+    },
+    send: (message: PersistenceMessage) => sendPersistenceMessage(sockets.at(-1)!, room, message),
+  };
+}
+
+async function openRefusedNotebook(page: Page, name: string, answerPersist?: PersistAnswer) {
+  const id = await createUserNotebook(page, name, '- Flights\n');
+  const hub = await routeHub(page, notebookRoom(id), answerPersist);
+  await openNotebook(page, name);
+  await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Saved to server.*Local persistence enabled/u);
+  // Supply the hub's refusal at the socket boundary without making a ten-megabyte fixture.
+  hub.send({ type: 'save-refused', code: 'TOO_LARGE' });
+  await expect(page.getByText('Not saved · too large for its file')).toBeVisible();
+  return { sendToBrowser: hub.send };
+}
+
+async function typeUnsent(page: Page, name: string, text: string, { unreachable = false } = {}) {
+  const id = await createUserNotebook(page, name, '- Flights\n');
+  const hub = await routeHub(page, notebookRoom(id));
+  await openNotebook(page, name);
+  await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Saved to server.*Local persistence enabled/u);
+  hub.dropSent(unreachable);
+  await setCaretAtText(page, 'Flights', Number.POSITIVE_INFINITY);
+  await page.keyboard.type(text);
+  return id;
+}
+
+test('sign-out saves edits the server has not received before offering to sign out', async ({ page }) => {
+  const id = await typeUnsent(page, 'Unsent notes', ' booked');
+
+  await page.getByRole('link', { name: 'Logout', exact: true }).click();
+
+  const signOut = page.getByRole('button', { name: 'Sign out', exact: true });
+  await expect(signOut).toBeEnabled({ timeout: 15_000 });
+  await expect(page.getByRole('status')).toHaveCount(0);
+  await expect.poll(() => readme(page, id)).toBe('- Flights booked\n');
+  allowUnauthorizedNetwork(page);
+  await signOut.click();
+  await expect(page.getByRole('status')).toContainText("You're signed out");
+});
+
+test('sign-out discards edits it is still saving and leaves no record of them', async ({ page }) => {
+  await typeUnsent(page, 'Slow notes', ' booked', { unreachable: true });
+
+  await page.getByRole('link', { name: 'Logout', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Slow notes · Saving…');
+  allowUnauthorizedNetwork(page);
+  await page.getByRole('button', { name: 'Discard changes and sign out', exact: true }).click();
+
+  await expect(page.getByRole('status')).toContainText("You're signed out");
+  expect(await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('remdo-unsynced:')))).toEqual([]);
+});
+
+test('sign-out leaves another tab\'s unsent edits to it and saves them once it closes', async ({ page, context }) => {
+  const editor = await context.newPage();
+  const id = await typeUnsent(editor, 'Shared notes', ' booked');
+  await page.goto('/sign-out/');
+
+  await expect(page.getByRole('status')).toContainText('Shared notes · Not saved yet by another open tab');
+  await editor.close();
+
+  const signOut = page.getByRole('button', { name: 'Sign out', exact: true });
+  await expect(signOut).toBeEnabled({ timeout: 15_000 });
+  await expect.poll(() => readme(page, id)).toBe('- Flights booked\n');
+});
+
+test('sign-out names a notebook the server keeps refusing and links to it', async ({ page }) => {
+  test.slow();
+  const name = 'Travel notes';
+  let refusing = true;
+  await openRefusedNotebook(page, name, (persist, reply) => {
+    if (!refusing) return false;
+    reply({ type: 'save-refused', code: 'TOO_LARGE' });
+    reply({ type: 'persist-failed', id: persist });
+    return true;
+  });
+
+  await page.getByRole('link', { name: 'Logout', exact: true }).click();
+  const warning = page.getByRole('status');
+  await expect(warning).toContainText(`${name} · Not saved · too large for its file`);
+  await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toHaveCount(0);
+
+  refusing = false;
+  await warning.getByRole('link', { name }).click();
+  await expect(page.getByText('Not saved · too large for its file')).toBeHidden();
+  allowUnauthorizedNetwork(page);
+  await signOutFromHeader(page);
+  await expect(page.getByRole('status')).toContainText("You're signed out");
+});
+
+test('a refused notebook stays unsaved when its recovery save fails, until a later one holds it', async ({ page }) => {
+  const failedPersists: number[] = [];
+  const { sendToBrowser } = await openRefusedNotebook(page, 'Retried notes', (persist, reply) => {
+    if (failedPersists.length) return false;
+    failedPersists.push(persist);
+    reply({ type: 'persist-failed', id: persist });
+    return true;
+  });
+  sendToBrowser({ type: 'save-refused', code: null });
+  await expect.poll(() => failedPersists.length).toBe(1);
+  await expect(page.getByText('Not saved · too large for its file')).toBeVisible();
+  await setCaretAtText(page, 'Flights', Number.POSITIVE_INFINITY);
+  await page.keyboard.type(' booked');
+  await expect(page.getByText('Not saved · too large for its file')).toBeHidden();
+});
+
+test('a refused notebook can be discarded at sign-out while offline', async ({ page, context }) => {
+  const name = 'Offline travel notes';
+  await openRefusedNotebook(page, name);
+  setExpectedConsoleIssues(page, ['net::ERR_INTERNET_DISCONNECTED'], { mode: 'allowContains' });
+  await context.setOffline(true);
+  try {
+    await page.getByRole('link', { name: 'Logout', exact: true }).click();
+    const warning = page.getByRole('status');
+    await expect(warning).toContainText(`${name} · Not saved · this device is offline`);
+    await page.getByRole('button', { name: 'Discard changes and sign out', exact: true }).click();
+    await expect(page.getByText('Sign-out incomplete', { exact: true })).toBeVisible();
+  } finally {
+    await context.setOffline(false);
+  }
 });
 
 test('the Markdown source pane follows the outline and edits it', async ({ page }) => {

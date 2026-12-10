@@ -141,6 +141,16 @@ a.remdo-account-button {
   background: var(--mantine-color-dark-5);
 }
 
+.remdo-account-button.remdo-account-button-danger {
+  border-color: var(--mantine-color-dark-4);
+  background: var(--mantine-color-red-8);
+  color: var(--mantine-color-gray-0);
+}
+
+.remdo-account-button.remdo-account-button-danger:hover {
+  background: var(--mantine-color-red-9);
+}
+
 .remdo-account-button:disabled,
 .remdo-account-button[data-disabled] {
   cursor: not-allowed;

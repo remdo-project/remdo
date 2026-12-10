@@ -36,6 +36,10 @@ const SAVE_REFUSALS: Partial<Record<string, string>> = {
   UNREADABLE_STATE: 'Not saved · RemDo can\'t read this outline',
 };
 
+export function saveRefusalLabel(code: string): string {
+  return SAVE_REFUSALS[code] ?? 'Not saved';
+}
+
 const DENIAL_REFUSALS: Partial<Record<ConnectionDenial, string>> = {
   'load-refused': 'Can\'t open · its file can\'t be loaded',
   'state-refused': 'Can\'t open · RemDo can\'t read this outline',
@@ -73,7 +77,7 @@ export function buildCollaborationIndicatorViewModel(snapshot: CollaborationStat
     unsaved,
     unsavedOffline: unsaved && server === 'disconnected',
     refusal: (snapshot.denial && DENIAL_REFUSALS[snapshot.denial])
-      ?? (snapshot.saveRefusal === null ? null : (SAVE_REFUSALS[snapshot.saveRefusal] ?? 'Not saved'))
+      ?? (snapshot.saveRefusal === null ? null : saveRefusalLabel(snapshot.saveRefusal))
       ?? (unsaved && snapshot.readOnly ? 'Not saved · you can only view this notebook' : null),
   };
 }

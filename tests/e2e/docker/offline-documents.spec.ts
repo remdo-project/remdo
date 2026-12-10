@@ -148,13 +148,13 @@ test('offline logout discards edits across tabs and isolates the next account', 
       await page.locator('.editor-input').click();
       await page.keyboard.type(' discard this edit');
       await expect(page.getByText('Unsaved · syncs when reconnected')).toBeVisible();
-      await signOutFromHeader(page);
-      await expect(page.getByRole('dialog')).toBeVisible();
-      await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+      const logout = page.getByRole('link', { name: 'Logout', exact: true });
+      await logout.click();
+      await expect(page.getByRole('status')).toContainText('Not saved · this device is offline');
       await page.goBack();
       await expect(page.locator('.editor-input')).toContainText('discard this edit');
-      await signOutFromHeader(page);
-      await page.getByRole('button', { name: 'Sign out and discard', exact: true }).click();
+      await logout.click();
+      await page.getByRole('button', { name: 'Discard changes and sign out', exact: true }).click();
       await expect(page.getByText('Sign-out incomplete', { exact: true })).toBeVisible();
       await expect(peer.getByText('Sign-out incomplete', { exact: true })).toBeVisible();
       await page.reload();
@@ -241,16 +241,13 @@ test('native admin logout clears cached content and peer editors before another 
     await expect(page.getByRole('heading', { name: 'Sign out of RemDo?' })).toBeVisible();
     expect((await context.request.get('/api/auth/browser/v1/auth/session')).status()).toBe(200);
 
-    // A closed dirty tab's mark must be honored even from native administration.
-    await page.evaluate(() => localStorage.setItem('remdo-unsynced:document:closed-tab', '1'));
-    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
-    await expect(page.getByRole('dialog')).toBeVisible();
-    await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
+    // Unsaved work recorded after the page showed must appear before sign-out can discard it.
+    await page.evaluate(() => localStorage.setItem('remdo-unsynced:previous-account:notebook%3Aold:closed-tab', '1'));
+    await expect(page.getByRole('status')).toContainText('Unsaved changes from another account on this device');
     await expect(peer.locator('.editor-input')).toContainText(title);
     expect((await context.request.get('/api/auth/browser/v1/auth/session')).status()).toBe(200);
 
-    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
-    await page.getByRole('button', { name: 'Sign out and discard', exact: true }).click();
+    await page.getByRole('button', { name: 'Discard changes and sign out', exact: true }).click();
     await expect(page.getByText("You're signed out", { exact: true })).toBeVisible();
     await expect(peer.getByText("You're signed out", { exact: true })).toBeVisible();
     await expect(peer.locator('.editor-input')).toHaveCount(0);

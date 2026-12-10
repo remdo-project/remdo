@@ -241,3 +241,60 @@ test('a member who can view reads the notebook read-only until the owner lets th
     await peerContext.close();
   }
 });
+
+test('sign-out lists a demoted member\'s unsent edits as unsavable without waiting on them', async ({ page, browser, contextOptions }, testInfo) => {
+  test.slow();
+  const recipient = createTestAuthAccount();
+  const peerContext = await createAuthenticatedContext(browser, contextOptions, recipient);
+  try {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'New notebook', exact: true }).click();
+    const create = page.getByRole('dialog', { name: 'New notebook' });
+    await create.getByRole('textbox', { name: 'Notebook name' }).fill('Demoted plan');
+    await create.getByRole('button', { name: 'Create notebook' }).click();
+    await expect(page.getByRole('textbox', { name: 'Outline' })).toHaveAttribute('contenteditable', 'true');
+    await ensureReady(page);
+    await page.keyboard.type('Owner content');
+    await waitForSynced(page);
+
+    await page.getByRole('button', { name: /^Share notebook —/u }).click();
+    const shareDialog = page.getByRole('dialog', { name: 'Share “Demoted plan”', exact: true });
+    await shareDialog.getByRole('combobox', { name: 'Add a person by email', exact: true }).fill(recipient.email);
+    await shareDialog.getByRole('button', { name: /Access to give/u }).click();
+    await page.getByRole('option', { name: 'Can edit', exact: true }).click();
+    await shareDialog.getByRole('button', { name: 'Add access', exact: true }).click();
+    await expect(shareDialog.getByRole('status')).toContainText(`${recipient.email} has access.`);
+
+    const peer = await peerContext.newPage();
+    const silenced = new Set<unknown>();
+    const open: unknown[] = [];
+    await peer.routeWebSocket('**/collaboration', (socket) => {
+      open.push(socket);
+      const hub = socket.connectToServer();
+      socket.onMessage((frame) => {
+        if (!silenced.has(socket)) hub.send(frame);
+      });
+    });
+    await withPageGuards(peer, async () => {
+      await peer.goto(page.url());
+      const peerEditor = peer.getByRole('textbox', { name: 'Outline' });
+      await ensureReady(peer);
+      await expect(peerEditor).toHaveAttribute('contenteditable', 'true');
+      for (const socket of open) silenced.add(socket);
+      await peerEditor.click();
+      await peer.keyboard.press('ControlOrMeta+End');
+      await peer.keyboard.type(' and unsent member content');
+
+      await shareDialog.getByRole('button', { name: /^Can edit Access for/u }).click();
+      await page.getByRole('option', { name: 'Can view', exact: true }).click();
+      await expect(peerEditor).toHaveAttribute('contenteditable', 'false');
+
+      await peer.getByRole('link', { name: 'Logout', exact: true }).click();
+      // Well inside the sign-out save's 15-second budget: a read-only connection is known at once.
+      await expect(peer.getByRole('status')).toContainText('Not saved · it can\'t be opened', { timeout: 5000 });
+      await expect(peer.getByRole('button', { name: 'Try again', exact: true })).toHaveCount(0);
+    }, testInfo);
+  } finally {
+    await peerContext.close();
+  }
+});
