@@ -1,4 +1,4 @@
-"""Document-list change notices relayed to connected sessions by the collaboration hub."""
+"""Change notices sent to the collaboration hub, which relays them to connected sessions."""
 
 import json
 import logging
@@ -10,16 +10,28 @@ from django.db import transaction
 logger = logging.getLogger(__name__)
 
 
-def document_audience(document):
-    return {document.owner_id, *document.grants.values_list("user_id", flat=True)}
-
-
 def notify_document_list_changed(user_ids):
-    body = json.dumps({"userIds": [str(user_id) for user_id in user_ids]}).encode()
+    # Connected sessions reread their list when their stream reconnects, so a
+    # lost notice delays an update without failing the committed change.
+    relay("/internal/document-list-changed", {"userIds": [str(user_id) for user_id in user_ids]})
+
+
+def notify_access_changed(notebook_id, user_id):
+    # A lost notice leaves the user's open connections their earlier role until they reconnect.
+    relay(f"/internal/notebooks/{notebook_id}/access-changed", {"userIds": [str(user_id)]})
+
+
+def notify_link_changed(notebook_id):
+    # A lost notice leaves connections opened by the old link open until they reconnect.
+    relay(f"/internal/notebooks/{notebook_id}/access-changed", {"userIds": [], "link": True})
+
+
+def relay(path, payload):
+    body = json.dumps(payload).encode()
 
     def send():
         request = Request(
-            f"{settings.COLLAB_SERVER_ORIGIN}/internal/document-list-changed",
+            f"{settings.COLLAB_SERVER_ORIGIN}{path}",
             data=body,
             method="POST",
             headers={
@@ -30,9 +42,7 @@ def notify_document_list_changed(user_ids):
         try:
             with urlopen(request, timeout=1):
                 pass
-        # Connected sessions reread their list when their stream reconnects, so a
-        # lost notice delays an update without failing the committed change.
         except OSError:
-            logger.warning("document-list notice failed")
+            logger.warning("hub notice failed: %s", path)
 
     transaction.on_commit(send)

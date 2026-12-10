@@ -5,12 +5,20 @@ import base64
 from django.db import DatabaseError, transaction
 
 ACCOUNT_ROOT = "me"
+LIST_TYPES = ("bullet", "number", "check", "heading")
 OPERATIONS = {
-    "insert": ("insert", ("kind", "text")),
-    "move": ("move", ("target", "parent")),
-    "delete": ("delete", ("target",)),
-    "setText": ("set_text", ("target",)),
-    "setContent": ("set_content", ("target",)),
+    "insert": (
+        "insert",
+        ("text",),
+        ("parent", "kind", "content", "contentEncoding", "position", "sibling"),
+    ),
+    "move": ("move", ("target", "parent"), ("position", "sibling", "through")),
+    "delete": ("delete", ("target",), ("withChildren",)),
+    "setText": ("set_text", ("target",), ("text", "replacements")),
+    "setListType": ("set_list_type", ("target", "listType"), ()),
+    "setChecked": ("set_checked", ("target", "checked"), ()),
+    "setContent": ("set_content", ("target",), ("content", "contentEncoding", "replacements")),
+    "ensureId": ("ensure_id", ("target",), ()),
 }
 
 
@@ -65,15 +73,20 @@ class Call:
     Each source kind subclasses it to find its notes and save what they changed.
     """
 
-    def __init__(self, user):
+    def __init__(self, user, read_runs=False):
         self.user = user
         self.index = None
+        self.read_runs = read_runs
 
     def note(self, ref, field):
         raise NotImplementedError
 
     def commit(self, operations, dry_run):
         """Save what the operations changed; return its description and any revision."""
+        raise NotImplementedError
+
+    def audience(self):
+        """The IDs of the users whose sessions reread their notes after the call changes them."""
         raise NotImplementedError
 
     def run(self, operations, dry_run):
@@ -96,16 +109,25 @@ class Call:
         return {
             "results": results,
             "changes": changes,
-            "revision": None if revision is None or dry_run else revision.pk,
+            "revision": None if dry_run else revision,
             "dryRun": dry_run,
         }
 
     def apply(self, operation):
         op = operation["op"]
-        method, required = OPERATIONS[op]
+        method, required, optional = OPERATIONS[op]
         missing = [field for field in required if field not in operation]
         if missing:
             self.refuse("INVALID_ARGUMENT", f"{op} needs {', '.join(missing)}.")
+        for field in operation:
+            if field not in {"op", *required, *optional}:
+                self.refuse("INVALID_ARGUMENT", f"{field}: {op} doesn't take it.")
+        if "contentEncoding" in operation and "content" not in operation:
+            self.refuse("INVALID_ARGUMENT", "contentEncoding: only content takes it.")
+        if "replacements" in operation:
+            for field in ("text", "content"):
+                if field in operation:
+                    self.refuse("INVALID_ARGUMENT", f"Give {field} or replacements, not both.")
         field = "parent" if op == "insert" else "target"
         note = self.note(operation.get(field), field)
         if op not in note.operations:
@@ -127,6 +149,14 @@ class Call:
             held = " and ".join(f"{name}s" for name in parent.holds)
             self.refuse("INVALID_ARGUMENT", f"kind: {_a(parent.kind)} holds {held}.")
         return new
+
+    def unordered(self, parent, operation):
+        """Refuse a position among `parent`'s children, which it lists by name."""
+        for field in ("position", "sibling", "through"):
+            if field in operation:
+                self.refuse(
+                    "INVALID_ARGUMENT", f"{field}: {_a(parent.kind)} lists its children by name."
+                )
 
     def content(self, operation):
         if "content" not in operation:

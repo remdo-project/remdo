@@ -17,6 +17,7 @@ const FEATURE_TYPES = [
   'features-links',
   'features-note-body',
   'features-zoom',
+  'features-markdown-source',
 ] as const;
 
 const EDITING_TYPES = [
@@ -49,6 +50,7 @@ export const editorBoundaries = {
     element('features-links', `${EDITOR}/features/links`),
     element('features-note-body', `${EDITOR}/features/note-body`),
     element('features-zoom', `${EDITOR}/features/zoom`),
+    element('features-markdown-source', `${EDITOR}/features/markdown-source`),
     element('outline', `${EDITOR}/outline`),
     element('runtime', `${EDITOR}/runtime`),
     element('keymap', `${EDITOR}/keymap`),
@@ -81,7 +83,7 @@ export const editorBoundaries = {
       allow: { to: { element: { type: ['foundation'] } } } },
     { from: { element: { type: 'triggers' } },
       allow: { to: { element: { type: ['outline', 'runtime'] } } } },
-    // Workspace re-exports editor APIs for the app.
+    // The app surface re-exports editor APIs for the app.
     { from: { element: { type: 'view' } },
       allow: { to: { element: { type: ['outline', 'features-zoom', 'runtime'] } } } },
     { from: { element: { type: 'menu' } },
@@ -168,7 +170,7 @@ export const appBoundaries = {
     element('app-shell', `${APP}/shell`),
     element('app-session', `${APP}/session`),
     element('app-user-data', `${APP}/user-data`),
-    element('app-workspace', `${APP}/workspace`),
+    element('app-notebook', `${APP}/notebook`),
     element('app-admin', `${APP}/admin`),
     element('app-dev', `${APP}/dev`),
     ...srcElements,
@@ -179,7 +181,7 @@ export const appBoundaries = {
         'app-shell',
         'app-session',
         'app-user-data',
-        'app-workspace',
+        'app-notebook',
         'app-admin',
         'app-dev',
         ...APP_EXTERNALS,
@@ -188,8 +190,8 @@ export const appBoundaries = {
       allow: { to: { element: { type: ['app-session', 'app-user-data', ...APP_EXTERNALS] } } } },
     { from: { element: { type: 'app-user-data' } },
       allow: { to: { element: { type: ['app-user-data', 'app-session', ...APP_EXTERNALS] } } } },
-    { from: { element: { type: 'app-workspace' } },
-      allow: { to: { element: { type: ['app-workspace', 'app-user-data', ...APP_EXTERNALS] } } } },
+    { from: { element: { type: 'app-notebook' } },
+      allow: { to: { element: { type: ['app-notebook', 'app-user-data', ...APP_EXTERNALS] } } } },
     { from: { element: { type: 'app-admin' } },
       allow: { to: { element: { type: ['app-admin', 'app-session', 'app-user-data', ...APP_EXTERNALS] } } } },
     { from: { element: { type: 'app-dev' } },
@@ -225,16 +227,7 @@ export const srcBoundaries = {
     { from: { element: { type: 'document-routes' } },
       allow: { to: { element: { type: ['document-routes', 'domain'] } } } },
 
-    // Headless collab is a composition owner: it binds collaboration, the
-    // editor initial config, and operator authentication in one process.
     { from: { element: { type: 'headless' } },
-      allow: { to: { element: { type: [
-        'headless',
-        'collaboration',
-        'client-editor',
-        'domain',
-        'note-sdk',
-        'platform',
-      ] } } } },
+      allow: { to: { element: { type: ['headless', 'client-editor', 'domain'] } } } },
   ],
 } as const;

@@ -3,8 +3,8 @@ import { $isListItemNode, $isListNode } from '@lexical/list';
 import type { LexicalNode } from 'lexical';
 
 import { reportInvariant } from '#client/editor/foundation/invariant';
-import { isBodyWrapper } from '#client/editor/outline/note-body-node';
-import { getBodyWrapper, getContentSiblings, getPreviousContentSibling, isChildrenWrapper, isContentItem, maybeRemoveEmptyWrapper } from '../list-structure';
+import { $isNoteFolded } from '../fold-state';
+import { getContentSiblings, getPreviousContentSibling, isBodyItem, isChildrenWrapper, isContentItem, maybeRemoveEmptyWrapper } from '../list-structure';
 
 export function normalizeContentRange(
   start: ListItemNode,
@@ -77,7 +77,6 @@ export function getParentContentItem(item: ListItemNode): ListItemNode | null {
     return null;
   }
 
-  // The parent note sits before the children-wrapper, after any body-wrapper.
   const parentContent = getPreviousContentSibling(parentWrapper);
   if (parentContent) {
     return parentContent;
@@ -118,9 +117,8 @@ export function getSubtreeTail(item: ListItemNode): ListItemNode {
   let current = item;
   let nestedList = getNestedList(current);
   while (nestedList) {
-    // The last list child can be a trailing wrapper (a body-wrapper, or a
-    // children-wrapper for a nested subtree); the subtree tail is the deepest
-    // content note, so take the last content sibling.
+    // The last list child can be a body or a children-wrapper; the subtree
+    // tail is the deepest content note, so take the last content sibling.
     const lastChild = getContentSiblings(nestedList).at(-1);
     if (!lastChild) {
       break;
@@ -142,6 +140,35 @@ export function getNestedList(item: ListItemNode): ListNode | null {
     }
   }
   return null;
+}
+
+const isLineItem = (node: LexicalNode): node is ListItemNode => $isListItemNode(node) && !isChildrenWrapper(node);
+
+/** The note or body beside `item` in its list. */
+export function getAdjacentItem(item: ListItemNode, direction: 'next' | 'previous'): ListItemNode | null {
+  const step = (node: LexicalNode) => (direction === 'next' ? node.getNextSibling() : node.getPreviousSibling());
+  for (let sibling = step(item); sibling; sibling = step(sibling)) {
+    if (isLineItem(sibling)) return sibling;
+  }
+  return null;
+}
+
+/** The first or last child line a note shows: any child, or only a body while folded. */
+export function $getShownChildEdge(note: ListItemNode, edge: 'first' | 'last', folded = $isNoteFolded(note)): ListItemNode | null {
+  const nested = getNestedList(note);
+  if (!nested) return null;
+  const step = (node: LexicalNode) => (edge === 'first' ? node.getNextSibling() : node.getPreviousSibling());
+  for (let child = edge === 'first' ? nested.getFirstChild() : nested.getLastChild(); child; child = step(child)) {
+    if (isBodyItem(child) || (!folded && isLineItem(child))) return child;
+  }
+  return null;
+}
+
+/** The last line shown in `item`'s subtree, a body included. */
+export function $getLastShownLine(item: ListItemNode): ListItemNode {
+  let line = item;
+  for (let last = $getShownChildEdge(line, 'last'); last; last = $getShownChildEdge(line, 'last')) line = last;
+  return line;
 }
 
 export function noteHasChildren(item: ListItemNode): boolean {
@@ -191,43 +218,8 @@ export function getFirstDescendantListItem(node: LexicalNode | null): ListItemNo
   return null;
 }
 
-export function getLastDescendantListItem(node: LexicalNode | null): ListItemNode | null {
-  if (!$isListNode(node)) {
-    return null;
-  }
-
-  let currentList: ListNode | null = node;
-  let fallback: ListItemNode | null = null;
-
-  while (currentList) {
-    const children = currentList.getChildren();
-    let lastContentChild: ListItemNode | null = null;
-    for (let i = children.length - 1; i >= 0; i -= 1) {
-      const child = children[i];
-      if (isContentItem(child)) {
-        lastContentChild = child;
-        break;
-      }
-    }
-
-    if (!lastContentChild) {
-      return fallback;
-    }
-
-    fallback = lastContentChild;
-    const nested = getNestedList(lastContentChild);
-    currentList = nested;
-  }
-
-  return fallback;
-}
-
 export function getWrapperForContent(item: ListItemNode): ListItemNode | null {
-  // The children-wrapper sits after the note, after any body-wrapper.
-  let next = item.getNextSibling();
-  if (isBodyWrapper(next)) {
-    next = next.getNextSibling();
-  }
+  const next = item.getNextSibling();
   return isChildrenWrapper(next) ? next : null;
 }
 
@@ -238,12 +230,6 @@ export function removeNoteSubtree(item: ListItemNode) {
   const wrapper = getWrapperForContent(item);
   if (wrapper) {
     wrapper.remove();
-  }
-
-  // The body-wrapper (if any) travels with the note.
-  const bodyWrapper = getBodyWrapper(item);
-  if (bodyWrapper) {
-    bodyWrapper.remove();
   }
 
   item.remove();

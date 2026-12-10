@@ -3,14 +3,14 @@
 The touch action toolbar is a row of note-action buttons docked at the bottom of
 the editor on touch devices, giving pointer-only users the structural actions
 that otherwise need a keyboard. It consumes the
-[open document](./open-document.md) for capabilities and operations,
+[editor session](./editor-session.md) for capabilities and operations,
 reuses the same semantics as their keyboard and [menu](./menu.md) entries, and
 owns only the toolbar surface and its behavior.
 
 ## Presence
 
 1. The toolbar is present only on touch devices — those whose primary pointer is
-   coarse and cannot hover.
+   coarse and cannot hover — and only while the user can change the document.
 2. While the on-screen keyboard is shown, the toolbar docks directly above it.
    When the keyboard is dismissed, the toolbar rests at the bottom of the
    viewport, clearing the device safe-area inset.

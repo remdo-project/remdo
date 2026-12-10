@@ -25,6 +25,8 @@
     "tests/e2e/_support/local-persistence-browser.ts",
     // The server error-reporting spec runs this fixture as a child process.
     "tests/unit/_support/server-failure.ts",
+    // The migration to notebooks runs it (backend/workspaces/editor_import.py).
+    "src/headless/editor-export-main.ts!",
     "tools/{check-pnpm-policy,generate-api-client,hosted-demo-reset}.ts",
     "tools/demo/record.ts",
     // Django's launcher consumes the server configuration projection.
@@ -37,6 +39,8 @@
     // `!` marks the production graph used by `knip --production`.
     "src/**/*.{ts,tsx,mts}!",
     "!src/**/*.spec.{ts,tsx,mts}!",
+    // Only tests request a persistence barrier.
+    "!src/collaboration/persistence-barrier.ts!",
     "config/{index.ts,env/**/*.ts}!",
     "tests/**/*.{ts,tsx,mts}",
     "config/{_internal,eslint,playwright,vite}/**/*.{ts,tsx,mts}",

@@ -13,6 +13,7 @@ const KEY_NAMES: Record<string, string> = {
   '↑/↓': 'Up or Down arrow',
   '←/→': 'Left or Right arrow',
   '1–9': '1 to 9',
+  'F/K': 'F or K',
 };
 
 function KeyCap({ label }: { label: string }) {

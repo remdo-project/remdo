@@ -10,6 +10,8 @@ behavior is called out explicitly (see [Folding](./folding.md)).
 
 ## Default behavior (caret selection)
 
+A note with no [content text](./note-model.md#definitions) takes the end-of-note rule.
+
 1. **Start of note** – create a previous sibling immediately above. Children of
    the original note stay attached to it.
 2. **Middle of note** – split into two siblings at the exact caret, including
@@ -25,11 +27,6 @@ behavior is called out explicitly (see [Folding](./folding.md)).
 `Enter` first removes the selected text, then applies the caret rules above at
 the resulting caret, so an inline text selection never has its own placement,
 identity, or focus rules. Removal and insertion undo as one step.
-
-When the selection covers the note's whole [content text](./note-model.md#definitions),
-the emptied note takes the **end of note** rule rather than the start rule its
-caret position would otherwise select, so one keystroke leaves one empty note
-rather than two.
 
 ## Zoom boundary behavior
 
@@ -51,9 +48,7 @@ children follow that trailing note and become its children. `Enter` from the
 
 ## Paste placement (caret selection)
 
-When a paste inserts multiple notes, its placement follows the same
-start/middle/end rules as `Enter`. Clipboard details (including how multi-line
-plain text is interpreted and focus after paste) live in [Clipboard](./clipboard.md).
+[Clipboard](./clipboard.md#caret-position-placement-collapsed-selection) defines how paste applies the caret-position rules.
 
 ## Appending notes
 
@@ -64,7 +59,7 @@ the document's only editor note when it is an
 described note supplies its plain text and optionally its checked state, its
 children, and the list type of those children. A line break in any described
 text makes the append
-[ineligible](./open-document.md#operations-and-ownership).
+[ineligible](./editor-session.md#operations-and-ownership).
 
 - The append resolves with the directly appended notes'
   [`noteId`](./note-ids.md#creation) values in order, or with none for an empty

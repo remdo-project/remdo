@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { expect, guardedTest as test, setExpectedConsoleIssues } from '#e2e/fixtures';
 import type { APIRequestContext } from '@playwright/test';
-import { waitForHealth } from './_support/helpers';
+import { waitForEditableEditor, waitForHealth } from './_support/helpers';
 import { request } from '@playwright/test';
 import * as Y from 'yjs';
 import { once } from 'node:events';
@@ -19,6 +19,7 @@ import { requestPersistence } from '#collaboration/persistence-barrier';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import mcpReference from '../../fixtures/mcp/compatibility.json' with { type: 'json' };
+import { notebookRoom } from '#platform/net/notebook-room';
 
 const container = process.env.DOCKER_TEST_CONTAINER!;
 const password = 'production-fixture-password-1234';
@@ -47,7 +48,7 @@ print(value)
 `).split('\n').at(-1)!;
 }
 
-async function openDocument(url: string, docId: string, headers: Record<string, string>) {
+async function openRoom(url: string, room: string, headers: Record<string, string>) {
   class SessionWebSocket extends WebSocket {
     constructor(address: string | URL) {
       // The Docker harness connects only to local test containers with disposable
@@ -63,7 +64,7 @@ async function openDocument(url: string, docId: string, headers: Record<string, 
     WebSocketPolyfill: SessionWebSocket,
   });
   const document = new Y.Doc();
-  const provider = new HocuspocusProvider({ name: docId, document, websocketProvider: socket });
+  const provider = new HocuspocusProvider({ name: room, document, websocketProvider: socket });
   provider.attach();
   const close = () => { provider.destroy(); socket.destroy(); document.destroy(); };
   try {
@@ -204,10 +205,10 @@ test('production launcher serves login, collaboration, and persistent data throu
   expect((await page.request.get('/django-static/admin/css/base.css')).status()).toBe(200);
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'New document', exact: true }).click();
-  await page.getByRole('dialog', { name: 'New document' }).getByRole('button', { name: 'Create document' }).click();
+  await page.getByRole('button', { name: 'New notebook', exact: true }).click();
+  await page.getByRole('dialog', { name: 'New notebook' }).getByRole('button', { name: 'Create notebook' }).click();
   const editor = page.locator('.editor-input');
-  await expect(editor).toBeVisible();
+  await waitForEditableEditor(page);
   await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Server connected/u);
   await editor.click();
   await page.keyboard.type('Persisted through Django production restart');
@@ -215,7 +216,7 @@ test('production launcher serves login, collaboration, and persistent data throu
   await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Saved to server.*Server connected/u);
   const documentUrl = page.url();
   const cookie = (await page.context().cookies()).map(({ name, value }) => `${name}=${value}`).join('; ');
-  const saved = await openDocument(origin, new URL(documentUrl).pathname.split('/').at(-1)!, { Origin: origin, Cookie: cookie });
+  const saved = await openRoom(origin, notebookRoom(new URL(documentUrl).pathname.split('/').at(-1)!), { Origin: origin, Cookie: cookie });
   try {
     await requestPersistence(saved.provider);
   } finally {
@@ -377,10 +378,13 @@ test(`${hostedMode ? 'PostgreSQL' : 'SQLite'} document content survives restart 
     await waitForHealth(api);
     createAdmin(hosted, persistEmail);
     const authedHeaders = await signIn(api);
-    const created = await api.post('/api/documents', { headers: authedHeaders, data: { title: 'Database restart' } });
-    expect(created.status()).toBe(201);
-    const { id: docId } = await created.json() as { id: string };
-    const connect = (headers: Record<string, string>) => openDocument(apiOptions.baseURL, docId, {
+    const created = await api.post('/api/notes', {
+      headers: authedHeaders,
+      data: { operations: [{ op: 'insert', parent: 'me', kind: 'notebook', text: 'Database restart' }], expected: {}, dryRun: false },
+    });
+    expect(created.status()).toBe(200);
+    const docId = (await created.json() as { results: Array<{ ref: string }> }).results[0]!.ref;
+    const connect = (headers: Record<string, string>) => openRoom(apiOptions.baseURL, notebookRoom(docId), {
       ...apiOptions.extraHTTPHeaders, Cookie: headers.Cookie!,
     });
     const original = await connect(authedHeaders);
@@ -426,10 +430,10 @@ test(`${hostedMode ? 'PostgreSQL' : 'SQLite'} document content survives restart 
     try {
       await waitForHealth(fresh);
       const freshHeaders = await signIn(fresh);
-      const documents = await fresh.get('/api/documents', { headers: freshHeaders });
-      expect(documents.status()).toBe(200);
-      expect(await documents.json()).toEqual(expect.arrayContaining([
-        expect.objectContaining({ id: docId, title: 'Database restart' }),
+      const account = await fresh.get('/api/notes/me', { headers: freshHeaders });
+      expect(account.status()).toBe(200);
+      expect((await account.json() as { children: unknown[] }).children).toEqual(expect.arrayContaining([
+        expect.objectContaining({ ref: docId, text: 'Database restart' }),
       ]));
       const redeployed = await connect(freshHeaders);
       try {
@@ -443,8 +447,8 @@ test(`${hostedMode ? 'PostgreSQL' : 'SQLite'} document content survives restart 
     expect(docker('exec', hosted, 'python', '-c', `
 import django, sys
 django.setup()
-from documents.models import DocumentContent
-print(len(DocumentContent.objects.get(document_id=sys.argv[1]).state) > 0)
+from workspaces.models import DocumentState
+print(len(DocumentState.objects.get(workspace_id=sys.argv[1]).state) > 0)
 `, docId)).toBe('True');
   } finally {
     await api.dispose();
@@ -486,12 +490,7 @@ test('MCP saves an outline through the gateway with a delegated token', async ()
   }
   expect(await rpc('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'gateway-contract', version: '1' } }))
     .toEqual({ jsonrpc: '2.0', id: 7, result: expected.initialize });
-  expect(await rpc('tools/list', {})).toEqual({ jsonrpc: '2.0', id: 7, result: expected['tools/list'] });
-  const privateCall = await gatewayFetch(new URL('/internal/editor', base), {
-    method: 'POST', headers: { Authorization: `Bearer ${token}`, 'X-Remdo-Collaboration-Secret': 'forged' },
-    body: JSON.stringify({ operation: 'read', documentId: 'document' }),
-  });
-  expect(privateCall.status).toBe(404);
+  expect(await rpc('tools/list', {})).toEqual({ jsonrpc: '2.0', id: 7, result: { tools: expect.arrayContaining(expected['tools/list'].tools) } });
 
   const client = new Client({ name: 'docker-test', version: '1' });
   await client.connect(new StreamableHTTPClientTransport(new URL('/mcp', base), {
@@ -512,8 +511,8 @@ test('MCP saves an outline through the gateway with a delegated token', async ()
     expect(await call('set_child_list_type', { noteAddress: saved!.noteAddress, listType: 'check' })).toMatchObject({ listType: 'check' });
     const read = await client.callTool({ name: 'read_document', arguments: { target: documentId } });
     expect(read.isError).not.toBe(true);
-    expect((read.content as Array<{ text: string }>)[0]!.text).toContain('- [ ] [Detail]');
-    const persisted = docker('exec', hosted, 'python', 'manage.py', 'shell', '-c', `from documents.models import DocumentContent; print(len(DocumentContent.objects.get(document_id="${documentId}").state) > 0)`).split('\n').at(-1);
+    expect((read.content as Array<{ text: string }>)[0]!.text).toContain('- [ ] Detail');
+    const persisted = docker('exec', hosted, 'python', 'manage.py', 'shell', '-c', `from workspaces import store; from workspaces.models import Workspace; print(b"Detail" in store.read(Workspace.objects.get(pk="${documentId}"), store.README).content)`).split('\n').at(-1);
     expect(persisted).toBe('True');
   }
   finally {
@@ -567,72 +566,6 @@ test('a fresh data root cannot regenerate secrets for an existing PostgreSQL dat
     '-e', 'APP_ORIGIN=https://remdo.localhost', image], { encoding: 'utf8', timeout: 30_000 });
   expect(result.status).not.toBe(0);
   expect(result.stderr).toContain('Missing secrets.json for an existing dataset');
-});
-
-test('public collaboration strips privileged credentials instead of granting operator access', async ({ request: api }) => {
-  await waitForHealth(api);
-  const documentId = docker('exec', container, 'python', '-c', `
-import django
-from django.conf import settings
-from urllib.request import Request, urlopen
-from urllib.parse import urlsplit
-django.setup()
-from accounts.models import User
-from documents.models import Document
-user = User.objects.create_user('gateway-credential@example.test')
-document = Document.objects.get(owner=user)
-request = Request('http://127.0.0.1:4011/internal/collaboration/documents/' + document.pk + '/authorize', headers={
-    'Host': urlsplit(settings.APP_ORIGIN).netloc,
-    'X-Remdo-Collaboration-Secret': settings.COLLAB_INTERNAL_SECRET,
-    'X-Remdo-Collaboration-Operator': '1',
-})
-with urlopen(request) as response:
-    assert response.status == 200
-print(document.pk)
-`);
-  // This generated fixture credential stays in the Node process, outside
-  // browser traces and request attachments. Never print it in diagnostics.
-  const secret = docker('exec', container, 'python', '-c',
-    'from django.conf import settings; print(settings.COLLAB_INTERNAL_SECRET)');
-  const origin = process.env.DOCKER_TEST_ORIGIN!;
-  class PrivilegedWebSocket extends WebSocket {
-    constructor(address: string | URL) {
-      super(address, {
-        // This local Docker fixture uses Caddy's locally issued certificate and
-        // a disposable service credential. The assertion checks gateway credential
-        // stripping, not certificate trust.
-        rejectUnauthorized: false,
-        headers: {
-          Origin: origin,
-          'X-Remdo-Collaboration-Secret': secret,
-          'X-Remdo-Collaboration-Operator': '1',
-        },
-      });
-    }
-  }
-  const socket = new HocuspocusProviderWebsocket({
-    url: `${origin.replace('https:', 'wss:')}/collaboration`,
-    WebSocketPolyfill: PrivilegedWebSocket,
-  });
-  const document = new Y.Doc();
-  let resolveOutcome!: (value: string) => void;
-  const outcome = new Promise<string>(resolve => { resolveOutcome = resolve; });
-  const provider = new HocuspocusProvider({
-    name: documentId,
-    document,
-    websocketProvider: socket,
-    onAuthenticationFailed: ({ reason }) => resolveOutcome(reason),
-    onSynced: ({ state }) => { if (state) resolveOutcome('unexpected operator access'); },
-  });
-  try {
-    provider.attach();
-    expect(await outcome).toBe('permission-denied');
-    expect(provider.synced).toBe(false);
-  } finally {
-    provider.destroy();
-    socket.destroy();
-    document.destroy();
-  }
 });
 
 test('the gateway forwards browser error reports to the configured project without client headers', async ({ request: api }) => {

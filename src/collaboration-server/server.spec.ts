@@ -1,6 +1,5 @@
 import { Buffer } from 'node:buffer';
-import { createServer, request as httpRequest } from 'node:http';
-import type { IncomingMessage, ServerResponse } from 'node:http';
+import { createServer } from 'node:http';
 import { connect as connectSocket } from 'node:net';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
@@ -10,27 +9,28 @@ import * as Y from 'yjs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createCollaborationServer, INTERNAL_SECRET_HEADER } from './server';
 import { DOCUMENT_LIST_KEEPALIVE, DOCUMENT_LIST_KEEPALIVE_INTERVAL_MS, DOCUMENT_LIST_PATH } from '#platform/net/document-list-socket';
+import { LINK_KEY_HEADER } from '#platform/net/notebook-room';
 import { requestPersistence } from '../collaboration/persistence-barrier';
 import { asCollaborationProviderEvents, createProviderFactory, waitForSync } from '../collaboration/runtime';
-import { withHeadlessOpenDocument } from '../headless/open-document';
 import { CollabSession } from '../collaboration/session';
-import * as origins from '#platform/net/origins';
 import { config } from '#config';
 import { createDeferred } from '../../tests/unit/_support/deferred';
+import { reportHandledError } from '#platform/server-error-reporting';
+
+vi.mock('#platform/server-error-reporting', () => ({ reportHandledError: vi.fn() }));
 
 const secret = config.env.COLLAB_INTERNAL_SECRET;
 let authorizeStatus: number;
 let sessionStatus: number | 'reset';
-let authorizeHeaders: Array<Record<string, string | string[] | undefined>>;
-let loadStatus: number | 'dropped';
-let holdLoad: Promise<void> | undefined;
-let releaseLoad: (() => void) | undefined;
 let storeStatus: number;
 let failedDocument: string | undefined;
+let refusedDocument: string | undefined;
 let deletedDocument: string | undefined;
 let savedDocuments: Map<string, Uint8Array>;
-let loaded: number;
 let authorizations: number;
+let viewers: Set<string>;
+let linkKey: string | undefined;
+let holdAuthorize: Promise<void> | undefined;
 let sessionHeaders: Array<Record<string, string | string[] | undefined>>;
 let holdSession: Promise<void> | undefined;
 const runtimeCleanup: Array<() => void> = [];
@@ -38,8 +38,12 @@ let stores: Uint8Array[];
 let persisted: Uint8Array;
 let holdStore: Promise<void> | undefined;
 let releaseStore: (() => void) | undefined;
-let workspaceSaves: Array<string | null>;
-let workspaceReplies: Array<{ status: number; body: unknown } | 'dropped'>;
+let notebookSaves: Array<string | null>;
+let notebookAuthors: Array<string | null>;
+let notebookReplies: Array<{ status: number; body: unknown } | 'dropped'>;
+let notebookLoads: Array<{ status: number; body: unknown } | 'dropped'>;
+let notebookLoadCount: number;
+let holdNotebookLoad: Promise<void> | undefined;
 let origin: string;
 const clients: HocuspocusProvider[] = [];
 let runtime: ReturnType<typeof createCollaborationServer>;
@@ -64,76 +68,72 @@ const backend = createServer((request, response) => {
       else response.writeHead(403).end();
       return;
     }
-    const name = request.url!.split('/')[4]!;
-    if (name === deletedDocument) {
+    const notebook = request.url!.split('/')[4]!;
+    if (notebook === deletedDocument) {
       response.writeHead(404).end();
       return;
     }
-    if (request.url!.startsWith('/internal/collaboration/workspaces/')) {
-      await answerWorkspace(request, response);
+    if (request.url!.endsWith('/authorize')) {
+      authorizations++;
+      const userId = /user=(\w+)/u.exec(request.headers.cookie ?? '')?.[1];
+      const viaLink = !userId && linkKey !== undefined && request.headers[LINK_KEY_HEADER.toLowerCase()] === linkKey;
+      const body = JSON.stringify(userId ? { userId, canEdit: !viewers.has(userId) } : viaLink ? { canEdit: false, viaLink } : {});
+      await holdAuthorize;
+      response.writeHead(userId || viaLink ? authorizeStatus : 403).end(body);
       return;
     }
-    if (request.url?.endsWith('/authorize')) {
-      authorizations++;
-      authorizeHeaders.push(request.headers);
-      response.writeHead(authorizeStatus).end('{}');
-    } else if (request.method === 'GET') {
-      loaded++;
-      await holdLoad;
-      if (loadStatus === 'dropped') request.socket.destroy();
-      else response.writeHead(loadStatus).end(persisted);
-    } else {
-      const chunks: Buffer[] = [];
-      for await (const chunk of request) chunks.push(Buffer.from(chunk));
-      const state = new Uint8Array(Buffer.concat(chunks));
-      stores.push(state);
-      await holdStore;
-      const status = name === failedDocument ? 503 : storeStatus;
-      if (status === 204) { persisted = state; savedDocuments.set(name, state); }
-      response.writeHead(status).end();
+    if (request.method === 'GET') {
+      notebookLoadCount++;
+      await holdNotebookLoad;
+      const load = notebookLoads.shift() ?? { status: 200, body: { version: 'v1', state: null } };
+      if (load === 'dropped') request.socket.destroy();
+      else response.writeHead(load.status).end(JSON.stringify(load.body));
+      return;
     }
+    const chunks: Buffer[] = [];
+    for await (const chunk of request) chunks.push(Buffer.from(chunk));
+    const { state: encoded, version, author } = JSON.parse(Buffer.concat(chunks).toString()) as { state: string; version: string | null; author: string | null };
+    const state = new Uint8Array(Buffer.from(encoded, 'base64'));
+    stores.push(state);
+    notebookSaves.push(version);
+    notebookAuthors.push(author);
+    await holdStore;
+    const reply = notebookReplies.shift() ?? (notebook === refusedDocument
+      ? { status: 422, body: { code: 'TOO_LARGE' } }
+      : { status: notebook === failedDocument ? 503 : storeStatus, body: { version } });
+    if (reply === 'dropped') {
+      request.socket.destroy();
+      return;
+    }
+    if (reply.status === 200) { persisted = state; savedDocuments.set(notebook, state); }
+    response.writeHead(reply.status).end(JSON.stringify(reply.body));
   })();
 });
-
-async function answerWorkspace(request: IncomingMessage, response: ServerResponse) {
-  if (request.url!.endsWith('/authorize')) {
-    response.writeHead(200).end('{}');
-    return;
-  }
-  if (request.method === 'GET') {
-    response.writeHead(200).end(JSON.stringify({ version: 'v1', state: null }));
-    return;
-  }
-  const chunks: Buffer[] = [];
-  for await (const chunk of request) chunks.push(Buffer.from(chunk));
-  const { version } = JSON.parse(Buffer.concat(chunks).toString()) as { version: string | null };
-  workspaceSaves.push(version);
-  const reply = workspaceReplies.shift() ?? { status: 200, body: { version } };
-  if (reply === 'dropped') request.socket.destroy();
-  else response.writeHead(reply.status).end(JSON.stringify(reply.body));
-}
 
 beforeEach(async () => {
   authorizeStatus = 200;
   sessionStatus = 200;
-  authorizeHeaders = [];
-  loadStatus = 200;
-  holdLoad = undefined;
-  releaseLoad = undefined;
-  storeStatus = 204;
+  storeStatus = 200;
   failedDocument = undefined;
+  refusedDocument = undefined;
   deletedDocument = undefined;
   savedDocuments = new Map();
-  loaded = 0;
   authorizations = 0;
+  viewers = new Set();
+  linkKey = undefined;
+  holdAuthorize = undefined;
   sessionHeaders = [];
   holdSession = undefined;
   stores = [];
   persisted = new Uint8Array();
   holdStore = undefined;
   releaseStore = undefined;
-  workspaceSaves = [];
-  workspaceReplies = [];
+  notebookSaves = [];
+  notebookAuthors = [];
+  notebookReplies = [];
+  notebookLoads = [];
+  notebookLoadCount = 0;
+  holdNotebookLoad = undefined;
   backend.listen(0, '127.0.0.1');
   await once(backend, 'listening');
   runtime = createCollaborationServer({
@@ -148,10 +148,10 @@ beforeEach(async () => {
 
 afterEach(async () => {
   vi.useRealTimers();
-  releaseLoad?.();
   releaseStore?.();
-  storeStatus = 204;
+  storeStatus = 200;
   failedDocument = undefined;
+  refusedDocument = undefined;
   deletedDocument = undefined;
   for (const cleanup of runtimeCleanup.splice(0)) cleanup();
   for (const provider of clients.splice(0)) {
@@ -164,19 +164,25 @@ afterEach(async () => {
   await new Promise<void>((resolve, reject) => backend.close(error => error ? reject(error) : resolve()));
 });
 
-function connect(name = 'document', headers: Record<string, string> = { [INTERNAL_SECRET_HEADER]: secret }) {
-  class OperatorSocket extends WebSocket {
-    constructor(url: string) {
-      super(url, { headers });
-    }
-  }
+const signedIn = { cookie: 'user=owner', origin: 'http://remdo.test' };
+
+function socketWith(headers: Record<string, string>) {
+  return class extends WebSocket {
+    constructor(url: string) { super(url, { headers }); }
+  };
+}
+
+const SignedInSocket = socketWith(signedIn);
+
+function connect(name = 'notebook:document', headers: Record<string, string> = signedIn, token: string | null = null) {
   const provider = new HocuspocusProvider({
     websocketProvider: new HocuspocusProviderWebsocket({
       url: `${origin.replace('http:', 'ws:')}/collaboration`,
-      WebSocketPolyfill: OperatorSocket,
+      WebSocketPolyfill: socketWith(headers),
     }),
     name,
     document: new Y.Doc(),
+    token,
   });
   provider.attach();
   clients.push(provider);
@@ -198,35 +204,32 @@ function text(state: Uint8Array) {
 it('denies authorization before loading any document content', async () => {
   authorizeStatus = 403;
   const provider = connect();
-  const failure = await new Promise<string>(resolve => {
-    provider.on('authenticationFailed', ({ reason }: { reason: string }) => resolve(reason));
-  });
-  expect(failure).toBe('permission-denied');
-  expect(loaded).toBe(0);
+  expect(await refusal(provider)).toBe('permission-denied');
+  expect(notebookLoadCount).toBe(0);
   expect(provider.synced).toBe(false);
   expectDiagnostics(['[onAuthenticate]']);
 });
 
-it('authorizes a bearer connection through Django without a browser origin', async () => {
-  const provider = connect('document', { Authorization: 'bearer delegated-token' });
-  await expect.poll(() => provider.synced).toBe(true);
-  expect(authorizeHeaders).toHaveLength(1);
-  expect(authorizeHeaders[0]!.authorization).toBe('bearer delegated-token');
-  expect(authorizeHeaders[0]!.cookie).toBeUndefined();
-  expect(authorizeHeaders[0]!['x-remdo-collaboration-operator']).toBeUndefined();
+it('denies a room that names no notebook without asking Django', async () => {
+  const provider = connect('document');
+  expect(await refusal(provider)).toBe('permission-denied');
+  expect(authorizations).toBe(0);
+  expectDiagnostics(['[onAuthenticate]']);
 });
 
-it('keeps bearer authorization when an internal connection also carries the service secret', async () => {
-  const provider = connect('document', { Authorization: 'Bearer delegated-token', [INTERNAL_SECRET_HEADER]: secret });
-  await expect.poll(() => provider.synced).toBe(true);
-  expect(authorizeHeaders[0]!.authorization).toBe('Bearer delegated-token');
-  expect(authorizeHeaders[0]!['x-remdo-collaboration-operator']).toBeUndefined();
+it('refuses a connection carrying the internal secret without a browser origin', async () => {
+  const socket = new WebSocket(`${origin.replace('http:', 'ws:')}/collaboration`, { headers: { [INTERNAL_SECRET_HEADER]: secret } });
+  const rejected = once(socket, 'unexpected-response');
+  socket.on('error', () => {});
+  const [, response] = await rejected;
+  expect(response.statusCode).toBe(403);
+  socket.terminate();
 });
 
 it('does not fabricate an empty synchronized document after a failed load', async () => {
-  loadStatus = 404;
+  notebookLoads = [{ status: 404, body: {} }];
   const provider = connect();
-  await expect.poll(() => loaded).toBeGreaterThan(0);
+  await expect.poll(() => notebookLoadCount).toBeGreaterThan(0);
   await expect.poll(() => runtime.server.hocuspocus.loadingDocuments.size).toBe(0);
   expect(provider.synced).toBe(false);
   expect(runtime.server.hocuspocus.documents.size).toBe(0);
@@ -242,10 +245,10 @@ it('rejects an unsuccessful persistence request and persists the same edits afte
   storeStatus = 503;
   expect(await persist(provider)).toBe('failed');
   expect(persisted).toHaveLength(0);
-  storeStatus = 204;
+  storeStatus = 200;
   expect(await persist(provider)).toBe('persisted');
   expect(text(persisted)).toBe('recover me');
-  expect(runtime.server.hocuspocus.documents.has('document')).toBe(true);
+  expect(runtime.server.hocuspocus.documents.has('notebook:document')).toBe(true);
 });
 
 it('retains dirty content after disconnect and retries storage after a failure', async () => {
@@ -256,11 +259,11 @@ it('retains dirty content after disconnect and retries storage after a failure',
   storeStatus = 503;
   provider.configuration.websocketProvider.disconnect();
   await expect.poll(() => stores.length).toBeGreaterThan(0);
-  expect(runtime.server.hocuspocus.documents.has('document')).toBe(true);
-  storeStatus = 204;
+  expect(runtime.server.hocuspocus.documents.has('notebook:document')).toBe(true);
+  storeStatus = 200;
   await expect.poll(() => persisted.length, { timeout: 3000 }).toBeGreaterThan(0);
   expect(text(persisted)).toBe('offline database');
-  await expect.poll(() => runtime.server.hocuspocus.documents.has('document')).toBe(false);
+  await expect.poll(() => runtime.server.hocuspocus.documents.has('notebook:document')).toBe(false);
   expectDiagnostics(['[onStoreDocument]', 'Caught error during storeDocumentHooks. Document stays in memory to avoid data loss']);
 });
 
@@ -305,17 +308,33 @@ function expectDiagnostics(messages: string[]) {
   vi.mocked(console.error).mockClear();
 }
 
-it('attempts every document save during shutdown even when an earlier save fails', async () => {
-  const bad = connect('bad');
-  await expect.poll(() => bad.synced).toBe(true);
-  const good = connect('good');
-  await expect.poll(() => good.synced).toBe(true);
-  bad.document.getText('text').insert(0, 'unavailable');
+async function editBadAndGoodRooms() {
+  const bad = connect('notebook:bad');
+  const good = connect('notebook:good');
+  await expect.poll(() => bad.synced && good.synced).toBe(true);
+  bad.document.getText('text').insert(0, 'unsaved');
   good.document.getText('text').insert(0, 'must survive shutdown');
   await expect.poll(() => bad.unsyncedChanges + good.unsyncedChanges).toBe(0);
+}
+
+it('attempts every document save during shutdown even when an earlier save fails', async () => {
+  await editBadAndGoodRooms();
   failedDocument = 'bad';
   await expect(runtime.stop()).rejects.toThrow();
-  expect(savedDocuments.has('good')).toBe(true);
+  expect(text(savedDocuments.get('good')!)).toBe('must survive shutdown');
+});
+
+it.each([
+  ['its file refused', () => { refusedDocument = 'bad'; }],
+  ['its notebook was deleted', () => { deletedDocument = 'bad'; }],
+])('stops cleanly with a room whose save ended because %s still open', async (_, endSave) => {
+  await editBadAndGoodRooms();
+  // Once the debounced saves land, every later save is shutdown's.
+  await expect.poll(() => savedDocuments.has('bad') && savedDocuments.has('good'), { timeout: 10_000 }).toBe(true);
+  endSave();
+  savedDocuments.clear();
+  await runtime.stop();
+  expect(savedDocuments.has('bad')).toBe(false);
   expect(text(savedDocuments.get('good')!)).toBe('must survive shutdown');
 });
 
@@ -329,22 +348,18 @@ it('retires deleted documents instead of retrying missing content or claiming a 
   expect(await persist(provider)).toBe('failed');
   await disconnected;
   provider.configuration.websocketProvider.disconnect();
-  await expect.poll(() => runtime.server.hocuspocus.documents.has('document')).toBe(false);
+  await expect.poll(() => runtime.server.hocuspocus.documents.has('notebook:document')).toBe(false);
   const reconnect = connect();
-  const denied = await new Promise<string>(resolve => reconnect.on('authenticationFailed', ({ reason }: { reason: string }) => resolve(reason)));
-  expect(denied).toBe('permission-denied');
+  expect(await refusal(reconnect)).toBe('permission-denied');
   expectDiagnostics(['[onAuthenticate]']);
 });
 
 it('recovers a document connection after a temporary authorization service outage', async () => {
-  class OperatorSocket extends WebSocket {
-    constructor(url: string) { super(url, { headers: { [INTERNAL_SECRET_HEADER]: secret } }); }
-  }
   authorizeStatus = 503;
   const { provider, doc } = createProviderFactory({
     visibleOrigin: origin,
-    WebSocketPolyfill: OperatorSocket as unknown as typeof globalThis.WebSocket,
-  })('document', new Map());
+    WebSocketPolyfill: SignedInSocket as unknown as typeof globalThis.WebSocket,
+  })('notebook:document', new Map());
   runtimeCleanup.push(() => { provider.destroy(); doc.destroy(); });
   void provider.connect();
   await expect.poll(() => authorizations).toBeGreaterThan(0);
@@ -354,284 +369,62 @@ it('recovers a document connection after a temporary authorization service outag
 });
 
 it.each([503, 'dropped'] as const)('recovers a runtime connection after a temporary document load failure (%s)', async (failure) => {
-  class OperatorSocket extends WebSocket {
-    constructor(url: string) { super(url, { headers: { [INTERNAL_SECRET_HEADER]: secret } }); }
-  }
-  loadStatus = failure;
-  const saved = new Y.Doc();
-  saved.getText('text').insert(0, 'saved before the outage');
-  persisted = Y.encodeStateAsUpdate(saved);
-  saved.destroy();
+  notebookLoads = Array.from({ length: 10 }, () => failure === 'dropped' ? failure : { status: failure, body: {} });
   const { provider, doc } = createProviderFactory({
     visibleOrigin: origin,
-    WebSocketPolyfill: OperatorSocket as unknown as typeof globalThis.WebSocket,
-  })('document', new Map());
+    WebSocketPolyfill: SignedInSocket as unknown as typeof globalThis.WebSocket,
+  })('notebook:document', new Map());
   runtimeCleanup.push(() => { provider.destroy(); doc.destroy(); });
   void provider.connect();
   const ready = waitForSync(asCollaborationProviderEvents(provider)).catch((error: Error) => error);
-  await expect.poll(() => loaded).toBeGreaterThan(0);
+  await expect.poll(() => notebookLoadCount).toBeGreaterThan(0);
   expect(provider.synced).toBe(false);
   expect(stores).toHaveLength(0);
-  loadStatus = 200;
+  notebookLoads = [{ status: 200, body: { version: 'v1', state: stateWith('saved before the outage') } }];
   const result = await ready;
   expectDiagnostics(['[onLoadDocument]']);
   expect(result).toBeUndefined();
-  expect(doc.getText('text').toString()).toBe('saved before the outage');
+  expect(doc.getText('file').toString()).toBe('saved before the outage');
 });
 
-it('cancels headless acquisition during repeated authorization failures without a delayed append', async () => {
-  const resolveOrigin = vi.spyOn(origins, 'resolveCollabServerOrigin').mockReturnValue(origin);
-  runtimeCleanup.push(() => resolveOrigin.mockRestore());
-  const controller = new AbortController();
-  const options = { signal: controller.signal };
-  authorizeStatus = 503;
-  let outcome: string | undefined;
-  const opening = withHeadlessOpenDocument('document', 'Bearer delegated-token',
-    (document) => document.root.content.appendChildren([{ text: 'late append' }]), options)
-    .then(() => { outcome = 'appended'; }, (error: Error) => { outcome = error.message; });
-  try {
-    await expect.poll(() => authorizations, { timeout: 3000 }).toBeGreaterThan(1);
-    // A request reaching Django does not mean the hub has reported its failure yet.
-    await expect.poll(() => vi.mocked(console.error).mock.calls
-      .filter(([message]) => message === '[onAuthenticate]').length).toBeGreaterThan(1);
-    controller.abort(new Error('RemDo is busy; try again shortly.'));
-    await expect.poll(() => outcome).toBe('RemDo is busy; try again shortly.');
-  } finally {
-    authorizeStatus = 200;
-    const rejected = authorizations;
-    await opening;
-    // A rejection is logged only once its response reaches the server, which can
-    // follow the cancellation; a late log would otherwise fail the next check.
-    await expect.poll(() => vi.mocked(console.error).mock.calls.length, { timeout: 3000 }).toBe(rejected);
-    expectDiagnostics(['[onAuthenticate]']);
-  }
-  const contents = await withHeadlessOpenDocument('document', 'Bearer delegated-token',
-    async (document) => document.root.content.getChildren().map((note) => note.getText()), { readOnly: true });
-  expect(contents).not.toContain('late append');
-});
-
-it('keeps writing after opening even when the acquisition deadline expires', async () => {
-  const resolveOrigin = vi.spyOn(origins, 'resolveCollabServerOrigin').mockReturnValue(origin);
-  runtimeCleanup.push(() => resolveOrigin.mockRestore());
-  const controller = new AbortController();
-  const opened = createDeferred();
-  const resume = createDeferred();
-  const write = withHeadlessOpenDocument('document', 'Bearer delegated-token', async (document) => {
-    opened.resolve();
-    await resume.promise;
-    return document.root.content.appendChildren([{ text: 'written after opening' }]);
-  }, { signal: controller.signal });
-  await opened.promise;
-  controller.abort(new Error('RemDo is busy; try again shortly.'));
-  resume.resolve();
-  await write;
-  const contents = await withHeadlessOpenDocument('document', 'Bearer delegated-token',
-    async (document) => document.root.content.getChildren().map((note) => note.getText()), { readOnly: true });
-  expect(contents).toContain('written after opening');
-});
-
-it.each([
-  {},
-  { Authorization: 'Bearer delegated-token' },
-  { [INTERNAL_SECRET_HEADER]: secret },
-  { Authorization: 'Bearer delegated-token', [INTERNAL_SECRET_HEADER]: 'wrong-secret' },
-] as Array<Record<string, string>>)('requires both internal credentials and a user bearer before dispatching editor work (%s)', async (headers) => {
-  const response = await fetch(`${origin}/internal/editor`, {
-    method: 'POST', headers, body: JSON.stringify({ operation: 'read', documentId: 'document' }),
-  });
-  expect(response.status).toBe(403);
-  expect(authorizations).toBe(0);
-  expect(loaded).toBe(0);
-});
-
-it.each([
-  [401, 'read', {}],
-  [401, 'append', { notes: [{ text: 'Note' }] }],
-  [401, 'setChildListType', { noteId: 'note', listType: 'check' }],
-  [403, 'read', {}],
-])('preserves authorization status %s when the private editor %s opens a document', async (status, operation, args) => {
-  const resolveOrigin = vi.spyOn(origins, 'resolveCollabServerOrigin').mockReturnValue(origin);
-  runtimeCleanup.push(() => resolveOrigin.mockRestore());
-  authorizeStatus = status;
-  const response = await fetch(`${origin}/internal/editor`, {
-    method: 'POST',
-    headers: { Authorization: 'Bearer delegated-token', [INTERNAL_SECRET_HEADER]: secret },
-    body: JSON.stringify({ operation, documentId: 'document', ...args }),
-  });
-  expect(await response.json()).toEqual({ error: {
-    code: status === 401 ? 'UNAUTHENTICATED' : 'NOT_FOUND',
-    message: status === 401
-      ? 'RemDo no longer accepts this authorization. Reconnect RemDo.'
-      : 'The document is not available. Check list_documents for the documents the user can access.',
-    reconnect: status === 401,
-  } });
-  expect(loaded).toBe(0);
-  expectDiagnostics(['[onAuthenticate]']);
-});
-
-it.each(['held', 'refused'] as const)('preserves the persistence barrier across the private editor when SQL is %s', async (condition) => {
-  const resolveOrigin = vi.spyOn(origins, 'resolveCollabServerOrigin').mockReturnValue(origin);
-  runtimeCleanup.push(() => resolveOrigin.mockRestore());
+it('refuses new connections once it starts stopping, while a save still runs', async () => {
+  const provider = connect();
+  await expect.poll(() => provider.synced).toBe(true);
   const barrier = createDeferred();
-  if (condition === 'held') {
-    holdStore = barrier.promise;
-    releaseStore = barrier.resolve;
-  } else storeStatus = 503;
-  let returned = false;
-  const append = fetch(`${origin}/internal/editor`, {
-    method: 'POST',
-    headers: { Authorization: 'Bearer delegated-token', [INTERNAL_SECRET_HEADER]: secret },
-    body: JSON.stringify({ operation: 'append', documentId: 'document', notes: [{ text: 'saved after recovery' }] }),
-  }).then(async response => {
-    const value = await response.json();
-    returned = true;
-    return value;
-  });
+  holdStore = barrier.promise;
+  releaseStore = barrier.resolve;
+  provider.document.getText('text').insert(0, 'saved during shutdown');
+  const persisting = persist(provider);
+  await expect.poll(() => stores.length).toBeGreaterThan(0);
+  let stopped = false;
+  const stopping = runtime.stop().then(() => { stopped = true; });
   try {
-    if (condition === 'held') {
-      await expect.poll(() => stores.length).toBeGreaterThan(0);
-      expect(persisted).toHaveLength(0);
-      expect(returned).toBe(false);
-      barrier.resolve();
-      expect(await append).toEqual({ result: [expect.any(String)] });
-    } else {
-      expect(await append).toMatchObject({ error: { code: 'OUTCOME_UNCONFIRMED', reconnect: false } });
-      expect(persisted).toHaveLength(0);
-      storeStatus = 204;
-      await expect.poll(() => persisted.length, { timeout: 3000 }).toBeGreaterThan(0);
-    }
-    const stored = new Y.Doc();
-    try {
-      Y.applyUpdate(stored, persisted);
-      expect(stored.get('root-v2', Y.XmlElement).toString().match(/saved after recovery/gu)).toHaveLength(1);
-    } finally { stored.destroy(); }
-  } finally {
-    barrier.resolve();
-    storeStatus = 204;
-    await append;
-  }
-});
-
-it('finishes active and queued editor work before stopping collaboration', async () => {
-  const resolveOrigin = vi.spyOn(origins, 'resolveCollabServerOrigin').mockReturnValue(origin);
-  runtimeCleanup.push(() => resolveOrigin.mockRestore());
-  const barrier = createDeferred();
-  holdLoad = barrier.promise;
-  releaseLoad = barrier.resolve;
-  const append = fetch(`${origin}/internal/editor`, {
-    method: 'POST',
-    headers: { Authorization: 'Bearer delegated-token', [INTERNAL_SECRET_HEADER]: secret },
-    body: JSON.stringify({ operation: 'append', documentId: 'document', notes: [{ text: 'finished during shutdown' }] }),
-  }).then(response => response.json());
-  try {
-    await expect.poll(() => loaded).toBeGreaterThan(0);
-    // Header acceptance happens before the second request waits for the occupied slot.
-    const queued = httpRequest(`${origin}/internal/editor`, {
-      method: 'POST',
-      headers: { Authorization: 'Bearer delegated-token', [INTERNAL_SECRET_HEADER]: secret, Expect: '100-continue' },
-    });
-    const accepted = once(queued, 'continue');
-    const queuedResult = new Promise<unknown>((resolve, reject) => {
-      queued.on('error', reject);
-      queued.on('response', response => {
-        const chunks: Buffer[] = [];
-        response.on('data', chunk => chunks.push(Buffer.from(chunk)));
-        response.on('end', () => resolve(JSON.parse(Buffer.concat(chunks).toString())));
-      });
-    });
-    await accepted;
-    queued.end(JSON.stringify({ operation: 'append', documentId: 'document', notes: [{ text: 'queued during shutdown' }] }));
-    let stopped = false;
-    const stopping = runtime.stop().then(() => { stopped = true; });
     expect((await fetch(`${origin}/ready`)).status).toBe(503);
+    const socket = new WebSocket(`${origin.replace('http:', 'ws:')}/collaboration`, { headers: signedIn });
+    const rejected = once(socket, 'unexpected-response');
+    socket.on('error', () => {});
+    const [, response] = await rejected;
+    expect(response.statusCode).toBe(403);
+    socket.terminate();
     expect(stopped).toBe(false);
-    for (const headers of [
-      { Authorization: 'Bearer delegated-token' },
-      { [INTERNAL_SECRET_HEADER]: secret },
-      { Origin: 'http://remdo.test', Cookie: 'user=owner' },
-    ]) {
-      const socket = new WebSocket(`${origin.replace('http:', 'ws:')}/collaboration`, { headers });
-      const rejected = once(socket, 'unexpected-response');
-      socket.on('error', () => {});
-      const [, response] = await rejected;
-      expect(response.statusCode).toBe(403);
-      socket.terminate();
-    }
-    barrier.resolve();
-    expect(await append).toEqual({ result: [expect.any(String)] });
-    expect(await queuedResult).toEqual({ result: [expect.any(String)] });
-    await stopping;
-    const stored = new Y.Doc();
-    try {
-      Y.applyUpdate(stored, persisted);
-      expect(stored.get('root-v2', Y.XmlElement).toString()).toContain('finished during shutdown');
-      expect(stored.get('root-v2', Y.XmlElement).toString()).toContain('queued during shutdown');
-    } finally { stored.destroy(); }
   } finally {
     barrier.resolve();
-    await append;
+    await stopping;
   }
-});
-
-it('keeps load-time normalization out of an unconfirmed write when the operation fails before changing anything', async () => {
-  const resolveOrigin = vi.spyOn(origins, 'resolveCollabServerOrigin').mockReturnValue(origin);
-  runtimeCleanup.push(() => resolveOrigin.mockRestore());
-  const failure = new Error('Operation refused.');
-
-  await expect(withHeadlessOpenDocument('empty-document', 'Bearer delegated-token', async () => {
-    throw failure;
-  })).rejects.toBe(failure);
-});
-
-it.each(['synchronization', 'callback'])('reports a post-write %s error as unconfirmed and preserves its cause', async (stage) => {
-  const resolveOrigin = vi.spyOn(origins, 'resolveCollabServerOrigin').mockReturnValue(origin);
-  runtimeCleanup.push(() => resolveOrigin.mockRestore());
-  const original = CollabSession.prototype.awaitSynced;
-  const failure = new Error('Synchronization confirmation was lost.');
-  if (stage === 'synchronization') {
-    const awaitSynced = vi.spyOn(CollabSession.prototype, 'awaitSynced')
-      .mockImplementationOnce(original)
-      .mockImplementationOnce(async function(this: CollabSession) {
-        await original.call(this);
-        throw failure;
-      });
-    runtimeCleanup.push(() => awaitSynced.mockRestore());
-  }
-  await expect(withHeadlessOpenDocument('document', 'Bearer delegated-token', async (document) => {
-    await document.root.content.appendChildren([{ text: 'sync outcome unknown' }]);
-    if (stage === 'callback') throw failure;
-  }))
-    .rejects.toMatchObject({ message: expect.stringContaining('Document changes are unconfirmed'), cause: failure });
-  if (stage === 'synchronization') {
-    const contents = await withHeadlessOpenDocument('document', 'Bearer delegated-token',
-      async (document) => document.root.content.getChildren().map((note) => note.getText()), { readOnly: true });
-    expect(contents).toContain('sync outcome unknown');
-  }
-});
-
-it.each([true, false])('keeps failures before a write unchanged (readOnly=%s)', async (readOnly) => {
-  const resolveOrigin = vi.spyOn(origins, 'resolveCollabServerOrigin').mockReturnValue(origin);
-  runtimeCleanup.push(() => resolveOrigin.mockRestore());
-  // Seed a normalized document so opening the writable host performs no normalization write.
-  await withHeadlessOpenDocument('document', 'Bearer delegated-token', async () => {});
-  const failure = new Error('The requested note is unavailable.');
-  await expect(withHeadlessOpenDocument('document', 'Bearer delegated-token', async () => { throw failure; }, { readOnly }))
-    .rejects.toBe(failure);
+  expect(await persisting).toBe('persisted');
+  expect(text(persisted)).toBe('saved during shutdown');
 });
 
 it.each([
   { authorize: 403, load: 200, diagnostic: '[onAuthenticate]' },
   { authorize: 200, load: 404, diagnostic: '[onLoadDocument]' },
 ])('keeps denied or missing documents terminal ($diagnostic)', async ({ authorize, load, diagnostic }) => {
-  class OperatorSocket extends WebSocket {
-    constructor(url: string) { super(url, { headers: { [INTERNAL_SECRET_HEADER]: secret } }); }
-  }
   authorizeStatus = authorize;
-  loadStatus = load;
+  notebookLoads = [{ status: load, body: {} }];
   const { provider, doc } = createProviderFactory({
     visibleOrigin: origin,
-    WebSocketPolyfill: OperatorSocket as unknown as typeof globalThis.WebSocket,
-  })('document', new Map());
+    WebSocketPolyfill: SignedInSocket as unknown as typeof globalThis.WebSocket,
+  })('notebook:document', new Map());
   runtimeCleanup.push(() => { provider.destroy(); doc.destroy(); });
   void provider.connect();
   await expect.poll(() => provider.status).toBe('error');
@@ -658,7 +451,7 @@ it('backs off repeated store failures and resets the delay after recovery', asyn
     expect(stores).toHaveLength(3);
     await vi.advanceTimersByTimeAsync(1000);
     await vi.waitFor(() => expect(stores).toHaveLength(4));
-    storeStatus = 204;
+    storeStatus = 200;
     expect(await persist(provider)).toBe('persisted');
     expect(text(persisted)).toBe('retry with backoff');
     storeStatus = 503;
@@ -670,10 +463,10 @@ it('backs off repeated store failures and resets the delay after recovery', asyn
   }
 });
 
-it('unloads a workspace room whose save is refused once its clients leave', async () => {
-  const provider = connect('workspace:ws');
+it('unloads a notebook room whose save is refused once its clients leave', async () => {
+  const provider = connect('notebook:ws');
   await expect.poll(() => provider.synced).toBe(true);
-  workspaceReplies = Array.from({ length: 10 }, () => ({ status: 422, body: { code: 'TOO_LARGE' } }));
+  notebookReplies = Array.from({ length: 10 }, () => ({ status: 422, body: { code: 'TOO_LARGE' } }));
   provider.document.getText('text').insert(0, 'typed');
   await expect.poll(() => provider.unsyncedChanges).toBe(0);
   provider.destroy();
@@ -681,33 +474,487 @@ it('unloads a workspace room whose save is refused once its clients leave', asyn
   await expect.poll(() => runtime.server.hocuspocus.documents.size).toBe(0);
 });
 
-it('tries a refused workspace save again only after another edit', async () => {
+it('tries a refused notebook save again only after another edit', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout'] });
-  const provider = connect('workspace:ws');
+  const provider = connect('notebook:ws');
   await vi.waitFor(() => expect(provider.synced).toBe(true));
-  workspaceReplies = Array.from({ length: 10 }, () => ({ status: 422, body: { code: 'TOO_LARGE' } }));
+  notebookReplies = Array.from({ length: 10 }, () => ({ status: 422, body: { code: 'TOO_LARGE' } }));
   provider.document.getText('text').insert(0, 'typed');
   expect(await persist(provider)).toBe('failed');
   await vi.advanceTimersByTimeAsync(10_000);
-  const refusedSaves = workspaceSaves.length;
+  const refusedSaves = notebookSaves.length;
   await vi.advanceTimersByTimeAsync(60_000);
-  expect(workspaceSaves.length).toBe(refusedSaves);
+  expect(notebookSaves.length).toBe(refusedSaves);
 
-  workspaceReplies = [];
+  notebookReplies = [];
   provider.document.getText('text').insert(0, 'more ');
   expect(await persist(provider)).toBe('persisted');
 });
 
-it('keeps the file version a workspace room applied when the save after it fails', async () => {
-  const provider = connect('workspace:ws');
+it('names the user whose edit a notebook room saves as its author', async () => {
+  const ann = connect('notebook:ws', { cookie: 'user=ann', origin: 'http://remdo.test' });
+  const bob = connect('notebook:ws', { cookie: 'user=bob', origin: 'http://remdo.test' });
+  await expect.poll(() => ann.synced && bob.synced).toBe(true);
+
+  ann.document.getText('text').insert(0, 'ann ');
+  expect(await persist(ann)).toBe('persisted');
+  bob.document.getText('text').insert(0, 'bob ');
+  expect(await persist(bob)).toBe('persisted');
+
+  expect(notebookAuthors).toEqual(['ann', 'bob']);
+});
+
+function notebookClient() {
+  const session = new CollabSession({
+    enabled: true,
+    docId: 'ws',
+    room: 'notebook:ws',
+    providerFactory: createProviderFactory({
+      visibleOrigin: origin,
+      WebSocketPolyfill: SignedInSocket as unknown as typeof globalThis.WebSocket,
+    }),
+  });
+  const docs = new Map<string, Y.Doc>();
+  session.attach(docs);
+  const doc = docs.get('notebook:ws')!;
+  const provider = session.getProvider() as unknown as HocuspocusProvider & { connect: () => Promise<void> };
+  runtimeCleanup.push(() => { session.destroy(); doc.destroy(); });
+  void provider.connect();
+  return { session, provider, doc };
+}
+
+it('tells a notebook room\'s clients why its save was refused until a save succeeds', async () => {
+  const typist = notebookClient();
+  await expect.poll(() => typist.provider.synced).toBe(true);
+  expect(typist.session.snapshot().saveRefusal).toBeNull();
+  notebookReplies = Array.from({ length: 10 }, () => ({ status: 422, body: { code: 'TOO_LARGE' } }));
+  typist.doc.getText('text').insert(0, 'typed');
+  expect(await persist(typist.provider)).toBe('failed');
+  expect(typist.session.snapshot().saveRefusal).toBe('TOO_LARGE');
+
+  const joining = notebookClient();
+  await expect.poll(() => joining.session.snapshot().saveRefusal).toBe('TOO_LARGE');
+
+  notebookReplies = [];
+  typist.doc.getText('text').insert(0, 'more ');
+  expect(await persist(typist.provider)).toBe('persisted');
+  await expect.poll(() => [typist.session.snapshot().saveRefusal, joining.session.snapshot().saveRefusal]).toEqual([null, null]);
+});
+
+it('keeps a refused save shown to a client reconnecting to its reloaded room until the room saves', async () => {
+  const { session, provider, doc } = notebookClient();
+  await expect.poll(() => provider.synced).toBe(true);
+  notebookReplies = Array.from({ length: 10 }, () => ({ status: 422, body: { code: 'TOO_LARGE' } }));
+  doc.getText('text').insert(0, 'typed');
+  expect(await persist(provider)).toBe('failed');
+  provider.disconnect();
+  await expect.poll(() => runtime.server.hocuspocus.documents.size).toBe(0);
+
+  void provider.connect();
+  await expect.poll(() => provider.synced).toBe(true);
+  expect(session.snapshot().saveRefusal).toBe('TOO_LARGE');
+  notebookReplies = [];
+  expect(await persist(provider)).toBe('persisted');
+  await expect.poll(() => session.snapshot().saveRefusal).toBeNull();
+});
+
+it('shows a refused take of a changed file until a take holds the file again', async () => {
+  const { session, provider } = notebookClient();
+  await expect.poll(() => provider.synced).toBe(true);
+  notebookLoads = [{ status: 422, body: { code: 'UNREADABLE' } }];
+
+  expect((await noticeNotebook('ws')).status).toBe(202);
+  await expect.poll(() => session.snapshot().saveRefusal).toBe('UNREADABLE');
+
+  notebookLoads = [{ status: 200, body: { version: 'v3', state: stateWith('fixed') } }];
+  expect((await noticeNotebook('ws')).status).toBe(202);
+  await expect.poll(() => session.snapshot().saveRefusal).toBeNull();
+  expect(provider.document.getText('file').toString()).toBe('fixed');
+});
+
+it('keeps a refused save shown when a take of a changed file leaves the refused edits in the room', async () => {
+  const { session, provider, doc } = notebookClient();
+  await expect.poll(() => provider.synced).toBe(true);
+  notebookReplies = Array.from({ length: 2 }, () => ({ status: 422, body: { code: 'TOO_LARGE' } }));
+  doc.getText('text').insert(0, 'typed');
+  expect(await persist(provider)).toBe('failed');
+  const refusedSaves = notebookSaves.length;
+
+  notebookLoads = [{ status: 200, body: { version: 'v3', state: stateWith('changed') } }];
+  expect((await noticeNotebook('ws')).status).toBe(202);
+  await expect.poll(() => notebookSaves.length).toBe(refusedSaves + 1);
+  expect(doc.getText('file').toString()).toBe('changed');
+  expect(session.snapshot().saveRefusal).toBe('TOO_LARGE');
+});
+
+it('stops a client reconnecting to a notebook room whose file Django refuses to load', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout'] });
+  notebookLoads = Array.from({ length: 10 }, () => ({ status: 422, body: { code: 'UNREADABLE' } }));
+  const { session } = notebookClient();
+
+  await vi.waitFor(() => expect(session.snapshot().denial).toBe('load-refused'));
+  expect(session.snapshot().connectionStatus).toBe('error');
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(notebookLoadCount).toBe(1);
+  expectDiagnostics(['[onLoadDocument]']);
+});
+
+it('refuses a stale save whose file Django refuses to load, trying again only after another edit', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout'] });
+  const { session, provider, doc } = notebookClient();
+  await vi.waitFor(() => expect(provider.synced).toBe(true));
+  notebookReplies = [{ status: 409, body: { version: 'v2' } }];
+  notebookLoads = Array.from({ length: 10 }, () => ({ status: 422, body: { code: 'UNREADABLE' } }));
+  doc.getText('text').insert(0, 'typed');
+
+  expect(await persist(provider)).toBe('failed');
+  expect(session.snapshot().saveRefusal).toBe('UNREADABLE');
+  const loads = notebookLoadCount;
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(notebookLoadCount).toBe(loads);
+});
+
+function encodeState(doc: Y.Doc) {
+  return Buffer.from(Y.encodeStateAsUpdate(doc)).toString('base64');
+}
+
+function stateWithUnknownNode() {
+  const doc = new Y.Doc();
+  doc.get('root-v2', Y.XmlElement).insert(0, [new Y.XmlElement('unknown')]);
+  return encodeState(doc);
+}
+
+function expectUnconvertibleReported() {
+  const refusals = vi.mocked(console.error).mock.calls.filter(args => args[0] === 'collaboration.state-unconvertible');
+  expect(vi.mocked(reportHandledError).mock.calls).toEqual(refusals.map(() => [expect.objectContaining({ message: expect.stringContaining('not registered') })]));
+  vi.mocked(reportHandledError).mockClear();
+}
+
+it('refuses a notebook room\'s save whose state holds a node it doesn\'t know, writing nothing to its file', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout'] });
+  const { session, provider, doc } = notebookClient();
+  await vi.waitFor(() => expect(provider.synced).toBe(true));
+  doc.get('root-v2', Y.XmlElement).insert(0, [new Y.XmlElement('unknown')]);
+
+  expect(await persist(provider)).toBe('failed');
+  expect(session.snapshot().saveRefusal).toBe('UNREADABLE_STATE');
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(notebookSaves).toEqual([]);
+  provider.disconnect();
+  await vi.waitFor(() => expect(runtime.server.hocuspocus.documents.size).toBe(0));
+  expectUnconvertibleReported();
+  expectDiagnostics(['collaboration.state-unconvertible']);
+});
+
+it('stops a client connecting to a notebook room whose state holds a node it doesn\'t know', async () => {
+  notebookLoads = [{ status: 200, body: { version: 'v2', state: stateWithUnknownNode(), tree: { id: null, children: [] } } }];
+  const { session } = notebookClient();
+
+  await vi.waitFor(() => expect(session.snapshot().denial).toBe('state-refused'));
+  expect(notebookSaves).toEqual([]);
+  expectUnconvertibleReported();
+  expectDiagnostics(['collaboration.state-unconvertible', '[onLoadDocument]']);
+});
+
+it('keeps the file version a notebook room applied when the save after it fails', async () => {
+  const provider = connect('notebook:ws');
   await expect.poll(() => provider.synced).toBe(true);
   provider.document.getText('text').insert(0, 'typed');
   await expect.poll(() => provider.unsyncedChanges).toBe(0);
-  workspaceReplies = [{ status: 409, body: { version: 'v2', tree: { id: null, children: [] } } }, 'dropped'];
+  notebookReplies = [{ status: 409, body: { version: 'v2', tree: { id: null, children: [] } } }, 'dropped'];
+  notebookLoads = [{ status: 200, body: { version: 'v2', state: null } }];
   expect(await persist(provider)).toBe('failed');
 
   expect(await persist(provider)).toBe('persisted');
-  expect(workspaceSaves.slice(0, 3)).toEqual(['v1', 'v2', 'v2']);
+  expect(notebookSaves.slice(0, 3)).toEqual(['v1', 'v2', 'v2']);
+});
+
+function noticeNotebook(notebook: string, headers: Record<string, string> = { [INTERNAL_SECRET_HEADER]: secret }) {
+  return fetch(`${origin}/internal/notebooks/${notebook}/changed`, { method: 'POST', headers, body: '{}' });
+}
+
+function stateWith(value: string) {
+  const doc = new Y.Doc();
+  doc.getText('file').insert(0, value);
+  return encodeState(doc);
+}
+
+function noticeAccess(notebook: string, userIds: string[], headers: Record<string, string> = { [INTERNAL_SECRET_HEADER]: secret }, link?: true) {
+  return fetch(`${origin}/internal/notebooks/${notebook}/access-changed`, { method: 'POST', headers, body: JSON.stringify({ userIds, link }) });
+}
+
+function noticeLinkChanged(notebook: string) {
+  return noticeAccess(notebook, [], undefined, true);
+}
+
+const signedOut = { origin: 'http://remdo.test' };
+
+function refusal(provider: HocuspocusProvider) {
+  return new Promise<string>(resolve => {
+    provider.on('authenticationFailed', ({ reason }: { reason: string }) => resolve(reason));
+  });
+}
+
+function roomText(room: string) {
+  return runtime.server.hocuspocus.documents.get(room)!.getText('text').toString();
+}
+
+it('refuses a viewer\'s edits while the room\'s editors keep editing', async () => {
+  viewers.add('ann');
+  const ann = connect('notebook:ws', { cookie: 'user=ann', origin: 'http://remdo.test' });
+  const bob = connect('notebook:ws', { cookie: 'user=bob', origin: 'http://remdo.test' });
+  await expect.poll(() => ann.synced && bob.synced).toBe(true);
+
+  bob.document.getText('text').insert(0, 'bob');
+  await expect.poll(() => ann.document.getText('text').toString()).toBe('bob');
+  ann.document.getText('text').insert(0, 'ann ');
+  // Handled after the edit sent before it on the same connection.
+  expect(await persist(ann)).toBe('persisted');
+
+  expect(roomText('notebook:ws')).toBe('bob');
+  expect(bob.document.getText('text').toString()).toBe('bob');
+  expect(await persist(bob)).toBe('persisted');
+  expect(text(persisted)).toBe('bob');
+});
+
+it('reconnects only the members an access notice names, under their current access', async () => {
+  const ann = connect('notebook:ws', { cookie: 'user=ann', origin: 'http://remdo.test' });
+  const bob = connect('notebook:ws', { cookie: 'user=bob', origin: 'http://remdo.test' });
+  await expect.poll(() => ann.synced && bob.synced).toBe(true);
+  const authorized = authorizations;
+  viewers.add('ann');
+
+  expect((await noticeAccess('ws', ['ann'], {})).status).toBe(403);
+  expect((await noticeAccess('ws', ['ann'])).status).toBe(204);
+
+  // The provider waits a second before reconnecting.
+  await expect.poll(() => authorizations, { timeout: 5000 }).toBe(authorized + 1);
+  await expect.poll(() => ann.isAuthenticated && ann.synced).toBe(true);
+  ann.document.getText('text').insert(0, 'ann');
+  expect(await persist(ann)).toBe('persisted');
+  bob.document.getText('text').insert(0, 'bob');
+  expect(await persist(bob)).toBe('persisted');
+  expect(roomText('notebook:ws')).toBe('bob');
+  expect(authorizations).toBe(authorized + 1);
+});
+
+it('refuses what a connection authorized before an access notice sends, and reconnects it', async () => {
+  const held = createDeferred();
+  holdAuthorize = held.promise;
+  const ann = connect('notebook:ws', { cookie: 'user=ann', origin: 'http://remdo.test' });
+  await expect.poll(() => authorizations).toBe(1);
+  // Queued until authorization completes, then handled before the connection joins its room.
+  ann.document.getText('text').insert(0, 'early ');
+  viewers.add('ann');
+
+  expect((await noticeAccess('ws', ['ann'])).status).toBe(204);
+  holdAuthorize = undefined;
+  held.resolve();
+
+  // The provider waits a second before reconnecting.
+  await expect.poll(() => authorizations, { timeout: 5000 }).toBe(2);
+  await expect.poll(() => ann.isAuthenticated && ann.synced).toBe(true);
+  ann.document.getText('text').insert(0, 'ann');
+  expect(await persist(ann)).toBe('persisted');
+  expect(roomText('notebook:ws')).toBe('');
+});
+
+it('opens a room read-only to its link and closes only the link\'s connections when the link changes', async () => {
+  linkKey = 'old';
+  const visitor = connect('notebook:ws', signedOut, 'old');
+  const ann = connect('notebook:ws', { cookie: 'user=ann', origin: 'http://remdo.test' });
+  await expect.poll(() => visitor.synced && ann.synced).toBe(true);
+  ann.document.getText('text').insert(0, 'ann');
+  await expect.poll(() => visitor.document.getText('text').toString()).toBe('ann');
+  visitor.document.getText('text').insert(3, ' visitor');
+  // Handled after the edit sent before it on the same connection.
+  expect(await persist(visitor)).toBe('persisted');
+  expect(roomText('notebook:ws')).toBe('ann');
+  const authorized = authorizations;
+  linkKey = 'new';
+
+  const refused = refusal(visitor);
+  expect((await noticeLinkChanged('ws')).status).toBe(204);
+
+  // The provider waits a second before reconnecting.
+  expect(await refused).toBe('permission-denied');
+  expect(authorizations).toBe(authorized + 1);
+  ann.document.getText('text').insert(3, '!');
+  expect(await persist(ann)).toBe('persisted');
+  expect(roomText('notebook:ws')).toBe('ann!');
+  expectDiagnostics(['[onAuthenticate]']);
+});
+
+it.each([
+  ['a character no header carries', 'a\nb'],
+  ['a length past any key', 'a'.repeat(65)],
+])('refuses a link key no link could have, with %s, without asking Django', async (_, key) => {
+  const visitor = connect('notebook:ws', signedOut, key);
+  expect(await refusal(visitor)).toBe('permission-denied');
+  expect(authorizations).toBe(0);
+  expectDiagnostics(['[onAuthenticate]']);
+});
+
+const readOnlyConnections = [
+  ['a member who can view', () => {
+    viewers.add('bob');
+    return connect('notebook:ws', { cookie: 'user=bob', origin: 'http://remdo.test' });
+  }],
+  ['a link\'s visitor', () => {
+    linkKey = 'key';
+    return connect('notebook:ws', signedOut, 'key');
+  }],
+] as const;
+
+it.each(readOnlyConnections)('keeps the presence of %s out of the room', async (_, connectReader) => {
+  const ann = connect('notebook:ws', { cookie: 'user=ann', origin: 'http://remdo.test' });
+  const reader = connectReader();
+  await expect.poll(() => ann.synced && reader.synced).toBe(true);
+  ann.awareness!.setLocalStateField('user', { name: 'Ann' });
+  await expect.poll(() => reader.awareness!.getStates().has(ann.document.clientID)).toBe(true);
+
+  reader.awareness!.setLocalStateField('user', { name: 'Ann (owner)' });
+  // A removal of Ann's presence, as a hand-built client could send.
+  reader.awareness!.states.delete(ann.document.clientID);
+  reader.awareness!.emit('update', [{ added: [], updated: [], removed: [ann.document.clientID] }, 'forged']);
+  // Handled after the presence sent before it on the same connection.
+  expect(await persist(reader)).toBe('persisted');
+
+  const room = runtime.server.hocuspocus.documents.get('notebook:ws')!.awareness.getStates();
+  expect([...room.keys()]).toEqual([ann.document.clientID]);
+});
+
+it.each(readOnlyConnections)('answers the persistence request of %s at once, without storing', async (_, connectReader) => {
+  const ann = connect('notebook:ws', { cookie: 'user=ann', origin: 'http://remdo.test' });
+  const reader = connectReader();
+  await expect.poll(() => ann.synced && reader.synced).toBe(true);
+  ann.document.getText('text').insert(0, 'ann');
+  await expect.poll(() => reader.document.getText('text').toString()).toBe('ann');
+  const stored = stores.length;
+
+  expect(await persist(reader)).toBe('persisted');
+
+  expect(stores).toHaveLength(stored);
+});
+
+it('closes a link connection authorized before a notice changing the link', async () => {
+  linkKey = 'old';
+  const held = createDeferred();
+  holdAuthorize = held.promise;
+  const visitor = connect('notebook:ws', signedOut, 'old');
+  await expect.poll(() => authorizations).toBe(1);
+  linkKey = undefined;
+
+  const refused = refusal(visitor);
+  expect((await noticeLinkChanged('ws')).status).toBe(204);
+  holdAuthorize = undefined;
+  held.resolve();
+
+  expect(await refused).toBe('permission-denied');
+  expectDiagnostics(['[onAuthenticate]']);
+});
+
+it('merges a changed file into an open notebook room at once, keeping what its clients typed', async () => {
+  const provider = connect('notebook:ws');
+  await expect.poll(() => provider.synced).toBe(true);
+  provider.document.getText('text').insert(0, 'typed');
+  await expect.poll(() => provider.unsyncedChanges).toBe(0);
+  notebookLoads = [{ status: 200, body: { version: 'v2', state: stateWith('from file') } }];
+
+  expect((await noticeNotebook('ws')).status).toBe(202);
+
+  await expect.poll(() => provider.document.getText('file').toString()).toBe('from file');
+  expect(provider.document.getText('text').toString()).toBe('typed');
+  expect(await persist(provider)).toBe('persisted');
+  expect(notebookSaves.at(-1)).toBe('v2');
+});
+
+it('refuses a notebook notice without the internal secret and ignores one for a closed room', async () => {
+  expect((await noticeNotebook('ws', {})).status).toBe(403);
+  expect((await noticeNotebook('ws')).status).toBe(202);
+  expect(notebookLoadCount).toBe(0);
+});
+
+it('merges a file changed while its notebook room was still loading', async () => {
+  const held = createDeferred();
+  holdNotebookLoad = held.promise;
+  const provider = connect('notebook:ws');
+  await expect.poll(() => notebookLoadCount).toBe(1);
+  notebookLoads = [{ status: 200, body: { version: 'v1', state: null } }, { status: 200, body: { version: 'v2', state: stateWith('from file') } }];
+
+  expect((await noticeNotebook('ws')).status).toBe(202);
+  holdNotebookLoad = undefined;
+  held.resolve();
+
+  await expect.poll(() => provider.document.getText('file').toString()).toBe('from file');
+});
+
+it('unloads a notebook room whose clients leave while it takes a changed file', async () => {
+  const provider = connect('notebook:ws');
+  await expect.poll(() => provider.synced).toBe(true);
+  const held = createDeferred();
+  holdNotebookLoad = held.promise;
+  notebookLoads = [{ status: 200, body: { version: 'v2', state: stateWith('from file') } }];
+  expect((await noticeNotebook('ws')).status).toBe(202);
+  await expect.poll(() => notebookLoadCount).toBe(2);
+
+  provider.destroy();
+  await expect.poll(() => runtime.server.hocuspocus.getConnectionsCount()).toBe(0);
+  held.resolve();
+
+  await expect.poll(() => runtime.server.hocuspocus.documents.size).toBe(0);
+});
+
+it('closes a notebook room deleted while its stale save takes the file', async () => {
+  const provider = connect('notebook:ws');
+  await expect.poll(() => provider.synced).toBe(true);
+  provider.document.getText('text').insert(0, 'typed');
+  await expect.poll(() => provider.unsyncedChanges).toBe(0);
+  notebookReplies = [{ status: 409, body: { version: 'v2' } }];
+  notebookLoads = [{ status: 404, body: {} }];
+  const disconnected = new Promise<void>(resolve => provider.on('close', () => resolve()));
+
+  expect(await persist(provider)).toBe('failed');
+  await disconnected;
+  provider.configuration.websocketProvider.disconnect();
+  await expect.poll(() => runtime.server.hocuspocus.documents.size).toBe(0);
+});
+
+it('retries a failed take, so idle clients see the file', async () => {
+  const provider = connect('notebook:ws');
+  await expect.poll(() => provider.synced).toBe(true);
+  notebookLoads = [{ status: 503, body: {} }, { status: 200, body: { version: 'v2', state: stateWith('from file') } }];
+  notebookReplies = [{ status: 409, body: { version: 'v2' } }];
+
+  expect((await noticeNotebook('ws')).status).toBe(202);
+
+  await expect.poll(() => provider.document.getText('file').toString(), { timeout: 5000 }).toBe('from file');
+});
+
+it('closes a notebook room a notice finds deleted', async () => {
+  const provider = connect('notebook:ws');
+  await expect.poll(() => provider.synced).toBe(true);
+  notebookLoads = [{ status: 404, body: {} }];
+  const disconnected = new Promise<void>(resolve => provider.on('close', () => resolve()));
+
+  expect((await noticeNotebook('ws')).status).toBe(202);
+
+  await disconnected;
+});
+
+it('takes a file whose notice it failed to take when its next save is stale', async () => {
+  const provider = connect('notebook:ws');
+  await expect.poll(() => provider.synced).toBe(true);
+  notebookLoads = [{ status: 503, body: {} }, { status: 200, body: { version: 'v2', state: stateWith('from file') } }];
+  expect((await noticeNotebook('ws')).status).toBe(202);
+  await expect.poll(() => notebookLoadCount).toBe(2);
+
+  notebookReplies = [{ status: 409, body: { version: 'v2' } }];
+  provider.document.getText('text').insert(0, 'typed');
+  expect(await persist(provider)).toBe('persisted');
+
+  expect(provider.document.getText('file').toString()).toBe('from file');
+  expect(notebookSaves.at(-1)).toBe('v2');
 });
 
 function openDocumentListSocket(headers: Record<string, string>) {
@@ -727,6 +974,24 @@ async function notifyDocumentListChanged(userIds: string[], headers = { [INTERNA
   });
   return response.status;
 }
+
+it('warns once when a room\'s state holds more than 5000 client IDs', async () => {
+  const provider = connect('notebook:ws');
+  await expect.poll(() => provider.synced).toBe(true);
+  const clients = Array.from({ length: 5001 }, (_, index) => {
+    const doc = new Y.Doc();
+    doc.clientID = index + 1;
+    doc.getText('text').insert(0, 'x');
+    return Y.encodeStateAsUpdate(doc);
+  });
+  Y.applyUpdate(provider.document, Y.mergeUpdates(clients));
+  expect(await persist(provider)).toBe('persisted');
+  provider.document.getText('text').insert(0, 'more');
+  expect(await persist(provider)).toBe('persisted');
+
+  expect(vi.mocked(console.warn).mock.calls).toEqual([['collaboration.many-client-ids', 'notebook:ws', 5001]]);
+  vi.mocked(console.warn).mockClear();
+});
 
 it('relays a document-list notice only to the notified account\'s signed-in sockets', async () => {
   const alice = await openDocumentListSocket({ Cookie: 'user=alice', Origin: 'http://remdo.test' });

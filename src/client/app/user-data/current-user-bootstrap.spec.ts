@@ -5,9 +5,8 @@ import { currentUserBootstrapQuery, getCachedCurrentUserBootstrap, clearCurrentU
 const hasRememberedSessionMock = vi.hoisted(() => vi.fn());
 vi.mock('#client/app/session/client', () => ({
   hasRememberedSession: hasRememberedSessionMock,
-  isLikelyFetchUnavailableError: (error: unknown) => error instanceof TypeError,
 }));
-const BOOTSTRAP = { userId: 'alice', canUseWorkspaces: false };
+const BOOTSTRAP = { userId: 'alice' };
 const clients: QueryClient[] = [];
 function client() {
   const instance = new QueryClient({ defaultOptions: { queries: { retry: false } } });

@@ -1,5 +1,6 @@
 import type { ListItemNode } from '@lexical/list';
 import { $isListNode } from '@lexical/list';
+import { trim } from '../../../../headless/outline-tree/runs';
 
 export function getNoteOwnText(item: ListItemNode): string {
   const pieces: string[] = [];
@@ -18,5 +19,5 @@ export function getNoteOwnText(item: ListItemNode): string {
 }
 
 export function isEmptyNoteBody(item: ListItemNode): boolean {
-  return getNoteOwnText(item).trim().length === 0;
+  return trim(getNoteOwnText(item)) === '';
 }

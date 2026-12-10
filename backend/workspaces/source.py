@@ -1,24 +1,25 @@
 """The workspace source: its document, folders and plain files as notes, one class per kind.
 
 A workspace holds one document, README.md, until multi-file workspaces return. A document's
-outline notes and bodies are read in the text format; operations that change them arrive later.
+outline notes and bodies are read in the text format, with the cache IDs of its current tree
+(docs/architecture.md, under Notebook document state), and an operation on them changes that
+tree, written as an edit of the file.
 """
 
 import base64
 import difflib
 import re
-from functools import cached_property
 
+from documents.notices import relay
 from notes.core import Call, Refusal, with_children
 
-from . import models, store, text_format
+from . import models, outline_tree, store, text_format
 from .models import WORKSPACE_NAME_MAX_LENGTH
 
 DOCUMENT_SUFFIX = ".md"
-README = "README.md"
-MISSING_WORKSPACE = "The workspace is not available. Read the account root for them."
-# Bounded positions stay under Python's limit on digits converted to an int.
-POSITIONED = re.compile(rf"(.+{re.escape(DOCUMENT_SUFFIX)})/(\d{{1,9}}(?:/\d{{1,9}})*)")
+README = store.README
+MISSING_WORKSPACE = "The notebook is not available. Read the account root for them."
+PATH_CACHE_REF = re.compile(rf"(.+{re.escape(DOCUMENT_SUFFIX)})/({text_format.NOTE_ID.pattern})")
 
 
 def decode(content):
@@ -36,23 +37,258 @@ def parsed_document(content):
         return text_format.Document()
 
 
-def _walk(notes, position=()):
-    for index, note in enumerate(notes):
-        yield position + (index,), note
-        yield from _walk(note.children, position + (index,))
+def _pairs(notes, nodes):
+    """Each read note with its node in the document's current tree, which reads alike."""
+    for note, node in zip(notes, nodes, strict=True):
+        yield note, node
+        yield from _pairs(note.children, node.get("children", []))
 
 
 def _identified(parsed):
-    """The positions and notes of a parsed document that carry an ID; the document's own is first."""
+    """The notes of a parsed document that carry an ID; the document itself is first."""
     if parsed.id is not None:
-        yield None, parsed
-    yield from (
-        (position, note) for position, note in _walk(parsed.children) if note.id is not None
-    )
+        yield parsed
+
+    def walk(notes):
+        for note in notes:
+            if note.id is not None:
+                yield note
+            yield from walk(note.children)
+
+    yield from walk(parsed.children)
 
 
 def ids_in(content):
-    return [note.id for _, note in _identified(parsed_document(content))]
+    return [note.id for note in _identified(parsed_document(content))]
+
+
+def _path(notes, cache_id):
+    """The indexes leading to the note holding `cache_id` among `notes` and their children."""
+    for index, note in enumerate(notes):
+        if note["cacheId"] == cache_id:
+            return [index]
+        below = _path(note.get("children", []), cache_id)
+        if below is not None:
+            return [index, *below]
+    return None
+
+
+def _copied(tree, path):
+    """A copy of `tree` sharing all but the notes along `path`, and the last of them."""
+    copied = holder = dict(tree)
+    for index in path:
+        holder["children"] = list(holder["children"])
+        holder["children"][index] = holder = dict(holder["children"][index])
+    return copied, holder
+
+
+def _note_at(tree, path):
+    note = tree
+    for index in path:
+        note = note["children"][index]
+    return note
+
+
+def _edited(tree, cache_id=None):
+    """A copy of `tree` to change, sharing all but the path to its note holding `cache_id`, and
+    that note's own copy; the document's when no cache ID is given."""
+    return _copied(tree, _path(tree["children"], cache_id) if cache_id is not None else [])
+
+
+def _detached(tree, cache_id, through=None):
+    """A copy of `tree` without its note holding `cache_id` and the siblings after it through the
+    one holding `through`, those notes, none when no later sibling holds `through`, and the cache
+    ID of the note they leave, None for the document; a numbered list they started keeps its
+    start, the last one given among the numbered notes they end with."""
+    *above, at = _path(tree["children"], cache_id)
+    copied, parent = _copied(tree, above)
+    rest = parent["children"] = list(parent["children"])
+    last = cache_id if through is None else through
+    end = next((index + 1 for index, child in enumerate(rest) if child["cacheId"] == last), 0)
+    nodes = rest[at:end]
+    del rest[at:end]
+    run = len(nodes)
+    while run and _numbered(nodes[run - 1]):
+        run -= 1
+    start = next((_start(node) for node in reversed(nodes[run:]) if _start(node) is not None), None)
+    if start is not None and at < len(rest) and _numbered(rest[at]) and _start(rest[at]) is None:
+        rest[at] = _starting(rest[at], start)
+    _unrestart(rest)
+    return copied, nodes, parent["cacheId"] if above else None
+
+
+def _marker_views(parsed):
+    """Each outline note's marker view, by id(): a number without a start follows the sibling
+    before it."""
+    views = {}
+
+    def walk(notes):
+        previous = None
+        for note in notes:
+            if note.kind != "outline":
+                previous = None
+                continue
+            kind, *value = note.marker
+            number = None
+            if kind == "number":
+                number = value[0] if value[0] is not None else (previous or 0) + 1
+            previous = number
+            views[id(note)] = {
+                "kind": kind,
+                "number": number,
+                "headingLevel": value[0] if kind == "heading" else None,
+                "checkbox": note.checkbox is not None,
+            }
+            walk(note.children)
+
+    walk(parsed.children)
+    return views
+
+
+def _numbered(note):
+    return note["kind"] == "outline" and note["marker"]["kind"] == "number"
+
+
+def _start(note):
+    return note["marker"]["start"] if _numbered(note) else None
+
+
+def _starting(note, start):
+    return {**note, "marker": {**note["marker"], "start": start}}
+
+
+def _landed(children, first, end):
+    """`children` with the notes landed at [first, end) numbered as part of a numbered list they
+    join, without a start of their own (docs/specs/outliner/list-types.md, under Placement)."""
+    joined = first and _numbered(children[first - 1]) and _numbered(children[first])
+    if joined:
+        children[first] = _starting(children[first], None)
+    run = end
+    while run > first and _numbered(children[run - 1]):
+        run -= 1
+    if (
+        run < end < len(children)
+        and _start(children[end]) is not None
+        and not (joined and run == first)
+    ):
+        children[run] = _starting(children[run], _start(children[end]))
+        children[end] = _starting(children[end], None)
+    _unrestart(children)
+    return children
+
+
+def _unrestart(children):
+    """Drops each start of 1 heading a list among `children`, which the file reads as no start."""
+    for at in range(len(children)):
+        if _start(children[at]) == 1 and not (at and _numbered(children[at - 1])):
+            children[at] = _starting(children[at], None)
+
+
+def _is_heading(note):
+    return note["kind"] == "outline" and note["marker"]["kind"] == "heading"
+
+
+def _child_level(parent):
+    """The level a heading takes under `parent`, a tree's document or note; None under a list
+    item, which holds no heading."""
+    if "kind" not in parent:
+        return 1
+    return parent["marker"]["level"] + 1 if _is_heading(parent) else None
+
+
+def _leveled(note, level):
+    """A heading at `level`, with the headings under it at the levels their places give."""
+    note = {**note, "marker": {"kind": "heading", "level": level}}
+    note["children"] = [
+        _leveled(child, level + 1) if _is_heading(child) else child for child in note["children"]
+    ]
+    return note
+
+
+def _restyled(note, marker, boxed):
+    """An outline note with `marker`, a checkbox when `boxed`, and its checked state kept."""
+    checked = text_format.is_checked(note)
+    runs = note["runs"]
+    if boxed:
+        if checked and note["checkbox"] is None:
+            runs = text_format.with_strike(runs, False)
+    elif text_format.is_struck(runs) != checked:
+        runs = text_format.with_strike(runs, checked)
+    checkbox = ("checked" if checked else "open") if boxed else None
+    return {**note, "marker": marker, "checkbox": checkbox, "runs": runs}
+
+
+def _listed(note, list_type, level):
+    """An outline note as a child of a list of `list_type` (docs/specs/outliner/list-types.md,
+    under Type conversion)."""
+    if list_type == "heading":
+        return _leveled(_restyled(note, {"kind": "heading"}, False), level or 1)
+    if list_type == "number":
+        marker = note["marker"] if _numbered(note) else {"kind": "number", "start": None}
+        return _restyled(note, marker, False)
+    return _restyled(note, {"kind": "bullet"}, list_type == "check")
+
+
+def _adopted(children, first, end, level):
+    """`children` with the outline notes landing at [first, end) taking the marker and checkbox
+    of the sibling before them, otherwise after them, and landing headings the level their place
+    gives (docs/specs/outliner/list-types.md, under Placement)."""
+    siblings = [*reversed(children[:first]), *children[end:]]
+    source = next((child for child in siblings if child["kind"] == "outline"), None)
+    for at in range(first, end):
+        note = children[at]
+        if note["kind"] != "outline":
+            continue
+        if source is None:
+            if _is_heading(note):
+                children[at] = _leveled(note, level or note["marker"]["level"])
+        elif _is_heading(source):
+            children[at] = _listed(note, "heading", level)
+        else:
+            marker = {"kind": "number", "start": None} if _numbered(source) else {"kind": "bullet"}
+            children[at] = _restyled(note, marker, source["checkbox"] is not None)
+    return children
+
+
+def _drops_check(before, after):
+    """Whether a checked tree note reads unchecked after a change that left it neither a checkbox
+    nor text to strike through."""
+    return (
+        before["kind"] == "outline"
+        and text_format.is_checked(before)
+        and not text_format.is_checked(after)
+    )
+
+
+def _checked_as(note, checked):
+    """A tree note and its descendants checked or unchecked, as far as the text format holds it."""
+    if note["kind"] != "outline":
+        return note
+    note = {**note, "children": [_checked_as(child, checked) for child in note["children"]]}
+    if note["checkbox"] is not None:
+        note["checkbox"] = "checked" if checked else "open"
+    elif text_format.is_struck(note["runs"]) != checked:
+        note["runs"] = text_format.with_strike(note["runs"], checked)
+    return note
+
+
+class _Outline:
+    """A document version's current tree, and its read notes paired with the tree's notes."""
+
+    def __init__(self, version, tree):
+        self.version = version
+        self.tree = tree
+        self.nodes = None
+        self.notes = None
+        self.markers = None
+
+    def pair(self, parsed):
+        if self.nodes is None:
+            pairs = list(_pairs(parsed.children, self.tree["children"]))
+            self.nodes = {id(note): node for note, node in pairs}
+            self.notes = {node["cacheId"]: note for note, node in pairs}
+            self.markers = _marker_views(parsed)
+        return self
 
 
 def _name(path):
@@ -76,10 +312,11 @@ class Tree:
         self.files = dict(self.initial)
         self.namespace = store.Namespace(self.initial)
         self.contents = {}
+        self.readings = {}
 
     def kind(self, path):
         if path == "":
-            return "workspace"
+            return "notebook"
         if path in self.files:
             return "document" if path.endswith(DOCUMENT_SUFFIX) else "file"
         return "folder" if self.namespace.is_folder(path) else None
@@ -95,7 +332,7 @@ class Tree:
     def load_blobs(self, hashes):
         missing = set(hashes) - self.contents.keys()
         if missing:
-            self.contents.update(store.contents(missing))
+            self.contents.update(store.contents(self.workspace, missing))
         # A live document's save drops the content it replaces, so a version listed before
         # it can be gone by the time its content is read.
         if missing - self.contents.keys():
@@ -110,9 +347,21 @@ class Tree:
         self.load_blobs([hash_])
         return self.contents[hash_]
 
-    def put(self, path, content):
+    def reading(self, path):
+        """The text format's reading of a document; missing ones read empty."""
+        hash_ = self.files.get(path)
+        if hash_ is None:
+            return text_format.Document()
+        if hash_ not in self.readings:
+            self.readings[hash_] = parsed_document(self.blob(hash_))
+        return self.readings[hash_]
+
+    def put(self, path, content, reading=None):
         hash_ = store.blob_hash(content)
         self.contents[hash_] = content
+        if reading is not None:
+            # Notes found earlier in the call stay keyed by the reading they came from.
+            self.readings.setdefault(hash_, reading)
         if path not in self.files:
             self.namespace.add(path)
         self.files[path] = hash_
@@ -155,6 +404,7 @@ class Expectations:
         self.folders = {path: v for path, v in versions.items() if path not in self.files}
         self.first_use = {}
         self.folder_first_use = {}
+        self.first_write = {}
 
     def check(self, note, index):
         """Check the caller read what an operation on `note` changes, as it is now."""
@@ -206,6 +456,10 @@ class Expectations:
             if store.under(initial, folder):
                 self.first_use.setdefault(initial, index)
 
+    def wrote(self, path, index):
+        """Record a file an operation writes, which it may have changed without a version."""
+        self.first_write.setdefault(path, index)
+
     def used_folders(self):
         """The listing version of each folder the call relied on, for the store to recheck."""
         return {folder: self.tree.initial_version(folder) for folder in self.folder_first_use}
@@ -224,7 +478,7 @@ class Expectations:
         return Refusal(
             "FAILED_PRECONDITION",
             str(error),
-            first_use.get(error.path),
+            first_use.get(error.path, self.first_write.get(error.path)),
             {self.ref(error.path): error.current},
         )
 
@@ -235,6 +489,12 @@ class Note:
     kind = None
     operations = ("read",)
     listing = False
+    registry = {}
+
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        if cls.__dict__.get("kind"):
+            Note.registry.setdefault(cls.kind, cls)
 
     def __init__(self, call, path):
         self.call = call
@@ -248,18 +508,27 @@ class Note:
     def ref(self):
         return self.call.ref(self.path)
 
+    def read_ref(self, depth, content):
+        return self.ref()
+
     def read(self, depth, content=False):
         return {
-            "ref": self.ref(),
+            "ref": self.read_ref(depth, content),
             "kind": self.kind,
             "text": self.text,
-            "operations": list(self.operations),
+            "operations": list(self.call.offered(self)),
             "version": self.version(),
         }
 
 
 class Container(Note):
     """A workspace or folder: it holds the files under its path, listed by name."""
+
+    held = ("document", "file")
+
+    @property
+    def holds(self):
+        return {kind: Note.registry[kind] for kind in self.held}
 
     def version(self):
         return self.tree.initial_version(self.path)
@@ -276,7 +545,8 @@ class Container(Note):
         return with_children(super().read(depth), self.children(), depth)
 
     def insert(self, operation):
-        new = self.call.new_kind(self, operation["kind"])
+        new = self.call.new_kind(self, operation.get("kind"))
+        self.call.unordered(self, operation)
         path = self.call.path(_join(self.path, new.name_for(self.call, operation["text"])), "text")
         content = self.call.content(operation)
         new.check_new(self.call, content)
@@ -286,21 +556,28 @@ class Container(Note):
 
 
 class Workspace(Container):
-    kind = "workspace"
+    kind = "notebook"
 
     @property
     def operations(self):
         if self.call.single_file:
-            return ("read", "delete", "setText")
-        return ("read", "insert", "delete", "setText")
+            operations = ("read", "delete", "setText")
+        else:
+            operations = ("read", "insert", "delete", "setText")
+        # An owner's app that can only view still finds delete, so the commit refuses it as capped.
+        if self.call.user.pk != self.call.workspace.owner_id:
+            return tuple(op for op in operations if op != "delete")
+        return operations
 
     @classmethod
     def name_for(cls, call, text):
         call.encoded(text, "text")
+        if "\x00" in text:
+            call.refuse("INVALID_ARGUMENT", "text: a notebook name can't hold a NUL character.")
         if not text.strip() or len(text) > WORKSPACE_NAME_MAX_LENGTH:
             call.refuse(
                 "INVALID_ARGUMENT",
-                f"text: a workspace name has 1 to {WORKSPACE_NAME_MAX_LENGTH} characters.",
+                f"text: a notebook name has 1 to {WORKSPACE_NAME_MAX_LENGTH} characters.",
             )
         return text
 
@@ -320,7 +597,7 @@ class Workspace(Container):
     def delete(self, operation):
         if not operation.get("withChildren"):
             self.call.refuse(
-                "INVALID_ARGUMENT", "A workspace holds its document; set withChildren to delete it."
+                "INVALID_ARGUMENT", "A notebook holds its document; set withChildren to delete it."
             )
         self.call.deleted = True
         return {"ref": self.call.ref("")}
@@ -338,7 +615,8 @@ class Movable(Note):
     def move(self, operation):
         parent = self.call.note(operation["parent"], "parent")
         if not isinstance(parent, Container):
-            self.call.refuse("INVALID_ARGUMENT", "parent: only a workspace or folder holds notes.")
+            self.call.refuse("INVALID_ARGUMENT", "parent: only a notebook or folder holds notes.")
+        self.call.unordered(parent, operation)
         if parent.path == self.path or (parent.path and store.under(parent.path, self.path)):
             self.call.refuse("INVALID_ARGUMENT", "parent: a folder can't move into itself.")
         new_path = _join(parent.path, _name(self.path))
@@ -422,7 +700,8 @@ class File(Movable):
         return node
 
     def set_content(self, operation):
-        self.call.check(self)
+        if "replacements" not in operation:
+            self.call.check(self)
         current = self.content
         if "replacements" in operation:
             try:
@@ -451,7 +730,9 @@ class Document(File):
 
     @property
     def operations(self):
-        return ("read", "setContent") if self.call.single_file else super().operations
+        if self.call.single_file:
+            return ("read", "insert", "setListType", "setContent", "ensureId")
+        return (*super().operations, "insert", "setListType", "ensureId")
 
     @classmethod
     def name_for(cls, call, text):
@@ -477,44 +758,262 @@ class Document(File):
     def has_children(self):
         return bool(self.parsed.children)
 
-    @cached_property
+    @property
     def parsed(self):
-        return parsed_document(self.content)
+        return self.tree.reading(self.path)
 
     def children(self):
-        return [TextNote(self, (index,), note) for index, note in enumerate(self.parsed.children)]
+        return [TextNote(self, note) for note in self.parsed.children]
 
     def read(self, depth, content=False):
-        # A document keeps its path reference, which callers' expected versions name, until
-        # Ensure ID arrives; its own ID still resolves. At the depth limit it says nothing about
-        # children, so listing workspaces doesn't parse their documents.
-        node = Note.read(self, depth)
+        node = Note.read(self, depth, content)
         if depth > 0:
             node["children"] = [child.read(depth - 1) for child in self.children()]
         if content:
             node.update(decode(self.content))
         return node
 
+    def ref(self):
+        """Its ID reference when it has an ID of its own, which needs it read."""
+        note_id = self.own_id(self.parsed)
+        return self.call.id_ref(note_id) if note_id is not None else super().ref()
+
+    def read_ref(self, depth, content):
+        # At the depth limit it says nothing about children, and keeps its path reference, so
+        # listing workspaces doesn't parse their documents.
+        return self.ref() if depth > 0 or content else Note.ref(self)
+
+    @property
+    def outline(self):
+        """Its current tree, with its notes' cache IDs."""
+        return self.call.outline(self.path).tree
+
+    def node_of(self, note):
+        return self.call.outline(self.path).pair(self.parsed).nodes[id(note)]
+
+    def marker_view(self, note):
+        """How an outline note's marker shows, as $noteMarkerViews in
+        src/client/editor/features/list-types/note-marker.ts gives it among its outline siblings."""
+        return self.call.outline(self.path).pair(self.parsed).markers[id(note)]
+
+    def cache_ref(self, cache_id):
+        """A note's reference by its cache ID, which names its document while that document's
+        cache IDs last only the call."""
+        return self.call.ref(f"{self.path}/{cache_id}")
+
     def identified(self):
         """Its notes that carry an ID, with their IDs, the document itself included."""
         return [
-            (note.id, self if position is None else TextNote(self, position, note))
-            for position, note in _identified(self.parsed)
+            (note.id, self if note is self.parsed else TextNote(self, note))
+            for note in _identified(self.parsed)
         ]
 
-    def note_at_position(self, position):
-        notes, note = self.parsed.children, None
-        for index in position:
-            if index >= len(notes):
-                return None
-            note = notes[index]
-            notes = note.children
-        return TextNote(self, position, note)
+    def insert(self, operation):
+        return self.insert_under(None, operation)
+
+    def insert_under(self, cache_id, operation):
+        """Insert the notes of the operation's Markdown fragment under the note holding
+        `cache_id`, or the document when it is None."""
+        for field in ("kind", "content"):
+            if field in operation:
+                self.call.refuse(
+                    "INVALID_ARGUMENT", f"{field}: notes in a document take theirs from text."
+                )
+        text = operation["text"]
+        self.call.encoded(text, "text")
+        fragment = text_format.read(text)
+        if not fragment.children:
+            self.call.refuse("INVALID_ARGUMENT", "text: it holds no note.")
+        if any(_identified(fragment)):
+            self.call.refuse("INVALID_ARGUMENT", "text: an inserted note can't carry an ID.")
+        nodes = text_format.to_json(fragment)["children"]
+        tree, parent = _edited(self.outline, cache_id)
+        live = {note["cacheId"] for note in outline_tree.in_order(tree["children"])}
+        for node in outline_tree.in_order(nodes):
+            while (new := models.workspace_id()) in live:
+                pass
+            live.add(new)
+            node["cacheId"] = new
+        parent["children"] = self.placed(parent, nodes, operation)
+        bodies = [
+            (node, note.source)
+            for note, node in _pairs(fragment.children, nodes)
+            if note.kind == "body"
+        ]
+        self.change(tree, "INVALID_ARGUMENT", f"text: {CANT_HOLD}", bodies)
+        return {"refs": [self.cache_ref(node["cacheId"]) for node in outline_tree.in_order(nodes)]}
+
+    def placed(self, parent, nodes, operation, landing=True):
+        """`parent`'s children with `nodes` at the operation's position among them, landing
+        there unless they come from among those children."""
+        children = parent["children"]
+        position = operation.get("position", "last")
+        sibling = operation.get("sibling")
+        if (sibling is None) != (position in ("first", "last")):
+            self.call.refuse(
+                "INVALID_ARGUMENT", "sibling: give one for position before or after, and only then."
+            )
+        if position in ("first", "last"):
+            # A note's leading bodies read as its own text, so its first child comes after them.
+            at = len(children)
+            if position == "first":
+                at = next((i for i, child in enumerate(children) if child["kind"] != "body"), at)
+        else:
+            note = self.call.note(sibling, "sibling")
+            cache_id = (
+                note.cache_id if isinstance(note, TextNote) and note.path == self.path else None
+            )
+            at = next(
+                (at for at, child in enumerate(children) if child["cacheId"] == cache_id), None
+            )
+            if at is None:
+                self.call.refuse("INVALID_ARGUMENT", "sibling: it isn't another child of parent.")
+            at += position == "after"
+        placed = [*children[:at], *nodes, *children[at:]]
+        if landing:
+            placed = _adopted(placed, at, at + len(nodes), _child_level(parent))
+            if any(map(_drops_check, nodes, placed[at : at + len(nodes)])):
+                self.call.refuse("INVALID_ARGUMENT", f"parent: {NO_STRIKE}")
+        return _landed(placed, at, at + len(nodes))
+
+    def bodies_joined(self, tree, cache_id, joined_into):
+        """`tree` with the bodies sitting next to each other under the note holding `cache_id`, or
+        the document, joined into the first, each later one's text following as a new paragraph
+        (docs/specs/outliner/body.md, under Core behavior), each joined body's cache ID mapped in
+        `joined_into` to the one it joined; and the joined bodies with their lines."""
+        held = tree if cache_id is None else _note_at(tree, _path(tree["children"], cache_id))
+        merged = {}
+
+        def source(node):
+            if id(node) in merged:
+                return merged[id(node)]
+            return self.note_with_cache_id(node["cacheId"]).note.source
+
+        def joins(previous, note, index):
+            return (
+                previous is not None
+                and previous["kind"] == note["kind"] == "body"
+                and not (
+                    index == 1
+                    and cache_id is None
+                    and text_format.is_front_matter(source(previous))
+                )
+            )
+
+        children = []
+        for note in held["children"]:
+            first = children[-1] if children else None
+            if not joins(first, note, len(children)):
+                children.append(note)
+                continue
+            parts = [part for part in (source(first), source(note)) if part]
+            lines = [line for at, part in enumerate(parts) for line in ([""] if at else []) + part]
+            joined_into[note["cacheId"]] = first["cacheId"]
+            children[-1] = {**first, "blocks": text_format.blocks_json(lines)}
+            merged[id(children[-1])] = lines
+        if len(children) == len(held["children"]):
+            return tree, []
+        tree, held = _edited(tree, cache_id)
+        held["children"] = children
+        return tree, [(node, merged[id(node)]) for node in children if id(node) in merged]
+
+    def note_with_cache_id(self, cache_id):
+        if cache_id == self.parsed.id:
+            return self
+        note = self.call.outline(self.path).pair(self.parsed).notes.get(cache_id)
+        return None if note is None else TextNote(self, note)
+
+    def set_list_type(self, operation):
+        return self.set_list_type_under(None, self.ref(), operation["listType"])
+
+    def set_list_type_under(self, cache_id, ref, list_type):
+        if not self.list_children(cache_id, list_type):
+            self.call.refuse("INVALID_ARGUMENT", "listType: it would change no outline child.")
+        return {"ref": ref}
+
+    def list_children(self, cache_id, list_type, headings=True):
+        """Whether listing the outline children of the note with `cache_id`, or of the document,
+        as `list_type` changed any; headings stay unless `headings`, for set_child_list_type."""
+        tree, parent = _edited(self.outline, cache_id)
+        level = _child_level(parent)
+        held = (
+            self.parsed
+            if cache_id is None
+            else self.call.outline(self.path).pair(self.parsed).notes[cache_id]
+        )
+        children = [
+            _listed(child, list_type, level)
+            if child["kind"] == "outline" and (headings or not _is_heading(child))
+            else child
+            for child in parent["children"]
+        ]
+        if children == parent["children"]:
+            return False
+        if any(map(_drops_check, parent["children"], children)):
+            self.call.refuse("INVALID_ARGUMENT", f"listType: {NO_STRIKE}")
+        parent["children"] = children
+        # A body read under a list item loses its quoting, so moved across that line by a heading
+        # becoming a list item, or one becoming a heading, it keeps its lines only when given them.
+        bodies = [
+            (node, note.source)
+            for note, node in _pairs(held.children, children)
+            if note.kind == "body"
+        ]
+        self.change(tree, "INVALID_ARGUMENT", f"listType: {CANT_HOLD}", bodies)
+        return True
 
     def check_content(self, current, content):
         self.check_text(self.call, content)
         if sorted(ids_in(content)) != sorted(ids_in(current)):
             self.call.refuse("INVALID_ARGUMENT", "content: Set content can't add or remove IDs.")
+
+    def ensure_id(self, operation):
+        note_id = self.own_id(self.parsed)
+        if note_id is None:
+            note_id = self.call.new_id()
+            tree, _ = _edited(self.outline)
+            tree["id"] = note_id
+            self.change(tree, "FAILED_PRECONDITION", NO_ID_PLACE)
+        return {"ref": self.call.id_ref(note_id), "id": note_id}
+
+    def identify(self, cache_ids):
+        """Give the notes holding `cache_ids`, none with an ID of its own, IDs in one change."""
+        tree, _ = _edited(self.outline)
+        ids = []
+        for cache_id in cache_ids:
+            tree, node = _edited(tree, cache_id)
+            note_id = cache_id if not self.call.holders(cache_id) else self.call.new_id()
+            node["id"] = node["cacheId"] = note_id
+            ids.append(note_id)
+        self.change(tree, "FAILED_PRECONDITION", NO_ID_PLACE)
+        return ids
+
+    def own_id(self, owner):
+        """The ID of the document or one of its notes, unless it has none or shares it."""
+        if owner.id is not None and len(self.call.holders(owner.id)) == 1:
+            return owner.id
+        return None
+
+    def change(self, tree, code, reason, bodies=()):
+        """Write `tree`, its current tree with an operation's change, as an edit of its file,
+        refusing with `code` and `reason` when the text written wouldn't read as the tree.
+        `bodies`, nodes of `tree` with their lines, are written as those lines."""
+        try:
+            source = self.content.decode()
+        except UnicodeDecodeError:
+            self.call.refuse("INVALID_ARGUMENT", "The document isn't UTF-8 text.")
+        target = text_format.from_json(outline_tree.stripped(tree))
+        if bodies:
+            order = {
+                id(each): at for at, each in enumerate(outline_tree.in_order(tree["children"]))
+            }
+            notes = list(text_format.in_document_order(target.children))
+            for node, lines in bodies:
+                notes[order[id(node)]].source = lines
+        content, written = text_format.edit(target, source, self.parsed)
+        if not outline_tree.same(tree, text_format.to_json(written)):
+            self.call.refuse(code, reason)
+        self.call.put(self.path, content.encode(), written, tree)
 
 
 class Readme(Document):
@@ -527,63 +1026,243 @@ class Readme(Document):
     def version(self):
         return self.tree.files.get(self.path)
 
+    def cache_ref(self, cache_id):
+        return self.call.id_ref(cache_id)
+
 
 class TextNote(Note):
-    """An outline note or body of a document, as the text format reads it.
-
-    A note without an ID is referenced by its position, a handle Read returns for passing back
-    while the document is unchanged; its form isn't part of the contract.
-    """
+    """An outline note or body of a document, as the text format reads it."""
 
     kinds = ("outlineNote", "body")
 
-    def __init__(self, document, position, note):
+    def __init__(self, document, note):
         super().__init__(document.call, document.path)
         self.document = document
-        self.position = position
         self.note = note
         self.kind = self.kinds[0] if note.kind == "outline" else self.kinds[1]
+
+    @property
+    def operations(self):
+        if self.kind == "body":
+            return ("read", "move", "delete", "setText")
+        return (
+            "read",
+            "insert",
+            "move",
+            "delete",
+            "setText",
+            "setListType",
+            "setChecked",
+            "ensureId",
+        )
+
+    @property
+    def cache_id(self):
+        return self.document.node_of(self.note)["cacheId"]
 
     def version(self):
         return self.document.version()
 
+    def files(self):
+        return [self.path]
+
     @property
     def text(self):
-        return self.note.text
+        return text_format.text_of(self.note)
 
     def ref(self):
-        # A shared ID resolves to neither note, so such a note keeps its positional reference.
-        if self.note.id is not None and len(self.call.holders(self.note.id)) == 1:
-            return self.call.id_ref(self.note.id)
-        return self.call.ref("/".join([self.path, *map(str, self.position)]))
+        note_id = self.document.own_id(self.note)
+        if note_id is not None:
+            return self.call.id_ref(note_id)
+        return self.document.cache_ref(self.cache_id)
 
     def children(self):
-        return [
-            TextNote(self.document, (*self.position, index), child)
-            for index, child in enumerate(self.note.children)
-        ]
+        return [TextNote(self.document, child) for child in self.note.children]
 
     def read(self, depth, content=False):
-        return with_children(super().read(depth), self.children(), depth)
+        node = super().read(depth)
+        if self.kind == "outlineNote":
+            node["marker"] = self.document.marker_view(self.note)
+            node["checked"] = text_format.is_checked(self.document.node_of(self.note))
+        if self.call.read_runs:
+            fields = ("blocks",) if self.kind == "body" else ("name", "runs")
+            tree = self.document.node_of(self.note)
+            node.update({field: tree[field] for field in fields})
+        return with_children(node, self.children(), depth)
+
+    def set_text(self, operation):
+        text = self.call.changed_text(self.text, operation)
+        self.call.encoded(text, "text")
+        ref = self.ref()
+        tree, node = _edited(self.document.outline, self.cache_id)
+        before = dict(node)
+        lines = None
+        if self.kind == "body":
+            lines = text_format.lines_of(text) if text else []
+            # A body keeps its text as given, which its lines must spell exactly.
+            if "\n".join(lines) != text:
+                self.call.refuse("INVALID_ARGUMENT", "text: it wouldn't read back as given.")
+            node["blocks"] = text_format.blocks_json(lines)
+        else:
+            new = text_format.read_text(text)
+            # Strikethrough over all of an unboxed note's text is its checked state, not text.
+            if node["checkbox"] is None:
+                checked = text_format.is_checked(node)
+                if checked:
+                    new["runs"] = text_format.with_strike(new["runs"], True)
+                if text_format.is_struck(new["runs"]) != checked:
+                    self.call.refuse(
+                        "INVALID_ARGUMENT",
+                        "text: with no text to strike through, it would uncheck the note; use Set "
+                        "checked."
+                        if checked
+                        else "text: all of it struck through would check the note; use Set checked.",
+                    )
+            node.update(new)
+        if node == before:
+            self.call.refuse("INVALID_ARGUMENT", "The text is unchanged.")
+        self.document.change(
+            tree, "INVALID_ARGUMENT", f"text: {CHANGES_OTHERS}", [(node, lines)] if lines else ()
+        )
+        return {"ref": ref}
+
+    def insert(self, operation):
+        return self.document.insert_under(self.cache_id, operation)
+
+    def set_list_type(self, operation):
+        return self.document.set_list_type_under(self.cache_id, self.ref(), operation["listType"])
+
+    def set_checked(self, operation):
+        ref = self.ref()
+        tree, node = _edited(self.document.outline, self.cache_id)
+        changed = _checked_as(node, operation["checked"])
+        if any(
+            each["kind"] == "outline" and text_format.is_checked(each) != operation["checked"]
+            for each in outline_tree.in_order([changed])
+        ):
+            self.call.refuse("INVALID_ARGUMENT", f"checked: {NO_STRIKE}")
+        if changed == node:
+            self.call.refuse(
+                "INVALID_ARGUMENT", "checked: the note and its descendants already read so."
+            )
+        node.update(changed)
+        self.document.change(tree, "INVALID_ARGUMENT", f"checked: {CANT_HOLD}")
+        return {"ref": ref}
+
+    def move(self, operation):
+        parent = self.call.note(operation["parent"], "parent")
+        if parent.path != self.path or not (
+            isinstance(parent, Document)
+            or (isinstance(parent, TextNote) and parent.kind == "outlineNote")
+        ):
+            self.call.refuse(
+                "INVALID_ARGUMENT",
+                "parent: a note moves under its document or one of the document's outline notes.",
+            )
+        new_parent = parent.cache_id if isinstance(parent, TextNote) else None
+        ref = self.ref()
+        held = parent.note if isinstance(parent, TextNote) else parent.parsed
+        at = next((at for at, child in enumerate(held.children) if child is self.note), None)
+        through = None
+        if "through" in operation:
+            last = self.call.note(operation["through"], "through")
+            if not isinstance(last, TextNote) or last.path != self.path:
+                self.call.refuse("INVALID_ARGUMENT", THROUGH)
+            through = last.cache_id
+        cache_id = self.cache_id
+        tree, nodes, old_parent = _detached(self.document.outline, cache_id, through)
+        if not nodes:
+            self.call.refuse("INVALID_ARGUMENT", THROUGH)
+        if new_parent in {note["cacheId"] for note in outline_tree.in_order(nodes)}:
+            self.call.refuse("INVALID_ARGUMENT", "parent: a note can't move under itself.")
+        tree, new = _edited(tree, new_parent)
+        new["children"] = self.document.placed(new, nodes, operation, at is None)
+        # Detaching reads a restart after the notes as its list's start, so a move that keeps
+        # them in place changes nothing.
+        if at is not None and new["children"][at]["cacheId"] == cache_id:
+            return {"ref": ref}
+        joined_into = {}
+        tree, landed = self.document.bodies_joined(tree, new_parent, joined_into)
+        tree, left = self.document.bodies_joined(tree, old_parent, joined_into)
+        moved = [self.document.note_with_cache_id(node["cacheId"]).note for node in nodes]
+        # A body read under a list item loses its quoting, so moved across that line it keeps
+        # its lines only when given them.
+        joined = {*joined_into, *joined_into.values()}
+        bodies = [
+            (each, note.source)
+            for note, each in _pairs(moved, nodes)
+            if note.kind == "body" and each["cacheId"] not in joined
+        ]
+        self.document.change(
+            tree, "INVALID_ARGUMENT", f"parent: {CANT_HOLD}", [*bodies, *landed, *left]
+        )
+        if cache_id in joined_into:
+            return {"ref": self.document.cache_ref(joined_into[cache_id])}
+        return {"ref": ref}
+
+    def delete(self, operation):
+        if self.note.children and not operation.get("withChildren"):
+            self.call.refuse(
+                "INVALID_ARGUMENT", "target: it has children; set withChildren to delete them too."
+            )
+        ref = self.ref()
+        tree, _, parent = _detached(self.document.outline, self.cache_id)
+        tree, joined = self.document.bodies_joined(tree, parent, {})
+        self.document.change(tree, "INVALID_ARGUMENT", f"target: {CANT_HOLD}", joined)
+        return {"ref": ref}
+
+    def ensure_id(self, operation):
+        note_id = self.document.own_id(self.note)
+        if note_id is None:
+            [note_id] = self.document.identify([self.cache_id])
+        return {"ref": self.call.id_ref(note_id), "id": note_id}
 
 
-KINDS = {"workspace": Workspace, "folder": Folder, "document": Document, "file": File}
-NOTE_KINDS = [*KINDS, *TextNote.kinds]
-Container.holds = {"document": Document, "file": File}
+NO_ID_PLACE = "target: its text has no place for an ID."
+THROUGH = "through: it isn't target or a later sibling of it."
+CANT_HOLD = (
+    "the text format can't hold the notes that way, such as a heading under a list item, or two "
+    "bodies side by side."
+)
+NO_STRIKE = (
+    "a note here would have neither a checkbox nor text to strike through, so it can't read as "
+    "checked."
+)
+CHANGES_OTHERS = (
+    "it would also add, remove or move notes, or change their kinds, texts or IDs; Set text "
+    "changes only this note's own text."
+)
+
+NOTE_KINDS = [*Note.registry, *TextNote.kinds]
+
+APPS_CAN_VIEW = (
+    "Your apps can view this notebook, not change it. You can let them edit it on RemDo's "
+    "Apps and tokens page or in the notebook's Share…."
+)
+APPS_CANT_CREATE = (
+    "Your apps can create notebooks only while they can edit all notebooks. You can let them "
+    "on RemDo's Apps and tokens page."
+)
 
 
-def workspace_notes(user):
-    """The user's workspaces as notes by name, for the account root to list."""
-    workspaces = models.Workspace.objects.filter(owner=user).order_by("name", "id")
-    return [WorkspaceCall(user, workspace).note_at("") for workspace in workspaces]
+def workspace_notes(user, read_runs=False):
+    """The workspaces the user owns or is a member of, as notes by name, for the account root."""
+    workspaces = models.Workspace.objects.accessible_to(user).order_by("name", "id")
+    return [
+        WorkspaceCall(user, workspace, read_runs=read_runs).note_at("") for workspace in workspaces
+    ]
 
 
-def open_call(user, workspace_id, expected=None):
-    """A call on one of the user's workspaces; other users' are refused as missing."""
-    workspace = models.Workspace.objects.filter(owner=user, pk=workspace_id).first()
+def has_workspaces(user):
+    return models.Workspace.objects.accessible_to(user).exists()
+
+
+def open_call(user, workspace_id, expected=None, read_runs=False):
+    """A call on a workspace the user owns or is a member of; others are refused as missing."""
+    workspace = models.Workspace.objects.accessible_to(user).filter(pk=workspace_id).first()
     if workspace is None:
         raise Refusal("NOT_FOUND", MISSING_WORKSPACE)
-    return WorkspaceCall(user, workspace, expected)
+    return WorkspaceCall(user, workspace, expected, read_runs)
 
 
 def create_workspace(call, name, content):
@@ -591,7 +1270,10 @@ def create_workspace(call, name, content):
 
     The caller commits that call with its own, so the README's revision is part of its result.
     """
+    if call.user.apps_limited:
+        call.refuse("PERMISSION_DENIED", APPS_CANT_CREATE)
     workspace = models.Workspace.objects.create(name=name, owner=call.user)
+    workspace.role = models.OWNER
     if not content:
         return workspace.pk, None
     files = WorkspaceCall(call.user, workspace)
@@ -604,99 +1286,165 @@ def create_workspace(call, name, content):
 class WorkspaceCall(Call):
     """A call on the notes of one workspace, applied to a tree of its files."""
 
-    # Multi-file workspaces return with a later plan (docs/text-format-plan.md); until then their
+    # Multi-file workspaces are future work (docs/specs/outliner/note-model.md); until then their
     # tests turn this off to keep the folder and plain-file kinds working.
     single_file = True
 
-    def __init__(self, user, workspace, expected=None):
-        super().__init__(user)
+    def __init__(self, user, workspace, expected=None, read_runs=False):
+        super().__init__(user, read_runs)
         self.workspace = workspace
+        self.viewing = workspace.role == models.CAN_VIEW
         self.tree = Tree(workspace)
-        self.expectations = Expectations(self.tree, self.expected_paths(expected or {}), self.ref)
         self.name = workspace.name
         self.deleted = False
+        self.deleted_audience = set()
+        self._holders = {}
+        self._holders_of = None
+        self.outlines = {}
+        self.expectations = Expectations(self.tree, self.expected_paths(expected or {}), self.ref)
+
+    def offered(self, note):
+        return ("read",) if self.viewing else note.operations
 
     def apply(self, operation):
         if self.deleted:
-            self.refuse("INVALID_ARGUMENT", "The workspace was deleted earlier in this call.")
+            self.refuse("INVALID_ARGUMENT", "The notebook was deleted earlier in this call.")
         return super().apply(operation)
 
     def expected_paths(self, expected):
+        """The path of each file the caller states a version of, a document perhaps by its ID."""
         paths = {}
         for ref, version in expected.items():
             workspace_id, path, note_id = self.parsed(ref, "expected")
-            if workspace_id == self.workspace.pk and not note_id:
+            if workspace_id != self.workspace.pk:
+                continue
+            if not note_id:
                 paths[self.path(path, "expected")] = version
+                continue
+            found = self.holders(note_id)
+            if len(found) == 1 and isinstance(found[0], Document):
+                paths[found[0].path] = version
+            elif not found and self.single_file:
+                # An ID that no longer resolves was the document's, changed since it was read.
+                paths.setdefault(README, version)
         return paths
 
     def note(self, ref, field="target"):
+        """The note a reference names; a cache-ID reference resolves in the document as it is."""
         _, path, note_id = self.parsed(ref, field)
         if note_id:
             return self.note_with_id(note_id, field)
-        document, position = self.positioned(path)
+        document, cache_id = self.cached(path)
         if document is not None:
-            note = document.note_at_position(position)
+            note = document.note_with_cache_id(cache_id)
             if note is None:
-                self.refuse("NOT_FOUND", f"{field}: no note at {path!r}.")
+                self.refuse(
+                    "NOT_FOUND", f"{field}: no note holds {path!r} now; read the document again."
+                )
             return note
         path = self.path(path, field)
         if not self.is_readme(path) and self.tree.kind(path) is None:
             self.refuse("NOT_FOUND", f"{field}: no note at {path!r}.")
         return self.note_at(path)
 
-    def positioned(self, path):
-        """The document and position a note's positional handle names, if it is one."""
-        match = POSITIONED.fullmatch(path)
+    def cached(self, path):
+        """The document and cache ID a note's reference by document path names, if it is one."""
+        match = PATH_CACHE_REF.fullmatch(path)
         if not match:
             return None, None
-        document_path, rest = match.groups()
-        if not self.is_readme(document_path) and self.tree.kind(document_path) != "document":
+        document_path, cache_id = match.groups()
+        if self.is_readme(document_path) or self.tree.kind(document_path) != "document":
             return None, None
-        return self.note_at(document_path), tuple(int(index) for index in rest.split("/"))
+        return self.note_at(document_path), cache_id
+
+    def outline(self, path):
+        """A document's current tree, as the call's earlier operations left it. The README's
+        builds on its cache row's tree, which then keeps the cache IDs this gives."""
+        version = self.tree.files.get(path)
+        outline = self.outlines.get(path)
+        if outline is None or outline.version != version:
+            reading = text_format.to_json(self.tree.reading(path))
+            if outline is not None:
+                tree = outline_tree.current(outline.tree, reading)
+            elif self.is_readme(path):
+                try:
+                    tree = outline_tree.kept(self.workspace, reading, version)
+                except models.Workspace.DoesNotExist as error:
+                    raise Refusal("NOT_FOUND", MISSING_WORKSPACE) from error
+            else:
+                tree = outline_tree.match(reading)
+            outline = self.outlines[path] = _Outline(version, tree)
+        return outline
 
     def holders(self, note_id):
         """The notes of the workspace that carry an ID, the documents themselves included."""
-        return self._holders.get(note_id, [])
-
-    @cached_property
-    def _holders(self):
         if self.single_file:
             documents = [README]
         else:
             documents = [p for p in self.tree.files if self.tree.kind(p) == "document"]
-            self.tree.load(documents)
-        holders = {}
-        for path in documents:
-            for note_id, note in self.note_at(path).identified():
-                holders.setdefault(note_id, []).append(note)
-        return holders
+        # Earlier operations of the call may have changed, moved or removed documents.
+        versions = [(path, self.tree.files.get(path)) for path in documents]
+        if versions != self._holders_of:
+            self.tree.load(path for path in documents if path in self.tree.files)
+            self._holders = {}
+            for path in documents:
+                for found, note in self.note_at(path).identified():
+                    self._holders.setdefault(found, []).append(note)
+            self._holders_of = versions
+        return self._holders.get(note_id, [])
 
     def note_with_id(self, note_id, field):
+        """The note whose ID no other note shares, or else the README note holding it as its cache
+        ID, which for a shared ID is the first to give it (docs/specs/outliner/note-ids.md)."""
         found = self.holders(note_id)
-        if len(found) != 1:
-            # Two notes sharing an ID resolve to neither (docs/specs/outliner/note-ids.md).
-            reason = "no note has" if not found else "more than one note has"
+        if len(found) == 1:
+            return found[0]
+        cached = self.note_with_cache_id(note_id)
+        if cached is None:
+            reason = "more than one note has" if found else "no note has"
             self.refuse("NOT_FOUND", f"{field}: {reason} ID {note_id!r}.")
-        return found[0]
+        return cached
+
+    def note_with_cache_id(self, cache_id):
+        return self.note_at(README).note_with_cache_id(cache_id) if self.single_file else None
 
     def id_ref(self, note_id):
         return f"{self.workspace.pk}_{note_id}"
 
+    def new_id(self):
+        # A written ID claims its value from a cache ID holding it, which would move that note's
+        # references to the new one.
+        while True:
+            note_id = models.workspace_id()
+            if not self.holders(note_id) and self.note_with_cache_id(note_id) is None:
+                return note_id
+
     def note_at(self, path):
         if self.is_readme(path):
             return Readme(self, path)
-        return KINDS[self.tree.kind(path)](self, path)
+        return Note.registry[self.tree.kind(path)](self, path)
 
     def is_readme(self, path):
         return self.single_file and path == README
 
     def commit(self, operations, dry_run):
+        # Every change commits here, including those made without applying an operation.
+        if self.viewing:
+            own_role = getattr(self.workspace, "own_role", self.workspace.role)
+            raise Refusal(
+                "PERMISSION_DENIED",
+                APPS_CAN_VIEW
+                if own_role != models.CAN_VIEW
+                else "You can view this notebook, not change it.",
+            )
         if self.deleted:
             # The store's commit lock, so a concurrent save can't add history the deletion misses.
             locked = (
                 models.Workspace.objects.select_for_update().filter(pk=self.workspace.pk).first()
             )
             if locked is not None:
+                # Taken first: deleting the workspace deletes its members.
+                self.deleted_audience = locked.audience()
                 locked.delete()
             return [{"ref": self.ref(""), "change": "deleted"}], None
         described = []
@@ -705,6 +1453,8 @@ class WorkspaceCall(Call):
                 raise Refusal("NOT_FOUND", MISSING_WORKSPACE)
             described.append({"ref": self.ref(""), "change": "renamed", "text": self.name})
         changes = self.tree.changes()
+        if self.is_readme(README) and README in changes and self.tree.files.get(README) is not None:
+            outline_tree.keep(self.workspace, self.outline(README).tree)
         revision = None
         if changes:
             try:
@@ -728,6 +1478,8 @@ class WorkspaceCall(Call):
                     self.expectations.first_use.get(error.path),
                     {self.ref(path): version for path, version in error.occupants.items()},
                 ) from error
+            if README in changes:
+                relay(f"/internal/notebooks/{self.workspace.pk}/changed", {})
         if dry_run:
             self.tree.load_blobs(
                 before for before, content in changes.values() if before and content is not None
@@ -737,6 +1489,9 @@ class WorkspaceCall(Call):
             for path, (before, content) in changes.items()
         ]
         return described, revision
+
+    def audience(self):
+        return self.deleted_audience if self.deleted else self.workspace.audience()
 
     def ref(self, path):
         return f"{self.workspace.pk}/{path}" if path else self.workspace.pk
@@ -769,11 +1524,14 @@ class WorkspaceCall(Call):
                 {self.ref(occupant): version for occupant, version in occupants.items()},
             )
 
-    def put(self, path, content):
+    def put(self, path, content, reading=None, tree=None):
         try:
-            self.tree.put(path, content)
+            self.tree.put(path, content, reading)
         except store.InvalidContent as error:
             self.refuse("INVALID_ARGUMENT", f"content: {error}")
+        self.expectations.wrote(path, self.index)
+        if tree is not None:
+            self.outlines[path] = _Outline(self.tree.files[path], tree)
 
 
 def _describe(call, path, before, content, dry_run):

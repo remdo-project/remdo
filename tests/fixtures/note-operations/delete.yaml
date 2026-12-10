@@ -1,0 +1,153 @@
+# Each case: a notebook document's text before, operations whose targets name notes by their text,
+# then the text after or the refusal's code.
+
+- name: a note without children
+  before: |
+    - a
+    - b
+  operations:
+    - {op: delete, target: b}
+  after: |
+    - a
+
+- name: a note with children needs withChildren
+  before: |
+    - a
+        - a1
+  operations:
+    - {op: delete, target: a}
+  refused: INVALID_ARGUMENT
+
+- name: a note with its children and ID
+  before: |
+    - a
+        - id:: k3x9
+        - a1
+    - b
+  operations:
+    - {op: delete, target: a, withChildren: true}
+  after: |
+    - b
+
+- name: a body
+  before: |
+    - a
+        > text
+  operations:
+    - {op: delete, target: text}
+  after: |
+    - a
+
+- name: a numbered note, the rest keeping their numbers as written
+  before: |
+    1. a
+    2. b
+    3. c
+  operations:
+    - {op: delete, target: b}
+  after: |
+    1. a
+    3. c
+
+- name: a note between two bodies, which join
+  before: |
+    one
+
+    - a
+
+    two
+  operations:
+    - {op: delete, target: a}
+  after: |
+    one
+
+    two
+
+- name: a note between two of its parent's bodies, which join as paragraphs
+  before: |
+    - n
+        > a
+        - c
+        > b
+  operations:
+    - {op: delete, target: c}
+  after: |
+    - n
+        > a
+        >
+        > b
+
+- name: a note between two tables, which join into one block of source
+  before: |
+    - n
+        > | x |
+        > |---|
+        - c
+        > | y |
+        > |---|
+  operations:
+    - {op: delete, target: c}
+  after: |
+    - n
+        > | x |
+        > |---|
+        >
+        > | y |
+        > |---|
+
+- name: a note between front matter and a body, which stay apart
+  before: |
+    ---
+    x: 1
+    ---
+
+    - c
+
+    intro
+  operations:
+    - {op: delete, target: c}
+  after: |
+    ---
+    x: 1
+    ---
+
+    intro
+
+- name: the first note, without the blank line after it
+  before: |
+    intro
+
+    - a
+  operations:
+    - {op: delete, target: intro}
+  after: |
+    - a
+
+- name: the first note of a list starting above one, the list keeping its start
+  before: |
+    3. a
+    4. b
+  operations:
+    - {op: delete, target: a}
+  after: |
+    3. b
+
+- name: the note before a restart after another number, the restart keeping its start
+  before: |
+    1. x
+    2. a
+    1) b
+  operations:
+    - {op: delete, target: a}
+  after: |
+    1. x
+    1) b
+
+- name: the note before a restart, which then starts the list
+  before: |
+    1. a
+    1) b
+  operations:
+    - {op: delete, target: a}
+  after: |
+    1. b

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ListItemNode, ListNode } from '@lexical/list';
 import { $getRoot, ParagraphNode, TextNode } from 'lexical';
 import { brokenEditorStates } from '#tests-common/broken-editor-states';
-import { buildFixtureState, editNotes } from '#tests-common/markdown-fixture';
+import { editorState, note, text, wrapper } from '#tests-common/editor-states';
 import { createMountedLexicalEditor, meta, placeCaretAtNote } from '#tests';
 import { REORDER_NOTES_UP_COMMAND } from '#client/editor/foundation/commands';
 import { $normalizeOutlineRoot, $shouldNormalizeOutlineRoot } from '#client/editor/outline/normalization';
@@ -12,8 +12,7 @@ describe('outline normalization on load', () => {
   it(
     'repairs a root-level orphan wrapper by hoisting its children',
     meta({
-      fixture: brokenEditorStates.wrapperWithoutPreviousNote(),
-      fixtureSchemaBypass: true,
+      editorState: brokenEditorStates.wrapperWithoutPreviousNote,
     }),
     async ({ remdo }) => {
       expect(remdo).toMatchOutline(`
@@ -28,8 +27,7 @@ describe('outline normalization on load', () => {
   it(
     'repairs an orphan wrapper after another wrapper by merging into the previous note',
     meta({
-      fixture: brokenEditorStates.wrapperAfterWrapper(),
-      fixtureSchemaBypass: true,
+      editorState: brokenEditorStates.wrapperAfterWrapper,
       expectedConsoleIssues: ['runtime.invariant orphan-wrapper-merged-into-previous'],
     }),
     async ({ remdo }) => {
@@ -46,8 +44,7 @@ describe('outline normalization on load', () => {
   it(
     'enables move-up after repairing an orphan wrapper',
     meta({
-      fixture: brokenEditorStates.wrapperWithoutPreviousNote(),
-      fixtureSchemaBypass: true,
+      editorState: brokenEditorStates.wrapperWithoutPreviousNote,
     }),
     async ({ remdo }) => {
       await placeCaretAtNote(remdo, { id: 'note3' });
@@ -79,9 +76,13 @@ describe('outline normalization (single pass)', () => {
     });
 
     await act(async () => {
-      const parsed = editor.parseEditorState(editNotes(
-        buildFixtureState('- orphaning\n    - note1\n        - note2\n    - nestedOrphaning\n        - note3\n- note4'),
-        { orphaning: () => [], nestedOrphaning: () => [] },
+      const parsed = editor.parseEditorState(editorState(
+        wrapper(2, [
+          note('note1', 1, [text('note1')], { indent: 1 }),
+          wrapper(2, [note('note2', 1, [text('note2')], { indent: 2 })], { indent: 1 }),
+          wrapper(3, [note('note3', 1, [text('note3')], { indent: 2 })], { indent: 1 }),
+        ]),
+        note('note4', 2, [text('note4')]),
       ));
       editor.setEditorState(parsed);
     });

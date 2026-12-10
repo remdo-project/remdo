@@ -11,7 +11,7 @@ describe('collaboration session hydration persistence', { timeout: COLLAB_LONG_T
     const docMap = new Map<string, Y.Doc>([[docId, new Y.Doc()]]);
     const provider = createMockProvider();
     const factory = createMockProviderFactory(provider);
-    const session = new CollabSession({ enabled: true, docId, providerFactory: factory });
+    const session = new CollabSession({ enabled: true, docId, room: docId, providerFactory: factory });
     const setStatus = (status: typeof provider.status) => {
       provider.status = status;
       provider.synced = status === 'connected';
@@ -52,7 +52,7 @@ describe('collaboration session hydration persistence', { timeout: COLLAB_LONG_T
     const docMap = new Map<string, Y.Doc>([[docId, new Y.Doc()]]);
     const provider = createMockProvider();
     const factory = createMockProviderFactory(provider);
-    const session = new CollabSession({ enabled: true, docId, providerFactory: factory });
+    const session = new CollabSession({ enabled: true, docId, room: docId, providerFactory: factory });
 
     session.attach(docMap);
     await Promise.resolve();
@@ -76,7 +76,7 @@ describe('collaboration session hydration persistence', { timeout: COLLAB_LONG_T
     const docMap = new Map<string, Y.Doc>([[docId, doc]]);
     const provider = createMockProvider();
     const factory = createMockProviderFactory(provider);
-    const session = new CollabSession({ enabled: true, docId, providerFactory: factory });
+    const session = new CollabSession({ enabled: true, docId, room: docId, providerFactory: factory });
 
     session.attach(docMap);
     expect(session.snapshot().hydrated).toBe(false);
@@ -105,7 +105,7 @@ describe('collaboration session hydration persistence', { timeout: COLLAB_LONG_T
     const docMap = new Map<string, Y.Doc>([[docId, new Y.Doc()]]);
     const provider = createMockProvider();
     const factory = createMockProviderFactory(provider);
-    const session = new CollabSession({ enabled: true, docId, providerFactory: factory });
+    const session = new CollabSession({ enabled: true, docId, room: docId, providerFactory: factory });
 
     session.attach(docMap);
     provider.status = 'connected';

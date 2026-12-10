@@ -1,6 +1,6 @@
 # Keyboard reference
 
-The keyboard reference lists the shortcuts of an open document view. Other
+The keyboard reference lists the shortcuts of a document view. Other
 owners define the bindings; it owns only availability, grouping, and platform
 presentation.
 
@@ -22,8 +22,7 @@ presentation.
      - [indent and outdent](./indentation.md#input-bindings)
      - [move up and down](./reordering.md)
      - [toggle checked](./list-types.md#keyboard-command)
-     - [find in document](./search.md#behavior)
-     - [search documents](./search.md#document-scope)
+     - [find in document](./search.md#behavior), which also shows `Cmd/Ctrl+K`
      - [add or open body](./body.md#core-behavior)
      - [link a note](./links.md)
      - [insert a date](./dates.md)

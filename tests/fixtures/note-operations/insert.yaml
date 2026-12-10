@@ -1,0 +1,277 @@
+# Each case: a notebook document's text before, operations whose targets, parents and siblings name
+# notes by their text (or README.md for the document), then the text after or the refusal's code.
+
+- name: notes go last under the document by default
+  before: |
+    - a
+  operations:
+    - {op: insert, parent: README.md, text: "- b\n- c\n"}
+  after: |
+    - a
+    - b
+    - c
+
+- name: notes go first
+  before: |
+    - a
+  operations:
+    - {op: insert, parent: README.md, position: first, text: "- b\n"}
+  after: |
+    - b
+    - a
+
+- name: a nested fragment goes after a sibling under an outline note
+  before: |
+    - plan
+        - x
+        - z
+  operations:
+    - {op: insert, parent: plan, position: after, sibling: x, text: "- y\n    - y1\n"}
+  after: |
+    - plan
+        - x
+        - y
+            - y1
+        - z
+
+- name: a note goes before a sibling, other notes keeping their spelling
+  before: |
+    * a
+    * b
+  operations:
+    - {op: insert, parent: README.md, position: before, sibling: b, text: "- x\n"}
+  after: |
+    * a
+    - x
+    * b
+
+- name: a body keeps its lines
+  before: |
+    - a
+  operations:
+    - {op: insert, parent: a, text: "| x | y |\n|---|---|\n| 1 | 2 |\n"}
+  after: |
+    - a
+        > | x | y |
+        > |---|---|
+        > | 1 | 2 |
+
+- name: a fragment carrying an ID
+  before: |
+    - a
+  operations:
+    - {op: insert, parent: README.md, text: "- b\n    - id:: k3x9\n"}
+  refused: INVALID_ARGUMENT
+
+- name: a fragment holding no note
+  before: |
+    - a
+  operations:
+    - {op: insert, parent: README.md, text: ""}
+  refused: INVALID_ARGUMENT
+
+- name: a heading under a list item
+  before: |
+    - a
+  operations:
+    - {op: insert, parent: a, text: "# H\n"}
+  refused: INVALID_ARGUMENT
+
+- name: a list item landing among headings becomes a heading
+  before: |
+    # H
+  operations:
+    - {op: insert, parent: README.md, text: "- a\n"}
+  after: |
+    # H
+
+    # a
+
+- name: a sibling under another parent
+  before: |
+    - a
+        - a1
+    - b
+  operations:
+    - {op: insert, parent: README.md, position: after, sibling: a1, text: "- x\n"}
+  refused: INVALID_ARGUMENT
+
+- name: before without a sibling
+  before: |
+    - a
+  operations:
+    - {op: insert, parent: README.md, position: before, text: "- x\n"}
+  refused: INVALID_ARGUMENT
+
+- name: a body offers no insert
+  before: |
+    - a
+        > text
+  operations:
+    - {op: insert, parent: text, text: "- x\n"}
+  refused: INVALID_ARGUMENT
+
+- name: a kind in a document
+  before: |
+    - a
+  operations:
+    - {op: insert, parent: README.md, kind: notebook, text: Plan}
+  refused: INVALID_ARGUMENT
+
+- name: a numbered note continues the list it lands in
+  before: |
+    1. a
+  operations:
+    - {op: insert, parent: README.md, text: "2. x\n"}
+  after: |
+    1. a
+    2. x
+
+- name: a numbered note landing first takes the list's start, the rest keeping their lines
+  before: |
+    3. a
+    4. b
+  operations:
+    - {op: insert, parent: README.md, position: first, text: "1. x\n"}
+  after: |
+    3. x
+    4. a
+    4. b
+
+- name: notes landing first in a numbered list become numbers taking its start
+  before: |
+    3. a
+    4. b
+  operations:
+    - {op: insert, parent: README.md, position: first, text: "1. x\n- y\n"}
+  after: |
+    3. x
+    4. y
+    5. a
+    4. b
+
+- name: a body landing before a restart at 1, which then starts the list
+  before: |
+    1. a
+    1) b
+  operations:
+    - {op: insert, parent: README.md, position: after, sibling: a, text: "para\n"}
+  after: |
+    1. a
+
+    para
+
+    1. b
+
+- name: inserted notes take the marker and checkbox of the sibling before them
+  before: |
+    - [ ] a
+  operations:
+    - {op: insert, parent: README.md, text: "1. b\n2. c"}
+  after: |
+    - [ ] a
+    - [ ] b
+    - [ ] c
+
+- name: an inserted note losing its checkbox keeps its checked state
+  before: |
+    - a
+  operations:
+    - {op: insert, parent: README.md, text: "- [ ] ~~b~~\n- [x] c"}
+  after: |
+    - a
+    - b
+    - ~~c~~
+
+- name: an inserted heading among list items becomes one
+  before: |
+    - a
+  operations:
+    - {op: insert, parent: README.md, text: "# h"}
+  after: |
+    - a
+    - h
+
+- name: notes inserted among headings become headings at their level
+  before: |
+    # A
+
+    ## B
+  operations:
+    - {op: insert, parent: A, text: "- c"}
+  after: |
+    # A
+
+    ## B
+
+    ## c
+
+- name: an inserted note without siblings keeps its own marker
+  before: |
+    - a
+  operations:
+    - {op: insert, parent: a, text: 1. x}
+  after: |
+    - a
+        1. x
+
+- name: an inserted heading and the headings under it take the levels their places give
+  before: |
+    # A
+  operations:
+    - {op: insert, parent: A, text: "# x\n\n## y"}
+  after: |
+    # A
+
+    ## x
+
+    ### y
+
+- name: a note can't follow a body whose code fence stays open
+  before: |
+    # A
+
+    ```
+    x
+  operations:
+    - {op: insert, parent: A, text: "- y\n"}
+  refused: INVALID_ARGUMENT
+
+- name: through, which only Move takes
+  before: |
+    - a
+  operations:
+    - {op: insert, parent: a, text: "- b", through: a}
+  refused: INVALID_ARGUMENT
+
+- name: a note inserted first in a document, after the text it starts with
+  before: |
+    intro
+
+    - a
+  operations:
+    - {op: insert, parent: README.md, text: "- b", position: first}
+  after: |
+    intro
+
+    - b
+
+    - a
+
+- name: a note inserted first in a document, after its front matter
+  before: |
+    ---
+    t: x
+    ---
+
+    - a
+  operations:
+    - {op: insert, parent: README.md, text: "- b", position: first}
+  after: |
+    ---
+    t: x
+    ---
+
+    - b
+
+    - a

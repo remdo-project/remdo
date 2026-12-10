@@ -19,7 +19,6 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from django.conf import settings
-from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -68,6 +67,8 @@ def delegated_token(authorization_header):
     token = Token.objects.lookup(Token.Type.ACCESS_TOKEN, value)
     if token is None or token.user is None or not may_delegate(token.user):
         return None
+    # Read by Workspace.objects.accessible_to, which caps what the app reaches.
+    token.user.through_app = True
     return token
 
 
@@ -273,18 +274,20 @@ def authorize(request):
     return authorization(request)
 
 
-@never_cache
-@login_required
-@require_http_methods(["GET", "POST"])
-def connected_apps(request):
-    tokens = Token.objects.filter(user=request.user, client__isnull=False)
-    if request.method == "POST":
-        client = get_object_or_404(Client, pk=request.POST.get("client"))
-        tokens.filter(client=client).delete()
-        return redirect(request.path)
-    clients = Client.objects.filter(
-        pk__in=tokens.valid()
+def _grants(user):
+    return Token.objects.filter(user=user, client__isnull=False)
+
+
+def connected_apps(user):
+    """The applications `user` granted access that still works."""
+    return Client.objects.filter(
+        pk__in=_grants(user)
+        .valid()
         .filter(type__in=[Token.Type.ACCESS_TOKEN, Token.Type.REFRESH_TOKEN])
         .values("client")
     ).order_by("name")
-    return render(request, "accounts/connected_apps.html", {"clients": clients})
+
+
+def disconnect(user, client_id):
+    """End every token `user` granted the application `client_id`."""
+    _grants(user).filter(client=get_object_or_404(Client, pk=client_id)).delete()

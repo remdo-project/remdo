@@ -1,5 +1,6 @@
 import { expect, signOutFromHeader, test } from '#e2e/fixtures';
-import { createUserDocument } from '../_support/documents';
+import { notebookRoom } from '#platform/net/notebook-room';
+import { createUserNotebook } from '../_support/documents';
 import { ensureReady, waitForSynced } from '../editor/_support/bridge';
 
 test('encrypted cache survives compaction and teardown without plaintext storage', async ({ page }) => {
@@ -98,7 +99,7 @@ test('two tabs share encrypted updates and both stop on logout', async ({ page, 
 });
 
 test('rejects a whole corrupted cache and recovers from the authorized server', async ({ page }) => {
-  const { id } = await createUserDocument(page, 'Corrupt cache recovery');
+  const id = notebookRoom(await createUserNotebook(page, 'Corrupt cache recovery'));
   await page.goto('/');
   const result = await page.evaluate(async (docId) => {
     const fixturePath = '/tests/e2e/_support/local-persistence-browser.ts';
@@ -208,7 +209,7 @@ test('peer logout revokes a destroyed cache before its first key exists', async 
 
 for (const failure of ['malformed-key', 'database-open'] as const) {
   test(`online collaboration survives ${failure} cache startup failure`, async ({ page }) => {
-    const { id } = await createUserDocument(page, 'Cache failure recovery');
+    const id = notebookRoom(await createUserNotebook(page, 'Cache failure recovery'));
     await page.goto('/');
     const result = await page.evaluate(async ({ docId, failure }) => {
       const runtimePath = '/src/collaboration/runtime.ts';
@@ -253,7 +254,7 @@ for (const failure of ['malformed-key', 'database-open'] as const) {
 
 for (const failure of ['malformed-key', 'write-quota'] as const) {
   test(`editor reports ${failure} cache failure while server edits remain available`, async ({ page }) => {
-    const { id } = await createUserDocument(page, 'Editor cache failure');
+    const id = await createUserNotebook(page, 'Editor cache failure');
     await page.goto(`/n/${id}`);
     await ensureReady(page);
     const editor = page.locator('.editor-input');

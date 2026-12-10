@@ -56,7 +56,7 @@ on its [signed-out screen](specs/access/access-control.md#authenticated-app-acce
 remembered session state hides the header links. “Logout” opens the
 [sign-out confirmation](specs/access/access-control.md#logout).
 
-The signed-in app header places the [Shared with you](specs/outliner/home.md#shared-documents) bell between
+The signed-in app header places the [Shared with you](specs/outliner/home.md#shared-notebooks) bell between
 About and the session action.
 
 The footer links the [privacy policy](../content/pages/privacy.md), the
@@ -89,16 +89,16 @@ identifies the failed service, stops the remaining processes, and ends the
 instance unsuccessfully so its environment can restart the complete instance. The
 gateway opens after the Python HTTP service, including its MCP endpoint, and
 collaboration server become ready.
-Under a container memory limit of at least 448 MB, the Node heap and headless document
-capacity are bounded after reserving memory for Python and the gateway; a
+Under a container memory limit of at least 448 MB, the collaboration Node heap is
+bounded after reserving memory for Python and the gateway; a
 smaller limit fails startup. When selected,
 PostgreSQL runs as a separate service with its own lifecycle.
 
 ## Routing and Origin Boundary
 
 Browser collaboration uses the current same-origin collaboration endpoint for
-document WebSockets and the account's change stream for its document list
-and workspaces. Django
+document WebSockets and the account's change stream for its notebook list.
+Django
 validates browser origins against the [configured trusted origins](specs/access/access-control.md#csrf-protection).
 
 ### Gateway
@@ -135,41 +135,46 @@ ownership and document access decisions.
 
 ### Backend note processing
 
-Django/Python owns non-editor note processing, including account and document
-metadata, authorization, and the [MCP endpoint](specs/integrations/mcp.md). Django
-and the native MCP transport share one asynchronous HTTP service, so waiting
-for editor work leaves Django available for Node's authorization and storage
-calls.
+Django/Python owns note processing outside the editor, including account and
+document metadata, authorization, note operations, and the
+[MCP endpoint](specs/integrations/mcp.md). Django and the native MCP transport
+share one asynchronous HTTP service.
 
-Shutdown stops ingress at the gateway, then collaboration finishes accepted
-editor work and final SQL saves before the Python HTTP service stops.
+Shutdown stops ingress at the gateway, then collaboration finishes final SQL
+saves before the Python HTTP service stops.
 
-Backend Node handles operations that depend on Lexical/Yjs. Python calls the
-collaboration host's private editor endpoint with the internal service
-credential and the caller's delegated token; the editor opens the document
-with that token, repeating authorization through the hub. The gateway does not
-expose private editor calls.
-
-Editor writes return only after [durable completion](#hydration-vs-sync). A lost, invalid, or
-timed-out write reply leaves the outcome unconfirmed; Python never retries the
-write automatically. A timeout does not imply cancellation or rollback. Reads
-retain the existing Markdown outline, and failures retain their code, message,
-and reconnection requirement.
+MCP writes return after their SQL commit. A database failure or timeout during
+a write leaves the outcome unconfirmed; Python never retries the write
+automatically, and a timeout does not imply cancellation or rollback.
 
 ### Outline tree
 
-Node converts a workspace [document](specs/outliner/note-model.md#note-kinds)'s
+Node converts a notebook [document](specs/outliner/note-model.md#note-kinds)'s
 Yjs state to and from its outline tree: the [text format](format.md)'s note
-model as JSON, which Python reads from text and writes as text. The tree holds
+model as JSON, which Python and the browser read from text and Python writes as
+text. The tree holds
 the document's ID and children, each outline note's marker, checkbox, name,
-text, ID, cache ID and children, and each body's lines as written. Fold state
-stays out of it.
+text, ID, cache ID and children, and each body's blocks: its paragraphs' text
+and the Markdown between them as written. Fold state stays out of it.
 
-- **Read** returns the tree of a document's current Yjs state, with notes
+- **Read** returns the tree of a document's Yjs state, with notes
   nested under a body as the notes after it. For structure the text format can
   hold, writing that tree as text and reading the text back gives the same
-  tree, cache IDs aside. **Deterministic.**
+  tree, cache IDs aside, except for a note
+  [kept as written](format.md#note-model) that an edit left nothing to keep,
+  which Read still gives as written and the text reads as Markdown.
+  **Deterministic.**
 - **Save** returns the tree together with the Yjs state it was read from.
+- **Track** gives a tree read from an edit of a document's text the cache IDs
+  of the notes it continues in the tree the text was written from. Taking notes
+  in document order, a note continues one with the same written ID, or else
+  with the same kind, name and text, wherever either sits, pairing notes of the
+  same content in order; where as many notes of a kind replace as many between
+  continued ones, a note continues the one in its place, so a note rewritten in
+  place keeps its ID. Unlike Apply, Track has the edit's own base, which makes
+  that place meaningful. When too many notes lie between an edit's first and
+  last change to compare them all, only notes with unchanged content keep
+  their IDs. **Deterministic.**
 - **Apply** changes a document's Yjs state to hold a given tree. A tree note
   holding a cache ID updates the note holding it. A tree note no ID matches, as
   in a tree read from a file, updates an unclaimed sibling with the same kind,
@@ -189,15 +194,29 @@ stays out of it.
     typed survives. **Deterministic.**
   - Changed text is replaced only where it differs, so concurrent typing
     elsewhere in the note survives. **Deterministic.**
+- **Operate** applies [note operations](specs/outliner/note-operations.md) to
+  a tree in the browser, as Python applies them to the file. A change that
+  puts a note where the text format can't hold it is refused, unless the tree
+  already held it there. The editor applies a call as one undo step, as Read
+  and then Apply. **Deterministic.**
+- **Write** gives a tree's text as an edit of the document's file. A body, and
+  an outline note whose marker, checkbox, name and text read as the file's,
+  keep their lines as written and the blank lines before them, re-indented to
+  where the tree puts them; a numbered note's number and delimiter change only
+  where its place in its list needs them. Other notes, and a changed ID's line,
+  take [canonical spelling](format.md#canonical-spelling). A tree that reads as
+  the file writes it unchanged, and one its kept lines wouldn't read as is
+  written in canonical spelling throughout. **Deterministic.**
 
 ### Document identity
 
-`docId` is RemDo's canonical document identity. It is intended to be globally
+`docId` is RemDo's canonical document identity: a notebook's ID, which its
+document carries. It is intended to be globally
 unique across RemDo servers and hubs. Server, source-server, and hub context
 select where a document is located and which authority issues access, but they
 are not part of canonical document identity.
 
-Each server that creates document IDs must allocate random IDs with enough
+Each server that creates notebooks must allocate their IDs randomly, with enough
 entropy to make cross-server collisions negligible without coordination with
 other servers. Local registries still reject collisions within one server.
 Cross-server collision detection at source-link, import, or projection
@@ -206,83 +225,113 @@ the base namespacing mechanism.
 
 Collaboration and local-persistence layers may key document state by canonical `docId`.
 
-### Document registry
+### App metadata
 
-Server-owned document metadata store used for application reads and
+Server-owned account and [notebook](specs/notebooks/store.md) records used for application reads and
 collaboration authorization.
 
-- Metadata: owner user id, title, and user-specific access grants.
 - Storage: Django models and migrations own the server persistence boundary.
-  Request handlers authorize from ORM-backed identity and document metadata.
-- Data boundary: the registry is the durable source for document ownership,
-  access-critical metadata, and the current per-user document list. Yjs
-  documents hold collaborative editor content. Browser-facing app resources
-  use authenticated HTTP reads and established server-state cache tooling.
-- Change notices: after committing a document-list change made through the
-  RemDo API, the registry notifies the [Collab Hub](#collab-hub) of each
+  Request handlers authorize from ORM-backed identity, notebook ownership, and
+  membership. Browser-facing app resources use authenticated HTTP reads and
+  established server-state cache tooling.
+- Change notices: after committing a change to the notebooks an account can
+  access, made through the RemDo API, Django notifies the [Collab Hub](#collab-hub) of each
   account whose list the change affects. A notice carries no document data.
 - User bootstrap: `/api/current-user` returns the account identity consumed
-  under [Authenticated App Access](specs/access/access-control.md#authenticated-app-access). `/api/documents` lists the
-  caller's accessible documents.
+  under [Authenticated App Access](specs/access/access-control.md#authenticated-app-access). `/api/notes/me` lists the
+  caller's notebooks.
 - Client metadata caches are scoped by server origin and account identity.
   Ending a session clears its metadata and cancels pending reads; a late
   response cannot populate the next account's cache.
-- Cached bootstrap data is revalidated on online reads and reconnection;
-  using the offline fallback does not make it indefinitely fresh.
+- Cached bootstrap data and the cached notebook list stand in only for a read
+  that cannot reach the server. They are revalidated on online reads and
+  reconnection; using the offline fallback does not make them indefinitely fresh.
 
 ### Collaboration credentials and paths
 
-The Django session cookie authenticates browser connections to `/collaboration`,
-and a delegated access token authenticates other clients. Hocuspocus forwards
-the cookie and browser origin, or the token, to Django before loading each
-requested document. Reconnecting repeats authorization; an established
-connection retains its authorization until disconnect.
+The Django session cookie authenticates browser connections to `/collaboration`;
+a [notebook link's](specs/access/access-control.md#notebook-links) key, sent in
+the authentication message, opens its notebook's room read-only. Hocuspocus
+forwards the cookie, browser origin, and any link key to Django before loading
+each requested document. Reconnecting repeats authorization; an established
+connection retains its authorization until disconnect, except that Django's
+notice of a member's role change closes that member's connections to the
+notebook's room, and its notice of a link's reset or No access closes the
+connections the old key opened. A notice that does not reach the hub leaves
+them open until they disconnect.
 
-Private authorization, binary content load/store, and registry change notices
-are loopback-only and require the internal collaboration secret.
+Private authorization, notebook content load/store, and notebook-list and notebook
+change notices are loopback-only and require the internal collaboration secret.
 Public gateways block internal routes and remove internal credential headers
-from browser traffic. Operator tools use the internal credential without a
-browser session, and may open only registered documents.
+from browser traffic. The hub opens only notebook rooms, and only for browser
+sessions and notebook links.
 
 ## Runtime Persistence Boundary
 
-Django owns document metadata and editor documents' binary Yjs state in the
-[configured database](specs/runtime/configuration.md#database).
-Each editor document's content is stored separately from metadata queries and is
-deleted with its registry entry. An existing editor document without saved content
-starts empty; missing registry entries and database failures do not become empty
-documents. [Workspace](specs/workspaces/store.md) files and their history live in
-the same database.
+Django owns [notebook](specs/notebooks/store.md) files and their history, as Git objects, in the
+[configured database](specs/runtime/configuration.md#database). A missing notebook or a database
+failure does not become an empty document.
 
-### Workspace document state
+### Notebook document state
 
-A workspace's document is the hub room `workspace:<id>`, named apart from
-editor documents, and open to its owner's browser sessions; integrations change
-it through [note operations](specs/outliner/note-operations.md). Its cache row
-holds the document's Yjs state and the file version that state builds on; it is
-deleted with its workspace.
+A notebook's document is the hub room `notebook:<id>`, open to its owner's
+and members' browser sessions, read-only to members who can view and to its
+link; integrations
+change it through
+[note operations](specs/outliner/note-operations.md). Its cache row holds the document's Yjs
+state, with the file version it builds on, and its tree; it is deleted with its
+notebook. The document's current tree is the
+row's tree when that reads as the current file, and otherwise the file's tree
+with the cache IDs [Track](#outline-tree) gives it from the row's tree, if
+any, then matched to that tree as [Apply](#outline-tree) matches; the row
+keeps the cache IDs this gives, and the file is unchanged.
 
-- **Load:** when the row's version is the document's current file version, the
-  room loads the row's state. Otherwise, with no row or after the file changed
-  outside the room, the hub [applies](#outline-tree) the file's tree to the
-  row's state, or to an empty one, and saves the result before any client
+- **Load:** when the row's state builds on the document's current file
+  version, the room loads it. Otherwise, with no row, after the file changed
+  outside the room, or after a save left the row on no file version, the hub
+  [applies](#outline-tree) the current tree to the
+  row's state, so a client's [cached copy](#offline-application-behavior)
+  keeps syncing, or to an empty one, and saves the result before any client
   syncs, so every load after one change gives the same state. A missing file
   reads as an empty document, and loading writes no file. **Deterministic.**
-- **Save:** a [save](#collab-hub) writes the [tree](#outline-tree)'s text as
-  the document's file, as a
-  [continuing commit](specs/workspaces/store.md#commits) by the workspace's
-  owner, and the state it was read from with that file's version, in one
-  transaction: both land or neither does. A save whose text reads as the file
-  does updates only the row, so the file keeps its own spelling.
+- **Save:** a [save](#collab-hub) [writes](#outline-tree) the tree as the
+  document's file, as a
+  [continuing commit](specs/notebooks/store.md#commits) by the user who last
+  edited the room, or by the notebook's owner when that user is unknown or no
+  longer has access, and the tree and state it was read from with that file's
+  version, in one transaction: both land or neither does. A save that leaves
+  the file unchanged updates only the row, and one whose kept lines would put
+  the file over its limit writes it in canonical spelling. Unless it is a
+  load's, a save whose tree doesn't read back as the file leaves the row's
+  state building on no file version, so the next load applies the file's tree,
+  including a load for a client reconnecting with the document still open.
   **Deterministic.**
-- **Stale save:** when the file changed since the row's version, a save writes
-  nothing, and the room applies the current file's tree, as on load, before
-  trying again. **Deterministic.**
+- **Stale save:** when the file changed since the room's state, a save writes
+  nothing. The room takes the file as a load does, applying it to the row's
+  state and saving that, then merges the result into its own state as Yjs
+  merges a client's update, keeping what was typed since its last save,
+  before trying again. **Deterministic.**
+- **Note operations:** a note operation changes the current tree and, in one
+  transaction, writes it as the document's file in its own commit and keeps
+  it, cache IDs included, as the row's tree. A room open on the document then
+  takes the change at once, as on a stale save, so its clients see it and
+  lose no unsaved edits; a room the hub doesn't reach takes it at its next
+  save.
 - **Refusal:** a save whose text is over the file limit or whose tree is
   malformed, or a load or save of a file that isn't UTF-8 text, writes nothing
-  and is [reported](specs/runtime/configuration.md#error-reporting). The room
+  and is [reported](specs/runtime/configuration.md#error-reporting). So is a
+  save, or a load that applies the file, whose room state doesn't convert
+  whole, as one holding a node type the hub's version doesn't know. The room
   tries again only after its next edit, and may unload with the edits left to
-  its clients. **Deterministic.**
+  its clients. Until a save succeeds, its clients, including ones joining
+  later, show that the file holds none of their edits since, and why; a client
+  whose load is refused shows that the document can't open, and stops
+  reconnecting. **Deterministic.**
+- **Sync failure:** a client that can't apply a change to the document's
+  state, as one from a newer release with a node type it doesn't know, stops
+  syncing before anything its editor holds from then reaches the hub or its
+  [cached copy](#offline-application-behavior), reports the error, and shows
+  that the document must be reloaded. **Deterministic.**
 
 One active instance owns collaboration writes. Its SQLite database when
 selected uses its persistent storage root; its
@@ -299,14 +348,15 @@ state. The runtime uses Hocuspocus, with Django as its sole database accessor.
 
 The hub saves complete binary Yjs state and serializes saves per document.
 Temporary save failures retain dirty state for retries; dirty documents remain
-loaded. A missing registry row terminates its document connections and releases
+loaded. A deleted notebook terminates its room's connections and releases
 the cached state without retrying or acknowledging a commit.
-The hub relays each registry change notice, best effort, to the notified
+The hub relays each notebook-list change notice, best effort, to the notified
 account's connected browser sessions; the
-[document list](specs/outliner/user-data.md#state-and-observation) recovers
+[notebook list](specs/outliner/home.md#signed-in-behavior) recovers
 missed notices on reconnect.
 Graceful shutdown attempts every loaded document save while Django remains
-available and reports any persistence failure.
+available and reports any persistence failure; a
+[refused](#notebook-document-state) save or a deleted notebook is not one.
 
 ### Provider
 
@@ -343,12 +393,13 @@ headless consumers attach only the network provider.
   outages can extend that window.
 
 A [host without a
-viewer](specs/outliner/open-document.md#operations-and-ownership), such as the
+viewer](specs/outliner/editor-session.md#operations-and-ownership), such as the
 [MCP server](specs/integrations/mcp.md), reports a write complete only after a
 persistence barrier, requested after synchronization while the document remains
-attached. Any connection authorized for the document may request it over that
+attached. A connection that can edit the document may request it over that
 connection. It completes only after Django commits the full current state,
-including deletion-only changes, and rejects on persistence failure.
+including deletion-only changes, and rejects on persistence failure. A
+read-only connection's request completes at once: it has nothing to persist.
 If an operation fails after changing the document, other than by
 [load-time normalization](specs/editor/lexical-outline.md#runtime-and-persistence-boundaries),
 the host reports the cause and that the write's outcome is unconfirmed: changes
@@ -362,6 +413,8 @@ may still be saved, and retrying before checking the document may duplicate them
 - A locally cached document opens at its canonical URL, remains editable, and
   persists local edits for synchronization after reconnect. Document-local
   navigation and search remain available.
+- A notebook opens at its [URL](specs/outliner/note-ids.md) when the account's
+  notebook list, cached from its last online read, lists it.
 - A document without a local copy stays at its canonical URL and shows a
   non-editable offline empty state until its content can load.
 - A route that cannot establish session state preserves its requested browser

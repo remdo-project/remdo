@@ -16,10 +16,12 @@ import type {
   MinimalProviderEvents,
   LocalPersistenceStatus,
   ProviderFactory,
+  ConnectionDenial,
 } from './runtime';
 
 interface CollabSnapshot {
   docId: string;
+  room: string;
   hydrated: boolean;
   synced: boolean;
   /**
@@ -29,6 +31,11 @@ interface CollabSnapshot {
   hasLocalChanges: boolean;
   localCacheHydrated: boolean;
   localPersistenceStatus: LocalPersistenceStatus;
+  saveRefusal: string | null;
+  /** Why the connection stopped for good, while `connectionStatus` is `error`. */
+  denial: ConnectionDenial | null;
+  /** Whether the editor takes no edits, so `hasLocalChanges` can't save until it does. */
+  readOnly: boolean;
   connectionStatus: CollaborationConnectionStatus;
   docEpoch: number;
   enabled: boolean;
@@ -38,8 +45,10 @@ type Listener = () => void;
 
 interface SessionOptions {
   accountId?: string;
+  linkKey?: string;
   enabled: boolean;
   docId: string;
+  room: string;
   providerFactory?: ProviderFactory;
 }
 
@@ -64,6 +73,7 @@ export class CollabSession {
 
   private providerFactory: ProviderFactory;
   private provider: ManagedProvider = null;
+  private doc: Y.Doc | null = null;
   private listeners = new Set<Listener>();
   private awaitController: AbortController | null = null;
   private cleanup: (() => void) | null = null;
@@ -74,19 +84,25 @@ export class CollabSession {
   // already holds them, so only the persisted marks distinguish cached edits
   // that were never acknowledged.
   private restoredUnsyncedEdits = false;
+  private readOnly = false;
+  private recompute: (() => void) | null = null;
   private state: CollabSnapshot;
 
   constructor(options: SessionOptions) {
-    const { accountId, enabled, docId, providerFactory } = options;
+    const { accountId, linkKey, enabled, docId, room, providerFactory } = options;
     this.enabled = enabled;
-    this.providerFactory = providerFactory ?? createProviderFactory({ accountId });
+    this.providerFactory = providerFactory ?? createProviderFactory({ accountId, linkKey });
     this.state = {
       docId,
+      room,
       hydrated: !enabled,
       hasLocalChanges: false,
       synced: !enabled,
       localCacheHydrated: !enabled,
       localPersistenceStatus: 'disabled',
+      saveRefusal: null,
+      denial: null,
+      readOnly: false,
       connectionStatus: enabled ? 'connecting' : 'disconnected',
       docEpoch: 0,
       enabled,
@@ -99,6 +115,10 @@ export class CollabSession {
 
   getProvider(): CollaborationProviderInstance | null {
     return this.provider;
+  }
+
+  getDoc(): Y.Doc | null {
+    return this.doc;
   }
 
   subscribe(listener: Listener): () => void {
@@ -114,8 +134,8 @@ export class CollabSession {
     }
 
     this.teardown();
-    const docId = this.state.docId;
-    this.restoredUnsyncedEdits = isDocumentUnsynced(docId);
+    const { docId, room } = this.state;
+    this.restoredUnsyncedEdits = isDocumentUnsynced(room);
     trace('collab', 'session attach', { docId });
 
     const handleAttachFailure = (error: unknown) => {
@@ -129,15 +149,18 @@ export class CollabSession {
         hasLocalChanges: false,
         synced: false,
         localCacheHydrated: false,
+        saveRefusal: null,
+        denial: null,
         connectionStatus: 'error',
       };
       this.notify();
     };
 
     try {
-      const { provider, doc } = this.providerFactory(docId, docMap);
+      const { provider, doc } = this.providerFactory(room, docMap);
       const events = asCollaborationProviderEvents(provider);
       this.provider = events;
+      this.doc = doc;
       this.awaitController = new AbortController();
 
       const recomputeState = (
@@ -149,6 +172,7 @@ export class CollabSession {
         const computedSynced = hydrated && events.synced === true && events.hasLocalChanges !== true;
         const synced = options.forceUnsynced ? false : computedSynced;
         const providerUnacked = events.hasLocalChanges === true;
+        const { readOnly } = this;
         if (!providerUnacked) {
           if (events.synced === true) {
             this.sawProviderAck = true;
@@ -156,12 +180,15 @@ export class CollabSession {
           }
           this.unsavedLocalEdits = false;
         }
+        // The server never acknowledges a viewer's update, and an editor that takes no edits writes
+        // only its own normalization, so only edits from before, made or restored, are unsaved.
         const hasLocalChanges = this.unsavedLocalEdits
-          || ((this.sawProviderAck || this.restoredUnsyncedEdits) && providerUnacked);
+          || (((this.sawProviderAck && !readOnly) || this.restoredUnsyncedEdits) && providerUnacked);
         this.recordProviderLocalChanges(hasLocalChanges);
         const nextState: CollabSnapshot = {
-          ...base, hasLocalChanges, hydrated, synced,
+          ...base, hasLocalChanges, hydrated, synced, readOnly,
           localPersistenceStatus: events.localPersistenceStatus ?? 'disabled',
+          saveRefusal: events.saveRefusal ?? null,
         };
         if (
           nextState.docId === this.state.docId &&
@@ -170,6 +197,9 @@ export class CollabSession {
           nextState.hasLocalChanges === this.state.hasLocalChanges &&
           nextState.localCacheHydrated === this.state.localCacheHydrated &&
           nextState.localPersistenceStatus === this.state.localPersistenceStatus &&
+          nextState.saveRefusal === this.state.saveRefusal &&
+          nextState.denial === this.state.denial &&
+          nextState.readOnly === this.state.readOnly &&
           nextState.connectionStatus === this.state.connectionStatus &&
           nextState.docEpoch === this.state.docEpoch &&
           nextState.enabled === this.state.enabled
@@ -184,11 +214,11 @@ export class CollabSession {
         const fromCache = origin === LOCAL_CACHE_ORIGIN;
         // Another open tab's edits arrive through the cache after attach, and
         // that tab marks them before its cache write can reach this one.
-        if (fromCache && !this.restoredUnsyncedEdits && isDocumentUnsynced(this.state.docId)) {
+        if (fromCache && !this.restoredUnsyncedEdits && isDocumentUnsynced(this.state.room)) {
           this.restoredUnsyncedEdits = true;
           recomputeState();
         }
-        if (!fromCache && origin !== provider) {
+        if (!fromCache && origin !== provider && !this.readOnly) {
           this.unsavedLocalEdits = true;
           recomputeState();
         }
@@ -211,12 +241,14 @@ export class CollabSession {
             to: nextStatus,
           });
         }
-        recomputeState({ connectionStatus: nextStatus });
+        const reconnecting = nextStatus === 'connecting' || nextStatus === 'connected';
+        recomputeState({ connectionStatus: nextStatus, ...(reconnecting && { denial: null }) });
       };
 
-      const handleConnectionError = () => {
+      const handleConnectionError = (payload: unknown) => {
         trace('collab', 'connection error', { docId: this.state.docId });
-        recomputeState({ connectionStatus: 'error' }, { forceUnsynced: true });
+        const denial = (payload as { denial?: ConnectionDenial } | undefined)?.denial ?? null;
+        recomputeState({ connectionStatus: 'error', denial }, { forceUnsynced: true });
       };
 
       const handleConnectionClose = () => {
@@ -224,10 +256,12 @@ export class CollabSession {
         recomputeState({ connectionStatus: 'disconnected' }, { forceUnsynced: true });
       };
 
+      this.recompute = () => recomputeState();
       doc.on('update', handleDocUpdate);
       events.on('sync', updateFromProvider);
       events.on('local-changes', updateFromProvider);
       events.on('local-persistence-status', updateFromProvider);
+      events.on('save-refusal', updateFromProvider);
       events.on('connection-status', handleConnectionStatus);
       events.on('connection-close', handleConnectionClose);
       events.on('connection-error', handleConnectionError);
@@ -237,6 +271,7 @@ export class CollabSession {
         events.off('sync', updateFromProvider);
         events.off('local-changes', updateFromProvider);
         events.off('local-persistence-status', updateFromProvider);
+        events.off('save-refusal', updateFromProvider);
         events.off('connection-status', handleConnectionStatus);
         events.off('connection-close', handleConnectionClose);
         events.off('connection-error', handleConnectionError);
@@ -247,12 +282,25 @@ export class CollabSession {
         hasLocalChanges: false,
         synced: false,
         localCacheHydrated: isLocalCacheHydratedDoc(doc),
+        denial: null,
         connectionStatus: toCollaborationConnectionStatus(provider.status),
         docEpoch: this.state.docEpoch + 1,
       });
     } catch (error) {
       handleAttachFailure(error);
     }
+  }
+
+  /** Whether the editor takes edits, which decides whether its writes are the user's. */
+  setReadOnly(readOnly: boolean) {
+    if (readOnly === this.readOnly) return;
+    this.readOnly = readOnly;
+    if (this.recompute) {
+      this.recompute();
+      return;
+    }
+    this.state = { ...this.state, readOnly };
+    this.notify();
   }
 
   detach() {
@@ -265,9 +313,23 @@ export class CollabSession {
       synced: false,
       localCacheHydrated: false,
       localPersistenceStatus: 'disabled',
+      saveRefusal: null,
+      denial: null,
       connectionStatus: 'disconnected',
     };
     this.notify();
+  }
+
+  /**
+   * Stop syncing for good once this tab fails to apply the shared state, before what its editor holds
+   * from then can reach the server or the local copy; false when it had already stopped.
+   */
+  halt(): boolean {
+    if (!this.provider) return false;
+    this.teardown();
+    this.state = { ...this.state, synced: false, connectionStatus: 'error', denial: 'sync-failed' };
+    this.notify();
+    return true;
   }
 
   async awaitSynced(signal?: AbortSignal) {
@@ -294,9 +356,9 @@ export class CollabSession {
       return;
     }
     if (hasLocalChanges) {
-      markDocumentUnsynced(this.state.docId);
+      markDocumentUnsynced(this.state.room);
     } else {
-      markDocumentSynced(this.state.docId);
+      markDocumentSynced(this.state.room);
     }
     this.providerHadLocalChanges = hasLocalChanges;
   }
@@ -304,6 +366,7 @@ export class CollabSession {
   private teardown(abortAwait = false) {
     this.cleanup?.();
     this.cleanup = null;
+    this.recompute = null;
     // Drop the in-memory edge tracker only. A still-dirty document stays in
     // origin storage until a later provider actually acknowledges it.
     this.providerHadLocalChanges = false;
@@ -321,6 +384,7 @@ export class CollabSession {
     if (this.provider) {
       this.provider.destroy();
       this.provider = null;
+      this.doc = null;
     }
   }
 

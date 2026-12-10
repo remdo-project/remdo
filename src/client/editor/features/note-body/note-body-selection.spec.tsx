@@ -9,7 +9,7 @@ import { $getNoteByText,
   meta } from '#tests';
 import { describe, expect, it } from 'vitest';
 import type { RemdoTestApi } from '#client/editor/dev';
-import { getBodyWrapper } from '#client/editor/outline/list-structure';
+import { getNoteBody } from '#client/editor/outline/selection/body-region';
 
 // Selection contract for note bodies (docs/specs/outliner/body.md "Selection and
 // navigation"): a note's content and its body are two distinct regions. An
@@ -40,10 +40,10 @@ describe('note body selection contract (docs/specs/outliner/body.md)', () => {
     // limited to that note (a note is never selected structurally without its body).
     expect(remdo).toMatchSelection({ state: 'structural', notes: ['note1'] });
 
-    // The structural range's visual tail reaches note1's body-wrapper, so the
+    // The structural range's visual tail reaches note1's body, so the
     // highlight covers the body that a structural delete would also remove.
-    const bodyWrapperKey = remdo.validate(() => getBodyWrapper($getNoteByText('note1'))!.getKey());
-    expect(remdo.editor.selection.get()?.range?.visualEndKey).toBe(bodyWrapperKey);
+    const bodyKey = remdo.validate(() => getNoteBody($getNoteByText('note1'))!.getKey());
+    expect(remdo.editor.selection.get()?.range?.visualEndKey).toBe(bodyKey);
   });
 
   it('caret in a note, shift-click into ANOTHER note body is structural over both notes', meta({ fixture: 'flat' }), async ({ remdo }) => {
@@ -89,7 +89,7 @@ describe('note body selection contract (docs/specs/outliner/body.md)', () => {
     await typeText(remdo, 'line three');
 
     const bodyElement = remdo.validate(() =>
-      getBodyWrapper($getNoteByText('note1'))!.getKey()
+      getNoteBody($getNoteByText('note1'))!.getKey()
     );
     const wrapperEl = remdo.editor.getElementByKey(bodyElement)!;
     const textNodes: Text[] = [];

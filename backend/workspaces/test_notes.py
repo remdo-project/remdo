@@ -1,11 +1,13 @@
+import re
 from unittest import mock
 
 from accounts.models import User
+from django.conf import settings
 from django.test import TestCase
 from notes import service as notes
 
 from . import source, store
-from .models import Blob, Workspace
+from .models import DocumentState, GitObject, Workspace
 
 DOC = "# Plan\n\n- step\n    - id:: k3x9\n"
 OTHER = "- other\n  - id:: p7q2\n"
@@ -218,6 +220,18 @@ CASES = {
         ],
         after={"archive/old.md": "old\n", "archive/Plan.md": "- b\n"},
     ),
+    "insert a document at a position": dict(
+        ops=[
+            {"op": "insert", "parent": "", "kind": "document", "text": "Plan", "position": "first"}
+        ],
+        refused=("INVALID_ARGUMENT", 0),
+    ),
+    "move a document to a position": dict(
+        before={"plan.md": "a\n", "archive/old.md": "old\n"},
+        read=["plan.md"],
+        ops=[{"op": "move", "target": "plan.md", "parent": "archive", "position": "first"}],
+        refused=("INVALID_ARGUMENT", 0),
+    ),
     "a refused operation undoes the whole call": dict(
         before={"a.md": "a\n"},
         read=["a.md"],
@@ -338,11 +352,11 @@ class MultiFileNoteOperationTests(TestCase):
         self.assertEqual(result["results"], [{"ref": ref, "kind": "document"}])
         self.assertEqual(result["changes"], [{"ref": ref, "change": "added", "version": version}])
         self.workspace.refresh_from_db()
-        self.assertEqual(result["revision"], self.workspace.head_id)
+        self.assertEqual(result["revision"], self.workspace.head)
 
     def test_dry_run_describes_the_change_and_changes_nothing(self):
         self.write({"a.md": "- a\n"})
-        head = self.workspace.head_id
+        head = self.workspace.head
 
         result = self.change(
             [{"op": "setContent", "target": "a.md", "content": "- b\n"}],
@@ -351,13 +365,13 @@ class MultiFileNoteOperationTests(TestCase):
         )
 
         self.assertEqual(self.files(), {"a.md": "- a\n"})
-        self.assertEqual(self.workspace.head_id, head)
+        self.assertEqual(self.workspace.head, head)
         self.assertIsNone(result["revision"])
         self.assertIn("-- a\n+- b\n", result["changes"][0]["diff"])
 
     def test_a_call_that_changes_nothing_makes_no_revision(self):
         self.write({"a.md": "a\n"})
-        head = self.workspace.head_id
+        head = self.workspace.head
 
         result = self.change(
             [{"op": "move", "target": "a.md", "parent": ""}],
@@ -365,7 +379,7 @@ class MultiFileNoteOperationTests(TestCase):
         )
 
         self.assertEqual(result["changes"], [])
-        self.assertEqual(Workspace.objects.get(pk=self.workspace.pk).head_id, head)
+        self.assertEqual(Workspace.objects.get(pk=self.workspace.pk).head, head)
 
     def test_renaming_the_workspace_changes_no_files(self):
         rename = [{"op": "setText", "target": "", "text": "Work"}]
@@ -379,7 +393,7 @@ class MultiFileNoteOperationTests(TestCase):
         result = self.change(rename)
         self.assertEqual(result["changes"], renamed)
         self.assertEqual(Workspace.objects.get(pk=self.workspace.pk).name, "Work")
-        self.assertIsNone(self.workspace.head_id)
+        self.assertIsNone(self.workspace.head)
 
     def test_a_taken_path_refusal_returns_what_occupies_it(self):
         self.write({"Plan.md": "- a\n", "notes/x.md": "x\n"})
@@ -459,12 +473,20 @@ class MultiFileNoteOperationTests(TestCase):
 
         self.assertTrue(str(refusal.exception).startswith("parent: "), refusal.exception)
 
+    def test_a_reference_to_an_id_two_documents_share_says_so(self):
+        self.write({"a.md": "- a\n    - id:: twin\n", "b.md": "- b\n    - id:: twin\n"})
+
+        with self.assertRaises(notes.Refusal) as refusal:
+            notes.read(self.owner, f"{self.workspace.pk}_twin")
+
+        self.assertEqual(str(refusal.exception), "ref: more than one note has ID 'twin'.")
+
     def test_read_lists_children_by_name_with_versions(self):
         self.write({"b.md": "- b\n", "a/x.png": "x", "c.txt": "", "empty.md": ""})
 
         node = notes.read(self.owner, self.ref(), depth=1)
 
-        self.assertEqual(node["kind"], "workspace")
+        self.assertEqual(node["kind"], "notebook")
         self.assertEqual(node["text"], "Personal")
         self.assertEqual(node["version"], store.list_paths(self.workspace).version)
         self.assertEqual(
@@ -480,7 +502,17 @@ class MultiFileNoteOperationTests(TestCase):
             ],
         )
         self.assertEqual(
-            node["children"][1]["operations"], ["read", "move", "delete", "setText", "setContent"]
+            node["children"][1]["operations"],
+            [
+                "read",
+                "move",
+                "delete",
+                "setText",
+                "setContent",
+                "insert",
+                "setListType",
+                "ensureId",
+            ],
         )
 
     def test_read_returns_content_when_asked(self):
@@ -511,12 +543,399 @@ class SingleFileWorkspaceTests(TestCase):
         self.workspace = Workspace.objects.create(name="Trip", owner=self.owner)
         self.readme = f"{self.workspace.pk}/README.md"
 
+    def listed(self, account):
+        return [child for child in account["children"] if child["ref"] == self.workspace.pk]
+
     def set_content(self, content, version):
         return notes.call(
             self.owner,
             [{"op": "setContent", "target": self.readme, "content": content}],
             {self.readme: version},
         )
+
+    def test_read_numbers_a_note_after_a_body_from_1(self):
+        content = "1. a\n\npara\n\n1. b\n"
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, content.encode())})
+
+        children = notes.read(self.owner, self.readme, depth=1)["children"]
+
+        self.assertEqual(children[-1]["marker"]["number"], 1)
+
+    def test_read_gives_each_outline_note_its_marker_as_the_outline_shows_it(self):
+        content = (
+            "## Plan\n\n3. third\n    > a body\n4. fourth\n- [x] done\n- [ ] open\n1. restarted\n"
+        )
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, content.encode())})
+
+        [heading] = notes.read(self.owner, self.readme, depth=2)["children"]
+
+        def view(node):
+            marker = node["marker"]
+            return (marker["kind"], marker["number"], marker["headingLevel"], marker["checkbox"])
+
+        self.assertEqual(view(heading), ("heading", None, 2, False))
+        outline = [child for child in heading["children"] if child["kind"] == "outlineNote"]
+        self.assertEqual(
+            [(view(child), child["checked"]) for child in outline],
+            [
+                (("number", 3, None, False), False),
+                (("number", 4, None, False), False),
+                (("bullet", None, None, True), True),
+                (("bullet", None, None, True), False),
+                (("number", 1, None, False), False),
+            ],
+        )
+        fourth = notes.read(self.owner, outline[1]["ref"], depth=0)
+        self.assertEqual(view(fourth), ("number", 4, None, False))
+
+    def test_read_gives_runs_and_blocks_when_asked(self):
+        content = "- status:: **done** on [the site](https://example.com)\n    > first\n    >\n    > second\n"
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, content.encode())})
+
+        [note] = notes.read(self.owner, self.readme, depth=2, runs=True)["children"]
+
+        self.assertEqual(note["name"], "status")
+        self.assertEqual(
+            note["runs"],
+            [
+                {"kind": "text", "text": "done", "marks": ["bold"]},
+                {"kind": "text", "text": " on ", "marks": []},
+                {
+                    "kind": "link",
+                    "href": "https://example.com",
+                    "runs": [{"kind": "text", "text": "the site", "marks": []}],
+                },
+            ],
+        )
+        [body] = note["children"]
+        self.assertEqual(
+            body["blocks"],
+            [
+                [{"kind": "text", "text": "first", "marks": []}],
+                [{"kind": "text", "text": "second", "marks": []}],
+            ],
+        )
+        [plain] = notes.read(self.owner, self.readme, depth=2)["children"]
+        self.assertNotIn("runs", plain)
+        [workspace] = self.listed(notes.read(self.owner, "me", depth=3, runs=True))
+        self.assertEqual(workspace["children"][0]["children"][0]["name"], "status")
+
+    def test_a_note_without_a_checkbox_is_checked_when_all_its_text_is_struck(self):
+        content = (
+            "- ~~done~~ [5 Jan 2026](date:2026-01-05)\n- ~~half~~ done\n- [ ] ~~open~~\n"
+            # The format's whitespace (docs/format.md) holds U+000B but not U+001C or U+FEFF.
+            "- ~~a~~\x0b~~b~~\n- ~~a~~\x1c~~b~~\n- ~~a~~\ufeff~~b~~\n"
+        )
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, content.encode())})
+
+        children = notes.read(self.owner, self.readme, depth=1)["children"]
+
+        self.assertEqual(
+            [(child["checked"], child["marker"]["checkbox"]) for child in children],
+            [
+                (True, False),
+                (False, False),
+                (False, True),
+                (True, False),
+                (False, False),
+                (False, False),
+            ],
+        )
+
+    def test_a_new_id_never_takes_a_value_a_note_holds_as_its_cache_id(self):
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n")})
+        [child] = notes.read(self.owner, self.readme, depth=1)["children"]
+        cache_id = child["ref"].split("_", 1)[1]
+
+        with mock.patch.object(source.models, "workspace_id", side_effect=[cache_id, "fresh1"]):
+            result = notes.call(self.owner, [{"op": "ensureId", "target": self.readme}])
+
+        self.assertEqual(result["results"][0]["id"], "fresh1")
+        self.assertEqual(notes.read(self.owner, child["ref"])["text"], "a")
+
+    def test_read_keeps_the_cache_ids_it_gives_on_the_row_leaving_its_state_to_the_room(self):
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n- b\n")})
+        DocumentState.objects.create(workspace=self.workspace, state=b"saved", version="v1")
+
+        children = notes.read(self.owner, self.readme, depth=1)["children"]
+
+        row = DocumentState.objects.get(workspace=self.workspace)
+        self.assertEqual((bytes(row.state), row.version), (b"saved", "v1"))
+        self.assertEqual(
+            [f"{self.workspace.pk}_{note['cacheId']}" for note in row.tree["children"]],
+            [child["ref"] for child in children],
+        )
+        self.assertEqual(notes.read(self.owner, self.readme, depth=1)["children"], children)
+
+    def test_an_operation_on_a_document_never_opened_leaves_its_row_state_to_the_room(self):
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n")})
+        document = notes.read(self.owner, self.readme, depth=1)
+        [child] = document["children"]
+
+        notes.call(self.owner, [{"op": "setText", "target": child["ref"], "text": "a2"}])
+
+        row = DocumentState.objects.get(workspace=self.workspace)
+        self.assertEqual((bytes(row.state), row.version), (b"", None))
+        self.assertEqual(row.tree["children"][0]["cacheId"], child["ref"].split("_", 1)[1])
+        self.assertEqual(row.tree["children"][0]["runs"][0]["text"], "a2")
+
+    def test_a_change_to_the_document_tells_its_room_once_it_commits(self):
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n")})
+        version = store.read(self.workspace, "README.md").blob_hash
+        notice = f"{settings.COLLAB_SERVER_ORIGIN}/internal/notebooks/{self.workspace.pk}/changed"
+        content = [{"op": "setContent", "target": self.readme, "content": "- b\n"}]
+
+        with mock.patch("documents.notices.urlopen") as urlopen:
+            with self.captureOnCommitCallbacks(execute=True):
+                notes.call(self.owner, content, {self.readme: version}, dry_run=True)
+            self.assertEqual(urlopen.call_count, 0)
+
+            with self.captureOnCommitCallbacks(execute=True):
+                self.set_content("- b\n", version)
+
+        self.assertIn(notice, [call.args[0].full_url for call in urlopen.call_args_list])
+
+    def test_listing_workspaces_reads_no_document(self):
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- id:: doc\n")})
+
+        with mock.patch.object(source.text_format, "read", wraps=source.text_format.read) as read:
+            [workspace] = self.listed(notes.read(self.owner, "me", depth=2))
+
+        self.assertEqual(read.call_count, 0)
+        self.assertEqual(workspace["children"][0]["ref"], self.readme)
+
+    def test_a_dry_run_and_listing_workspaces_keep_no_tree(self):
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n")})
+
+        notes.read(self.owner, "me", depth=2)
+        notes.call(
+            self.owner,
+            [{"op": "setContent", "target": self.readme, "content": "- b\n"}],
+            {self.readme: store.read(self.workspace, "README.md").blob_hash},
+            dry_run=True,
+        )
+
+        self.assertFalse(DocumentState.objects.exists())
+
+    def test_a_document_with_an_id_reads_by_it_and_its_versions_accept_it(self):
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- id:: doc\n\n- a\n")})
+        ws = self.workspace.pk
+
+        document = notes.read(self.owner, self.readme, depth=1)
+        notes.call(
+            self.owner,
+            [{"op": "setContent", "target": self.readme, "content": "- id:: doc\n\n- a2\n"}],
+            {document["ref"]: document["version"]},
+        )
+
+        self.assertEqual(document["ref"], f"{ws}_doc")
+        self.assertEqual(
+            notes.read(self.owner, self.readme, depth=0, content=True)["ref"], f"{ws}_doc"
+        )
+        self.assertEqual(store.read(self.workspace, "README.md").content, b"- id:: doc\n\n- a2\n")
+
+    def test_a_version_stated_by_an_id_the_document_lost_since_is_stale(self):
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- id:: doc\n\n- a\n")})
+        document = notes.read(self.owner, self.readme, depth=0, content=True)
+        store.commit(self.workspace, self.owner, "", {"README.md": (document["version"], b"- a\n")})
+
+        with self.assertRaises(notes.Refusal) as refusal:
+            notes.call(
+                self.owner,
+                [{"op": "setContent", "target": self.readme, "content": "- b\n"}],
+                {document["ref"]: document["version"]},
+            )
+
+        self.assertEqual(refusal.exception.code, "FAILED_PRECONDITION")
+        self.assertEqual(
+            refusal.exception.versions,
+            {self.readme: store.read(self.workspace, "README.md").blob_hash},
+        )
+
+    def read_notes(self):
+        document = notes.read(self.owner, self.readme, depth=1)
+        return [child["ref"] for child in document["children"]], document["version"]
+
+    def saved_over(self, content=b"- a\n- b\n"):
+        """The references of a document's notes and the version they were read at, which a call
+        setting the second note's text to `b2` has since replaced."""
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, content)})
+        refs, read = self.read_notes()
+        notes.call(self.owner, [{"op": "setText", "target": refs[1], "text": "b2"}])
+        return refs, read
+
+    def test_operations_on_notes_apply_to_the_document_as_it_is_whatever_version_was_read(self):
+        (a, b, c), read = self.saved_over(b"- a\n- b\n- c\n")
+
+        result = notes.call(
+            self.owner,
+            [
+                {"op": "setText", "target": a, "text": "a2"},
+                {"op": "setText", "target": b, "text": "b3"},
+                {"op": "ensureId", "target": c},
+                {"op": "ensureId", "target": self.readme},
+            ],
+            {self.readme: read},
+        )
+
+        note_id, document_id = result["results"][2]["id"], result["results"][3]["id"]
+        self.assertEqual(
+            store.read(self.workspace, "README.md").content,
+            f"- id:: {document_id}\n\n- a2\n- b3\n- c\n    - id:: {note_id}\n".encode(),
+        )
+
+    def test_set_content_from_an_earlier_version_applies_replacements_but_not_whole_content(self):
+        _, read = self.saved_over()
+
+        with self.assertRaises(notes.Refusal) as refusal:
+            self.set_content("- a2\n- b2\n", read)
+        notes.call(
+            self.owner,
+            [
+                {
+                    "op": "setContent",
+                    "target": self.readme,
+                    "replacements": [{"old": "- a", "new": "- a2"}],
+                }
+            ],
+            {self.readme: read},
+        )
+
+        self.assertEqual(refusal.exception.code, "FAILED_PRECONDITION")
+        self.assertEqual(store.read(self.workspace, "README.md").content, b"- a2\n- b2\n")
+
+    def test_fields_an_operation_doesnt_take_are_refused(self):
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n")})
+        [a], _ = self.read_notes()
+        replacements = [{"old": "a", "new": "z"}]
+        operations = [
+            {"op": "setText", "target": a, "text": "b", "replacements": replacements},
+            {
+                "op": "setContent",
+                "target": self.readme,
+                "content": "- b\n",
+                "replacements": replacements,
+            },
+            {
+                "op": "setContent",
+                "target": self.readme,
+                "replacements": replacements,
+                "contentEncoding": "utf8",
+            },
+            {"op": "insert", "parent": self.readme, "text": "- b", "contentEncoding": "utf8"},
+            {"op": "delete", "target": a, "position": "first"},
+            {"op": "setText", "target": a, "text": "b", "withChildren": True},
+        ]
+
+        for operation in operations:
+            with self.subTest(operation), self.assertRaises(notes.Refusal) as refusal:
+                notes.call(self.owner, [operation])
+            self.assertEqual(refusal.exception.code, "INVALID_ARGUMENT")
+        with self.assertRaisesMessage(notes.Refusal, "parent: setText doesn't take it."):
+            notes.call(self.owner, [{"op": "setText", "target": a, "text": "b", "parent": "me"}])
+        self.assertEqual(store.read(self.workspace, "README.md").content, b"- a\n")
+
+    def test_read_refuses_content_of_a_note_that_isnt_a_document(self):
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n")})
+        [a], _ = self.read_notes()
+
+        for ref in ("me", self.workspace.pk, a):
+            with self.subTest(ref), self.assertRaises(notes.Refusal) as refusal:
+                notes.read(self.owner, ref, content=True)
+            self.assertEqual(refusal.exception.code, "INVALID_ARGUMENT")
+
+    def test_set_content_keeps_the_references_of_the_notes_it_continues(self):
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n- b\n- c\n- d\n")})
+        (a, b, c, d), read = self.read_notes()
+
+        self.set_content("- a\n- b, edited\n- d\n- c\n", read)
+
+        self.assertEqual(self.read_notes()[0], [a, b, d, c])
+
+    def test_a_note_set_content_removed_keeps_its_reference_gone_when_its_text_returns(self):
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n- b\n")})
+        (_, b), read = self.read_notes()
+        [change] = self.set_content("- a\n", read)["changes"]
+        self.set_content("- a\n- b\n", change["version"])
+
+        self.assertNotIn(b, self.read_notes()[0])
+
+    def test_a_save_landing_during_an_unversioned_operation_refuses_it(self):
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n")})
+        ([a], read) = self.read_notes()
+        call = source.open_call(self.owner, self.workspace.pk)
+        store.commit(self.workspace, self.owner, "", {"README.md": (read, b"- a\n- b\n")})
+
+        with self.assertRaises(notes.Refusal) as refusal:
+            call.run(
+                [
+                    {"op": "setText", "target": self.workspace.pk, "text": "Renamed"},
+                    {"op": "setText", "target": a, "text": "a2"},
+                ],
+                False,
+            )
+
+        self.assertEqual(
+            (refusal.exception.code, refusal.exception.index, refusal.exception.versions),
+            (
+                "FAILED_PRECONDITION",
+                1,
+                {self.readme: store.read(self.workspace, "README.md").blob_hash},
+            ),
+        )
+
+    def test_inserted_notes_take_further_operations_by_the_references_returned(self):
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n")})
+        inserted = notes.call(
+            self.owner, [{"op": "insert", "parent": self.readme, "text": "- b\n- c\n"}]
+        )
+        [b, c] = inserted["results"][0]["refs"]
+
+        notes.call(
+            self.owner,
+            [
+                {"op": "move", "target": c, "parent": self.readme, "position": "first"},
+                {"op": "delete", "target": b},
+            ],
+        )
+        unchanged = notes.call(
+            self.owner, [{"op": "move", "target": c, "parent": self.readme, "position": "first"}]
+        )
+
+        self.assertEqual(store.read(self.workspace, "README.md").content, b"- c\n- a\n")
+        self.assertEqual((unchanged["changes"], unchanged["revision"]), ([], None))
+
+    def test_a_sibling_outside_the_parents_source_or_an_account_position_is_refused(self):
+        other = Workspace.objects.create(name="Other", owner=self.owner)
+        sibling = {"position": "after", "sibling": f"{other.pk}/README.md/x"}
+        for operation, field in (
+            ({"parent": self.readme, **sibling, "text": "- b\n"}, "sibling"),
+            ({**sibling, "text": "- b\n"}, "sibling"),
+            ({"kind": "notebook", "text": "Plan", "position": "first"}, "position"),
+        ):
+            with self.subTest(operation=operation), self.assertRaises(notes.Refusal) as refusal:
+                notes.call(self.owner, [{"op": "insert", **operation}])
+            self.assertEqual(
+                (
+                    refusal.exception.code,
+                    refusal.exception.index,
+                    str(refusal.exception)[: len(field)],
+                ),
+                ("INVALID_ARGUMENT", 0, field),
+            )
+
+    def test_a_read_of_a_version_changed_meanwhile_keeps_no_tree(self):
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n")})
+        document = notes.read(self.owner, self.readme, depth=1)
+        [child] = document["children"]
+        stale = source.open_call(self.owner, self.workspace.pk)
+        stale.tree.reading("README.md")
+        notes.call(self.owner, [{"op": "setText", "target": child["ref"], "text": "a2"}])
+
+        stale.note_at("README.md").read(1)
+
+        [edited] = notes.read(self.owner, self.readme, depth=1)["children"]
+        self.assertEqual(edited["ref"], child["ref"])
 
     def test_a_workspace_holds_its_readme_which_reads_empty_until_saved(self):
         node = notes.read(self.owner, self.workspace.pk, depth=1)
@@ -527,7 +946,9 @@ class SingleFileWorkspaceTests(TestCase):
             (document["ref"], document["kind"], document["text"], document["version"]),
             (self.readme, "document", "README", None),
         )
-        self.assertEqual(document["operations"], ["read", "setContent"])
+        self.assertEqual(
+            document["operations"], ["read", "insert", "setListType", "setContent", "ensureId"]
+        )
         self.assertEqual(notes.read(self.owner, self.readme, content=True)["content"], "")
 
     def test_the_first_save_creates_the_readme_and_a_stale_one_is_refused(self):
@@ -564,7 +985,7 @@ class SingleFileWorkspaceTests(TestCase):
             call.run([{"op": "setText", "target": self.workspace.pk, "text": "Renamed"}], False)
 
         self.assertEqual(refusal.exception.code, "NOT_FOUND")
-        self.assertFalse(Workspace.objects.exists())
+        self.assertFalse(Workspace.objects.filter(pk=self.workspace.pk).exists())
 
     def test_a_call_reading_content_a_live_save_dropped_meanwhile_is_refused(self):
         store.commit(
@@ -596,30 +1017,37 @@ class SingleFileWorkspaceTests(TestCase):
         store.commit(self.workspace, self.owner, "", {"README.md": (None, content.encode())})
         ws = self.workspace.pk
 
+        by_cache_id = re.compile(rf"{ws}_(?!doc$|k3x9$)[A-Za-z0-9]+")
+        refs = {}
+
         def shape(node):
             children = [shape(child) for child in node.get("children", [])]
-            return (node["ref"], node["kind"], node["text"], children)
+            ref = node["ref"]
+            if by_cache_id.fullmatch(ref):
+                refs[node["text"]] = ref
+                ref = "<cache ID>"
+            return (ref, node["kind"], node["text"], children)
 
         self.assertEqual(
             shape(notes.read(self.owner, self.readme, depth=4)),
             (
-                self.readme,
+                f"{ws}_doc",
                 "document",
                 "README",
                 [
                     (
-                        f"{ws}/README.md/0",
+                        "<cache ID>",
                         "outlineNote",
-                        "# Trip",
+                        "Trip",
                         [
-                            (f"{ws}/README.md/0/0", "body", "Intro", []),
+                            ("<cache ID>", "body", "Intro", []),
                             (
                                 f"{ws}_k3x9",
                                 "outlineNote",
-                                "- [x] pack:: bags",
+                                "pack:: bags",
                                 [
-                                    (f"{ws}/README.md/0/1/0", "body", "a body", []),
-                                    (f"{ws}/README.md/0/1/1", "outlineNote", "- socks", []),
+                                    ("<cache ID>", "body", "a body", []),
+                                    ("<cache ID>", "outlineNote", "socks", []),
                                 ],
                             ),
                         ],
@@ -627,40 +1055,93 @@ class SingleFileWorkspaceTests(TestCase):
                 ],
             ),
         )
+        self.assertEqual(len(set(refs.values())), 4)
         for ref, text in (
-            (f"{ws}/README.md/0/1/1", "- socks"),
-            (f"{ws}_k3x9", "- [x] pack:: bags"),
+            (refs["socks"], "socks"),
+            (f"{ws}_k3x9", "pack:: bags"),
         ):
             with self.subTest(ref=ref):
                 node = notes.read(self.owner, ref, depth=0)
-                self.assertEqual((node["text"], node["operations"]), (text, ["read"]))
+                self.assertEqual(
+                    (node["text"], node["operations"]),
+                    (
+                        text,
+                        [
+                            "read",
+                            "insert",
+                            "move",
+                            "delete",
+                            "setText",
+                            "setListType",
+                            "setChecked",
+                            "ensureId",
+                        ],
+                    ),
+                )
                 self.assertEqual(node["version"], store.read(self.workspace, "README.md").blob_hash)
 
-    def test_a_handle_past_the_documents_notes_and_a_shared_id_are_not_found(self):
-        content = b"- a\n    - id:: twin\n- b\n    - id:: twin\n"
+    def test_an_id_two_notes_come_to_share_names_the_first_though_both_had_cache_ids(self):
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n- b\n")})
+        notes.read(self.owner, self.readme, depth=1)
+        twins = b"- a\n    - id:: twin\n- b\n    - id:: twin\n"
+        version = store.version(self.workspace, "README.md")
+        store.commit(self.workspace, self.owner, "", {"README.md": (version, twins)})
+
+        refs = [child["ref"] for child in notes.read(self.owner, self.readme, depth=1)["children"]]
+
+        self.assertEqual([notes.read(self.owner, ref)["text"] for ref in refs], ["a", "b"])
+        self.assertEqual(notes.read(self.owner, f"{self.workspace.pk}_twin")["text"], "a")
+
+    def test_insert_and_read_give_a_new_note_the_same_reference(self):
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n")})
+
+        result = notes.call(self.owner, [{"op": "insert", "parent": self.readme, "text": "- b\n"}])
+
+        [inserted] = result["results"][0]["refs"]
+        children = notes.read(self.owner, self.readme, depth=1)["children"]
+        self.assertEqual(inserted, children[1]["ref"])
+        self.assertRegex(inserted, rf"^{self.workspace.pk}_[A-Za-z0-9]+$")
+
+    def test_the_documents_id_names_the_document_over_a_note_holding_it(self):
+        store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n- b\n")})
+        [_, b] = notes.read(self.owner, self.readme, depth=1)["children"]
+        taken = b["ref"].split("_", 1)[1]
+        content = f"- id:: {taken}\n\n- a\n- b\n    - id:: {taken}\n".encode()
+        version = store.version(self.workspace, "README.md")
+        store.commit(self.workspace, self.owner, "", {"README.md": (version, content)})
+
+        [_, after] = notes.read(self.owner, self.readme, depth=1)["children"]
+
+        self.assertEqual(notes.read(self.owner, b["ref"])["kind"], "document")
+        self.assertNotEqual(after["ref"], b["ref"])
+        self.assertEqual(notes.read(self.owner, after["ref"])["text"], "b")
+
+    def test_a_reference_no_note_holds_is_not_found(self):
+        content = b"- a\n    - id:: twin\n- b\n"
         store.commit(self.workspace, self.owner, "", {"README.md": (None, content)})
         ws = self.workspace.pk
-        for ref in (f"{ws}/README.md/5", f"{ws}/README.md/0/0", f"{ws}_twin"):
+        for ref in (f"{ws}/README.md/k3x9", f"{ws}/README.md/0/0", f"{ws}_k3x9"):
             with self.subTest(ref=ref), self.assertRaises(notes.Refusal) as refusal:
                 notes.read(self.owner, ref)
             self.assertEqual(refusal.exception.code, "NOT_FOUND")
 
-    def test_a_handle_too_long_to_name_a_position_is_refused(self):
+    def test_a_reference_too_long_to_name_a_note_is_refused(self):
         with self.assertRaises(notes.Refusal) as refusal:
             notes.read(self.owner, f"{self.workspace.pk}/README.md/{'9' * 5000}")
         self.assertEqual(refusal.exception.code, "INVALID_ARGUMENT")
 
-    def test_notes_sharing_an_id_are_listed_by_position(self):
+    def test_notes_sharing_an_id_are_listed_by_cache_id_and_the_id_names_the_first(self):
         content = b"- a\n    - id:: twin\n- b\n    - id:: twin\n"
         store.commit(self.workspace, self.owner, "", {"README.md": (None, content)})
         ws = self.workspace.pk
 
         children = notes.read(self.owner, self.readme, depth=1)["children"]
 
-        self.assertEqual(
-            [child["ref"] for child in children], [f"{ws}/README.md/0", f"{ws}/README.md/1"]
-        )
-        self.assertEqual(notes.read(self.owner, children[1]["ref"])["text"], "- b")
+        [first, second] = [child["ref"] for child in children]
+        self.assertEqual(first, f"{ws}_twin")
+        self.assertRegex(second, rf"^{ws}_(?!twin$)[A-Za-z0-9]+$")
+        self.assertEqual(notes.read(self.owner, first)["text"], "a")
+        self.assertEqual(notes.read(self.owner, second)["text"], "b")
 
     def test_reading_a_document_parses_it_a_fixed_number_of_times_whatever_its_ids(self):
         content = "".join(f"- note {i}\n    - id:: n{i}\n" for i in range(5)).encode()
@@ -677,7 +1158,7 @@ class SingleFileWorkspaceTests(TestCase):
 
         for operation in (
             {"op": "setContent", "target": self.readme, **binary},
-            {"op": "insert", "parent": "me", "kind": "workspace", "text": "Bytes", **binary},
+            {"op": "insert", "parent": "me", "kind": "notebook", "text": "Bytes", **binary},
         ):
             with self.subTest(op=operation["op"]), self.assertRaises(notes.Refusal) as refusal:
                 notes.call(self.owner, [operation], {self.readme: None})
@@ -685,7 +1166,7 @@ class SingleFileWorkspaceTests(TestCase):
                 (refusal.exception.code, str(refusal.exception)),
                 ("INVALID_ARGUMENT", "content: a document is UTF-8 text."),
             )
-        self.assertEqual(Workspace.objects.count(), 1)
+        self.assertFalse(Workspace.objects.filter(name="Bytes").exists())
 
     def test_a_workspace_adds_and_renames_no_files(self):
         self.set_content("- a\n", None)
@@ -719,4 +1200,4 @@ class SingleFileWorkspaceTests(TestCase):
         self.assertEqual(result["results"], [{"ref": self.workspace.pk}])
         self.assertEqual(result["changes"], [{"ref": self.workspace.pk, "change": "deleted"}])
         self.assertFalse(Workspace.objects.filter(pk=self.workspace.pk).exists())
-        self.assertFalse(Blob.objects.exists())
+        self.assertFalse(GitObject.objects.exists())

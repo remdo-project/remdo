@@ -4,17 +4,17 @@ import { describe, expect, it } from 'vitest';
 import { brokenEditorStates } from '#tests-common/broken-editor-states';
 import { meta } from '#tests';
 import { assertEditorSchema } from '#client/editor/dev/schema/assertEditorSchema';
-import { buildFixtureState, editNotes } from '#tests-common/markdown-fixture';
+import { editorState, note, text, wrapper } from '#tests-common/editor-states';
 
 describe('assertEditorSchema', () => {
-  const minimalValid = () => buildFixtureState('- note1');
+  const minimalValid = () => editorState(note('note1', 1, [text('note1')]));
 
   it('accepts a minimal valid outline', () => {
     expect(() => assertEditorSchema(minimalValid())).not.toThrow();
   });
 
   const stateWithContent = (content: SerializedLexicalNode[]) =>
-    editNotes(minimalValid(), { note1: (note) => ({ ...note, children: content }) });
+    editorState(note('note1', 1, content));
 
   const lineBreak = { type: 'linebreak', version: 1 };
   const link = { type: 'link', version: 1, children: [lineBreak] };
@@ -33,11 +33,10 @@ describe('assertEditorSchema', () => {
   );
 
   it('accepts line breaks in a body', () => {
-    const bodyWrapper = {
-      type: 'note-body-wrapper', version: 1,
-      children: [{ type: 'note-body', version: 1, children: [lineBreak, link] }],
-    };
-    assertEditorSchema(editNotes(minimalValid(), { note1: (note) => [note, bodyWrapper] }));
+    expect(() => assertEditorSchema(editorState(
+      note('note1', 1, [text('note1')]),
+      wrapper(2, [note('note1Body', 1, [text('one'), lineBreak, text('two')], { indent: 1, marker: 'block' })]),
+    ))).not.toThrow();
   });
 
   it(
@@ -55,7 +54,7 @@ describe('assertEditorSchema', () => {
     'reports when a content item is missing a noteId',
     meta({ expectedConsoleIssues: ['runtime.invariant missing-note-id path=0 noteId=undefined'] }),
     () => {
-      assertEditorSchema(brokenEditorStates.missingNoteId());
+      assertEditorSchema(brokenEditorStates.missingNoteId);
     }
   );
 
@@ -63,7 +62,7 @@ describe('assertEditorSchema', () => {
     'reports when noteIds are duplicated',
     meta({ expectedConsoleIssues: ['runtime.invariant duplicate-note-id path=1 noteId=duplicated'] }),
     () => {
-      assertEditorSchema(brokenEditorStates.duplicateNoteId());
+      assertEditorSchema(brokenEditorStates.duplicateNoteId);
     }
   );
 
@@ -71,7 +70,7 @@ describe('assertEditorSchema', () => {
     'reports for wrapper list item without preceding sibling',
     meta({ expectedConsoleIssues: ['runtime.invariant wrapper-without-sibling path=root'] }),
     () => {
-      assertEditorSchema(editNotes(buildFixtureState('- orphaning\n    - note1'), { orphaning: () => [] }));
+      assertEditorSchema(editorState(wrapper(2, [note('note1', 1, [text('note1')], { indent: 1 })])));
     }
   );
 
@@ -79,7 +78,7 @@ describe('assertEditorSchema', () => {
     'reports for wrapper list item at list start',
     meta({ expectedConsoleIssues: ['runtime.invariant wrapper-without-sibling path=root'] }),
     () => {
-      assertEditorSchema(brokenEditorStates.wrapperWithoutPreviousNote());
+      assertEditorSchema(brokenEditorStates.wrapperWithoutPreviousNote);
     }
   );
 
@@ -87,7 +86,7 @@ describe('assertEditorSchema', () => {
     'reports for wrapper list item after another wrapper',
     meta({ expectedConsoleIssues: ['runtime.invariant wrapper-without-sibling path=root'] }),
     () => {
-      assertEditorSchema(brokenEditorStates.wrapperAfterWrapper());
+      assertEditorSchema(brokenEditorStates.wrapperAfterWrapper);
     }
   );
 
@@ -95,7 +94,7 @@ describe('assertEditorSchema', () => {
     'reports when a nested list lacks list item children',
     meta({ expectedConsoleIssues: ['runtime.invariant list-wrapper-no-listitem path=0'] }),
     () => {
-      assertEditorSchema(editNotes(buildFixtureState('- note1\n    - note2'), { note2: (note) => note.children }));
+      assertEditorSchema(editorState(note('note1', 1, [text('note1')]), wrapper(2, [text('note2')])));
     }
   );
 
@@ -103,14 +102,12 @@ describe('assertEditorSchema', () => {
     'reports on indent jumps greater than one level',
     meta({ expectedConsoleIssues: ['runtime.invariant indent-jump path=1 parentIndent=0 entryIndent=2'] }),
     () => {
-      assertEditorSchema(editNotes(buildFixtureState('- note1\n- note2'), { note2: (note) => ({ ...note, indent: 2 }) }));
+      assertEditorSchema(editorState(note('note1', 1, [text('note1')]), note('note2', 2, [text('note2')], { indent: 2 })));
     }
   );
 
   it('ignores list items with empty text content', () => {
-    const emptyTextNode = editNotes(buildFixtureState('-\n    - id:: empty'), {
-      empty: (note) => ({ ...note, children: [{ type: 'text', version: 1, text: '' }] }),
-    });
+    const emptyTextNode = editorState(note('empty', 1, [text('')]));
     expect(() => assertEditorSchema(emptyTextNode)).not.toThrow();
   });
 });

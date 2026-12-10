@@ -17,6 +17,7 @@ describe('collaboration session hydration', () => {
     const mock = createMockProvider();
     const session = new CollabSession({
       docId: 'cachedDoc',
+      room: 'cachedDoc',
       enabled: true,
       providerFactory: createMockProviderFactory(mock),
     });
@@ -82,5 +83,28 @@ describe('collaboration session hydration', () => {
     expect(session.snapshot()).toMatchObject({
       localPersistenceStatus: 'error', connectionStatus: 'connected', hydrated: true, synced: true,
     });
+  });
+
+  it('forgets a denial once the provider connects again', () => {
+    const { mock, session } = createSession();
+    mock.status = 'error';
+    mock.emit('connection-error', { reason: 'refused', denial: 'load-refused' });
+    expect(session.snapshot()).toMatchObject({ connectionStatus: 'error', denial: 'load-refused' });
+
+    mock.status = 'offline';
+    mock.emit('connection-status', 'offline');
+    expect(session.snapshot()).toMatchObject({ connectionStatus: 'disconnected', denial: 'load-refused' });
+
+    mock.status = 'connected';
+    mock.emit('connection-status', 'connected');
+    expect(session.snapshot()).toMatchObject({ connectionStatus: 'connected', denial: null });
+  });
+
+  it('stops syncing for good once, and stops nothing on a later failure', () => {
+    const { session } = createSession();
+    expect(session.halt()).toBe(true);
+    expect(session.getProvider()).toBeFalsy();
+    expect(session.snapshot()).toMatchObject({ connectionStatus: 'error', denial: 'sync-failed' });
+    expect(session.halt()).toBe(false);
   });
 });

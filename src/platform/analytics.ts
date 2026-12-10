@@ -2,9 +2,7 @@ export const ANALYTICS_TOGGLED_EVENT = 'remdo-analytics-toggled';
 
 type AnalyticsEvent =
   | 'app-opened'
-  | 'document-created'
   | 'document-edited'
-  | 'document-imported'
   | 'search-used';
 
 interface UmamiClient {

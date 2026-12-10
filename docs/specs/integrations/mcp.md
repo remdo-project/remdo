@@ -21,32 +21,41 @@ The [OpenAI plugin](openai-plugin.md) distributes the hosted MCP connection for 
 
 The server exposes tools that list, create, and rename the user's documents,
 read a document or one note's subtree, append notes, and set a note's child
-[list type](../outliner/list-types.md#type-conversion). A tool delegating to an
-[open document](../outliner/open-document.md) or
-[user data](../outliner/user-data.md) operation is named after it, and that
-operation's owner defines its behavior.
+[list type](../outliner/list-types.md#type-conversion). They act on
+[notebooks](../outliner/note-model.md#note-kinds) through
+[note operations](../outliner/note-operations.md): a document is a notebook,
+holding the notes of its document. Each tool's description names the note tool
+that supersedes it.
 
 The server also offers one tool per
 [note operation](../outliner/note-operations.md#operations), named after it,
 such as `read_note`, `insert_note` and `delete_note`. Each applies one
 operation and addresses notes by
 [reference](../outliner/note-model.md#note-kinds), so reading `me` lists the
-user's workspaces.
+user's notebooks. Their results give each notebook and note their
+[URL](../outliner/note-ids.md#ids-in-notebooks), except for deleted notes, in
+dry runs, and for notes addressed by path. `set_note_content` given
+replacements refuses expected versions, which replacements don't check.
 
-- A tool addresses a document by its
-  [`documentId`](../outliner/note-ids.md#definitions), whose reads and appends
-  act on the document's [Content collection](../outliner/note-model.md#definitions),
-  and an editor note by its
+- A document's title is its notebook's name: 1 to 200 characters, not all
+  whitespace.
+- A tool addresses a document by its notebook ID as its `documentId`, and a
+  note with an [ID](../outliner/note-ids.md) by its
   [`noteAddress`](../outliner/note-ids.md#global-addresses). Results that
   identify documents or notes include their URLs.
 - Reading a document, or the addressed note and its descendants, returns every
-  editor note in document order with its nesting, each list's type, and each
-  note's content text, checked state, body text, and URL. A read limited to a
-  number of levels, counting the top-level notes or the addressed note as the
-  first, reports how many children each note on the last level hides. Reading
-  does not change the document, so it omits the URL of a note whose ID
-  [load-time normalization](../outliner/note-ids.md#persisted-json-and-normalization)
-  would first have to store.
+  note in document order with its nesting, each note's own list marker and
+  checkbox, its text and body text, and the URL of each note with an ID. A
+  read limited to a number of levels, counting the top-level notes or the
+  addressed note as the first, reports how many children each note on the last
+  level hides.
+- Appending gives each note it returns an ID. New notes land by
+  [placement](../outliner/list-types.md#placement), their children taking the
+  list type given or else their parent's, and their text loses surrounding
+  whitespace and line breaks; an outline nested deeper than the
+  [text format](../../format.md#note-model) holds fails without changing the document.
+- Setting a list type changes the marker of each list-item child, leaving
+  heading children as they are.
 - Each tool declares a title, that it requires the user's authorization, and
   whether it only reads or changes the user's data, so clients can require
   confirmation before changes.
@@ -55,18 +64,14 @@ user's workspaces.
   - `INVALID_ARGUMENT`: the call cannot be performed as given, because an
     argument is malformed, the target cannot take the operation, or an append
     exceeds its [limit](#limits). Correct the call.
-  - `NOT_FOUND`: the document or
-    [note is unavailable](../outliner/open-document.md#state-and-observation).
+  - `NOT_FOUND`: the document or note is unavailable.
     No error reveals whether an unavailable document does not exist or the user
     cannot access it. The message says where to find what is available.
-  - `UNAUTHENTICATED`: the RemDo API rejected the call's token. The error
-    includes an OAuth challenge for reconnection.
   - `FAILED_PRECONDITION`: a note changed since the caller read it, or a target
     path is taken. Read the note again before retrying.
   - `PERMISSION_DENIED`: RemDo does not let the user perform the operation for a
     reason other than a document's accessibility.
-  - `UNAVAILABLE`: RemDo is unavailable, or the document could not be opened
-    within its [limit](#limits). Retry later.
+  - `UNAVAILABLE`: RemDo is unavailable. Retry later.
   - `OUTCOME_UNCONFIRMED`: the call may have changed the document. Check it
     before retrying.
   - `INTERNAL`: any other failure.
@@ -77,9 +82,7 @@ user's workspaces.
   before any tool runs.
 - **Append:** at most 1,000 notes per call, counting nested children; a larger
   append fails without changing the document.
-- **Open documents:** as many at once as the server's memory allows; a call
-  that cannot open its document within 30 seconds fails before changing it.
-- **Database:** a metadata operation or token check that gets no answer within
+- **Database:** an operation or token check that gets no answer within
   10 seconds fails; for a change, the error states that its outcome is
   unconfirmed.
 

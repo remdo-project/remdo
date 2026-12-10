@@ -37,7 +37,7 @@ contract.
    - **View:** acts on the current [zoom boundary](./zoom.md#definitions).
 2. Actions follow the target's [note kind](./note-model.md#note-kinds) and capabilities. Editor-note and
    child-list-type actions require an editor-note target; document actions
-   require a document target. View actions require an open document view. A
+   require a document target. View actions require a document view. A
    header supplies its represented note as the target, subject to the
    [header's structural boundary](./location-header.md#structural-boundary).
 3. Note actions:
@@ -47,15 +47,14 @@ contract.
    - Fold/Unfold per [Folding](./folding.md), hidden when single-note folding is
      unavailable, shortcut `F` when the menu is open.
    - Zoom per [Zoom](./zoom.md), shortcut `Z`.
-   - Rename… for an editor document, per [Document rename](./location-header.md#document-rename).
-   - Share… for an editor document the current user owns, per [Document sharing](../access/access-control.md#document-sharing).
-   - Delete… for an editor document the current user owns, per [Document deletion](../access/access-control.md#document-deletion).
-   - Rename… and Delete… for a workspace, per [Workspace actions](./home.md#workspace-actions).
+   - Rename… on a Home notebook row and Delete… for a notebook, per
+     [Notebook actions](./home.md#notebook-actions). Share… for one the current user owns follows
+     [Notebook sharing](../access/access-control.md#notebook-sharing). Clone with Git… follows
+     [Git access](../notebooks/store.md#git-access).
 4. Children actions:
-   - Child list type actions per [List types](./list-types.md#type-conversion), hidden for
-     leaf notes: to bullet and to number, each hidden when it would change no
-     marker, and removing checkboxes when the children are a check list,
-     otherwise to check.
+   - Child list type actions per [List types](./list-types.md#type-conversion):
+     bulleted list, numbered list and check list, each shown when it would
+     change a child and isn't refused.
 5. View actions:
    - Zoom out per [Zoom](./zoom.md#zooming-out), shortcut `O` when the menu is
      open.

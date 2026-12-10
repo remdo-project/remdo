@@ -2,15 +2,14 @@ import { expect, test } from '#editor/fixtures';
 import type { Page } from '#editor/fixtures';
 import { editorLocator } from '#editor/locators';
 
-// A body-wrapper is a dedicated `.note-body-wrapper` <li> (the BodyWrapperNode),
-// not a `.list-item`, so list markers (bullet, ordered counter, checkbox) — which
-// all target `li.list-item` — never apply to it, and it is never a checkbox in
-// the accessibility tree (see docs/specs/outliner/body.md). These assert that computed
+// A body is a `block` item among its note's children: it shows no list marker
+// (bullet, ordered counter or checkbox) and is never a checkbox in the
+// accessibility tree (see docs/specs/outliner/body.md). These assert that computed
 // state in a real browser, where the marker rules actually apply.
 
 function bodyWrapperForText(page: Page, bodyText: string) {
   return editorLocator(page)
-    .locator('li.note-body-wrapper')
+    .locator('.note-body')
     .filter({ hasText: bodyText })
     .first();
 }
@@ -122,14 +121,11 @@ test.describe('note body list markers (docs/specs/outliner/body.md)', () => {
     await editor.load('editor-showcase');
 
     const wrapper = bodyWrapperForText(page, 'Done task body');
-    await expect(wrapper).not.toHaveClass(/list-item-checked/);
-    await expect(wrapper).not.toHaveClass(/list-item-unchecked/);
-    await expect(wrapper).not.toHaveClass(/\blist-item\b/);
+    await expect(wrapper).not.toHaveAttribute('role', 'checkbox');
+    await expect(wrapper).not.toHaveAttribute('data-checkbox');
   });
 
   test('a body in a check list is not exposed as a checkbox to accessibility', async ({ page, editor }) => {
-    // The BodyWrapperNode's DOM never emits checkbox semantics, so there is
-    // nothing to strip and nothing exposed.
     await editor.load('editor-showcase');
 
     const wrapper = bodyWrapperForText(page, 'Done task body');

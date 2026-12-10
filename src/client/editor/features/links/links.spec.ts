@@ -1,4 +1,4 @@
-import { $getNoteById, $getNoteByText,
+import { $getNoteById, $getNoteByText, getNoteElement,
   collapseDomSelectionAtNode,
   createDataTransfer,
   extendDomSelectionToNode,
@@ -11,7 +11,7 @@ import { $getNoteById, $getNoteByText,
 import { $createAutoLinkNode, $createLinkNode, $isAutoLinkNode, $isLinkNode } from '@lexical/link';
 import { act } from '@testing-library/react';
 import { $createTextNode, $isTextNode, CONTROLLED_TEXT_INSERTION_COMMAND, PASTE_COMMAND } from 'lexical';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { $isNoteLinkNode } from '#client/editor/features/links/note-link-node';
 import type { RemdoTestApi } from '#client/editor/dev';
@@ -232,10 +232,10 @@ describe('note links (docs/specs/outliner/links.md)', () => {
   for (const { kind, url, expectedUrl } of [
     { kind: 'external', url: 'https://example.com/', expectedUrl: 'https://example.com/' },
     { kind: 'protocol-relative', url: '//example.com/path', expectedUrl: '//example.com/path' },
-    { kind: 'www', url: 'www.example.com/path', expectedUrl: 'https://www.example.com/path' },
+    { kind: 'www', url: 'www.example.com/path', expectedUrl: 'www.example.com/path' },
     { kind: 'relative', url: '/n/main_note2', expectedUrl: '/n/main_note2' },
   ]) {
-    it(`normalizes imported-style ${kind} LinkNodes to open in a new tab`, meta({ fixture: 'flat' }), async ({ remdo }) => {
+    it(`opens imported-style ${kind} LinkNodes in a new tab, keeping their targets`, meta({ fixture: 'flat' }), async ({ remdo }) => {
       await selectEntireNote(remdo, 'note1');
       await act(async () => {
         remdo.editor.update(() => {
@@ -347,45 +347,24 @@ describe('note links (docs/specs/outliner/links.md)', () => {
     });
   });
 
-  it('unwraps imported-style LinkNodes with unsupported protocols', meta({ fixture: 'flat' }), async ({ remdo }) => {
-    await selectEntireNote(remdo, 'note1');
-    await act(async () => {
-      remdo.editor.update(() => {
-        const note = $getNoteByText('note1');
-        note.clear();
-        const linkNode = $createLinkNode('javascript:alert(1)');
-        linkNode.append($createTextNode('Example'));
-        note.append(linkNode);
+  for (const $createLink of [$createLinkNode, $createAutoLinkNode]) {
+    it(`keeps imported-style ${$createLink.name} links with other protocols as written, rendering them inert`, meta({ fixture: 'flat' }), async ({ remdo }) => {
+      await selectEntireNote(remdo, 'note1');
+      await act(async () => {
+        remdo.editor.update(() => {
+          const note = $getNoteByText('note1');
+          note.clear();
+          note.append($createLink('javascript:alert(1)', { target: '_blank' }).append($createTextNode('Example')));
+        });
       });
-    });
-    await remdo.waitForSynced();
+      await remdo.waitForSynced();
 
-    remdo.validate(() => {
-      const note = $getNoteById('note1');
-      expect(note.getTextContent()).toBe('Example');
-      expect(note.getChildren().find($isLinkNode)).toBeUndefined();
+      expect(remdo.validate(() => $getNoteById('note1').getChildren().find($isLinkNode)?.getURL())).toBe('javascript:alert(1)');
+      const anchor = getNoteElement(remdo, { id: 'note1' }).querySelector('a');
+      expect(anchor?.getAttribute('href')).toBe('about:blank');
+      expect(anchor?.hasAttribute('target')).toBe(false);
     });
-  });
-
-  it('unwraps imported-style AutoLinkNodes with unsupported protocols', meta({ fixture: 'flat' }), async ({ remdo }) => {
-    await selectEntireNote(remdo, 'note1');
-    await act(async () => {
-      remdo.editor.update(() => {
-        const note = $getNoteByText('note1');
-        note.clear();
-        const linkNode = $createAutoLinkNode('javascript:alert(1)');
-        linkNode.append($createTextNode('Example'));
-        note.append(linkNode);
-      });
-    });
-    await remdo.waitForSynced();
-
-    remdo.validate(() => {
-      const note = $getNoteById('note1');
-      expect(note.getTextContent()).toBe('Example');
-      expect(note.getChildren().find($isLinkNode)).toBeUndefined();
-    });
-  });
+  }
 
   it('pasting a foreign note-shaped URL keeps it as a regular external link', meta({ fixture: 'flat' }), async ({ remdo }) => {
     await selectEntireNote(remdo, 'note1');
@@ -564,21 +543,6 @@ describe('note links (docs/specs/outliner/links.md)', () => {
       const note = $getNoteById('note1');
       const linkNode = note.getChildren().find($isLinkNode)!;
       expect(linkNode.getTextContent()).toBe('note2');
-    });
-  });
-
-  it('rehydrates same-document fixture links with current docId in runtime state', meta({ fixture: 'links' }), async ({ remdo }) => {
-    remdo.validate(() => {
-      const note = $getNoteById('note1');
-      const links = note.getChildren().filter($isNoteLinkNode);
-      const sameDocLink = links[0]!;
-      const crossDocLink = links[1]!;
-
-      expect(sameDocLink.getNoteId()).toBe('note2');
-      expect(sameDocLink.getDocId()).toBe(remdo.getCollabDocId());
-
-      expect(crossDocLink.getNoteId()).toBe('remoteNote');
-      expect(crossDocLink.getDocId()).toBe('otherDoc');
     });
   });
 
@@ -868,5 +832,32 @@ describe('note links (docs/specs/outliner/links.md)', () => {
       - note3
     `);
     expect(document.querySelector('[data-note-link-picker]')).toBeNull();
+  });
+
+  it('keeps links to notes and files as written', meta({ document: '- [a](note:k3x9), [b](file:notes.md) and [c](../assets/chart.png)' }), async ({ remdo }) => {
+    await remdo.waitForSynced();
+
+    expect(remdo).toMatchDocument('- [a](note:k3x9), [b](file:notes.md) and [c](../assets/chart.png)');
+  });
+
+  it('clicking an inert link opens nothing and still reaches the editor', meta({ document: '- [a](note:k3x9)' }), async ({ remdo }) => {
+    await remdo.waitForSynced();
+    const open = vi.spyOn(globalThis, 'open').mockReturnValue(null);
+    const root = remdo.editor.getRootElement()!;
+    const reachedRoot = vi.fn();
+    root.addEventListener('click', reachedRoot);
+    try {
+      const event = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+      await act(async () => {
+        root.querySelector('a')!.dispatchEvent(event);
+      });
+
+      expect(open).not.toHaveBeenCalled();
+      expect(event.defaultPrevented).toBe(true);
+      expect(reachedRoot).toHaveBeenCalledOnce();
+    } finally {
+      root.removeEventListener('click', reachedRoot);
+      open.mockRestore();
+    }
   });
 });

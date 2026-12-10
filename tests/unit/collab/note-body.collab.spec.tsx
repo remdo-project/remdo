@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { waitFor } from '@testing-library/react';
 import { UNDO_COMMAND } from 'lexical';
 
-import { placeCaretAtNote, pressKey, readOutline, typeText, meta } from '#tests';
+import { $getNoteByText, $insertBodyAfter, placeCaretAtNote, pressKey, readOutline, selectStructuralNotes, typeText, meta } from '#tests';
 import { createCollabPeer } from './_support/remdo-peers';
 import { COLLAB_LONG_TIMEOUT_MS } from './_support/timeouts';
 
@@ -43,7 +43,7 @@ describe('note body collaboration', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
     });
 
     // Secondary edits inside the body; primary removes the body. Deleting the
-    // body-wrapper subtree wins over the concurrent edit into it (standard Yjs
+    // body wins over the concurrent edit into it (standard Yjs
     // delete-parent vs edit-child resolution) — the body is gone on both peers,
     // with no orphaned content and no divergence.
     await placeCaretAtNote(secondary, 'note1', 0);
@@ -94,6 +94,7 @@ describe('note body collaboration', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
     const merged = `
       - note1 note2
           > note1 body
+          >
           > note2 body
           - id:: note1
       - note3
@@ -116,6 +117,28 @@ describe('note body collaboration', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
     await waitFor(() => {
       expect(remdo).toMatchOutline(restored);
       expect(secondary).toMatchOutline(restored);
+    });
+    expect(readOutline(secondary)).toEqual(readOutline(remdo));
+  });
+
+  it('two bodies joined on one peer reach the other as one body, their text once', meta({ fixture: 'body-and-children' }), async ({ remdo }) => {
+    const secondary = await createCollabPeer(remdo);
+    await remdo.mutate(() => $insertBodyAfter($getNoteByText('note2'), 'more'));
+    await remdo.waitForSynced();
+
+    await selectStructuralNotes(remdo, 'note2');
+    await pressKey(remdo, { key: 'Delete' });
+    await remdo.waitForSynced();
+
+    const joined = `
+      - note1
+          > body
+          >
+          > more
+    `;
+    await waitFor(() => {
+      expect(remdo).toMatchOutline(joined);
+      expect(secondary).toMatchOutline(joined);
     });
     expect(readOutline(secondary)).toEqual(readOutline(remdo));
   });

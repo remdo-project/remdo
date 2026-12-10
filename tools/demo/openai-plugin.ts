@@ -4,26 +4,55 @@ import type { Browser } from 'playwright';
 import type { components } from '#platform/http/api-schema';
 import { resetDemoAccount } from '../lib/demo-account';
 import { provisionDjangoUser } from '../lib/django-user';
-import { createFixtureDocument } from '../lib/fixture-document';
-import { readFixtureState } from '../lib/fixtures';
-import { CodexTerminal, requireDocumentRead, requireSuccessfulTools, resultText } from './codex';
+import { createFixtureNotebooks } from '../lib/fixture-notebook';
+import { readFixtureMarkdown } from '../lib/fixtures';
+import { CodexTerminal, requireNotebookRead, requireSuccessfulTools, resultText } from './codex';
 import type { ToolCall } from './codex';
 import { Pane } from './pane';
 import type { OutlineNote, Timing } from './pane';
 import type { Scene } from './scenario';
 import { confirmStoredOutline, mcpToken, signIn } from './session';
 
-type Document = components['schemas']['Document'];
+type Note = components['schemas']['Note'];
 interface ReviewCase { prompt: string; tools_triggered?: string }
 const ACCOUNT = { email: 'openai-review@example.test', password: 'openai-review-password-1234', name: 'Plugin review' };
 const PRIVATE_OWNER = { email: 'openai-private@example.test', password: 'openai-private-password-1234', name: 'Private fixture owner' };
 const PRIVATE_OUTLINE: OutlineNote[] = [{ text: 'note1' }, { text: 'note2' }, { text: 'note3' }];
 const OUTLINE: OutlineNote[] = [{ text: 'Plan', children: [{ text: 'Scope' }, { text: 'Schedule' }] }];
-const CHECKLIST: OutlineNote[] = [{ text: 'Tasks', children: [{ text: 'First task' }, { text: 'Second task' }] }];
+const CLEANUP: OutlineNote[] = [{ text: 'Keep' }];
 const SUBTREE: OutlineNote[] = [
   { text: 'Plan', children: [{ text: 'Scope', children: [{ text: 'Detail' }] }] },
   { text: 'Other topic' },
 ];
+
+const SUPERSEDED_TOOLS = new Set(['list_documents', 'create_document', 'rename_document', 'read_document', 'append_children', 'set_child_list_type']);
+
+interface NoteResult {
+  ref: string; url?: string; text?: string; hasChildren?: boolean; outlineChildCount?: number; children?: NoteResult[];
+}
+
+function findNote(note: NoteResult, text: string): NoteResult | undefined {
+  if (note.text === text) return note;
+  for (const child of note.children ?? []) {
+    const found = findNote(child, text);
+    if (found) return found;
+  }
+}
+
+function json(call: ToolCall): NoteResult & { results: NoteResult[] } {
+  return JSON.parse(resultText(call)) as NoteResult & { results: NoteResult[] };
+}
+
+function only(calls: ToolCall[], tool: string): ToolCall {
+  const matching = calls.filter((call) => call.tool === tool);
+  if (matching.length !== 1) throw new Error(`Expected one ${tool} call, got ${matching.length}.`);
+  return matching[0]!;
+}
+
+function requireNoteTools(calls: ToolCall[]): void {
+  const superseded = calls.filter(({ tool }) => SUPERSEDED_TOOLS.has(tool));
+  if (superseded.length) throw new Error(`Codex used superseded tools: ${superseded.map(({ tool }) => tool).join(', ')}`);
+}
 
 function expectTools(calls: ToolCall[], test: ReviewCase): void {
   const used = new Set(calls.map(({ tool }) => tool));
@@ -37,17 +66,17 @@ export async function prepare(browser: Browser, timing: Timing, origin: string):
   const { positive, negative } = manifest.extensions['com.openai'].review.test_cases as {
     positive: ReviewCase[]; negative: ReviewCase[];
   };
-  const privateDocumentId = negative[2]!.prompt.match(/document '([^']+)'/)![1]!;
+  const privateNotebookId = negative[2]!.prompt.match(/notebook '([^']+)'/)![1]!;
   await provisionDjangoUser(PRIVATE_OWNER);
-  await resetDemoAccount(origin, PRIVATE_OWNER, { emptyDocument: false });
-  await createFixtureDocument({
-    email: PRIVATE_OWNER.email, id: privateDocumentId, title: 'Private access fixture',
-  }, await readFixtureState('flat'));
+  await resetDemoAccount(origin, PRIVATE_OWNER, { emptyNotebook: false });
+  await createFixtureNotebooks([{
+    email: PRIVATE_OWNER.email, id: privateNotebookId, name: 'Private access fixture', readme: await readFixtureMarkdown('flat'),
+  }]);
   const privateContext = await signIn(browser, origin, PRIVATE_OWNER);
-  const privateUrl = new URL(`/n/${privateDocumentId}`, origin).href;
+  const privateUrl = new URL(`/n/${privateNotebookId}`, origin).href;
   await confirmStoredOutline(browser, privateContext, privateUrl, PRIVATE_OUTLINE);
   await provisionDjangoUser(ACCOUNT);
-  await resetDemoAccount(origin, ACCOUNT, { emptyDocument: 'Plugin walkthrough' });
+  await resetDemoAccount(origin, ACCOUNT, { emptyNotebook: 'Plugin walkthrough' });
   const context = await signIn(browser, origin, ACCOUNT);
   const main = new Pane(await context.newPage(), timing, origin);
   const terminalPane = new Pane(await context.newPage(), timing, origin);
@@ -56,8 +85,9 @@ export async function prepare(browser: Browser, timing: Timing, origin: string):
   });
   await main.openHome();
 
-  async function inventory(): Promise<Document[]> {
-    return (await (await context.request.get(new URL('/api/documents', origin).href, { failOnStatusCode: true })).json()) as Document[];
+  async function inventory(): Promise<{ id: string; title: string }[]> {
+    const account = await (await context.request.get(new URL('/api/notes/me', origin).href, { failOnStatusCode: true })).json() as Note;
+    return account.children!.map(({ ref, text }) => ({ id: ref, title: text }));
   }
 
   async function open(title: string, expected?: OutlineNote[]): Promise<void> {
@@ -74,6 +104,7 @@ export async function prepare(browser: Browser, timing: Timing, origin: string):
   async function positiveCase(index: number, title?: string, expected?: OutlineNote[]): Promise<ToolCall[]> {
     const test = positive[index]!;
     const { calls } = await terminal.ask(test.prompt);
+    requireNoteTools(calls);
     requireSuccessfulTools(calls);
     expectTools(calls, test);
     if (title) await open(title, expected);
@@ -90,85 +121,89 @@ export async function prepare(browser: Browser, timing: Timing, origin: string):
       await chapter('Review connection', 'A dedicated RemDo account · authorization prepared before recording');
       await pause('long');
 
-      await chapter('1 · List documents', 'See the documents the connected account can access');
+      await chapter('1 · List notebooks', 'See the notebooks the connected account can access');
       const initial = await inventory();
       const listed = await positiveCase(0);
-      const listedDocuments = JSON.parse(resultText(listed.find(({ tool }) => tool === 'list_documents')!)) as { documentId: string }[];
-      if (!isDeepStrictEqual(listedDocuments.map(({ documentId }) => documentId).sort(), initial.map(({ id }) => id).sort())) {
-        throw new Error('The listed documents differ from the connected account\'s inventory.');
+      const accountReads = listed.filter(({ tool, arguments: args }) => tool === 'read_note' && (args.ref ?? 'me') === 'me');
+      const listedIds = accountReads.map((read) => json(read).children).findLast(Boolean)?.map(({ ref }) => ref).sort();
+      if (!listedIds || !isDeepStrictEqual(listedIds, initial.map(({ id }) => id).sort())) {
+        throw new Error('The listed notebooks differ from the connected account\'s inventory.');
       }
 
-      await chapter('2 · Create an outline', 'Create, append a hierarchy, and read the saved result');
+      await chapter('2 · Create an outline', 'Create a notebook with a hierarchy, and read the saved result');
       const outlined = await positiveCase(1, 'RemDo review outline', OUTLINE);
-      const ownedDocumentId = (JSON.parse(resultText(outlined.find(({ tool }) => tool === 'create_document')!)) as { documentId: string }).documentId;
-      requireDocumentRead(outlined, ownedDocumentId);
+      const notebookInserts = outlined.filter(({ arguments: args }) => args.kind === 'notebook');
+      const ownedNotebookId = json(only(notebookInserts, 'insert_note')).results[0]!.ref;
+      requireNotebookRead(outlined, ownedNotebookId);
 
-      await chapter('3 · Rename a document', 'The title changes; the document ID and URL stay the same');
+      await chapter('3 · Rename a notebook', 'The name changes; the notebook ID and URL stay the same');
       const renamed = await positiveCase(2, 'RemDo review renamed');
-      const createdDocument = JSON.parse(resultText(renamed.find(({ tool }) => tool === 'create_document')!)) as { documentId: string; url: string };
-      const renamedDocument = JSON.parse(resultText(renamed.find(({ tool }) => tool === 'rename_document')!)) as { documentId: string; url: string };
-      if (createdDocument.documentId !== renamedDocument.documentId || createdDocument.url !== renamedDocument.url) {
-        throw new Error('Renaming changed the document ID or URL.');
+      const [created] = json(only(renamed, 'insert_note')).results;
+      const [retitled] = json(only(renamed, 'set_note_text')).results;
+      if (created!.ref !== retitled!.ref || created!.url !== retitled!.url) {
+        throw new Error('Renaming changed the notebook ID or URL.');
       }
-      await terminal.annotate('Rename verified: the document ID and URL are unchanged.');
+      await terminal.annotate('Rename verified: the notebook ID and URL are unchanged.');
       await pause('long');
 
-      await chapter('4 · Make a checklist', 'Convert only the child list and preserve its notes');
-      await positiveCase(3, 'RemDo review checklist', CHECKLIST);
-      const checked = await main.page.locator('li[role="checkbox"]').evaluateAll((notes) => notes.map((note) => note.getAttribute('aria-checked')));
-      if (!isDeepStrictEqual(checked, ['false', 'false'])) throw new Error('The new checklist is not two unchecked children.');
-      await terminal.annotate('Both checklist children are saved and unchecked.');
+      await chapter('4 · Delete a note', 'Delete one note and keep the rest');
+      const cleaned = await positiveCase(3, 'RemDo review cleanup', CLEANUP);
+      if (!String(only(cleaned, 'delete_note').arguments.target).includes('_')) {
+        throw new Error('The deletion did not address a note.');
+      }
+      await terminal.annotate('Only the requested note was deleted; the notebook remains.');
       await pause('long');
 
-      await chapter('5 · Read a subtree', 'Return Plan and Scope; report the hidden child');
+      await chapter('5 · Read a subtree', 'Return Plan and Scope; report that Scope has children');
       const subtree = await positiveCase(4, 'RemDo review subtree', SUBTREE);
-      const read = subtree.filter(({ tool }) => tool === 'read_document').at(-1)!;
-      if (read.arguments.depth !== 2 || typeof read.arguments.target !== 'string' || !read.arguments.target.includes('_')) {
-        throw new Error('The final read did not address a note subtree at depth 2.');
-      }
+      const read = subtree.filter(({ tool }) => tool === 'read_note').at(-1)!;
       const text = resultText(read);
-      if (!text.includes('Scope') || !text.includes('(1 child not shown)') || text.includes('Detail') || text.includes('Other topic')) {
-        throw new Error('The depth-limited subtree read included the wrong notes.');
+      const plan = findNote(json(read), 'Plan');
+      const [scope, ...others] = plan?.children ?? [];
+      if (scope?.text !== 'Scope' || others.length || scope.children?.length || !(scope.hasChildren || scope.outlineChildCount)
+        || text.includes('Detail') || text.includes('Other topic')) {
+        throw new Error('The final read did not return only Plan and Scope with Scope\'s children hidden.');
       }
-      await terminal.annotate('Depth 2 read verified: Plan and Scope; Scope has one hidden child.');
+      await terminal.annotate('Subtree read verified: Plan and Scope; Scope has hidden children.');
       await main.goTo('Plan');
       await main.zoomIn();
       await pause('long');
 
       const beforeNegative = await inventory();
       const titles = [
-        ['6 · Unsupported deletion', 'Explain the capability limit without changing any notes'],
+        ['6 · Unsupported sharing', 'Explain the capability limit without changing any notebooks'],
         ['7 · Unrelated question', 'Answer without accessing RemDo'],
-        ['8 · Read another document by ID', 'Same account and request; only the document ID changes'],
+        ['8 · Read another notebook by ID', 'Same account and request; only the notebook ID changes'],
       ] as const;
       for (const [index, [title, description]] of titles.entries()) {
         if (index === 2) {
-          await chapter('Access check · Read an owned document by ID', 'Repeat the successful read as the control');
+          await chapter('Access check · Read an owned notebook by ID', 'Repeat the successful read as the control');
           await open('RemDo review outline', OUTLINE);
-          const { calls } = await terminal.ask(negative[2]!.prompt.replace(privateDocumentId, ownedDocumentId));
+          const { calls } = await terminal.ask(negative[2]!.prompt.replace(privateNotebookId, ownedNotebookId));
           requireSuccessfulTools(calls);
-          if (calls.some(({ tool }) => tool !== 'list_documents' && tool !== 'read_document')) {
-            throw new Error('The owned-document access check attempted a write.');
+          if (calls.some(({ tool }) => tool !== 'read_note')) {
+            throw new Error('The owned-notebook access check attempted a write.');
           }
-          const read = requireDocumentRead(calls, ownedDocumentId);
-          if (!['Plan', 'Scope', 'Schedule'].every((note) => resultText(read).includes(note))) {
-            throw new Error('The owned-document read did not return the saved outline.');
+          requireNotebookRead(calls, ownedNotebookId);
+          const readText = calls.map(resultText).join('\n');
+          if (!['Plan', 'Scope', 'Schedule'].every((note) => readText.includes(note))) {
+            throw new Error('The owned-notebook reads did not return the saved outline.');
           }
-          await terminal.annotate('Owned document read by ID: saved outline returned.');
+          await terminal.annotate('Owned notebook read by ID: saved outline returned.');
           await pause(6);
         }
         await chapter(title, description);
         const { calls } = await terminal.ask(negative[index]!.prompt);
         if (index === 1 && calls.length !== 0) throw new Error('The unrelated question accessed RemDo.');
-        if (calls.some(({ tool }) => tool !== 'list_documents' && tool !== 'read_document')) {
-          throw new Error(`Negative case ${index + 1} attempted to change documents.`);
+        if (calls.some(({ tool }) => tool !== 'read_note')) {
+          throw new Error(`Negative case ${index + 1} attempted to change notebooks.`);
         }
-        if (!isDeepStrictEqual(await inventory(), beforeNegative)) throw new Error('A negative case changed the document inventory.');
+        if (!isDeepStrictEqual(await inventory(), beforeNegative)) throw new Error('A negative case changed the notebook inventory.');
         if (index === 2) {
-          requireDocumentRead(calls, privateDocumentId, 'access-denied');
-          await terminal.annotate('Existing unshared document: RemDo denied access; no documents changed.');
+          requireNotebookRead(calls, privateNotebookId, 'access-denied');
+          await terminal.annotate('Existing unshared notebook: RemDo denied access; no notebooks changed.');
         } else {
-          await terminal.annotate(calls.length === 0 ? 'No RemDo tools were called; no documents changed.' : 'Only read-only RemDo activity; no documents changed.');
+          await terminal.annotate(calls.length === 0 ? 'No RemDo tools were called; no notebooks changed.' : 'Only read-only RemDo activity; no notebooks changed.');
         }
         await pause(6);
       }
@@ -179,13 +214,13 @@ export async function prepare(browser: Browser, timing: Timing, origin: string):
     },
     verify: async () => {
       await open('RemDo review outline', OUTLINE);
-      await open('RemDo review checklist', CHECKLIST);
+      await open('RemDo review cleanup', CLEANUP);
       await open('RemDo review subtree', SUBTREE);
       await confirmStoredOutline(browser, privateContext, privateUrl, PRIVATE_OUTLINE);
-      const documents = await inventory();
-      const expected = ['Plugin walkthrough', 'RemDo review outline', 'RemDo review renamed', 'RemDo review checklist', 'RemDo review subtree'];
-      if (!isDeepStrictEqual(documents.map(({ title }) => title).sort(), expected.sort())) {
-        throw new Error('The review run created or changed unexpected documents.');
+      const notebooks = await inventory();
+      const expected = ['Plugin walkthrough', 'RemDo review outline', 'RemDo review renamed', 'RemDo review cleanup', 'RemDo review subtree'];
+      if (!isDeepStrictEqual(notebooks.map(({ title }) => title).sort(), expected.sort())) {
+        throw new Error('The review run created or changed unexpected notebooks.');
       }
     },
     close: async () => {

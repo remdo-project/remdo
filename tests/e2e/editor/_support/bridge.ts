@@ -1,15 +1,23 @@
 import type { Page } from '@playwright/test';
 import { parseDocumentRef } from '#document-routes';
-import { readFixture } from '#tools/fixtures';
-import type { Fixture } from '#tools/fixtures';
+import type { SerializedEditorState } from 'lexical';
+import { readFixtureMarkdown } from '#tools/fixtures';
 
-export async function load(page: Page, fixture: Fixture): Promise<void> {
-  const payload = await readFixture(fixture);
-  await replaceDocument(page, payload);
+/** A fixture's test document by name, or an editor state, for the shapes test documents don't hold. */
+export type EditorStart = string | SerializedEditorState;
+
+export async function load(page: Page, start: EditorStart): Promise<void> {
+  await ensureReady(page);
+  await runWithRemdoTest(page, typeof start === 'string'
+    ? { kind: 'start', source: await readFixtureMarkdown(start) }
+    : { kind: 'load', stateJson: JSON.stringify(start) });
 }
+
+const TEST_DOCUMENT_MODULE = '/tests/_support/test-document.ts';
 
 type RemdoTestAction =
   | { kind: 'ensure'; clear: boolean }
+  | { kind: 'start'; source: string }
   | { kind: 'load'; stateJson: string }
   | { kind: 'getEditorState' }
   | { kind: 'waitForSynced' };
@@ -25,7 +33,7 @@ function resolveExpectedDocId(page: Page): string | null {
 
 async function runWithRemdoTest(page: Page, action: RemdoTestAction): Promise<unknown> {
   const expectedDocId = resolveExpectedDocId(page);
-  return page.evaluate(async ({ action, expectedDocId }) => {
+  return page.evaluate(async ({ action, expectedDocId, testDocumentModule }) => {
     const deadline = Date.now() + 4000;
 
     const wait = () => new Promise((resolve) => {
@@ -61,25 +69,23 @@ async function runWithRemdoTest(page: Page, action: RemdoTestAction): Promise<un
         return null;
       }
 
+      if (action.kind === 'start') {
+        const { $startTestDocument } = await import(testDocumentModule) as typeof import('#tests-common/test-document');
+        await api.mutate(() => $startTestDocument(action.source));
+        return null;
+      }
+
       await bridge.applySerializedState(action.stateJson);
       return null;
     }
 
     throw new Error(`remdo bridge is not available for doc ${expectedDocId ?? '<any>'}`);
-  }, { action, expectedDocId });
+  }, { action, expectedDocId, testDocumentModule: TEST_DOCUMENT_MODULE });
 }
 
 export async function ensureReady(page: Page, opts: { clear?: boolean } = {}): Promise<void> {
   const { clear = false } = opts;
   await runWithRemdoTest(page, { kind: 'ensure', clear });
-}
-
-async function replaceDocument(page: Page, serializedStateJson: string): Promise<void> {
-  await ensureReady(page);
-  await runWithRemdoTest(page, {
-    kind: 'load',
-    stateJson: serializedStateJson,
-  });
 }
 
 export async function getEditorState(page: Page): Promise<unknown> {

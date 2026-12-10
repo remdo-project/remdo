@@ -1,5 +1,6 @@
 import { getSession, signOut } from './session-http';
-import { clearStoredCurrentUserBootstrap } from '#client/app/user-data/current-user-bootstrap-storage';
+import { clearStoredCurrentUserBootstrap, clearStoredNotebookList } from '#client/app/user-data/current-user-bootstrap-storage';
+import { isLikelyFetchUnavailableError } from '#client/browser/fetch-unavailable';
 
 const KNOWN_SESSION_STORAGE_KEY = 'remdo-authenticated-session';
 export const PENDING_SIGN_OUT_STORAGE_KEY = 'remdo-pending-sign-out';
@@ -25,7 +26,7 @@ function getSessionStorage(): Storage | null {
   }
 }
 
-function getTabStorage(): Storage | null {
+export function getTabStorage(): Storage | null {
   try {
     return globalThis.sessionStorage;
   } catch {
@@ -78,6 +79,7 @@ export function rememberAuthenticatedSession() {
 export function forgetAuthenticatedSession() {
   getSessionStorage()?.removeItem(KNOWN_SESSION_STORAGE_KEY);
   clearStoredCurrentUserBootstrap();
+  clearStoredNotebookList();
 }
 
 export function hasRememberedSession() {
@@ -204,12 +206,6 @@ export async function unregisterServiceWorkers(): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-export function isLikelyFetchUnavailableError(error: unknown): boolean {
-  // Browser fetch failures are exposed as TypeError, but message text varies
-  // across engines, so callers must keep this predicate scoped to fetch paths.
-  return error instanceof TypeError;
 }
 
 function resolveUnavailableSessionGateState(): SessionGateState {

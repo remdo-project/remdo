@@ -1,26 +1,27 @@
 """Workspace files and history: the only module that writes workspace files."""
 
 import hashlib
+import stat
 import unicodedata
 from dataclasses import dataclass
 from datetime import timedelta
 
 from django.db import transaction
 from django.utils import timezone
+from dulwich.index import commit_tree
+from dulwich.object_store import BaseObjectStore, MemoryObjectStore
+from dulwich.objects import Blob, Commit, ShaFile, Tree, sha_to_hex
 
-from .models import (
-    FILE_MAX_BYTES,
-    PATH_MAX_LENGTH,
-    Blob,
-    Revision,
-    RevisionChange,
-    Workspace,
-    WorkspaceFile,
-    delete_unreferenced_blobs,
-)
+from .models import FILE_MAX_BYTES, PATH_MAX_LENGTH, GitObject, Workspace
 
+# A workspace's one document, until multi-file workspaces return.
+README = "README.md"
+START_MESSAGE = "Start the notebook"
 CONTINUE_WITHIN = timedelta(minutes=2)
+# A Git identity's name can't hold these, or the commit header doesn't parse.
+IDENT_FORBIDDEN = str.maketrans("", "", "<>\n\0")
 OPEN_AT_MOST = timedelta(minutes=10)
+FILE_MODE = stat.S_IFREG | 0o644
 
 
 class StoreError(ValueError):
@@ -30,7 +31,7 @@ class StoreError(ValueError):
 class StaleFile(StoreError):
     """A file, or the files under a folder, changed since the caller read them.
 
-    `current` is the file's blob hash or the folder's listing version, as it is now.
+    `current` is the file's blob ID or the folder's listing version, as it is now.
     """
 
     def __init__(self, message, path, current, folder=False):
@@ -73,7 +74,7 @@ WINDOWS_FORBIDDEN_CHARS = set('<>:"|?*\\')
 
 @dataclass(frozen=True)
 class File:
-    """A file's content and content hash; both are None when the path doesn't exist.
+    """A file's content and blob ID; both are None when the path doesn't exist.
 
     Pass `blob_hash` back to `commit` as the expected content for this path.
     """
@@ -117,45 +118,45 @@ def normalize_folder(path):
 
 
 def blob_hash(content):
+    """The Git blob ID of `content`, which is the version of a file holding it."""
+    return _blob(content).id.decode()
+
+
+def _blob(content):
     if not isinstance(content, bytes):
         raise InvalidContent("Content must be bytes.")
     if len(content) > FILE_MAX_BYTES:
         raise InvalidContent(f"Files are limited to {FILE_MAX_BYTES} bytes.")
-    return hashlib.sha256(content).hexdigest()
+    return Blob.from_string(content)
 
 
 def version(workspace, path):
-    """The blob hash a file reads as, without its content; None when it doesn't exist."""
-    return (
-        WorkspaceFile.objects.filter(workspace=workspace, path=normalize_path(path))
-        .values_list("blob_id", flat=True)
-        .first()
-    )
+    """The blob ID a file reads as, without its content; None when it doesn't exist."""
+    return _head_files(workspace).get(normalize_path(path))
 
 
+@transaction.atomic
 def read(workspace, path):
     path = normalize_path(path)
-    row = (
-        WorkspaceFile.objects.select_related("blob").filter(workspace=workspace, path=path).first()
-    )
-    if row is None:
+    blob = _head_files(workspace).get(path)
+    if blob is None:
         return File(path, None, None)
-    return File(path, bytes(row.blob.content), row.blob_id)
+    return File(path, contents(workspace, [blob])[blob], blob)
 
 
-def contents(hashes):
-    """The content of each blob hash that is still kept; content no file or revision holds goes."""
+def contents(workspace, hashes):
+    """The content of each blob ID that is still kept; content no file or revision holds goes."""
     return {
-        hash_: bytes(content)
-        for hash_, content in Blob.objects.filter(hash__in=set(hashes)).values_list(
-            "hash", "content"
-        )
+        oid: bytes(data)
+        for oid, data in GitObject.objects.filter(
+            workspace=workspace, oid__in=set(hashes), type=Blob.type_num
+        ).values_list("oid", "data")
     }
 
 
 @dataclass(frozen=True)
 class Listing:
-    """The files under a folder, mapped to their blob hashes.
+    """The files under a folder, mapped to their blob IDs.
 
     Pass `version` back to `commit` as the listing expected under this folder.
     """
@@ -169,39 +170,37 @@ def under(path, folder):
     return not folder or path.startswith(f"{folder}/")
 
 
-def _files_under(workspace, folder):
-    files = WorkspaceFile.objects.filter(workspace=workspace)
-    if folder:
-        files = files.filter(path__startswith=f"{folder}/")
-    return dict(files.order_by("path").values_list("path", "blob_id"))
+def _files_under(files, folder):
+    return {path: blob for path, blob in sorted(files.items()) if under(path, folder)}
 
 
 def listing_version(files):
-    """The version of a listing whose `files` map each path to its blob hash."""
+    """The version of a listing whose `files` map each path to its blob ID."""
     lines = "".join(f"{hash_} {path}\n" for path, hash_ in sorted(files.items()))
     return hashlib.sha256(lines.encode()).hexdigest()
 
 
 def list_paths(workspace, folder=""):
-    files = _files_under(workspace, normalize_folder(folder))
+    files = _files_under(_head_files(workspace), normalize_folder(folder))
     return Listing(files, listing_version(files))
 
 
 def commit(workspace, author, message, changes, folders=None, continuing=False):
     """Apply `changes` as one new revision on top of the head, or, for a continuing commit such
-    as a live document's save, add them to the open head (docs/specs/workspaces/store.md).
+    as a live document's save, add them to the open head (docs/specs/notebooks/store.md).
 
-    `changes` maps each path to `(expected, content)`: `expected` is the blob hash the caller
+    `changes` maps each path to `(expected, content)`: `expected` is the blob ID the caller
     read, or None for a file it saw missing, and `content` is the new bytes, or None to delete
     the file. `folders` maps a folder to the listing version the caller read. Raises StaleFile,
     writing nothing, when any of those files or listings differs from what the caller expects.
+    Returns the commit ID of the revision the changes landed in.
     """
     prepared = {}
     for path, (expected, content) in changes.items():
         path = normalize_path(path)
         if path in prepared:
             raise InvalidPath(f"Path {path!r} appears twice.")
-        prepared[path] = (expected, None if content is None else blob_hash(content), content)
+        prepared[path] = (expected, None if content is None else _blob(content))
     folders = {normalize_folder(folder): version for folder, version in (folders or {}).items()}
     return _apply(workspace, author, message, prepared, folders, continuing)
 
@@ -211,8 +210,9 @@ def _apply(workspace, author, message, prepared, folders, continuing):
     # Serializes commits per workspace: a row lock on PostgreSQL, and SQLite's IMMEDIATE
     # transactions already allow one writer at a time.
     locked = Workspace.objects.select_for_update().get(pk=workspace.pk)
+    files = _blobs_at(locked, locked.head) if locked.head else {}
     for folder, expected in folders.items():
-        current = listing_version(_files_under(locked, folder))
+        current = listing_version(_files_under(files, folder))
         if current != expected:
             raise StaleFile(
                 f"The files under {folder!r} changed since they were listed.",
@@ -220,92 +220,197 @@ def _apply(workspace, author, message, prepared, folders, continuing):
                 current,
                 folder=True,
             )
-    current = dict(
-        WorkspaceFile.objects.filter(workspace=locked, path__in=prepared).values_list(
-            "path", "blob_id"
-        )
-    )
-    writes, deletes, contents = {}, set(), {}
-    for path, (expected, hash_, content) in prepared.items():
-        existing = current.get(path)
+    staged = MemoryObjectStore()
+    writes, deletes = {}, set()
+    for path, (expected, blob) in prepared.items():
+        existing = files.get(path)
         if existing != expected:
             raise StaleFile(f"{path!r} changed since it was read.", path, existing)
-        if hash_ is None:
+        if blob is None:
             if existing is None:
                 raise InvalidPath(f"Can't delete missing path {path!r}.")
             deletes.add(path)
-        elif hash_ != existing:
-            writes[path] = hash_
-            contents[hash_] = content
+        elif blob.id.decode() != existing:
+            writes[path] = blob.id.decode()
+            staged.add_object(blob)
     if not writes and not deletes:
         raise NoChanges("The changes match the current files.")
 
-    added = sorted(writes.keys() - current.keys())
+    for path in deletes:
+        del files[path]
+    added = sorted(writes.keys() - files.keys())
     if added:
-        _check_namespace(locked, added, deletes)
+        _check_namespace(files, added)
+    files.update(writes)
 
-    # Locked, so a continuing commit elsewhere can't drop content this commit reuses.
-    stored = set(
-        Blob.objects.select_for_update().filter(hash__in=contents).values_list("hash", flat=True)
-    )
-    # Sorted, so commits sharing new blobs insert them in the same order and can't deadlock.
-    Blob.objects.bulk_create(
-        [Blob(hash=hash_, content=contents[hash_]) for hash_ in sorted(contents.keys() - stored)],
-        ignore_conflicts=True,
-    )
     now = timezone.now()
-    paths = sorted(writes.keys() | deletes)
-    replaced = set()
-    head = locked.head if continuing else None
-    if _takes_more(head, author, now):
-        revision = head
-        replaced = set(
-            head.changes.filter(path__in=paths).exclude(blob=None).values_list("blob_id", flat=True)
-        )
-        head.changed_at = now
-        head.save(update_fields=["changed_at"])
+    head = _object(locked, locked.head) if continuing and locked.head_open else None
+    amending = head is not None and _takes_more(head, author, now)
+    revision = Commit()
+    revision.tree = commit_tree(
+        staged, [(path.encode(), blob.encode(), FILE_MODE) for path, blob in files.items()]
+    )
+    revision.author = revision.committer = ident(author)
+    revision.commit_time = int(now.timestamp())
+    revision.author_timezone = revision.commit_timezone = 0
+    if amending:
+        revision.parents = head.parents
+        revision.author_time = head.author_time
+        revision.message = head.message
     else:
-        Revision.objects.filter(pk=locked.head_id, sealed=False).update(sealed=True)
-        revision = Revision.objects.create(
-            workspace=locked,
-            parent_id=locked.head_id,
-            author=author,
-            message=message,
-            changed_at=now,
-            sealed=not continuing,
-        )
-    RevisionChange.objects.bulk_create(
-        [RevisionChange(revision=revision, path=path, blob_id=writes.get(path)) for path in paths],
-        update_conflicts=True,
-        unique_fields=["revision", "path"],
-        update_fields=["blob"],
+        _seal(locked)
+        revision.parents = [locked.head.encode()] if locked.head else []
+        revision.author_time = revision.commit_time
+        revision.message = message.encode()
+    staged.add_object(revision)
+
+    written = {oid.decode() for oid in staged}
+    stored = set(
+        GitObject.objects.filter(workspace=locked, oid__in=written).values_list("oid", flat=True)
     )
-    WorkspaceFile.objects.filter(workspace=locked, path__in=deletes).delete()
-    WorkspaceFile.objects.bulk_create(
+    GitObject.objects.bulk_create(
         [
-            WorkspaceFile(workspace=locked, path=path, blob_id=hash_)
-            for path, hash_ in writes.items()
-        ],
-        update_conflicts=True,
-        unique_fields=["workspace", "path"],
-        update_fields=["blob"],
+            GitObject(
+                workspace=locked,
+                oid=oid,
+                type=staged[oid.encode()].type_num,
+                data=staged[oid.encode()].as_raw_string(),
+                provisional=continuing,
+            )
+            for oid in written - stored
+        ]
     )
-    locked.head = revision
-    locked.save(update_fields=["head"])
-    workspace.head = revision
-    delete_unreferenced_blobs(replaced)
-    return revision
+    if amending:
+        # What the open head wrote that this save no longer holds, including its replaced commit.
+        kept = {*files.values(), *written}
+        GitObject.objects.filter(workspace=locked, provisional=True).exclude(oid__in=kept).delete()
+
+    locked.head = workspace.head = revision.id.decode()
+    locked.head_open = workspace.head_open = continuing
+    locked.save(update_fields=["head", "head_open"])
+    return locked.head
+
+
+def seal(workspace):
+    """Seal the open head, so no commit can change it, and return the head's commit ID. A
+    notebook without commits first gets an empty revision, as Git can't learn the branch of a
+    repository without one."""
+    if workspace.head and not workspace.head_open:
+        # A sealed head never changes, so returning it needs no lock.
+        return workspace.head
+    with transaction.atomic():
+        locked = Workspace.objects.select_for_update().get(pk=workspace.pk)
+        if locked.head is None:
+            _start(locked)
+        elif locked.head_open:
+            _seal(locked)
+        locked.save(update_fields=["head", "head_open"])
+    workspace.head, workspace.head_open = locked.head, False
+    return locked.head
+
+
+def _start(locked):
+    tree = Tree()
+    revision = Commit()
+    revision.tree = tree.id
+    revision.author = revision.committer = ident(locked.owner)
+    revision.author_time = revision.commit_time = int(timezone.now().timestamp())
+    revision.author_timezone = revision.commit_timezone = 0
+    revision.message = START_MESSAGE.encode()
+    GitObject.objects.bulk_create(
+        [
+            GitObject(
+                workspace=locked, oid=obj.id.decode(), type=obj.type_num, data=obj.as_raw_string()
+            )
+            for obj in (tree, revision)
+        ]
+    )
+    locked.head = revision.id.decode()
+
+
+def _seal(locked):
+    # Sealing keeps what the open head wrote: later saves can no longer replace it.
+    if locked.head_open:
+        GitObject.objects.filter(workspace=locked, provisional=True).update(provisional=False)
+        locked.head_open = False
+
+
+class SealedObjects(BaseObjectStore):
+    """A notebook's sealed objects, served to Git. An open head's rows are left out: its next
+    save can drop them, and a fetch never offers it."""
+
+    def __init__(self, workspace, preload=False):
+        super().__init__()
+        self.rows = GitObject.objects.filter(workspace=workspace, provisional=False)
+        # Negotiation walks every commit and a clone reads every tree; they are small, so one
+        # query reads them all.
+        self.preloaded = (
+            {
+                oid.encode(): (type_, bytes(data))
+                for oid, type_, data in self.rows.filter(
+                    type__in=[Commit.type_num, Tree.type_num]
+                ).values_list("oid", "type", "data")
+            }
+            if preload
+            else {}
+        )
+
+    def commits(self):
+        return [oid for oid, (type_, _) in self.preloaded.items() if type_ == Commit.type_num]
+
+    @staticmethod
+    def _hex(sha):
+        return sha_to_hex(sha) if len(sha) == 20 else sha
+
+    def contains_loose(self, sha):
+        sha = self._hex(sha)
+        return sha in self.preloaded or self.rows.filter(oid=sha.decode()).exists()
+
+    def get_raw(self, name):
+        sha = self._hex(name)
+        if sha in self.preloaded:
+            return self.preloaded[sha]
+        row = self.rows.filter(oid=sha.decode()).values_list("type", "data").first()
+        if row is None:
+            raise KeyError(sha)
+        return row[0], bytes(row[1])
+
+    def iter_unpacked_subset(self, shas, **kwargs):
+        # Rows hold whole objects, so a pack has no stored deltas to reuse.
+        return iter(())
+
+
+def ident(user):
+    """A user's Git identity: their name, and an address that names the account but discloses no
+    email, since history can leave RemDo through clones and pushes."""
+    name = user.get_full_name().translate(IDENT_FORBIDDEN).strip() or "RemDo user"
+    return f"{name} {_address(user)}".encode()
+
+
+def _address(user):
+    return f"<{user.pk}@users.remdo.invalid>"
 
 
 def _takes_more(head, author, now):
     """Whether an open head takes a continuing commit's changes instead of being sealed."""
     return (
-        head is not None
-        and not head.sealed
-        and head.author_id == (author.pk if author else None)
-        and head.changed_at > now - CONTINUE_WITHIN
-        and head.created_at > now - OPEN_AT_MOST
+        head.author.endswith(f" {_address(author)}".encode())
+        and head.commit_time > (now - CONTINUE_WITHIN).timestamp()
+        and head.author_time > (now - OPEN_AT_MOST).timestamp()
     )
+
+
+def _object(workspace, oid):
+    return _objects(workspace, [oid])[oid]
+
+
+def _objects(workspace, oids):
+    return {
+        oid: ShaFile.from_raw_string(type_, bytes(data), sha=oid.encode())
+        for oid, type_, data in GitObject.objects.filter(
+            workspace=workspace, oid__in=set(oids)
+        ).values_list("oid", "type", "data")
+    }
 
 
 def folders_of(path):
@@ -368,7 +473,7 @@ class Namespace:
 
 
 def occupants(namespace, files, path):
-    """The versions of what occupies `path` ignoring case, given `files` mapped to blob hashes."""
+    """The versions of what occupies `path` ignoring case, given `files` mapped to blob IDs."""
     versions = {}
     for key in [path, *folders_of(path)]:
         existing = namespace.file(key)
@@ -382,13 +487,8 @@ def occupants(namespace, files, path):
     return versions
 
 
-def _check_namespace(workspace, added, deleted):
-    """Reject added paths that a case-insensitive filesystem couldn't hold beside the rest."""
-    files = dict(
-        WorkspaceFile.objects.filter(workspace=workspace)
-        .exclude(path__in=deleted)
-        .values_list("path", "blob_id")
-    )
+def _check_namespace(files, added):
+    """Reject added paths that a case-insensitive filesystem couldn't hold beside `files`."""
     namespace = Namespace(files)
     for path in added:
         reason = namespace.conflict(path)
@@ -397,18 +497,67 @@ def _check_namespace(workspace, added, deleted):
         namespace.add(path)
 
 
-def files_at(revision):
-    """Rebuild a revision's files.
+@transaction.atomic
+def files_at(workspace, revision):
+    """Rebuild the files of the revision whose commit ID is `revision`."""
+    _lock(workspace)
+    blobs = _blobs_at(workspace, revision)
+    stored = contents(workspace, blobs.values())
+    return {path: stored[blob] for path, blob in blobs.items()}
 
-    History is a single line and revision IDs grow with each commit, so a revision's ancestry is
-    every revision of its workspace up to its own ID.
-    """
-    final = dict(
-        RevisionChange.objects.filter(
-            revision__workspace_id=revision.workspace_id, revision_id__lte=revision.pk
-        )
-        .order_by("revision_id")
-        .values_list("path", "blob_id")
+
+@transaction.atomic
+def _head_files(workspace):
+    """The head's files mapped to their blob IDs."""
+    head = _lock(workspace)
+    return _blobs_at(workspace, head) if head else {}
+
+
+def _lock(workspace):
+    """Lock the workspace row and return its head, so a continuing commit can't drop the open
+    head's trees while the caller reads them."""
+    return (
+        Workspace.objects.select_for_update()
+        .filter(pk=workspace.pk)
+        .values_list("head", flat=True)
+        .first()
     )
-    stored = contents(hash_ for hash_ in final.values() if hash_ is not None)
-    return {path: stored[hash_] for path, hash_ in final.items() if hash_ is not None}
+
+
+def _blobs_at(workspace, revision):
+    """The files of the revision whose commit ID is `revision`, mapped to their blob IDs."""
+    blobs = {}
+    level = {"": _object(workspace, revision).tree.decode()}
+    while level:
+        trees = _objects(workspace, level.values())
+        below = {}
+        for prefix, oid in level.items():
+            for entry in trees[oid].items():
+                path = f"{prefix}{entry.path.decode()}"
+                if stat.S_ISDIR(entry.mode):
+                    below[f"{path}/"] = entry.sha.decode()
+                else:
+                    blobs[path] = entry.sha.decode()
+        level = below
+    return blobs
+
+
+@dataclass(frozen=True)
+class Revision:
+    """A revision as history reads it: its commit ID, its author's Git identity, and whether it is
+    the open head."""
+
+    id: str
+    author: bytes
+    open: bool
+
+
+def history(workspace):
+    """The workspace's revisions, newest first. Reading doesn't seal the open head."""
+    oid, head_open = Workspace.objects.values_list("head", "head_open").get(pk=workspace.pk)
+    revisions = []
+    while oid:
+        commit = _object(workspace, oid)
+        revisions.append(Revision(oid, commit.author, not revisions and head_open))
+        oid = commit.parents[0].decode() if commit.parents else None
+    return revisions

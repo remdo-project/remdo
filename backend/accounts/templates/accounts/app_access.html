@@ -1,0 +1,60 @@
+{% load allauth %}
+<form class="remdo-account-form remdo-switch-row" method="post">
+  {% csrf_token %}
+  <span id="apps-edit-all">Apps can edit all notebooks</span>
+  <button class="remdo-switch" type="submit" role="switch" aria-labelledby="apps-edit-all"
+    aria-checked="{{ user.apps_edit_all|yesno:'true,false' }}"
+    name="apps_edit_all" value="{{ user.apps_edit_all|yesno:'off,on' }}"></button>
+</form>
+{% if not user.apps_edit_all %}
+  <form class="remdo-account-form remdo-switch-row" method="post">
+    {% csrf_token %}
+    <span id="apps-other-view">Apps can view other notebooks, including new ones</span>
+    <button class="remdo-switch" type="submit" role="switch" aria-labelledby="apps-other-view"
+      aria-checked="{{ user.apps_view_others|yesno:'true,false' }}"
+      name="apps_other_view" value="{{ user.apps_view_others|yesno:'off,on' }}"></button>
+  </form>
+  {% for entry in app_notebooks %}
+    {% element form method="post" %}
+      {% slot body %}
+        {% csrf_token %}
+        <p>
+          {% if entry.notebook_name %}{{ entry.notebook_name }}{% else %}A notebook you can't open{% endif %}
+          <span class="helptext">
+            {{ entry.capped_label }}
+            · Added {{ entry.created_at|date:"j M Y" }}
+          </span>
+        </p>
+      {% endslot %}
+      {% slot actions %}
+        {% element button type="submit" name="app_notebook_remove" value=entry.pk %}Remove{% endelement %}
+      {% endslot %}
+    {% endelement %}
+  {% endfor %}
+  {% if app_addable %}
+    {% element form method="post" %}
+      {% slot body %}
+        {% csrf_token %}
+        <p>
+          <label for="app-notebook">Give apps more access to</label>
+          <select id="app-notebook" name="app_notebook">
+            {% for notebook in app_addable %}<option value="{{ notebook.pk }}">{{ notebook.name }}</option>{% endfor %}
+          </select>
+          <span class="helptext">Change one later in the notebook's Share…, or remove it and add it again.</span>
+        </p>
+        {% if user.apps_view_others %}
+          <input type="hidden" name="app_role" value="edit">
+        {% else %}
+          <fieldset class="remdo-radios">
+            <legend>Access</legend>
+            <label><input type="radio" name="app_role" value="edit" checked> Can edit</label>
+            <label><input type="radio" name="app_role" value="view"> Can view</label>
+          </fieldset>
+        {% endif %}
+      {% endslot %}
+      {% slot actions %}
+        {% element button type="submit" %}Add notebook{% endelement %}
+      {% endslot %}
+    {% endelement %}
+  {% endif %}
+{% endif %}

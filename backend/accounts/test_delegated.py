@@ -11,7 +11,7 @@ from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.core.cache import cache
 from django.test import RequestFactory, TestCase, override_settings
-from documents.models import Document
+from workspaces.models import Workspace
 
 from .delegated import OIDCAdapter, mcp_resource, signing_key_pem
 from .models import SigningKey, User
@@ -101,12 +101,12 @@ class DelegatedAccessTests(TestCase):
     def bearer(self, token):
         return {"Authorization": f"Bearer {token}"}
 
-    def documents(self, token):
-        return self.client.get("/api/documents", headers=self.bearer(token))
+    def account(self, token):
+        return self.client.get("/api/notes/me", headers=self.bearer(token))
 
-    def authorize_collaboration(self, token, document):
+    def authorize_collaboration(self, token, workspace):
         return self.client.get(
-            f"/internal/collaboration/documents/{document.pk}/authorize",
+            f"/internal/collaboration/notebooks/{workspace.pk}/authorize",
             headers={
                 "X-Remdo-Collaboration-Secret": settings.COLLAB_INTERNAL_SECRET,
                 **self.bearer(token),
@@ -121,14 +121,14 @@ class DelegatedAccessTests(TestCase):
         response = self.authorize_mcp(bound)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"userId": str(self.user.pk)})
-        self.assertEqual(self.documents(bound).status_code, 200)
+        self.assertEqual(self.account(bound).status_code, 200)
 
         unbound = self.grant()["access_token"]
         other = self.grant(resource="https://other.example/api")["access_token"]
         whole_origin = self.grant(resource=f"{settings.APP_ORIGIN}/")["access_token"]
         for token in (unbound, other, whole_origin, "not-a-token"):
             self.assertEqual(self.authorize_mcp(token).status_code, 401)
-        self.assertEqual(self.documents(unbound).status_code, 200)
+        self.assertEqual(self.account(unbound).status_code, 200)
 
     def test_renewal_keeps_a_token_bound_to_the_mcp_server(self):
         tokens = self.grant(resource=mcp_resource())
@@ -143,7 +143,7 @@ class DelegatedAccessTests(TestCase):
                 token.set_scopes(scopes)
                 token.save()
                 self.assertEqual(self.authorize_mcp(value).status_code, 401)
-                self.assertEqual(self.documents(value).status_code, 200)
+                self.assertEqual(self.account(value).status_code, 200)
 
     def test_chatgpt_cimd_code_flow_with_pkce_and_resource_reaches_mcp(self):
         client_id = "https://chatgpt.com/oauth/test-callback/client.json"
@@ -167,42 +167,43 @@ class DelegatedAccessTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"userId": str(self.user.pk)})
 
-    def test_granted_token_acts_as_the_user_on_the_api_and_collaboration(self):
+    def test_granted_token_acts_as_the_user_on_the_api_but_opens_no_collaboration_room(self):
         tokens = self.grant()
-        response = self.documents(tokens["access_token"])
+        response = self.account(tokens["access_token"])
         self.assertEqual(response.status_code, 200)
-        own = Document.objects.get(owner=self.user)
-        self.assertEqual([item["id"] for item in response.json()], [own.pk])
-
-        other = Document.objects.get(owner=User.objects.create_user(email="other@example.test"))
-        self.assertEqual(self.authorize_collaboration(tokens["access_token"], own).status_code, 200)
-        self.assertEqual(
-            self.authorize_collaboration(tokens["access_token"], other).status_code, 403
-        )
-        rejected = self.documents("not-a-token")
-        self.assertEqual(rejected.status_code, 401)
-        self.assertEqual(rejected["WWW-Authenticate"], "Bearer")
-        rejected = self.authorize_collaboration("not-a-token", own)
+        own = Workspace.objects.create(owner=self.user, name="Own")
+        response = self.account(tokens["access_token"])
+        self.assertIn(own.pk, [child["ref"] for child in response.json()["children"]])
+        self.assertEqual(self.authorize_collaboration(tokens["access_token"], own).status_code, 403)
+        rejected = self.account("not-a-token")
         self.assertEqual(rejected.status_code, 401)
         self.assertEqual(rejected["WWW-Authenticate"], "Bearer")
 
     def test_native_clients_redirect_to_any_localhost_port(self):
         tokens = self.grant("http://localhost:53682/callback")
-        self.assertEqual(self.documents(tokens["access_token"]).status_code, 200)
+        self.assertEqual(self.account(tokens["access_token"]).status_code, 200)
 
     def test_token_is_not_accepted_on_session_only_pages(self):
         tokens = self.grant()
         response = self.client.get(
-            "/accounts/connected-apps/", headers=self.bearer(tokens["access_token"])
+            "/accounts/apps-and-tokens/", headers=self.bearer(tokens["access_token"])
         )
         self.assertEqual(response.status_code, 302)
         self.assertTrue(response["Location"].startswith("/accounts/login/"))
+
+    def test_a_delegated_token_cannot_create_access_tokens(self):
+        tokens = self.grant()
+
+        response = self.client.post("/api/tokens", headers=self.bearer(tokens["access_token"]))
+
+        self.assertIn(response.status_code, (401, 403))
+        self.assertFalse(self.user.access_tokens.exists())
 
     def test_staff_accounts_cannot_grant_or_keep_delegated_access(self):
         tokens = self.grant()
         self.user.is_staff = True
         self.user.save()
-        self.assertEqual(self.documents(tokens["access_token"]).status_code, 401)
+        self.assertEqual(self.account(tokens["access_token"]).status_code, 401)
 
         self.client.force_login(self.user)
         page = self.client.get(f"/identity/o/authorize?{self.authorize_query()}")
@@ -242,6 +243,17 @@ class DelegatedAccessTests(TestCase):
             "/identity/o/authorize", {"request": signed, "scopes": "openid", "action": "grant"}
         )
         self.assertEqual(response.status_code, 403)
+
+    def test_consent_states_what_apps_can_do_and_opens_apps_and_tokens_in_a_new_tab(self):
+        User.objects.filter(pk=self.user.pk).update(apps_edit_all=False, apps_other_role="view")
+        self.client.force_login(self.user)
+        page = self.client.get(f"/identity/o/authorize?{self.authorize_query()}")
+        self.assertContains(page, "It can view every notebook you can open, including new ones.")
+        self.assertContains(
+            page,
+            '<a href="/accounts/apps-and-tokens/" target="_blank" rel="noopener">Apps and tokens</a>',
+            html=True,
+        )
 
     def test_a_request_without_scope_reaches_consent_with_openid(self):
         self.client.force_login(self.user)
@@ -290,22 +302,21 @@ class DelegatedAccessTests(TestCase):
         renewed = self.refresh(tokens["refresh_token"])
         self.assertEqual(renewed.status_code, 200)
         self.assertNotEqual(renewed.json()["refresh_token"], tokens["refresh_token"])
-        self.assertEqual(self.documents(renewed.json()["access_token"]).status_code, 200)
+        self.assertEqual(self.account(renewed.json()["access_token"]).status_code, 200)
         self.assertEqual(self.refresh(tokens["refresh_token"]).status_code, 400)
 
     def test_connected_apps_lists_and_revokes_a_grant(self):
         tokens = self.grant()
         self.client.force_login(self.user)
-        page = self.client.get("/accounts/connected-apps/")
+        page = self.client.get("/accounts/apps-and-tokens/")
         self.assertContains(page, "claude.example (“Claude”)")
-        self.client.post("/accounts/connected-apps/", {"client": CLIENT_ID})
-        self.assertContains(self.client.get("/accounts/connected-apps/"), "No apps are connected.")
+        self.client.post("/accounts/apps-and-tokens/", {"client": CLIENT_ID})
+        self.assertContains(
+            self.client.get("/accounts/apps-and-tokens/"),
+            "No apps are connected. Once you connect an app, it acts as you and",
+        )
         self.client.logout()
-        own = Document.objects.get(owner=self.user)
-        self.assertEqual(self.documents(tokens["access_token"]).status_code, 401)
-        rejected = self.authorize_collaboration(tokens["access_token"], own)
-        self.assertEqual(rejected.status_code, 401)
-        self.assertEqual(rejected["WWW-Authenticate"], "Bearer")
+        self.assertEqual(self.account(tokens["access_token"]).status_code, 401)
         self.assertEqual(self.refresh(tokens["refresh_token"]).status_code, 400)
 
 

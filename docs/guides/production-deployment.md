@@ -119,7 +119,7 @@ together. The reset does not require shell access.
 ### Reset the Demo Account
 
 To return a Render service's [`user` account](../specs/runtime/configuration.md#deployment-accounts)
-to a single empty document, for example before recording a demo, run from a
+to a single empty notebook, for example before recording a demo, run from a
 development checkout:
 
 ```sh

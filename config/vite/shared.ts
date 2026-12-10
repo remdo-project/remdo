@@ -19,7 +19,6 @@ const collabServerTarget = resolveCollabServerOrigin();
 const stripInternalHeaders: ProxyOptions['configure'] = (proxy) => {
   const strip = (request: { removeHeader: (name: string) => void }) => {
     request.removeHeader('X-Remdo-Collaboration-Secret');
-    request.removeHeader('X-Remdo-Collaboration-Operator');
   };
   proxy.on('proxyReq', strip);
   proxy.on('proxyReqWs', strip);
@@ -137,6 +136,9 @@ export function createViteSharedConfig() {
     // now-stale module graph and ends up with two copies of a package (for Lexical: "cannot find a
     // LexicalComposerContext"). Recovery needs a cache wipe plus a restart.
     cacheDir: `node_modules/.vite/${config.env.PORT}`,
+    // Browser tests import test documents into the page, which the app's own graph doesn't reach;
+    // discovering their parser mid-test re-optimizes and reloads the page under the test.
+    optimizeDeps: { include: ['markdown-it'] },
     define: Object.fromEntries(
       Object.entries(config.browser).map(([key, value]) => [
         `import.meta.env.VITE_${key}`,

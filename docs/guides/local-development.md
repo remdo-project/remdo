@@ -69,13 +69,15 @@ pnpm run dev
 The command starts the web gateway, Python HTTP service (Django and MCP), and
 collaboration server. The Python service
 applies pending migrations before listening and reloads when Python code changes.
-Startup creates missing [development accounts](../../backend/fixtures/development-users.json): Admin is an administrator and
-User is a regular user. Sign in with `admin@example.test` / `admin-password-1234`
-or `user@example.test` / `user-password-1234`. Restarting preserves accounts and
-documents. The app opens allauth's sign-in page at `/accounts/login/`. After
-logout, choose **Sign in** to open that page again. Use `/admin/` to manage
-accounts and Home to create or open documents. Shutdown waits for the services
-to stop and keeps Django available for
+Startup creates missing [development accounts](../../backend/fixtures/development-users.json): Admin is an administrator;
+User and Guest are regular users. Sign in with `admin@example.test` /
+`admin-password-1234`, `user@example.test` / `user-password-1234`, or
+`guest@example.test` / `guest-password-1234`; use a private window or another
+browser profile to stay signed in as two of them at once. Restarting preserves
+accounts and documents. The app opens allauth's sign-in page at
+`/accounts/login/`. After logout, choose **Sign in** to open that page again.
+Use `/admin/` to manage accounts and Home to create or open documents. Shutdown
+waits for the services to stop and keeps Django available for
 [collaboration's final saves](../architecture.md#collab-hub).
 
 With the default `HOST`, use Vite's Local URL. With `HOST=0.0.0.0`, use the
@@ -92,18 +94,21 @@ then starts Main Development. Stacks in other 100-port blocks are untouched.
 ### Reset Development Data
 
 Run `pnpm run dev:data-reset` while Main Development is running to recreate the
-stable development users and their fixture documents. Coordinate before
-resetting shared working-directory data because the command deletes every
-email-matched stable user and their documents before creating fresh users and documents.
+stable development users and their fixture notebooks, one per fixture for
+each user, plus `tree` notebooks shared one per case and named for it:
+`shared: user can edit, guest can view` and `shared: user can view`, which
+Admin owns, and `shared: admin can view`, which User owns.
+Coordinate before resetting shared working-directory data because the command
+deletes every email-matched stable user and their notebooks before creating
+fresh ones.
 
-The command creates fresh document IDs, loads the fixture contents, and waits
-for the collaboration [persistence barrier](../architecture.md#hydration-vs-sync) to commit content to the database
-before completing. Fixture management commands
+The command creates fresh notebook IDs, each holding its fixture as its
+README. Fixture management commands
 are available only in Development and Verification; Production uses Django's
 normal account administration.
 
 The reset revokes the stable users' sessions. It preserves unrelated local users
-and their data. Deleting the old documents also deletes their persisted content.
+and their data.
 
 ## Package the OpenAI Plugin
 

@@ -32,23 +32,31 @@ export function useCollaborationStatus(): CollaborationStatusValue {
 export function CollaborationProvider({
   children,
   docId,
+  room,
   accountId,
+  linkKey,
 }: {
   children: ReactNode;
   docId: string;
+  room: string;
   accountId?: string;
+  linkKey?: string;
 }) {
-  const value = useCollaborationRuntimeValue({ docId, accountId });
+  const value = useCollaborationRuntimeValue({ docId, room, accountId, linkKey });
 
   return <CollaborationStatusContext value={value}>{children}</CollaborationStatusContext>;
 }
 
 function useCollaborationRuntimeValue({
   docId,
+  room,
   accountId,
+  linkKey,
 }: {
   docId: string;
+  room: string;
   accountId?: string;
+  linkKey?: string;
 }): CollaborationStatusValue {
   const enabled = config.env.COLLAB_ENABLED;
   const resolvedDocId = useMemo(
@@ -58,10 +66,12 @@ function useCollaborationRuntimeValue({
   const session = useMemo(
     () => new CollabSession({
       accountId,
+      linkKey,
       enabled,
       docId: resolvedDocId,
+      room,
     }),
-    [accountId, enabled, resolvedDocId]
+    [accountId, linkKey, enabled, resolvedDocId, room]
   );
 
   useEffect(() => () => session.destroy(), [session]);

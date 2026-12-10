@@ -1,12 +1,15 @@
-import type { Fixture } from '#tools/fixtures';
+import type { SerializedEditorState } from 'lexical';
 import type { SelectionSnapshot } from '#tests';
 import type { RemdoTestApi } from '#client/editor/dev';
 import type { EditorViewBindings } from '#client/editor/view/EditorViewProvider';
 
 interface RemdoTaskMeta {
-  collabDocId?: string;
-  fixture?: Fixture;
-  fixtureSchemaBypass?: boolean;
+  /** A fixture's test document by name. */
+  fixture?: string;
+  /** A broken editor state the editor starts from, past the schema check, for shapes test documents can't hold. */
+  editorState?: SerializedEditorState;
+  /** A test document the editor starts from, written in the test rather than as a fixture. */
+  document?: string;
   expectedConsoleIssues?: string[];
   viewProps?: EditorViewBindings;
 }
@@ -29,12 +32,14 @@ declare module 'vitest' {
 
   interface Assertion<T = any> {
     toMatchOutline: (expected: string) => void;
+    toMatchDocument: (expected: string) => void;
     toMatchSelection: (expected: SelectionSnapshot) => void;
     toMatchEditorState: (expected: unknown) => void;
   }
 
   interface AsymmetricMatchersContaining {
     toMatchOutline: (expected: string) => void;
+    toMatchDocument: (expected: string) => void;
     toMatchSelection: (expected: SelectionSnapshot) => void;
     toMatchEditorState: (expected: unknown) => void;
   }

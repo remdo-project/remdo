@@ -126,7 +126,7 @@ AUTHENTICATION_BACKENDS = [
 ACCOUNT_USER_MODEL_USERNAME_FIELD = None
 ACCOUNT_LOGIN_METHODS = {"email"}
 ACCOUNT_SESSION_REMEMBER = True
-ACCOUNT_RATE_LIMITS = {"product_update_subscription": "20/h/ip"}
+ACCOUNT_RATE_LIMITS = {"product_update_subscription": "20/h/ip", "share_lookup": "30/h/user"}
 # Signup never collects a password: one registered ahead of its mailbox owner
 # would stay valid after the owner verifies the address.
 ACCOUNT_SIGNUP_FIELDS = ["email*"]
@@ -197,6 +197,13 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "1",
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
+    "ENUM_NAME_OVERRIDES": {
+        "NoteMarkerKindEnum": "notes.serializers.MARKER_KINDS",
+        "MemberRoleEnum": "workspaces.models.MEMBER_ROLES",
+        "NotebookRoleEnum": "workspaces.models.NOTEBOOK_ROLES",
+        "LinkRoleEnum": "workspaces.models.LINK_ROLES",
+        "AppRoleEnum": "workspaces.models.APP_ROLES",
+    },
 }
 
 PUBLIC_PAGES_DIR = Path(__file__).resolve().parents[2] / "content" / "pages"

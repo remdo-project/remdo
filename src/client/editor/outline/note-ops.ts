@@ -1,69 +1,50 @@
 import type { ListItemNode, ListNode } from '@lexical/list';
-import { $isListNode } from '@lexical/list';
-import { $indentNote, $outdentNote } from './indentation';
+import { $applyNoteOperations, applies } from '../../../headless/outline-tree/operations';
+import { $autoExpandIfFolded } from './fold-state';
+import { getChildItems, getPreviousContentSibling, isBodyItem } from './list-structure';
+import { $requireContentItemNoteId } from './schema';
 import type { OutlineSelectionRange } from './selection/model';
 import { $resolveStructuralHeadsFromRange } from './selection/range';
-import {
-  $getOrCreateChildList,
-  flattenNoteNodes,
-  getContentSiblings,
-  getPreviousContentSibling,
-  getNodesForNote,
-  insertAfter,
-  insertBefore,
-  maybeRemoveEmptyWrapper,
-} from './list-structure';
 import { resolveContiguousSiblingRangeFromHeads } from './selection/sibling-run';
 import { getNextContentSibling, getParentContentItem, isContentDescendantOf, isWithinBoundary } from './selection/tree';
-import { $autoExpandIfFolded } from '#client/editor/outline/fold-state';
 
-function canIndentNote(noteItem: ListItemNode, boundaryRoot: ListItemNode | null): boolean {
-  if (!isWithinBoundary(noteItem, boundaryRoot)) {
-    return false;
-  }
-
-  const previous = getPreviousContentSibling(noteItem);
-  if (!previous) {
-    return false;
-  }
-
-  return isWithinBoundary(previous, boundaryRoot);
+interface Place {
+  parent: ListItemNode | null;
+  position: 'first' | 'last' | 'before' | 'after';
+  sibling?: ListItemNode;
 }
 
-function canOutdentNote(noteItem: ListItemNode, boundaryRoot: ListItemNode | null): boolean {
-  if (!isWithinBoundary(noteItem, boundaryRoot)) {
-    return false;
-  }
+/**
+ * Move `range`, contiguous siblings, to `place` as one change; their parent's bodies among them
+ * first step out before them, staying with it. A Refusal, as of a place the text format can't
+ * hold, moves nothing.
+ */
+function $moveRange(range: readonly ListItemNode[], { parent, position, sibling }: Place): boolean {
+  const id = $requireContentItemNoteId;
+  const first = range[0]!;
+  const items = getChildItems(first.getParent() as ListNode);
+  const bodies = items.slice(items.indexOf(first), items.indexOf(range.at(-1)!)).filter(isBodyItem);
+  const from = getParentContentItem(first);
+  return applies(() => $applyNoteOperations([
+    ...bodies.map((body) => ({ op: 'move' as const, target: id(body), parent: from && id(from), position: 'before' as const, sibling: id(first) })),
+    { op: 'move', target: id(first), through: id(range.at(-1)!), parent: parent && id(parent), position, sibling: sibling && id(sibling) },
+  ]));
+}
 
-  const parent = getParentContentItem(noteItem);
-  if (!parent) {
-    return false;
+function resolveRange(notes: readonly ListItemNode[], boundaryRoot: ListItemNode | null): ListItemNode[] | null {
+  if (!notes.every((note) => isWithinBoundary(note, boundaryRoot))) {
+    return null;
   }
-
-  if (!boundaryRoot) {
-    return true;
-  }
-
-  if (!isContentDescendantOf(parent, boundaryRoot)) {
-    return false;
-  }
-
-  return parent.getKey() !== boundaryRoot.getKey();
+  return resolveContiguousSiblingRangeFromHeads(notes);
 }
 
 function $indentNotes(notes: ListItemNode[], boundaryRoot: ListItemNode | null): boolean {
-  if (notes.length === 0) {
+  const range = resolveRange(notes, boundaryRoot);
+  const previous = range && getPreviousContentSibling(range[0]!);
+  if (!range || !previous || !isWithinBoundary(previous, boundaryRoot) || !$moveRange(range, { parent: previous, position: 'last' })) {
     return false;
   }
-
-  if (!notes.every((item) => canIndentNote(item, boundaryRoot))) {
-    return false;
-  }
-
-  for (const item of notes) {
-    $indentNote(item);
-  }
-
+  $autoExpandIfFolded(previous);
   return true;
 }
 export const indentNotes = $indentNotes;
@@ -73,20 +54,20 @@ function $indentNotesInRange(range: OutlineSelectionRange, boundaryRoot: ListIte
 }
 export const indentNotesInRange = $indentNotesInRange;
 
+const beside = (parent: ListItemNode, position: 'before' | 'after'): Place => ({ parent: getParentContentItem(parent), position, sibling: parent });
+
+/** Whether the parent can give up the range to its own parent: the boundary, if any, holds the parent's parent. */
+function canLeave(parent: ListItemNode, boundaryRoot: ListItemNode | null): boolean {
+  return !boundaryRoot || (isContentDescendantOf(parent, boundaryRoot) && parent.getKey() !== boundaryRoot.getKey());
+}
+
 function $outdentNotes(notes: ListItemNode[], boundaryRoot: ListItemNode | null): boolean {
-  if (notes.length === 0) {
+  const range = resolveRange(notes, boundaryRoot);
+  const parent = range && getParentContentItem(range[0]!);
+  if (!range || !parent || !canLeave(parent, boundaryRoot)) {
     return false;
   }
-
-  if (!notes.every((item) => canOutdentNote(item, boundaryRoot))) {
-    return false;
-  }
-
-  for (const item of notes.toReversed()) {
-    $outdentNote(item);
-  }
-
-  return true;
+  return $moveRange(range, beside(parent, 'after'));
 }
 export const outdentNotes = $outdentNotes;
 
@@ -97,183 +78,43 @@ export const outdentNotesInRange = $outdentNotesInRange;
 
 type MoveDirection = 'up' | 'down';
 
-interface ParentMoveContext {
-  firstNote: ListItemNode;
-  sourceList: ListNode;
-  parentContent: ListItemNode;
-}
-
-function resolveMoveLeadNote(
-  notes: ListItemNode[],
-  boundaryRoot: ListItemNode | null
-): ListItemNode | null {
-  if (!notes.every((note) => isWithinBoundary(note, boundaryRoot))) {
-    return null;
-  }
-
-  return notes[0] ?? null;
-}
-
-function resolveParentMoveContext(
-  notes: ListItemNode[],
-  boundaryRoot: ListItemNode | null
-): ParentMoveContext | null {
-  const firstNote = resolveMoveLeadNote(notes, boundaryRoot);
-  if (!firstNote) {
-    return null;
-  }
-
-  const sourceList = firstNote.getParent();
-  if (!$isListNode(sourceList)) {
-    return null;
-  }
-
-  const parentContent = getParentContentItem(firstNote);
-  if (!parentContent) {
-    return null;
-  }
-  if (!isWithinBoundary(parentContent, boundaryRoot)) {
-    return null;
-  }
-
-  return { firstNote, sourceList, parentContent };
-}
-
-function moveWithinList(
-  notes: ListItemNode[],
-  siblings: ListItemNode[],
+/** Where the first available step of the reordering cascade puts the range, and the note it lands under, if it reparents. */
+function resolveMovePlace(
+  range: readonly ListItemNode[],
   direction: MoveDirection,
   boundaryRoot: ListItemNode | null
-): boolean {
-  const firstNote = resolveMoveLeadNote(notes, boundaryRoot);
-  if (!firstNote) {
-    return false;
+): { place: Place; under?: ListItemNode } | null {
+  const down = direction === 'down';
+  const first = range[0]!;
+  const parent = getParentContentItem(first);
+  const neighbour = down ? getNextContentSibling(range.at(-1)!) : getPreviousContentSibling(first);
+  if (neighbour && isWithinBoundary(neighbour, boundaryRoot)) {
+    return { place: { parent, position: down ? 'after' : 'before', sibling: neighbour } };
   }
-
-  const startIndex = siblings.indexOf(firstNote);
-  if (startIndex === -1) {
-    return false;
-  }
-
-  const targetSibling = direction === 'down'
-    ? siblings[startIndex + notes.length]
-    : siblings[startIndex - 1];
-  if (!targetSibling || !isWithinBoundary(targetSibling, boundaryRoot)) {
-    return false;
-  }
-  const nodesToMove = flattenNoteNodes(notes);
-  if (direction === 'down') {
-    const targetNodes = getNodesForNote(targetSibling);
-    const reference = targetNodes.at(-1);
-    if (!reference) {
-      return false;
-    }
-    insertAfter(reference, nodesToMove);
-  } else {
-    insertBefore(targetSibling, nodesToMove);
-  }
-
-  return true;
-}
-
-function $moveToParentSiblingChildList(
-  notes: ListItemNode[],
-  direction: MoveDirection,
-  boundaryRoot: ListItemNode | null
-): boolean {
-  const context = resolveParentMoveContext(notes, boundaryRoot);
-  if (!context) {
-    return false;
-  }
-
-  const { parentContent, sourceList } = context;
-  const targetParent =
-    direction === 'down'
-      ? getNextContentSibling(parentContent)
-      : getPreviousContentSibling(parentContent);
-  if (!targetParent) {
-    return false;
-  }
-  if (!isWithinBoundary(targetParent, boundaryRoot)) {
-    return false;
-  }
-
-  const nodesToMove = flattenNoteNodes(notes);
-  $autoExpandIfFolded(targetParent);
-  const targetList = $getOrCreateChildList(targetParent);
-
-  if (direction === 'down') {
-    const targetSiblings = getContentSiblings(targetList);
-    const firstChild = targetSiblings[0];
-    if (firstChild) {
-      insertBefore(firstChild, nodesToMove);
-    } else {
-      targetList.append(...nodesToMove);
-    }
-  } else {
-    targetList.append(...nodesToMove);
-  }
-
-  maybeRemoveEmptyWrapper(sourceList);
-  return true;
-}
-
-function outdentMoveFallback(notes: ListItemNode[], direction: MoveDirection, boundaryRoot: ListItemNode | null): boolean {
-  const context = resolveParentMoveContext(notes, boundaryRoot);
-  if (!context) {
-    return false;
-  }
-
-  const { parentContent, sourceList } = context;
-  if (boundaryRoot && parentContent.getKey() === boundaryRoot.getKey()) {
-    return false;
-  }
-
-  const nodesToMove = flattenNoteNodes(notes);
-  if (direction === 'down') {
-    const parentNodes = getNodesForNote(parentContent);
-    const parentTail = parentNodes.at(-1);
-    if (!parentTail) {
-      return false;
-    }
-    insertAfter(parentTail, nodesToMove);
-  } else {
-    insertBefore(parentContent, nodesToMove);
-  }
-
-  maybeRemoveEmptyWrapper(sourceList);
-  return true;
-}
-
-function resolveMovableHeads(notes: ListItemNode[], boundaryRoot: ListItemNode | null): ListItemNode[] | null {
-  if (notes.length === 0) {
+  if (!parent || !isWithinBoundary(parent, boundaryRoot)) {
     return null;
   }
 
-  if (boundaryRoot && !notes.every((note) => isWithinBoundary(note, boundaryRoot))) {
+  const under = down ? getNextContentSibling(parent) : getPreviousContentSibling(parent);
+  if (under && isWithinBoundary(under, boundaryRoot)) {
+    return { place: { parent: under, position: down ? 'first' : 'last' }, under };
+  }
+  if (!canLeave(parent, boundaryRoot)) {
     return null;
   }
-
-  return resolveContiguousSiblingRangeFromHeads(notes);
+  return { place: beside(parent, down ? 'after' : 'before') };
 }
 
 function $moveNotes(notes: ListItemNode[], direction: MoveDirection, boundaryRoot: ListItemNode | null): boolean {
-  const movableHeads = resolveMovableHeads(notes, boundaryRoot);
-  if (!movableHeads || movableHeads.length === 0) {
+  const range = resolveRange(notes, boundaryRoot);
+  const step = range && resolveMovePlace(range, direction, boundaryRoot);
+  if (!range || !step || !$moveRange(range, step.place)) {
     return false;
   }
-
-  const parentList = movableHeads[0]!.getParent();
-  if (!$isListNode(parentList)) {
-    return false;
+  if (step.under) {
+    $autoExpandIfFolded(step.under);
   }
-
-  const siblings = getContentSiblings(parentList);
-  return (
-    moveWithinList(movableHeads, siblings, direction, boundaryRoot)
-    || $moveToParentSiblingChildList(movableHeads, direction, boundaryRoot)
-    || outdentMoveFallback(movableHeads, direction, boundaryRoot)
-  );
+  return true;
 }
 
 function $moveNotesDown(notes: ListItemNode[], boundaryRoot: ListItemNode | null): boolean {

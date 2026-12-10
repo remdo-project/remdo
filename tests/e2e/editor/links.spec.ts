@@ -2,7 +2,7 @@ import { expect, test } from '#editor/fixtures';
 import { attachPageGuards } from '#e2e/fixtures';
 import { ensureReady, waitForSynced } from '#editor/bridge';
 import { editorLocator, setCaretAtText } from '#editor/locators';
-import { createUserDocument } from '../_support/documents';
+import { createUserNotebook } from '../_support/documents';
 import { createEditorDocumentPath } from './_support/routes';
 
 test.describe('note links', () => {
@@ -41,7 +41,7 @@ test.describe('note links', () => {
     await expect(picker).toHaveCount(1);
 
     const note1 = editorLocator(page).locator('li.list-item', { hasText: 'note1' }).first();
-    await expect(note1).not.toHaveClass(/list-item-checked/);
+    await expect(note1).not.toHaveAttribute('data-note-checked', 'true');
     await page.keyboard.press('ControlOrMeta+Enter');
 
     // The chord did nothing: the note is still unchecked and the picker is open.
@@ -50,7 +50,7 @@ test.describe('note links', () => {
     // through and can still edit the query. See useTriggerSession's CRITICAL
     // KEY_DOWN handler; paste-into-query is covered by inspection, not here, since
     // driving the OS clipboard in headless Chromium is unreliable.)
-    await expect(note1).not.toHaveClass(/list-item-checked/);
+    await expect(note1).not.toHaveAttribute('data-note-checked', 'true');
     await expect(picker).toHaveCount(1);
   });
 
@@ -368,7 +368,11 @@ test.describe('note links', () => {
   });
 
   test('cross-document paste keeps link target doc from clipboard payload across isolated browser contexts', async ({ page, editor, newEditorContext }) => {
-    await editor.load('links');
+    await editor.load('flat');
+    await page.evaluate(async ({ docId, module }) => {
+      const { $linkNotes } = await import(module) as typeof import('#tests-common/linked-notes');
+      await globalThis.__remdoTestBridges!.list()[0]!.mutate(() => $linkNotes(docId));
+    }, { docId: editor.docId, module: '/tests/_support/linked-notes.ts' });
     await setCaretAtText(page, 'same ', 0);
     await page.keyboard.press('Shift+ArrowDown');
 
@@ -378,8 +382,7 @@ test.describe('note links', () => {
     const destinationContext = await newEditorContext();
     const destinationPage = await destinationContext.newPage();
     try {
-      const destinationDocument = await createUserDocument(destinationPage, `Destination ${Date.now()}`);
-      const destinationDocId = destinationDocument.id;
+      const destinationDocId = await createUserNotebook(destinationPage, `Destination ${Date.now()}`);
       await destinationPage.goto(createEditorDocumentPath(destinationDocId));
       await editorLocator(destinationPage).locator('.editor-input').first().waitFor();
       await ensureReady(destinationPage);

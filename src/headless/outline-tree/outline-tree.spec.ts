@@ -2,16 +2,18 @@ import { readFileSync } from 'node:fs';
 import { $createLinkNode } from '@lexical/link';
 import { $isListItemNode } from '@lexical/list';
 import type { ListItemNode } from '@lexical/list';
-import { $getRoot, $isElementNode, $isTextNode, $setState, createEditor } from 'lexical';
+import { $createLineBreakNode, $createTextNode, $getRoot, $isElementNode, $isTextNode, $setState, createEditor } from 'lexical';
 import type { LexicalNode } from 'lexical';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { parse } from 'yaml';
+import { readTestDocument } from '#tests-common/test-document';
 import { $isNoteFolded, $setNoteFolded } from '#client/editor/outline/fold-state';
 import { $getOrCreateChildList } from '#client/editor/outline/list-structure';
 import { editorConfig } from '#client/editor/runtime/config';
 import { $getNoteId, noteIdState } from '#client/editor/runtime/note-ids/note-id-state';
-import { $applyTree } from './apply';
+import { $applyTree, bodyText, noteText } from './apply';
 import { $readTree } from './read';
-import { normalizeRuns, trimRuns } from './runs';
+import { isSpace, normalizeRuns, trim, trimEnd, trimRuns, trimStart } from './runs';
 import * as Y from 'yjs';
 import type { Document, OutlineNote, Run, TreeNote } from './tree';
 import { applyTree, readTree, saveTree } from './yjs';
@@ -88,6 +90,21 @@ describe('the outline tree', () => {
     expect(second!.cacheId).toMatch(/^[a-z\d]{10}$/i);
   });
 
+  it('throws for a state that doesn\'t load whole, even where the editor reports errors and reads on', () => {
+    const report = vi.spyOn(editorConfig, 'onError').mockImplementation(() => {});
+    try {
+      const doc = opened({ id: null, children: [note('a'), note('b')] });
+      const list = doc.get('root-v2', Y.XmlElement).toArray()[0] as Y.XmlElement;
+      (list.toArray()[1] as Y.XmlElement).insert(1, [new Y.XmlElement('unknown')]);
+
+      expect(() => readTree(doc)).toThrow('not registered');
+      expect(() => saveTree(doc)).toThrow('not registered');
+      expect(() => applyTree(doc, { id: null, children: [note('a')] })).toThrow('not registered');
+    } finally {
+      report.mockRestore();
+    }
+  });
+
   it('writes nothing when applying the tree a document already holds', () => {
     const doc = opened({ id: null, children: [note('a', { children: [note([text('b', 'bold'), text(' c')])] }), note('d')] });
     const tree = readTree(doc);
@@ -133,8 +150,18 @@ describe('the outline tree', () => {
     expect([a.cacheId, b.cacheId, c.cacheId]).not.toContain(third!.cacheId);
   });
 
+  it('drops the bodies a tree no longer holds, whether removed or rewritten', () => {
+    const body = (line: string): TreeNote => ({ kind: 'body', blocks: [[{ kind: 'text', text: line, marks: [] }]], cacheId: null });
+    const doc = opened({ id: null, children: [note('a', { children: [body('old a')] }), note('b', { children: [body('old b')] })] });
+    const tree: Document = { id: null, children: [note('a'), note('b', { children: [body('new b')] })] };
+
+    applyTree(doc, tree);
+
+    expect(withoutCacheIds(readTree(doc))).toEqual(withoutCacheIds(tree));
+  });
+
   // A tree read from a file carries no cache IDs.
-  const fromFile = (tree: Document): Document => JSON.parse(JSON.stringify(tree, (key, entry: unknown) => (key === 'cacheId' ? null : entry))) as Document;
+  const fromFile =(tree: Document): Document => JSON.parse(JSON.stringify(tree, (key, entry: unknown) => (key === 'cacheId' ? null : entry))) as Document;
   const cacheIds = (doc: Y.Doc) => (readTree(doc).children as OutlineNote[]).map((child) => child.cacheId);
 
   it('keeps the cache IDs of notes a file tree leaves as they were, and gives a changed note a new one', () => {
@@ -222,12 +249,57 @@ describe('the outline tree', () => {
   });
 });
 
+function inOrder(notes: readonly TreeNote[]): TreeNote[] {
+  return notes.flatMap((child) => [child, ...(child.kind === 'outline' ? inOrder(child.children) : [])]);
+}
+
+// The same cases check Python's matching (test_outline_tree.py).
+describe('matching a read tree to a document', () => {
+  interface MatchCase { name: string; base: string; read: string; documentId?: string; takes: (number | null)[] }
+  const cases = parse(readFileSync('tests/fixtures/outline-tree/match.yaml', 'utf8')) as MatchCase[];
+
+  it.each(cases)('$name', ({ base, read, documentId, takes }) => {
+    const tree = readTestDocument(base).document;
+    inOrder(tree.children).forEach((child, index) => {
+      child.cacheId = (child.kind === 'outline' && child.id) || `n${index}`;
+    });
+    const doc = opened(tree);
+    const ids = inOrder(readTree(doc).children).map((child) => child.cacheId);
+
+    applyTree(doc, { ...readTestDocument(read).document, id: documentId ?? null });
+
+    const taken = inOrder(readTree(doc).children).map((child) => ids.indexOf(child.cacheId));
+    expect(taken.map((index) => (index === -1 ? null : index))).toEqual(takes);
+  });
+});
+
+// The same cases check Python's editor_text (test_text_format.py).
+describe('the text the editor shows', () => {
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const label = (date: string) => {
+    const [year, month, day] = date.split('-').map(Number);
+    return `${day} ${MONTHS[month! - 1]} ${year}`;
+  };
+  const cases = parse(readFileSync('tests/fixtures/outline-tree/text.yaml', 'utf8')) as Array<{ note: TreeNote; text: string }>;
+
+  it.each(cases)('reads $text', ({ note, text }) => {
+    expect(note.kind === 'body' ? bodyText(note.blocks, label) : noteText(note.name, note.runs, label)).toBe(text);
+  });
+});
+
 // The same cases check Python's reader (test_text_format.py).
 describe('normalizing runs', () => {
   const cases = JSON.parse(readFileSync('tests/fixtures/outline-tree/runs.json', 'utf8')) as Array<{ runs: Run[]; normalized: Run[] }>;
 
   it.each(cases)('normalizes $runs', ({ runs, normalized }) => {
     expect(trimRuns(normalizeRuns(runs))).toEqual(normalized);
+  });
+
+  it('trims the format\'s whitespace and keeps U+FEFF, as JavaScript\'s trim does but for U+FEFF', () => {
+    const chars = Array.from({ length: 0x10000 }, (_, code) => String.fromCharCode(code));
+    expect(chars.filter((char) => char.trim() === '')).toEqual([...chars.filter(isSpace), '\uFEFF']);
+    expect(trim(' \uFEFF\u3000a\u3000\uFEFF ')).toBe('\uFEFF\u3000a\u3000\uFEFF');
+    expect([trimStart('\u3000\uFEFFa '), trimEnd(' a\uFEFF\u3000')]).toEqual(['\uFEFFa ', ' a\uFEFF']);
   });
 });
 
@@ -255,6 +327,19 @@ describe('applying to an editor', () => {
     }, { discrete: true });
 
     expect(withoutCacheIds(editor.getEditorState().read($readTree))).toEqual(withoutCacheIds({ id: null, children: [note('id:: x')] }));
+  });
+
+  it('rewrites the marker of a note shared with the read tree that lands after a numbered note', () => {
+    const editor = editorWith({ id: null, children: [note('x', { marker: { kind: 'number', start: 1 } }), note('y', { marker: { kind: 'number', start: null } })] });
+    let swapped: Document | undefined;
+
+    editor.update(() => {
+      const base = $readTree();
+      swapped = { id: null, children: [base.children[1]!, base.children[0]!] };
+      $applyTree(swapped, base);
+    }, { discrete: true });
+
+    expect(editor.getEditorState().read($readTree)).toEqual(swapped);
   });
 
   it('deletes every note the tree doesn\'t hold, including a second holder of a cache ID', () => {
@@ -296,6 +381,15 @@ describe('applying to an editor', () => {
     expect(editor.getEditorState().read(() => $isNoteFolded($item('k3x9')))).toBe(true);
   });
 
+  it('never gives a note the document\'s ID as its cache ID', () => {
+    const editor = editorWith({ id: null, children: [note('first')] });
+
+    editor.update(() => $applyTree({ id: 'k3x9', children: [note('second', { cacheId: 'k3x9' })] }), { discrete: true });
+
+    const [created] = editor.getEditorState().read($readTree).children as OutlineNote[];
+    expect(created!.cacheId).not.toBe('k3x9');
+  });
+
   it('gives a note created twice from one cache ID a fresh one the second time', () => {
     const editor = editorWith({ id: null, children: [note('a', { cacheId: 'same' }), note('b', { cacheId: 'same' })] });
     const [a, b] = editor.getEditorState().read($readTree).children as OutlineNote[];
@@ -305,7 +399,7 @@ describe('applying to an editor', () => {
   });
 
   it('reads notes nested under a body as the notes after it', () => {
-    const editor = editorWith({ id: null, children: [{ kind: 'body', source: ['text'], cacheId: null }, note('under')] });
+    const editor = editorWith({ id: null, children: [{ kind: 'body', blocks: [[{ kind: 'text', text: 'text', marks: [] }]], cacheId: null }, note('under')] });
     const [body, under] = editor.getEditorState().read($readTree).children;
     editor.update(() => {
       const nested = $getOrCreateChildList($item(body!.cacheId!));
@@ -313,7 +407,65 @@ describe('applying to an editor', () => {
     }, { discrete: true });
 
     expect(withoutCacheIds(editor.getEditorState().read($readTree))).toEqual(withoutCacheIds({
-      id: null, children: [{ kind: 'body', source: ['text'], cacheId: null }, note('under')],
+      id: null, children: [{ kind: 'body', blocks: [[{ kind: 'text', text: 'text', marks: [] }]], cacheId: null }, note('under')],
+    }));
+  });
+
+  it('reads a body paragraph\'s line breaks as the hard breaks its written text reads back as', () => {
+    const editor = editorWith({ id: null, children: [{ kind: 'body', blocks: [[text('placeholder')]], cacheId: null }] });
+    const cacheId = editor.getEditorState().read($readTree).children[0]!.cacheId!;
+    editor.update(() => {
+      const link = $createLinkNode('https://example.test').append($createTextNode('b'), $createLineBreakNode(), $createTextNode('c'));
+      $item(cacheId).clear().append(
+        $createTextNode('a'), $createLineBreakNode(), $createTextNode('  - x'), $createLineBreakNode(), link, $createLineBreakNode(),
+      );
+    }, { discrete: true });
+
+    expect(withoutCacheIds(editor.getEditorState().read($readTree))).toEqual(withoutCacheIds({
+      id: null,
+      children: [{
+        kind: 'body',
+        blocks: [[text('a'), { kind: 'break' }, text('- x'), { kind: 'break' }, { kind: 'link', href: 'https://example.test', runs: [text('b c')] }]],
+        cacheId: null,
+      }],
+    }));
+  });
+
+  // Both text format readers read the same body from its text (tests/fixtures/outline-tree/read.yaml).
+  it('keeps a body line\'s whitespace outside the format\'s set, and other spaces after a hard break', () => {
+    const editor = editorWith({ id: null, children: [{ kind: 'body', blocks: [[text('placeholder')]], cacheId: null }] });
+    const cacheId = editor.getEditorState().read($readTree).children[0]!.cacheId!;
+    editor.update(() => {
+      $item(cacheId).clear().append(
+        $createTextNode('a'), $createLineBreakNode(), $createTextNode('\u3000b'), $createLineBreakNode(),
+        $createTextNode('\uFEFF'), $createLineBreakNode(), $createTextNode('c'),
+      );
+    }, { discrete: true });
+
+    const [body] = editor.getEditorState().read($readTree).children;
+    expect(body?.kind === 'body' && body.blocks).toEqual([
+      [text('a'), { kind: 'break' }, text('\u3000b'), { kind: 'break' }, text('\uFEFF'), { kind: 'break' }, text('c')],
+    ]);
+  });
+
+  // Both text format readers read the same notes from their text (test_text_format.py, tests/fixtures/outline-tree/read.yaml).
+  it('keeps a verbatim line\'s whitespace outside spaces and tabs, and a name holding a mark and a run of spaces', () => {
+    const tree: Document = {
+      id: null,
+      children: [note([{ kind: 'verbatim', text: 'a\\\n\u3000b' }]), note('c', { name: 'Zoe\u0308  2' })],
+    };
+    const editor = editorWith(tree);
+
+    expect(withoutCacheIds(editor.getEditorState().read($readTree))).toEqual(withoutCacheIds(tree));
+  });
+
+  // Both text format readers read the same note from its text (tests/fixtures/outline-tree/read.yaml).
+  it('joins a verbatim note\'s lines when none ends in a hard break', () => {
+    const editor = editorWith({ id: null, children: [note([{ kind: 'verbatim', text: '<http://x>\\\\\n\u3000b \n\tc' }])] });
+
+    expect(withoutCacheIds(editor.getEditorState().read($readTree))).toEqual(withoutCacheIds({
+      id: null,
+      children: [note([{ kind: 'verbatim', text: '<http://x>\\\\ \u3000b  c' }])],
     }));
   });
 

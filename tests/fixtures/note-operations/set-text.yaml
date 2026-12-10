@@ -1,0 +1,319 @@
+# Each case: a notebook document's text before, operations whose targets name notes by their text
+# (or README.md for the document), then the text after or the refusal's code.
+
+- name: a nested note's text changes, keeping its ID and children
+  before: |
+    - plan
+        - step
+            - id:: k3x9
+            - detail
+  operations:
+    - {op: setText, target: step, text: step done}
+  after: |
+    - plan
+        - step done
+            - id:: k3x9
+            - detail
+
+- name: the note takes canonical spelling and other notes keep theirs
+  before: |
+    * a
+    * b
+  operations:
+    - {op: setText, target: a, text: "a, __edited__"}
+  after: |
+    - a, **edited**
+    * b
+
+- name: replacements apply to the note's text
+  before: |
+    - buy milk
+  operations:
+    - op: setText
+      target: buy milk
+      replacements: [{old: milk, new: bread}]
+  after: |
+    - buy bread
+
+- name: text with replacements is refused
+  before: |
+    - buy milk
+  operations:
+    - op: setText
+      target: buy milk
+      text: buy bread
+      replacements: [{old: milk, new: bread}]
+  refused: INVALID_ARGUMENT
+
+- name: notes named by cache-ID references change together
+  before: |
+    - a
+    - b
+  operations:
+    - {op: setText, target: a, text: a2}
+    - {op: setText, target: b, text: b2}
+  after: |
+    - a2
+    - b2
+
+- name: a cache-ID reference holds after an earlier operation moved notes
+  before: |
+    - a
+    - b
+  operations:
+    - {op: setContent, target: README.md, content: "- x\n- a\n- b\n"}
+    - {op: setText, target: b, text: b2}
+  after: |
+    - x
+    - a
+    - b2
+
+- name: text that would start a marker or checkbox stays text
+  before: |
+    - a
+    - b
+    - c
+  operations:
+    - {op: setText, target: a, text: 1. a}
+    - {op: setText, target: b, text: "[x] b"}
+    - {op: setText, target: c, text: "# c"}
+  after: |
+    - 1\. a
+    - \[x\] b
+    - \# c
+
+- name: a note keeps its marker and checkbox
+  before: |
+    1. a
+    2. [x] b
+    3. c
+  operations:
+    - {op: setText, target: b, text: b edited}
+  after: |
+    1. a
+    2. [x] b edited
+    3. c
+
+- name: a checked note without a checkbox stays checked
+  before: |
+    - ~~done~~
+  operations:
+    - {op: setText, target: done, text: finished}
+  after: |
+    - ~~finished~~
+
+- name: text all struck through, which would check the note, is refused
+  before: |
+    - a
+  operations:
+    - {op: setText, target: a, text: ~~a~~}
+  refused: INVALID_ARGUMENT
+
+- name: text with nothing to strike through, which would uncheck the note, is refused
+  before: |
+    - ~~a~~
+  operations:
+    - {op: setText, target: a, text: ""}
+  refused: INVALID_ARGUMENT
+
+- name: an indented top-level note's sibling stays beside it when the note changes
+  before: |2
+      * a
+      * b
+  operations:
+    - {op: setText, target: a, text: a2}
+  after: |
+    - a2
+    * b
+
+- name: a note named by its ID after the text returns to an earlier version
+  before: |
+    - a
+    - k
+        - id:: k1
+  operations:
+    - {op: ensureId, target: k}
+    - {op: setText, target: a, text: b}
+    - {op: setText, target: a, text: a}
+    - {op: setText, target: k, text: k2}
+  after: |
+    - a
+    - k2
+        - id:: k1
+
+- name: a nested note whose continuation line sits left of its marker stays under its parent
+  before: |
+    - a
+        - b long
+      cont
+  operations:
+    - op: setText
+      target: b long cont
+      replacements: [{old: cont, new: more}]
+  after: |
+    - a
+      - b long more
+
+- name: a line break in an outline note's text joins its lines
+  before: |
+    - a
+  operations:
+    - {op: setText, target: a, text: "a\nb"}
+  after: |
+    - a b
+
+- name: a heading's text changes, keeping its level and what it contains
+  before: |
+    # Plan
+
+    ## Week
+
+    - step
+  operations:
+    - {op: setText, target: Week, text: Next week}
+  after: |
+    # Plan
+
+    ## Next week
+
+    - step
+
+- name: a body under a list item keeps its quoting
+  before: |
+    - a
+
+        > one
+    - b
+  operations:
+    - {op: setText, target: one, text: "two\n\nthree"}
+  after: |
+    - a
+        > two
+        >
+        > three
+    - b
+
+- name: a body under a list item keeps a quote marker as its text
+  before: |
+    - a
+
+      old
+  operations:
+    - {op: setText, target: old, text: "> quote"}
+  after: |
+    - a
+      > > quote
+
+- name: a body between headings changes as written
+  before: |
+    # A
+
+    one
+
+    # B
+  operations:
+    - {op: setText, target: one, text: "two *lines*\nhere"}
+  after: |
+    # A
+
+    two *lines*
+    here
+
+    # B
+
+- name: text that changes a body into an outline note is refused
+  before: |
+    # A
+
+    one
+  operations:
+    - {op: setText, target: one, text: "- one"}
+  refused: INVALID_ARGUMENT
+
+- name: text that would read as an ID line is refused
+  before: |
+    - a
+        - b
+  operations:
+    - {op: setText, target: b, text: "id:: k3x9"}
+  refused: INVALID_ARGUMENT
+
+- name: a note whose canonical spelling would read differently keeps its lines when another changes
+  before: "- a  \n  hard break\n- c\n"
+  operations:
+    - {op: setText, target: c, text: c2}
+  after: "- a  \n  hard break\n- c2\n"
+
+- name: body text ending in a line break is refused
+  before: |
+    # A
+
+    one
+  operations:
+    - {op: setText, target: one, text: "two\n"}
+  refused: INVALID_ARGUMENT
+
+- name: body text with carriage returns is refused
+  before: |
+    # A
+
+    one
+  operations:
+    - {op: setText, target: one, text: "two\r\nthree"}
+  refused: INVALID_ARGUMENT
+
+- name: emptying a body is refused
+  before: |
+    # A
+
+    one
+  operations:
+    - {op: setText, target: one, text: ""}
+  refused: INVALID_ARGUMENT
+
+- name: text that differs only by a final line break is refused
+  before: |
+    - a
+  operations:
+    - {op: setText, target: a, text: "a\n"}
+  refused: INVALID_ARGUMENT
+
+- name: a name followed by a final line break names the note
+  before: |
+    - a
+  operations:
+    - {op: setText, target: a, text: "Foo::\n"}
+  after: |
+    - Foo::
+
+- name: a note on its parent's marker line changes, its parent taking a line of its own
+  before: |
+    - - b
+  operations:
+    - {op: setText, target: b, text: c}
+  after: |
+    -
+        - c
+
+- name: unchanged text is refused
+  before: |
+    - a
+  operations:
+    - {op: setText, target: a, text: a}
+  refused: INVALID_ARGUMENT
+
+- name: a note whose child starts on its line changes, its child taking a line of its own
+  before: |
+    - > quote
+  operations:
+    - {op: setText, target: "", text: a}
+  after: |
+    - a
+        > quote
+
+- name: a heading can't take a line break
+  before: |
+    # A
+  operations:
+    - {op: setText, target: A, text: "one\\\ntwo"}
+  refused: INVALID_ARGUMENT

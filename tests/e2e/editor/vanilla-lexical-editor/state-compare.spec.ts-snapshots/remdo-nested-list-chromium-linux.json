@@ -43,7 +43,8 @@
                     "direction": null,
                     "format": "",
                     "type": "listitem",
-                    "version": 1
+                    "version": 1,
+                    "marker": "bullet"
                   }
                 ],
                 "listType": "bullet",
@@ -80,7 +81,8 @@
             "direction": null,
             "format": "",
             "type": "listitem",
-            "version": 1
+            "version": 1,
+            "marker": "bullet"
           }
         ],
         "listType": "bullet",

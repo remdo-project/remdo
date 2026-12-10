@@ -59,14 +59,17 @@ describe('mcp compatibility over HTTP', { timeout: COLLAB_LONG_TIMEOUT_MS }, () 
     credentials = JSON.parse(stdout) as typeof credentials;
   });
 
-  it('preserves initialization, instructions and complete tool descriptors', async () => {
+  it('preserves initialization, instructions and the published tools\' descriptors', async () => {
     // Temporary compatibility freeze (descriptors). Retirement: docs/todo.md#temporary-mcp-compatibility-guards.
     expect(await rpc('initialize', {
       protocolVersion: '2025-11-25',
       capabilities: {},
       clientInfo: { name: 'compatibility-test', version: '1' },
     })).toEqual({ jsonrpc: '2.0', id: 7, result: expected.initialize });
-    expect(await rpc('tools/list', {})).toEqual({ jsonrpc: '2.0', id: 7, result: expected['tools/list'] });
+    // ChatGPT's published tools stay as recorded among whatever else the server lists.
+    expect(await rpc('tools/list', {})).toEqual({
+      jsonrpc: '2.0', id: 7, result: { tools: expect.arrayContaining(expected['tools/list'].tools) },
+    });
   });
 
   it('accepts initialized notifications without requiring a session identifier', async () => {
@@ -89,7 +92,7 @@ describe('mcp compatibility over HTTP', { timeout: COLLAB_LONG_TIMEOUT_MS }, () 
       const authorization = `Bearer ${credentials[kind]}`;
       if (kind === 'wrong_resource' || kind === 'missing_scope') {
         // These are valid delegated API credentials, but not valid MCP credentials.
-        const response = await fetchHttp(new URL('/api/documents', resolveApiServerOrigin()), {
+        const response = await fetchHttp(new URL('/api/notes/me', resolveApiServerOrigin()), {
           headers: { Authorization: authorization, Host: new URL(config.env.APP_ORIGIN).host },
         });
         expect(response.status).toBe(200);

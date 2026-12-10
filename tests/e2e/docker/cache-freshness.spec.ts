@@ -20,11 +20,11 @@ test('returning browsers revalidate files and retain server navigation responses
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
-  await page.getByRole('button', { name: 'New document', exact: true }).click();
-  await page.getByRole('dialog', { name: 'New document' }).getByRole('button', { name: 'Create document' }).click();
+  await page.getByRole('button', { name: 'New notebook', exact: true }).click();
+  await page.getByRole('dialog', { name: 'New notebook' }).getByRole('button', { name: 'Create notebook' }).click();
   await expect(page.locator('.editor-input')).toBeVisible();
   const documentUrl = page.url();
-  const documentId = new URL(documentUrl).pathname.split('/').at(-1)!;
+  const notebookId = new URL(documentUrl).pathname.split('/').at(-1)!;
   for (const url of [`${documentUrl}?freshness=probe`, `${documentUrl}/?freshness=probe`]) {
     const documentResponse = await page.goto(url);
     expect(documentResponse!.fromServiceWorker()).toBe(true);
@@ -77,16 +77,15 @@ test('returning browsers revalidate files and retain server navigation responses
     const response = await page.request.get(url, { maxRedirects: 0 });
     expect(response.headers()['cache-control'], url).toContain('no-store');
   }
-  // These are real Django routes for an existing document: without the gateway
-  // block they return403, so a missing upstream route cannot satisfy this check.
+  // These are real Django routes for an existing notebook: without the gateway
+  // block they return 403, so a missing upstream route cannot satisfy this check.
   for (const operation of ['content', 'authorize']) {
-    const response = await page.request.get(`/internal/collaboration/documents/${documentId}/${operation}`);
+    const response = await page.request.get(`/internal/collaboration/notebooks/${notebookId}/${operation}`);
     expect(response.status()).toBe(404);
     expect(response.headers()['cache-control']).toContain('no-store');
   }
-  const internalWrite = await page.request.put(`/internal/collaboration/documents/${documentId}/content`, {
-    data: 'untrusted state',
-    headers: { 'Content-Type': 'application/octet-stream' },
+  const internalWrite = await page.request.put(`/internal/collaboration/notebooks/${notebookId}/content`, {
+    data: { state: '', tree: [], version: null },
   });
   expect(internalWrite.status()).toBe(404);
   expect(internalWrite.headers()['cache-control']).toContain('no-store');

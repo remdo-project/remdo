@@ -1,13 +1,39 @@
+import { readFileSync } from 'node:fs';
 import { $getNoteByText, getNoteKey, meta } from '#tests';
+import { $applyTestDocument, readTestDocument } from '#tests-common/test-document';
 import { $createListItemNode, $createListNode, ListItemNode, ListNode } from '@lexical/list';
 import { $createTextNode, $getRoot, $setState, createEditor } from 'lexical';
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
+import { editorConfig } from '#client/editor/runtime/config';
 import { $addNoteBody } from '#client/editor/features/note-body/note-body-ops';
 import { SET_NOTE_CHECKED_COMMAND, SET_NOTE_FOLD_COMMAND } from '#client/editor/foundation/commands';
 import { noteIdState } from '#client/editor/runtime/note-ids/note-id-state';
 import { collectLexicalDocumentSearchResults } from './lexical-document-search';
 
 const ALL = { query: '', limit: 10, childPreviewLimit: 2 };
+
+// The notebook note search (backend/workspaces/test_search.py) runs the same cases.
+const sharedCases = parse(readFileSync('tests/fixtures/note-search/cases.yaml', 'utf8')) as Array<{
+  name: string;
+  document: string;
+  query: string;
+  matches: Array<string | { text: string; body: string | null }>;
+}>;
+
+describe('shared note search cases', () => {
+  it.each(sharedCases)('$name', ({ document, query, matches }) => {
+    const editor = createEditor(editorConfig);
+    editor.update(() => $applyTestDocument(readTestDocument(document, { startIds: true })), { discrete: true });
+
+    const { flatResults } = collectLexicalDocumentSearchResults(editor, { ...ALL, query });
+
+    const wanted = matches.map((match) => (typeof match === 'string' ? { text: match } : match));
+    expect(flatResults.map(({ note }, index) => (
+      'body' in (wanted[index] ?? {}) ? { text: note.text, body: note.body } : { text: note.text }
+    ))).toEqual(wanted);
+  });
+});
 
 describe('lexical document search', () => {
   it('returns notes and complete ancestor paths in document order', meta({ fixture: 'tree-complex' }), ({ remdo }) => {
@@ -74,7 +100,7 @@ describe('lexical document search', () => {
       expect(flatResults[3]!.path.map(({ id }) => id)).toEqual(['note3', 'note4']);
       expect(flatResults[4]!.childPreview).toMatchObject({
         notes: [{ id: 'note6', checked: true }],
-        markers: [{ kind: 'bullet', number: null, headingLevel: null, checkbox: true }],
+        markers: [{ kind: 'bullet', number: null, headingLevel: null, checkbox: false }],
       });
     });
 

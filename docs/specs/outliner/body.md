@@ -12,14 +12,16 @@ navigation, lifecycle, and merge behavior.
    continues that body rather than fusing onto its front. The
    gesture applies to a [caret or inline text selection](./selection.md#selection-states) in the note's
    content and leaves that content text unchanged.
-2. **Ownership.** A note has at most one body, and a body belongs to that one
-   note. The body travels with the note through indent/outdent, reorder,
-   structural delete, and [clipboard](./clipboard.md) copy/cut/paste. A middle
-   [split](./insertion.md#default-behavior-caret-selection) transfers the body
-   to the fresh note holding the trailing text. In a workspace's
-   [Document](./note-model.md#note-kinds), a note may hold several bodies, each
+2. **Ownership.** A body belongs to one note, which may hold several, each
    shown in its place among the note's children; the add gesture continues the
-   first.
+   first. Bodies that come to sit next to each other join into the first: each
+   later text follows as a new paragraph, and an empty body adds nothing. A
+   document's front matter stays a body of its own.
+   Bodies travel with their note through indent/outdent, reorder, structural
+   delete, and [clipboard](./clipboard.md) copy/cut/paste; a body sitting
+   between notes that indent, outdent or reorder stays with its own note. A middle
+   [split](./insertion.md#default-behavior-caret-selection) transfers them
+   to the fresh note holding the trailing text.
 3. **Visually distinct.** A body renders set apart from the note's content. If
    its owning note is [checked](./list-types.md#checked-state), the body text is crossed out with the note.
 4. **Visibility follows the note.** A body is displayed exactly when its owning
@@ -27,11 +29,11 @@ navigation, lifecycle, and merge behavior.
    descendant's body hides with it, while the folded note keeps its own body.
    A body outside the current [zoom boundary](./zoom.md#definitions) is hidden
    with its note. A body is never independently collapsed.
-5. **Inline content.** Body text supports the same inline content as
+5. **Inline content.** A body's paragraphs support the same inline content as
    note content — [inline formatting](./inline-formatting.md) and `@` note
-   links (see [Links](./links.md)). In a workspace's Document, body text is its Markdown
-   source, shown as written, and inline formatting and `@` note links do not
-   apply to it.
+   links (see [Links](./links.md)). The Markdown between its paragraphs, such
+   as tables and code fences, is source shown as written, which inline
+   formatting does not apply to.
 
 ## Selection and structural targeting
 
@@ -100,9 +102,9 @@ When two notes merge into one (see [Deletion](./deletion.md) for when a
 `Backspace`/`Delete` joins notes), their bodies resolve by count:
 
 1. **Neither has a body.** The notes merge as usual.
-2. **Exactly one has a body.** The merge proceeds and the surviving note ends up
-   with that body.
-3. **Both have a body.** The merge proceeds and the surviving note's body keeps
-   both texts, joined by a line break. An empty body contributes no text and no
-   separator. A merge never silently discards body text, and undo restores both
-   notes and their bodies as a single step.
+2. **Exactly one has bodies.** The merge proceeds and the surviving note ends up
+   with those bodies.
+3. **Both have bodies.** The merge proceeds and the surviving note's first body
+   joins all their texts in document order, as bodies that meet join. A merge
+   never silently discards body text, and undo restores both notes and their
+   bodies as a single step.

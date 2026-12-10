@@ -1,15 +1,11 @@
 import { $getNoteById, $getNoteByText, getNoteElement, meta, placeCaretAtNote, selectNoteRange, setRawNoteCheckedState } from '#tests';
-import type { ListNode } from '@lexical/list';
-import { $isListItemNode } from '@lexical/list';
-import { $createTextNode, $getRoot } from 'lexical';
+import { $getNoteChecked } from '#client/editor/outline/note-state';
+import { $createTextNode } from 'lexical';
 import { expect, it } from 'vitest';
 
 import type { RemdoTestApi } from '#client/editor/dev';
-import { $getNoteChecked } from '#client/editor/features/list-types/checked-state';
 import { $addNoteBody } from '#client/editor/features/note-body/note-body-ops';
 import { SET_NOTE_CHECKED_COMMAND } from '#client/editor/foundation/commands';
-import { isContentItem } from '#client/editor/outline/list-structure';
-import { getWrapperForContent } from '#client/editor/outline/selection/tree';
 
 const checkedStates = (remdo: RemdoTestApi, ...noteIds: string[]) =>
   remdo.editor.getEditorState().read(() => noteIds.map((id) => $getNoteChecked($getNoteById(id))));
@@ -26,43 +22,6 @@ it('stores checked state on bullet list items', meta({ fixture: 'flat' }), async
 
   const element = getNoteElement(remdo, 'note1');
   expect(element.dataset.noteChecked).toBe('true');
-});
-
-it('restores checked state when list type toggles', meta({ fixture: 'flat' }), async ({ remdo }) => {
-  await setRawNoteCheckedState(remdo, 'note1', true);
-
-  await remdo.mutate(() => {
-    const list = $getRoot().getFirstChild() as ListNode;
-    list.setListType('check');
-  });
-
-  const checkedInChecklist = remdo.editor.getEditorState().read(() => {
-    const item = $getNoteByText('note1');
-    return item.getChecked();
-  });
-  expect(checkedInChecklist).toBe(true);
-
-  await remdo.mutate(() => {
-    const list = $getRoot().getFirstChild() as ListNode;
-    list.setListType('bullet');
-  });
-
-  const storedInBullet = remdo.editor.getEditorState().read(() => {
-    const item = $getNoteByText('note1');
-    return $getNoteChecked(item);
-  });
-  expect(storedInBullet).toBe(true);
-
-  await remdo.mutate(() => {
-    const list = $getRoot().getFirstChild() as ListNode;
-    list.setListType('check');
-  });
-
-  const checkedAgain = remdo.editor.getEditorState().read(() => {
-    const item = $getNoteByText('note1');
-    return item.getChecked();
-  });
-  expect(checkedAgain).toBe(true);
 });
 
 it('toggles checked state for the caret note on non-checklist lists', meta({ fixture: 'flat' }), async ({ remdo }) => {
@@ -191,25 +150,11 @@ it('marks the subtree of a checked note as open work', meta({ fixture: 'tree-com
 });
 
 it('keeps the open-work marking when a checked note also has a body', meta({ fixture: 'body-and-children' }), async ({ remdo }) => {
-  // A body-wrapper is a ListItemNode whose next sibling is the note's own
-  // children-wrapper, so syncing one as if it were a note would clear the flag.
+  // The body sits among note1's children, so syncing it as if it were a note
+  // would clear the flag on the children-wrapper.
   await setRawNoteCheckedState(remdo, 'note1', true);
-  const childrenWrapper = getNoteElement(remdo, 'note1').nextElementSibling?.nextElementSibling as HTMLElement;
+  const childrenWrapper = getNoteElement(remdo, 'note1').nextElementSibling as HTMLElement;
   expect(childrenWrapper.dataset.noteUnderChecked).toBe('true');
-
-  // The body-wrapper must not be treated as a note in its own right: its next
-  // sibling is the children-wrapper above, so resolving a wrapper for it would
-  // target — and clear — that same element.
-  const resolvedFromBodyWrapper = remdo.editor.getEditorState().read(() => {
-    const note = $getNoteById('note1');
-    const bodyWrapper = note.getNextSibling();
-    expect(isContentItem(bodyWrapper)).toBe(false);
-    return $isListItemNode(bodyWrapper) ? getWrapperForContent(bodyWrapper)?.getKey() ?? null : null;
-  });
-  const childrenWrapperKey = remdo.editor.getEditorState().read(() =>
-    getWrapperForContent($getNoteById('note1'))?.getKey() ?? null
-  );
-  expect(resolvedFromBodyWrapper).toBe(childrenWrapperKey);
 });
 
 it('applies one target state to every note in the range when toggling', meta({ fixture: 'tree-complex' }), async ({ remdo }) => {
@@ -329,4 +274,26 @@ it('sets checked state recursively for every note in the range', meta({ fixture:
     return [$getNoteChecked(note2), $getNoteChecked(note3), $getNoteChecked(note4)];
   });
   expect(afterChecked).toEqual([true, true, true]);
+});
+
+it('changes the other targets of a range when one would be checked with no text to strike through', meta({ document: '- a\n- b\n    - x\n- c' }), async ({ remdo }) => {
+  await remdo.mutate(() => $getNoteByText('x').clear());
+
+  await selectNoteRange(remdo, 'a', 'c');
+  await remdo.dispatchCommand(SET_NOTE_CHECKED_COMMAND, { state: 'checked' });
+  expect(checkedStates(remdo, 'a', 'b', 'x', 'c')).toEqual([true, undefined, undefined, true]);
+
+  await selectNoteRange(remdo, 'a', 'c');
+  await remdo.dispatchCommand(SET_NOTE_CHECKED_COMMAND, { state: 'toggle' });
+  expect(checkedStates(remdo, 'a', 'b', 'x', 'c')).toEqual([undefined, undefined, undefined, undefined]);
+});
+
+it('toggles nothing when a note would be checked with no text to strike through', meta({ document: '- p\n    - x\n    - y' }), async ({ remdo }) => {
+  await remdo.mutate(() => $getNoteByText('y').clear());
+  await placeCaretAtNote(remdo, 'p');
+  const before = remdo.getEditorState();
+
+  await remdo.dispatchCommand(SET_NOTE_CHECKED_COMMAND, { state: 'toggle' }, { expect: 'noop' });
+
+  expect(remdo.getEditorState()).toEqual(before);
 });

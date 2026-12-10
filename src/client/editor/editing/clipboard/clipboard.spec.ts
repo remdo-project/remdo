@@ -1,5 +1,5 @@
 import { $getNoteById, $getNoteByText,
-  createDataTransfer,
+  pasteText,
   buildClipboardPayload,
   copySelection,
   getNoteKey,
@@ -24,14 +24,13 @@ import {
   $getNodeByKey,
   $isTextNode,
   $setSelection,
-  PASTE_COMMAND,
 } from 'lexical';
 import { SET_NOTE_FOLD_COMMAND } from '#client/editor/foundation/commands';
 
 describe('clipboard paste placement (docs/specs/outliner/clipboard.md)', () => {
   it('pastes single-line plain text inline', meta({ fixture: 'flat' }), async ({ remdo }) => {
     await placeCaretAtNote(remdo, 'note2', 2);
-    await pastePlainText(remdo, 'X');
+    await pasteText(remdo, 'X');
 
     expect(remdo).toMatchOutline(`
       - note1
@@ -43,7 +42,7 @@ describe('clipboard paste placement (docs/specs/outliner/clipboard.md)', () => {
 
   it('pastes multi-line plain text at start as previous siblings and focuses the last note', meta({ fixture: 'flat' }), async ({ remdo }) => {
     await placeCaretAtNote(remdo, 'note2', 0);
-    await pastePlainText(remdo, 'A\nB');
+    await pasteText(remdo, 'A\nB');
     await typeText(remdo, 'Z');
 
     expect(remdo).toMatchOutline(`
@@ -61,7 +60,7 @@ describe('clipboard paste placement (docs/specs/outliner/clipboard.md)', () => {
 
   it('pastes multi-line plain text in the middle by splitting and inserting between', meta({ fixture: 'flat' }), async ({ remdo }) => {
     await placeCaretAtNote(remdo, 'note2', 2);
-    await pastePlainText(remdo, 'A\nB');
+    await pasteText(remdo, 'A\nB');
 
     expect(remdo).toMatchOutline(`
       - note1
@@ -91,7 +90,7 @@ describe('clipboard paste placement (docs/specs/outliner/clipboard.md)', () => {
       $setSelection(selection);
     });
 
-    await pastePlainText(remdo, 'A\nB');
+    await pasteText(remdo, 'A\nB');
 
     expect(remdo).toMatchOutline(`
       - note1
@@ -114,7 +113,7 @@ describe('clipboard paste placement (docs/specs/outliner/clipboard.md)', () => {
 
   it('pastes multi-line plain text at end as first children when the note has children', meta({ fixture: 'tree' }), async ({ remdo }) => {
     await placeCaretAtNote(remdo, 'note2', Number.POSITIVE_INFINITY);
-    await pastePlainText(remdo, 'A\nB');
+    await pasteText(remdo, 'A\nB');
 
     expect(remdo).toMatchOutline(`
       - note1
@@ -132,7 +131,7 @@ describe('clipboard paste placement (docs/specs/outliner/clipboard.md)', () => {
   it('auto-expands a folded note when pasting at its end (docs/specs/outliner/folding.md)', meta({ fixture: 'tree' }), async ({ remdo }) => {
     await remdo.dispatchCommand(SET_NOTE_FOLD_COMMAND, { state: 'folded', noteItemKey: getNoteKey(remdo, 'note2') });
     await placeCaretAtNote(remdo, 'note2', Number.POSITIVE_INFINITY);
-    await pastePlainText(remdo, 'A\nB');
+    await pasteText(remdo, 'A\nB');
 
     expect(remdo).toMatchOutline(`
       - note1
@@ -145,7 +144,7 @@ describe('clipboard paste placement (docs/specs/outliner/clipboard.md)', () => {
 
   it('pastes multi-line plain text at the start of a nested note as previous siblings', meta({ fixture: 'tree' }), async ({ remdo }) => {
     await placeCaretAtNote(remdo, 'note3', 0);
-    await pastePlainText(remdo, 'A\nB');
+    await pasteText(remdo, 'A\nB');
 
     expect(remdo).toMatchOutline(`
       - note1
@@ -162,7 +161,7 @@ describe('clipboard paste placement (docs/specs/outliner/clipboard.md)', () => {
 
   it('pastes multi-line plain text in the middle of a formatted note with multiple text nodes', meta({ fixture: 'formatted' }), async ({ remdo }) => {
     await placeCaretAtNoteTextNode(remdo, { id: 'mixedFormatting' }, 3, 2);
-    await pastePlainText(remdo, 'A\nB');
+    await pasteText(remdo, 'A\nB');
 
     const texts = flattenOutline(readOutline(remdo)).map((node) => node.text ?? '');
     expect(texts).toEqual(['bold', 'italic', 'target', 'underline', 'plain bold it', 'A', 'B', 'alic underline plain']);
@@ -177,7 +176,7 @@ describe('clipboard paste placement (docs/specs/outliner/clipboard.md)', () => {
 
   it('splits a formatted note when pasting at the start of a later text node', meta({ fixture: 'formatted' }), async ({ remdo }) => {
     await placeCaretAtNoteTextNode(remdo, { id: 'mixedFormatting' }, 1, 0);
-    await pastePlainText(remdo, 'A\nB');
+    await pasteText(remdo, 'A\nB');
 
     const texts = flattenOutline(readOutline(remdo)).map((node) => node.text ?? '');
     expect(texts).toEqual(['bold', 'italic', 'target', 'underline', 'plain ', 'A', 'B', 'bold italic underline plain']);
@@ -192,7 +191,7 @@ describe('clipboard paste placement (docs/specs/outliner/clipboard.md)', () => {
 
   it('keeps zoom-root descendants with the trailing note on middle multi-line paste', meta({ fixture: 'tree', viewProps: { zoomNoteId: 'note2' } }), async ({ remdo }) => {
     await placeCaretAtNote(remdo, 'note2', 2);
-    await pastePlainText(remdo, 'A\nB');
+    await pasteText(remdo, 'A\nB');
 
     expect(remdo).toMatchOutline(`
       - note1
@@ -221,7 +220,7 @@ describe('clipboard paste placement (docs/specs/outliner/clipboard.md)', () => {
     `);
 
     await placeCaretAtNote(remdo, { id: 'note2' }, 0);
-    await pastePlainText(remdo, 'A\nB');
+    await pasteText(remdo, 'A\nB');
 
     expect(remdo).toMatchOutline(`
       - note1
@@ -239,7 +238,7 @@ describe('clipboard paste placement (docs/specs/outliner/clipboard.md)', () => {
 
   it('replaces note ranges when pasting multi-line plain text', meta({ fixture: 'flat' }), async ({ remdo }) => {
     await selectStructuralNotes(remdo, 'note2');
-    await pastePlainText(remdo, 'A\nB');
+    await pasteText(remdo, 'A\nB');
 
     expect(remdo).toMatchOutline(`
       - note1
@@ -262,7 +261,7 @@ describe('clipboard paste placement (docs/specs/outliner/clipboard.md)', () => {
       await pressKey(remdo, { key: 'a', ctrlOrMeta: true });
       expect(remdo).toMatchSelection({ state: 'structural', notes: ['note2', 'note3'] });
 
-      await pastePlainText(remdo, 'A\nB');
+      await pasteText(remdo, 'A\nB');
 
       expect(remdo).toMatchOutline(`
         - note1
@@ -283,7 +282,7 @@ describe('clipboard paste placement (docs/specs/outliner/clipboard.md)', () => {
 
   it('replaces selected inline text while inserting notes', meta({ fixture: 'flat' }), async ({ remdo }) => {
     await selectEntireNote(remdo, 'note2');
-    await pastePlainText(remdo, 'A\nB');
+    await pasteText(remdo, 'A\nB');
 
     expect(remdo).toMatchOutline(`
       - note1
@@ -311,7 +310,7 @@ describe('clipboard paste placement (docs/specs/outliner/clipboard.md)', () => {
 
       expect(remdo).toMatchSelection({ state: 'inline', note: 'note2' });
 
-      await pastePlainText(remdo, 'A\nB');
+      await pasteText(remdo, 'A\nB');
 
       // NOTE: Pragmatic for now — we keep children intact and insert extra lines as first children,
       // even though the ordering is debatable. This may change as paste UX is refined.
@@ -396,13 +395,6 @@ describe('clipboard paste placement (docs/specs/outliner/clipboard.md)', () => {
     `);
   });
 });
-
-async function pastePlainText(remdo: Parameters<typeof placeCaretAtNote>[0], text: string) {
-  const data = createDataTransfer();
-  data.setData('text/plain', text);
-  const event = new ClipboardEvent('paste', { clipboardData: data });
-  await remdo.dispatchCommand(PASTE_COMMAND, event);
-}
 
 function findOutlineNodeByText(outline: Outline, text: string): OutlineNode | null {
   return flattenOutline(outline).find((node) => node.text === text) ?? null;

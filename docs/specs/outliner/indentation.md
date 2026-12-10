@@ -30,6 +30,12 @@ remains unchanged.
 Outdenting a target note range moves the complete range immediately after its
 former parent. A top-level range remains unchanged.
 
+## Landing
+
+Indent and outdent are [moves](./note-operations.md#operations), so the range
+lands by [placement](./list-types.md#placement). A landing that placement
+refuses leaves the outline unchanged.
+
 ## Zoom boundary
 
 In a [subtree view](./zoom.md#visibility-and-editing-boundary), indent and

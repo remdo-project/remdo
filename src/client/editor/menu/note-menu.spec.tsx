@@ -1,9 +1,14 @@
 import { $getNoteByText, getNoteElement, getNoteKey, meta, placeCaretAtNote } from '#tests';
 import { fireEvent, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
+import { $setState } from 'lexical';
 import { OPEN_NOTE_MENU_COMMAND } from '#client/editor/foundation/commands';
+import { $getOrCreateChildList, getNodesForNote } from '#client/editor/outline/list-structure';
+import { markerState } from '#client/editor/outline/note-state';
 import { handleNoteMenuShortcut } from '#client/editor/menu/note-menu-shortcuts';
+import { $applyTree } from '../../../headless/outline-tree/apply';
+import { readDocument } from '../../../headless/text-format/read';
 
 const createShortcutEvent = (key: string) => ({
   key,
@@ -43,16 +48,58 @@ describe('quick action menu (docs/specs/outliner/menu.md)', () => {
     expect(document.querySelector('[data-note-menu-item="view-fold-to-level"]')).not.toBeNull();
   });
 
+  it('offers only zooming in a read-only editor', meta({ fixture: 'tree-list-types' }), async ({ remdo }) => {
+    remdo.editor.setEditable(false);
+    onTestFinished(() => remdo.editor.setEditable(true));
+    await remdo.dispatchCommand(OPEN_NOTE_MENU_COMMAND, { noteItemKey: getNoteKey(remdo, 'note1') });
+    await waitFor(() => expect(document.querySelector('[data-note-menu]')).not.toBeNull());
+
+    expect([...document.querySelectorAll('[data-note-menu-item]')].map((item) => item.getAttribute('data-note-menu-item')))
+      .toEqual(['zoom', 'zoom-out']);
+    const before = JSON.stringify(remdo.editor.getEditorState().toJSON());
+    fireEvent.keyDown(document.querySelector('[data-note-menu]')!, { key: '1' });
+    fireEvent.keyDown(document.querySelector('[data-note-menu]')!, { key: 'f' });
+    expect(JSON.stringify(remdo.editor.getEditorState().toJSON())).toBe(before);
+  });
+
+  it('shows no list type the text format can\'t hold', meta({ document: '- p\n    - h\n        - g' }), async ({ remdo }) => {
+    // Headings under h would be under a list item once h became one.
+    await remdo.mutate(() => {
+      $setState($getNoteByText('p'), markerState, 'heading:1');
+      $setState($getNoteByText('h'), markerState, 'heading:2');
+      $setState($getNoteByText('g'), markerState, 'heading:3');
+    });
+    await remdo.dispatchCommand(OPEN_NOTE_MENU_COMMAND, { noteItemKey: getNoteKey(remdo, 'p') });
+
+    await waitFor(() => expect(document.querySelector('[data-note-menu]')).not.toBeNull());
+    expect(document.querySelector('[data-note-menu-section="children"]')).toBeNull();
+  });
+
+  // f and g are list items under h, so g would be 200 deep once h became one too.
+  const deep = Array.from({ length: 200 }, (_, depth) => `${'    '.repeat(Math.min(depth, 198))}- ${depth < 197 ? `n${depth}` : ['h', 'f', 'g'][depth - 197]}`).join('\n');
+  it('shows no list type nesting a note past the text format\'s depth', meta({ document: '- n' }), async ({ remdo }) => {
+    // Test documents read only a few levels deep.
+    await remdo.mutate(() => $applyTree(readDocument(deep)));
+    await remdo.mutate(() => {
+      $getOrCreateChildList($getNoteByText('f')).append(...getNodesForNote($getNoteByText('g')));
+      $setState($getNoteByText('h'), markerState, 'heading:1');
+    });
+    await remdo.dispatchCommand(OPEN_NOTE_MENU_COMMAND, { noteItemKey: getNoteKey(remdo, 'n196') });
+
+    await waitFor(() => expect(document.querySelector('[data-note-menu]')).not.toBeNull());
+    expect(document.querySelector('[data-note-menu-section="children"]')).toBeNull();
+  });
+
   it('refreshes the open menu when the addressed note changes', meta({ fixture: 'tree-list-types' }), async ({ remdo }) => {
     await remdo.dispatchCommand(OPEN_NOTE_MENU_COMMAND, { noteItemKey: getNoteKey(remdo, 'note1') });
     await waitFor(() => expect(document.querySelector('[data-note-menu-note-id="note1"]')).not.toBeNull());
 
-    await remdo.openDocument.noteRef('note1').setChildListType('check');
-    await remdo.openDocument.noteRef('note1').toggleFold();
+    await remdo.editorSession.noteRef('note1').setChildListType('check');
+    await remdo.editorSession.noteRef('note1').toggleFold();
 
     await waitFor(() => {
       expect(document.querySelector('[data-note-menu-item="list-check"]')).toBeNull();
-      expect(document.querySelector('[data-note-menu-item="list-number"]')).not.toBeNull();
+      expect(document.querySelector('[data-note-menu-item="list-bullet"]')).not.toBeNull();
       expect(document.querySelector('[data-note-menu-item="fold"]')?.textContent).toBe('Unfold');
     });
   });
@@ -69,9 +116,9 @@ describe('quick action menu (docs/specs/outliner/menu.md)', () => {
 
     await waitFor(() => {
       expect(document.querySelector('[data-note-menu]')).toBeNull();
-      expect(remdo.openDocument.noteRef('note2').getFolded()).toBe(true);
+      expect(remdo.editorSession.noteRef('note2').getFolded()).toBe(true);
     });
-    expect(remdo.openDocument.noteRef('note1').getFolded()).toBe(false);
+    expect(remdo.editorSession.noteRef('note1').getFolded()).toBe(false);
   });
 
   it('closes when its addressed note disappears', meta({ fixture: 'flat' }), async ({ remdo }) => {
@@ -100,7 +147,7 @@ describe('quick action menu (docs/specs/outliner/menu.md)', () => {
     const noteKey = getNoteKey(remdo, 'note1');
     await remdo.dispatchCommand(OPEN_NOTE_MENU_COMMAND, { noteItemKey: noteKey });
     await waitFor(() => {
-      expect(document.querySelector('[data-note-menu]')).not.toBeNull();
+      expect(document.querySelector('[data-note-menu]')?.contains(document.activeElement)).toBe(true);
     });
 
     const editorRoot = remdo.editor.getRootElement();
@@ -178,7 +225,7 @@ describe('quick action menu (docs/specs/outliner/menu.md)', () => {
     fireEvent.click(convert);
 
     await waitFor(() => expect(document.querySelector('[data-note-menu]')).toBeNull());
-    expect(remdo.openDocument.noteRef('note2').getChildListType()).toBeNull();
+    expect(remdo.editorSession.noteRef('note2').getChildListType()).toBeNull();
   });
 
   it(

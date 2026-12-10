@@ -1,7 +1,6 @@
 # RemDo text format
 
-Normative for [documents in workspaces](specs/outliner/note-model.md#note-kinds).
-Current specs stay authoritative for existing documents until they migrate.
+Normative for [documents in notebooks](specs/outliner/note-model.md#note-kinds).
 
 ## Purpose
 
@@ -37,15 +36,22 @@ A heading contains everything up to the next heading of its level or higher.
 
 Headings and list items other than [property](#properties) lines divide a
 note's children. Everything else between them is one body, a note holding that
-Markdown as written; headings and lists inside it are plain content.
+Markdown: its paragraphs read as Text does, keeping hard breaks, and the
+Markdown between them as written; headings and lists inside it are plain content.
 
 An outline note holds:
 
 - Marker:: heading level, bullet or number
 - Checkbox:: optional open or checked state after any marker, as in `1. [x]`
+    > - A checked note without a checkbox has its text struck through, as in
+    >   `- ~~done~~`, and a note so written, dates aside, is checked; one with
+    >   no text to strike, or whose text has an image, hard break, inline HTML
+    >   or autolink and so is kept as written, reads unchecked
 - Name:: optional plain text at the start of a note, written as `name:: text`
     > - `::` must be followed by a space or the end of the line
-    > - May contain spaces
+    > - Letters, marks and numbers (Unicode categories L, M and N) in words
+    >   separated by U+0020 spaces; text whose `::` follows anything else has
+    >   no name
     > - Only a note that would otherwise look named needs escaping: `Foo\:: bar`
 - Text:: one line of inline rich text, including links
     > - Tools write one line; continuation lines in a paragraph join into Text
@@ -54,9 +60,12 @@ An outline note holds:
     > - Tools escape Text that would otherwise read as Markdown structure
     > - Whitespace at its start and end is not Text, even as a character
     >   reference
+    > - Whitespace is U+0009 to U+000D, U+0020, U+00A0, U+1680, U+2000 to
+    >   U+200A, U+2028, U+2029, U+202F, U+205F and U+3000
 - Children:: an ordered list of bodies and outline notes, without
   [property](#properties) lines
     > - Tools indent children under a list item by 4 spaces per level
+    > - List items nest at most 199 levels; deeper lines don't read as list items
     > - Tools write `1.` where another number could not interrupt a paragraph
     > - Tools write a blank line before an empty first child after parent text
     > - Tools wrap a body under a list item in `>` lines, which aren't content
@@ -66,7 +75,7 @@ An outline note holds:
 - ID:: optional and added lazily, such as when a note is first referenced
     > - An ID is the `id` [property](#properties), such as the one below
     > - A document's ID is a top-level note before its first heading
-    > - [Note IDs](specs/outliner/note-ids.md#ids-in-workspaces) own how notes
+    > - [Note IDs](specs/outliner/note-ids.md#ids-in-notebooks) own how notes
     >   sharing one resolve
     - id:: k3x9
 
@@ -96,7 +105,7 @@ Tools write:
 - Underline:: `<u>x</u>`
 - Date:: `[1 Nov 2026](date:2026-11-01)`: day, short English month and year
 - Note or document link:: `[x](note:k3x9)`, or `[x](note:Hq3vZp8Lmx_k3x9)` in
-  another workspace
+  another notebook
 - Other file link:: relative path, as in `[x](../assets/chart.png)`
 - Code block:: backtick fence
 - Hard line break:: trailing `\`
@@ -105,7 +114,7 @@ Tools write:
 
 ## Follow-up
 
-The [adoption plan](text-format-plan.md) tracks repository integration.
+The [text format migration](todo.md#text-format-migration) tracks repository integration.
 
 - Align lint with numbering and indentation, then drop this file's exceptions
 - Decide how to read YAML front matter

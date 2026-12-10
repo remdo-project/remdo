@@ -2,8 +2,8 @@
 import type { ListItemNode, ListNode } from '@lexical/list';
 import { $createListItemNode, $createListNode, $isListItemNode, $isListNode } from '@lexical/list';
 import type { LexicalNode } from 'lexical';
-import { $getNodeByKey } from 'lexical';
-import { isBodyWrapper } from '#client/editor/outline/note-body-node';
+import { $getNodeByKey, $getState } from 'lexical';
+import { markerState } from '#client/editor/outline/note-state';
 import { reportInvariant } from '#client/editor/foundation/invariant';
 
 // Treat wrapper nodes strictly: a wrapper must contain exactly one list child and nothing else.
@@ -59,13 +59,22 @@ export const findNearestListItem = (node: LexicalNode | null): ListItemNode | nu
   return null;
 };
 
-// A list item is a content note unless it is one of the adjacency wrappers
-// (children-wrapper holding a nested list, or body-wrapper holding a note body).
-export const isWrapperItem = (node: LexicalNode | null | undefined): boolean =>
-  isChildrenWrapper(node) || isBodyWrapper(node);
+declare const BodyItemBrand: unique symbol;
+type BodyItemNode = ListItemNode & { [BodyItemBrand]: never };
 
+/** A body: a note's Markdown source lines, held as a `block` item among its children (docs/specs/outliner/body.md). */
+// Node state has no method form; like the node methods the outline helpers call, this runs inside a read or update.
+// eslint-disable-next-line @lexical/rules-of-lexical
+export const isBodyItem = (node: LexicalNode | null | undefined): node is BodyItemNode =>
+  $isListItemNode(node) && $getState(node, markerState) === 'block';
+
+// A list item is a content note unless it is a children-wrapper holding a nested list, or a body.
 export const isContentItem = (node: LexicalNode | null | undefined): node is ListItemNode =>
-  $isListItemNode(node) && !isWrapperItem(node);
+  $isListItemNode(node) && !isChildrenWrapper(node) && !isBodyItem(node);
+
+/** A list's notes and bodies, in order: every item the text format reads. */
+export const getChildItems = (list: ListNode): ListItemNode[] =>
+  list.getChildren().filter((child: LexicalNode): child is ListItemNode => $isListItemNode(child) && !isChildrenWrapper(child));
 
 export const getContentSiblings = (list: ListNode): ListItemNode[] => {
   const items: ListItemNode[] = [];
@@ -89,7 +98,7 @@ export const getPreviousContentSibling = (item: ListItemNode): ListItemNode | nu
 };
 
 export const getContentListItem = (item: ListItemNode): ListItemNode => {
-  if (!isWrapperItem(item)) {
+  if (!isChildrenWrapper(item)) {
     return item;
   }
 
@@ -97,18 +106,9 @@ export const getContentListItem = (item: ListItemNode): ListItemNode => {
   return previous ?? item;
 };
 
-export const getBodyWrapper = (note: ListItemNode): ListItemNode | null => {
-  const next = note.getNextSibling();
-  return isBodyWrapper(next) ? next : null;
-};
-
 export const getNodesForNote = (note: ListItemNode): LexicalNode[] => {
   const nodes: LexicalNode[] = [note];
-  let sibling = note.getNextSibling();
-  if (isBodyWrapper(sibling)) {
-    nodes.push(sibling);
-    sibling = sibling.getNextSibling();
-  }
+  const sibling = note.getNextSibling();
   if (isChildrenWrapper(sibling)) {
     nodes.push(sibling);
   }
@@ -143,11 +143,7 @@ export const $getOrCreateChildList = (parentNote: ListItemNode): ListNode => {
     throw new Error('Expected parent note to live inside a list');
   }
 
-  // The children-wrapper sits after the note, after any body-wrapper.
-  const bodyWrapper = getBodyWrapper(parentNote);
-  const afterNote = bodyWrapper ?? parentNote;
-
-  const existingWrapper = afterNote.getNextSibling();
+  const existingWrapper = parentNote.getNextSibling();
   if (isChildrenWrapper(existingWrapper)) {
     const childList = existingWrapper.getFirstChild();
     if ($isListNode(childList)) {
@@ -157,10 +153,17 @@ export const $getOrCreateChildList = (parentNote: ListItemNode): ListNode => {
   }
 
   const wrapper = $createListItemNode();
-  const nested = $createListNode(parentList.getListType());
+  const nested = $createListNode('bullet');
   wrapper.append(nested);
-  afterNote.insertAfter(wrapper);
+  parentNote.insertAfter(wrapper);
   return nested;
+};
+
+export const $prependChildItems = (note: ListItemNode, nodes: LexicalNode[]) => {
+  const list = $getOrCreateChildList(note);
+  const first = list.getFirstChild();
+  if (first) insertBefore(first, nodes);
+  else list.append(...nodes);
 };
 
 export const maybeRemoveEmptyWrapper = (list: ListNode) => {

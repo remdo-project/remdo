@@ -1,12 +1,12 @@
-import { $isListItemNode, $isListNode, ListItemNode, ListNode, registerCheckList } from '@lexical/list';
+import { $isListItemNode } from '@lexical/list';
+import type { ListItemNode } from '@lexical/list';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import type { LexicalEditor } from 'lexical';
 import { $getNearestNodeFromDOMNode, $getNodeByKey, $getSelection, $isRangeSelection, COMMAND_PRIORITY_LOW, mergeRegister } from 'lexical';
 import { useEffect } from 'react';
 
-import { $setNoteCheckedRecursively, $toggleNoteCheckedForTargets } from './checked-operations';
-import { $isInCheckList } from './note-marker';
-import { $getNoteChecked, $setNoteCheckedRaw } from '#client/editor/features/list-types/checked-state';
+import { $setNotesChecked } from './checked-operations';
+import { applies } from '../../../../headless/outline-tree/operations';
 import { SET_NOTE_CHECKED_COMMAND, ZOOM_TO_NOTE_COMMAND } from '#client/editor/foundation/commands';
 import type { SetNoteCheckedPayload } from '#client/editor/foundation/commands';
 import { isBulletHit, isCheckboxHit } from '#client/editor/outline/bullet-hit-test';
@@ -147,15 +147,13 @@ const registerChecklistBulletZoomGuard = (editor: LexicalEditor) => {
         ? $resolveRootTargets(selectedItems)
         : [clicked];
 
-      // Lexical's checklist keys act only on a check list's focused item; elsewhere focus moves to
-      // the editor, keeping its caret, so typing never lands in a field focused before the click.
+      // Focus moves to the editor, keeping its caret, so typing never lands in a field focused before the click.
       const root = editor.getRootElement();
-      if ($isInCheckList(clicked)) {
-        listItem.focus();
-      } else if (root && !root.contains(document.activeElement)) {
+      if (root && !root.contains(document.activeElement)) {
         root.focus({ preventScroll: true });
       }
-      $toggleNoteCheckedForTargets(targets);
+      // A toggle the text format can't hold, such as checking a note with no text to strike through, does nothing.
+      applies(() => $setNotesChecked(targets, 'toggle'));
     });
   };
 
@@ -177,11 +175,8 @@ export function CheckListPlugin() {
   useEffect(() => {
     installOutlineSelectionHelpers(editor);
 
-    const listTypeByKey = new Map<string, string>();
-
     return mergeRegister(
       registerChecklistBulletZoomGuard(editor),
-      registerCheckList(editor),
       editor.registerCommand(
         SET_NOTE_CHECKED_COMMAND,
         (payload) => {
@@ -189,59 +184,12 @@ export function CheckListPlugin() {
           if (targets.length === 0) {
             return false;
           }
-          const state = payload.state;
-
-          if (state === 'checked' || state === 'unchecked') {
-            const targetState = state === 'checked';
-            for (const target of targets) {
-              $setNoteCheckedRecursively(target, targetState);
-            }
-            return true;
-          }
-
-          $toggleNoteCheckedForTargets(targets);
+          // A change the text format can't hold, such as checking a note with no text to strike through, does nothing.
+          applies(() => $setNotesChecked(targets, payload.state));
           return true;
         },
         COMMAND_PRIORITY_LOW
       ),
-      editor.registerNodeTransform(ListNode, (node) => {
-        const key = node.getKey();
-        if (!node.isAttached()) {
-          listTypeByKey.delete(key);
-          return;
-        }
-        const prevType = listTypeByKey.get(key);
-        const nextType = node.getListType();
-        if (prevType === nextType) {
-          return;
-        }
-        listTypeByKey.set(key, nextType);
-
-        if (nextType === 'check') {
-          for (const child of node.getChildren()) {
-            if ($isListItemNode(child)) {
-              const stored = $getNoteChecked(child);
-              if (stored !== undefined) {
-                child.setChecked(stored);
-              }
-            }
-          }
-        }
-      }),
-      editor.registerNodeTransform(ListItemNode, (node) => {
-        const parent = node.getParent();
-        if (!$isListNode(parent)) {
-          return;
-        }
-        if (parent.getListType() !== 'check') {
-          return;
-        }
-        const current = node.getChecked();
-        const stored = $getNoteChecked(node);
-        if (current !== stored && (current || stored !== undefined)) {
-          $setNoteCheckedRaw(node, current);
-        }
-      }),
     );
   }, [editor]);
 

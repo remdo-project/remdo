@@ -7,8 +7,8 @@ import { $getListItemByKey, getContentSiblings } from '#client/editor/outline/li
 import { noteMarkerAttributes } from '#client/editor/outline/note-marker-attributes';
 import { $noteMarkerViews, setAttributes } from './note-marker';
 
-/** Numbers notes, which depend on their siblings; each note's other marker attributes are written
- *  as Lexical renders it. */
+/** Numbers notes, which depends on their siblings; each note's other marker attributes are written as
+ *  Lexical renders it. */
 export function NoteMarkerPlugin() {
   const [editor] = useLexicalComposerContext();
 
@@ -26,9 +26,7 @@ export function NoteMarkerPlugin() {
           const notes = getContentSiblings(list);
           $noteMarkerViews(notes).forEach((view, index) => {
             const element = editor.getElementByKey(notes[index]!.getKey());
-            if (element instanceof HTMLElement) {
-              setAttributes(element, { 'data-number': noteMarkerAttributes(view)['data-number'] });
-            }
+            if (element instanceof HTMLElement) setAttributes(element, { 'data-number': noteMarkerAttributes(view)['data-number'] });
           });
         }
       });

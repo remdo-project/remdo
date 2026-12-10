@@ -11,7 +11,7 @@ import { $getContiguousSelectionHeads, $getSelectedNotes } from './heads';
 import type { ProgressiveSelectionState, SnapPayload } from './resolve';
 import {
   $createSnapPayload,
-  computeStructuralRangeFromHeads,
+  $computeStructuralRangeFromHeads,
   $inferPointerProgressionState,
   $resolveSelectionPointItem,
   $selectionMatchesPayload,
@@ -32,7 +32,7 @@ export type StructuralReshape =
 function $rangeFromReplayPlan(plan: Extract<ProgressivePlan, { type: 'range' }>): OutlineSelectionRange | null {
   const start = $getListItemByKey(plan.startKey);
   const end = $getListItemByKey(plan.endKey);
-  return start && end ? computeStructuralRangeFromHeads([start, end]) : null;
+  return start && end ? $computeStructuralRangeFromHeads([start, end]) : null;
 }
 
 // Re-replay a structural ladder against the live tree and return the reshaped
@@ -307,7 +307,7 @@ export function $computeOutlineSelectionSnapshot({
   }
 
   const headItems = selection.isCollapsed() ? (anchorItem ? [anchorItem] : []) : $getContiguousSelectionHeads(selection);
-  structuralRange = computeStructuralRangeFromHeads(headItems);
+  structuralRange = $computeStructuralRangeFromHeads(headItems);
   if (headItems.length > 0 && !structuralRange) {
     reportInvariant({
       message: 'Structural range missing despite non-empty heads',

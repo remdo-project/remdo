@@ -1,60 +1,75 @@
 # List types
 
-[Editor notes](./note-model.md#note-kinds) support the outliner's markers,
+[Outline notes](./note-model.md#note-kinds) support the outliner's markers,
 checkboxes, their placement and conversion, and checked state, including target
 resolution for checked-state changes.
 [Selection states](./selection.md#selection-states) and [note ranges](./selection.md#note-ranges) are defined by Selection.
 
 ## Markers and checkboxes
 
-Each note has its own marker and checkbox, as the
-[text format](../../format.md) holds them.
+Each [outline note](./note-model.md#note-kinds) has its own marker and
+optional checkbox, as the [text format](../../format.md) holds them.
 
 - **Bullet:** shows a bullet.
 - **Number:** shows its start when it has one, otherwise one more than the
   sibling before it when that sibling is numbered, otherwise 1.
-- **Heading:** shows a bullet, with its text styled by its level.
-- **Checkbox:** none, open, or checked, shown after the marker whatever the
-  marker is.
+- **Heading:** shows a bullet, with its text styled by its level. A heading's
+  level is one more than its parent heading's, or 1 under a document.
+- **Checkbox:** shows after the marker, checked when the note is.
+
+Sibling outline notes read as one list type, and the top-level notes as
+another:
+
+- **Check list:** every one is a bullet with a checkbox.
+- **Headings:** otherwise, when the first one is a heading.
+- **Numbered list:** otherwise, when the first one is numbered.
+- **Bulleted list:** otherwise.
+
+A file can give siblings markers that read as no one list type, or headings
+other levels; they read as written.
 
 ## Placement
 
-A note lands where it is created, by `Enter`, a split, an append or a paste,
-and where it moves under a new parent; reordering among the same siblings
-changes nothing. In this section, siblings are outline notes other than
-headings. A landing note other than a heading takes:
+A note lands where it is created, by `Enter`, a split, an append, a paste or
+an [insert](./note-operations.md#operations), and where it moves under a new
+parent; reordering among the same siblings changes nothing. In this section,
+siblings are outline notes, and notes landing together are judged by the
+siblings that stay. A landing outline note takes the marker and checkbox of
+the sibling before it, otherwise after it, without a number's start; with no
+sibling it keeps its own. A landing heading, and each heading under it, takes
+the level its place gives.
 
-- **Marker:** that of the sibling before it, otherwise after it, otherwise its
-  parent's, without a start; under a heading or at the top level it is a
-  bullet.
-- **Checkbox:** an open one when every other sibling has a checkbox, or, as a
-  first child, when every sibling of its parent has one; otherwise none. A
-  checked note keeps its checkbox.
-
-A heading or body keeps its own kind wherever it lands, within what the
-[text format](../../format.md) can hold.
+A body keeps its kind wherever it lands. A landing the
+[text format](../../format.md) can't hold, such as a heading under a list item,
+is refused.
 
 ## Type conversion
 
-Converting acts on a note's children other than headings; deeper notes keep
-theirs.
+Setting a note's children to a list type acts on its outline children;
+deeper notes keep theirs, apart from the levels of headings under a child that
+becomes a heading.
 
-- **To bullet or number:** each takes that marker, keeping its checkbox.
-- **To check:** each without a checkbox takes an open one, keeping its marker.
-- **Removing checkboxes:** each open checkbox is removed; checked notes keep
-  theirs.
+- **Check list:** each becomes a bullet with a checkbox.
+- **Headings:** each becomes a heading at the level its place gives, without a
+  checkbox.
+- **Numbered or bulleted list:** each takes that marker without a checkbox; a
+  number keeps its start.
 
-The children are a check list when every one has a checkbox.
+Setting a list type that would change no child changes nothing. A conversion
+the text format can't hold, such as headings with headings under them becoming
+list items, is refused.
 
 ## Checked state
 
-A note is checked when its checkbox is checked. Checking a note without a
-checkbox gives it a checked one, and unchecking leaves an open one. Checked
-state survives conversion, reload, and collaboration. Bodies have no
-checked state.
+A note is checked or unchecked, whatever its list type, and checking or
+unchecking it changes only that. Checked state survives conversion, reload, and
+collaboration, as far as the [text format](../../format.md#note-model) holds
+it; an operation that would leave a checked note with neither a checkbox nor
+text to strike through is refused. Bodies have no checked state.
 
 Setting a note's checked state is recursive: the note and all of its
-descendants take the same state.
+descendants take the same state. A target whose change is refused keeps its
+state while the other targets change.
 
 A checked note reads as complete, whatever the state of its descendants. A
 checked note whose descendants are not all checked additionally marks that its
@@ -67,8 +82,9 @@ unchecked, and existing descendants retain their states.
 
 ### Toggling
 
-Toggling sets a target's notes and all their descendants to one state:
-unchecked when every one of them is already checked, otherwise checked.
+Toggling checks the targets' notes and all their descendants, and unchecks
+them instead when checking would change none of them, as when every one is
+already checked.
 
 [A caret or inline text selection](./selection.md#selection-states) in an [outline selection region](./selection.md#selection-states) targets the editor
 note owning the region; [Body](./body.md#selection-and-structural-targeting) owns the mapping from a

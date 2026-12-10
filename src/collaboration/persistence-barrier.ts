@@ -1,5 +1,7 @@
 import type { HocuspocusProvider } from '@hocuspocus/provider';
-import { decodePersistenceMessage, encodePersistenceMessage, PERSIST_TIMEOUT_MS } from '#platform/net/persistence-barrier';
+import { decodePersistenceMessage, encodePersistenceMessage } from '#platform/net/persistence-barrier';
+
+const PERSIST_TIMEOUT_MS = 15_000;
 
 let nextRequestId = 0;
 
@@ -21,7 +23,7 @@ export function requestPersistence(provider: HocuspocusProvider): Promise<void> 
     }
     function onStateless({ payload }: { payload: string }) {
       const message = decodePersistenceMessage(payload);
-      if (message?.id !== id) return;
+      if (!message || !('id' in message) || message.id !== id) return;
       settle(message.type === 'persisted' ? undefined : new Error('Collaboration persistence failed.'));
     }
     function onClose() {

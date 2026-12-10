@@ -4,17 +4,10 @@ import type { RootNode } from 'lexical';
 import { $createParagraphNode, $setState } from 'lexical';
 
 import { reportInvariant } from '#client/editor/foundation/invariant';
-import { getBodyWrapper, getPreviousContentSibling, insertBefore, isChildrenWrapper } from '#client/editor/outline/list-structure';
+import { getPreviousContentSibling, insertBefore, isChildrenWrapper } from '#client/editor/outline/list-structure';
 import { getWrapperForContent } from '#client/editor/outline/selection/tree';
 import { createUniqueNoteId } from '#domain/notes/ids';
 import { noteIdState } from '#client/editor/runtime/note-ids/note-id-state';
-
-// A children-wrapper is correctly placed when it directly follows its content
-// item, or follows that content item's body-wrapper (which sits in between).
-function $isContentImmediatelyBeforeWrapper(content: ListItemNode, wrapper: ListItemNode): boolean {
-  const previous = wrapper.getPreviousSibling();
-  return previous === content || previous === getBodyWrapper(content);
-}
 
 export function $normalizeOutlineRoot(
   root: RootNode,
@@ -45,17 +38,15 @@ function $ensureSingleListRoot(root: RootNode, options?: { skipOrphanWrappers?: 
     return;
   }
 
-  // Ensure exactly one root list, preferring the existing list type when present.
+  // Ensure exactly one root list; notes hold their own markers, so lists have no type of their own.
   const rootChildren = root.getChildren();
   const firstChild = rootChildren[0];
-  const existingList = rootChildren.find($isListNode);
-  const canonicalListType = existingList?.getListType() ?? 'bullet';
 
   let canonicalList: ListNode;
   if ($isListNode(firstChild)) {
     canonicalList = firstChild;
   } else {
-    canonicalList = $createListNode(canonicalListType);
+    canonicalList = $createListNode('bullet');
     if (firstChild) {
       firstChild.insertBefore(canonicalList);
     } else {
@@ -64,12 +55,10 @@ function $ensureSingleListRoot(root: RootNode, options?: { skipOrphanWrappers?: 
   }
 
   // Move/merge all other root children into the canonical list.
-  const mergeType = canonicalList.getListType();
   for (const child of rootChildren) {
     if (child === canonicalList) continue;
 
-    // Merge lists of the same type by lifting their items.
-    if ($isListNode(child) && child.getListType() === mergeType) {
+    if ($isListNode(child)) {
       canonicalList.append(...child.getChildren()); // moves nodes, keeps keys
       child.remove();
       continue;
@@ -138,7 +127,7 @@ function hasOrphanWrapper(list: ListNode): boolean {
         return true;
       }
 
-      if (!$isContentImmediatelyBeforeWrapper(previousContent, child)) {
+      if (child.getPreviousSibling() !== previousContent) {
         return true;
       }
 
@@ -197,7 +186,7 @@ function normalizeOrphanWrappers(list: ListNode): void {
       continue;
     }
 
-    if ($isContentImmediatelyBeforeWrapper(previousContent, child)) {
+    if (child.getPreviousSibling() === previousContent) {
       const nested = child.getFirstChild();
       if ($isListNode(nested)) {
         stack.push({
@@ -209,8 +198,8 @@ function normalizeOrphanWrappers(list: ListNode): void {
       continue;
     }
 
-    // The previous note's own children-wrapper (looking past its body-wrapper)
-    // is where this orphan duplicate merges back in.
+    // The previous note's own children-wrapper is where this orphan duplicate
+    // merges back in.
     const previousWrapper = getWrapperForContent(previousContent);
     if (previousWrapper) {
       reportInvariant({

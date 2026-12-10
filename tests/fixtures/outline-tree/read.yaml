@@ -1,0 +1,186 @@
+# Each case reads a Markdown source as the outline tree, as Python's read
+# (backend/workspaces/test_text_format.py) and TypeScript's readDocument
+# (src/headless/text-format/text-format.spec.ts) do. A case leaves out what most notes hold: a
+# document or note without an ID, an outline note's bullet marker, no checkbox, name, runs or
+# children, a text run without marks, and cache IDs, which reading never gives.
+
+- name: a document reads as its headings, list items and the bodies between them
+  source: |
+    # Trip
+
+    * [ ] Book flights
+        - id:: k3x9
+        > Seats 14A.
+    - Hotel
+  children:
+    - kind: outline
+      marker: { kind: heading, level: 1 }
+      runs: [{ kind: text, text: Trip }]
+      children:
+        - kind: outline
+          checkbox: open
+          runs: [{ kind: text, text: Book flights }]
+          id: k3x9
+          children: [{ kind: body, blocks: [[{ kind: text, text: Seats 14A. }]] }]
+        - { kind: outline, runs: [{ kind: text, text: Hotel }] }
+
+- name: an ID ending in a character outside the format's whitespace is invalid
+  source: "- a\n    - id:: k3x9\x85\n"
+  children: [{ kind: outline, runs: [{ kind: text, text: a }] }]
+
+- name: a note's first ID line decides its ID, even an invalid one
+  source: |
+    - a
+        - id:: two words
+        - id:: good
+  children: [{ kind: outline, runs: [{ kind: text, text: a }] }]
+
+- name: an ID line may carry a checkbox
+  source: |
+    - a
+        - [ ] id:: boxed
+  children: [{ kind: outline, runs: [{ kind: text, text: a }], id: boxed }]
+
+- name: an ID reads as its escapes and entities decode
+  source: |
+    - a
+        - id:: &#120;
+  children: [{ kind: outline, runs: [{ kind: text, text: a }], id: x }]
+
+- name: an escaped underscore in an ID makes it invalid
+  source: |
+    - a
+        - id:: a\_b
+  children: [{ kind: outline, runs: [{ kind: text, text: a }] }]
+
+- name: an ID outside the note ID alphabet is invalid
+  source: |
+    - a
+        - id:: a/b
+  children: [{ kind: outline, runs: [{ kind: text, text: a }] }]
+
+- name: a note after a first property line keeps its number
+  source: |
+    3. id:: x
+    4. four
+  id: x
+  children: [{ kind: outline, marker: { kind: number, start: 4 }, runs: [{ kind: text, text: four }] }]
+
+- name: hard breaks in a row read as one
+  source: "a\\\n\\\nb\n"
+  children: [{ kind: body, blocks: [[{ kind: text, text: a }, { kind: break }, { kind: text, text: b }]] }]
+
+- name: a heading on a list item's marker line is its child body
+  source: |
+    - # heading
+  children: [{ kind: outline, children: [{ kind: body, blocks: [[{ kind: verbatim, text: "# heading" }]] }] }]
+
+- name: a quote on a list item's marker line is its child body, without the quote
+  source: |
+    - > quote
+  children: [{ kind: outline, children: [{ kind: body, blocks: [[{ kind: text, text: quote }]] }] }]
+
+- name: a list item on a list item's marker line is its child
+  source: |
+    - - nested
+  children: [{ kind: outline, children: [{ kind: outline, runs: [{ kind: text, text: nested }] }] }]
+
+- name: a paragraph under a blank marker line is the item's child body
+  source: |
+    -
+      below
+  children: [{ kind: outline, children: [{ kind: body, blocks: [[{ kind: text, text: below }]] }] }]
+
+- name: a body keeps whitespace outside the format's set, and other spaces after a hard break
+  source: "- n\n    > a\\\n    > \u3000b\\\n    > \uFEFF\\\n    > c\n"
+  children:
+    - kind: outline
+      runs: [{ kind: text, text: n }]
+      children:
+        - kind: body
+          blocks:
+            - - { kind: text, text: a }
+              - { kind: break }
+              - { kind: text, text: "\u3000b" }
+              - { kind: break }
+              - { kind: text, text: "\uFEFF" }
+              - { kind: break }
+              - { kind: text, text: c }
+
+- name: a quoted body keeps other spaces after its marker and on a lazy line
+  source: "- n\n    > a\\\n    >\u3000b\\\n    \u3000c\n"
+  children:
+    - kind: outline
+      runs: [{ kind: text, text: n }]
+      children:
+        - kind: body
+          blocks:
+            - - { kind: text, text: a }
+              - { kind: break }
+              - { kind: text, text: "\u3000b" }
+              - { kind: break }
+              - { kind: text, text: "\u3000c" }
+
+- name: a verbatim note joins lines without a hard break past spaces and tabs only
+  source: "- <http://x>\\\\\n  \u3000b \n  \tc\n"
+  children: [{ kind: outline, runs: [{ kind: verbatim, text: "<http://x>\\\\ \u3000b  c" }] }]
+
+- name: a name holds letters, marks and numbers in words parted by spaces
+  source: "- Zoe\u0308  2:: c\n"
+  # eslint-disable-next-line yaml/plain-scalar -- An escape shows the combining mark.
+  children: [{ kind: outline, name: "Zoe\u0308  2", runs: [{ kind: text, text: c }] }]
+
+- name: text whose `::` follows any other character has no name
+  source: "- a~~b~~c:: x\n- e-mail:: x\n- a\u2028b:: c\n"
+  children:
+    - kind: outline
+      runs: [{ kind: text, text: a }, { kind: text, text: b, marks: [strike] }, { kind: text, text: "c:: x" }]
+    - { kind: outline, runs: [{ kind: text, text: "e-mail:: x" }] }
+    - { kind: outline, runs: [{ kind: text, text: "a\u2028b:: c" }] }
+
+- name: a date link reads as a date only when it names a real one, from year 1
+  source: "- [a](date:2026-02-30) [b](date:0000-01-01) [c](date:2024-02-29)\n"
+  children:
+    - kind: outline
+      runs:
+        - { kind: link, href: "date:2026-02-30", runs: [{ kind: text, text: a }] }
+        - { kind: text, text: " " }
+        - { kind: link, href: "date:0000-01-01", runs: [{ kind: text, text: b }] }
+        - { kind: text, text: " " }
+        # eslint-disable-next-line yaml/plain-scalar -- PyYAML reads a bare ISO date as a date.
+        - { kind: date, date: "2024-02-29" }
+
+- name: front matter is the document's first body
+  source: |
+    ---
+    title: Trip
+    ---
+
+    # Trip
+  children:
+    - { kind: body, blocks: [[{ kind: verbatim, text: "---\ntitle: Trip\n---" }]] }
+    - { kind: outline, marker: { kind: heading, level: 1 }, runs: [{ kind: text, text: Trip }] }
+
+- name: CRLF and CR end lines as LF does
+  source: "- a\r\n- b\rc\n"
+  children:
+    - { kind: outline, runs: [{ kind: text, text: a }] }
+    - { kind: outline, runs: [{ kind: text, text: b c }] }
+
+- name: a setext heading is a heading
+  source: |
+    Title
+    =====
+  children: [{ kind: outline, marker: { kind: heading, level: 1 }, runs: [{ kind: text, text: Title }] }]
+
+- name: an indented top-level body stays a top-level body
+  source: "  - b\n  > q\n"
+  children:
+    - { kind: outline, runs: [{ kind: text, text: b }] }
+    - { kind: body, blocks: [[{ kind: verbatim, text: "> q" }]] }
+
+- name: an ID line holding more than its property is a note
+  source: |
+    - id:: x
+      - child
+  children: [{ kind: outline, name: id, runs: [{ kind: text, text: x }], children: [{ kind: outline, runs: [{ kind: text, text: child }] }] }]

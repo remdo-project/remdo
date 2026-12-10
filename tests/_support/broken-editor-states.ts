@@ -1,25 +1,22 @@
-import { buildFixtureState, editNotes } from './markdown-fixture';
+import { editorState, note, text, wrapper } from './editor-states';
 
 /**
  * Invalid editor states, which test documents can't hold, shared by schema-check and load-time repair
- * tests: the shapes older saves, imports, other writers or merged concurrent edits can hand the
- * editor. Each is a test document with edits applied.
+ * tests: the shapes other writers or merged concurrent edits can hand the editor.
  */
 export const brokenEditorStates = {
-  missingNoteId: () => editNotes(buildFixtureState('- note1'), {
-    note1: ({ noteId, ...note }) => note,
-  }),
-  duplicateNoteId: () => editNotes(buildFixtureState('- note1\n    - id:: duplicated\n- note2'), {
-    note2: (note) => ({ ...note, noteId: 'duplicated' }),
-  }),
-  wrapperWithoutPreviousNote: () => editNotes(
-    buildFixtureState('- orphaning\n    - note1-child-of-orphaned-wrapper\n        - id:: note1\n- note3-root-2nd-child\n    - id:: note3'),
-    { orphaning: () => [] },
+  missingNoteId: editorState(note(undefined, 1, [text('note1')])),
+  duplicateNoteId: editorState(
+    note('duplicated', 1, [text('note1')]),
+    note('duplicated', 2, [text('note2')]),
   ),
-  wrapperAfterWrapper: () => editNotes(
-    buildFixtureState(
-      '- note1\n    - note2-valid-child\n        - id:: note2\n- orphaning\n    - note3-child-of-orphaned-wrapper\n        - id:: note3',
-    ),
-    { orphaning: () => [] },
+  wrapperWithoutPreviousNote: editorState(
+    wrapper(2, [note('note1', 1, [text('note1-child-of-orphaned-wrapper')], { indent: 1 })]),
+    note('note3', 2, [text('note3-root-2nd-child')]),
+  ),
+  wrapperAfterWrapper: editorState(
+    note('note1', 1, [text('note1')]),
+    wrapper(2, [note('note2', 1, [text('note2-valid-child')], { indent: 1 })]),
+    wrapper(3, [note('note3', 1, [text('note3-child-of-orphaned-wrapper')], { indent: 1 })]),
   ),
 };

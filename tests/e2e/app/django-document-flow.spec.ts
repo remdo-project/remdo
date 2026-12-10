@@ -1,3 +1,4 @@
+import { notebookRoom } from '#platform/net/notebook-room';
 import { expectCollaborationDenied } from '../_support/documents';
 import { expect, guardedTest as test, signOutFromHeader } from '#e2e/fixtures';
 import type { Page } from '#e2e/fixtures';
@@ -12,11 +13,11 @@ async function signIn(page: Page, account: { email: string; password: string }) 
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.waitForURL(url => url.pathname === '/', { waitUntil: 'load' });
   await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByRole('group', { name: 'Current Server', exact: true })
-    .getByRole('button', { name: 'New Document', exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Notebooks', exact: true })
+    .getByRole('button', { name: 'My notebook', exact: true }).first()).toBeVisible();
 }
 
-test('Django sign-in, document creation, collaboration, reopen, and account isolation', async ({ browser, contextOptions, page }) => {
+test('Django sign-in, notebook creation, collaboration, reopen, and account isolation', async ({ browser, contextOptions, page }) => {
   // Three sign-ins and full-page reloads share this scenario's test budget.
   test.setTimeout(60_000);
   const account = createTestAuthAccount();
@@ -24,8 +25,8 @@ test('Django sign-in, document creation, collaboration, reopen, and account isol
   await provisionDjangoUser(account);
   await provisionDjangoUser(otherAccount);
   await signIn(page, account);
-  await page.getByRole('button', { name: 'New document', exact: true }).click();
-  await page.getByRole('dialog', { name: 'New document' }).getByRole('button', { name: 'Create document' }).click();
+  await page.getByRole('button', { name: 'New notebook', exact: true }).click();
+  await page.getByRole('dialog', { name: 'New notebook' }).getByRole('button', { name: 'Create notebook' }).click();
   await expect(page).toHaveURL(/\/n\/[A-Za-z0-9]+$/u);
   const documentUrl = page.url();
   const docId = new URL(documentUrl).pathname.slice(3);
@@ -62,5 +63,5 @@ test('Django sign-in, document creation, collaboration, reopen, and account isol
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
   await signIn(page, otherAccount);
   await expect(page.locator(`[data-home-document-ref="${docId}"]`)).toHaveCount(0);
-  await expectCollaborationDenied(page, docId);
+  await expectCollaborationDenied(page, notebookRoom(docId));
 });

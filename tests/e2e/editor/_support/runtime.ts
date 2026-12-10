@@ -1,8 +1,8 @@
-import type { Fixture } from '#tools/fixtures';
 import { expect, setExpectedConsoleIssues } from '#e2e/fixtures';
 import type { Page } from '#e2e/fixtures';
 import { parseDocumentRef } from '#document-routes';
 import { ensureReady, getEditorState, load } from './bridge';
+import type { EditorStart } from './bridge';
 import { editorLocator } from './locators';
 import { createEditorDocumentPath } from './routes';
 
@@ -46,12 +46,12 @@ export async function createEditorHarness(page: Page, docId: string) {
 
   return {
     docId,
-    load: (fixture: Fixture, options?: EditorLoadOptions) => {
+    load: (start: EditorStart, options?: EditorLoadOptions) => {
       const expectedCodes = options?.expectedConsoleIssues;
       if (expectedCodes?.length) {
         setExpectedConsoleIssues(page, expectedCodes);
       }
-      return load(page, fixture);
+      return load(page, start);
     },
     getEditorState: () => getEditorState(page),
   };

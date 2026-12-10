@@ -1,78 +1,83 @@
 import { request } from 'playwright';
 import { describe, expect, it } from 'vitest';
 import type { APIRequestContext } from '@playwright/test';
-import { fixtureComparableState } from '#tests-common/editor-state';
+import type { components } from '#platform/http/api-schema';
 import { resolveApiServerOrigin } from '#platform/net/origins';
 import { authenticateDjangoTestUser } from '#tests-common/django-auth';
+import { createUniqueNoteId } from '#domain/notes/ids';
 import { provisionDjangoUser } from '#tools/django-user';
-import { createFixtureDocument } from '#tools/fixture-document';
-import { readFixtureState } from '#tools/fixtures';
+import { createFixtureNotebooks } from '#tools/fixture-notebook';
+import { readFixtureMarkdown } from '#tools/fixtures';
 import STABLE_AUTH_USERS from '../../../backend/fixtures/development-users.json';
 import { resetDevelopmentData } from '../../../tools/dev/reset-development-data';
-import { withHeadlessEditor } from '../../../src/headless/headless-editor';
 
-async function documents(client: APIRequestContext) {
-  const response = await client.get('/api/documents', { failOnStatusCode: true });
-  return await response.json() as Array<{ id: string; title: string }>;
+async function notebooks(client: APIRequestContext) {
+  const response = await client.get('/api/notes/me', { params: { depth: 1 }, failOnStatusCode: true });
+  return (await response.json() as { children: Array<{ ref: string; text: string }> }).children;
 }
 
-async function readContent(id: string) {
-  const state = await withHeadlessEditor(id, (editor) => editor.getEditorState().toJSON());
-  return fixtureComparableState(state, id).root;
+async function readme(client: APIRequestContext, notebook: string) {
+  const response = await client.get(`/api/notes/${notebook}/README.md`, { params: { content: 'true' }, failOnStatusCode: true });
+  return (await response.json() as components['schemas']['DocumentNote']).content;
 }
 
-// This exercises two full resets and durable content loading across both accounts.
-// The server flush interval is part of each newly seeded document's completion.
+/** The caller's role in each shared notebook, by name. */
+async function roles(client: APIRequestContext) {
+  const response = await client.get('/api/notebooks', { failOnStatusCode: true });
+  const sharing = await response.json() as components['schemas']['NotebookSharing'][];
+  const names = new Map((await notebooks(client)).map(({ ref, text }) => [ref, text]));
+  return Object.fromEntries(sharing
+    .map(({ id, role }) => [names.get(id)!, role] as const)
+    .filter(([name]) => name.startsWith('shared: ')));
+}
+
 describe('development fixture setup', { timeout: 60_000 }, () => {
-  it('recreates complete fixtures while preserving unrelated documents and revoking old sessions', async () => {
+  it('recreates complete fixtures while preserving unrelated notebooks and revoking old sessions', async () => {
     const baseURL = resolveApiServerOrigin();
     const admin = await request.newContext({ baseURL });
     const charlie = await request.newContext({ baseURL });
     const user = await request.newContext({ baseURL });
     const unrelated = { email: 'fixture-charlie@example.test', name: 'Charlie', password: 'charlie-password-1234' };
     try {
-      const initial = await readFixtureState('basic');
-      const second = await readFixtureState('flat');
+      const basic = await readFixtureMarkdown('basic');
+      const flat = await readFixtureMarkdown('flat');
+      const tree = await readFixtureMarkdown('tree');
       expect(await resetDevelopmentData(new Map([
-        ['reset-contract', initial], ['second-fixture', second],
-      ]))).toEqual({ documentCount: 4, userCount: 2 });
+        ['reset-contract', basic], ['second-fixture', flat], ['tree', tree],
+      ]))).toEqual({ notebookCount: 12, userCount: 3 });
       await authenticateDjangoTestUser(user, baseURL, STABLE_AUTH_USERS.user);
-      const userDocuments = await documents(user);
-      expect(userDocuments.map(({ title }) => title).sort()).toEqual([
-        'New Document', 'fixture: reset-contract', 'fixture: second-fixture',
+      const userNotebooks = await notebooks(user);
+      expect(userNotebooks.map(({ text }) => text).sort()).toEqual([
+        'My notebook', 'fixture: reset-contract', 'fixture: second-fixture', 'fixture: tree',
+        'shared: admin can view', 'shared: user can edit, guest can view', 'shared: user can view',
       ]);
-      for (const [title, content] of [['fixture: reset-contract', initial], ['fixture: second-fixture', second]] as const) {
-        const document = userDocuments.find((entry) => entry.title === title)!;
-        expect(await readContent(document.id)).toEqual(fixtureComparableState(content, document.id).root);
+      expect(await roles(user)).toEqual({
+        'shared: admin can view': 'owner',
+        'shared: user can edit, guest can view': 'edit',
+        'shared: user can view': 'view',
+      });
+      for (const [name, content] of [['fixture: reset-contract', basic], ['fixture: second-fixture', flat]] as const) {
+        expect(await readme(user, userNotebooks.find(({ text }) => text === name)!.ref)).toBe(content);
       }
       await authenticateDjangoTestUser(admin, baseURL, STABLE_AUTH_USERS.admin);
-      const first = (await documents(admin)).find(({ title }) => title === 'fixture: reset-contract')!;
-      expect(await readContent(first.id)).toEqual(fixtureComparableState(initial, first.id).root);
+      const first = (await notebooks(admin)).find(({ text }) => text === 'fixture: reset-contract')!;
       await provisionDjangoUser(unrelated);
-      const preserved = await createFixtureDocument({ email: unrelated.email, title: 'Keep' }, initial);
+      const preserved = createUniqueNoteId();
+      await createFixtureNotebooks([{ email: unrelated.email, id: preserved, name: 'Keep', readme: basic }]);
       await authenticateDjangoTestUser(charlie, baseURL, unrelated);
 
-      const restored = await readFixtureState('flat');
-      await resetDevelopmentData(new Map([['reset-contract', restored]]));
+      await resetDevelopmentData(new Map([['reset-contract', flat], ['tree', tree]]));
       expect((await admin.get('/api/current-user')).status()).toBe(403);
-      expect(await documents(charlie)).toContainEqual(expect.objectContaining({ id: preserved, title: 'Keep' }));
-      expect(await readContent(preserved)).toEqual(fixtureComparableState(initial, preserved).root);
+      expect(await notebooks(charlie)).toContainEqual(expect.objectContaining({ ref: preserved, text: 'Keep' }));
+      expect(await readme(charlie, preserved)).toBe(basic);
       await authenticateDjangoTestUser(admin, baseURL, STABLE_AUTH_USERS.admin);
-      const replacement = (await documents(admin)).find(({ title }) => title === first.title)!;
-      expect(replacement.id).not.toBe(first.id);
-      expect(await readContent(replacement.id)).toEqual(fixtureComparableState(restored, replacement.id).root);
+      const replacement = (await notebooks(admin)).find(({ text }) => text === first.text)!;
+      expect(replacement.ref).not.toBe(first.ref);
+      expect(await readme(admin, replacement.ref)).toBe(flat);
     } finally {
       await admin.dispose();
       await charlie.dispose();
       await user.dispose();
     }
-  });
-
-  it('fails setup when fixture content cannot be loaded', async () => {
-    const content = await readFixtureState('basic');
-    content.root.children[0]!.type = 'unregistered-fixture-node';
-    await provisionDjangoUser(STABLE_AUTH_USERS.admin);
-    await expect(createFixtureDocument({ email: STABLE_AUTH_USERS.admin.email, title: 'Invalid' }, content))
-      .rejects.toThrow();
   });
 });

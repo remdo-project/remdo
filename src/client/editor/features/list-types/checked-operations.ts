@@ -1,29 +1,44 @@
 import type { ListItemNode } from '@lexical/list';
-import { getSubtreeItems } from '#client/editor/outline/selection/tree';
-import { $setNoteCheckedRaw } from './checked-state';
-import { $isInCheckList } from './note-marker';
-import { $isNoteSubtreeChecked } from './checked-subtree';
+import type { SetNoteCheckedPayload } from '#client/editor/foundation/commands';
+import { $requireContentItemNoteId } from '#client/editor/outline/schema';
+import { $applyTree } from '../../../../headless/outline-tree/apply';
+import { applyOperations, Refusal, Unchanged } from '../../../../headless/outline-tree/operations';
+import { $readTree } from '../../../../headless/outline-tree/read';
+import type { Document } from '../../../../headless/outline-tree/tree';
 
-const $setNoteCheckedForSingleNode = (node: ListItemNode, checked: boolean) => {
-  $setNoteCheckedRaw(node, checked);
-  if ($isInCheckList(node)) {
-    node.setChecked(checked);
-  }
-};
+/** `tree` with each target and its descendants set as Set checked does, with the first Refusal of a target it skips. */
+function checkedTargets(tree: Document, targets: readonly string[], checked: boolean): [Document, Refusal | undefined] {
+  let refusal: Refusal | undefined;
+  const changed = targets.reduce((current, target) => {
+    try {
+      return applyOperations(current, [{ op: 'setChecked', target, checked }]).tree;
+    } catch (error) {
+      if (!(error instanceof Refusal)) throw error;
+      if (!(error instanceof Unchanged)) refusal ??= error;
+      return current;
+    }
+  }, tree);
+  return [changed, refusal];
+}
 
-// User-facing checklist actions always apply to a subtree so descendants match
-// the toggled root.
-export const $setNoteCheckedRecursively = (node: ListItemNode, checked: boolean) => {
-  for (const item of getSubtreeItems(node)) {
-    $setNoteCheckedForSingleNode(item, checked);
+/**
+ * `tree` with the targets checked, unchecked, or toggled: unchecked when checking would change none of them.
+ * A target Set checked refuses keeps its state; when that leaves every target unchanged, the Refusal is thrown.
+ */
+export function checkedTree(tree: Document, targets: readonly string[], state: SetNoteCheckedPayload['state']): Document {
+  let refusal: Refusal | undefined;
+  for (const checked of state === 'toggle' ? [true, false] : [state === 'checked']) {
+    const [changed, refused] = checkedTargets(tree, targets, checked);
+    if (changed !== tree) return changed;
+    refusal ??= refused;
   }
-};
+  if (refusal) throw refusal;
+  return tree;
+}
 
-// Toggling is one decision over the whole target set: it unchecks only when
-// every target is already complete. Shared so each toggling surface agrees.
-export const $toggleNoteCheckedForTargets = (targets: ListItemNode[]) => {
-  const allChecked = targets.every((target) => $isNoteSubtreeChecked(target));
-  for (const target of targets) {
-    $setNoteCheckedRecursively(target, !allChecked);
-  }
-};
+/** Set the targets' checked state as one change; a Refusal changes nothing. */
+export function $setNotesChecked(targets: readonly ListItemNode[], state: SetNoteCheckedPayload['state']): void {
+  const tree = $readTree();
+  const changed = checkedTree(tree, targets.map($requireContentItemNoteId), state);
+  if (changed !== tree) $applyTree(changed, tree);
+}

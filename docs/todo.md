@@ -35,37 +35,57 @@ implementation, and specification remain available in Git history as reference.
 Their future redesign does not require maintaining an operational legacy
 implementation.
 
+[Architecture](architecture.md) still presents the withdrawn design's
+source-server and multi-hub vocabulary as current. Replace it with the
+redesign's vocabulary when the redesign lands.
+
 ### Cross-source discovery
 
 - **Cross-document search.** Extend [discovery](principles.md#interaction-and-discovery) beyond one active document,
   including documents on connected servers. Settle query coverage, freshness,
   access changes, and unavailable sources before choosing direct document
   loading or a derived search index. Coordinate the UI, [note-link picker](specs/outliner/links.md#future), and
-  [MCP](#claude-mcp-save-a-conversation-to-remdo) through shared SDK operations. For documents in workspaces, the
-  [adoption plan](text-format-plan.md)'s Note layer stage covers search.
+  [MCP](#claude-mcp-save-a-conversation-to-remdo) through shared SDK operations. Notebooks
+  come first: Home and a notebook's document view list other notebooks' notes
+  through [Read with a query](specs/outliner/note-operations.md#read-with-a-query). A notebook's view lists other
+  notebooks' names and notes only with its own note results, so they stay
+  hidden while its document can't be searched; list them alone then. Later, if
+  wanted: recent notebooks for an empty query, fuzzy name matching, and
+  searching other notebooks cached offline.
 - **Unopened documents.** Settle host-owned acquisition of non-current documents,
-  content retention, and offline availability under the [open-document read boundary](specs/outliner/open-document.md#state-and-observation).
-  Reassess persisted user-data handles and document-specific kinds
-  against the [document registry](architecture.md#document-registry) and [offline inventory](architecture.md#future). The retired
+  content retention, and offline availability under the [editor-session read boundary](specs/outliner/editor-session.md#state-and-observation).
+  Reassess document-specific kinds
+  against the [app metadata](architecture.md#app-metadata) and [offline inventory](architecture.md#future). The retired
   projection-backed implementation remains historical evidence. Once decided,
   align the [note model](specs/outliner/note-model.md), architecture, and links owners.
+- **Notebook note search gaps.** [Read with a query](specs/outliner/note-operations.md#read-with-a-query)
+  reads a date as its label in the form `5 Jan 2026`, where a document's own
+  [search](specs/outliner/search.md#behavior) reads the label in the reader's
+  locale, so a query on a date can match differently in each. A notebook
+  whose document changes while it is read is left out of the matches without
+  saying so. A match in a multi-file notebook's other documents shows no
+  document or folder in its crumbs, since only a notebook's README opens in
+  the app. Each keystroke sends a read; an aborted one still scans on the
+  server.
 - **Overlapping server inventories.** When server discovery can expose one
   document through several servers, decide how its canonical server parent is
   selected and how aggregate membership reports duplicate, partial, or
   unavailable coverage. Preserve the [single-parent and membership distinction](specs/outliner/note-model.md#invariants),
   global document identity, and each server's authorization boundary; the
-  [account hierarchy](specs/outliner/user-data.md#hierarchy) does not establish a federation or authentication protocol.
+  [account root](specs/outliner/note-model.md#note-kinds) does not establish a federation or authentication protocol.
 - **External sources.** Test the [adapter direction](principles.md#multi-origin-direction) against calendar entries and
   email: find, address, link, and use their context while their content remains
   in its original source. Use concrete examples to settle identity, navigation,
   availability, and kind-specific capabilities before generalizing the SDK;
   connecting a source need not convert its content into an editable RemDo
-  document.
+  document. One shape to check with a read-only spike: each source kind's
+  adapter offers read, list, search, subscribe and invoke, shaped like MCP
+  resources and tools, and a source's fields are read-only named children.
   A calendar spike fit the note contract with no new availability state: an
   unreachable source is unavailable and a removed event is known absent. It
   stood alone as its own root, so a real connector still settles identity,
-  navigation, and placement under [User Data](specs/outliner/user-data.md#hierarchy), whose children and server
-  shape are fixed to documents.
+  navigation, and placement under the [account root](specs/outliner/note-model.md#note-kinds), whose children
+  are notebooks.
 
 ### Document exposure
 
@@ -95,77 +115,129 @@ checked against the viewer's own access, as in Notion and Confluence, cannot.
   through the record rather than the viewer's own access, and
   [public audiences](specs/access/access-control.md#future).
 
-### Note representation and history
+### Text format migration
 
-Decided: Markdown in the [RemDo text format](format.md) becomes the source of
-truth, with Yjs state as a cache and history kept in the database. The
-[adoption plan](text-format-plan.md) tracks the work, including search, note
-reads without an editor, history, backups and the `@lexical/y` move; its
-Cleanup stage folds the remaining items into their owners and removes this
-entry.
+Goal: every user's notes are documents in the [RemDo text format](format.md), kept in
+[notebooks](specs/notebooks/store.md) with their history. People edit them live in the editor, and agents
+and integrations change them as text through [note operations](specs/outliner/note-operations.md). Moving existing
+editor documents loses no note, and afterwards nothing reads editor documents.
 
-### Post-Hocuspocus simplification proposals
+Until cutover, the work lands on the integration branch `feat/text-format`,
+since `main` deploys to production:
 
-Proposals from a read-only assessment of what the Hocuspocus migration leaves
-over-general, given a full data reset with no migration or backward-compatibility
-obligation. Each was filtered by whether it would exist in a from-scratch
-Hocuspocus and Django design. They are candidates, not accepted work; resolve
-each against its current owner before acting, and remove entries that assessment
-rejects. Evidence and the rejected alternatives are recorded in
-`.agent/post-ysweet-simplifications.md`.
+- Topic branches merge into it through pull requests, and CI runs on those and
+  on pushes to it.
+- Each step deletes the editor-document code, tests and specification wording
+  it replaces, except what the exporter (`src/headless/editor-export.ts`)
+  imports, which moves beside it while its [stored cases](../tests/fixtures/editor-export/cases.json) keep passing.
+- `main` takes dependency updates and fixes, merged into the branch regularly;
+  editor work there pauses.
+- [test.remdo.com](guides/production-deployment.md#deploy-to-the-test-sandbox) previews the branch. A local copy of production data may be
+  handled only by people cleared to see users' notes, kept where Git can't
+  track it and deleted afterwards; nothing from it lands in the repository or
+  its tracking.
+- A behavior-preserving step changes only tests or only production code.
+  Mechanical changes, scripted with the command in the pull request, stay apart
+  from logic changes.
 
-Code items assume no contract change:
+Steps, in order:
 
-1. **Provider adapter.** The neutral provider-event vocabulary abstracts over
-   a single provider. Narrow it only where the resulting bridge is clearer;
-   preserve acknowledgement tracking and independent cache/network lifetimes.
-2. **Single-source document residue.** Production supplies exactly one hard-coded
-   document source, leaving statically false branches in the toolbar's label
-   qualification, the source-local action split, and the workspace source
-   lookup. Removing the dead branches is independent of the visible grouping in
-   the Current Server decision below.
-3. **Duplicated server contract types.** The hand-written user-document and
-   document-access interfaces mirror serializers that the generated API schema
-   already describes, following the precedent already used for the current-user
-   payload. Aligning optionality removes a hand-maintained drift risk.
-4. **Test-only flexibility in product code.** The collection-source input
-   normalization exists so tests can pass plain arrays; production always passes
-   a live source.
-5. **Repeated internal-service constants and helpers.** The container port pair
-   is hard-coded in three places after its configuration helper lost its
-   Y-Sweet job; three credential-injecting WebSocket subclasses differ only by
-   header; and an origin-printing script spawns a runtime to echo a value its
-   caller already exports.
+1. **Cutover.** Back up production, stop it, deploy, and check before writes
+   reopen; until then a problem rolls back by restoring the backup and
+   reverting `main`.
+   - Edits not synced before cutover are lost.
+   - The release's image first migrates a fresh copy of production, since the
+     migration to notebooks runs the current code and models.
+   - ChatGPT's submitted MCP tools keep their names and schemas, acting on
+     notebooks, until a new package version retires them.
+   - Then submit the [OpenAI plugin](specs/integrations/openai-plugin.md)'s
+     0.2.0 package, whose review cases use only the note tools, after
+     uploading its walkthrough to the manifest's review URL. Once OpenAI
+     accepts it, remove the superseded tools, `published.py`, their
+     compatibility guards and `list_children`'s `headings`, and rewrite the
+     MCP instructions for notebooks.
+2. **Migration removal.** The next release deletes the migration, the
+   exporter and what it imports, editor documents' tables, and their admin,
+   kept until then to check the cutover. Then rename the
+   Django `workspaces` app, its models, tables and Python names to notebooks,
+   and the Sentry event for refused room loads and saves, accepting that its
+   issues regroup; the migration runs the live models, so they keep the old
+   name until then.
+3. **Note API.** After cutover, on `main` and alongside step 2, give the
+   editor the [note operations](specs/outliner/note-operations.md)
+   files already have, so the MCP server, the menu, the toolbars and later
+   plugins act on notes alike. Python applies them to files and the browser to
+   the open document's outline tree, which child list types, toggling checked,
+   indent, outdent, move up and move down already use. What remains is `Notes`
+   and note handles, routing each reference to the editor or the notes API,
+   replacing the [editor session](specs/outliner/editor-session.md)'s kinds
+   (its document root, editor note and collection); the menu, search and Home
+   move onto them. Set content given as replacements needs the file's text, so
+   it goes to the notes API, as does Ensure ID until the browser knows the
+   notebook's other IDs: it would keep an ID another document shares.
+4. **Tracking cleanup.** Fold into their owners or remove what this migration
+   made obsolete in this record, the [legacy backlog](legacy-backlog.md) and the format's
+   Follow-up, then delete this section.
 
-Decisions requiring a contract owner's judgement:
+Gaps:
 
-1. **Encrypted local persistence.** The browser cache reimplements offline
-   encryption that Y-Sweet previously supplied, as a hand-owned store combining
-   AES-GCM, key-generation epochs, two lock mechanisms, cross-tab notification,
-   and compaction. [Logout](specs/access/access-control.md#logout) requires both
-   bounded local completion and cleared local Yjs data, and key deletion
-   currently satisfies both. Replacing it with an established IndexedDB provider
-   requires accepting that an undeletable database leaves readable data on the
-   device, which is a [privacy-first](principles.md#non-negotiables) decision
-   rather than cleanup. Decide the threat model before the implementation.
-2. **Current Server grouping.** Collapsing the remaining server abstraction
-   depends on whether [Home](specs/outliner/home.md) keeps a visible server
-   grouping and its current-server document action. Decide Home's shape first;
-   the [multi-origin direction](principles.md#multi-origin-direction) does not
-   require the present implementation.
-3. **Collaboration database access boundary.** Routing content load and store
-   through Django costs a bespoke loopback HTTP client preserving the canonical
-   host, paired constant-time secret checks, and gateway header stripping.
-   Direct database access from the collaboration server would remove that
-   plumbing but place credentials in a second writer, which the
-   [architecture test](principles.md#architecture-test) disfavors. The narrower
-   question is whether the canonical-host workaround still earns its place.
-4. **Withdrawn federation vocabulary.** [Architecture](architecture.md) still
-   presents source-server and multi-hub vocabulary as current architecture
-   although its implementation, specifications, and tests were withdrawn. Trim
-   it to the retained principle and let the [linking redesign](#cross-server-linking-redesign)
-   introduce vocabulary when it lands. This is the doc prose only, not the
-   redesign that entry tracks.
+- **Shapes a notebook file can't hold.** Pasting, splitting and joining notes
+  by deletion still place notes by the editor's own rules rather than
+  [placement](specs/outliner/list-types.md#placement): a landing heading keeps
+  its kind, a note landing without siblings takes its parent's marker, and a
+  heading can land under a list item, or a note right after a heading at that
+  heading's level. The file then saves the nearest shape it
+  holds, a list item or the heading's child, while the editor keeps showing
+  what was typed and the source pane turns read-only.
+- **A restart left heading a list in the editor.** Deleting `a` from `1. a`
+  followed by `1) b` in the editor leaves `b` its start of 1, which shows and
+  saves as none until a numbered note lands before `b`: Enter at the start of
+  `b` then gives `1. n` and `1) b` where the appliers give `1. n` and `2. b`.
+- **A literal name escape in a note's text.** The editor reads `\::` after a
+  note's leading text as a name's escape and can't escape that backslash, so a
+  note whose text holds `Foo\:: bar`, as a note operation can write, loses its
+  backslash at the editor's next save. `splitName` and `joinName` in
+  `src/headless/outline-tree/runs.ts` need an escape for it.
+- **Slow saves of large documents.** A live save that changes a 10,000-note
+  document's text takes about 2 seconds of Python CPU in the hub's write path,
+  mostly reading three texts: the room's, the file's and the edit's. Django's
+  synchronous views run one at a time, so it holds up other users' requests
+  (see Server capacity under load). Keeping each file version's parsed text, as
+  its reading is kept, would skip the file's read; whether that cache is shared
+  depends on how saves stop blocking each other, threads or processes.
+- **Slow source reads in the browser.** The Markdown source pane reads the
+  whole document on the main thread after each pause in typing: about 180 ms
+  for 10,000 notes and 750 ms for 50,000. Choose how to keep typing responsive,
+  such as reading off the main thread, under the Client performance contract.
+
+After cutover:
+
+- **Note layer.** `resolve(uri)` for `note:` across the account's notebooks.
+  Until then an
+  `@` note link in a notebook's document, typed or imported from an editor
+  document, saves as an editor-document route
+  rather than a `note:` link, and a link target without a scheme opens as
+  `https://` plus the target rather than resolving against its document's file.
+  Such a route names its target's cache ID, written nowhere in the file, so
+  writing `note:` links then also gives each linked note an ID and converts
+  the routes saved meanwhile.
+- **Repair from the tree.** A file can't hold an invalid outline, so invalid
+  shapes arise only when Yjs merges concurrent edits to Lexical nodes. Spike
+  repairing them as `$applyTree($readTree())`, the reader's reading of an odd
+  shape defining the repair, in place of `$normalizeOutlineRoot`'s rules and
+  the editor's load-time note ID repair, with tests on the reader and real
+  concurrent edits. Measure its cost on every update that dirties the root,
+  keep selection and fold state, and invert `$applyTree` normalizing first. The
+  editor keeps at least one note as a view rule: an empty tree shows one empty
+  note, and a lone empty note saves as an empty file.
+- Show same-word and delete-versus-edit conflicts to the user.
+- Move to `@lexical/y`, reseeding documents from text, once `@y/y` is final or
+  its update corruption bug is fixed, `@lexical/y` ships in a Lexical release,
+  reorder preservation lands (unmerged PR 9449), Hocuspocus supports Yjs 14 or a
+  tested alias covers packaging, Redis and auth, and RemDo's collaboration suite
+  and the randomized test pass. Under the V2 binding, an edit concurrent with a
+  move can vanish or land on the wrong note, and a few concurrent test runs left
+  invalid trees that normalization didn't repair; don't build fixes on V2.
 
 ### Documentation
 
@@ -195,10 +267,8 @@ Decisions requiring a contract owner's judgement:
   concurrent [MCP](specs/integrations/mcp.md) saves alongside simulated editors:
   peak memory per process, CPU, and save latency across document sizes. Use the
   results to size the hosted instance and to decide whether to reduce
-  whole-document saves, cache open documents in the headless host, split the
-  collaboration hub, or deploy headless editor work separately from the hub.
-  Measure cold reads and Yjs/Lexical hydration separately from note resolution
-  and output serialization.
+  whole-file saves or split the collaboration hub. Measure cold reads
+  separately from note resolution and output serialization.
 
   Include concurrent sign-in, document saves, and authorize calls. Under ASGI,
   Django runs synchronous views one at a time on a single thread: four 0.4 s
@@ -221,40 +291,32 @@ Decisions requiring a contract owner's judgement:
 Goal: a Claude web custom connector that saves a conversation outline into a
 RemDo document, minimal but useful for real work.
 
-- **Progress during pending app reviews.** The ChatGPT plugin (submitted
-  2026-10-12) is approved and published, as the developer reported on
-  2026-11-04. The Claude.ai submission (2026-09-28) still awaits review, with no
-  known completion date. Protect both queue positions and reviewer workflows
-  while continuing independently useful SDK development, compatible fixes,
-  tests, and research. Split new SDK capabilities from their MCP exposure;
-  postpone only the parts that could disturb a pending review and keep them in
-  the relevant follow-up. Uncertainty about those parts does not pause
-  independent work.
-
-  While a review is pending, preserve its submitted MCP endpoint and
-  authentication, tool names/schemas/descriptions/annotations, result/error
-  behavior, and listing/package/review materials. Before changing a submitted
-  artifact or deploying a change that could affect review, establish the
-  submitted baseline and check current provider requirements; defer the
-  affected part when its impact remains uncertain.
-  [Production deploys from `main` after CI](guides/production-deployment.md#deploy-on-render), so assess review impact before
-  merging affected changes. OpenAI's [review requirements](https://developers.openai.com/plugins/deploy/app-review)
-  allow server-only changes that preserve the published contract; they do not
-  establish either pending submission's queue status. Do not withdraw or
-  resubmit a pending application.
-  Revisit each platform's constraint when its review finishes or the developer
-  changes this direction.
-- **Submission baseline.** Obtain saved submission-time tool definitions and
-  detailed OAuth configuration for both platforms where available, so a later
+- **ChatGPT's published contract.** The ChatGPT plugin (submitted 2026-10-12)
+  is approved and published, as the developer reported on 2026-11-04. Keep its
+  MCP endpoint and authentication, its submitted tools' names, schemas,
+  descriptions and annotations, and their result and error behavior working.
+  On 2026-12-06 the developer approved prefixing each description with the
+  note tool that supersedes it, so 0.2.0's reviewers reach the note tools.
+  Under OpenAI's [continuous review](https://developers.openai.com/plugins/deploy/app-review), a
+  new or changed tool waits for checks while the published definition stays
+  live, and server-only changes that keep the published contract need no
+  review. Retiring a submitted tool needs a new package version whose review
+  test cases no longer name it. On notebooks their results change as the
+  [MCP server](specs/integrations/mcp.md#tools) describes, and the
+  `read_document` description's promise that opening a document makes its
+  unlinked notes addressable no longer holds; retiring the tool removes it.
+  [Production deploys from `main` after CI](guides/production-deployment.md#deploy-on-render), so check the contract before
+  merging affected changes.
+- **Claude submission set aside.** The Claude.ai submission (2026-09-28) still
+  awaits review, with no known completion date. On 2026-12-04 the developer
+  chose not to hold work for it, so its submitted surface may change; revisit
+  it once RemDo is stable.
+- **Submission baseline.** Obtain ChatGPT's saved submission-time tool
+  definitions and detailed OAuth configuration where available, so a later
   change is compared with what was submitted rather than with the repository's
   [compatibility reference](#temporary-mcp-compatibility-guards). Assistant
   tool-selection cases remain live client checks.
 
-- Let the [MCP server](specs/integrations/mcp.md) set a note's content text
-  and delete a note, which first need [open document](specs/outliner/open-document.md)
-  operations addressing a note. Appending cannot add a body, although reading
-  returns bodies. For documents in workspaces, [note operations](specs/outliner/note-operations.md)
-  cover this in the [adoption plan](text-format-plan.md)'s Editor on text stage.
 - Expose [cross-document search](#cross-source-discovery) once server-side search spans a user's documents;
   searching a single document adds little over reading it whole.
 - **Oversized upload regression coverage.** Django closing the connection before
@@ -262,18 +324,17 @@ RemDo document, minimal but useful for real work.
   `src/platform/net/django-request.ts` was confirmed only against gunicorn;
   add deterministic coverage against the current ASGI service. Fakes and the
   Docker E2E path did not reproduce the original crash deterministically.
-- **Very deep appends.** Remove stack-depth dependence from append validation
-  and Lexical/Yjs synchronization. A 1,000-note chain exceeds the existing Node
-  validator's stack; bypassing that validator also overflows Lexical/Yjs. The
-  Python transport must preserve already-working depths without adding its own
-  lower limit. The developer approved, on 2026-10-25, a temporary patch of the
-  MCP SDK's JSON decoder in `backend/mcp_server/server.py`, whose parser stops
-  near 100 nested notes. Remove it when its focused regression passes without
+- **Very deep appends.** The published append schema allows 1,000 nested
+  notes, but the [text format](format.md#note-model) holds 199 levels, so a
+  deeper append is refused. The developer approved, on 2026-10-25, a temporary
+  patch of the MCP SDK's JSON decoder in `backend/mcp_server/server.py`, whose
+  parser stops near 100 nested notes; the patch now carries appends from there
+  to the format's limit. Remove it when its focused regression passes without
   it, for example after an upstream fix.
 
 #### Temporary MCP compatibility guards
 
-Under the [pending-review constraint](#claude-mcp-save-a-conversation-to-remdo), run the package and endpoint checks before
+Under [ChatGPT's published contract](#claude-mcp-save-a-conversation-to-remdo), run the package and endpoint checks before
 changing the MCP implementation:
 
 ```sh
@@ -281,13 +342,18 @@ pnpm run test:unit plugins/openai/package.spec.ts
 pnpm run test:collab tests/unit/collab/mcp-contract.collab.spec.ts tests/unit/collab/mcp.collab.spec.ts
 ```
 
-The [package baseline](../plugins/openai/submitted-package-baseline.json) freezes the verified OpenAI 0.1.1 payload by file name and
-content hash, including the shared icon. Tests build temporary copies and
-compare their extracted contents; they neither retain nor require the submitted
-ZIP, and ZIP compression and member order do not affect the comparison.
+The [package baseline](../plugins/openai/submitted-package-baseline.json) freezes the OpenAI 0.2.0 payload prepared for submission by
+file name and content hash, including the shared icon; the published 0.1.1
+payload's sources are at `5f83455f8`, and its submitted ZIP's SHA-256 is
+`5eafeba8de7a9a845598a258e51e3fb3cc0f7df94f83c5e33e28e47f187bdfb7`. Tests
+build temporary copies and compare their extracted contents; they neither
+retain nor require the submitted ZIP, and ZIP compression and member order do
+not affect the comparison.
 
-The [runtime reference](../tests/fixtures/mcp/compatibility.json) records complete `initialize` and `tools/list` results
-from its identified repository revision. It is not an exported submission-time
+The [runtime reference](../tests/fixtures/mcp/compatibility.json) records the complete `initialize` result and the published
+tools' `tools/list` descriptors from its identified repository revision, with
+the descriptions' approved `Superseded by` prefixes since; the checks require
+those descriptors among the listed tools. It is not an exported submission-time
 scan. HTTP assertions normalize only the fixture origin and preserve extension
 fields that client SDK parsing could omit. The [workflow checks](../tests/unit/collab/mcp.collab.spec.ts) normalize generated
 note IDs while preserving document identity and result text. The
@@ -295,24 +361,23 @@ note IDs while preserving document identity and result text. The
 HTTP; account, persisted-state,
 and concurrent-peer fixtures still use Django and Yjs.
 
-After the pending-review compatibility freeze, remove the former Node MCP
-token-probe route `/api/mcp/current-user` and retarget its tests. Python MCP
-resolves credentials in-process; retain the existing public route during review.
+After the compatibility freeze, remove the former Node MCP token-probe route
+`/api/mcp/current-user` and retarget its tests. Python MCP resolves credentials
+in-process; retain the existing public route until then.
 
 Expected baselines are reviewed data, independent of the implementation being
-tested. A failure requires assessing the public change under the pending-review
-constraint; regenerating expectations does not establish compatibility. The
-[live client walkthrough](specs/integrations/openai-plugin.md#review-walkthrough) separately checks assistant tool selection.
+tested. A failure requires assessing the public change against ChatGPT's
+published contract; regenerating expectations does not establish
+compatibility. The [live client walkthrough](specs/integrations/openai-plugin.md#review-walkthrough) separately checks assistant tool selection.
 
 These cross-file guards are marked `Temporary compatibility freeze` at their
 assertions. Review and migration completion trigger reassessment, not automatic
-removal; an accepted interface change must still respect every pending review.
+removal; an accepted interface change must still keep ChatGPT's published contract.
 
-- **Submitted package.** When OpenAI 0.1.1 is no longer the protected submission
-  and its replacement is accepted, retire or replace the [package hash assertion](../plugins/openai/package.spec.ts)
-  and [baseline](../plugins/openai/submitted-package-baseline.json) together. Keep general package-builder coverage.
-- **MCP interface.** After the pending reviews and backend migration, reassess
-  the exact descriptor snapshot, error wording and stateless-transport
+- **Submitted package.** Once OpenAI accepts 0.2.0, retire or replace the
+  [package hash assertion](../plugins/openai/package.spec.ts) and [baseline](../plugins/openai/submitted-package-baseline.json) together. Keep general package-builder coverage.
+- **MCP interface.** After the backend migration, reassess
+  the published descriptor snapshot, error wording and stateless-transport
   assertions in the [HTTP checks](../tests/unit/collab/mcp-contract.collab.spec.ts). Retire obsolete literal comparisons and their
   [runtime reference](../tests/fixtures/mcp/compatibility.json) together, or update expectations for an accepted interface
   change; keep semantic protocol, authorization, access and persistence coverage.
@@ -325,13 +390,6 @@ removal; an accepted interface change must still respect every pending review.
   semantic regression coverage; preserve provenance in Git history.
 
 
-### Delegated access
-
-- **Limit connected apps.** Let users limit what connected apps can access, for
-  example per document from the share dialog. Until then, a connected app can
-  use every operation the [MCP server](specs/integrations/mcp.md) exposes,
-  including deleting notes once that is exposed.
-
 ### SDK
 
 - **Shared note implementation.** The non-editor kinds use the
@@ -339,8 +397,8 @@ removal; an accepted interface change must still respect every pending review.
   Avoid a runtime descriptor framework and a generic property API; add untyped
   properties only if user-defined types become a product feature.
 
-- **Non-editor sources.** [Account roots](specs/outliner/note-model.md#definitions) keep their `user-data`
-  kind, and no consumer reads ownership yet. Use the [external-source examples](#cross-source-discovery) to
+- **Non-editor sources.** [Account roots](specs/outliner/note-model.md#definitions) have no SDK kind, and no
+  consumer reads ownership yet. Use the [external-source examples](#cross-source-discovery) to
   test the same role for a scope such as a mailbox or calendar. Settle which
   account root owns an aggregate across servers, and the owner under the
   [no-login mode](specs/access/access-control.md#future). Additional runtime kinds remain undecided.
@@ -351,19 +409,22 @@ removal; an accepted interface change must still respect every pending review.
 
   Keep model and API choices open to revision throughout this SDK initiative.
   Revisit them when consumer evidence reveals friction or a better fit, and
-  update the design guidance, affected behavior owners, and executable showcases
-  ([editor](../src/note-sdk/note-sdk-showcase.spec.ts), [account](../tests/unit/collab/note-sdk-showcase.collab.spec.ts)) with each
+  update the design guidance, affected behavior owners, and the executable
+  [editor showcase](../src/note-sdk/note-sdk-showcase.spec.ts) with each
   changed decision. Before closing the SDK work, reconcile those artifacts with
-  the final choices and explicitly track any remaining gaps.
+  the final choices and explicitly track any remaining gaps. With account
+  metadata gone, the name, parent, rename and delete of an editor session's
+  document root have no source and read as unavailable; decide whether the
+  root keeps them.
   Add external-source and saved-filter consumer examples when real host support
   exists.
 
 - **Note-centered SDK consumer boundary.** The
-  [open document](specs/outliner/open-document.md) now owns the first
+  [editor session](specs/outliner/editor-session.md) now owns the first
   settled slice around the shared [note model](specs/outliner/note-model.md):
   addressed-note access and observation, observable action capabilities, and
   semantic operations. [Search](specs/outliner/search.md) requests results through
-  the open document. The [mobile toolbar](specs/outliner/mobile-toolbar.md) and [quick action menu](specs/outliner/menu.md) consume its
+  the editor session. The [mobile toolbar](specs/outliner/mobile-toolbar.md) and [quick action menu](specs/outliner/menu.md) consume its
   capabilities and operations; editor bindings resolve menu targets to stable
   note identity.
 
@@ -376,7 +437,7 @@ removal; an accepted interface change must still respect every pending review.
   document's ownership boundaries. Preserve each operation's owning behavior
   while reconsidering the SDK shape.
 
-  Keep resource reads aligned with the [document registry](architecture.md#document-registry) and choose tools
+  Keep resource reads aligned with the [app metadata](architecture.md#app-metadata) and choose tools
   against a concrete consumer and the [performance work](#performance). Coordinate
   resource-read changes with the [offline document-inventory follow-up](architecture.md#future), and
   non-current-document access and
@@ -396,64 +457,41 @@ removal; an accepted interface change must still respect every pending review.
   migrate, rewrite, or remove them according to current owners and what remains
   useful.
 
+### Sharing
+
+- **Refused edits stay unsaved for good.** Edits the server never acknowledged
+  stay on a member's device when their role
+  [drops to Can view](specs/access/access-control.md#notebook-sharing), and on
+  a removed member's device too. Each reload shows a demoted member those edits
+  as not saved, and the logout warning counts them for both, with no way to
+  discard them; a removed member can't even open the notebook to see them.
+  Decide how they end: an action that discards them, or dropping the device's
+  copy when access ends.
+
 ### Outliner
 
-- **Per-note markers and checkboxes.** [List types](specs/outliner/list-types.md)
-  gives each note its own marker and checkbox. The editor stores and shows
-  them, but its gestures still change a list's type on the list, unchecking
-  removes a box outside a check list instead of leaving it open, and notes
-  don't take their marker and checkbox by
-  [placement](specs/outliner/list-types.md#placement). The editor schema step
-  of the [text format plan](text-format-plan.md) closes this with gestures,
-  including Insertion's appended notes and the menu's checkbox action. They
-  must not produce a note under a body line, a heading under a list item, or a
-  note right after a heading at that heading's level.
+- **Emoji replacement corrupts text.** Replacing 😀 with 😁 saves corrupted text
+  to Yjs, because `simpleDiffWithCursor` in `@lexical/yjs` splits a surrogate
+  pair. It was reproduced headlessly, not yet in a browser.
 
-- **Read-only workspace outline.** A workspace's Document opens as a read-only
-  outline, with its Markdown text box as a second view. The outline shows a file
-  change made while it's open only once a client saves or the room reloads,
-  since a reader never saves; editing the outline and agent edits through the
-  room's tree close this. A reader still writes once: when a peer empties the
-  document, Lexical's Yjs binding adds an empty root paragraph to the room.
-  Reading the tree skips it, so the file is unaffected, but the room then holds
-  a node no file line gives.
+- **A renewed shared ID moves a note's node.** When Ensure ID renews the first
+  of two notes sharing a written ID, [Apply](architecture.md#outline-tree)
+  claims that note's node for the other holder, which now owns the ID, and
+  creates the renewed note afresh, so in an open room its fold state and what
+  was typed into either note concurrently can land on the other. Claim a
+  holder only while its cache ID still matches, in `outline_tree.match` and
+  `$applyTree` alike. Found by reading the code, not reproduced; it needs a
+  hand-typed duplicate `id::`.
 
-- **Links in workspace documents.** The editor's external-link handling unwraps
-  every link whose target isn't http(s), so an editable workspace outline that
-  mounts it would strip `file:`, relative and `note:` links from the file.
-  Workspace documents need link handling that keeps targets as written.
-
-- **Cache IDs through recovery.** [Workspace document state](architecture.md#workspace-document-state)
-  recovers from a changed file by applying its tree, which holds no cache IDs.
-  [Apply](architecture.md#outline-tree) keeps a note whose text is unchanged
-  among its siblings, but a note the file edits or moves to another parent is
-  recreated, losing its fold state and, without an `id::`, its zoom URL.
-- **Refused workspace saves out of sight.** A workspace room whose save is
-  [refused](architecture.md#workspace-document-state) tells none of its
-  clients, and a refused load leaves the client reconnecting, reported again
-  each time. The read-only outline shows neither; the editable outline shows
-  both.
-- **Changes an open head undoes.** A live document's saves that return a file
-  to what the open head's parent holds leave the head with a change that
-  changes nothing, which the [store](specs/workspaces/store.md#commits) would
-  otherwise refuse. Dropping it can leave an empty revision, which the store
-  can't delete on its own.
-- **Typing lost to a stale save.** When a workspace's file changes while its
-  room is open, the room's next save applies the file, discarding what was
-  typed since its last save. Stage 4 of the
-  [text format plan](text-format-plan.md) closes this with the stale-client
-  merge.
-- **Body text that reads as structure.** A body is written as stored, so body
-  text that would read as structure where it sits becomes structure on the next
-  read: a line `- x`, a `---` under a paragraph, or an indented first line
-  after a list item. Python's reader never produces such a body; the editor
-  and tools can. Decide before the editor opens a workspace's Document whether
-  the editor escapes such text or accepts it as Markdown it typed.
-
-- **Early editor operations.** After the [text format migration](text-format-plan.md),
-  revisit the editor's structural operations against
-  [note operations](specs/outliner/note-operations.md) and adjust those that
-  diverge.
+- **Note-link clicks within the open notebook.** [Links](specs/outliner/links.md)
+  item 7 gives note-link clicks native `href` navigation, which keeps only the
+  path: in a [link view](specs/access/access-control.md#notebook-links) a note
+  link drops the `#key=` fragment, so the visitor loses the notebook. It also
+  diverges from a bullet click, which zooms in place. Decided: keep real hrefs,
+  but a plain primary click on a link into the open notebook zooms in place;
+  modified and middle clicks and links to other notebooks stay native. A link
+  view's hrefs into its notebook carry its key, so new tabs and copied
+  addresses keep it.
 
 - **Touch and menu entry for note bodies.** [Body](specs/outliner/body.md#core-behavior)
   creation is reachable only through `Shift+Enter`, so touch devices cannot add
@@ -469,14 +507,6 @@ removal; an accepted interface change must still respect every pending review.
   with the keymap. Cover the remaining entries, Lexical's built-in editing
   bindings and the other owners' keys, with checks that press what the
   reference shows.
-
-- **Document import completion.** After applying an uploaded state,
-  `PendingDocumentImportPlugin` waits for an editor update from note-ID
-  normalization. A normalization that changes nothing commits no update, so for
-  an export whose notes already carry IDs the wait does not settle and the
-  following `session.awaitSynced()` never runs. Decide whether a successful
-  import means the state is applied or synced, then wait on that signal. The
-  `document-imported` analytics event currently fires once the state is applied.
 
 ### UX direction
 
@@ -510,21 +540,9 @@ concrete unmet need.
   a Retry that cannot succeed, and whether that surface replaces the stale
   listing.
 
-- **Link sharing.** Bearer-link issuance, resolution, regeneration, revocation,
-  and invalid-link behavior are unbuilt. Define their behavior in
-  [Access Scope](specs/access/access-control.md#access-scope) before implementing them. Direct-grant revocation is
-  also unbuilt; consider it when extending sharing management.
-
-- **Document deletion in open sessions.** [Document deletion](specs/access/access-control.md#document-deletion) ships from
-  Home row menus and the document-root header menu, and the deleting session
-  leaves for Home without the deletion notice, but other sessions do not learn
-  of it as specified. Django
-  notifies the collaboration hub only of document-list changes; the hub closes
-  a deleted document's connections only when its next store fails, and hub
-  authorization maps a missing document to the same denial as refused access.
-  An open editor
-  therefore shows a connection error instead of leaving for Home, which has no
-  notice surface. Devices keep their encrypted local copy, since local
+- **Notebook deletion in open sessions.** [Notebook deletion](specs/access/access-control.md#notebook-deletion) sends the
+  hub no notice for the deleted notebook's room, which it closes only when a
+  later save fails. Devices keep their encrypted local copy, since local
   persistence has no per-document purge.
 
 - **Contextual menus across desktop and touch.** Keep the [note menu](specs/outliner/menu.md) available
@@ -540,8 +558,16 @@ concrete unmet need.
 
 ### Tooling
 
+- **Outline tree owner.** `src/headless/outline-tree` is production code the
+  collaboration server, the editor and, through
+  `src/client/editor/shell/outline-text.ts`, the app use, and the editor also
+  uses `src/headless/text-format`; only fixture seeding still uses the rest of
+  `src/headless`. Move both to their own boundaries element those three may
+  import, drop the editor's headless import exception in
+  `eslint.config.mts` and the shell re-export, and put `noteText` and
+  `bodyText` in a module without Lexical.
 - **Change-detector test cleanup.** After the
-  [text format migration](text-format-plan.md), audit the tests against the
+  [text format migration](#text-format-migration), audit the tests against the
   [coverage policy](dev/testing.md#coverage) and drop or simplify
   change-detector, duplicate, and setup-revalidating tests. Waiting avoids
   conflicts with that branch.

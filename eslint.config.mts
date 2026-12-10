@@ -260,6 +260,10 @@ export default antfu(
           message: 'Editor code must not import app internals; move shared client code under #client/ui or another shared client component.',
         },
         devImportRestriction,
+        {
+          regex: String.raw`/headless/(?!outline-tree/|text-format/)`,
+          message: 'Editor code reaches headless only through its outline tree and text format reader, which keeps the headless editor out of the client.',
+        },
       ),
     },
   },

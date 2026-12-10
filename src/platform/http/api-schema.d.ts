@@ -36,54 +36,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/documents": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["documents_list"];
-        put?: never;
-        post: operations["documents_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/documents/{document_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put: operations["documents_update"];
-        post?: never;
-        delete: operations["documents_destroy"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/documents/{document_id}/access": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["documents_access_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -92,6 +44,125 @@ export interface paths {
             cookie?: never;
         };
         get: operations["health_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/linked-notebooks/{notebook_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The notebook its link opens, for anyone holding the link. */
+        get: operations["linked_notebooks_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notebooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["notebooks_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notebooks/{notebook_id}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["notebooks_access_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notebooks/{notebook_id}/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description What the user's apps can do in a notebook, which a connected app can't change. */
+        get: operations["notebooks_apps_retrieve"];
+        put?: never;
+        /** @description What the user's apps can do in a notebook, which a connected app can't change. */
+        post: operations["notebooks_apps_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notebooks/{notebook_id}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Set the link's role; turning it on issues a new key. */
+        put: operations["notebooks_link_update"];
+        /** @description Reset the link: issue a new key, so the old one opens nothing. */
+        post: operations["notebooks_link_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notebooks/{notebook_id}/members/{member_user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Remove a member, closing their connections; removing a non-member changes nothing. */
+        delete: operations["notebooks_members_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notebooks/{notebook_id}/tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The user's tokens that reach a notebook, for a client that can't show a token again. */
+        get: operations["notebooks_tokens_list"];
         put?: never;
         post?: never;
         delete?: never;
@@ -132,10 +203,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/text-format/write": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["text_format_write_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["tokens_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AccountNote: {
+            moreMatches?: boolean;
+            ref: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "account";
+            text: string;
+            operations: string[];
+            hasChildren?: boolean;
+            children?: components["schemas"]["Note"][];
+        };
+        /**
+         * @description * `none` - No access
+         *     * `view` - Can view
+         *     * `edit` - Can edit
+         * @enum {string}
+         */
+        AppRoleEnum: "none" | "view" | "edit";
+        BodyNote: {
+            ref: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "body";
+            text: string;
+            operations: string[];
+            hasChildren?: boolean;
+            children?: components["schemas"]["Note"][];
+            version: string | null;
+            blocks?: unknown[][];
+        };
         CallRequest: {
             operations: components["schemas"]["OperationRequest"][];
             expected?: {
@@ -149,7 +286,7 @@ export interface components {
                 [key: string]: unknown;
             }[];
             changes: components["schemas"]["Change"][];
-            revision: number | null;
+            revision: string | null;
             dryRun: boolean;
         };
         Change: {
@@ -179,25 +316,11 @@ export interface components {
          * @enum {string}
          */
         ContentEncodingEnum: "utf8" | "base64";
+        CreatedAccessToken: {
+            token: string;
+        };
         CurrentUser: {
             readonly userId: string;
-            readonly canUseWorkspaces: boolean;
-        };
-        Document: {
-            readonly id: string;
-            /** @default  */
-            title: string;
-            readonly shareable: boolean;
-            readonly deletable: boolean;
-            readonly access: components["schemas"]["DocumentAccess"][];
-            readonly sharedBy: components["schemas"]["DocumentContact"] | null;
-        };
-        DocumentAccess: {
-            readonly documentId: string;
-            readonly granteeUserId: string;
-            /** Format: email */
-            readonly email: string;
-            readonly name: string;
         };
         DocumentContact: {
             readonly userId: string;
@@ -205,44 +328,187 @@ export interface components {
             readonly email: string;
             readonly name: string;
         };
-        DocumentRequest: {
-            /** @default  */
-            title: string;
+        DocumentNote: {
+            moreMatches?: boolean;
+            ref: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "document";
+            text: string;
+            operations: string[];
+            hasChildren?: boolean;
+            children?: components["schemas"]["Note"][];
+            version: string | null;
+            content?: string;
+            contentEncoding?: components["schemas"]["ContentEncodingEnum"];
+            outlineChildCount?: number;
+        };
+        FileNote: {
+            ref: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "file";
+            text: string;
+            operations: string[];
+            hasChildren?: boolean;
+            children?: components["schemas"]["Note"][];
+            version: string | null;
+            content?: string;
+            contentEncoding?: components["schemas"]["ContentEncodingEnum"];
+        };
+        FolderNote: {
+            moreMatches?: boolean;
+            ref: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "folder";
+            text: string;
+            operations: string[];
+            hasChildren?: boolean;
+            children?: components["schemas"]["Note"][];
+            version: string | null;
         };
         Health: {
             ok: boolean;
         };
         /**
-         * @description * `account` - account
-         *     * `workspace` - workspace
-         *     * `folder` - folder
-         *     * `document` - document
-         *     * `file` - file
-         *     * `outlineNote` - outlineNote
-         *     * `body` - body
+         * @description * `none` - No access
+         *     * `view` - Can view
          * @enum {string}
          */
-        KindEnum: "account" | "workspace" | "folder" | "document" | "file" | "outlineNote" | "body";
-        Note: {
+        LinkRoleEnum: "none" | "view";
+        LinkedNotebook: {
+            readonly id: string;
+            name: string;
+            /** @description The owner's display name, if any. */
+            readonly sharedBy: string;
+        };
+        /**
+         * @description * `bullet` - bullet
+         *     * `number` - number
+         *     * `check` - check
+         *     * `heading` - heading
+         * @enum {string}
+         */
+        ListTypeEnum: "bullet" | "number" | "check" | "heading";
+        /**
+         * @description * `view` - Can view
+         *     * `edit` - Can edit
+         * @enum {string}
+         */
+        MemberRoleEnum: "view" | "edit";
+        Note: components["schemas"]["AccountNote"] | components["schemas"]["NotebookNote"] | components["schemas"]["FolderNote"] | components["schemas"]["FileNote"] | components["schemas"]["DocumentNote"] | components["schemas"]["OutlineNote"] | components["schemas"]["BodyNote"];
+        NoteMarker: {
+            kind: components["schemas"]["NoteMarkerKindEnum"];
+            number: number | null;
+            headingLevel: number | null;
+            checkbox: boolean;
+        };
+        /**
+         * @description * `bullet` - bullet
+         *     * `number` - number
+         *     * `heading` - heading
+         * @enum {string}
+         */
+        NoteMarkerKindEnum: "bullet" | "number" | "heading";
+        NotebookAccessToken: {
+            readonly id: number;
+            name: string;
+            readonly notebookId: string | null;
+            /** Format: date-time */
+            readonly lastUsedAt: string | null;
+        };
+        NotebookAppAccess: {
+            /** @description Whether apps can edit every notebook the user can open. */
+            readonly allNotebooks: boolean;
+            /**
+             * @description What apps can do here now.
+             *
+             *     * `none` - No access
+             *     * `view` - Can view
+             *     * `edit` - Can edit
+             */
+            role: components["schemas"]["AppRoleEnum"];
+            /** @description The roles this notebook can give apps, none while they can edit all notebooks. */
+            readonly roles: components["schemas"]["AppRoleEnum"][];
+            /** @description The connected apps, each by its metadata host, then its declared name. */
+            readonly apps: string[];
+        };
+        NotebookAppAccessRequest: {
+            /**
+             * @description What apps can do here now.
+             *
+             *     * `none` - No access
+             *     * `view` - Can view
+             *     * `edit` - Can edit
+             */
+            role: components["schemas"]["AppRoleEnum"];
+        };
+        NotebookLink: {
+            readonly role: components["schemas"]["LinkRoleEnum"];
+            readonly key: string | null;
+        };
+        NotebookMember: {
+            readonly notebookId: string;
+            readonly memberUserId: string;
+            /** Format: email */
+            readonly email: string;
+            readonly name: string;
+            readonly role: components["schemas"]["MemberRoleEnum"];
+        };
+        NotebookNote: {
+            moreMatches?: boolean;
             ref: string;
-            kind: components["schemas"]["KindEnum"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "notebook";
             text: string;
             operations: string[];
-            version?: string | null;
             hasChildren?: boolean;
             children?: components["schemas"]["Note"][];
-            content?: string;
-            contentEncoding?: components["schemas"]["ContentEncodingEnum"];
+            version: string | null;
+        };
+        /**
+         * @description * `owner` - Owner
+         *     * `view` - Can view
+         *     * `edit` - Can edit
+         * @enum {string}
+         */
+        NotebookRoleEnum: "owner" | "view" | "edit";
+        NotebookSharing: {
+            readonly id: string;
+            readonly sharedBy: components["schemas"]["DocumentContact"] | null;
+            /**
+             * @description The caller's role.
+             *
+             *     * `owner` - Owner
+             *     * `view` - Can view
+             *     * `edit` - Can edit
+             */
+            readonly role: components["schemas"]["NotebookRoleEnum"];
+            readonly members: components["schemas"]["NotebookMember"][];
+            readonly link: components["schemas"]["NotebookLink"] | null;
         };
         /**
          * @description * `insert` - insert
          *     * `move` - move
          *     * `delete` - delete
          *     * `setText` - setText
+         *     * `setListType` - setListType
+         *     * `setChecked` - setChecked
          *     * `setContent` - setContent
+         *     * `ensureId` - ensureId
          * @enum {string}
          */
-        OpEnum: "insert" | "move" | "delete" | "setText" | "setContent";
+        OpEnum: "insert" | "move" | "delete" | "setText" | "setListType" | "setChecked" | "setContent" | "ensureId";
         OperationRequest: {
             op: components["schemas"]["OpEnum"];
             target?: string;
@@ -253,7 +519,39 @@ export interface components {
             contentEncoding?: components["schemas"]["ContentEncodingEnum"];
             replacements?: components["schemas"]["ReplacementRequest"][];
             withChildren?: boolean;
+            position?: components["schemas"]["PositionEnum"];
+            sibling?: string;
+            through?: string;
+            listType?: components["schemas"]["ListTypeEnum"];
+            checked?: boolean;
         };
+        OutlineNote: {
+            ref: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "outlineNote";
+            text: string;
+            operations: string[];
+            hasChildren?: boolean;
+            children?: components["schemas"]["Note"][];
+            version: string | null;
+            marker: components["schemas"]["NoteMarker"];
+            checked: boolean;
+            name?: string | null;
+            runs?: unknown[];
+            matched?: boolean;
+            outlineChildCount?: number;
+        };
+        /**
+         * @description * `first` - first
+         *     * `last` - last
+         *     * `before` - before
+         *     * `after` - after
+         * @enum {string}
+         */
+        PositionEnum: "first" | "last" | "before" | "after";
         Refusal: {
             code: string;
             message: string;
@@ -262,23 +560,32 @@ export interface components {
                 [key: string]: string | null;
             };
         };
-        RenameDocument: {
-            readonly id: string;
-            title: string;
-        };
-        RenameDocumentRequest: {
-            title: string;
-        };
         ReplacementRequest: {
             old: string;
             new: string;
         };
+        SetNotebookLinkRequest: {
+            role: components["schemas"]["LinkRoleEnum"];
+        };
         ShareDocumentError: {
             email?: string[];
+            /** @description Whether the rejection is that no account uses the address. */
+            noAccount?: boolean;
         };
-        ShareDocumentRequest: {
+        ShareNotebookRequest: {
             /** Format: email */
             email: string;
+            /** @default edit */
+            role: components["schemas"]["MemberRoleEnum"];
+        };
+        WriteRequestRequest: {
+            tree: unknown;
+            source?: string;
+        };
+        Writing: {
+            text: string;
+            /** @description Whether the text reads back as the tree. */
+            faithful: boolean;
         };
     };
     responses: never;
@@ -327,126 +634,6 @@ export interface operations {
             };
         };
     };
-    documents_list: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Document"][];
-                };
-            };
-        };
-    };
-    documents_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["DocumentRequest"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Document"];
-                };
-            };
-        };
-    };
-    documents_update: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                document_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RenameDocumentRequest"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RenameDocument"];
-                };
-            };
-        };
-    };
-    documents_destroy: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                document_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No response body */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    documents_access_create: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                document_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ShareDocumentRequest"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DocumentAccess"];
-                };
-            };
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ShareDocumentError"];
-                };
-            };
-        };
-    };
     health_retrieve: {
         parameters: {
             query?: never;
@@ -462,6 +649,237 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    linked_notebooks_retrieve: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Remdo-Link-Key": string;
+            };
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkedNotebook"];
+                };
+            };
+            /** @description No link. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    notebooks_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotebookSharing"][];
+                };
+            };
+        };
+    };
+    notebooks_access_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareNotebookRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotebookMember"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareDocumentError"];
+                };
+            };
+            /** @description Too many lookups; try again later. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    notebooks_apps_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotebookAppAccess"];
+                };
+            };
+        };
+    };
+    notebooks_apps_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotebookAppAccessRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotebookAppAccess"];
+                };
+            };
+        };
+    };
+    notebooks_link_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetNotebookLinkRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotebookLink"];
+                };
+            };
+        };
+    };
+    notebooks_link_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotebookLink"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+        };
+    };
+    notebooks_members_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_user_id: string;
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    notebooks_tokens_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotebookAccessToken"][];
                 };
             };
         };
@@ -488,6 +906,14 @@ export interface operations {
                 };
             };
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -524,8 +950,13 @@ export interface operations {
     notes_retrieve: {
         parameters: {
             query?: {
+                childLimit?: number;
                 content?: boolean;
                 depth?: number;
+                exclude?: string;
+                limit?: number;
+                query?: string;
+                runs?: boolean;
             };
             header?: never;
             path: {
@@ -551,6 +982,14 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -566,6 +1005,55 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Refusal"];
                 };
+            };
+        };
+    };
+    text_format_write_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WriteRequestRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Writing"];
+                };
+            };
+        };
+    };
+    tokens_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedAccessToken"];
+                };
+            };
+            /** @description The user already holds the most tokens allowed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

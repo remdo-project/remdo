@@ -1,5 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
-import { hasRememberedSession, isLikelyFetchUnavailableError } from '#client/app/session/client';
+import { hasRememberedSession } from '#client/app/session/client';
+import { isLikelyFetchUnavailableError } from '#client/browser/fetch-unavailable';
 import { api, requireData } from '#platform/http/api-client';
 import type { components } from '#platform/http/api-schema';
 import {
@@ -51,7 +52,7 @@ export function getCachedCurrentUserBootstrap(): CurrentUserBootstrap | null {
   try {
     const body = JSON.parse(rawBootstrap) as Partial<CurrentUserBootstrap>;
     if (typeof body.userId === 'string' && body.userId) {
-      return { userId: body.userId, canUseWorkspaces: body.canUseWorkspaces === true };
+      return { userId: body.userId };
     }
   } catch {
     // Browser storage is untrusted; an invalid record cannot establish identity.

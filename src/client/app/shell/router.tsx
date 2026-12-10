@@ -18,7 +18,7 @@ import {
 import HomeRoute from './HomeRoute';
 import SignOutRoute from '#client/app/session/SignOutRoute';
 import OnlineGate from '#client/app/session/OnlineGate';
-import DocumentRoute from '#client/app/workspace/DocumentRoute';
+import DocumentRoute from './DocumentRoute';
 import { getCachedCurrentUserBootstrap } from '#client/app/user-data/current-user-bootstrap';
 import {
   createDocumentPath,
@@ -31,7 +31,7 @@ async function requireAuthenticatedRoute(request: Request): Promise<SessionGateS
     return sessionState;
   }
 
-  throw redirect(`/${createPostAuthNextSearch(request)}`);
+  throw redirect(`/${createPostAuthNextSearch(new URL(request.url))}`);
 }
 
 function withBootstrapAvailability(sessionState: SessionGateState): SessionGateState {
@@ -82,12 +82,13 @@ async function homeRouteLoader(request: Request): Promise<{ sessionState: Sessio
   };
 }
 
+// A signed-out visit stays, since only the route sees whether the URL's fragment holds a link key.
 async function documentLoader({ request, params }: {
   request: Request;
   params: { docRef?: string };
 }) {
   const url = new URL(request.url);
-  const sessionState = await requireAuthenticatedRoute(request);
+  const sessionState = await resolveSessionGateState();
   if (sessionState.status === 'offline-unavailable') {
     return { sessionState };
   }
@@ -101,12 +102,8 @@ async function documentLoader({ request, params }: {
   if (availableSessionState.status === 'offline-unavailable') {
     return { sessionState: availableSessionState };
   }
-  const canonicalPath = createDocumentPath(parsed.docId, parsed.noteId);
-  if (url.pathname !== canonicalPath) {
-    throw redirect(`${canonicalPath}${url.search}`);
-  }
-
-  return { ...parsed, sessionState };
+  // The request omits the fragment, where a link keeps its key, so the route redirects to this path.
+  return { ...parsed, sessionState, canonicalPath: createDocumentPath(parsed.docId, parsed.noteId) };
 }
 
 const hydrateFallbackElement = <div aria-hidden="true" />;
@@ -139,11 +136,7 @@ const appRoutes = [
   {
     path: 'n/:docRef',
     loader: documentLoader,
-    element: (
-      <AuthenticatedRoute>
-        <DocumentRoute />
-      </AuthenticatedRoute>
-    ),
+    element: <DocumentRoute />,
     hydrateFallbackElement,
   },
   {

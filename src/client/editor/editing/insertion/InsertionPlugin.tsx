@@ -5,7 +5,6 @@ import {
   $createTextNode,
   $getSelection,
   $isRangeSelection,
-  $isTextNode,
   COMMAND_PRIORITY_CRITICAL,
   COMMAND_PRIORITY_HIGH,
   KEY_DOWN_COMMAND,
@@ -17,12 +16,18 @@ import { useEffect } from 'react';
 import { stopKeyboardEvent } from '#client/editor/foundation/keyboard-event';
 import { $isNoteFolded } from '#client/editor/outline/fold-state';
 import { resolveContentItemFromNode } from '#client/editor/outline/schema';
-import { getBodyWrapper, insertBefore } from '#client/editor/outline/list-structure';
-import { getNoteOwnText } from '#client/editor/outline/selection/note-body';
+import { getNodesForNote } from '#client/editor/outline/list-structure';
 import { resolveCaretPlacement } from '#client/editor/outline/selection/caret-placement';
 import { $insertFirstChildNodes, $splitContentItemAtSelection } from '#client/editor/outline/selection/split-content-item';
 import { getViewRoot } from '#client/editor/outline/view-root';
 import { getNestedList, noteHasChildren } from '#client/editor/outline/selection/tree';
+import { $placeNotes } from '#client/editor/outline/placement';
+import { $selectItemEdge } from '#client/editor/outline/selection/caret';
+
+function $enterNote(note: ListItemNode) {
+  $placeNotes([note]);
+  $selectItemEdge(note, 'start');
+}
 
 function $createNote(text: string): ListItemNode {
   const item = $createListItemNode();
@@ -33,8 +38,7 @@ function $createNote(text: string): ListItemNode {
 function $handleEnterAtStart(contentItem: ListItemNode) {
   const newItem = $createNote('');
   contentItem.insertBefore(newItem);
-  const textNode = newItem.getChildren().find($isTextNode);
-  textNode?.select(0, 0);
+  $enterNote(newItem);
 }
 
 function $handleEnterAtEnd(contentItem: ListItemNode) {
@@ -46,36 +50,26 @@ function $handleEnterAtEnd(contentItem: ListItemNode) {
       const newSibling = $createNote('');
       const wrapper = nestedList.getParentOrThrow();
       wrapper.insertAfter(newSibling);
-      const textNode = newSibling.getChildren().find($isTextNode);
-      textNode?.select(0, 0);
+      $enterNote(newSibling);
       return;
     }
 
     const newChild = $createNote('');
-    const firstChild = nestedList.getFirstChild();
-    if (firstChild) {
-      insertBefore(firstChild, [newChild]);
-    } else {
-      nestedList.append(newChild);
-    }
-    const textNode = newChild.getChildren().find($isTextNode);
-    textNode?.select(0, 0);
+    $insertFirstChildNodes(contentItem, [newChild]);
+    $enterNote(newChild);
     return;
   }
 
   const newSibling = $createNote('');
-  // A next sibling goes after the note's body-wrapper (if any), not between the
-  // note and its body.
-  (getBodyWrapper(contentItem) ?? contentItem).insertAfter(newSibling);
-  const textNode = newSibling.getChildren().find($isTextNode);
-  textNode?.select(0, 0);
+  // A next sibling goes after the note's children-wrapper, which holds any body.
+  getNodesForNote(contentItem).at(-1)!.insertAfter(newSibling);
+  $enterNote(newSibling);
 }
 
 function $insertEmptyFirstChild(contentItem: ListItemNode) {
   const newChild = $createNote('');
   $insertFirstChildNodes(contentItem, [newChild]);
-  const textNode = newChild.getChildren().find($isTextNode);
-  textNode?.select(0, 0);
+  $enterNote(newChild);
 }
 
 // Whole-note snapping lands a microtask after the keystroke, so a synchronous
@@ -83,13 +77,6 @@ function $insertEmptyFirstChild(contentItem: ListItemNode) {
 function $isWithinOneNote(selection: RangeSelection, contentItem: ListItemNode): boolean {
   return resolveContentItemFromNode(selection.anchor.getNode()) === contentItem
     && resolveContentItemFromNode(selection.focus.getNode()) === contentItem;
-}
-
-function $coversWholeContentText(selection: RangeSelection, contentItem: ListItemNode): boolean {
-  // Untrimmed on purpose: a whitespace-only note still has content to clear,
-  // so `isEmptyNoteBody` is not a substitute for the emptiness half.
-  const contentText = getNoteOwnText(contentItem);
-  return contentText.length > 0 && selection.getTextContent() === contentText;
 }
 
 export function InsertionPlugin() {
@@ -141,22 +128,15 @@ export function InsertionPlugin() {
           const viewRootKey = getViewRoot(editor);
           const isViewRoot = viewRootKey !== null && contentItem.getKey() === viewRootKey;
 
-          // An inline text selection removes its text and then takes the caret
-          // rules below, so it needs no placement rules of its own. Whether it
-          // covered the whole content text is only observable before removal:
-          // afterwards the emptied note is indistinguishable from one that was
-          // already empty, which resolves to 'start'.
           const removedText = !selection.isCollapsed();
-          let clearedWholeText = false;
           if (removedText) {
             if (!$isWithinOneNote(selection, contentItem)) {
               return false;
             }
-            clearedWholeText = $coversWholeContentText(selection, contentItem);
             selection.removeText();
           }
 
-          const placement = clearedWholeText ? 'end' : resolveCaretPlacement(selection, contentItem);
+          const placement = resolveCaretPlacement(selection, contentItem, 'end');
 
           if (placement === 'start' || placement === 'end') {
             if (isViewRoot) {

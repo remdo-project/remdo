@@ -5,5 +5,5 @@ import { $resolveViewRoot } from '#client/editor/outline/view-root';
 import { noteHasChildren } from '#client/editor/outline/selection/tree';
 
 export function $canOfferFold(editor: LexicalEditor, note: ListItemNode): boolean {
-  return noteHasChildren(note) && note.getKey() !== $resolveViewRoot(editor)?.getKey();
+  return editor.isEditable() && noteHasChildren(note) && note.getKey() !== $resolveViewRoot(editor)?.getKey();
 }

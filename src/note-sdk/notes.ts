@@ -1,19 +1,11 @@
-import type {
-  DocumentAccessNote,
-  DocumentSourceNote,
-  DocumentNote,
-  UserDataNote,
-} from './documents';
-import type { OpenDocumentNote } from './open-document';
+import type { DocumentNote } from './documents';
+import type { EditorNote } from './editor-session';
 
 export type NoteId = string;
 /** Each runtime kind and its public interface. */
 export interface NoteKinds {
-  'user-data': UserDataNote;
   document: DocumentNote;
-  'editor-note': OpenDocumentNote;
-  'document-access': DocumentAccessNote;
-  'document-source': DocumentSourceNote;
+  'editor-note': EditorNote;
   collection: CollectionNote;
 }
 export type NoteKind = keyof NoteKinds;

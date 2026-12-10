@@ -44,7 +44,7 @@ async function selectionState(page: Page) {
     const selectedNoteIds = outline.range ? (() => {
       const start = api.editor.getElementByKey(outline.range.visualStartKey)!;
       const end = api.editor.getElementByKey(outline.range.visualEndKey)!;
-      return Array.from(api.editor.getRootElement()!.querySelectorAll('li.list-item:not(.list-nested-item)'))
+      return Array.from(api.editor.getRootElement()!.querySelectorAll('li.list-item:not(.list-nested-item, .note-body)'))
         .filter(row => (row === start || Boolean(start.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING))
           && (row === end || Boolean(end.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_PRECEDING)))
         .map(row => ids.get(row)!);

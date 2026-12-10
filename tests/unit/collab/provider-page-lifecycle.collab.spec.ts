@@ -2,18 +2,23 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asCollaborationProviderEvents, createProviderFactory, waitForSync } from '#collaboration/runtime';
 import type { ProviderFactoryResult } from '#collaboration/runtime';
 import { resolveCollabServerOrigin } from '#platform/net/origins';
-import { createCollabTestDocument } from './_support/documents';
+import { notebookRoom } from '#platform/net/notebook-room';
 import { installAuthenticatedApiFetch } from './_support/auth';
 import { COLLAB_LONG_TIMEOUT_MS } from './_support/timeouts';
+import { createNotebook } from './_support/notebooks';
 
 const providers: ProviderFactoryResult[] = [];
 let restoreAuthentication: (() => void) | undefined;
 
-async function createProvider(id: string) {
+async function createRoom() {
   restoreAuthentication ??= await installAuthenticatedApiFetch();
+  return notebookRoom(await createNotebook(''));
+}
+
+function createProvider(room: string) {
   const result = createProviderFactory({
     visibleOrigin: resolveCollabServerOrigin(),
-  })(id, new Map());
+  })(room, new Map());
   providers.push(result);
   return result;
 }
@@ -39,8 +44,8 @@ afterEach(() => {
 
 describe('provider page lifecycle', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
   it('reconnects an established provider across repeated page restorations', async () => {
-    await createCollabTestDocument('pagerestore');
-    const { provider, doc } = await createProvider('pagerestore');
+    const room = await createRoom();
+    const { provider, doc } = createProvider(room);
     void provider.connect();
     await waitForSync(asCollaborationProviderEvents(provider));
     for (const value of ['first', 'second']) {
@@ -55,9 +60,9 @@ describe('provider page lifecycle', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
   });
 
   it('clears remote awareness on disconnect and restores live peers on reconnect', async () => {
-    await createCollabTestDocument('pageawareness');
-    const first = await createProvider('pageawareness');
-    const second = await createProvider('pageawareness');
+    const room = await createRoom();
+    const first = createProvider(room);
+    const second = createProvider(room);
     first.provider.awareness.setLocalStateField('name', 'local');
     second.provider.awareness.setLocalStateField('name', 'peer');
     await Promise.all([first.provider.connect(), second.provider.connect()]);
@@ -75,8 +80,8 @@ describe('provider page lifecycle', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
   });
 
   it('keeps an intentionally disconnected provider offline on restoration', async () => {
-    await createCollabTestDocument('pageoffline');
-    const { provider } = await createProvider('pageoffline');
+    const room = await createRoom();
+    const { provider } = createProvider(room);
     void provider.connect();
     await waitForSync(asCollaborationProviderEvents(provider));
     provider.disconnect();
@@ -86,8 +91,8 @@ describe('provider page lifecycle', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
   });
 
   it('does not revive a destroyed provider on restoration', async () => {
-    await createCollabTestDocument('pagedestroy');
-    const { provider } = await createProvider('pagedestroy');
+    const room = await createRoom();
+    const { provider } = createProvider(room);
     void provider.connect();
     await waitForSync(asCollaborationProviderEvents(provider));
     hidePage();
@@ -98,9 +103,9 @@ describe('provider page lifecycle', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
   });
 
   it('keeps another consumer connected after one is destroyed', async () => {
-    await createCollabTestDocument('pageindependent');
-    const first = await createProvider('pageindependent');
-    const second = await createProvider('pageindependent');
+    const room = await createRoom();
+    const first = createProvider(room);
+    const second = createProvider(room);
     void first.provider.connect();
     void second.provider.connect();
     await Promise.all([waitForSync(asCollaborationProviderEvents(first.provider)), waitForSync(asCollaborationProviderEvents(second.provider))]);

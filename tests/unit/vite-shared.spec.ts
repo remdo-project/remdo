@@ -54,7 +54,7 @@ describe('vite shared config', () => {
       expect(await logo.text()).toBe('<svg/>');
       const siteAsset = await fetch(new URL('/site-assets/asset.txt', origin));
       expect(await siteAsset.text()).toBe('site asset');
-      for (const url of ['/internal/collaboration/documents/private/authorize', '/%69nternal/collaboration/documents/private/content']) {
+      for (const url of ['/internal/collaboration/notebooks/private/authorize', '/%69nternal/collaboration/notebooks/private/content']) {
         const before = receivedHeaders.length;
         const response = await fetch(new URL(url, origin));
         expect(response.status).toBe(404);
@@ -62,11 +62,9 @@ describe('vite shared config', () => {
       }
       const page = await fetch(new URL('/about/', origin), { headers: {
         'X-Remdo-Collaboration-Secret': 'must-not-forward',
-        'X-Remdo-Collaboration-Operator': 'must-not-forward',
         Origin: origin,
       } });
       expect(receivedHeaders.at(-1)?.['x-remdo-collaboration-secret']).toBeUndefined();
-      expect(receivedHeaders.at(-1)?.['x-remdo-collaboration-operator']).toBeUndefined();
       expect(receivedHeaders.at(-1)?.origin).toBe(origin);
       expect(page.status).toBe(200);
       expect(await page.text()).toBe('Public page from Django');
@@ -107,7 +105,6 @@ describe('vite shared config', () => {
         Origin: origin,
         Cookie: 'sessionid=browser-session',
         'X-Remdo-Collaboration-Secret': 'untrusted',
-        'X-Remdo-Collaboration-Operator': 'untrusted',
       } });
       const headers = await new Promise<http.IncomingHttpHeaders>((resolve, reject) => {
         client!.once('message', (data) => resolve(JSON.parse(String(data)) as http.IncomingHttpHeaders));
@@ -116,7 +113,6 @@ describe('vite shared config', () => {
       expect(headers.origin).toBe(origin);
       expect(headers.cookie).toBe('sessionid=browser-session');
       expect(headers['x-remdo-collaboration-secret']).toBeUndefined();
-      expect(headers['x-remdo-collaboration-operator']).toBeUndefined();
     } finally {
       client?.terminate();
       for (const socket of sockets.clients) socket.terminate();

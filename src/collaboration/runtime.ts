@@ -3,8 +3,8 @@ import { HocuspocusProvider, HocuspocusProviderWebsocket, WebSocketStatus } from
 import { trace } from '#platform/log';
 import { createLocalPersistence } from './local-persistence';
 import type { LocalPersistence } from './local-persistence';
-import { AuthorizationError, COLLABORATION_AUTHORIZATION_REJECTED } from '#platform/net/authorization-error';
-import { CollaborationUnavailableError, DocumentAccessDeniedError } from '#platform/net/collaboration-errors';
+import { CollaborationUnavailableError, DocumentAccessDeniedError, LOAD_REFUSED, STATE_REFUSED } from '#platform/net/collaboration-errors';
+import { decodePersistenceMessage } from '#platform/net/persistence-barrier';
 import * as Y from 'yjs';
 
 export type CollaborationProviderInstance = Provider & { destroy: () => void };
@@ -28,11 +28,20 @@ export interface MinimalProviderEvents {
 
 export type LocalPersistenceStatus = 'disabled' | 'loading' | 'enabled' | 'error';
 
+/**
+ * Why a document's connection stopped for good: the hub refused it, `load-refused` when it can't load
+ * a notebook room's file and `state-refused` when it can't convert the room's state, or this tab
+ * couldn't apply the shared state (`sync-failed`).
+ */
+export type ConnectionDenial = 'access' | 'load-refused' | 'state-refused' | 'sync-failed';
+
 export interface CollaborationSessionProvider extends CollaborationProviderInstance {
   synced?: boolean;
   hasLocalChanges?: boolean;
   status: CollaborationProviderConnectionStatus;
   localPersistenceStatus?: LocalPersistenceStatus;
+  /** Django's code for why a notebook room's file holds none of its edits since its last save. */
+  saveRefusal?: string | null;
 }
 
 export type CollaborationProviderEventsView = CollaborationSessionProvider & MinimalProviderEvents;
@@ -153,8 +162,21 @@ function tryDeleteIndexedDbProbe(indexedDb: IDBFactory) {
 interface CollaborationEndpointOptions {
   visibleOrigin?: string;
   accountId?: string;
+  /** A notebook link's key, which authorizes the connection when the session grants nothing. */
+  linkKey?: string;
   WebSocketPolyfill?: typeof WebSocket;
 }
+
+const DENIALS: Record<Exclude<ConnectionDenial, 'sync-failed'>, string> = {
+  access: 'Document access denied.',
+  'load-refused': 'The document\'s file can\'t be opened.',
+  'state-refused': 'The document\'s saved state can\'t be read.',
+};
+
+const LOAD_DENIALS: Partial<Record<string, Exclude<ConnectionDenial, 'access' | 'sync-failed'>>> = {
+  [LOAD_REFUSED]: 'load-refused',
+  [STATE_REFUSED]: 'state-refused',
+};
 
 class LexicalNetworkProvider extends HocuspocusProvider {
   notify(event: string, payload: unknown) {
@@ -194,7 +216,7 @@ class SessionWebsocket extends HocuspocusProviderWebsocket {
   }
 }
 
-export function createProviderFactory({ visibleOrigin, accountId, WebSocketPolyfill }: CollaborationEndpointOptions = {}): ProviderFactory {
+export function createProviderFactory({ visibleOrigin, accountId, linkKey, WebSocketPolyfill }: CollaborationEndpointOptions = {}): ProviderFactory {
   return (id, docMap) => {
     let doc = docMap.get(id);
     if (!doc) {
@@ -209,9 +231,10 @@ export function createProviderFactory({ visibleOrigin, accountId, WebSocketPolyf
       autoConnect: false,
       ...(WebSocketPolyfill ? { WebSocketPolyfill } : {}),
     });
-    const network = new LexicalNetworkProvider({ name: id, document: doc, websocketProvider: websocket });
+    const network = new LexicalNetworkProvider({ name: id, document: doc, websocketProvider: websocket, token: linkKey ?? null });
     let status: CollaborationProviderConnectionStatus = 'offline';
     let localPersistenceStatus: LocalPersistenceStatus = accountId ? 'loading' : 'disabled';
+    let saveRefusal: string | null = null;
     let destroyed = false;
     const isDestroyed = () => destroyed;
     let active = false;
@@ -276,6 +299,7 @@ export function createProviderFactory({ visibleOrigin, accountId, WebSocketPolyf
     Object.defineProperties(provider, {
       status: { get: () => status },
       localPersistenceStatus: { get: () => localPersistenceStatus },
+      saveRefusal: { get: () => saveRefusal },
       hasLocalChanges: { get: () => network.hasUnsyncedChanges },
     });
     network.on('synced', ({ state }: { state: boolean }) => network.notify('sync', state));
@@ -285,6 +309,12 @@ export function createProviderFactory({ visibleOrigin, accountId, WebSocketPolyf
       network.notify('connection-status', status);
     });
     network.on('close', (event: unknown) => network.notify('connection-close', event));
+    network.on('stateless', ({ payload }: { payload: string }) => {
+      const message = decodePersistenceMessage(payload);
+      if (message?.type !== 'save-refused') return;
+      saveRefusal = message.code;
+      network.notify('save-refusal', saveRefusal);
+    });
     network.on('authenticationFailed', ({ reason }: { reason: string }) => {
       if (reason === 'collaboration.service-unavailable') {
         // Keep the native reconnect policy active for temporary Django outages.
@@ -293,13 +323,8 @@ export function createProviderFactory({ visibleOrigin, accountId, WebSocketPolyf
       }
       websocket.disconnect();
       status = 'error';
-      const denial = reason === COLLABORATION_AUTHORIZATION_REJECTED ? 'authorization' : 'access';
-      network.notify('connection-error', {
-        reason: denial === 'authorization'
-          ? 'RemDo no longer accepts this authorization. Reconnect RemDo.'
-          : 'Document access denied.',
-        denial,
-      });
+      const denial = LOAD_DENIALS[reason] ?? 'access';
+      network.notify('connection-error', { reason: DENIALS[denial], denial });
     });
     function pageHide() {
       restore = active;
@@ -504,8 +529,7 @@ function createConnectionError(payload: unknown): Error {
     const { reason, denial } = payload as { reason?: unknown; denial?: unknown };
     if (typeof reason === 'string' && reason.length > 0) {
       const message = `Failed to connect to collaboration server: ${reason}`;
-      if (denial === 'authorization') return new AuthorizationError(message);
-      if (denial === 'access') return new DocumentAccessDeniedError(message);
+      if (denial === 'access' || denial === 'load-refused' || denial === 'state-refused') return new DocumentAccessDeniedError(message);
       return new CollaborationUnavailableError(message);
     }
   }

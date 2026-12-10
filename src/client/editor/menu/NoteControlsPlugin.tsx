@@ -26,7 +26,7 @@ interface NoteControlsLayout extends Pick<NoteControlsState, 'left' | 'top' | 'f
 type InteractionSource = 'hover' | 'caret';
 
 const resolveTargetByY = (root: HTMLElement, clientY: number): HTMLElement | null => {
-  const items = root.querySelectorAll<HTMLElement>('li.list-item:not(.list-nested-item)');
+  const items = root.querySelectorAll<HTMLElement>('li.list-item:not(.list-nested-item, .note-body)');
   for (const item of items) {
     const rect = item.getBoundingClientRect();
     if (clientY >= rect.top && clientY <= rect.bottom) {
@@ -63,7 +63,10 @@ export function NoteControlsPlugin() {
     const rect = element.getBoundingClientRect();
     const anchorRect = anchor.getBoundingClientRect();
     const left = rect.left - anchorRect.left + root.scrollLeft;
-    const top = rect.top - anchorRect.top + root.scrollTop + rect.height / 2;
+    // Centre on the first line, as the bullet is: a row can be taller than its
+    // text, such as a zoom root stretched by the desktop toolbar beside it.
+    const firstLineCenter = Number.parseFloat(style.paddingTop) + Number.parseFloat(style.lineHeight) / 2;
+    const top = rect.top - anchorRect.top + root.scrollTop + firstLineCenter;
     return { left, top, fontSize };
   };
 
@@ -235,7 +238,7 @@ export function NoteControlsPlugin() {
 
       const candidate =
         eventTarget instanceof Element
-          ? eventTarget.closest<HTMLElement>('li.list-item:not(.list-nested-item)')
+          ? eventTarget.closest<HTMLElement>('li.list-item:not(.list-nested-item, .note-body)')
           : null;
       const nextHover = candidate ?? resolveTargetByY(root, event.clientY);
 
@@ -298,6 +301,9 @@ export function NoteControlsPlugin() {
     const unregisterUpdate = editor.registerUpdateListener(() => {
       syncActiveControls('latest');
     });
+    const unregisterEditable = editor.registerEditableListener(() => {
+      syncActiveControls('latest');
+    });
 
     globalThis.addEventListener('resize', handleResize);
 
@@ -305,6 +311,7 @@ export function NoteControlsPlugin() {
       syncActiveControlsRef.current = null;
       unregisterRootListener();
       unregisterUpdate();
+      unregisterEditable();
       resizeObserver.disconnect();
       globalThis.removeEventListener('resize', handleResize);
       document.removeEventListener('pointermove', handlePointerMove);

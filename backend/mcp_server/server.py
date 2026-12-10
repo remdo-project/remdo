@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import math
 import re
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
@@ -9,26 +10,23 @@ from types import SimpleNamespace
 from accounts.delegated import mcp_user_from_authorization
 from asgiref.sync import sync_to_async
 from django.conf import settings
-from django.db import DatabaseError, connection, connections
-from documents.editor import call_editor
+from django.db import DatabaseError, connections
 from documents.errors import UNAVAILABLE, OperationError
-from documents.models import Document
-from documents.operations import create_document, rename_document
-from documents.serializers import DocumentSerializer, RenameDocumentSerializer
 from jsonschema import Draft7Validator
 from mcp import types
 from mcp.server import streamable_http
 from mcp.server.lowlevel import NotificationOptions, Server
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 from notes import service as notes
-from rest_framework.renderers import JSONRenderer
+from notes.core import parse_ref
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import Response
 from starlette.routing import Route
 
+from . import published
 from .definitions import INSTRUCTIONS, NOTE_TOOLS, TOOLS
-from .errors import DOCUMENT_NOT_FOUND, UNCONFIRMED, WORKSPACE_UNCONFIRMED, failure, result
+from .errors import DOCUMENT_UNCONFIRMED, UNCONFIRMED, WORKSPACE_UNCONFIRMED, failure, result
 
 DATABASE_TIMEOUT_SECONDS = 10
 # Failures RemDo caused, as opposed to calls the client can correct.
@@ -68,52 +66,25 @@ def document_ref(value, message):
     return parts[0], parts[1] if len(parts) == 2 else None
 
 
-def metadata_tool(name, arguments, user):
-    write_started = False
-    try:
-        if name == "list_documents":
-            return list(Document.objects.accessible_to(user).values("id", "title"))
-        if name == "create_document":
-            serializer = DocumentSerializer(data={"title": arguments["title"]})
-        else:
-            document_id, note_id = document_ref(
-                arguments["documentId"], "The documentId is not valid."
-            )
-            if note_id:
-                raise OperationError("INVALID_ARGUMENT", "The documentId is not valid.")
-            document = Document.objects.accessible_to(user).filter(pk=document_id).first()
-            if document is None:
-                raise OperationError("NOT_FOUND", DOCUMENT_NOT_FOUND)
-            serializer = RenameDocumentSerializer(document, data={"title": arguments["title"]})
-        if not serializer.is_valid():
-            body = JSONRenderer().render(serializer.errors).decode()
-            raise OperationError(
-                "INVALID_ARGUMENT", f"RemDo rejected the request as invalid: {body}"
-            )
-        connection.ensure_connection()
-        write_started = True
-        document = (
-            create_document(serializer, user)
-            if name == "create_document"
-            else rename_document(serializer)
-        )
-        return {"id": document.pk, "title": document.title}
-    except DatabaseError as error:
-        raise OperationError(
-            "OUTCOME_UNCONFIRMED" if write_started else "UNAVAILABLE",
-            UNCONFIRMED if write_started else UNAVAILABLE,
-        ) from error
-
-
 NOTE_OPERATIONS = {
     "insert_note": "insert",
+    "move_note": "move",
     "delete_note": "delete",
     "set_note_text": "setText",
+    "set_note_list_type": "setListType",
+    "set_note_checked": "setChecked",
     "set_note_content": "setContent",
+    "ensure_note_id": "ensureId",
 }
 
 
 def note_tool_call(name, arguments, user):
+    if name == "set_note_content" and {"replacements", "expected"} <= arguments.keys():
+        raise OperationError(
+            "INVALID_ARGUMENT",
+            "expected: replacements apply to the document as it is; give content to check "
+            "its version.",
+        )
     try:
         if name == "read_note":
             return notes.read(user, **arguments)
@@ -149,16 +120,15 @@ class RemdoServer(Server):
 
 def create_app():
     # TODO: Developer-approved temporary patch for mcp 2.3.0. Its pydantic_core parser
-    # stops near 200 JSON levels (about 100 nested notes), below what the editor and the
-    # former Node server accepted. Remove this override when
+    # stops near 200 JSON levels (about 100 nested notes), below the nesting the published append
+    # schema allows. Remove this override when
     # documents.test_mcp.McpTests.test_accepts_the_full_nested_append_limit_and_validates_nested_fields
     # passes without it. Replace only the transport's decoder reference, never pydantic_core itself.
     streamable_http.pydantic_core = SimpleNamespace(from_json=decode_request)
     app_origin = settings.APP_ORIGIN
-    tools = [types.Tool(**definition) for definition in TOOLS]
-    note_tools = [types.Tool(**definition) for definition in NOTE_TOOLS]
-    note_tool_names = {tool.name for tool in note_tools}
-    validators = {tool.name: Draft7Validator(tool.input_schema) for tool in [*tools, *note_tools]}
+    note_tool_names = {definition["name"] for definition in NOTE_TOOLS}
+    tools = [types.Tool(**definition) for definition in [*TOOLS, *NOTE_TOOLS]]
+    validators = {tool.name: Draft7Validator(tool.input_schema) for tool in tools}
     append_schema = validators["append_children"].schema
     validators["append_children"] = Draft7Validator(
         {
@@ -178,6 +148,18 @@ def create_app():
         address = f"{document_id}_{note_id}" if note_id else document_id
         return f"{app_origin}/n/{address}"
 
+    def note_url(ref):
+        notebook_id, path, _ = parse_ref(ref)
+        return document_url(ref) if notebook_id and not path else None
+
+    def with_urls(note):
+        if "ref" in note and (url := note_url(note["ref"])):
+            note["url"] = url
+        if "refs" in note and any(urls := [note_url(ref) for ref in note["refs"]]):
+            note["urls"] = urls
+        for child in [*note.get("children", []), *note.get("results", [])]:
+            with_urls(child)
+
     def document_result(document):
         return {
             "documentId": document["id"],
@@ -195,25 +177,14 @@ def create_app():
                 unconfirmed if writes else UNAVAILABLE,
             ) from error
 
-    async def workspaces_allowed(user):
-        return await run_database(notes.can_use_workspaces, user)
-
     async def list_tools(ctx, params):
-        try:
-            allowed = await workspaces_allowed(ctx.request.state.mcp_user)
-        except OperationError as error:
-            # Users without workspaces, such as directory reviewers, still get their tools.
-            report(error)
-            allowed = False
-        return types.ListToolsResult(tools=[*tools, *note_tools] if allowed else tools)
+        return types.ListToolsResult(tools=tools)
 
     # Validate here so errors keep RemDo's coded tool envelope, including a field path.
     async def call_tool(ctx, params):
         name, arguments = params.name, params.arguments or {}
         try:
-            if name not in validators or (
-                name in note_tool_names and not await workspaces_allowed(ctx.request.state.mcp_user)
-            ):
+            if name not in validators:
                 raise OperationError("INVALID_ARGUMENT", f"Tool {name} not found")
             validation = next(validators[name].iter_errors(arguments), None)
             if validation:
@@ -222,7 +193,6 @@ def create_app():
                     "INVALID_ARGUMENT", f"Input validation error: {path}: {validation.message}"
                 )
             request = ctx.request
-            authorization = request.headers["authorization"]
             if name in note_tool_names:
                 value = await run_database(
                     note_tool_call,
@@ -232,38 +202,49 @@ def create_app():
                     writes=name != "read_note" and not arguments.get("dryRun", False),
                     unconfirmed=WORKSPACE_UNCONFIRMED,
                 )
+                if name != "delete_note" and not value.get("dryRun"):
+                    with_urls(value)
                 return result(value)
-            if name in {"list_documents", "create_document", "rename_document"}:
+            user = request.state.mcp_user
+            if name == "list_documents":
+                value = await run_database(published.list_documents, user)
+                return result([document_result(document) for document in value])
+            if name == "create_document":
                 value = await run_database(
-                    metadata_tool,
-                    name,
-                    arguments,
-                    request.state.mcp_user,
-                    writes=name != "list_documents",
+                    published.create_document, user, arguments["title"], writes=True
                 )
-                return result(
-                    [document_result(d) for d in value]
-                    if name == "list_documents"
-                    else document_result(value)
+                return result(document_result(value))
+            if name == "rename_document":
+                doc_id, note_id = document_ref(
+                    arguments["documentId"], "The documentId is not valid."
                 )
+                if note_id:
+                    raise OperationError("INVALID_ARGUMENT", "The documentId is not valid.")
+                value = await run_database(
+                    published.rename_document, user, doc_id, arguments["title"], writes=True
+                )
+                return result(document_result(value))
             if name == "read_document":
                 doc_id, note_id = document_ref(
                     arguments["target"], "The target is not a documentId or a noteAddress."
                 )
-                outline = await call_editor(
-                    "read", doc_id, authorization, noteId=note_id, depth=arguments.get("depth")
+                outline = await run_database(
+                    published.read_document,
+                    user,
+                    doc_id,
+                    note_id,
+                    arguments.get("depth", math.inf),
+                    lambda id: document_url(doc_id, id),
                 )
                 return result(f"Document: {document_url(doc_id)}\n\n{outline}")
             if name == "append_children":
-                outline = []
                 pending = [
-                    (note, f"notes.{index}", outline)
-                    for index, note in enumerate(arguments["notes"])
+                    (note, f"notes.{index}") for index, note in enumerate(arguments["notes"])
                 ]
                 pending.reverse()
                 count = 0
                 while pending:
-                    note, location, siblings = pending.pop()
+                    note, location = pending.pop()
                     validation = next(note_validator.iter_errors(note), None)
                     if validation:
                         path = ".".join(
@@ -273,19 +254,10 @@ def create_app():
                             "INVALID_ARGUMENT",
                             f"Input validation error: {path}: {validation.message}",
                         )
-                    # Like the SDK's note parser, forward only supported fields.
-                    clean = {
-                        key: note[key]
-                        for key in ("text", "checked", "childListType")
-                        if key in note
-                    }
-                    siblings.append(clean)
-                    if "children" in note:
-                        clean["children"] = []
-                        pending.extend(
-                            (child, f"{location}.children.{index}", clean["children"])
-                            for index, child in reversed(list(enumerate(note["children"])))
-                        )
+                    pending.extend(
+                        (child, f"{location}.children.{index}")
+                        for index, child in reversed(list(enumerate(note.get("children", []))))
+                    )
                     count += 1
                     if count > 1000:
                         raise OperationError(
@@ -295,8 +267,14 @@ def create_app():
                 doc_id, note_id = document_ref(
                     arguments["parent"], "The parent is not a documentId or a noteAddress."
                 )
-                ids = await call_editor(
-                    "append", doc_id, authorization, noteId=note_id, notes=outline
+                ids = await run_database(
+                    published.append_children,
+                    user,
+                    doc_id,
+                    note_id,
+                    arguments["notes"],
+                    writes=True,
+                    unconfirmed=DOCUMENT_UNCONFIRMED,
                 )
                 return result(
                     [
@@ -309,12 +287,14 @@ def create_app():
             )
             if not note_id:
                 raise OperationError("INVALID_ARGUMENT", "The noteAddress is not valid.")
-            await call_editor(
-                "setChildListType",
+            await run_database(
+                published.set_child_list_type,
+                user,
                 doc_id,
-                authorization,
-                noteId=note_id,
-                listType=arguments["listType"],
+                note_id,
+                arguments["listType"],
+                writes=True,
+                unconfirmed=DOCUMENT_UNCONFIRMED,
             )
             return result(
                 {
@@ -326,12 +306,10 @@ def create_app():
         except OperationError as error:
             if error.code in REPORTED_FAILURES:
                 report(error)
-            return failure(error, app_origin)
+            return failure(error)
         except Exception as error:
             report(error)
-            return failure(
-                OperationError("INTERNAL", "RemDo could not complete the request."), app_origin
-            )
+            return failure(OperationError("INTERNAL", "RemDo could not complete the request."))
 
     server = RemdoServer(
         "remdo",

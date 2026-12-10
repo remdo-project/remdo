@@ -29,6 +29,19 @@ h1.remdo-title {
   margin-top: 0.5rem;
 }
 
+h2.remdo-section-title {
+  margin: 1rem 0 0;
+  color: var(--chrome-text);
+  font-family: var(--remdo-font-serif);
+  font-size: 1.75rem;
+  font-weight: 400;
+  line-height: 2.25rem;
+}
+
+.remdo-section-title + .remdo-description {
+  margin-top: 0.25rem;
+}
+
 .remdo-description a {
   color: var(--chrome-text);
   text-decoration: underline;
@@ -51,7 +64,8 @@ h1.remdo-title {
   line-height: 1.5rem;
 }
 
-.remdo-account-form input:not([type='checkbox'], [type='radio'], [type='hidden']) {
+.remdo-account-form input:not([type='checkbox'], [type='radio'], [type='hidden']),
+.remdo-account-form select {
   box-sizing: border-box;
   display: block;
   width: 100%;
@@ -131,6 +145,76 @@ a.remdo-account-button {
 .remdo-account-button[data-disabled] {
   cursor: not-allowed;
   opacity: 0.5;
+}
+
+.remdo-account-form.remdo-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+button.remdo-switch {
+  position: relative;
+  flex-shrink: 0;
+  width: 2.75rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.75rem;
+  background: var(--mantine-color-dark-5);
+  cursor: pointer;
+}
+
+button.remdo-switch::after {
+  position: absolute;
+  top: 0.1875rem;
+  left: 0.1875rem;
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: 50%;
+  background: var(--chrome-muted);
+  content: '';
+}
+
+button.remdo-switch[aria-checked='true'] {
+  background: var(--remdo-accent);
+}
+
+button.remdo-switch[aria-checked='true']::after {
+  left: 1.4375rem;
+  background: var(--chrome-surface);
+}
+
+.remdo-disclosure > summary {
+  color: var(--chrome-text);
+  cursor: pointer;
+}
+
+.remdo-disclosure[open] > summary {
+  margin-bottom: 1.5rem;
+}
+
+.remdo-radios {
+  display: flex;
+  gap: 1.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.remdo-radios legend {
+  margin-bottom: 0.5rem;
+  padding: 0;
+  font-weight: 500;
+  line-height: 1.5rem;
+}
+
+.remdo-radios label {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  font-weight: 400;
 }
 
 .remdo-account-form :focus-visible,

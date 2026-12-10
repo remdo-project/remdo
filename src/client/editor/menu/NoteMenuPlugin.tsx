@@ -1,7 +1,7 @@
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { COMMAND_PRIORITY_LOW, SELECTION_CHANGE_COMMAND, mergeRegister } from 'lexical';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { OpenDocument, NoteId } from '#note-sdk';
+import type { EditorSession, NoteId } from '#note-sdk';
 import { OPEN_NOTE_MENU_COMMAND } from '#client/editor/foundation/commands';
 import { useCoarsePointer } from '#client/browser/useCoarsePointer';
 import { focusEditorRoot } from '#client/editor/runtime/focus';
@@ -11,6 +11,7 @@ import { EditorPopupOverlay } from '#client/editor/triggers/overlay';
 import { resolveCaretTargetRect, resolveNoteStartRect } from '#client/editor/triggers/target-rect';
 import { resolveMenuNoteElement, resolveMenuNoteId } from './note-menu-target';
 import { NoteMenu } from './NoteMenu';
+import { useLexicalEditable } from '@lexical/react/useLexicalEditable';
 
 type NoteMenuTarget = 'caret' | 'controls' | 'row';
 
@@ -21,8 +22,9 @@ interface NoteMenuState {
 
 const DOUBLE_SHIFT_WINDOW_MS = 500;
 
-export function NoteMenuPlugin({ openDocument }: { openDocument: OpenDocument }) {
+export function NoteMenuPlugin({ editorSession }: { editorSession: EditorSession }) {
   const [editor] = useLexicalComposerContext();
+  const editable = useLexicalEditable();
   const coarsePointer = useCoarsePointer();
   const popupToken = useRef(Symbol('note-menu')).current;
   const rootRef = useRef(editor.getRootElement());
@@ -221,7 +223,7 @@ export function NoteMenuPlugin({ openDocument }: { openDocument: OpenDocument })
     );
   }, [closeMenu, editor, popupToken, setMenuState]);
 
-  const note = useMemo(() => menu ? openDocument.noteRef(menu.noteId) : null, [menu, openDocument]);
+  const note = useMemo(() => menu ? editorSession.noteRef(menu.noteId) : null, [menu, editorSession]);
 
   if (!portalRoot || !menu) {
     return null;
@@ -256,11 +258,12 @@ export function NoteMenuPlugin({ openDocument }: { openDocument: OpenDocument })
     >
       <NoteMenu
         note={note!}
-        view={openDocument.view}
-        selection={openDocument.selection}
+        view={editorSession.view}
+        selection={editorSession.selection}
         editorRoot={rootElement}
         closeMenu={closeMenu}
         focusRoot={focusRoot}
+        editable={editable}
       />
     </EditorPopupOverlay>
   );

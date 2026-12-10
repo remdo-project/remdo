@@ -4,10 +4,10 @@ import { ContentEditable } from '@lexical/react/LexicalContentEditable';
 import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary';
 import { ListPlugin } from '@lexical/react/LexicalListPlugin';
 import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
-import { useCallback, useEffect, useState } from 'react';
-import type { DocumentNote } from '#note-sdk';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { editorExtension } from '#client/editor/runtime/config';
-import { CollaborationPlugin, useOfflineDocumentUnavailable } from '#client/editor/runtime/collaboration';
+import { CollaborationPlugin, useCollaborationStatus, useDocumentUnavailable } from '#client/editor/runtime/collaboration';
+import type { DocumentUnavailable } from '#client/editor/runtime/collaboration';
 import { CheckListPlugin } from '#client/editor/features/list-types/CheckListPlugin';
 import { NoteCheckedDisplayPlugin } from '#client/editor/features/list-types/NoteCheckedDisplayPlugin';
 import { NoteMarkerPlugin } from '#client/editor/features/list-types/NoteMarkerPlugin';
@@ -35,43 +35,57 @@ import { InlineSelectionToolbarPlugin } from '#client/editor/features/inline-for
 import { InlineFormattingPlugin } from '#client/editor/features/inline-formatting/InlineFormattingPlugin';
 import { DesktopEditingToolbar } from './DesktopEditingToolbar';
 import { useCoarsePointer } from '#client/browser/useCoarsePointer';
-import { PendingDocumentImportPlugin } from '#client/editor/runtime/PendingDocumentImportPlugin';
 import { DocumentEditAnalyticsPlugin } from '#client/editor/runtime/DocumentEditAnalyticsPlugin';
-import { useLexicalOpenDocument } from '#client/editor/note-sdk-adapters';
-import { useRegisterOpenDocument } from '#client/editor/view/EditorViewProvider';
+import { MarkdownSourcePlugin } from '#client/editor/features/markdown-source/MarkdownSourcePlugin';
+import type { MarkdownSourcePane } from '#client/editor/features/markdown-source/MarkdownSourcePlugin';
+import { useLexicalEditorSession } from '#client/editor/note-sdk-adapters';
+import { useRegisterEditorSession } from '#client/editor/view/EditorViewProvider';
 import './Editor.css';
 
 interface EditorProps {
   docId: string;
-  metadataNote?: DocumentNote;
-  accountId?: string;
+  room: string;
+  accountId: string | undefined;
+  /** A notebook link's key, which opens the document read-only when the session grants nothing. */
+  linkKey?: string;
+  /** Called once the server refuses the document, as when the link that opened it is reset. */
+  onAccessDenied?: () => void;
   onSelectHome: () => void;
   statusPortalRoot: HTMLElement | null;
   editingToolbarPortalRoot?: HTMLElement | null;
-  onPendingDocumentImportError?: (error: Error) => void;
+  editingToolbar?: boolean;
+  /** Shows the document's Markdown beside the outline, kept in step both ways. */
+  markdownSource?: MarkdownSourcePane | null;
+  readOnly?: boolean;
 }
 
 export default function Editor({
   docId,
-  metadataNote,
+  room,
   accountId,
+  linkKey,
+  onAccessDenied,
   statusPortalRoot,
   editingToolbarPortalRoot,
-  onPendingDocumentImportError,
+  editingToolbar = true,
   onSelectHome,
+  markdownSource,
+  readOnly = false,
 }: EditorProps) {
   return (
     <div className="editor-container">
       {/* RemDo renders its own ContentEditable under the offline gate. */}
       <LexicalExtensionComposer extension={editorExtension} contentEditable={null}>
-        <CollaborationPlugin docId={docId} accountId={accountId}>
+        <CollaborationPlugin docId={docId} room={room} accountId={accountId} linkKey={linkKey}>
           <EditorRuntime
             docId={docId}
-            metadataNote={metadataNote}
+            onAccessDenied={onAccessDenied}
             statusPortalRoot={statusPortalRoot}
             editingToolbarPortalRoot={editingToolbarPortalRoot}
-            onPendingDocumentImportError={onPendingDocumentImportError}
+            editingToolbar={editingToolbar}
             onSelectHome={onSelectHome}
+            markdownSource={markdownSource}
+            readOnly={readOnly}
           />
         </CollaborationPlugin>
       </LexicalExtensionComposer>
@@ -79,20 +93,45 @@ export default function Editor({
   );
 }
 
+const UNAVAILABLE: Record<DocumentUnavailable, { title: string; lines: string[] }> = {
+  'load-refused': { title: 'Can\'t open this document', lines: ['RemDo can\'t load its file.'] },
+  'state-refused': {
+    title: 'Can\'t open this document',
+    lines: ['It was last saved in a form this version of RemDo can\'t read.'],
+  },
+  'sync-failed': {
+    title: 'Can\'t show this document',
+    lines: ['This tab couldn\'t read a change to it, so it stopped syncing.', 'Reload the page to open it again.'],
+  },
+  offline: {
+    title: 'Connection unavailable',
+    lines: ['This document isn\'t available offline yet.', 'It will load once the RemDo server can be reached.'],
+  },
+};
+
 function EditorRuntime({
   docId,
-  metadataNote,
   statusPortalRoot,
   editingToolbarPortalRoot = null,
-  onPendingDocumentImportError,
+  editingToolbar,
   onSelectHome,
-}: EditorProps) {
+  markdownSource,
+  readOnly,
+  onAccessDenied,
+}: Omit<EditorProps, 'room' | 'accountId' | 'linkKey'>) {
   const [editor] = useLexicalComposerContext();
   const coarse = useCoarsePointer();
   const [schemaReady, setSchemaReady] = useState(false);
-  const openDocument = useLexicalOpenDocument({ editor, docId, metadataNote, ready: schemaReady });
-  const registerOpenDocument = useRegisterOpenDocument();
-  const offlineDocumentUnavailable = useOfflineDocumentUnavailable();
+  const editorSession = useLexicalEditorSession({ editor, docId, ready: schemaReady });
+  const registerEditorSession = useRegisterEditorSession();
+  const unavailable = useDocumentUnavailable();
+  const { denial, session } = useCollaborationStatus();
+  useEffect(() => {
+    if (denial === 'access') onAccessDenied?.();
+  }, [denial, onAccessDenied]);
+  useLayoutEffect(() => {
+    session.setReadOnly(readOnly === true);
+  }, [session, readOnly]);
   const handleSchemaReadyChange = useCallback((ready: boolean) => {
     setSchemaReady(ready);
   }, []);
@@ -101,21 +140,20 @@ function EditorRuntime({
     if (!schemaReady) {
       return;
     }
-    return registerOpenDocument(openDocument);
-  }, [registerOpenDocument, schemaReady, openDocument]);
+    return registerEditorSession(editorSession);
+  }, [registerEditorSession, schemaReady, editorSession]);
 
   return (
     <>
       <StatusIndicators portalRoot={statusPortalRoot} />
-      {offlineDocumentUnavailable ? (
+      {unavailable ? (
         <section className="editor-offline-empty-state" role="status" aria-live="polite">
-          <h2>Connection unavailable</h2>
-          <p>This document isn&apos;t available offline yet.</p>
-          <p>It will load once the RemDo server can be reached.</p>
+          <h2>{UNAVAILABLE[unavailable].title}</h2>
+          {UNAVAILABLE[unavailable].lines.map(line => <p key={line}>{line}</p>)}
         </section>
       ) : (
         <>
-          {schemaReady && !coarse && <DesktopEditingToolbar openDocument={openDocument} portalRoot={editingToolbarPortalRoot} />}
+          {schemaReady && !coarse && editingToolbar && <DesktopEditingToolbar editorSession={editorSession} portalRoot={editingToolbarPortalRoot} />}
           <RichTextPlugin
             contentEditable={
               <ContentEditable
@@ -128,7 +166,7 @@ function EditorRuntime({
             }
             ErrorBoundary={LexicalErrorBoundary}
           />
-          <RootSchemaPlugin onSchemaReadyChange={handleSchemaReadyChange} />
+          <RootSchemaPlugin editable={!readOnly} onSchemaReadyChange={handleSchemaReadyChange} />
           {schemaReady ? (
             <>
               <NoteIdPlugin />
@@ -146,8 +184,8 @@ function EditorRuntime({
               <DeletionPlugin />
               <FoldingPlugin />
               <NoteControlsPlugin />
-              <NoteMenuPlugin openDocument={openDocument} />
-              <MobileActionToolbarPlugin openDocument={openDocument} />
+              <NoteMenuPlugin editorSession={editorSession} />
+              <MobileActionToolbarPlugin editorSession={editorSession} />
               <InlineSelectionToolbarPlugin enabled={coarse} />
               <ZoomPlugin onSelectHome={onSelectHome} />
               <ZoomVisibilityPlugin />
@@ -155,10 +193,8 @@ function EditorRuntime({
               <NoteCheckedDisplayPlugin />
               <NoteMarkerPlugin />
               <ListPlugin hasStrictIndent />
-              {onPendingDocumentImportError ? (
-                <PendingDocumentImportPlugin onError={onPendingDocumentImportError} />
-              ) : null}
-              <DevEditorSeam openDocument={openDocument} />
+              <DevEditorSeam editorSession={editorSession} />
+              {markdownSource && <MarkdownSourcePlugin {...markdownSource} />}
             </>
           ) : null}
         </>

@@ -176,7 +176,10 @@ receive the DSN. **Deterministic.**
 
 The Python HTTP service, collaboration server, and browser app report unhandled
 failures; the browser app also reports errors that an error boundary or the
-editor catches. The [MCP server](../integrations/mcp.md#tools) also reports a
+editor catches. The collaboration server also reports a room state that it
+refuses because it doesn't convert, as
+[notebook document state](../../architecture.md#notebook-document-state)
+describes. The [MCP server](../integrations/mcp.md#tools) also reports a
 tool call that fails as `UNAVAILABLE`, `OUTCOME_UNCONFIRMED`, or `INTERNAL`. A
 failing server process still exits unsuccessfully, after a bounded delivery
 attempt. Reports identify the build revision and the
@@ -207,8 +210,8 @@ Responses from external services and failures generated before a request reaches
 Django remain outside this reporting.
 **Deterministic.**
 
-Django also reports a [workspace room's refused load or save](../../architecture.md#workspace-document-state)
-as a warning grouped by its reason, without the workspace or its content.
+Django also reports a [notebook room's refused load or save](../../architecture.md#notebook-document-state)
+as a warning grouped by its reason, without the notebook or its content.
 **Deterministic.**
 
 Beyond the [diagnostics principle](../../principles.md#data-and-trust), reports
@@ -237,10 +240,9 @@ The tracker reports only from the host of `APP_ORIGIN` and counts every visit.
 It excludes URL queries and fragments from pages and referrers,
 reduces every document route and same-origin document referrer to
 `/n/:document`, and never sends document or note contents, titles, identifiers,
-filenames, or search text. It emits only `app-opened`, `document-created`,
-`document-imported`, `document-edited`, and `search-used` product events,
-without event properties. `document-edited` reports a document's first local
-content change in each opening of it, including the content of an uploaded file.
+filenames, or search text. It emits only `app-opened`, `document-edited`, and
+`search-used` product events, without event properties. `document-edited`
+reports a document's first local content change in each opening of it.
 
 While a visitor is signed in, the internal user ID is sent as Umami's distinct
 ID; no user ID is sent otherwise, and none after sign-out.

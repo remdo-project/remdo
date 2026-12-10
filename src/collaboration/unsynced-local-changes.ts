@@ -40,7 +40,7 @@ function tabId(): string {
 }
 
 function unsyncedKey(docId: string): string {
-  return `${KEY_PREFIX}${docId}:${tabId()}`;
+  return `${KEY_PREFIX}${encodeURIComponent(docId)}:${tabId()}`;
 }
 
 function unsyncedKeys(storage: Storage): string[] {
@@ -65,7 +65,8 @@ export function isDocumentUnsynced(docId: string): boolean {
   if (!storage) {
     return false;
   }
-  const documentPrefix = `${KEY_PREFIX}${docId}:`;
+  // Rooms such as `notebook:<id>` hold the separator, so a document ID like `notebook` would match their keys.
+  const documentPrefix = `${KEY_PREFIX}${encodeURIComponent(docId)}:`;
   return unsyncedKeys(storage).some(key => key.startsWith(documentPrefix));
 }
 

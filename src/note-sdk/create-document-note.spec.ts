@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest';
-import type { CollectionSource, UserDocument } from '#note-sdk';
-import { createUserDataRootNote } from './create-user-data-notes';
+import type { DocumentNote } from './documents';
+import type { CollectionNote } from './notes';
+import { createCollectionNote } from './create-note';
 import { createDocumentNote } from './create-document-note';
 import { NoteUnavailableError } from './note-unavailable-error';
 
@@ -17,14 +18,30 @@ function createContent() {
   };
 }
 
-function createMetadata() {
+/** A document's metadata as its source lists it; `rename` resolves once `acknowledgment` does. */
+function createMetadata(acknowledgment: Promise<void> = Promise.resolve()) {
   const listeners = new Set<() => void>();
-  const documents: CollectionSource<UserDocument> = {
-    getChildren: () => [{ id: 'document', title: 'Title' }],
-    getById: () => ({ id: 'document', title: 'Title' }),
-    subscribe: (listener) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
+  let title = 'Before';
+  const parent = createCollectionNote<CollectionNote<DocumentNote>>('documents', {
+    getText: () => 'Documents',
+    getParent: () => null,
+    getChildren: () => [],
+    subscribe: () => () => {},
+  }, {});
+  const metadata = {
+    getParent: () => parent,
+    getText: () => title,
+    canRename: () => true,
+    rename: vi.fn(async (next: string) => {
+      await acknowledgment;
+      title = next;
+      for (const listener of listeners) listener();
+    }),
+    canDelete: () => true,
+    delete: async () => {},
+    subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
   };
-  return { listeners, metadata: createUserDataRootNote(documents).documentRef('document') };
+  return { listeners, metadata };
 }
 
 it('exposes document identity while missing sources stay unavailable', async () => {
@@ -34,19 +51,15 @@ it('exposes document identity while missing sources stay unavailable', async () 
   expect(document.getKind()).toBe('document');
   expect(document.as('document')).toBe(document);
   expect(document.getParent).toThrow(NoteUnavailableError);
-  expect(document.getChildren()).toEqual([document.content, document.access]);
+  expect(document.getChildren()).toEqual([document.content]);
   expect(document.content.getKind()).toBe('collection');
-  expect(document.access.getKind()).toBe('collection');
   expect(document.content.getParent()).toBe(document);
-  expect(document.access.getParent()).toBe(document);
-  for (const read of [document.getText, document.access.getChildren, document.getSharingSuggestions, document.content.getChildren, document.content.getChildListType]) {
+  for (const read of [document.getText, document.content.getChildren, document.content.getChildListType]) {
     expect(read).toThrow(NoteUnavailableError);
   }
   expect(document.canRename()).toBe(false);
-  expect(document.canShareWith()).toBe(false);
   expect(document.canDelete()).toBe(false);
   await expect(document.rename('Title')).rejects.toBeInstanceOf(NoteUnavailableError);
-  await expect(document.shareWith('reader@example.test')).rejects.toBeInstanceOf(NoteUnavailableError);
   await expect(document.delete()).rejects.toBeInstanceOf(NoteUnavailableError);
   await expect(document.content.appendChildren([{ text: 'Child' }])).rejects.toBeInstanceOf(NoteUnavailableError);
 });
@@ -64,10 +77,7 @@ it('keeps opened content available independently of metadata', async () => {
 });
 
 it('returns the composed document after an acknowledged metadata rename', async () => {
-  const documents: UserDocument[] = [{ id: 'document', title: 'Before' }];
-  const metadata = createUserDataRootNote(documents, {
-    renameDocument: async (_id, title) => { documents[0]!.title = title; },
-  }).documentRef('document');
+  const { metadata } = createMetadata();
   const { source } = createContent();
   const document = createDocumentNote('document', { metadata, content: source });
 
@@ -138,35 +148,28 @@ it('keeps repeated subscriptions by the same listener independent', () => {
   expect(content.listeners.size).toBe(0);
 });
 
-it('observes Content and Access independently and expires both collections with their host', () => {
+it('observes Content independently and expires it with its host', () => {
   const { listeners: metadataListeners, metadata } = createMetadata();
   const content = createContent();
   const controller = new AbortController();
   const document = createDocumentNote('document', { metadata, content: content.source, signal: controller.signal });
   const documentChanged = vi.fn();
   const contentChanged = vi.fn();
-  const accessChanged = vi.fn();
   document.subscribe(documentChanged);
   document.content.subscribe(contentChanged);
-  document.access.subscribe(accessChanged);
 
   for (const listener of metadataListeners) listener();
   expect(documentChanged).toHaveBeenCalledTimes(1);
-  expect(accessChanged).toHaveBeenCalledTimes(1);
   expect(contentChanged).not.toHaveBeenCalled();
   for (const listener of content.listeners) listener();
   expect(documentChanged).toHaveBeenCalledTimes(2);
-  expect(accessChanged).toHaveBeenCalledTimes(1);
   expect(contentChanged).toHaveBeenCalledTimes(1);
 
   controller.abort();
   expect(documentChanged).toHaveBeenCalledTimes(3);
-  expect(accessChanged).toHaveBeenCalledTimes(2);
   expect(contentChanged).toHaveBeenCalledTimes(2);
   expect(document.content.getParent).toThrow(NoteUnavailableError);
-  expect(document.access.getChildren).toThrow(NoteUnavailableError);
   expect(document.content.getId()).toBe('document/content');
-  expect(document.access.getId()).toBe('document/access');
   expect(metadataListeners.size).toBe(0);
   expect(content.listeners.size).toBe(0);
 });
@@ -222,14 +225,8 @@ it('releases a source subscription when its first notification disposes the host
 });
 
 it('lets an acknowledged rename finish after closure but rejects new operations on that host', async () => {
-  const documents: UserDocument[] = [{ id: 'document', title: 'Before' }];
   let acknowledge!: () => void;
-  const acknowledgment = new Promise<void>((resolve) => { acknowledge = resolve; });
-  const renameDocument = vi.fn(async (_id: string, title: string) => {
-    await acknowledgment;
-    documents[0]!.title = title;
-  });
-  const metadata = createUserDataRootNote(documents, { renameDocument }).documentRef('document');
+  const { metadata } = createMetadata(new Promise<void>((resolve) => { acknowledge = resolve; }));
   const content = createContent();
   const controller = new AbortController();
   const document = createDocumentNote('document', { metadata, content: content.source, signal: controller.signal });
@@ -244,6 +241,6 @@ it('lets an acknowledged rename finish after closure but rejects new operations 
   expect(document.canRename()).toBe(false);
   await expect(document.rename('Too late')).rejects.toBeInstanceOf(NoteUnavailableError);
   await expect(document.content.appendChildren([{ text: 'Too late' }])).rejects.toBeInstanceOf(NoteUnavailableError);
-  expect(renameDocument).toHaveBeenCalledTimes(1);
+  expect(metadata.rename).toHaveBeenCalledTimes(1);
   expect(content.source.appendChildren).not.toHaveBeenCalled();
 });

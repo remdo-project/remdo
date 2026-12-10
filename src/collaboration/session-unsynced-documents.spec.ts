@@ -15,11 +15,12 @@ function createSession(docId: string) {
   mock.synced = true;
   const session = new CollabSession({
     docId,
+    room: docId,
     enabled: true,
     providerFactory: createMockProviderFactory(mock),
   });
   session.attach(docMap);
-  return { mock, session };
+  return { mock, session, doc: docMap.get(docId)! };
 }
 
 describe('collaboration session unsynced document ledger', () => {
@@ -43,6 +44,7 @@ describe('collaboration session unsynced document ledger', () => {
     mock.hasLocalChanges = true;
     const session = new CollabSession({
       docId,
+      room: docId,
       enabled: true,
       providerFactory: createMockProviderFactory(mock),
     });
@@ -58,6 +60,7 @@ describe('collaboration session unsynced document ledger', () => {
     const mock = createMockProvider();
     const session = new CollabSession({
       docId,
+      room: docId,
       enabled: true,
       providerFactory: createMockProviderFactory(mock),
     });
@@ -78,6 +81,7 @@ describe('collaboration session unsynced document ledger', () => {
     const mock = createMockProvider();
     const session = new CollabSession({
       docId,
+      room: docId,
       enabled: true,
       providerFactory: createMockProviderFactory(mock),
     });
@@ -109,6 +113,7 @@ describe('collaboration session unsynced document ledger', () => {
     const mock = createMockProvider();
     const session = new CollabSession({
       docId: 'shared-doc',
+      room: 'shared-doc',
       enabled: true,
       providerFactory: createMockProviderFactory(mock),
     });
@@ -132,6 +137,7 @@ describe('collaboration session unsynced document ledger', () => {
     const mock = createMockProvider();
     const session = new CollabSession({
       docId: 'shared-doc',
+      room: 'shared-doc',
       enabled: true,
       providerFactory: createMockProviderFactory(mock),
     });
@@ -152,6 +158,7 @@ describe('collaboration session unsynced document ledger', () => {
     const mock = createMockProvider();
     const session = new CollabSession({
       docId: 'doc-a',
+      room: 'doc-a',
       enabled: true,
       providerFactory: createMockProviderFactory(mock),
     });
@@ -161,6 +168,33 @@ describe('collaboration session unsynced document ledger', () => {
     mock.hasLocalChanges = true;
     mock.emit('local-changes', true);
     expect(session.snapshot().hasLocalChanges).toBe(false);
+  });
+
+  it('does not count the writes of an editor that takes no edits as unsaved work', () => {
+    const { mock, session, doc } = createSession('viewed');
+    sessions.push(session);
+
+    session.setReadOnly(true);
+    // The provider counts an update before the session observes it.
+    mock.hasLocalChanges = true;
+    doc.getText('outline').insert(0, 'normalized');
+    mock.emit('local-changes', true);
+
+    expect(session.snapshot()).toMatchObject({ hasLocalChanges: false, readOnly: true });
+    expect(hasUnsyncedLocalChanges()).toBe(false);
+  });
+
+  it('keeps edits made before the editor stopped taking edits unsaved', () => {
+    const { mock, session, doc } = createSession('demoted');
+    sessions.push(session);
+    mock.hasLocalChanges = true;
+    doc.getText('outline').insert(0, 'edit');
+    mock.emit('local-changes', true);
+
+    session.setReadOnly(true);
+
+    expect(session.snapshot()).toMatchObject({ hasLocalChanges: true, readOnly: true });
+    expect(hasUnsyncedLocalChanges()).toBe(true);
   });
 
   it('records a document when the provider reports local changes', () => {

@@ -106,12 +106,12 @@ declare only the note IDs tests rely on. A test sets up any state test
 documents don't hold, such as a deliberately invalid editor schema.
 
 Account workflows reuse the [account fixture](../../tests/_support/account-fixture.ts), with ordinary owner and recipient
-accounts, known editor fixtures, and preset sharing. Each test gets an isolated
-copy and explicitly chooses which user signs in and which document opens. Use
-the shared document for read examples and the private document when exercising
-sharing. The [account showcase](../../tests/unit/collab/note-sdk-showcase.collab.spec.ts) demonstrates setup. Add a role or document
-to the fixture only when a concrete scenario needs it; a scenario whose
-assertions the preset data would disturb creates its own account.
+accounts, notebooks holding known fixtures, and preset sharing. Each test gets
+an isolated copy and explicitly chooses which user signs in and which notebook
+opens. Use the shared notebook for read examples and the private notebook when
+exercising sharing. Add a role or notebook to the fixture only when a concrete
+scenario needs it; a scenario whose assertions the preset data would disturb
+creates its own account.
 
 ## References
 

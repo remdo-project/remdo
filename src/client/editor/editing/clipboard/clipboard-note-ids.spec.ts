@@ -28,13 +28,13 @@ import type { SerializedNoteLinkNode } from '#client/editor/features/links/note-
 import type { SerializedNoteListItemNode } from '#client/editor/runtime/serialized-note-types';
 import type { RemdoTestApi } from '#client/editor/dev';
 import { collectOutlineNoteIds, flattenOutline } from '#tests-common/outline';
-import { createUniqueNoteId } from '#domain/notes/ids';
 import { getNoteBody } from '#client/editor/outline/selection/body-region';
 import { $getOrCreateChildList } from '#client/editor/outline/list-structure';
 import { $addNoteBody } from '#client/editor/features/note-body/note-body-ops';
-import { noteIdState } from '#client/editor/runtime/note-ids/note-id-state';
+import { $getNoteId, noteIdState } from '#client/editor/runtime/note-ids/note-id-state';
 import { renderRemdoEditor } from '#tests-collab/render-editor';
-import { createCollabTestDocument } from '#tests-collab/documents';
+import { createSeparateTestNotebook } from '#tests-collab/notebooks';
+import { $linkNotes } from '#tests-common/linked-notes';
 
 function findSerializedListItem(node: SerializedLexicalNode, noteId: string): SerializedNoteListItemNode | null {
   return findSerializedNode([node], (candidate): candidate is SerializedNoteListItemNode => (
@@ -306,9 +306,10 @@ describe('note ids on paste', () => {
 
   it(
     'regenerates noteIds for a cross-document cut while preserving source link targets',
-    meta({ fixture: 'links' }),
+    meta({ fixture: 'flat' }),
     async ({ remdo }) => {
       const sourceDocId = remdo.getCollabDocId();
+      await remdo.mutate(() => $linkNotes(sourceDocId));
       await selectStructuralNotes(remdo, { id: 'note1' });
       const clipboardPayload = (await cutSelection(remdo)) as { nodes?: SerializedLexicalNode[] };
 
@@ -320,8 +321,7 @@ describe('note ids on paste', () => {
       expect(sameDocClipboardLink.docId).toBe(sourceDocId);
       expect(crossDocClipboardLink.docId).toBe('otherDoc');
 
-      const destinationDocId = createUniqueNoteId();
-      await createCollabTestDocument(destinationDocId);
+      const destinationDocId = await createSeparateTestNotebook();
       const { api: destination, unmount } = await renderRemdoEditor(destinationDocId);
       try {
         const insertionNoteId = readOutline(destination).at(-1)!.noteId;
@@ -526,6 +526,22 @@ describe('note ids on paste', () => {
     expect(first).not.toBe('note2');
     expect(second).not.toBe('note2');
     expect(first).not.toBe(second);
+  });
+
+  it('gives each repeated paste of a cut note its own body id', meta({ fixture: 'flat' }), async ({ remdo }) => {
+    await placeCaretAtNote(remdo, 'note1', Number.POSITIVE_INFINITY);
+    await pressKey(remdo, { key: 'Enter', shift: true });
+    await typeText(remdo, 'body');
+    await selectStructuralNotes(remdo, 'note1');
+    const clipboardPayload = await cutSelection(remdo);
+    await placeCaretAtNote(remdo, 'note3', Number.POSITIVE_INFINITY);
+
+    await pastePayload(remdo, clipboardPayload);
+    await pastePayload(remdo, clipboardPayload);
+
+    const [first, second] = readOutline(remdo).slice(2).map((note) => note.noteId);
+    const bodyIds = remdo.validate(() => [first!, second!].map((id) => $getNoteId(getNoteBody($getNoteById(id))!)));
+    expect(bodyIds[0]).not.toBe(bodyIds[1]);
   });
 
   it('restores copied content when pasting over an edited note', meta({ fixture: 'flat' }), async ({ remdo }) => {

@@ -1,0 +1,401 @@
+# Each case: a notebook document's text before, operations whose targets, parents and siblings name
+# notes by their text (or README.md for the document), then the text after or the refusal's code.
+
+- name: a note moves first among its siblings
+  before: |
+    - a
+    - b
+    - c
+  operations:
+    - {op: move, target: c, parent: README.md, position: first}
+  after: |
+    - c
+    - a
+    - b
+
+- name: a note moves with its ID and children under another note
+  before: |
+    - a
+        - id:: k3x9
+        - a1
+    - b
+  operations:
+    - {op: move, target: a, parent: b}
+  after: |
+    - b
+        - a
+            - id:: k3x9
+            - a1
+
+- name: a note moves after a sibling under a new parent
+  before: |
+    - a
+        - a1
+        - a2
+    - b
+  operations:
+    - {op: move, target: b, parent: a, position: after, sibling: a1}
+  after: |
+    - a
+        - a1
+        - b
+        - a2
+
+- name: a body moves under another note
+  before: |
+    - a
+        > text
+    - b
+  operations:
+    - {op: move, target: text, parent: b}
+  after: |
+    - a
+    - b
+        > text
+
+- name: a move to where the note is changes nothing
+  before: |
+    - a
+    - b
+  operations:
+    - {op: move, target: a, parent: README.md, position: first}
+  after: |
+    - a
+    - b
+
+- name: a note can't move under itself
+  before: |
+    - a
+        - a1
+  operations:
+    - {op: move, target: a, parent: a1}
+  refused: INVALID_ARGUMENT
+
+- name: a sibling naming the moving note
+  before: |
+    - a
+    - b
+  operations:
+    - {op: move, target: a, parent: README.md, position: after, sibling: a}
+  refused: INVALID_ARGUMENT
+
+- name: a body holds no notes
+  before: |
+    - a
+        > text
+    - b
+  operations:
+    - {op: move, target: b, parent: text}
+  refused: INVALID_ARGUMENT
+
+- name: a list item after a heading at the heading's level
+  before: |
+    - a
+    # H
+  operations:
+    - {op: move, target: a, parent: README.md}
+  refused: INVALID_ARGUMENT
+
+- name: a checked note with no text to strike through can't land without a checkbox
+  before: |
+    - a
+        - b
+    - [x] [1 Jan 2024](date:2024-01-01)
+  operations:
+    - {op: move, target: "[1 Jan 2024](date:2024-01-01)", parent: a}
+  refused: INVALID_ARGUMENT
+
+- name: a body moves under a note keeping its lines
+  before: |
+    intro _emph_
+
+    - a
+  operations:
+    - {op: move, target: "intro *emph*", parent: a}
+  after: |
+    - a
+        > intro _emph_
+
+- name: a body moves out of a note keeping its lines
+  before: |
+    - a
+        > intro _emph_
+    - b
+  operations:
+    - {op: move, target: "intro *emph*", parent: README.md, position: first}
+  after: |
+    intro _emph_
+
+    - a
+    - b
+
+- name: a list starting above one keeps its start when its first note moves last
+  before: |
+    3. a
+    4. b
+  operations:
+    - {op: move, target: a, parent: README.md}
+  after: |
+    3. b
+    4. a
+
+- name: a restart at 1 starts the list when the note before it moves last
+  before: |
+    1. a
+    1) b
+  operations:
+    - {op: move, target: a, parent: README.md}
+  after: |
+    1. b
+    1. a
+
+- name: a restart at 1 moving first starts the list
+  before: |
+    1. a
+    1) b
+  operations:
+    - {op: move, target: b, parent: README.md, position: first}
+  after: |
+    1. b
+    1. a
+
+- name: a restart at 1 keeps its start when the note before it moves in place
+  before: |
+    1. a
+    1) b
+  operations:
+    - {op: move, target: a, parent: README.md, position: first}
+  after: |
+    1. a
+    1) b
+
+- name: a moved note takes the marker of its new siblings
+  before: |
+    - a
+        1. x
+    - b
+  operations:
+    - {op: move, target: b, parent: a}
+  after: |
+    - a
+        1. x
+        2. b
+
+- name: reordering keeps a note's marker and checkbox
+  before: |
+    - [ ] a
+    - b
+  operations:
+    - {op: move, target: b, parent: README.md, position: first}
+  after: |
+    - b
+    - [ ] a
+
+- name: a moved heading and the headings under it take the levels their places give
+  before: |
+    # A
+
+    ## B
+
+    ### C
+
+    # D
+  operations:
+    - {op: move, target: B, parent: README.md}
+  after: |
+    # A
+
+    # D
+
+    # B
+
+    ## C
+
+- name: a body indented as code can't follow a list item, which would continue
+  before: |
+    # A
+
+        code
+
+    - x
+  operations:
+    - {op: move, target: "    code", parent: A, position: after, sibling: x}
+  refused: INVALID_ARGUMENT
+
+- name: front matter can't move from the document's start
+  before: |
+    ---
+    title: T
+    ---
+
+    - a
+  operations:
+    - {op: move, target: "---\ntitle: T\n---", parent: README.md}
+  refused: INVALID_ARGUMENT
+
+- name: notes moved through a sibling land together, judged by the siblings that stay
+  before: |
+    - a
+    - [ ] b
+    - c
+  operations:
+    - {op: move, target: b, parent: a, through: c}
+  after: |
+    - a
+        - [ ] b
+        - c
+
+- name: notes moved through a sibling take the marker of their new siblings
+  before: |
+    - a
+        - [ ] x
+    - b
+    - c
+  operations:
+    - {op: move, target: b, parent: a, through: c}
+  after: |
+    - a
+        - [ ] x
+        - [ ] b
+        - [ ] c
+
+- name: notes moved through a sibling keep their order and the list's start
+  before: |
+    3. a
+    4. b
+    5. c
+  operations:
+    - {op: move, target: a, parent: README.md, position: after, sibling: c, through: b}
+  after: |
+    3. c
+    4. a
+    4. b
+
+- name: notes moved through a sibling leave the start of a list they ended before
+  before: |
+    - p
+
+    3. a
+    - x
+    1. c
+  operations:
+    - {op: move, target: a, through: x, parent: p}
+  after: |
+    - p
+
+        3. a
+        - x
+    1. c
+
+- name: notes moved through a sibling leave the start of a list they started last
+  before: |
+    - p
+    - x
+
+    3. a
+    4. b
+  operations:
+    - {op: move, target: x, through: a, parent: p}
+  after: |
+    - p
+        - x
+
+        3. a
+    3. b
+
+- name: through naming an earlier sibling
+  before: |
+    - a
+    - b
+  operations:
+    - {op: move, target: b, parent: README.md, position: first, through: a}
+  refused: INVALID_ARGUMENT
+
+- name: through naming a note other than a sibling
+  before: |
+    - a
+        - a1
+    - b
+  operations:
+    - {op: move, target: a, parent: b, through: a1}
+  refused: INVALID_ARGUMENT
+
+- name: a note moves from between two bodies, which join as paragraphs
+  before: |
+    - n
+        > a
+        - c
+        > b
+        - d
+  operations:
+    - {op: move, target: c, parent: n, position: after, sibling: d}
+  after: |
+    - n
+        > a
+        >
+        > b
+        - d
+        - c
+
+- name: a note moves after the body that joins the one before it
+  before: |
+    - n
+        > a
+        - c
+        > b
+        - d
+  operations:
+    - {op: move, target: c, parent: n, position: after, sibling: b}
+  after: |
+    - n
+        > a
+        >
+        > b
+        - c
+        - d
+
+- name: notes move through a later sibling from between two bodies, which join
+  before: |
+    - n
+        > a
+        - c
+        - e
+        > b
+  operations:
+    - {op: move, target: c, through: e, parent: README.md}
+  after: |
+    - n
+        > a
+        >
+        > b
+    - c
+    - e
+
+- name: a body lands after a body and joins it
+  before: |
+    - n
+        > a
+    - m
+        > b
+  operations:
+    - {op: move, target: b, parent: n}
+  after: |
+    - n
+        > a
+        >
+        > b
+    - m
+
+- name: a note moves first under a note, after the bodies it starts with
+  before: |
+    - n
+        > text
+        - c
+    - m
+  operations:
+    - {op: move, target: m, parent: n, position: first}
+  after: |
+    - n
+        > text
+        - m
+        - c

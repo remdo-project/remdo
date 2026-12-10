@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { waitForSync } from '#collaboration/runtime';
-import { AuthorizationError } from '#platform/net/authorization-error';
 import { CollaborationUnavailableError, DocumentAccessDeniedError } from '#platform/net/collaboration-errors';
 import { createMockProvider } from '../collab/_support/mock-provider';
 
@@ -52,7 +51,6 @@ describe('waitForSync', () => {
   });
 
   it.each([
-    [{ reason: 'boom', denial: 'authorization' }, AuthorizationError],
     [{ reason: 'boom', denial: 'access' }, DocumentAccessDeniedError],
     [{ reason: 'boom' }, CollaborationUnavailableError],
     [{}, CollaborationUnavailableError],

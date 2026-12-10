@@ -96,7 +96,8 @@ Codex, then sign in with `codex mcp login remdo` if not prompted:
 
 <script src="/site-assets/assistant-tabs.js" defer></script>
 
-## Disconnect
+## Limit or disconnect
 
-Review and revoke assistant access on your
-[Connected apps](/accounts/connected-apps/) page.
+A connected assistant can view and edit every notebook you can open until you
+limit it. Choose which notebooks assistants can view or edit, or disconnect
+one, on your [Apps and tokens](/accounts/apps-and-tokens/) page.

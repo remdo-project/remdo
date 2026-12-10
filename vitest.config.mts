@@ -15,18 +15,18 @@ const directlyRunsSkillTests = process.argv.some(argument =>
 // These tests exercise Node boundaries and do not need a DOM or an editor.
 const nodeTests = [
   'tests/unit/collab/account-fixture.collab.spec.ts',
-  'tests/unit/collab/workspace-room.collab.spec.ts',
+  'tests/unit/collab/notebook-room.collab.spec.ts',
+  'tests/unit/collab/editor-import.collab.spec.ts',
   'plugins/openai/package.spec.ts',
   'tools/demo/*.spec.ts',
   'src/collaboration-server/server.spec.ts',
-  'src/headless/editor-handler.spec.ts',
   'src/headless/outline-tree/outline-tree.spec.ts',
+  'src/headless/text-format/text-format.spec.ts', 'src/headless/outline-tree/operations.spec.ts',
+  'src/headless/editor-export.spec.ts',
   'tests/unit/editor-state-defaults.spec.ts',
-  'src/client/editor/runtime/editor-state-persistence.spec.ts',
-  'src/client/editor/runtime/serialized-editor-state.spec.ts',
+  'tests/unit/serialized-editor-state.spec.ts',
 
   'src/document-routes/document-routes.spec.ts',
-  'src/note-sdk/note-sdk-core.spec.ts',
   'src/client/search/query-match.spec.ts',
   'src/client/ui/navigation-label.spec.ts',
   'src/client/editor/mobile-toolbar/mobile-toolbar-actions.spec.ts',
@@ -36,6 +36,7 @@ const nodeTests = [
   'src/client/editor/runtime/collaboration/offline-document-unavailable.spec.ts',
   'tests/unit/internal/waitForSync.spec.ts',
   'tests/unit/internal/markdown-outline.spec.ts',
+  'tests/unit/internal/test-document.spec.ts',
 
   'tests/unit/net.spec.ts',
   'tests/unit/config-env.spec.ts',
@@ -65,8 +66,6 @@ const nodeTests = [
 
 // These tests need a DOM but not the shared RemDo editor fixture.
 const domTests = [
-  'tests/unit/collab/note-sdk-showcase.collab.spec.ts',
-  'tests/unit/collab/workspace-outline.collab.spec.tsx',
   'src/client/editor/outline/selection/selection-tree.spec.ts',
   'src/client/editor/outline/selection/selection-rungs.spec.ts',
   'src/client/editor/dev/vanilla-lexical-editor.spec.tsx',
@@ -88,11 +87,10 @@ const domTests = [
   'src/client/app/session/*.spec.{ts,tsx}',
   'src/client/app/shell/app-frame-analytics.spec.tsx',
   'src/client/app/shell/error-reporting.spec.ts',
-  'src/client/app/sharing/*.spec.tsx',
   'src/client/app/user-data/*.spec.{ts,tsx}',
-  'src/client/app/workspace/document/home-view.spec.tsx',
-  'src/client/app/workspace/search-result-row.spec.tsx',
-  'src/client/app/workspace/workspaces/*.spec.tsx',
+  'src/client/app/notebook/document/home-view.spec.tsx',
+  'src/client/app/notebook/search-result-row.spec.tsx',
+  'src/client/app/notebook/notebooks/*.spec.tsx',
   'src/client/dev/*.spec.tsx',
   'src/client/ui/*.spec.tsx',
 ];

@@ -1,7 +1,6 @@
 import type { SerializedEditorState, SerializedLexicalNode } from 'lexical';
 
 import { reportInvariant } from '#client/editor/foundation/invariant';
-import { isSerializedBodyWrapper } from '#client/editor/runtime/serialized-note-types';
 
 interface NodeWithChildren extends SerializedLexicalNode {
   children?: SerializedLexicalNode[];
@@ -42,6 +41,11 @@ function getChildren(node: SerializedLexicalNode | undefined | null): Serialized
 
 function formatPath(path: number[]): string {
   return path.length === 0 ? 'root' : path.join('.');
+}
+
+// A body is a `block` item among a list's notes; a note's first child body is its body.
+function isSerializedBody(node: SerializedLexicalNode | undefined): boolean {
+  return node?.type === LIST_ITEM_TYPE && (node as { marker?: unknown }).marker === 'block';
 }
 
 function containsLineBreak(node: SerializedLexicalNode): boolean {
@@ -110,16 +114,8 @@ export function traverseSerializedOutline(state: SerializedEditorState): Travers
 
     for (let index = 0; index < children.length; index += 1) {
       const child = children[index];
-      if (!isNodeWithChildren(child) || (child.type !== LIST_ITEM_TYPE && !isSerializedBodyWrapper(child))) {
+      if (!isNodeWithChildren(child) || child.type !== LIST_ITEM_TYPE || isSerializedBody(child)) {
         continue;
-      }
-
-      // A body-wrapper is attached to its preceding note via lookahead below; if
-      // we reach one here it has no preceding content note, which is invalid.
-      if (isSerializedBodyWrapper(child)) {
-        const prefixStr = formatPath(prefix);
-        fail(`body-wrapper-without-note path=${prefixStr}`);
-        break;
       }
 
       const childChildren = getChildren(child);
@@ -174,15 +170,6 @@ export function traverseSerializedOutline(state: SerializedEditorState): Travers
         children: [],
       };
 
-      // A body-wrapper, if present, sits immediately after the note (before the
-      // children-wrapper). Capture its body content and skip it.
-      const bodyWrapper = children[index + 1];
-      if (isSerializedBodyWrapper(bodyWrapper)) {
-        const bodyNode = getChildren(bodyWrapper)[0];
-        note.bodyNodes = getChildren(bodyNode);
-        index += 1;
-      }
-
       const nextSibling = children[index + 1];
       if (isNodeWithChildren(nextSibling) && nextSibling.type === LIST_ITEM_TYPE) {
         const nextChildren = getChildren(nextSibling);
@@ -202,6 +189,10 @@ export function traverseSerializedOutline(state: SerializedEditorState): Travers
             break;
           }
           note.children = readList(nested, usedNoteIds, path);
+          const firstChild = getChildren(nested)[0];
+          if (isSerializedBody(firstChild)) {
+            note.bodyNodes = getChildren(firstChild);
+          }
           index += 1;
         }
       }

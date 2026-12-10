@@ -1,6 +1,6 @@
 import { $getNoteByText, getNoteElement, getNoteKey, meta, placeCaretAtNote, pressKey, readCaretNoteId } from '#tests';
 import { act, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 
 import { FOLD_VIEW_TO_LEVEL_COMMAND, SET_NOTE_FOLD_COMMAND } from '#client/editor/foundation/commands';
 import { removeNoteSubtree } from '#client/editor/outline/selection/tree';
@@ -76,6 +76,25 @@ describe('folding (docs/specs/outliner/folding.md)', () => {
     outside.remove();
   });
 
+  it('hides the row fold toggle while the editor is read-only and restores it when editable', meta({ fixture: 'tree-complex' }), async ({ remdo }) => {
+    await placeCaretAtNote(remdo, 'note1');
+    await waitFor(() => {
+      expect(document.querySelector('.note-controls__button--expanded')).not.toBeNull();
+    });
+
+    remdo.editor.setEditable(false);
+    onTestFinished(() => remdo.editor.setEditable(true));
+    await waitFor(() => {
+      expect(document.querySelector('.note-controls__button--expanded')).toBeNull();
+    });
+    expect(document.querySelector('.note-controls__button--menu')).not.toBeNull();
+
+    remdo.editor.setEditable(true);
+    await waitFor(() => {
+      expect(document.querySelector('.note-controls__button--expanded')).not.toBeNull();
+    });
+  });
+
   it('hides the row fold toggle on the zoom root', meta({ fixture: 'tree-complex', viewProps: { zoomNoteId: 'note2' } }), async ({ remdo }) => {
     await waitFor(() => {
       expect(getNoteElement(remdo, 'note2')).toHaveAttribute('data-zoom-root', 'true');
@@ -88,17 +107,17 @@ describe('folding (docs/specs/outliner/folding.md)', () => {
     expect(document.querySelector('.note-controls__button--folded')).toBeNull();
   });
 
-  it('keeps the caret when the open document folds the zoom root or its ancestor', meta({ fixture: 'tree-complex', viewProps: { zoomNoteId: 'note2' } }), async ({ remdo }) => {
+  it('keeps the caret when the editor session folds the zoom root or its ancestor', meta({ fixture: 'tree-complex', viewProps: { zoomNoteId: 'note2' } }), async ({ remdo }) => {
     await waitFor(() => {
       expect(getNoteElement(remdo, 'note2')).toHaveAttribute('data-zoom-root', 'true');
     });
     await placeCaretAtNote(remdo, 'note3');
 
-    await remdo.openDocument.noteRef('note2').toggleFold();
-    await remdo.openDocument.noteRef('note1').toggleFold();
+    await remdo.editorSession.noteRef('note2').toggleFold();
+    await remdo.editorSession.noteRef('note1').toggleFold();
 
-    expect(remdo.openDocument.noteRef('note2').getFolded()).toBe(true);
-    expect(remdo.openDocument.noteRef('note1').getFolded()).toBe(true);
+    expect(remdo.editorSession.noteRef('note2').getFolded()).toBe(true);
+    expect(remdo.editorSession.noteRef('note1').getFolded()).toBe(true);
     expect(remdo).toMatchSelection({ state: 'caret', note: 'note3' });
   });
 

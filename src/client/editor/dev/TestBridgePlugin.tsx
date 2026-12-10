@@ -2,14 +2,12 @@ import { useEffect, useMemo } from 'react';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import type { AnyLexicalCommand, LexicalEditor, EditorUpdateOptions, SerializedEditorState } from 'lexical';
 import { $createTextNode, $getRoot, $isTextNode } from 'lexical';
-import type { OpenDocument } from '#note-sdk';
-import { prepareEditorStateForRuntime } from '#client/editor/runtime/editor-state-persistence';
+import type { EditorSession } from '#note-sdk';
 import { assertEditorSchema } from './schema/assertEditorSchema';
 import { useCollaborationStatus } from '#client/editor/runtime/collaboration';
 import { markSchemaValidationSkipOnce } from '#client/editor/foundation/schema-validation-skip-once';
-import { $normalizeNoteIdsOnLoad } from '#client/editor/runtime/note-ids/note-id-normalization';
 import { $findNoteById } from '#client/editor/outline/note-traversal';
-import { TEST_BRIDGE_LOAD_TAG, TEST_BRIDGE_MUTATE_TAG } from '#client/editor/foundation/update-tags';
+import { TEST_BRIDGE_MUTATE_TAG } from '#client/editor/foundation/update-tags';
 import { getTestBridgeRegistry } from './testBridgeRegistry';
 
 type EditorOutcome =
@@ -120,7 +118,7 @@ function awaitEditorOutcome(editor: LexicalEditor, timeoutMs = 1000) {
 function createTestBridgeApi(
   editor: LexicalEditor,
   collab: ReturnType<typeof useCollaborationStatus>,
-  openDocument: OpenDocument,
+  editorSession: EditorSession,
 ) {
   const ensureHydrated = async () => {
     if (!collab.enabled || collab.hydrated) return;
@@ -148,22 +146,12 @@ function createTestBridgeApi(
 
   const applySerializedState = async (input: string, options?: ApplySerializedStateOptions) => {
     await ensureHydrated();
-    const runtimeState = prepareEditorStateForRuntime(JSON.parse(input) as SerializedEditorState, collab.docId);
-    const parsed = editor.parseEditorState(runtimeState);
+    const parsed = editor.parseEditorState(JSON.parse(input) as SerializedEditorState);
     await withOutcome('setEditorState', 'update', () => {
       if (options?.skipSchemaValidationOnce) {
         markSchemaValidationSkipOnce(editor);
       }
-      editor.setEditorState(parsed, { tag: TEST_BRIDGE_LOAD_TAG });
-    }, { skipSchemaValidation: options?.skipSchemaValidationOnce });
-
-    // The load is tagged, so the ListItemNode transform skips id assignment; normalization is
-    // what backfills missing ids. It must run for every load, not just a schema-bypassed one,
-    // or a document with a note lacking a noteId stays id-less.
-    await withOutcome('normalizeNoteIds', 'any', () => {
-      editor.update(() => {
-        $normalizeNoteIdsOnLoad($getRoot(), collab.docId);
-      });
+      editor.setEditorState(parsed);
     }, { skipSchemaValidation: options?.skipSchemaValidationOnce });
   };
 
@@ -221,13 +209,12 @@ function createTestBridgeApi(
 
   const bridge = {
     applySerializedState,
-    replaceDocument: applySerializedState,
     waitForCollaborationReady,
     clear,
   };
 
   return {
-    openDocument,
+    editorSession,
     editor,
     mutate,
     validate,
@@ -242,13 +229,13 @@ function createTestBridgeApi(
 
 export type RemdoTestApi = ReturnType<typeof createTestBridgeApi>;
 
-export function TestBridgePlugin({ openDocument }: { openDocument: OpenDocument }) {
+export function TestBridgePlugin({ editorSession }: { editorSession: EditorSession }) {
   const [editor] = useLexicalComposerContext();
   const collab = useCollaborationStatus();
 
   const api = useMemo(
-    () => createTestBridgeApi(editor, collab, openDocument),
-    [collab, editor, openDocument],
+    () => createTestBridgeApi(editor, collab, editorSession),
+    [collab, editor, editorSession],
   );
 
   useEffect(() => {

@@ -1,57 +1,68 @@
 import { config } from '#config';
-import { normalizeNoteIdOrThrow } from '#domain/notes/ids';
 import { afterEach, aroundEach } from 'vitest';
 import type { TestContext } from 'vitest';
-import { readFixture } from '#tools/fixtures';
-import type { Fixture } from '#tools/fixtures';
+import type { SerializedEditorState } from 'lexical';
+import { readFixtureMarkdown } from '#tools/fixtures';
 import { installAuthenticatedApiFetch } from '../../../../collab/_support/auth';
-import { createCollabTestDocument } from '../../../../collab/_support/documents';
+import { createTestNotebook } from '../../../../collab/_support/notebooks';
 import { renderRemdoEditor } from '../../../../collab/_support/render-editor';
+import { $startTestDocument } from '#tests-common/test-document';
 import { setExpectedConsoleIssues } from '../assertions/console-allowlist';
 
-async function applyEditorFixture(
-  remdo: TestContext['remdo'],
-  fixture: Fixture,
-  fixtureOptions?: { skipSchemaValidationOnce?: boolean }
-): Promise<void> {
-  const stateJson = await readFixture(fixture);
-  await remdo._bridge.applySerializedState(stateJson, fixtureOptions);
+interface Start {
+  fixture?: string;
+  editorState?: SerializedEditorState;
+  document?: string;
+  fixtureOptions?: { skipSchemaValidationOnce?: boolean };
+}
+
+async function applyStart(remdo: TestContext['remdo'], { fixture, editorState, document, fixtureOptions }: Start): Promise<void> {
+  const source = fixture === undefined ? document : await readFixtureMarkdown(fixture);
+  if (source !== undefined) {
+    await remdo.mutate(() => $startTestDocument(source));
+  } else {
+    await remdo._bridge.applySerializedState(JSON.stringify(editorState), fixtureOptions);
+  }
   await remdo.waitForSynced();
 }
 
 aroundEach<TestContext>(async (run, ctx) => {
   const cleanupFetch = config.env.COLLAB_ENABLED ? await installAuthenticatedApiFetch() : () => {};
-  const meta = ctx.task.meta;
-  const fixture = meta.fixture;
-  const fixtureOptions = meta.fixtureSchemaBypass ? { skipSchemaValidationOnce: true } : undefined;
-  setExpectedConsoleIssues(meta.expectedConsoleIssues ?? null);
-
-  const rawDocId = meta.collabDocId ?? (config.env.COLLAB_ENABLED ? undefined : config.env.DEV_DOCUMENT_ID);
-  const docId = await createCollabTestDocument(rawDocId === undefined
-    ? undefined
-    : normalizeNoteIdOrThrow(rawDocId, `Invalid collab doc id: ${rawDocId}`));
-
-  const seedFixtureBeforeMount = Boolean(config.env.COLLAB_ENABLED && fixture);
-
-  if (seedFixtureBeforeMount) {
-    // In collab mode the document must already contain the fixture before the
-    // test editor mounts, otherwise the live sync path starts from an empty doc.
-    const { api: loader, unmount } = await renderRemdoEditor(docId);
-    try {
-      await applyEditorFixture(loader, fixture!, fixtureOptions);
-    } finally {
-      unmount();
-    }
-  }
-
-  const { api: remdoTest } = await renderRemdoEditor(docId, meta.viewProps);
-
-  if (fixture && !seedFixtureBeforeMount) {
-    await applyEditorFixture(remdoTest, fixture, fixtureOptions);
-  }
-
-  ctx.remdo = remdoTest;
   try {
+    const meta = ctx.task.meta;
+    const starts = [meta.fixture, meta.editorState, meta.document].filter((start) => start !== undefined);
+    if (starts.length > 1) throw new Error('A test starts from one fixture or document.');
+    const start: Start = {
+      fixture: meta.fixture,
+      editorState: meta.editorState,
+      document: meta.document,
+      fixtureOptions: meta.editorState ? { skipSchemaValidationOnce: true } : undefined,
+    };
+    const hasStart = starts.length === 1;
+    setExpectedConsoleIssues(meta.expectedConsoleIssues ?? null);
+
+    const docId = await createTestNotebook();
+
+    const seedFixtureBeforeMount = config.env.COLLAB_ENABLED && hasStart;
+
+    if (seedFixtureBeforeMount) {
+      // In collab mode the document must already contain the fixture before the
+      // test editor mounts, otherwise the live sync path starts from an empty doc.
+      const { api: loader, unmount } = await renderRemdoEditor(docId);
+      try {
+        await applyStart(loader, start);
+      } finally {
+        unmount();
+      }
+    }
+
+    const { api: remdoTest } = await renderRemdoEditor(docId, { viewProps: meta.viewProps });
+
+    if (hasStart && !seedFixtureBeforeMount) {
+      await applyStart(remdoTest, start);
+    }
+
+    ctx.remdo = remdoTest;
     await run();
   } finally {
     cleanupFetch();

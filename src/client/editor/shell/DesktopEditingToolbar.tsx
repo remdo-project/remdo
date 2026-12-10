@@ -1,12 +1,12 @@
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { useCallback, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
-import type { OpenDocument } from '#note-sdk';
+import type { EditorSession } from '#note-sdk';
 import { DesktopEditingToolbarPlugin } from '#client/editor/desktop-toolbar/DesktopEditingToolbarPlugin';
 import { getViewRoot, subscribeViewRoot } from '#client/editor/outline/view-root';
 
-export function DesktopEditingToolbar({ openDocument, portalRoot }: {
-  openDocument: OpenDocument;
+export function DesktopEditingToolbar({ editorSession, portalRoot }: {
+  editorSession: EditorSession;
   portalRoot: HTMLElement | null;
 }) {
   const [editor] = useLexicalComposerContext();
@@ -78,7 +78,7 @@ export function DesktopEditingToolbar({ openDocument, portalRoot }: {
     };
   }, [editor, zoomRootKey]);
 
-  const toolbar = <DesktopEditingToolbarPlugin openDocument={openDocument} />;
+  const toolbar = <DesktopEditingToolbarPlugin editorSession={editorSession} />;
   if (zoomRootKey) return <div className="desktop-editing-toolbar-zoom-host" ref={hostRef}>{toolbar}</div>;
   return portalRoot ? createPortal(toolbar, portalRoot) : null;
 }

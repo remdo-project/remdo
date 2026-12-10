@@ -3,7 +3,7 @@ import { getLocalTimeZone, today } from '@internationalized/date';
 import { act } from '@testing-library/react';
 import { $createTextNode, $isTextNode } from 'lexical';
 import type { SerializedLexicalNode } from 'lexical';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import type { RemdoTestApi } from '#client/editor/dev';
 import type { SerializedDateNode } from './date-node';
@@ -344,6 +344,20 @@ describe('date nodes', () => {
       expect(dateNode.getIsoDate()).toBe('2026-06-11');
       expect(dateNode.getTextContent()).toBe('Jun 11, 2026');
     });
+  });
+
+  it('opens no picker for a date clicked in a read-only editor', meta({ fixture: 'flat' }), async ({ remdo }) => {
+    await remdo.mutate(() => {
+      const note = $getNoteByText('note1');
+      note.clear();
+      note.append($createDateNode('2026-06-10'));
+    });
+    remdo.editor.setEditable(false);
+    onTestFinished(() => remdo.editor.setEditable(true));
+
+    await clickElement(document.querySelector('[data-date-node-key]')!);
+
+    expect(document.querySelector('[data-date-picker]')).toBeNull();
   });
 
   it('selects a whole date token on ArrowLeft from after it, then moves before it', meta({ fixture: 'flat' }), async ({ remdo }) => {

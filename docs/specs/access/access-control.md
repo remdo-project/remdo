@@ -6,10 +6,11 @@ state and collaborative document state a user can access.
 
 ## Access Scope
 
-User-facing access to a source is authenticated by a session, or a
-[delegated access](#delegated-access) token, on the server that owns it.
-RemDo does not expose anonymous documents, public documents, document-access
-links carrying bearer credentials, or a local-only no-login mode.
+User-facing access to a source is authenticated by a session, a
+[delegated access](#delegated-access) token, or, for Git, an
+[access token](#access-tokens), on the server that owns it, or granted by a
+[notebook link](#notebook-links). Beyond notebook links, RemDo exposes no
+anonymous or public documents and has no local-only no-login mode.
 
 ## Authenticated App Access
 
@@ -20,9 +21,9 @@ sign-in](../runtime/configuration.md#email-delivery). The
 [deployment account bootstrap](../runtime/configuration.md#deployment-accounts)
 creates the configured accounts at startup, and operators create further
 accounts through Django administration. Password signup is closed.
-Creating an account also creates one empty [editor document](../outliner/note-model.md#definitions) titled **New Document**.
-Account and document creation succeed together. Later account updates and reads
-leave the document inventory unchanged.
+Creating an account also creates one empty [notebook](../notebooks/store.md#definitions) titled **My notebook**.
+Account and notebook creation succeed together. Later account updates and reads
+leave the account's notebooks unchanged.
 
 Google sign-in requests account selection on every attempt. It signs in to the
 account it is linked to. Otherwise it uses only
@@ -47,7 +48,7 @@ is sent a one-time code and signs in once the code is confirmed. Any other
 address gets an account without a password, which grants no access until its
 code is confirmed. Signup never collects a password. A code never replaces the
 password of a staff or superuser account. The outcomes are distinguishable:
-[sharing](#document-sharing) already reveals whether an address has an account,
+[sharing](#notebook-sharing) already reveals whether an address has an account,
 and the routing also reveals whether it has a password.
 
 Allauth renders sign-in at `/accounts/login/` and validates credentials.
@@ -68,12 +69,12 @@ caller-supplied forwarding values.
 Sign-in remembers the session across browser restarts without a remember-me
 choice, subject to session expiry and logout.
 
-The server's user role and [document registry](../../architecture.md#document-registry) are the
-authorization sources of truth. Session UI and [client metadata caches](../../architecture.md#document-registry) may expose
+The server's user role and [app metadata](../../architecture.md#app-metadata) are the
+authorization sources of truth. Session UI and [client metadata caches](../../architecture.md#app-metadata) may expose
 their results but do not authorize a request.
 
 The client metadata runtime starts only inside the authenticated app. Login,
-administration and offline surfaces render outside that runtime,
+administration, offline and signed-out [link view](#notebook-links) surfaces render outside that runtime,
 including when the surface requires an authenticated session. A browser may
 cache its last validated bootstrap for offline reopen.
 
@@ -85,7 +86,8 @@ Local cleanup and the server request are bounded so an unreachable server or
 undeletable database cannot stall local logout. Full logout requires server
 confirmation.
 
-Logout clears the cached bootstrap and the device's local Yjs offline data.
+Logout clears the cached bootstrap, the cached notebook list, and the device's
+local Yjs offline data.
 Deleting the offline encryption key satisfies that clearing: the remaining
 ciphertext is unreadable, so a database the browser refuses to drop does not
 leave readable user data behind.
@@ -125,76 +127,144 @@ receiving source's users need not have direct access to the exposing source.
 
 The following rules apply to each user authenticated by the server.
 
-Every source has one owner. An editor document may have zero or more
-direct grants; a new one has none. Its URL only locates it; ownership or a grant
-authorizes access. An [account root](../outliner/note-model.md#definitions) takes no direct grants and
-cannot be renamed or deleted. A [workspace](../workspaces/store.md#definitions)
-takes no direct grants; only its owner can read, change or delete it through the
-app and its integrations, and other users are refused as if it didn't exist.
-**Deterministic.**
+Every source has one owner. An [account root](../outliner/note-model.md#definitions) takes no direct grants and
+cannot be renamed or deleted. A [notebook](../notebooks/store.md#definitions)
+may have zero or more members, each with the role **Can view** or **Can edit**;
+a new one has none. Its owner and members can read it through the app and its
+integrations, including Git; its owner and members who can edit can also
+change it, only its owner can delete it, and other users are refused as if it
+didn't exist. [Note operations](../outliner/note-operations.md) offer a member who can view only Read and
+refuse each change they request. **Deterministic.**
 
-The rest of this section and its subsections apply to editor documents.
+Only the owner can add a member to a notebook, change a member's role, or
+remove a member; removing someone who isn't a member changes nothing.
+Sharing identifies the recipient by email and gives the role the owner chooses;
+a membership is created only when that email matches an account on the
+source's server. Adding an existing member sets their role. Only the owner
+receives the recipient list, with each member's role.
+A recipient also receives the owner's email and available display name, and
+their own role.
 
-Only the owner can grant a document to another local user. Sharing
-identifies the grantee by email; a grant is created only when that email matches
-an account on the document's server. A direct grant gives that user
-full document access.
-Only the owner receives the document's recipient list.
-A recipient also receives the document owner's email and available display name.
+Django authorizes each [collaboration connection](../../architecture.md#collaboration-credentials-and-paths) to a notebook's document
+using its browser session; other users are denied before document content loads.
+A member who can view connects read-only. A read-only connection only
+receives: the collaboration server takes none of its updates or presence, so
+others in the notebook don't see it. A role change or removal closes the
+member's open connections to the notebook's document, so each reconnects under
+its new role or is refused.
 
-Users with full document access may [rename the document](../outliner/location-header.md#document-rename). The document's server authorizes
-each submission using the caller's current access; client metadata caches do not
-authorize changes.
+### Notebook links
 
-Django authorizes each [collaboration connection](../../architecture.md#collaboration-credentials-and-paths) using its credential.
-Owners and direct grantees receive full document access; other
-users are denied before document content loads.
+A notebook's owner sets its link to **No access**, as a new notebook's is, or
+**Can view**. While it is Can view, the link is the notebook's URL with a key in
+its fragment, `/n/<notebookId>#key=<key>`, or a zoomed note's,
+`/n/<notebookId>_<noteId>#key=<key>`. The key is a random secret of at least
+128 bits. The client sends it to the API in a request header and to the
+collaboration server in its authentication message, never in a request URL, so
+it reaches no request line, log, or `Referer`. The server stores the key so the
+owner can copy the link again; only the owner receives it.
 
-### Document sharing
+- **Issuance.** Setting the link to Can view issues a new key. Setting the role
+  it already has changes nothing.
+- **Resolution.** Anyone holding the link, signed in or not, reads the
+  notebook's name, its owner's display name, and its document, connecting
+  read-only. The key opens nothing else: note operations, Git, and every other
+  API refuse it. A session that grants access to the notebook keeps its own
+  role, and the key applies only when it grants none. Opening a link never adds
+  the notebook to the visitor's notebooks. **Deterministic.**
+- **Regeneration.** **Reset link** issues a new key while the link is Can view.
+- **Revocation.** Reset and No access end the old key at once and close the
+  collaboration connections it opened; members' connections stay open.
+  Deleting the notebook ends its link. **Deterministic.**
+- **Invalid link.** A wrong key, a link with No access, and a missing notebook
+  are refused alike, so a refusal reveals nothing about the notebook.
+  **Deterministic.**
 
-The sharing surface names the document it acts on. Owners see current recipients
-before the controls that change them; other users with document access see
-their own access summary. Each change applies on its own, without a separate
-save step. **Close** dismisses the surface, keeping access already added and
-discarding an address that was not added. Closing while a grant is pending does
-not cancel it; reopening shows the current recipient list.
+App pages, a notebook's link included, are excluded from search indexing.
 
-The owner's recipient list includes **You · Owner** and labels direct grantees
-**Can edit**. The grant form gives **Add access** consistent primary emphasis and
-identifies a typed, unsubmitted address as not yet added. It states that the
-recipient needs an account on this server and no email is sent, and reports
-success or rejection against the submitted address. Success confirms that the
-address has access, including repeated grants. Grants follow
-[user data operations](../outliner/user-data.md#operations) and update the open recipient list on success.
+The link view shows the notebook read-only under the site header: its title,
+**Shared by** its owner's name, and a banner stating that it is viewed with a
+link, read-only, with **Sign in** when signed out, or that it isn't added to the
+visitor's notebooks when signed in. It offers zooming and searching the
+document; the breadcrumb starts at the notebook, after **Home** when signed in.
+It offers no editing toolbar, sharing, status, or menu action that changes
+anything, and keeps nothing of the notebook on the device. Its **Sign in**
+returns to the link: the key waits in the tab, never in sign-in's address, and
+is restored to the fragment once. A refused link, on opening or when a
+reset or No access ends it while open, shows that the link doesn't open a
+notebook and to ask its owner for a new one, with **Sign in**, or **Go to Home**
+when signed in.
+
+### Notebook sharing
+
+The sharing surface names the notebook it acts on. Owners see current members
+before the controls that add them; members see their own role and that only the
+owner can add people. Each
+addition applies on its own, without a separate save step. **Close** dismisses
+the surface, keeping members already added and discarding an address that was
+not added. Closing while an addition is pending does not cancel it; reopening
+shows the current member list.
+
+The owner's member list includes **You · Owner** and, in the order they were
+added, each member with a role select. Choosing a role applies it at once and
+reports the result against the member's address. After the roles, set apart,
+the select offers **Remove access**. Choosing it from the open list removes
+the member at once and reports it the same way; stepping through a closed
+select's choices never removes anyone. The form chooses the role to
+give, **Can edit** by default, beside **Add access**, gives **Add access**
+consistent primary emphasis, and identifies a typed, unsubmitted address as
+not yet added. It states
+that the recipient needs an account on this server and no email is sent, what
+each role allows, and reports success or rejection against the submitted
+address. Success confirms that the address has access and its role, including
+repeated additions, once the server accepts it, and updates the open member
+list.
 Pending submission locks the email and action; failure retains the draft.
+Because a rejection reveals whether an address has an account, each user's
+additions of addresses that aren't members are rate limited, whether or not
+they succeed; a limited addition reports that the user should try again later.
+Role changes reveal nothing and aren't limited.
+
+An address no account uses is reported as such. While the notebook's link is
+Can view, the report offers to email the link from the owner's own mail app,
+addressed to them and subject to the notebook's name; otherwise it says to turn
+the link on.
+
+After the add form, the owner's surface shows the
+[notebook's link](#notebook-links): **Anyone with the link** with a **No access** or
+**Can view** select. While Can view, it shows the link read-only with **Copy**,
+states that anyone who has it can read the notebook without an account, and
+offers **Reset link** to cut them off; the member list then omits that only the
+owner has access. While No access, it states that only the people listed can
+open the notebook. Each change applies at once and reports its result.
 
 The email field shows a green border and a checkmark as a well-formed address is
 typed, requiring a dotted domain except for `localhost`. Format errors appear on
 blur or submission and clear when corrected. Server errors take precedence.
 
-While typing a name or email, the grant form suggests people from current direct
-sharing relationships on this server: recipients of the caller's documents and
-owners of documents shared with the caller. Suggestions are deduplicated and
-exclude the caller and current recipients. Outgoing or mutual connections
-precede incoming-only connections, with each group ordered by display name or
-email. Choosing a suggestion fills the address; **Add access** applies the grant.
+While typing a name or email, the form suggests people from current sharing
+relationships on this server: members of the caller's notebooks and owners of
+notebooks shared with the caller. Suggestions are deduplicated and exclude the
+caller and current members. Outgoing or mutual connections precede
+incoming-only connections, with each group ordered by display name or email.
+Choosing a suggestion fills the address; **Add access** adds the member.
 
-**Copy link** copies the document-root URL, including when opened from a zoomed
-view, and states that copying does not change access. Clipboard failure or
-unavailability offers a selectable URL instead of reporting a successful copy.
+A member who can view sees the notebook read-only: the outline takes no edits,
+and its menus and toolbars offer only actions that change nothing, such as
+zooming. Folding is unavailable to them, since fold state is part of the
+document. When a member's role drops to **Can view**, edits the server has not
+acknowledged stay on their device unsaved and save if they can edit again.
 
-### Document deletion
+### Notebook deletion
 
-Only the owner can delete a document, from that document's [quick action menu](../outliner/menu.md),
-after a confirmation that names the document and states that deletion cannot
-be undone. Deletion removes the document for every user; RemDo keeps no trash or
-restore path. Deleting a document that is already
-gone succeeds. An owner may delete their last document.
+The owner deletes a notebook through [Notebook actions](../outliner/home.md#notebook-actions). Deletion removes
+the notebook for every user; RemDo keeps no trash or restore path. An owner may
+delete their last notebook.
 
-An open session of a deleted document discards edits the server has not
+An open session of a deleted notebook discards edits the server has not
 acknowledged, without asking, and leaves for [Home](../outliner/home.md) with a notice that
-the document was deleted. A device discards its local copy of a deleted document
-once the server reports the document gone.
+the notebook is unavailable. A device discards its local copy of a deleted
+notebook's document once the server reports the notebook gone.
 
 ## Admin Role
 
@@ -239,36 +309,108 @@ A signed-in user can grant a third-party application access that acts as that
 user. The application requests it through the OAuth authorization-code flow with
 PKCE; the user signs in and consents on RemDo. Consent and connected-app
 management name the application by the host serving its client metadata,
-followed by its declared name, and consent states that it can access and edit
-the user's documents. Applications identify themselves only by a client metadata
-document URL served over HTTPS. A registered `http` redirect URI on `localhost`,
-`127.0.0.1`, or `::1` accepts any port, so native applications can receive the
-grant on an ephemeral local port. Staff and superuser accounts cannot grant or use
+followed by its declared name. Consent offers no choices: it states what the
+application will reach under the user's [app access](#app-access) and links to the [Apps and tokens](#apps-and-tokens)
+page in a new tab, keeping the authorization request open. Applications
+identify themselves only by a client metadata document URL served over HTTPS.
+A registered `http` redirect URI on `localhost`, `127.0.0.1`, or `::1` accepts
+any port, so native applications can receive the grant on an ephemeral local
+port. Staff and superuser accounts cannot grant or use
 delegated access, including a grant made before promotion.
 
-A delegated access token authenticates as its user on the RemDo API and on
-[collaboration connections](../../architecture.md#collaboration-credentials-and-paths),
-under that user's current [access](#sources), without a
-browser origin. The [MCP server](../integrations/mcp.md) accepts only tokens
-with the `openid` scope and issued for it as their target resource
-([RFC 8707](https://www.rfc-editor.org/rfc/rfc8707)); the API and
-collaboration connections accept a token whatever its resource, so the MCP
-server acts with the token it received. Account pages, sign-out,
-administration, and connected-app
-management accept only the browser session. Access tokens are short-lived; the
-application renews them with a refresh token that each renewal replaces.
+A delegated access token authenticates as its user on the RemDo API, under
+that user's current [access](#sources) capped by their
+[app access](#app-access), without a browser origin; it opens no
+[collaboration connection](../../architecture.md#collaboration-credentials-and-paths).
+The [MCP server](../integrations/mcp.md) accepts only tokens with the `openid`
+scope and issued for it as their target resource
+([RFC 8707](https://www.rfc-editor.org/rfc/rfc8707)); the API accepts a token
+whatever its resource. Account pages, sign-out,
+administration, connected-app management, setting app access, and creating an
+[access token](#access-tokens) accept only the browser session. Delegated access
+tokens are short-lived; the application renews them with a refresh token that
+each renewal replaces.
 
-A signed-in user's **Connected apps** page lists the applications they granted
-and revokes each one. Revocation ends that application's tokens at once;
-established collaboration connections keep their authorization until disconnect.
+The **Connected apps** section of the [Apps and tokens](#apps-and-tokens) page
+lists the applications the user granted and disconnects each one.
+Disconnecting ends that application's tokens at once; established collaboration
+connections keep their authorization until disconnect.
+
+### App access
+
+One per-user setting covers every connected application, with no per-app
+grants. **Apps can edit all notebooks**, on for every account, lets them do
+whatever the user can in every notebook the user can open, new ones included.
+Off, a notebook the user lists gives them its role, **Can view** or
+**Can edit**, and every other notebook, new ones included, gives them the
+base role, **No access** or **Can view**. Each role is capped by the user's own,
+so an application never does more than its user. A notebook they can't reach
+is refused as missing, and in one they can view, every change is refused with a
+message naming Apps and tokens. The owner's applications keep owner-only
+actions, deleting, sharing and listing members, only where they can edit.
+While the setting is off, applications create no notebook. **Deterministic.**
+
+A notebook is listed only to give applications more than the base role:
+**Can edit**, or **Can view** while the base role is **No access**. Raising the
+base role to **Can view** therefore unlists the notebooks listed at
+**Can view**. Apps and tokens adds and removes listed notebooks; a notebook's
+sharing surface sets its role directly, and choosing the base role there
+unlists it. Deleting a notebook unlists it; a notebook the user can no longer
+open stays listed with **No access**, without its name.
+
+## Access tokens
+
+An access token lets Git read, through
+[Git access](../notebooks/store.md#git-access), every notebook its user can
+open, new ones included, or exactly one of them; it authenticates nothing else.
+Its role is **Can view**, [capped](#apps-and-tokens) by its user's access.
+Git refuses a notebook outside a token's scope as a failed sign-in, which
+makes a Git credential helper drop the saved token so another can be entered;
+it answers a notebook the user can no longer open as missing. A token can't be
+changed. It works until it is revoked, deleting
+its notebook deletes it, and a deactivated account's tokens authenticate
+nothing. **Deterministic.**
+
+The **Access tokens** section of the [Apps and tokens](#apps-and-tokens) page
+creates a token for every notebook or for one the user can open, and shows it
+only then; a token left unnamed is named after its creation date. A user holds
+at most 50 tokens. The section lists each token's name, notebooks, role,
+creation and last use, and revokes each one, ending it at once. A token whose
+notebook its user can no longer open is listed with **No access**, without
+that notebook's name.
+
+## Apps and tokens
+
+A signed-in user's **Apps and tokens** page holds everything that acts as them:
+its **Connected apps** section, then its **Access tokens** section, each listing
+its entries as rows with one action.
+
+**Connected apps** opens by stating what applications can do. Until one is
+connected, it says none can reach the user's notebooks and folds the
+[app access](#app-access) controls under **Limit what apps you connect can do**,
+open while the setting is off. The controls are two switches, **Apps can edit
+all notebooks** and, while it is off, **Apps can view other notebooks,
+including new ones**, then the listed notebooks with their role and **Remove**,
+and a form that adds a notebook the user can open at a role above the base.
+
+A notebook's [sharing surface](#notebook-sharing) shows **Your apps and
+tokens**, only to the user: the connected applications with what they can do
+there, a select setting the notebook's app role, from the base role up to the
+user's own, while the setting is off, and the access tokens that can view it,
+linking to the page.
+
+Each of them acts under its user's current [access](#sources), never reaching
+more than the user can now. A change in that access never rewrites it, so its
+own limits still hold if access returns, and every surface shows what it can
+do now.
 
 ## Future
 
 - Consider offering a readable export before document deletion.
-- Add workspace members with full access, as editor documents have grants.
 - Consider password changes when adding account self-service.
 - Add audit logging and rate limiting to future public-policy changes.
-- Define anonymous access and public documents.
+- Define public documents.
+- Consider links that can edit once users ask for them.
 - Define a local-only no-login mode.
 
 ## References

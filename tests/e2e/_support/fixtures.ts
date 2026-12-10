@@ -31,10 +31,7 @@ function isLogoutUnauthorizedResponse(url: string, status: number): boolean {
   if (!URL.canParse(url)) return false;
   const { pathname } = new URL(url);
   if (pathname.startsWith('/api/auth/')) return status === 401;
-  return status === 403 && (
-    pathname === '/api/current-user'
-    || pathname === '/api/documents'
-  );
+  return status === 403 && pathname === '/api/current-user';
 }
 
 function isAccountSessionUrl(url: string): boolean {

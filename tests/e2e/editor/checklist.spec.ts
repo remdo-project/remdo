@@ -61,7 +61,7 @@ test.describe('Checklist markers', () => {
 
     await clickMarker(childItem, '::after');
     await expect(childItem).toHaveAttribute('aria-checked', 'true');
-    await expect(childItem).toHaveClass(/list-item-checked/);
+    await expect(childItem).toHaveAttribute('data-note-checked', 'true');
   });
 
   test('bullet click zooms without toggling the checkbox', async ({ page, editor }) => {

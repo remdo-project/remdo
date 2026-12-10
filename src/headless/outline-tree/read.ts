@@ -1,16 +1,16 @@
 import { $isLinkNode } from '@lexical/link';
+import { $getNoteChecked, $hasNoteCheckbox, markerState, verbatimState } from '#client/editor/outline/note-state';
 import type { ListItemNode, ListNode } from '@lexical/list';
 import type { LexicalNode, TextFormatType } from 'lexical';
 import { $getRoot, $getState, $isLineBreakNode, $isTextNode } from 'lexical';
 import { $isDateNode } from '#client/editor/features/date/date-node';
-import { $getNoteChecked } from '#client/editor/features/list-types/checked-state';
-import { checkboxState, markerState, verbatimState } from '#client/editor/features/list-types/note-marker';
-import { getContentSiblings } from '#client/editor/outline/list-structure';
+import { linesOf, sourceLines } from '#client/editor/outline/body-source-node';
+import { getChildItems } from '#client/editor/outline/list-structure';
 import { $resolveRootContentList } from '#client/editor/outline/schema';
 import { getNestedList } from '#client/editor/outline/selection/tree';
 import { $getNoteId } from '#client/editor/runtime/note-ids/note-id-state';
 import { $getDocumentTextId, $hasTextId } from '#client/editor/runtime/note-ids/text-id-state';
-import { isPlainText, normalizeRuns, splitName, trimRuns, trimVerbatim } from './runs';
+import { isPlainText, normalizeRuns, splitName, trim, trimRuns, trimVerbatim, withStrike } from './runs';
 import type { Document, Mark, Marker, OutlineNote, Run, TreeNote } from './tree';
 
 export const FORMAT_MARKS: ReadonlyArray<[TextFormatType, Mark]> = [
@@ -20,8 +20,8 @@ export const FORMAT_MARKS: ReadonlyArray<[TextFormatType, Mark]> = [
 export const isNumbered = (note: TreeNote | undefined) => note?.kind === 'outline' && note.marker.kind === 'number';
 
 /** A start of 1 counts only right after a numbered note, where it starts the numbering again. */
-export function markerFromEditor(marker: string | undefined, listType: string, afterNumber: boolean): Marker {
-  if (marker === undefined) return listType === 'number' ? { kind: 'number', start: null } : { kind: 'bullet' };
+export function markerFromEditor(marker: string | undefined, afterNumber: boolean): Marker {
+  if (marker === undefined) return { kind: 'bullet' };
   const [kind, value] = marker.split(':');
   if (kind === 'heading') return { kind: 'heading', level: Number(value) };
   if (kind === 'number') {
@@ -38,8 +38,8 @@ export function $readTree(): Document {
 
 function $readNotes(list: ListNode): TreeNote[] {
   const notes: TreeNote[] = [];
-  for (const item of getContentSiblings(list)) {
-    const note = $readNote(item, list.getListType(), { afterNumber: isNumbered(notes.at(-1)) });
+  for (const item of getChildItems(list)) {
+    const note = $readNote(item, { afterNumber: isNumbered(notes.at(-1)) });
     notes.push(note);
     // A body has no children, so notes nested under one read as the notes after it.
     const nested = note.kind === 'body' ? getNestedList(item) : null;
@@ -49,15 +49,16 @@ function $readNotes(list: ListNode): TreeNote[] {
 }
 
 
-export function $readNote(item: ListItemNode, listType: string, { children = true, afterNumber = false } = {}): TreeNote {
+/** A checked note without a checkbox writes its text struck through. */
+export function $readNote(item: ListItemNode, { children = true, afterNumber = false, boxed = $hasNoteCheckbox(item) } = {}): TreeNote {
   const cacheId = $getNoteId(item);
   const marker = $getState(item, markerState);
-  if (marker === 'block') return { kind: 'body', source: item.getTextContent().split('\n'), cacheId };
-  const boxed = $getState(item, checkboxState) === true || (marker === undefined && listType === 'check');
+  if (marker === 'block') return { kind: 'body', blocks: $bodyBlocks(item.getChildren()), cacheId };
+  const checked = $getNoteChecked(item) === true;
   const note: OutlineNote = {
     kind: 'outline',
-    marker: markerFromEditor(marker, listType, afterNumber),
-    checkbox: boxed ? ($getNoteChecked(item) === true ? 'checked' : 'open') : null,
+    marker: markerFromEditor(marker, afterNumber),
+    checkbox: boxed ? (checked ? 'checked' : 'open') : null,
     name: null,
     runs: [],
     id: $hasTextId(item) ? cacheId : null,
@@ -72,7 +73,7 @@ export function $readNote(item: ListItemNode, listType: string, { children = tru
   } else {
     const { name, runs } = $nameAndRuns(item.getChildren());
     note.name = name;
-    note.runs = trimRuns(normalizeRuns(runs));
+    note.runs = trimRuns(normalizeRuns(checked && !boxed ? withStrike(runs, true) : runs));
   }
   const nested = children ? getNestedList(item) : null;
   if (nested) note.children = $readNotes(nested);
@@ -80,27 +81,86 @@ export function $readNote(item: ListItemNode, listType: string, { children = tru
 }
 
 /** Only plain text before any formatting or link can hold a name, as in the text format. */
-function $nameAndRuns(nodes: readonly LexicalNode[]): { name: string | null; runs: Run[] } {
+function $splitLead(nodes: readonly LexicalNode[]) {
   const runs = $runsOf(nodes);
   let plain = 0;
   while (isPlainText(runs[plain])) plain += 1;
   const lead = runs.slice(0, plain).map((run) => (run as Extract<Run, { kind: 'text' }>).text).join('');
   const { name, rest } = splitName(lead);
-  if (name === null && rest === lead) return { name: null, runs };
+  return { runs, plain, name, asTyped: name === null && rest === lead, rest };
+}
+
+function $nameAndRuns(nodes: readonly LexicalNode[]): { name: string | null; runs: Run[] } {
+  const { runs, plain, name, asTyped, rest } = $splitLead(nodes);
+  if (asTyped) return { name: null, runs };
   const tail = runs.slice(plain);
   return { name, runs: rest ? [{ kind: 'text', text: rest, marks: [] }, ...tail] : tail };
 }
 
-function $runsOf(nodes: readonly LexicalNode[]): Run[] {
+/**
+ * A body's blocks from its content: its paragraphs, which blank lines and source lines divide, a
+ * paragraph's line breaks being hard breaks, and the source between them as written.
+ */
+export function $bodyBlocks(nodes: readonly LexicalNode[]): Run[][] {
+  const lines = linesOf(nodes);
+  const isSource = sourceLines(lines);
+  const blocks: Run[][] = [];
+  let source: string[] = [];
+  let paragraph: LexicalNode[][] = [];
+  const flushSource = () => {
+    const text = source.join('\n').replace(/\n+$/, '');
+    if (trim(text)) blocks.push([{ kind: 'verbatim', text }]);
+    source = [];
+  };
+  const flushParagraph = () => {
+    const read = paragraph.flatMap((line, index): Run[] => [...(index > 0 ? [{ kind: 'break' } as const] : []), ...$runsOf(line, true)]);
+    const runs = trimRuns(asWrittenLines(normalizeRuns(read)));
+    if (runs.length > 0) blocks.push(runs);
+    paragraph = [];
+  };
+  for (const [index, line] of lines.entries()) {
+    if (isSource[index]) {
+      flushParagraph();
+      source.push(line.map((node) => node.getTextContent()).join(''));
+    } else if (line.every((node) => $isTextNode(node) && !trim(node.getTextContent()))) {
+      flushParagraph();
+      if (source.length > 0) source.push('');
+    } else {
+      flushSource();
+      paragraph.push(line);
+    }
+  }
+  flushParagraph();
+  flushSource();
+  return blocks;
+}
+
+/**
+ * A paragraph's runs as its written text reads back: a line after a hard break starts at its text,
+ * and a break ending the paragraph would write a literal backslash.
+ */
+function asWrittenLines(runs: readonly Run[]): Run[] {
+  const lines = runs.flatMap((run, index): Run[] => {
+    if (run.kind !== 'text' || run.marks.includes('code') || runs[index - 1]?.kind !== 'break') return [run];
+    // The parser skips only spaces and tabs after a hard break.
+    const text = run.text.replace(/^[ \t]+/, '');
+    return text ? [{ ...run, text }] : [];
+  });
+  while (lines.at(-1)?.kind === 'break') lines.pop();
+  return lines;
+}
+
+function $runsOf(nodes: readonly LexicalNode[], breaks = false): Run[] {
   const runs: Run[] = [];
   for (const node of nodes) {
     if ($isTextNode(node)) {
       const marks = FORMAT_MARKS.filter(([format]) => node.hasFormat(format)).map(([, mark]) => mark);
       runs.push({ kind: 'text', text: node.getTextContent(), marks });
     } else if ($isLineBreakNode(node)) {
-      // A line break outside verbatim source reads as the space a joined continuation line becomes.
-      runs.push({ kind: 'text', text: ' ', marks: [] });
+      // In a note's text, a line break reads as the space a joined continuation line becomes.
+      runs.push(breaks ? { kind: 'break' } : { kind: 'text', text: ' ', marks: [] });
     } else if ($isLinkNode(node)) {
+      // A hard break in a link's label would read back as the whole paragraph's source.
       runs.push({ kind: 'link', href: node.getURL(), runs: $runsOf(node.getChildren()) });
     } else if ($isDateNode(node)) {
       runs.push({ kind: 'date', date: node.getIsoDate() });
