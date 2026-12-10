@@ -129,6 +129,39 @@ it('returns Home with a notice, not the link, when the list read after a refused
   expect(await screen.findByText('Home {"notebookUnavailable":true}')).toBeInTheDocument();
 });
 
+it('waits out a list read cancelled by a newer one before deciding a refused connection', async () => {
+  const { server, fetch } = serveNotebooks([{ id: 'trip', text: 'Trip', sharedBy: null, members: [] }]);
+  const router = renderRoute('/n/trip', 'linkKey');
+  const refuse = await screen.findByRole('button', { name: 'Refuse document connection' });
+  const served = fetch.getMockImplementation()!;
+  let held = false;
+  fetch.mockImplementationOnce(async () => { held = true; return await new Promise<Response>(() => {}); });
+  fireEvent.click(refuse);
+  await waitFor(() => expect(held).toBe(true));
+
+  // As the document list's notice does: cancel the read in flight, then read again.
+  await act(() => client.cancelQueries({ queryKey: NOTES_QUERY_KEY }));
+  server.notebooks = [];
+  fetch.mockImplementation(served);
+  await act(() => client.invalidateQueries({ queryKey: NOTES_QUERY_KEY }));
+
+  expect(await screen.findByText('Viewing with linkKey')).toBeInTheDocument();
+  await waitFor(() => expect(router.state.navigation.state).toBe('idle'));
+  expect(router.state.location.pathname).toBe('/n/trip');
+});
+
+it('returns Home with a notice when a notebook shared again after its link view refuses the connection', async () => {
+  const { server } = serveNotebooks([]);
+  renderRoute('/n/trip', 'linkKey');
+  await screen.findByText('Viewing with linkKey');
+
+  server.notebooks = [{ id: 'trip', text: 'Trip', sharedBy: null, members: [] }];
+  await act(() => client.invalidateQueries({ queryKey: NOTES_QUERY_KEY }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Refuse document connection' }));
+
+  expect(await screen.findByText('Home {"notebookUnavailable":true}')).toBeInTheDocument();
+});
+
 it('opens an unlisted notebook through its link', async () => {
   serveNotebooks([{ id: 'trip', text: 'Trip', sharedBy: null, members: [] }]);
   renderRoute('/n/other', 'linkKey');

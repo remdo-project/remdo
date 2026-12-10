@@ -22,22 +22,26 @@ export default function NoteRoute({ linkKey = null }: { linkKey?: string | null 
   const location = useLocation();
   const [deletedAt, setDeletedAt] = useState<string | null>(null);
   // A list refresh can temporarily clear gone. Keep a resolved link view mounted during the reread.
-  const [refusal, setRefusal] = useState<'unlisted' | 'rereading' | 'access' | null>(null);
+  const [unlisted, setUnlisted] = useState(false);
+  const [deniedAt, setDeniedAt] = useState<number | null>(null);
   const leaving = deletedAt === location.key;
   const missing = gone && !leaving;
-  if (missing && refusal !== 'unlisted') setRefusal('unlisted');
-  const viaLink = linkKey !== null && !notebook && refusal === 'unlisted';
+  if (missing && !unlisted) setUnlisted(true);
+  const viaLink = linkKey !== null && !notebook && unlisted;
+  // The link view answers a refusal, so sharing the notebook again later starts afresh.
+  if (viaLink && deniedAt !== null) setDeniedAt(null);
+  // A refused connection alone doesn't show the account lost the notebook; only a list read
+  // settled since can. A cancelled read settles nothing.
+  const denied = deniedAt !== null && notebooks.readAt > deniedAt && !notebooks.refreshing && !leaving;
   useDocumentSearchShortcut(notebook || viaLink ? null : navigateHomeToSearch);
   const { refresh } = notebooks;
 
-  // A refused connection alone doesn't show the account lost the notebook; only the list can.
   useEffect(() => {
-    if (refusal !== 'rereading') return;
-    void refresh().then(() => { setRefusal((current) => current === 'rereading' ? 'access' : current); });
-  }, [refusal, refresh]);
+    if (deniedAt !== null) void refresh();
+  }, [deniedAt, refresh]);
 
   if (viaLink) return <LinkNotebookRoute key={`${docId}#${linkKey}`} linkKey={linkKey} />;
-  if (missing || (refusal === 'access' && !leaving)) return <Navigate replace state={NOTEBOOK_UNAVAILABLE_STATE} to="/" />;
+  if (missing || denied) return <Navigate replace state={NOTEBOOK_UNAVAILABLE_STATE} to="/" />;
   if (!notebook) {
     return notebooks.listUnavailable && !notebooks.listed
       ? <Container className="document-route-container" component="main" fluid><NotebooksError onRetry={notebooks.retry} /></Container>
@@ -48,7 +52,7 @@ export default function NoteRoute({ linkKey = null }: { linkKey?: string | null 
       {notebooks.error && <NotebooksError onRetry={notebooks.retry} />}
       <NotebookDocumentView
         key={docId}
-        onAccessDenied={() => { setRefusal((current) => current ?? 'rereading'); }}
+        onAccessDenied={() => { setDeniedAt((current) => current ?? Date.now()); }}
         onClose={navigateHome}
         onDeleted={() => {
           // eslint-disable-next-line react/dom-no-flush-sync -- The list's refresh renders on a later task and must find the deletion recorded.
