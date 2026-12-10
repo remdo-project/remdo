@@ -211,7 +211,7 @@
   position: absolute;
   left: var(--bullet-left);
   top: calc(var(--remdo-row-padding) + (var(--list-line-height) - var(--bullet-width)) / 2);
-  width: var(--bullet-width);
+  width: var(--marker-width);
   height: var(--bullet-width);
   background-color: var(--indicator-color);
   mask-image: var(--bullet-mask-image);
@@ -284,7 +284,6 @@
 }
 
 .remdo-outline li.list-item[data-number]::before {
-  width: var(--marker-width);
   content: attr(data-number) '.';
   background-color: transparent;
   mask-image: none;

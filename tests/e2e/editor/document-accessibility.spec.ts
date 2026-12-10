@@ -1,5 +1,7 @@
 import { expect, isolatedTest as test } from '#editor/fixtures';
+import type { Locator } from '#editor/fixtures';
 import { editorLocator, noteRow, setCaretAtText } from '#editor/locators';
+import { openNoteMenu } from './_support/menu';
 
 test.describe('Document accessibility', () => {
   test('names the outline and its save status for assistive technology', async ({ page, editor }) => {
@@ -10,31 +12,25 @@ test.describe('Document accessibility', () => {
   });
 
   test('shows keyboard navigation and whole-note selection in forced colors', async ({ page, editor }) => {
+    const expectKeyToChangeLook = async (target: Locator, key: string) => {
+      const before = await target.screenshot();
+      await page.keyboard.press(key);
+      expect((await target.screenshot()).equals(before)).toBe(false);
+    };
     await page.emulateMedia({ forcedColors: 'active' });
     await editor.load('flat');
-    await setCaretAtText(page, 'note2');
-    await page.keyboard.press('Shift');
-    await page.keyboard.press('Shift');
-    const menu = page.getByRole('menu');
+    const { menu } = await openNoteMenu(page, 'note2', { openMethod: 'shortcut', anchor: 'caret' });
     await page.keyboard.press('ArrowDown');
-    const firstItem = await menu.screenshot();
-    await page.keyboard.press('ArrowDown');
-    expect((await menu.screenshot()).equals(firstItem)).toBe(false);
+    await expectKeyToChangeLook(menu, 'ArrowDown');
 
     await page.keyboard.press('Escape');
     await page.keyboard.press('ControlOrMeta+k');
-    const results = page.getByRole('listbox');
-    const firstResult = await results.screenshot();
-    await page.keyboard.press('ArrowDown');
-    expect((await results.screenshot()).equals(firstResult)).toBe(false);
+    await expectKeyToChangeLook(page.getByRole('listbox'), 'ArrowDown');
 
     await page.keyboard.press('Escape');
     await setCaretAtText(page, 'note2');
     await page.keyboard.press('ControlOrMeta+a');
-    const row = noteRow(page, 'note2');
-    const selectedText = await row.screenshot();
-    await page.keyboard.press('ControlOrMeta+a');
-    expect((await row.screenshot()).equals(selectedText)).toBe(false);
+    await expectKeyToChangeLook(noteRow(page, 'note2'), 'ControlOrMeta+a');
   });
 
   test('keeps the bullet and checkbox visible against the forced-color surface', async ({ page, editor }) => {
