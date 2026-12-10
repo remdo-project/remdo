@@ -111,12 +111,22 @@ it('replaces a still-listed notebook with the Home notice when collaboration ref
   expect(router.state.historyAction).toBe('REPLACE');
 });
 
-it('opens a still-listed notebook through its link when collaboration refuses the account', async () => {
+it('opens a notebook through its link once the list read after a refused connection drops it', async () => {
+  const { server } = serveNotebooks([{ id: 'trip', text: 'Trip', sharedBy: null, members: [] }]);
+  renderRoute('/n/trip', 'linkKey');
+  const refuse = await screen.findByRole('button', { name: 'Refuse document connection' });
+  server.notebooks = [];
+  fireEvent.click(refuse);
+
+  expect(await screen.findByText('Viewing with linkKey')).toBeInTheDocument();
+});
+
+it('returns Home with a notice, not the link, when the list read after a refused connection still lists the notebook', async () => {
   serveNotebooks([{ id: 'trip', text: 'Trip', sharedBy: null, members: [] }]);
   renderRoute('/n/trip', 'linkKey');
   fireEvent.click(await screen.findByRole('button', { name: 'Refuse document connection' }));
 
-  expect(await screen.findByText('Viewing with linkKey')).toBeInTheDocument();
+  expect(await screen.findByText('Home {"notebookUnavailable":true}')).toBeInTheDocument();
 });
 
 it('opens an unlisted notebook through its link', async () => {

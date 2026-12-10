@@ -12,7 +12,7 @@ import { applyTree, saveTree } from '../headless/outline-tree/yjs';
 import type { Document as OutlineDocument } from '../headless/outline-tree/tree';
 import { DJANGO_REQUEST_TIMEOUT_MS, requestDjango } from '#platform/net/django-request';
 import { decodePersistenceMessage, encodePersistenceMessage } from '#platform/net/persistence-barrier';
-import { LOAD_REFUSED, STATE_REFUSED } from '#platform/net/collaboration-errors';
+import { ACCESS_DENIED, LOAD_REFUSED, STATE_REFUSED } from '#platform/net/collaboration-errors';
 import { reportHandledError } from '#platform/server-error-reporting';
 import {
   DOCUMENT_LIST_CHANGED,
@@ -55,7 +55,13 @@ class CollaborationUnavailable extends Error {
   constructor(message = 'collaboration.service-unavailable') { super(message); }
 }
 
-class DocumentDeleted extends Error {
+// Its `reason` stops the client reconnecting: the user can't open the document, or it's gone.
+class DocumentAccessDenied extends Error {
+  readonly reason = ACCESS_DENIED;
+  constructor(message: string = ACCESS_DENIED) { super(message); }
+}
+
+class DocumentDeleted extends DocumentAccessDenied {
   constructor() { super('collaboration.document-deleted'); }
 }
 
@@ -448,7 +454,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
     },
     async onAuthenticate({ documentName, requestHeaders, connectionConfig, token }): Promise<AccessContext> {
       if (notebookOf(documentName) === null || (token && !isPossibleLinkKey(token))) {
-        throw new Error('collaboration.access-denied');
+        throw new DocumentAccessDenied();
       }
       const accessChangesSeen = accessChanges;
       const headers = {
@@ -465,7 +471,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
       } catch {
         throw new CollaborationUnavailable();
       }
-      if ([403, 404].includes(response.status)) throw new Error('collaboration.access-denied');
+      if ([403, 404].includes(response.status)) throw new DocumentAccessDenied();
       if (!response.ok) throw new CollaborationUnavailable();
       const { userId, canEdit, viaLink } = JSON.parse(response.body.toString()) as {
         userId?: string; canEdit?: boolean; viaLink?: boolean;
