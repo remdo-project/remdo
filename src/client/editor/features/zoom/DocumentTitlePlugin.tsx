@@ -14,7 +14,8 @@ import { isAnyPopupActive } from '#client/editor/triggers/active-popup';
 import { focusEditorRoot } from '#client/editor/runtime/focus';
 
 export type DocumentTitleAction = 'insert' | 'focus';
-export type EnterOutline = (action: DocumentTitleAction) => void;
+/** Whether the caret moved into the outline; a document with no note leaves it in the title. */
+export type EnterOutline = (action: DocumentTitleAction) => boolean;
 
 export interface DocumentTitleBindings {
   enterOutlineRef: Ref<EnterOutline>;
@@ -24,17 +25,21 @@ export interface DocumentTitleBindings {
 export function DocumentTitlePlugin({ enterOutlineRef, focusTitle }: DocumentTitleBindings) {
   const [editor] = useLexicalComposerContext();
   useImperativeHandle(enterOutlineRef, () => (action) => {
+    let entered = false;
     editor.update(() => {
       const list = $requireRootContentList();
-      let first = getFirstDescendantListItem(list)!;
+      let first = getFirstDescendantListItem(list);
       if (action === 'insert') {
         first = $createListItemNode();
         $insertFirstNotes(list, [first]);
         $placeNotes([first]);
       }
+      if (!first) return;
       focusEditorRoot(editor);
       $selectItemEdge(first, 'start');
+      entered = true;
     });
+    return entered;
   }, [editor]);
 
   // At the document boundary, Up crosses to the title even when a body precedes the first note.

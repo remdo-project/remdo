@@ -61,9 +61,9 @@ export function NotebookNameField({ openingSelection, enterOutline, openingName,
   // A click on a breadcrumb can blur the field and start navigation during
   // the same rename. Keep the draft available if that request fails.
   const finish = useEffectEvent(() => {
-    if (blocker.state !== 'blocked' && outlineActionRef.current && enterOutline && fieldRef.current?.contains(document.activeElement)) {
+    const action = outlineActionRef.current;
+    if (blocker.state !== 'blocked' && action && enterOutline && fieldRef.current?.contains(document.activeElement) && enterOutline(action)) {
       onClose(false);
-      enterOutline(outlineActionRef.current);
     } else close();
   });
   const submitBeforeLeaving = useEffectEvent(submit);

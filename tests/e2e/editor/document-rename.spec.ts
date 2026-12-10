@@ -3,6 +3,7 @@ import { editorLocator, homeView, homeZoomBreadcrumb, noteRow } from '#editor/lo
 import { setExpectedConsoleIssues } from '#e2e/fixtures';
 import { callNotes } from '../_support/documents';
 import { waitForSynced } from './_support/bridge';
+import { editorState, note, text } from '#tests-common/editor-states';
 
 test.describe('Document rename', () => {
   test.describe('pointing at the title', () => {
@@ -124,6 +125,17 @@ test.describe('Document rename', () => {
     await name.press('ArrowLeft');
     await name.press('Enter');
     await expect(title).toBeFocused();
+    expect(await editor.getEditorState()).toEqual(before);
+  });
+
+  test('saves and refocuses the title when Down finds no note to move to', async ({ page, editor }) => {
+    await editor.load(editorState(note('intro', 1, [text('intro')], { marker: 'block' })));
+    const before = await editor.getEditorState();
+    await page.getByRole('button', { name: /^Rename notebook:/u }).click();
+    const name = page.getByRole('textbox', { name: 'Notebook name' });
+    await name.fill('Intro only');
+    await name.press('ArrowDown');
+    await expect(page.getByRole('button', { name: 'Rename notebook: Intro only' })).toBeFocused();
     expect(await editor.getEditorState()).toEqual(before);
   });
 
