@@ -3,7 +3,6 @@ import { $setNoteCheckedRaw, $setNoteMarker } from '#client/editor/outline/note-
 import { getNodesForNote } from '#client/editor/outline/list-structure';
 import { $createListItemNode, $isListItemNode, $isListNode } from '@lexical/list';
 import type { RemdoTestApi } from '#client/editor/dev';
-import type { EditorNoteHandle } from '#note-sdk';
 import { waitFor } from '@testing-library/react';
 import type { LexicalNode, TextNode } from 'lexical';
 import {
@@ -99,17 +98,11 @@ function focusEditorRootElement(remdo: RemdoTestApi): void {
   }
 }
 
-/** The one note whose own text is `text`; throws when none or several match. */
-/** The notes API's handle for note `noteId` of the open document, or for the document itself when omitted. */
-export function noteHandle(remdo: RemdoTestApi, noteId?: string): EditorNoteHandle {
-  const { documentId, notes } = remdo.editorSession;
-  return notes.note(noteId === undefined ? `${documentId}/README.md` : `${documentId}_${noteId}`);
-}
-
 export async function readFolded(remdo: RemdoTestApi, noteId: string): Promise<boolean | undefined> {
-  return (await noteHandle(remdo, noteId).read({ depth: 0 })).folded;
+  return (await remdo.note(noteId).read({ depth: 0 })).folded;
 }
 
+/** The one note whose own text is `text`; throws when none or several match. */
 export function $getNoteByText(text: string): ListItemNode {
   return $getNote(text);
 }

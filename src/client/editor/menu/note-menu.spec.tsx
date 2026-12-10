@@ -1,4 +1,4 @@
-import { $getNoteByText, getNoteElement, getNoteKey, meta, noteHandle, placeCaretAtNote, readFolded, readOutline } from '#tests';
+import { $getNoteByText, getNoteElement, getNoteKey, meta, placeCaretAtNote, readFolded, readOutline } from '#tests';
 import { fireEvent, waitFor } from '@testing-library/react';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
@@ -94,8 +94,8 @@ describe('quick action menu (docs/specs/outliner/menu.md)', () => {
     await remdo.dispatchCommand(OPEN_NOTE_MENU_COMMAND, { noteItemKey: getNoteKey(remdo, 'note1') });
     await waitFor(() => expect(document.querySelector('[data-note-menu-note-id="note1"] [data-note-menu-item="zoom"]')).not.toBeNull());
 
-    await noteHandle(remdo, 'note1').setListType('check');
-    await noteHandle(remdo, 'note1').setFolded(true);
+    await remdo.note('note1').setListType('check');
+    await remdo.note('note1').setFolded(true);
 
     await waitFor(() => {
       expect(document.querySelector('[data-note-menu-item="list-check"]')).toBeNull();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { $getNoteByText, buildClipboardPayload, meta, noteHandle, pastePayload, pasteText, placeCaretAtNote, pressKey, selectEntireNote, selectNoteRange, selectStructuralNotes, typeText } from '#tests';
+import { $getNoteByText, buildClipboardPayload, meta, pastePayload, pasteText, placeCaretAtNote, pressKey, selectEntireNote, selectNoteRange, selectStructuralNotes, typeText } from '#tests';
 import { $setState } from 'lexical';
 import { REORDER_NOTES_UP_COMMAND } from '#client/editor/foundation/commands';
 import { $getNoteChecked, markerState } from '#client/editor/outline/note-state';
@@ -46,19 +46,19 @@ describe('list types per note', () => {
   });
 
   it('numbers a check list\'s notes, keeping checked ones checked', meta({ document: '- p\n    - [ ] a\n    - [x] b' }), async ({ remdo }) => {
-    await noteHandle(remdo, 'p').setListType('number');
+    await remdo.note('p').setListType('number');
 
     expect(remdo).toMatchDocument('- p\n    1. a\n    2. ~~b~~');
   });
 
   it('turns a check list into bullets, keeping checked ones checked', meta({ document: '- p\n    - [ ] a\n    - [x] b' }), async ({ remdo }) => {
-    await noteHandle(remdo, 'p').setListType('bullet');
+    await remdo.note('p').setListType('bullet');
 
     expect(remdo).toMatchDocument('- p\n    - a\n    - ~~b~~');
   });
 
   it('turns numbered notes into a check list of bullets', meta({ document: '- p\n    1. a\n    2. [x] b' }), async ({ remdo }) => {
-    await noteHandle(remdo, 'p').setListType('check');
+    await remdo.note('p').setListType('check');
 
     expect(remdo).toMatchDocument('- p\n    - [ ] a\n    - [x] b');
   });
@@ -68,7 +68,7 @@ describe('list types per note', () => {
       $setState($getNoteByText('h'), markerState, 'heading:2');
     });
 
-    await noteHandle(remdo, 'p').setListType('number');
+    await remdo.note('p').setListType('number');
     expect(remdo).toMatchDocument('- p\n    1. h');
   });
 
@@ -141,7 +141,7 @@ describe('list types per note', () => {
   it('reads a note without a checkbox as checked when its text is all struck through, dates aside', meta({
     document: '- ~~a~~\n- ~~b~~ c\n- ~~d~~ [1 Nov 2026](date:2026-11-01)\n- [x] e',
   }), async ({ remdo }) => {
-    const { children } = await noteHandle(remdo).read();
+    const { children } = await remdo.note().read();
     expect(children!.map((note) => note.checked)).toEqual([true, false, true, true]);
     expect(remdo).toMatchDocument('- ~~a~~\n- ~~b~~ c\n- ~~d~~ [1 Nov 2026](date:2026-11-01)\n- [x] e');
   });

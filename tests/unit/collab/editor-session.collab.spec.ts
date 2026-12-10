@@ -1,6 +1,6 @@
 import { waitFor } from '@testing-library/react';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { meta, noteHandle, placeCaretAtNote } from '#tests';
+import { meta, placeCaretAtNote } from '#tests';
 import { createLexicalEditorSessionRuntime } from '#client/editor/note-sdk-adapters/lexical-editor-session';
 import { createCollabPeer } from './_support/remdo-peers';
 
@@ -18,11 +18,11 @@ describe('editor session collaboration', () => {
     peer.editorSession.selection.moveDown();
 
     await waitFor(async () => {
-      const { children } = await noteHandle(remdo, 'note3').read();
+      const { children } = await remdo.note('note3').read();
       expect(children!.map(({ text, marker }) => [text, marker?.checkbox])).toEqual([['note2', true], ['note4', true]]);
       expect(listener).toHaveBeenCalled();
     });
-    expect((await noteHandle(remdo, 'note1').read()).children).toEqual([]);
+    expect((await remdo.note('note1').read()).children).toEqual([]);
   });
 
   it('reads a remote note edit and includes it in the next search', meta({
@@ -44,7 +44,7 @@ describe('editor session collaboration', () => {
     runtime.editorSession.subscribe(listener);
 
     expect((await note.read()).text).toBe('edited before join');
-    expect((await noteHandle(peer, 'note2').read()).text).toBe('edited before join');
+    expect((await peer.note('note2').read()).text).toBe('edited before join');
     const options = { query: 'updated', limit: 10, childPreviewLimit: 2 };
     expect(await runtime.editorSession.search(options)).toEqual({ flatResults: [], hasMore: false });
 
@@ -66,12 +66,12 @@ describe('editor session collaboration', () => {
     const peer = await createCollabPeer(remdo);
     await peer.waitForSynced();
 
-    await noteHandle(peer, 'note2').setListType('number');
-    await noteHandle(peer, 'note2').setFolded(true);
-    await noteHandle(peer, 'note2').setChecked(true);
+    await peer.note('note2').setListType('number');
+    await peer.note('note2').setFolded(true);
+    await peer.note('note2').setChecked(true);
 
     await waitFor(async () => {
-      const note2 = await noteHandle(remdo, 'note2').read();
+      const note2 = await remdo.note('note2').read();
       expect(note2.checked).toBe(true);
       expect(note2.children!.map(({ marker, checked }) => [marker?.kind, checked])).toEqual([['number', true]]);
       expect(note2.folded).toBe(true);
