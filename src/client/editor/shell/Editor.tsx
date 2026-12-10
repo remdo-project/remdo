@@ -93,7 +93,7 @@ export default function Editor({
   );
 }
 
-const UNAVAILABLE: Record<DocumentUnavailable, { title: string; lines: string[] }> = {
+const UNAVAILABLE: Record<Exclude<DocumentUnavailable, 'access'>, { title: string; lines: string[] }> = {
   'load-refused': { title: 'Can\'t open this document', lines: ['RemDo can\'t load its file.'] },
   'state-refused': {
     title: 'Can\'t open this document',
@@ -125,10 +125,10 @@ function EditorRuntime({
   const editorSession = useLexicalEditorSession({ editor, docId, ready: schemaReady });
   const registerEditorSession = useRegisterEditorSession();
   const unavailable = useDocumentUnavailable();
-  const { denial, session } = useCollaborationStatus();
+  const { session } = useCollaborationStatus();
   useEffect(() => {
-    if (denial === 'access') onAccessDenied?.();
-  }, [denial, onAccessDenied]);
+    if (unavailable === 'access') onAccessDenied?.();
+  }, [unavailable, onAccessDenied]);
   useLayoutEffect(() => {
     session.setReadOnly(readOnly === true);
   }, [session, readOnly]);
@@ -142,6 +142,8 @@ function EditorRuntime({
     }
     return registerEditorSession(editorSession);
   }, [registerEditorSession, schemaReady, editorSession]);
+
+  if (unavailable === 'access') return null;
 
   return (
     <>

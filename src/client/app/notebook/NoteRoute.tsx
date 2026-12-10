@@ -1,16 +1,17 @@
 import { Container } from '@mantine/core';
-import { useEffect, useRef } from 'react';
-import { useLoaderData, useLocation, useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { Navigate, useLoaderData, useLocation, useNavigate } from 'react-router-dom';
 import type { ParsedDocumentRef } from '#document-routes';
 import { useNoteRouteNavigation, useOpenNoteRef, useZoomRequestId } from './note-route-navigation';
 import { useDocumentSearchShortcut } from './useDocumentSearchShortcut';
 import { useAccountNotebook } from './notebooks/use-notebooks';
 import { NotebookDocumentView } from './notebooks/NotebookDocumentView';
 import { NotebooksError } from './notebooks/NotebooksError';
+import { LinkNotebookRoute } from './LinkNotebookRoute';
 import { NOTEBOOK_UNAVAILABLE_STATE } from './notebooks/notebook-unavailable';
 
-/** Opens `/n/<id>` as the account's notebook with that ID; any other ID reports it unavailable on Home. */
-export default function NoteRoute({ onDeleted }: { onDeleted?: () => void }) {
+/** Opens the notebook for the account, falling back to its link or the unavailable notice on Home. */
+export default function NoteRoute({ linkKey = null }: { linkKey?: string | null }) {
   const { docId, noteId } = useLoaderData<ParsedDocumentRef>();
   const { notebooks, notebook, gone } = useAccountNotebook(docId);
   const zoomRequestId = useZoomRequestId();
@@ -18,18 +19,16 @@ export default function NoteRoute({ onDeleted }: { onDeleted?: () => void }) {
   const navigate = useNavigate();
   const openNoteRef = useOpenNoteRef();
   const location = useLocation();
-  useDocumentSearchShortcut(notebook ? null : navigateHomeToSearch);
-  // Delete refreshes the list before the view closes, which isn't the notebook leaving. The key
-  // is kept first because the list's observers hear of the refresh only on a later task, and
-  // stops matching once another navigation supersedes the close.
-  const deletedAtKeyRef = useRef<string | null>(null);
+  const [deletedAt, setDeletedAt] = useState<string | null>(null);
+  // A list refresh can temporarily clear gone. Keep a resolved link view mounted during the reread.
+  const [refusal, setRefusal] = useState<'unlisted' | 'access' | null>(null);
+  const missing = gone && deletedAt !== location.key;
+  if (missing && refusal !== 'unlisted') setRefusal('unlisted');
+  const viaLink = linkKey !== null && (refusal === 'access' || (!notebook && refusal === 'unlisted'));
+  useDocumentSearchShortcut(notebook || viaLink ? null : navigateHomeToSearch);
 
-  useEffect(() => {
-    if (gone && deletedAtKeyRef.current !== location.key) {
-      void navigate('/', { replace: true, state: NOTEBOOK_UNAVAILABLE_STATE });
-    }
-  }, [gone, location.key, navigate]);
-
+  if (viaLink) return <LinkNotebookRoute key={`${docId}#${linkKey}`} linkKey={linkKey} />;
+  if (refusal === 'access' || missing) return <Navigate replace state={NOTEBOOK_UNAVAILABLE_STATE} to="/" />;
   if (!notebook) {
     return notebooks.listUnavailable && !notebooks.listed
       ? <Container className="document-route-container" component="main" fluid><NotebooksError onRetry={notebooks.retry} /></Container>
@@ -40,10 +39,10 @@ export default function NoteRoute({ onDeleted }: { onDeleted?: () => void }) {
       {notebooks.error && <NotebooksError onRetry={notebooks.retry} />}
       <NotebookDocumentView
         key={docId}
+        onAccessDenied={() => setRefusal('access')}
         onClose={navigateHome}
         onDeleted={() => {
-          deletedAtKeyRef.current = location.key;
-          onDeleted?.();
+          setDeletedAt(location.key);
           // Its entry leaves history, so Back doesn't return to a notebook that's gone.
           void navigate('/', { replace: true });
         }}

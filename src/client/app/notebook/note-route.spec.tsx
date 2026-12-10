@@ -10,17 +10,19 @@ import { FOCUS_DOCUMENT_SEARCH_STATE } from './useDocumentSearchShortcut';
 
 // The views behind the route join live rooms, which this test of the choice between them doesn't run.
 vi.mock('./notebooks/NotebookDocumentView', () => ({
-  NotebookDocumentView: ({ notebook, zoomNoteId, onZoomNoteIdChange, onClose, onDeleted }: {
+  NotebookDocumentView: ({ notebook, zoomNoteId, onZoomNoteIdChange, onClose, onDeleted, onAccessDenied }: {
     notebook: { getId: () => string };
     zoomNoteId: string | null;
     onZoomNoteIdChange: (noteId: string | null, zoomRequestId: number) => void;
     onClose: () => void;
     onDeleted: () => void;
+    onAccessDenied: () => void;
   }) => (
     <>
       <p>{`notebook ${notebook.getId()} zoomed to ${zoomNoteId}`}</p>
       <button onClick={() => onZoomNoteIdChange('note1', 1)} type="button">Zoom</button>
       <button onClick={onClose} type="button">Close</button>
+      <button onClick={onAccessDenied} type="button">Refuse document connection</button>
       <button onClick={onDeleted} type="button">Deleted</button>
     </>
   ),
@@ -94,6 +96,15 @@ it('returns Home with a notice for an ID the account lists no notebook for', asy
   renderRoute('/n/other');
 
   expect(await screen.findByText('Home {"notebookUnavailable":true}')).toBeInTheDocument();
+});
+
+it('replaces a still-listed notebook with the Home notice when collaboration refuses access', async () => {
+  serveNotebooks([{ id: 'trip', text: 'Trip', sharedBy: null, members: [] }]);
+  const router = renderRoute('/n/trip');
+  fireEvent.click(await screen.findByRole('button', { name: 'Refuse document connection' }));
+
+  expect(await screen.findByText('Home {"notebookUnavailable":true}')).toBeInTheDocument();
+  expect(router.state.historyAction).toBe('REPLACE');
 });
 
 it('reports the notebook list with Retry when it doesn\'t load', async () => {
