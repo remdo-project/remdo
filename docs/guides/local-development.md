@@ -38,10 +38,6 @@ For independent checkouts, set one `PORT_BASE` in each checkout's `.env`, such a
 and default `data/` root. Use a fresh shell or explicit environment overrides
 when switching checkouts: process environment values take precedence over `.env`.
 
-Select a fresh [`DATA_DIR`](../specs/runtime/configuration.md#persistence) before
-startup for development data that predates the current schema, following the
-[compatibility policy](../../CONTRIBUTING.md#backward-compatibility-pre-10).
-
 Run backend management commands with `./tools/django.sh <command>`. This shell
 entry point reads checkout configuration and invokes Python directly. To run
 only the development API, use `pnpm run dev:api`.
@@ -93,22 +89,17 @@ then starts Main Development. Stacks in other 100-port blocks are untouched.
 
 ### Reset Development Data
 
-Run `pnpm run dev:data-reset` while Main Development is running to recreate the
-stable development users and their fixture notebooks, one per fixture for
-each user, plus `tree` notebooks shared one per case and named for it:
-`shared: user can edit, guest can view` and `shared: user can view`, which
-Admin owns, and `shared: admin can view`, which User owns.
-Coordinate before resetting shared working-directory data because the command
-deletes every email-matched stable user and their notebooks before creating
-fresh ones.
+Run `pnpm run dev:data-reset` to restore the [development fixtures](../specs/runtime/configuration.md#development-data-reset). The
+server can be running or stopped. Coordinate with anyone using the same
+development accounts because their notebooks are replaced and they must sign
+in again.
 
-The command creates fresh notebook IDs, each holding its fixture as its
-README. Fixture management commands
-are available only in Development and Verification; Production uses Django's
-normal account administration.
-
-The reset revokes the stable users' sessions. It preserves unrelated local users
-and their data.
+If old or damaged SQLite data prevents startup, stop any running development
+services and run `pnpm run dev:data-reset --force`. This deletes all
+accounts and data in the configured SQLite database before restoring the
+fixtures. To keep the old database, select a fresh [`DATA_DIR`](../specs/runtime/configuration.md#persistence) instead. For
+an incompatible external PostgreSQL database, point [`DATABASE_URL`](../specs/runtime/configuration.md#database) at a
+fresh development database and run the ordinary reset.
 
 ## Package the OpenAI Plugin
 
