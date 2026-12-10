@@ -40,6 +40,8 @@ import { MarkdownSourcePlugin } from '#client/editor/features/markdown-source/Ma
 import type { MarkdownSourcePane } from '#client/editor/features/markdown-source/MarkdownSourcePlugin';
 import { useLexicalEditorSession } from '#client/editor/note-sdk-adapters';
 import { useRegisterEditorSession } from '#client/editor/view/EditorViewProvider';
+import { DocumentTitlePlugin } from '#client/editor/features/zoom/DocumentTitlePlugin';
+import type { DocumentTitleBindings } from '#client/editor/features/zoom/DocumentTitlePlugin';
 import './Editor.css';
 
 interface EditorProps {
@@ -56,6 +58,7 @@ interface EditorProps {
   editingToolbar?: boolean;
   /** Shows the document's Markdown beside the outline, kept in step both ways. */
   markdownSource?: MarkdownSourcePane | null;
+  documentTitle?: DocumentTitleBindings;
   readOnly?: boolean;
 }
 
@@ -70,6 +73,7 @@ export default function Editor({
   editingToolbar = true,
   onSelectHome,
   markdownSource,
+  documentTitle,
   readOnly = false,
 }: EditorProps) {
   return (
@@ -84,6 +88,7 @@ export default function Editor({
             editingToolbarPortalRoot={editingToolbarPortalRoot}
             editingToolbar={editingToolbar}
             onSelectHome={onSelectHome}
+            documentTitle={documentTitle}
             markdownSource={markdownSource}
             readOnly={readOnly}
           />
@@ -116,6 +121,7 @@ function EditorRuntime({
   editingToolbar,
   onSelectHome,
   markdownSource,
+  documentTitle,
   readOnly,
   onAccessDenied,
 }: Omit<EditorProps, 'room' | 'accountId' | 'linkKey'>) {
@@ -178,6 +184,7 @@ function EditorRuntime({
               <InlineFormattingPlugin />
               <IndentationPlugin />
               <ReorderingPlugin />
+              {documentTitle && <DocumentTitlePlugin {...documentTitle} />}
               <NoteBodyPlugin />
               <SelectionPlugin />
               <LinksPlugin />
