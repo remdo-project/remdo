@@ -136,7 +136,7 @@
   margin-top: 0.25rem;
   font-size: 0.875rem;
   line-height: 1.25rem;
-  color: var(--mantine-color-red-2);
+  color: var(--chrome-error);
 }
 
 .remdo-dialog .document-share-email .mantine-Input-input {
@@ -300,7 +300,7 @@
 .document-search-results-item[data-search-result-active='true'] {
   --interaction-radius: var(--mantine-radius-sm);
   border-radius: var(--interaction-radius);
-  box-shadow: var(--focus-ring, 0 0 0 1px rgb(111 138 255 / 0.42), 0 0 0 3px rgb(111 138 255 / 0.11), 0 0 22px 5px rgb(111 138 255 / 0.12));
+  box-shadow: var(--focus-ring);
 }
 
 /* Primary line: the matched note's text. No list marker — text formatting only.
@@ -314,7 +314,7 @@
 }
 
 .document-search-result-mark {
-  background: var(--mantine-color-yellow-light, rgb(255 224 102 / 0.28));
+  background: var(--mantine-color-yellow-light);
   color: inherit;
   border-radius: var(--mantine-radius-xs);
   padding: 0 0.05rem;
@@ -665,14 +665,28 @@
   background: rgb(var(--remdo-accent-rgb) / 0.2);
 }
 
-/* The More icon is painted by background-color through a mask, so the fill must
-   stay opaque in every state or the icon disappears. */
 .document-menu-button {
+  position: relative;
   flex: none;
   width: var(--menu-icon-size);
   height: var(--menu-icon-size);
   padding: 0;
   border: none;
+  border-radius: 50%;
+  background-color: transparent;
+  cursor: pointer;
+  /* Reserved gutter space keeps the row from shifting as the button appears.
+     Opacity rather than visibility keeps the button focusable while hidden. */
+  opacity: 0;
+  transition: background-color 120ms ease, box-shadow 120ms ease;
+}
+
+/* The icon is a masked fill on its own layer so the button's background and
+   shadow stay free for the hover layer, which a mask would clip. */
+.document-menu-button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
   background-color: var(--mantine-color-dark-2);
   mask-image: url('/icons/menu-2.svg');
   mask-repeat: no-repeat;
@@ -682,10 +696,6 @@
   -webkit-mask-repeat: no-repeat;
   -webkit-mask-position: center;
   -webkit-mask-size: contain;
-  cursor: pointer;
-  /* Reserved gutter space keeps the row from shifting as the button appears.
-     Opacity rather than visibility keeps the button focusable while hidden. */
-  opacity: 0;
   transition: background-color 120ms ease;
 }
 
@@ -693,8 +703,17 @@
   margin-inline: calc(-1 * var(--menu-icon-size) - 0.375rem) 0.375rem;
 }
 
-.document-menu-button:hover,
+.document-menu-button:hover {
+  background-color: var(--indicator-highlight-layer);
+  box-shadow: 0 0 0 var(--indicator-layer-reach) var(--indicator-highlight-layer);
+}
+
 .document-menu-button:focus-visible {
+  outline: 2px solid var(--remdo-accent);
+  outline-offset: var(--indicator-layer-reach);
+}
+
+.document-menu-button:is(:hover, :focus-visible)::before {
   background-color: var(--indicator-highlight-color);
 }
 

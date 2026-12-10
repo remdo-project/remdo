@@ -82,7 +82,6 @@
 
 .editor-input {
   --remdo-structural-highlight-inset: var(--mantine-spacing-sm);
-  --remdo-selection-color: rgba(97, 140, 255, 0.35);
   outline: none;
   white-space: pre-wrap;
   word-break: normal;
@@ -181,6 +180,11 @@
   --bullet-mask-size: var(--bullet-width) var(--bullet-width);
   --bullet-mask-position: center;
   --bullet-mask-repeat: no-repeat;
+  --indicator-layer-mask: radial-gradient(
+    circle closest-side,
+    rgb(0 0 0 / var(--indicator-layer-opacity)) calc(100% - 0.5px),
+    transparent 100%
+  );
   list-style-type: none;
   position: relative;
   padding: var(--remdo-row-padding) 0 var(--remdo-row-padding) var(--remdo-bullet-allowance);
@@ -380,40 +384,57 @@
   height: var(--note-control-size);
   padding: 0;
   border: none;
-  background-color: var(--mantine-color-dark-2);
-  mask-repeat: no-repeat;
-  mask-position: center;
-  mask-size: contain;
-  -webkit-mask-repeat: no-repeat;
-  -webkit-mask-position: center;
-  -webkit-mask-size: contain;
+  border-radius: 50%;
+  position: relative;
+  background-color: transparent;
   cursor: pointer;
-  transition: background-color 120ms ease;
+  transition: background-color 120ms ease, box-shadow 120ms ease;
   user-select: none;
   pointer-events: auto;
 }
 
+/* The icon is a masked fill on its own layer so the button's background and
+   shadow stay free for the hover layer, which a mask would clip. */
+.note-controls__button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-color: var(--mantine-color-dark-2);
+  mask-image: var(--note-control-icon);
+  mask-repeat: no-repeat;
+  mask-position: center;
+  mask-size: contain;
+  -webkit-mask-image: var(--note-control-icon);
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  -webkit-mask-size: contain;
+  transition: background-color 120ms ease;
+}
+
 .note-controls__button:hover,
 .note-controls__button:focus-visible {
+  background-color: var(--indicator-highlight-layer);
+  box-shadow: 0 0 0 var(--indicator-layer-reach) var(--indicator-highlight-layer);
+}
+
+.note-controls__button:hover::before,
+.note-controls__button:focus-visible::before {
   background-color: var(--indicator-highlight-color);
 }
 
 .note-controls__button--menu {
   grid-column: 2;
-  mask-image: url('/icons/menu-2.svg');
-  -webkit-mask-image: url('/icons/menu-2.svg');
+  --note-control-icon: url('/icons/menu-2.svg');
 }
 
 .note-controls__button--expanded {
   grid-column: 1;
-  mask-image: url('/icons/minus.svg');
-  -webkit-mask-image: url('/icons/minus.svg');
+  --note-control-icon: url('/icons/minus.svg');
 }
 
 .note-controls__button--folded {
   grid-column: 1;
-  mask-image: url('/icons/plus.svg');
-  -webkit-mask-image: url('/icons/plus.svg');
+  --note-control-icon: url('/icons/plus.svg');
 }
 
 .note-menu-shortcut {
@@ -444,7 +465,7 @@
   border: 1px solid var(--mantine-color-dark-4);
   border-radius: var(--mantine-radius-sm);
   background: var(--mantine-color-dark-7);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 30%);
+  box-shadow: var(--remdo-popover-shadow);
   padding: 0.25rem;
 }
 
@@ -510,10 +531,38 @@
   --indicator-color: var(--indicator-highlight-color);
 }
 
+/* The bullet is a masked pseudo-element, so its hover layer is a second mask
+   layer through which the bullet's fill shows translucently, sized to match the
+   note controls' layer. It gets room from content-box padding, which leaves the
+   computed width and left that the hit test measures unchanged; a scale
+   transform instead blurs and offsets the small bullet. */
+.editor-root li.list-item[data-zoom-bullet-hover='true']:not([data-number])::before {
+  --halo: calc((var(--note-control-size) + 2 * var(--indicator-layer-reach) - var(--bullet-width)) / 2);
+  box-sizing: content-box;
+  padding: var(--halo);
+  margin: calc(-1 * var(--halo));
+  mask-image: var(--bullet-mask-image), var(--indicator-layer-mask);
+  mask-size: var(--bullet-mask-size), 100% 100%;
+  -webkit-mask-image: var(--bullet-mask-image), var(--indicator-layer-mask);
+  -webkit-mask-size: var(--bullet-mask-size), 100% 100%;
+}
+
 .editor-root li.list-item[data-zoom-checkbox-hover='true'] {
   cursor: pointer;
   --indicator-color: var(--mantine-color-dark-2);
   --checkbox-color: var(--indicator-highlight-color);
+  --checkbox-ghost-image: url('/icons/checkbox-ghost-check.svg');
+}
+
+/* Hover previews the click on the note's own completion: an open note shows a
+   ghost check, and a checked note fades its glyph. */
+.editor-root li.list-item[data-zoom-checkbox-hover='true']::after {
+  mask-image: url('/icons/checkbox-unchecked.svg'), var(--checkbox-ghost-image);
+  -webkit-mask-image: url('/icons/checkbox-unchecked.svg'), var(--checkbox-ghost-image);
+}
+
+.editor-root li.list-item[data-zoom-checkbox-hover='true'][data-note-checked='true'][data-note-subtree='mixed'] {
+  --checkbox-ghost-image: url('/icons/checkbox-ghost-dash.svg');
 }
 
 @media (forced-colors: active) {

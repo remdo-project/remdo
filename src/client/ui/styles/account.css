@@ -143,12 +143,12 @@ a.remdo-account-button {
 
 .remdo-account-button.remdo-account-button-danger {
   border-color: var(--mantine-color-dark-4);
-  background: var(--mantine-color-red-8);
+  background: var(--chrome-danger);
   color: var(--mantine-color-gray-0);
 }
 
 .remdo-account-button.remdo-account-button-danger:hover {
-  background: var(--mantine-color-red-9);
+  background: var(--chrome-danger-hover);
 }
 
 .remdo-account-button:disabled,
