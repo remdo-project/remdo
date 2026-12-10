@@ -6,7 +6,8 @@ const LIST_TYPES: readonly NoteListType[] = ['bullet', 'number', 'check'];
 
 interface NoteMenuState {
   folded: boolean;
-  hasChildren: boolean;
+  /** Bodies read as children but don't fold. */
+  hasOutlineChildren: boolean;
   childListTypeChanges: readonly NoteListType[];
 }
 
@@ -16,10 +17,10 @@ export function useNoteMenuState(session: EditorSession, noteId: NoteId): NoteMe
 
   useEffect(() => {
     let current = true;
-    const note = session.notes.note(`${session.documentId}_${noteId}`);
+    const ref = `${session.documentId}_${noteId}`;
     // A dry run says whether setting the children to a list type would change them.
-    const changes = (listType: NoteListType) => note.setListType(listType, { dryRun: true }).then(
-      (result) => result.changed,
+    const changes = (listType: NoteListType) => session.document.call([{ op: 'setListType', target: ref, listType }], { dryRun: true }).then(
+      (result) => result.changes.length > 0,
       (error: unknown) => {
         if (error instanceof NoteRefusal && error.code !== 'NOT_FOUND') return false;
         throw error;
@@ -28,10 +29,10 @@ export function useNoteMenuState(session: EditorSession, noteId: NoteId): NoteMe
     const check = async () => {
       let state: NoteMenuState | null;
       try {
-        const [read, ...outcomes] = await Promise.all([note.read({ depth: 0 }), ...LIST_TYPES.map(changes)]);
+        const [read, ...outcomes] = await Promise.all([session.document.read(ref, { depth: 1 }), ...LIST_TYPES.map(changes)]);
         state = {
           folded: read.folded ?? false,
-          hasChildren: read.hasChildren ?? false,
+          hasOutlineChildren: read.children?.some((child) => child.kind === 'outlineNote') ?? false,
           childListTypeChanges: LIST_TYPES.filter((_, index) => outcomes[index]),
         };
       } catch {

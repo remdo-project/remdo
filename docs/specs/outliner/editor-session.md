@@ -44,8 +44,8 @@ it. A capability subscription notifies when action capabilities may have
 changed. Notifications signal that state should be reread; reads and current
 capabilities need no subscription.
 
-Capability reads report current semantic eligibility for an addressed note,
-focus, selection, or history. An ineligible action, missing target, or
+Capability reads report current semantic eligibility for focus, selection,
+or history. An ineligible action, missing target, or
 unavailable document returns false; unexpected read failures propagate. A
 capability result neither establishes target existence nor guarantees that a
 later operation takes effect.

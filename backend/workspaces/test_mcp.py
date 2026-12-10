@@ -172,6 +172,17 @@ class WorkspaceMcpTests(McpClient, TransactionTestCase):
         self.assertNotIn("urls", dry_run["results"][0])
         self.assertNotIn("url", deleted["results"][0])
 
+    async def test_a_tool_with_nothing_to_change_succeeds_without_a_revision(self):
+        inserted = await self.call_json(
+            "insert_note", {"kind": "notebook", "text": "Plan", "content": "- a\n"}
+        )
+        readme = f"{inserted['results'][0]['ref']}/README.md"
+        [a] = (await self.call_json("read_note", {"ref": readme}))["children"]
+
+        unchanged = await self.call_json("set_note_text", {"target": a["ref"], "text": "a"})
+
+        self.assertEqual((unchanged["changes"], unchanged["revision"]), ([], None))
+
     async def test_a_tool_runs_only_its_own_operation(self):
         result = await self.call("insert_note", {"op": "delete", "kind": "notebook", "text": "x"})
 

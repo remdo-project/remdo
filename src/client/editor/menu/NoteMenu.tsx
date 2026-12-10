@@ -45,7 +45,7 @@ export function NoteMenu({ noteId, session, editorRoot, closeMenu, focusRoot, ed
   const note = session.notes.note(`${session.documentId}_${noteId}`);
   const zoomNoteId = useZoomNoteId();
   // Folding does not offer the zoom root, whose children stay visible anyway.
-  const canToggleFold = editable && !!state?.hasChildren && noteId !== zoomNoteId;
+  const canToggleFold = editable && !!state?.hasOutlineChildren && noteId !== zoomNoteId;
 
   const runAction = (operation: () => void | Promise<void>) => {
     focusRoot();

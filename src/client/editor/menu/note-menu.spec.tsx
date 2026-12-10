@@ -26,7 +26,7 @@ describe('quick action menu (docs/specs/outliner/menu.md)', () => {
     await remdo.dispatchCommand(OPEN_NOTE_MENU_COMMAND, undefined);
 
     await waitFor(() => {
-      expect(document.querySelector('[data-note-menu]')).not.toBeNull();
+      expect(document.querySelector('[data-note-menu] [data-note-menu-item="zoom"]')).not.toBeNull();
     });
   });
 
@@ -35,7 +35,7 @@ describe('quick action menu (docs/specs/outliner/menu.md)', () => {
     await remdo.dispatchCommand(OPEN_NOTE_MENU_COMMAND, { noteItemKey: noteKey });
 
     await waitFor(() => {
-      expect(document.querySelector('[data-note-menu]')).not.toBeNull();
+      expect(document.querySelector('[data-note-menu] [data-note-menu-item="zoom"]')).not.toBeNull();
     });
 
     expect(document.querySelector('[data-note-menu-section="note"]')?.textContent).toBe('Note');
@@ -52,7 +52,7 @@ describe('quick action menu (docs/specs/outliner/menu.md)', () => {
     remdo.editor.setEditable(false);
     onTestFinished(() => remdo.editor.setEditable(true));
     await remdo.dispatchCommand(OPEN_NOTE_MENU_COMMAND, { noteItemKey: getNoteKey(remdo, 'note1') });
-    await waitFor(() => expect(document.querySelector('[data-note-menu]')).not.toBeNull());
+    await waitFor(() => expect(document.querySelector('[data-note-menu] [data-note-menu-item="zoom"]')).not.toBeNull());
 
     expect([...document.querySelectorAll('[data-note-menu-item]')].map((item) => item.getAttribute('data-note-menu-item')))
       .toEqual(['zoom', 'zoom-out']);
@@ -71,7 +71,7 @@ describe('quick action menu (docs/specs/outliner/menu.md)', () => {
     });
     await remdo.dispatchCommand(OPEN_NOTE_MENU_COMMAND, { noteItemKey: getNoteKey(remdo, 'p') });
 
-    await waitFor(() => expect(document.querySelector('[data-note-menu]')).not.toBeNull());
+    await waitFor(() => expect(document.querySelector('[data-note-menu] [data-note-menu-item="zoom"]')).not.toBeNull());
     expect(document.querySelector('[data-note-menu-section="children"]')).toBeNull();
   });
 
@@ -86,13 +86,13 @@ describe('quick action menu (docs/specs/outliner/menu.md)', () => {
     });
     await remdo.dispatchCommand(OPEN_NOTE_MENU_COMMAND, { noteItemKey: getNoteKey(remdo, 'n196') });
 
-    await waitFor(() => expect(document.querySelector('[data-note-menu]')).not.toBeNull());
+    await waitFor(() => expect(document.querySelector('[data-note-menu] [data-note-menu-item="zoom"]')).not.toBeNull());
     expect(document.querySelector('[data-note-menu-section="children"]')).toBeNull();
   });
 
   it('refreshes the open menu when the addressed note changes', meta({ fixture: 'tree-list-types' }), async ({ remdo }) => {
     await remdo.dispatchCommand(OPEN_NOTE_MENU_COMMAND, { noteItemKey: getNoteKey(remdo, 'note1') });
-    await waitFor(() => expect(document.querySelector('[data-note-menu-note-id="note1"]')).not.toBeNull());
+    await waitFor(() => expect(document.querySelector('[data-note-menu-note-id="note1"] [data-note-menu-item="zoom"]')).not.toBeNull());
 
     await noteHandle(remdo, 'note1').setListType('check');
     await noteHandle(remdo, 'note1').setFolded(true);
@@ -108,7 +108,7 @@ describe('quick action menu (docs/specs/outliner/menu.md)', () => {
     await placeCaretAtNote(remdo, 'note1');
     const oldKey = getNoteKey(remdo, 'note2');
     await remdo.dispatchCommand(OPEN_NOTE_MENU_COMMAND, { noteItemKey: oldKey });
-    await waitFor(() => expect(document.querySelector('[data-note-menu]')).not.toBeNull());
+    await waitFor(() => expect(document.querySelector('[data-note-menu] [data-note-menu-item="zoom"]')).not.toBeNull());
     remdo.editor.setEditorState(remdo.editor.parseEditorState(JSON.stringify(remdo.getEditorState())));
     expect(getNoteKey(remdo, 'note2')).not.toBe(oldKey);
 
@@ -122,7 +122,7 @@ describe('quick action menu (docs/specs/outliner/menu.md)', () => {
   it('closes when its addressed note disappears', meta({ fixture: 'flat' }), async ({ remdo }) => {
     await placeCaretAtNote(remdo, 'note1');
     await remdo.dispatchCommand(OPEN_NOTE_MENU_COMMAND, { noteItemKey: getNoteKey(remdo, 'note3') });
-    await waitFor(() => expect(document.querySelector('[data-note-menu]')).not.toBeNull());
+    await waitFor(() => expect(document.querySelector('[data-note-menu] [data-note-menu-item="zoom"]')).not.toBeNull());
 
     await remdo.mutate(() => $getNoteByText('note3').remove());
 
@@ -133,7 +133,7 @@ describe('quick action menu (docs/specs/outliner/menu.md)', () => {
     const noteKey = getNoteKey(remdo, 'note1');
     await remdo.dispatchCommand(OPEN_NOTE_MENU_COMMAND, { noteItemKey: noteKey });
     await waitFor(() => {
-      expect(document.querySelector('[data-note-menu]')).not.toBeNull();
+      expect(document.querySelector('[data-note-menu] [data-note-menu-item="zoom"]')).not.toBeNull();
     });
 
     fireEvent.scroll(window);
@@ -201,13 +201,25 @@ describe('quick action menu (docs/specs/outliner/menu.md)', () => {
 
   it('hides Fold for the zoom root but not for its descendants', meta({ fixture: 'tree-complex', viewProps: { zoomNoteId: 'note1' } }), async ({ remdo }) => {
     await remdo.dispatchCommand(OPEN_NOTE_MENU_COMMAND, { noteItemKey: getNoteKey(remdo, 'note1') });
-    await waitFor(() => expect(document.querySelector('[data-note-menu-note-id="note1"]')).not.toBeNull());
+    await waitFor(() => expect(document.querySelector('[data-note-menu-note-id="note1"] [data-note-menu-item="zoom"]')).not.toBeNull());
     expect(document.querySelector('[data-note-menu-item="fold"]')).toBeNull();
     fireEvent.keyDown(document.querySelector('[data-note-menu]')!, { key: 'Escape' });
     await waitFor(() => expect(document.querySelector('[data-note-menu]')).toBeNull());
 
     await remdo.dispatchCommand(OPEN_NOTE_MENU_COMMAND, { noteItemKey: getNoteKey(remdo, 'note2') });
-    await waitFor(() => expect(document.querySelector('[data-note-menu-note-id="note2"]')).not.toBeNull());
+    await waitFor(() => expect(document.querySelector('[data-note-menu-note-id="note2"] [data-note-menu-item="zoom"]')).not.toBeNull());
+    expect(document.querySelector('[data-note-menu-item="fold"]')).not.toBeNull();
+  });
+
+  it('hides Fold for a note whose only child is a body', meta({ document: '- a\n    > body\n- b\n    - c' }), async ({ remdo }) => {
+    await remdo.dispatchCommand(OPEN_NOTE_MENU_COMMAND, { noteItemKey: getNoteKey(remdo, 'a') });
+    await waitFor(() => expect(document.querySelector('[data-note-menu-note-id="a"] [data-note-menu-item="zoom"]')).not.toBeNull());
+    expect(document.querySelector('[data-note-menu-item="fold"]')).toBeNull();
+    fireEvent.keyDown(document.querySelector('[data-note-menu]')!, { key: 'Escape' });
+    await waitFor(() => expect(document.querySelector('[data-note-menu]')).toBeNull());
+
+    await remdo.dispatchCommand(OPEN_NOTE_MENU_COMMAND, { noteItemKey: getNoteKey(remdo, 'b') });
+    await waitFor(() => expect(document.querySelector('[data-note-menu-note-id="b"] [data-note-menu-item="zoom"]')).not.toBeNull());
     expect(document.querySelector('[data-note-menu-item="fold"]')).not.toBeNull();
   });
 
