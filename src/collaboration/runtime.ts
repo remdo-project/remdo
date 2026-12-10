@@ -328,18 +328,17 @@ export function createProviderFactory({ visibleOrigin, accountId, linkKey, WebSo
     network.on('stateless', ({ payload }: { payload: string }) => {
       const message = decodePersistenceMessage(payload);
       if (message?.type !== 'save-refused') return;
-      if (accountId && localPersistenceStatus === 'enabled') {
-        const needsReplay = message.initial || !network.synced || network.hasUnsyncedChanges;
-        if (message.code === null && needsReplay && storedSaveRefusal(accountId, id) !== null) {
-          confirmAfterSync = true;
-          confirmRecoveredSave();
-          return;
-        }
-        confirmAfterSync = false;
-        recordSaveRefusal(accountId, id, message.code);
+      const cached = accountId && localPersistenceStatus === 'enabled';
+      const needsReplay = message.initial || !network.synced || network.hasUnsyncedChanges;
+      if (cached && message.code === null && needsReplay && storedSaveRefusal(accountId, id) !== null) {
+        confirmAfterSync = true;
+        confirmRecoveredSave();
+        return;
       }
+      confirmAfterSync = false;
       saveRefusal = message.code;
       network.notify('save-refusal', saveRefusal);
+      if (cached) recordSaveRefusal(accountId, id, message.code);
     });
     network.on('authenticationFailed', ({ reason }: { reason: string }) => {
       if (reason === 'collaboration.service-unavailable') {

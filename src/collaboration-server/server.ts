@@ -3,7 +3,7 @@ import { timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { Server } from '@hocuspocus/server';
-import type { Document } from '@hocuspocus/server';
+import type { Connection, Document } from '@hocuspocus/server';
 import { Database } from '@hocuspocus/extension-database';
 import * as Y from 'yjs';
 import { WebSocketServer } from 'ws';
@@ -114,7 +114,8 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
   const warnedClientIds = new WeakSet<Document>();
   // By room name, so a client joining a room reloaded since its save was refused still learns it.
   const saveRefusals = new Map<string, string>();
-  const awaitingSaveConfirmation = new WeakMap<Document, number>();
+  // By connection, so another client's confirmation can't clear a replay its save doesn't hold yet.
+  const awaitingSaveConfirmation = new WeakMap<Connection, number>();
   // Numbers access notices; each room and subject maps to its latest, so a connection authorized
   // before one naming its subject stops.
   let accessChanges = 0;
@@ -284,15 +285,21 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
   }
 
   function showSaveSucceeded(document: Document, savedRevision: number | undefined) {
-    const requested = awaitingSaveConfirmation.get(document);
-    if (requested !== undefined && (savedRevision ?? 0) < requested) return;
-    awaitingSaveConfirmation.delete(document);
-    if (!saveRefusals.delete(document.name) && requested === undefined) return;
-    document.broadcastStateless(encodePersistenceMessage({ type: 'save-refused', code: null }));
+    const saved = encodePersistenceMessage({ type: 'save-refused', code: null });
+    if (saveRefusals.delete(document.name)) {
+      document.broadcastStateless(saved);
+      return;
+    }
+    for (const connection of document.getConnections()) {
+      const requested = awaitingSaveConfirmation.get(connection);
+      if (requested === undefined || (savedRevision ?? 0) < requested) continue;
+      awaitingSaveConfirmation.delete(connection);
+      connection.sendStateless(saved);
+    }
   }
 
   function showSaveRefusal(document: Document, code: string) {
-    awaitingSaveConfirmation.delete(document);
+    for (const connection of document.getConnections()) awaitingSaveConfirmation.delete(connection);
     if (saveRefusals.get(document.name) === code) return;
     saveRefusals.set(document.name, code);
     document.broadcastStateless(encodePersistenceMessage({ type: 'save-refused', code }));
@@ -510,7 +517,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
         // The client has replayed its cache. A restarted hub can confirm it only once that state is durable.
         if (deleted.has(document) || saveRefusals.has(document.name)) return;
         const pending = dirty.get(document);
-        if (pending !== undefined) awaitingSaveConfirmation.set(document, pending);
+        if (pending !== undefined) awaitingSaveConfirmation.set(connection, pending);
         else connection.sendStateless(encodePersistenceMessage({ type: 'save-refused', code: null }));
         return;
       }
