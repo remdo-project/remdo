@@ -4,6 +4,7 @@ import type { Page, WebSocketRoute } from '@playwright/test';
 import { allowUnauthorizedNetwork, expect, setExpectedConsoleIssues, signOutFromHeader, test } from '#e2e/fixtures';
 import { notebookRoom } from '#platform/net/notebook-room';
 import { encodePersistenceMessage } from '#platform/net/persistence-barrier';
+import type { PersistenceMessage } from '#platform/net/persistence-barrier';
 import { createDocumentPath } from '#document-routes';
 import { ensureReady } from '../editor/_support/bridge';
 import { clearZoom, noteRow, setCaretAtText, zoomBreadcrumbs } from '../editor/_support/locators';
@@ -196,27 +197,39 @@ test('a notebook document keeps what was typed while its room was unreachable an
   await expect.poll(() => readme(page, notebook), { timeout: 30_000 }).toBe('- a typed offline\n');
 });
 
-async function openRefusedNotebook(page: Page, name: string) {
+async function openRefusedNotebook(page: Page, name: string, { failFirstPersist = false } = {}) {
   const id = await createUserNotebook(page, name, '- Flights\n');
+  const room = notebookRoom(id);
   let browser!: WebSocketRoute;
+  const sendToBrowser = (message: PersistenceMessage) => browser.send(Buffer.from(
+    new OutgoingMessage(room).writeStateless(encodePersistenceMessage(message)).toUint8Array(),
+  ));
+  const failedPersists: number[] = [];
   await page.routeWebSocket('**/collaboration', socket => {
     browser = socket;
-    socket.connectToServer();
+    const hub = socket.connectToServer();
+    socket.onMessage(frame => {
+      const persist = /"type":"persist","id":(\d+)/u.exec(frame.toString())?.[1];
+      if (persist && failFirstPersist && !failedPersists.length) {
+        failedPersists.push(Number(persist));
+        sendToBrowser({ type: 'persist-failed', id: Number(persist) });
+        return;
+      }
+      hub.send(frame);
+    });
   });
   const outline = await openNotebook(page, name);
   await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Saved to server.*Local persistence enabled/u);
   // Supply the hub's refusal at the socket boundary without making a ten-megabyte fixture.
-  browser.send(Buffer.from(new OutgoingMessage(notebookRoom(id)).writeStateless(
-    encodePersistenceMessage({ type: 'save-refused', code: 'TOO_LARGE' }),
-  ).toUint8Array()));
+  sendToBrowser({ type: 'save-refused', code: 'TOO_LARGE' });
   await expect(page.getByText('Not saved · too large for its file')).toBeVisible();
-  return outline;
+  return { outline, sendToBrowser, failedPersists };
 }
 
 test('sign-out names a refused notebook after its editor closes and clears the warning after recovery', async ({ page }) => {
   test.slow();
   const name = 'Travel notes';
-  const outline = await openRefusedNotebook(page, name);
+  const { outline } = await openRefusedNotebook(page, name);
   await signOutFromHeader(page);
   const warning = page.getByRole('dialog');
   await expect(warning).toContainText('The server could not save notebook changes');
@@ -228,6 +241,16 @@ test('sign-out names a refused notebook after its editor closes and clears the w
   allowUnauthorizedNetwork(page);
   await signOutFromHeader(page);
   await expect(page.getByRole('status')).toContainText("You're signed out");
+});
+
+test('a refused notebook stays unsaved when its recovery save fails, until a later one holds it', async ({ page }) => {
+  const { sendToBrowser, failedPersists } = await openRefusedNotebook(page, 'Retried notes', { failFirstPersist: true });
+  sendToBrowser({ type: 'save-refused', code: null });
+  await expect.poll(() => failedPersists.length).toBe(1);
+  await expect(page.getByText('Not saved · too large for its file')).toBeVisible();
+  await setCaretAtText(page, 'Flights', Number.POSITIVE_INFINITY);
+  await page.keyboard.type(' booked');
+  await expect(page.getByText('Not saved · too large for its file')).toBeHidden();
 });
 
 test('a refused notebook can be discarded at sign-out while offline', async ({ page, context }) => {

@@ -238,6 +238,7 @@ export function createProviderFactory({ visibleOrigin, accountId, linkKey, WebSo
     let localPersistenceStatus: LocalPersistenceStatus = accountId ? 'loading' : 'disabled';
     let saveRefusal = accountId ? storedSaveRefusal(accountId, id) : null;
     let confirmAfterSync = false;
+    let recovery: object | null = null;
     let destroyed = false;
     const isDestroyed = () => destroyed;
     let active = false;
@@ -310,11 +311,16 @@ export function createProviderFactory({ visibleOrigin, accountId, linkKey, WebSo
       // A read-only connection's barrier completes at once, holding none of this device's edits.
       if (network.authorizedScope !== 'read-write') return;
       confirmAfterSync = false;
+      const attempt = {};
+      recovery = attempt;
       void requestPersistence(network).then(() => {
         recordSaveRefusal(accountId, id, null);
         saveRefusal = null;
         network.notify('save-refusal', saveRefusal);
-      }, () => {});
+      }, () => {
+        // A refusal or reconnect since supersedes it; otherwise the next sync or acknowledgement retries.
+        if (recovery === attempt) confirmAfterSync = true;
+      });
     }
     network.on('synced', ({ state }: { state: boolean }) => {
       network.notify('sync', state);
@@ -330,6 +336,7 @@ export function createProviderFactory({ visibleOrigin, accountId, linkKey, WebSo
     });
     network.on('close', (event: unknown) => {
       confirmAfterSync = false;
+      recovery = null;
       network.notify('connection-close', event);
     });
     network.on('stateless', ({ payload }: { payload: string }) => {
@@ -343,6 +350,7 @@ export function createProviderFactory({ visibleOrigin, accountId, linkKey, WebSo
         return;
       }
       confirmAfterSync = false;
+      recovery = null;
       saveRefusal = message.code;
       network.notify('save-refusal', saveRefusal);
       if (cached) recordSaveRefusal(accountId, id, message.code);
