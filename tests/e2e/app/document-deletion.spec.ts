@@ -1,8 +1,8 @@
 import { expect, test, withPageGuards } from '#e2e/fixtures';
-import { createDocumentPath } from '#document-routes';
+import { createDocumentPath, createLinkFragment } from '#document-routes';
 import { createTestAuthAccount } from '#tests-common/auth-account';
 import { createAuthenticatedContext } from '../_support/auth-context';
-import { accountNotebooks, createUserNotebook, deleteUserNotebook, shareUserNotebook } from '../_support/documents';
+import { accountNotebooks, createUserNotebook, deleteUserNotebook, setUserNotebookLink, shareUserNotebook } from '../_support/documents';
 import { ensureReady } from '../editor/_support/bridge';
 
 test('owner deletes a notebook from its Home row after confirming', async ({ page }) => {
@@ -46,6 +46,28 @@ test('owner deletes the open notebook from its header and leaves for Home', asyn
 
   await expect(page).toHaveURL('/');
   await expect(page.getByRole('combobox', { name: 'Search documents' })).toBeFocused();
+  await expect(page.locator(`[data-home-document-ref="${notebook}"]`)).toHaveCount(0);
+});
+
+test('owner deletes a notebook opened at its own link and leaves for Home', async ({ page }) => {
+  await page.goto('/');
+  const notebook = await createUserNotebook(page, 'Doomed link');
+  const { key } = await setUserNotebookLink(page, notebook, 'view');
+  // Its link's key stays in the address, which a list without the notebook would read as a visit by link.
+  await page.goto(`${createDocumentPath(notebook)}${createLinkFragment(key!)}`);
+  await ensureReady(page);
+  // Home's loader waits for the session, so the list without the notebook lands while it is still leaving.
+  await page.route('**/api/auth/browser/v1/auth/session', async (route) => {
+    await new Promise((resolve) => { setTimeout(resolve, 500); });
+    await route.continue();
+  });
+
+  await page.getByRole('heading', { level: 1 }).hover();
+  await page.getByRole('button', { name: /^Actions for/u }).click();
+  await page.getByRole('menuitem', { name: 'Delete…' }).click();
+  await page.getByRole('dialog', { name: /^Delete/u }).getByRole('button', { name: 'Delete', exact: true }).click();
+
+  await expect(page).toHaveURL('/');
   await expect(page.locator(`[data-home-document-ref="${notebook}"]`)).toHaveCount(0);
 });
 

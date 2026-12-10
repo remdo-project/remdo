@@ -10,7 +10,7 @@ import { NotebooksError } from './notebooks/NotebooksError';
 import { NOTEBOOK_UNAVAILABLE_STATE } from './notebooks/notebook-unavailable';
 
 /** Opens `/n/<id>` as the account's notebook with that ID; any other ID reports it unavailable on Home. */
-export default function NoteRoute() {
+export default function NoteRoute({ onDeleted }: { onDeleted?: () => void }) {
   const { docId, noteId } = useLoaderData<ParsedDocumentRef>();
   const { notebooks, notebook, gone } = useAccountNotebook(docId);
   const zoomRequestId = useZoomRequestId();
@@ -43,6 +43,7 @@ export default function NoteRoute() {
         onClose={navigateHome}
         onDeleted={() => {
           deletedAtKeyRef.current = location.key;
+          onDeleted?.();
           // Its entry leaves history, so Back doesn't return to a notebook that's gone.
           void navigate('/', { replace: true });
         }}

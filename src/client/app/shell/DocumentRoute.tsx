@@ -47,9 +47,15 @@ function RestoreLinkKey({ docId, linkKey }: { docId: string; linkKey: string }) 
 function AccountDocument({ linkKey }: { linkKey: string | null }) {
   const { docId } = useLoaderData<ParsedDocumentRef>();
   const { notebook, gone } = useAccountNotebook(docId);
+  const location = useLocation();
+  // Deleting the notebook removes it from the list before its view leaves for Home; switching to the
+  // link view then would unmount that leaving.
+  const [deletedAt, setDeletedAt] = useState<string | null>(null);
   // Later rereads keep the decision that the account lacks the notebook rather than remounting the view.
   const [goneFor, setGoneFor] = useState<string | null>(null);
-  if (gone && goneFor !== docId) setGoneFor(docId);
+  if (gone && goneFor !== docId && deletedAt !== location.key) setGoneFor(docId);
   const viaLink = linkKey !== null && !notebook && goneFor === docId;
-  return viaLink ? <LinkNotebookRoute key={`${docId}#${linkKey}`} linkKey={linkKey} /> : <NoteRoute />;
+  return viaLink
+    ? <LinkNotebookRoute key={`${docId}#${linkKey}`} linkKey={linkKey} />
+    : <NoteRoute onDeleted={() => { setDeletedAt(location.key); }} />;
 }
