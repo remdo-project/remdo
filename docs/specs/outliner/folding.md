@@ -14,9 +14,8 @@ only; it never changes the underlying outline structure or note identities.
    is not the current [zoom root](./zoom.md#definitions). Without such a target,
    single-note folding is unavailable. Leaf notes and the current zoom root
    never show the row toggle.
-2. The toggle appears when the pointer is within a note's row bounds and inside
-   the editor width, or when the note is the caret/focus target. It is rendered
-   to the left of the note content. `+` means folded; `-` means expanded.
+2. The toggle appears beside the [quick action menu button](./menu.md#entry) when its active
+   target is a foldable note. `+` means folded and `-` means expanded.
 3. Toggling fold state hides or reveals descendants. Descendants keep their own
    fold status when an ancestor is toggled.
    Using the row toggle returns DOM focus to the editor and leaves the
