@@ -36,6 +36,11 @@ class Command(BaseCommand):
 
         try:
             call_command("migrate", interactive=False, verbosity=0)
+            with transaction.atomic():
+                emails = [user["email"] for user in DEVELOPMENT_USERS.values()]
+                User.objects.filter(email__in=emails).delete()
+                call_command("setup_development_users")
+                create_fixture_workspaces(notebooks)
         except Exception as exc:
             if force or connection.vendor != "sqlite":
                 raise
@@ -43,10 +48,4 @@ class Command(BaseCommand):
                 f"{exc}\nIf the local data is old or damaged, discard all of it with"
                 " pnpm run dev:data-reset --force."
             ) from exc
-
-        with transaction.atomic():
-            emails = [user["email"] for user in DEVELOPMENT_USERS.values()]
-            User.objects.filter(email__in=emails).delete()
-            call_command("setup_development_users")
-            create_fixture_workspaces(notebooks)
         self.stdout.write(f"Seeded {len(notebooks)} fixture notebooks.")

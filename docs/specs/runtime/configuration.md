@@ -89,6 +89,9 @@ account gets a fresh notebook per [Markdown fixture](../../../tests/fixtures), w
 README. Shared notebooks cover editor and viewer access, including an
 administrator viewing another user's notebook.
 
+Fixture management commands are available only in Development and Verification;
+Production uses Django's normal account administration.
+
 An explicit full reset discards the entire local SQLite database and
 restores the same fixtures, even if the old database is unreadable.
 

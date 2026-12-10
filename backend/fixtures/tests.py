@@ -125,6 +125,15 @@ class OfflineResetTests(SimpleTestCase):
             ).fetchone()
             self.assertEqual(count, 3)
 
+    def test_suggests_a_full_reset_when_migrated_data_no_longer_fits_the_schema(self):
+        self.assertEqual(self.reset().returncode, 0)
+        with closing(sqlite3.connect(self.database, autocommit=True)) as db:
+            db.execute("ALTER TABLE workspaces_workspace RENAME COLUMN name TO title")
+
+        result = self.reset()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("--force", result.stderr)
+
     def test_full_reset_requires_a_local_database(self):
         result = self.reset("--force", DATABASE_URL="postgresql://localhost/unused")
         self.assertNotEqual(result.returncode, 0)
