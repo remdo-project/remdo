@@ -4,6 +4,8 @@ import { trace } from '#platform/log';
 import { createLocalPersistence } from './local-persistence';
 import type { LocalPersistence } from './local-persistence';
 import { ACCESS_DENIED, CollaborationUnavailableError, DocumentAccessDeniedError, LOAD_REFUSED, STATE_REFUSED } from '#platform/net/collaboration-errors';
+import { recordSaveRefusal, storedSaveRefusal } from './unsynced-local-changes';
+import { requestPersistence } from './persistence-barrier';
 import { decodePersistenceMessage } from '#platform/net/persistence-barrier';
 import * as Y from 'yjs';
 
@@ -235,7 +237,9 @@ export function createProviderFactory({ visibleOrigin, accountId, linkKey, WebSo
     const network = new LexicalNetworkProvider({ name: id, document: doc, websocketProvider: websocket, token: linkKey ?? null });
     let status: CollaborationProviderConnectionStatus = 'offline';
     let localPersistenceStatus: LocalPersistenceStatus = accountId ? 'loading' : 'disabled';
-    let saveRefusal: string | null = null;
+    let saveRefusal = accountId ? storedSaveRefusal(accountId, id) : null;
+    let confirmAfterSync = false;
+    let recovery: object | null = null;
     let destroyed = false;
     const isDestroyed = () => destroyed;
     let active = false;
@@ -303,18 +307,54 @@ export function createProviderFactory({ visibleOrigin, accountId, linkKey, WebSo
       saveRefusal: { get: () => saveRefusal },
       hasLocalChanges: { get: () => network.hasUnsyncedChanges },
     });
-    network.on('synced', ({ state }: { state: boolean }) => network.notify('sync', state));
-    network.on('unsyncedChanges', () => network.notify('local-changes', network.hasUnsyncedChanges));
+    function confirmRecoveredSave() {
+      if (!accountId || !confirmAfterSync || !network.synced || network.hasUnsyncedChanges) return;
+      // A read-only connection's barrier completes at once, holding none of this device's edits.
+      if (network.authorizedScope !== 'read-write') return;
+      confirmAfterSync = false;
+      const attempt = {};
+      recovery = attempt;
+      void requestPersistence(network).then(() => {
+        recordSaveRefusal(accountId, id, null);
+        saveRefusal = null;
+        network.notify('save-refusal', saveRefusal);
+      }, () => {
+        // A refusal or reconnect since supersedes it; otherwise the next sync or acknowledgement retries.
+        if (recovery === attempt) confirmAfterSync = true;
+      });
+    }
+    network.on('synced', ({ state }: { state: boolean }) => {
+      network.notify('sync', state);
+      confirmRecoveredSave();
+    });
+    network.on('unsyncedChanges', () => {
+      network.notify('local-changes', network.hasUnsyncedChanges);
+      confirmRecoveredSave();
+    });
     network.on('status', ({ status: next }: { status: string }) => {
       status = next === 'disconnected' ? 'offline' : next === 'connected' ? 'connected' : 'connecting';
       network.notify('connection-status', status);
     });
-    network.on('close', (event: unknown) => network.notify('connection-close', event));
+    network.on('close', (event: unknown) => {
+      confirmAfterSync = false;
+      recovery = null;
+      network.notify('connection-close', event);
+    });
     network.on('stateless', ({ payload }: { payload: string }) => {
       const message = decodePersistenceMessage(payload);
       if (message?.type !== 'save-refused') return;
+      const cached = accountId && localPersistenceStatus === 'enabled';
+      // Only a save this device requests after replaying its cache is known to hold the refused edits.
+      if (cached && message.code === null && storedSaveRefusal(accountId, id) !== null) {
+        confirmAfterSync = true;
+        confirmRecoveredSave();
+        return;
+      }
+      confirmAfterSync = false;
+      recovery = null;
       saveRefusal = message.code;
       network.notify('save-refusal', saveRefusal);
+      if (cached) recordSaveRefusal(accountId, id, message.code);
     });
     network.on('authenticationFailed', ({ reason }: { reason: string }) => {
       const denial = REFUSALS[reason];

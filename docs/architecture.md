@@ -326,7 +326,9 @@ keeps the cache IDs this gives, and the file is unchanged.
   its clients. Until a save succeeds, its clients, including ones joining
   later, show that the file holds none of their edits since, and why; a client
   whose load is refused shows that the document can't open, and stops
-  reconnecting. **Deterministic.**
+  reconnecting. A device whose cached copy may hold the refused edits shows
+  the refusal until a persistence barrier it requests after syncing that copy
+  completes. **Deterministic.**
 - **Sync failure:** a client that can't apply a change to the document's
   state, as one from a newer release with a node type it doesn't know, stops
   syncing before anything its editor holds from then reaches the hub or its
@@ -392,9 +394,8 @@ headless consumers attach only the network provider.
   process crash can lose acknowledged edits before a save completes. Database
   outages can extend that window.
 
-A [host without a
-viewer](specs/outliner/editor-session.md#operations-and-ownership), such as the
-[MCP server](specs/integrations/mcp.md), reports a write complete only after a
+A [host without a viewer](specs/outliner/editor-session.md#operations-and-ownership) writing through a
+collaboration connection reports a write complete only after a
 persistence barrier, requested after synchronization while the document remains
 attached. A connection that can edit the document may request it over that
 connection. It completes only after Django commits the full current state,

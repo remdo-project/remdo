@@ -78,6 +78,7 @@ export class CollabSession {
   private awaitController: AbortController | null = null;
   private cleanup: (() => void) | null = null;
   private providerHadLocalChanges = false;
+  private cacheOpened = false;
   private sawProviderAck = false;
   private unsavedLocalEdits = false;
   // The provider counts cached updates as pending whether or not the server
@@ -85,12 +86,14 @@ export class CollabSession {
   // that were never acknowledged.
   private restoredUnsyncedEdits = false;
   private readOnly = false;
+  private readonly accountId: string | undefined;
   private recompute: (() => void) | null = null;
   private state: CollabSnapshot;
 
   constructor(options: SessionOptions) {
     const { accountId, linkKey, enabled, docId, room, providerFactory } = options;
     this.enabled = enabled;
+    this.accountId = accountId;
     this.providerFactory = providerFactory ?? createProviderFactory({ accountId, linkKey });
     this.state = {
       docId,
@@ -135,7 +138,7 @@ export class CollabSession {
 
     this.teardown();
     const { docId, room } = this.state;
-    this.restoredUnsyncedEdits = isDocumentUnsynced(room);
+    this.restoredUnsyncedEdits = isDocumentUnsynced(this.accountId, room);
     trace('collab', 'session attach', { docId });
 
     const handleAttachFailure = (error: unknown) => {
@@ -185,6 +188,7 @@ export class CollabSession {
         const hasLocalChanges = this.unsavedLocalEdits
           || (((this.sawProviderAck && !readOnly) || this.restoredUnsyncedEdits) && providerUnacked);
         this.recordProviderLocalChanges(hasLocalChanges);
+        if (events.localPersistenceStatus === 'enabled') this.cacheOpened = true;
         const nextState: CollabSnapshot = {
           ...base, hasLocalChanges, hydrated, synced, readOnly,
           localPersistenceStatus: events.localPersistenceStatus ?? 'disabled',
@@ -214,7 +218,7 @@ export class CollabSession {
         const fromCache = origin === LOCAL_CACHE_ORIGIN;
         // Another open tab's edits arrive through the cache after attach, and
         // that tab marks them before its cache write can reach this one.
-        if (fromCache && !this.restoredUnsyncedEdits && isDocumentUnsynced(this.state.room)) {
+        if (fromCache && !this.restoredUnsyncedEdits && isDocumentUnsynced(this.accountId, this.state.room)) {
           this.restoredUnsyncedEdits = true;
           recomputeState();
         }
@@ -356,9 +360,9 @@ export class CollabSession {
       return;
     }
     if (hasLocalChanges) {
-      markDocumentUnsynced(this.state.room);
+      markDocumentUnsynced(this.accountId, this.state.room);
     } else {
-      markDocumentSynced(this.state.room);
+      markDocumentSynced(this.accountId, this.state.room);
     }
     this.providerHadLocalChanges = hasLocalChanges;
   }
@@ -367,9 +371,13 @@ export class CollabSession {
     this.cleanup?.();
     this.cleanup = null;
     this.recompute = null;
-    // Drop the in-memory edge tracker only. A still-dirty document stays in
-    // origin storage until a later provider actually acknowledges it.
+    // A still-dirty document stays in origin storage until a later provider acknowledges it,
+    // unless no cache ever opened to hold its edits: then they leave with this session.
+    // A cache that failed after opening may still hold the earlier ones.
+    const uncached = !this.cacheOpened && this.state.localPersistenceStatus !== 'loading';
+    if (this.providerHadLocalChanges && uncached) markDocumentSynced(this.accountId, this.state.room);
     this.providerHadLocalChanges = false;
+    this.cacheOpened = false;
     this.sawProviderAck = false;
     this.unsavedLocalEdits = false;
     this.restoredUnsyncedEdits = false;
