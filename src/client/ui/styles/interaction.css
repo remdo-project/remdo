@@ -1,8 +1,10 @@
+:root {
+  --focus-ring: 0 0 0 1px rgb(var(--remdo-accent-rgb) / 0.36), 0 0 0 3px rgb(var(--remdo-accent-rgb) / 0.09), 0 0 22px 5px rgb(var(--remdo-accent-rgb) / 0.1);
+  --hover-ring: 0 0 0 1px rgb(var(--remdo-accent-rgb) / 0.15), 0 0 14px 4px rgb(var(--remdo-accent-rgb) / 0.06);
+}
+
 .remdo-interaction-surface {
   --interaction-radius: var(--mantine-radius-sm);
-  --interaction-accent-rgb: 111 138 255;
-  --focus-ring: 0 0 0 1px rgb(var(--interaction-accent-rgb) / 0.42), 0 0 0 3px rgb(var(--interaction-accent-rgb) / 0.11), 0 0 22px 5px rgb(var(--interaction-accent-rgb) / 0.12);
-  --hover-ring: 0 0 0 1px rgb(var(--interaction-accent-rgb) / 0.18), 0 0 14px 4px rgb(var(--interaction-accent-rgb) / 0.07);
   position: relative;
   border-radius: var(--interaction-radius);
 }
@@ -30,7 +32,7 @@
   border: 1px solid var(--mantine-color-dark-4);
   border-radius: 3px;
   background: var(--mantine-color-dark-7);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 30%);
+  box-shadow: var(--remdo-popover-shadow);
   padding: 0.5rem;
   outline: none;
 }
@@ -155,11 +157,11 @@
 }
 
 .remdo-dialog .mantine-Input-input:focus {
-  border-color: var(--indicator-highlight-color);
+  border-color: var(--remdo-accent);
 }
 
 .remdo-dialog .mantine-Input-input[data-error] {
-  border-color: var(--mantine-color-red-8);
+  border-color: var(--chrome-error);
 }
 
 .remdo-dialog .mantine-Input-input:disabled {
@@ -168,7 +170,7 @@
 
 .remdo-dialog .mantine-InputWrapper-error {
   margin-top: 1rem;
-  color: var(--mantine-color-red-2);
+  color: var(--chrome-error);
   font-size: 0.875rem;
   line-height: 1.25rem;
 }
@@ -177,13 +179,13 @@
   padding: 0.75rem;
   border: 0;
   border-radius: 0;
-  background: rgb(201 42 42 / 15%);
-  color: var(--mantine-color-red-2);
+  background: color-mix(in srgb, var(--mantine-color-red-9) 15%, transparent);
+  color: var(--chrome-error);
 }
 
 .remdo-dialog .mantine-Alert-title,
 .remdo-dialog .mantine-Alert-message {
-  color: var(--mantine-color-red-2);
+  color: var(--chrome-error);
   font-size: 0.875rem;
   line-height: 1.25rem;
 }
@@ -214,12 +216,12 @@
 
 .remdo-dialog .mantine-Button-root.remdo-dialog-danger {
   border-color: var(--mantine-color-dark-4);
-  background: var(--mantine-color-red-8);
+  background: var(--chrome-danger);
   color: var(--mantine-color-gray-0);
 }
 
 .remdo-dialog .mantine-Button-root.remdo-dialog-danger:hover {
-  background: var(--mantine-color-red-9);
+  background: var(--chrome-danger-hover);
 }
 
 .remdo-dialog-close {

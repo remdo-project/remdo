@@ -19,7 +19,7 @@ the applicable ownership and structure rules.
 Each durable statement lives with the owner of the question it answers.
 
 - **`docs/` root — Project-wide documents.** Root files own repository- or
-  corpus-wide contracts, current tracking, and archived follow-up.
+  corpus-wide contracts and current tracking.
 - **`docs/specs/` — [Specifications](#specification-structure).**
 - **[`CONTRIBUTING.md`](../CONTRIBUTING.md) — Shared contributor policy.** Owns
   standards and decision defaults that apply across contribution topics.

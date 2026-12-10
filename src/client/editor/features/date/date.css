@@ -16,7 +16,7 @@
 .date-node[data-date-token-selected='true'] {
   background: var(--remdo-selection-color);
   color: var(--mantine-color-gray-0);
-  outline: 1px solid var(--mantine-color-blue-3);
+  outline: 1px solid var(--remdo-accent);
   outline-offset: 1px;
 }
 
@@ -26,7 +26,7 @@
   border: 1px solid var(--mantine-color-dark-4);
   border-radius: var(--mantine-radius-sm);
   background: var(--mantine-color-dark-7);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 30%);
+  box-shadow: var(--remdo-popover-shadow);
   padding: 0.5rem;
   font-size: var(--mantine-font-size-sm);
 }
@@ -54,7 +54,7 @@
 }
 
 .date-picker-select:focus-visible {
-  outline: 2px solid var(--mantine-color-blue-3);
+  outline: 2px solid var(--remdo-accent);
   outline-offset: 1px;
 }
 
@@ -115,7 +115,7 @@
 /* The roving-focus cell is the calendar's keyboard position — it must stay
    visible, so this is not gated on :focus-visible. */
 .date-picker-day:focus {
-  outline: 2px solid var(--mantine-color-blue-3);
+  outline: 2px solid var(--remdo-accent);
   outline-offset: -1px;
 }
 

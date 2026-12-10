@@ -5,8 +5,8 @@ cross-cutting temporary state.
 
 Record code-local work in [tracked comments](../CONTRIBUTING.md#code-comments), long-horizon work in the owning
 specification's [`Future`](documentation.md#future) section, and near-term work here or in a temporary
-migration ledger linked from here. These locations and unresolved entries in
-the [legacy backlog](legacy-backlog.md) form the tracking record. Record each item once.
+migration ledger linked from here. These locations form the tracking record.
+Record each item once.
 
 Run `pnpm run todo:list` when selecting maintenance work or auditing follow-up;
 inspect its candidate `TODO` and `FIXME` comments under the tracked-comment
@@ -163,8 +163,8 @@ Steps, in order:
    it goes to the notes API, as does Ensure ID until the browser knows the
    notebook's other IDs: it would keep an ID another document shares.
 4. **Tracking cleanup.** Fold into their owners or remove what this migration
-   made obsolete in this record, the [legacy backlog](legacy-backlog.md) and the format's
-   Follow-up, then delete this section.
+   made obsolete in this record and the format's Follow-up, then delete this
+   section.
 
 Gaps:
 
@@ -429,8 +429,7 @@ removal; an accepted interface change must still keep ChatGPT's published contra
   package name, plugin contribution framework, or second-adapter implementation.
 
   At the start and close of each slice, locate related entries across
-  the [tracking record](#remdo-todo), the
-  [legacy backlog](legacy-backlog.md), and relevant Git history. Treat them as
+  the [tracking record](#remdo-todo) and relevant Git history. Treat them as
   informative evidence rather than requirements or a predetermined API, then
   migrate, rewrite, or remove them according to current owners and what remains
   useful.

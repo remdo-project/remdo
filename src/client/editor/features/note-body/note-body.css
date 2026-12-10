@@ -3,7 +3,7 @@
 .remdo-outline li.list-item.note-body {
   margin-top: 0.1rem;
   margin-bottom: 0.2rem;
-  color: var(--mantine-color-dimmed, #868e96);
+  color: var(--mantine-color-dimmed);
   line-height: 1.45;
 }
 

@@ -16,7 +16,12 @@
   --remdo-body-inset: min(var(--mantine-spacing-xl), var(--remdo-gutter));
   --remdo-glass-blur: 16px;
   /* Active-affordance fill, shared by surfaces outside the editor container. */
-  --indicator-highlight-color: var(--mantine-color-blue-3);
+  --indicator-highlight-color: var(--mantine-color-dark-0);
+  --indicator-layer-opacity: 15%;
+  --indicator-layer-reach: 3px;
+  --indicator-highlight-layer: color-mix(in srgb, var(--indicator-highlight-color) var(--indicator-layer-opacity), transparent);
+  --remdo-selection-color: rgb(97 140 255 / 35%);
+  --remdo-popover-shadow: 0 8px 24px rgb(0 0 0 / 30%);
   --menu-icon-size: 0.875rem;
 }
 

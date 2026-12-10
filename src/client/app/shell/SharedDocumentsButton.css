@@ -38,7 +38,7 @@
   border-radius: 4px;
   background: var(--mantine-color-dark-7);
   color: var(--chrome-text);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 30%);
+  box-shadow: var(--remdo-popover-shadow);
 }
 
 .shared-documents-dialog {

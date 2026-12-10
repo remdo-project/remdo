@@ -7,6 +7,8 @@
   --chrome-surface: var(--remdo-surface);
   --chrome-hover: var(--mantine-color-dark-6);
   --chrome-error: #f2a59d;
+  --chrome-danger: var(--mantine-color-red-8);
+  --chrome-danger-hover: var(--mantine-color-red-9);
 }
 
 .site-container {
