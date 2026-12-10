@@ -5,8 +5,8 @@ import { NothingStoredError, NOTES_QUERY_KEY, storedNotebookList, storeNotebookL
 import { useUserDataRuntime } from '#client/app/user-data/user-data';
 import { api, requireData } from '#platform/http/api-client';
 import type { components } from '#platform/http/api-schema';
-import { callNotes, readNote } from './notes-api';
-import type { NoteOperation, NoteRead } from './notes-api';
+import type { NoteOperation, NoteRead } from '#note-sdk';
+import { accountNotes } from './notes-api';
 
 const ACCOUNT_QUERY = [...NOTES_QUERY_KEY, 'me'] as const;
 // Under the notes key, so the account's change notice rereads it with the list.
@@ -66,7 +66,7 @@ interface Account {
   lifetime: AbortSignal;
 }
 
-const readAccount = (signal?: AbortSignal) => readNote('me', { depth: 1 }, signal);
+const readAccount = (signal?: AbortSignal) => accountNotes.read('me', { depth: 1, signal });
 
 // Called only for a list that becomes the query's data, so storage never holds an older one.
 function keep({ userId, lifetime }: Account, list: NoteRead) {
@@ -120,7 +120,7 @@ async function confirm<T>(
 
 async function change(account: Account, operation: NoteOperation, alsoSharing = false) {
   try {
-    return await callNotes([operation], account.lifetime);
+    return await accountNotes.call([operation], { signal: account.lifetime });
   } finally {
     await Promise.all([
       confirm(account, ACCOUNT_QUERY, readAccount, (list) => keep(account, list)),

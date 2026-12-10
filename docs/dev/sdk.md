@@ -34,21 +34,22 @@ construction and prototypes belong in ordinary tests or research.
 Fallible reads use explicit methods; mutations have separate semantic operations.
 The naming defaults are `getX()` for state reads, `canX()` for eligibility, and
 semantic verbs for operations, including `setX(value)` for assignment. Related
-methods follow the same conventions. Fixed child references use readonly named
-properties; fallible state reads remain methods on those references.
+methods follow the same conventions.
 
-Direct reads of locally available note state are synchronous. Asynchronous
-operations have an explicit completion contract.
+Notes are read and changed asynchronously through the
+[note operations](../specs/outliner/note-operations.md), wherever they are
+held, so consumer code doesn't depend on which source holds a note. Editor
+state no file holds, such as capabilities and fold state, reads synchronously.
+Asynchronous operations have an explicit completion contract.
 
-## Note kinds
+## Notes
 
-A note kind supplies its reads, structure, observation, and operations to one
-shared note implementation, which owns identity, kind narrowing, the
-availability check before text and structure reads, and default collection
-lookup. Each kind keeps its named public interface under the
-[API conventions](#api-conventions). A new kind using existing abilities adds
-only that supply, its interface, and its entry in the kind map; the SDK grows
-only for a new category of ability, which later kinds reuse.
+Every note is reached through `Notes` and its note handles, whatever its kind
+or source: Read and the note operations, each with one definition. A source's
+adapter supplies a route for the notes it holds, and the router alone decides
+which route serves a reference, under the
+[editor session](../specs/outliner/editor-session.md#notes)'s routing. A new
+source adds a route, not new note methods.
 
 ## References
 

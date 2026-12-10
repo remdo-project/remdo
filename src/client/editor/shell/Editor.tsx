@@ -1,3 +1,4 @@
+import type { NotesRoute } from '#note-sdk';
 import { LexicalExtensionComposer } from '@lexical/react/LexicalExtensionComposer';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { ContentEditable } from '@lexical/react/LexicalContentEditable';
@@ -57,6 +58,8 @@ interface EditorProps {
   /** Shows the document's Markdown beside the outline, kept in step both ways. */
   markdownSource?: MarkdownSourcePane | null;
   readOnly?: boolean;
+  /** Where the editor's notes API sends what this document can't apply itself. */
+  notesServer?: NotesRoute;
 }
 
 export default function Editor({
@@ -71,6 +74,7 @@ export default function Editor({
   onSelectHome,
   markdownSource,
   readOnly = false,
+  notesServer,
 }: EditorProps) {
   return (
     <div className="editor-container">
@@ -86,6 +90,7 @@ export default function Editor({
             onSelectHome={onSelectHome}
             markdownSource={markdownSource}
             readOnly={readOnly}
+            notesServer={notesServer}
           />
         </CollaborationPlugin>
       </LexicalExtensionComposer>
@@ -118,14 +123,16 @@ function EditorRuntime({
   markdownSource,
   readOnly,
   onAccessDenied,
+  notesServer,
 }: Omit<EditorProps, 'room' | 'accountId' | 'linkKey'>) {
   const [editor] = useLexicalComposerContext();
   const coarse = useCoarsePointer();
   const [schemaReady, setSchemaReady] = useState(false);
-  const editorSession = useLexicalEditorSession({ editor, docId, ready: schemaReady });
+  const { session } = useCollaborationStatus();
+  const persist = useCallback(() => session.persist(), [session]);
+  const editorSession = useLexicalEditorSession({ editor, docId, server: notesServer, persist, ready: schemaReady });
   const registerEditorSession = useRegisterEditorSession();
   const unavailable = useDocumentUnavailable();
-  const { session } = useCollaborationStatus();
   useEffect(() => {
     if (unavailable === 'access') onAccessDenied();
   }, [unavailable, onAccessDenied]);

@@ -4,7 +4,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import { createUserDataRuntime, NOTES_QUERY_KEY } from '#client/app/user-data/stored-user-data';
 import { UserDataContext } from '#client/app/user-data/user-data';
-import type { NoteRead } from './notes-api';
+import type { NoteRead } from '#note-sdk';
 import { TestAccountProvider } from '#tests';
 import { useNotebooks } from './use-notebooks';
 

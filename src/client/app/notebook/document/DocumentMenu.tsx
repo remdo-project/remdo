@@ -19,7 +19,7 @@ export function DocumentMenu({
   onDelete: (note: NotebookEntry, trigger: HTMLButtonElement | null) => void;
   onRename?: (note: NotebookEntry, trigger: HTMLButtonElement | null) => void;
   onShare: (note: NotebookEntry, trigger: HTMLButtonElement | null) => void;
-  view?: EditorSession['view'];
+  view?: Pick<EditorSession['view'], 'zoomOut' | 'foldToLevel'>;
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);

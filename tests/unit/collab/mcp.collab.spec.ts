@@ -5,13 +5,14 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { describe, expect, it, onTestFinished } from 'vitest';
 import * as Y from 'yjs';
 import { config } from '#config';
-import type { NewNote } from '#note-sdk';
 import { asCollaborationProviderEvents, createProviderFactory, waitForSync } from '#collaboration/runtime';
 import { createTestAuthAccount, TEST_AUTH_ACCOUNT } from '#tests-common/auth-account';
 import { INTERNAL_SERVICE_HOST, resolveCollabServerOrigin } from '#platform/net/origins';
 import { notebookRoom } from '#platform/net/notebook-room';
 import { ensureCollabTestUser } from './_support/auth';
 import { COLLAB_LONG_TIMEOUT_MS } from './_support/timeouts';
+
+interface NewNote { text: string; children?: NewNote[] }
 
 const execute = promisify(execFile);
 const fetchHttp = globalThis.fetch.bind(globalThis);

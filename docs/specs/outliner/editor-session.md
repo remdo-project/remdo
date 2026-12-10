@@ -1,67 +1,69 @@
 # Editor session
 
 An editor session is the adapter-neutral contract between consumers and
-one [document](./note-model.md#note-kinds) open in the editor. It exposes the [document root](./note-model.md#definitions), [editor notes](./note-model.md#note-kinds), [search](./search.md),
-action capabilities, and semantic operations. The application host owns its
+one [document](./note-model.md#note-kinds) open in the editor. It exposes the
+notes the account reaches, [search](./search.md), action capabilities, and
+semantic operations. The application host owns its
 lifetime and exposes it only while the committed document is usable. Each
 operation's behavioral owner retains its semantics. A disposed editor session
-and its references do not revive when a document is reopened; consumers use the
-host's current editor session. Their kind and identity remain readable.
+does not revive when a document is reopened; consumers use the host's current
+editor session.
 
 [SDK design](../../dev/sdk.md) owns contributor guidance and external design references.
 
-## State and observation
+## Notes
 
-An editor session exposes the document root and resolves editor notes by
-document-local note ID; cross-document identity for addressable editor notes
-uses the global [`noteAddress`](./note-ids.md#definitions). The document
-root's Content collection note is reachable from it. The Content
-collection and each editor note support [children reads](./note-model.md#collections), which return references
-to their current direct editor children in order, and
-[appending](./insertion.md#appending-notes). Creating a live reference
-neither requires the note to exist nor creates it. Value reads resolve the
-current committed note; an unavailable note or server produces an identifiable
-unavailable-note error, distinct from unexpected read failures.
+An editor session reads and changes notes through the
+[note operations](./note-operations.md), by the
+[references](./note-model.md#note-kinds) Read gives.
 
-A usable document reference returns its Content collection reference even when
-that collection's contents are unavailable. Synchronous reads use locally available
-state; the host owns asynchronous acquisition.
+- **Open document:** a reference naming the open document or one of its notes,
+  by its path or an `<notebook>_<id>` form, is read and changed in the
+  document as the editor shows it, unsaved edits included, so a Read of it
+  gives no version. A note the document lacks is refused as not found. A call
+  applies as one local update, so undo never removes part of it, and resolves
+  once reads reflect its change, which implies neither collaboration nor
+  persistence. **Deterministic.**
+- **Server:** any other Read or call goes to the server's notes API. So do a
+  Read asking for content or with a query, a call that also names a note
+  outside the open document, and Set content and Ensure ID, which need the
+  notebook's file. Before such a Read or call reaches the open notebook, the
+  host saves the open document's edits, so the server applies to them. A query
+  leaving the open notebook out saves nothing. **Deterministic.**
 
-A parent read returns a reference to the editor note's current parent, or the
-Content collection for a top-level note. Both collections return the document as
-their parent.
+While the document is unavailable, the open document refuses as unavailable.
+While the editor is read-only, its notes offer only Read and calls are refused
+as denied. A refused call changes nothing.
 
-Informative: A retained reference stays useful across edits and deletion/undo.
-Its values are fresh when read; previously returned values do not update
-themselves.
+## Observation
 
-Capability reads report current semantic eligibility for the addressed note,
-focus, selection, or history. An ineligible action, missing target, or unavailable
-server returns false; unexpected read failures propagate. A capability result
-neither establishes target existence or server readiness nor guarantees that a
+A document subscription notifies when the document's notes, its availability,
+or its editability may have changed; a selection change alone does not notify
+it. A capability subscription notifies when action capabilities may have
+changed. Notifications signal that state should be reread; reads and current
+capabilities need no subscription.
+
+Capability reads report current semantic eligibility for an addressed note,
+focus, selection, or history. An ineligible action, missing target, or
+unavailable document returns false; unexpected read failures propagate. A
+capability result neither establishes target existence nor guarantees that a
 later operation takes effect.
 
-Observation is scoped to the document note, a collection, an addressed editor
-note, including its parent identity and children, or action capabilities and
-signals that the relevant state should be reread. Addressed references and current
-action capabilities are readable without subscribing. Document-note observation
-covers its collections, including their availability.
-Each subscription is
-independent, can be released repeatedly, and may remain active through
-unavailability or a failed read to observe recovery. Notifications include
-changes in target or server availability and read failures, even when capability
-values remain false. Listeners may safely invoke editor-session operations.
+Each subscription is independent, can be released repeatedly, and may remain
+active through unavailability or a failed read to observe recovery.
+Notifications include changes in availability and read failures, even when
+capability values remain false. Listeners may safely invoke editor-session
+operations.
 
 ## Operations and ownership
 
-Mutations target the Content collection, an addressed editor note, the currently
-focused note, the current selection, the current view, or document history.
-Mutations of the Content collection or an addressed note are independent of the
-current view. An asynchronous editor-content mutation resolves once reads
-reflect its change, which does not imply collaboration or persistence. It
-rejects with an ineligible-operation error, leaving the document unchanged, when
-its target is unavailable or ineligible; for an unavailable note, that error is
-the unavailable-note error. A synchronous mutation no-ops instead.
+The view, focus, selection and history operations are synchronous and no-op
+when ineligible. View operations address notes by document-local note ID:
+
+- Zoom shows an existing note's subtree, per [Zoom](./zoom.md).
+- Fold state is view state, which Read doesn't give. An addressed note with
+  children folds and unfolds while the editor is editable, whatever the view
+  shows, per [Folding](./folding.md).
 
 Changing the document name leaves editor content unchanged.
 

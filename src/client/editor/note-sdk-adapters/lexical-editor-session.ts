@@ -1,7 +1,5 @@
 import type { ListItemNode } from '@lexical/list';
-import { $getNoteChecked } from '#client/editor/outline/note-state';
-import { $isListItemNode } from '@lexical/list';
-import type { EditorState, LexicalEditor, NodeKey } from 'lexical';
+import type { LexicalEditor } from 'lexical';
 import {
   $getNodeByKey,
   CAN_REDO_COMMAND,
@@ -12,21 +10,13 @@ import {
   mergeRegister,
 } from 'lexical';
 import { useEffect, useMemo } from 'react';
-import type {
-  EditorSession,
-  NewNote,
-  NoteId,
-  EditorNote,
-  NoteListType,
-} from '#note-sdk';
-import { IneligibleOperationError, NoteUnavailableError } from '#note-sdk';
-import { createDocumentNote } from '../../../note-sdk/create-document-note';
-import { createNoteAs } from '../../../note-sdk/handle-utils';
-import { $setNotesChecked, checkedTree } from '#client/editor/features/list-types/checked-operations';
-import { $getListTypeOfList, $getNestedListType } from '#client/editor/outline/placement';
-import { $applyNoteOperations, applies, applyOperations, Refusal, Unchanged } from '../../../headless/outline-tree/operations';
-import { $readNote } from '../../../headless/outline-tree/read';
-import type { Document, OutlineNote, TreeNote } from '../../../headless/outline-tree/tree';
+import type { CallResult, EditorSession, NoteId, NoteRead, NoteRef, NotesRoute, OpenDocument } from '#note-sdk';
+import { createNotes, NoteRefusal } from '#note-sdk';
+import { $applyNoteOperations, applyOperations, Refusal } from '../../../headless/outline-tree/operations';
+import type { NoteOperation as TreeOperation, OperationResult as TreeResult } from '../../../headless/outline-tree/operations';
+import { $readTree } from '../../../headless/outline-tree/read';
+import { cacheIdOf, documentRef, readNotes, README } from '../../../headless/outline-tree/read-notes';
+import type { Document } from '../../../headless/outline-tree/tree';
 import {
   DELETE_SELECTED_NOTES_COMMAND,
   FOLD_VIEW_TO_LEVEL_COMMAND,
@@ -41,48 +31,25 @@ import {
 } from '#client/editor/foundation/commands';
 import { $canOfferFold } from '#client/editor/features/folding/fold-offer';
 import { $isNoteFolded, $setNoteFolded } from '#client/editor/outline/fold-state';
-import { $getOrCreateChildList, isContentItem } from '#client/editor/outline/list-structure';
+import { isContentItem } from '#client/editor/outline/list-structure';
 import { $resolveFocusNoteKey } from '#client/editor/outline/note-context';
 import { $canDeleteFocusedOrSelectedNotes } from '#client/editor/outline/selection/delete-selection';
-import { getNoteOwnText } from '#client/editor/outline/selection/note-body';
-import { getNoteBodyText } from '#client/editor/outline/selection/body-region';
 import { $findNoteById } from '#client/editor/outline/note-traversal';
-import { getNestedList, getParentContentItem, isWithinBoundary, noteHasChildren } from '#client/editor/outline/selection/tree';
-import { forEachContentItemInOutline } from '#client/editor/outline/list-traversal';
-import { $getChildNoteIds, $getDocumentPlaceholder, $requireContentItemNoteId, $requireRootContentList } from '#client/editor/outline/schema';
+import { isWithinBoundary, noteHasChildren } from '#client/editor/outline/selection/tree';
 import { $resolveViewRoot, subscribeViewRoot } from '#client/editor/outline/view-root';
 import { collectLexicalDocumentSearchResults } from './lexical-document-search';
-import { $appendNewNotes, hasLineBreak } from './lexical-note-insertion';
 
 interface LexicalEditorSessionSource {
   editor: LexicalEditor;
   docId: string;
+  /** Where reads and calls go that the document can't apply itself. */
+  server?: NotesRoute;
+  /** Saves the document's edits not yet saved. */
+  persist?: () => Promise<void>;
 }
 
 interface UseLexicalEditorSessionOptions extends LexicalEditorSessionSource {
   ready?: boolean;
-}
-
-interface AddressedNoteValues {
-  parentId: NoteId | null;
-  folded: boolean;
-  text: string;
-  body: string | null;
-  checked: boolean;
-  canToggleChecked: boolean;
-  childListType: NoteListType | null;
-  childListTypeChanges: readonly NoteListType[];
-  childIds: readonly NoteId[];
-}
-
-interface AddressedNoteObservation {
-  listeners: Set<() => void>;
-  values: AddressedNoteValues | null | undefined;
-}
-
-interface RootValues {
-  childListType: NoteListType;
-  childIds: readonly NoteId[];
 }
 
 export interface LexicalEditorSessionRuntime {
@@ -99,34 +66,22 @@ interface CapabilityValues {
   canRedo: boolean;
 }
 
-/** The note and its descendants under its ancestors, which decide what changing it alone can do. */
-function $branchOf(note: ListItemNode): Document {
-  let branch: TreeNote = $readNote(note);
-  for (let parent = getParentContentItem(note); parent; parent = getParentContentItem(parent)) {
-    branch = { ...($readNote(parent, { children: false }) as OutlineNote), children: [branch] };
-  }
-  return { id: null, children: [branch] };
-}
+const NO_SERVER: NotesRoute = {
+  read: () => Promise.reject(new NoteRefusal('UNAVAILABLE', 'No server reads notes here.')),
+  call: () => Promise.reject(new NoteRefusal('UNAVAILABLE', 'No server applies calls here.')),
+};
 
-/** Run a note operation for the SDK: one that would change nothing is done, and a Refusal is ineligible. */
-function $asNoteOperation(change: () => void): void {
-  try {
-    change();
-  } catch (error) {
-    if (error instanceof Unchanged) return;
-    throw error instanceof Refusal ? new IneligibleOperationError(error.message) : error;
-  }
-}
+/** The reference fields of an operation, which the tree names by cache ID and the document as null. */
+const REF_FIELDS = ['target', 'parent', 'sibling', 'through'] as const;
 
-/** The list types setting a note's children to would apply: none for a leaf, or what the text format can't hold. */
-function $childListTypeChanges(note: ListItemNode, document = $branchOf(note)): NoteListType[] {
-  const target = $requireContentItemNoteId(note);
-  return (['bullet', 'number', 'check'] as const).filter((listType) =>
-    applies(() => applyOperations(document, [{ op: 'setListType', target, listType }])));
-}
-
-function $canToggleChecked(note: ListItemNode, document = $branchOf(note)): boolean {
-  return applies(() => checkedTree(document, [$requireContentItemNoteId(note)], 'toggle'));
+/** A tree operation's result with its references as Read gives them. */
+function shownResult(result: TreeResult, tree: Document, notebookId: string): CallResult['results'][number] {
+  const shown = (ref: string | null) => (ref === null ? documentRef(tree, notebookId) : `${notebookId}_${ref}`);
+  return {
+    ...(result.ref === undefined ? {} : { ref: shown(result.ref) }),
+    ...(result.refs === undefined ? {} : { refs: result.refs.map(shown) }),
+    ...(result.id === undefined ? {} : { id: result.id }),
+  };
 }
 
 function capabilityValuesEqual(left: CapabilityValues | null, right: CapabilityValues | null): boolean {
@@ -137,44 +92,20 @@ function capabilityValuesEqual(left: CapabilityValues | null, right: CapabilityV
     && left.canRedo === right.canRedo);
 }
 
-function sameIds(left: readonly NoteId[], right: readonly NoteId[]): boolean {
-  return left.length === right.length && left.every((id, index) => id === right[index]);
-}
-
-function addressedNoteValuesEqual(
-  left: AddressedNoteValues | null,
-  right: AddressedNoteValues | null,
-): boolean {
-  return left === right
-    || (left !== null
-      && right !== null
-      && left.parentId === right.parentId
-      && left.folded === right.folded
-      && left.checked === right.checked
-      && left.canToggleChecked === right.canToggleChecked
-      && left.childListType === right.childListType
-      && left.childListTypeChanges.join() === right.childListTypeChanges.join()
-      && sameIds(left.childIds, right.childIds)
-      && left.text === right.text
-      && left.body === right.body);
-}
-
 export function createLexicalEditorSessionRuntime({
   editor,
   docId,
+  server = NO_SERVER,
+  persist = () => Promise.resolve(),
 }: LexicalEditorSessionSource): LexicalEditorSessionRuntime {
-  const documentLifetime = new AbortController();
-  const rootListeners = new Set<() => void>();
-  let rootValues: RootValues | null | undefined = null;
-  let rootDirty = false;
+  const documentListeners = new Set<() => void>();
+  let documentDirty = false;
   const capabilityListeners = new Set<() => void>();
-  const addressedNotes = new Map<NoteId, AddressedNoteObservation>();
   let capabilityValues: CapabilityValues | null | undefined = null;
   let canUndo = false;
   let canRedo = false;
   let sourceReady = false;
   let capabilitiesDirty = false;
-  let addressedNotesDirty = false;
   let started = false;
   let disposed = false;
   let pending = false;
@@ -188,28 +119,15 @@ export function createLexicalEditorSessionRuntime({
     }
   };
 
-  const publishUnavailable = (forceRoot = false) => {
+  const publishUnavailable = (forceDocument = false) => {
     capabilitiesDirty = false;
-    addressedNotesDirty = false;
-    rootDirty = false;
-    const rootChanged = rootListeners.size > 0 && (forceRoot || rootValues !== null);
-    rootValues = null;
-    const addressedListeners = new Set<() => void>();
-    for (const observation of addressedNotes.values()) {
-      if (observation.values !== null) {
-        observation.values = null;
-        for (const listener of observation.listeners) {
-          addressedListeners.add(listener);
-        }
-      }
-    }
+    documentDirty = false;
     const capabilitiesChanged = capabilityListeners.size > 0 && capabilityValues !== null;
     capabilityValues = null;
     if (capabilitiesChanged) {
       notify(capabilityListeners);
     }
-    notify(addressedListeners);
-    if (rootChanged) notify(rootListeners);
+    if (forceDocument) notify(documentListeners);
   };
 
   const $resolveFocusedNote = (): ListItemNode | null => {
@@ -218,82 +136,17 @@ export function createLexicalEditorSessionRuntime({
     return isContentItem(focusNode) ? focusNode : null;
   };
 
-  const $getNestedChildNoteIds = (note: ListItemNode): NoteId[] => {
-    const list = getNestedList(note);
-    return list ? $getChildNoteIds(list) : [];
+  const available = () => started && !disposed && sourceReady;
+
+  /** The note `ref` names in the tree: its cache ID, null for the document, or undefined for none. */
+  const localOf = (tree: Document, ref: NoteRef): string | null | undefined => {
+    if (ref === `${docId}/${README}`) return null;
+    return ref.startsWith(`${docId}_`) ? cacheIdOf(tree, ref.slice(docId.length + 1)) : undefined;
   };
 
-  const $getParentNoteId = (note: ListItemNode): NoteId | null => {
-    const parent = getParentContentItem(note);
-    return parent ? $requireContentItemNoteId(parent) : null;
-  };
+  const readTree = <T>(read: (tree: Document) => T): T => editor.getEditorState().read(() => read($readTree()), { editor });
 
-  // Reading a whole document addresses every note, so each lookup must not walk the outline.
-  let noteKeyIndex: { state: EditorState; keys: Map<NoteId, NodeKey> } | null = null;
-  const $findIndexedNote = (state: EditorState, noteId: NoteId): ListItemNode | null => {
-    if (noteKeyIndex?.state !== state) {
-      const keys = new Map<NoteId, NodeKey>();
-      forEachContentItemInOutline($requireRootContentList(), (item) => {
-        const itemNoteId = $requireContentItemNoteId(item);
-        if (!keys.has(itemNoteId)) keys.set(itemNoteId, item.getKey());
-      });
-      noteKeyIndex = { state, keys };
-    }
-    const key = noteKeyIndex.keys.get(noteId);
-    const note = key === undefined ? null : $getNodeByKey(key);
-    return $isListItemNode(note) ? note : null;
-  };
-
-  const readAddressedNote = <T>(noteId: NoteId, read: (note: ListItemNode | null) => T): T => {
-    if (!started || disposed || !sourceReady) {
-      return read(null);
-    }
-    const state = editor.getEditorState();
-    return state.read(() => read($findIndexedNote(state, noteId)), { editor });
-  };
-
-  const readNoteObservation = (noteId: NoteId): AddressedNoteValues | null | undefined => {
-    try {
-      return readAddressedNote(noteId, (note) => {
-        if (note === null) return null;
-        const branch = $branchOf(note);
-        return {
-          parentId: $getParentNoteId(note),
-          folded: $isNoteFolded(note),
-          text: getNoteOwnText(note),
-          body: getNoteBodyText(note),
-          checked: $getNoteChecked(note) === true,
-          canToggleChecked: $canToggleChecked(note, branch),
-          childListType: $getNestedListType(note),
-          childListTypeChanges: $childListTypeChanges(note, branch),
-          childIds: $getNestedChildNoteIds(note),
-        };
-      });
-    } catch {
-      // Invalidate the observation; consumers reread to receive the original error.
-      return undefined;
-    }
-  };
-
-  const requireAddressedNote = <T>(noteId: NoteId, read: (note: ListItemNode) => T): T => readAddressedNote(noteId, (note) => {
-    if (!note) {
-      throw new NoteUnavailableError(noteId);
-    }
-    return read(note);
-  });
-
-  const readRootObservation = (): RootValues | null | undefined => {
-    if (!started || disposed || !sourceReady) return null;
-    try {
-      return editor.getEditorState().read(() => {
-        const list = $requireRootContentList();
-        return { childListType: $getListTypeOfList(list), childIds: $getChildNoteIds(list) };
-      }, { editor });
-    } catch {
-      // Consumers reread the root to receive the original failure.
-      return undefined;
-    }
-  };
+  const refused = (error: unknown): unknown => (error instanceof Refusal ? new NoteRefusal(error.code, error.message, error.index) : error);
 
   const writable = () => started && !disposed && sourceReady && editor.isEditable();
 
@@ -354,12 +207,6 @@ export function createLexicalEditorSessionRuntime({
   };
 
   const updateDocument = <T>(operation: () => T): Promise<T> => {
-    if (!started || disposed || !sourceReady) {
-      return Promise.reject(new IneligibleOperationError('The document is not available.'));
-    }
-    if (!writable()) {
-      return Promise.reject(new IneligibleOperationError('The document is read-only.'));
-    }
     return new Promise<T>((resolve, reject) => {
       let result: T;
       editor.update(() => {
@@ -367,8 +214,8 @@ export function createLexicalEditorSessionRuntime({
           result = operation();
         } catch (error) {
           reject(error);
-          // An ineligible operation throws before mutating, so nothing needs recovery.
-          if (error instanceof IneligibleOperationError) return;
+          // A refused call throws before changing anything, so nothing needs recovery.
+          if (error instanceof NoteRefusal) return;
           // Preserve Lexical's recovery even when the host reports without rethrowing.
           throw error;
         }
@@ -376,61 +223,73 @@ export function createLexicalEditorSessionRuntime({
     });
   };
 
-  const $requireNote = (noteId: NoteId): ListItemNode => {
-    const note = $findNoteById(noteId);
-    if (!note) {
-      throw new NoteUnavailableError(noteId);
-    }
-    return note;
+  const document: OpenDocument = {
+    notebookId: docId,
+    holds: (ref) => available() && (ref === `${docId}/${README}` || ref.startsWith(`${docId}_`)),
+    read: async (ref, options): Promise<NoteRead> => {
+      if (!available()) throw new NoteRefusal('UNAVAILABLE', 'The document is not available.');
+      const read = readTree((tree) => {
+        const cacheId = localOf(tree, ref);
+        return cacheId === undefined ? null : readNotes(tree, docId, cacheId, { depth: options.depth ?? 1, runs: options.runs, viewing: !editor.isEditable() });
+      });
+      if (read === null) throw new NoteRefusal('NOT_FOUND', `ref: no note is ${ref}.`);
+      return read;
+    },
+    call: async (operations, options): Promise<CallResult> => {
+      if (!available()) throw new NoteRefusal('UNAVAILABLE', 'The document is not available.');
+      if (!editor.isEditable()) throw new NoteRefusal('PERMISSION_DENIED', 'The notebook is read-only here.');
+      const local = (tree: Document) => operations.map((operation, index) => {
+        const mapped: Record<string, unknown> = { ...operation };
+        for (const field of REF_FIELDS) {
+          const ref = operation[field];
+          if (ref === undefined) continue;
+          const cacheId = localOf(tree, ref);
+          if (cacheId === undefined) throw new NoteRefusal('NOT_FOUND', `${field}: no note is ${ref}.`, index);
+          mapped[field] = cacheId;
+        }
+        return mapped as unknown as TreeOperation;
+      });
+      const shown = (results: TreeResult[], tree: Document): CallResult => ({
+        results: results.map((result) => shownResult(result, tree, docId)),
+        changes: [{ ref: documentRef(tree, docId), change: 'changed' }],
+        revision: null,
+        dryRun: options.dryRun === true,
+      });
+      if (options.dryRun) {
+        return readTree((tree) => {
+          try {
+            const applied = applyOperations(tree, local(tree));
+            return shown(applied.results, applied.tree);
+          } catch (error) {
+            throw refused(error);
+          }
+        });
+      }
+      return updateDocument(() => {
+        try {
+          const results = $applyNoteOperations(local($readTree()));
+          return shown(results, $readTree());
+        } catch (error) {
+          throw refused(error);
+        }
+      });
+    },
+    persist,
   };
 
-  const updateAddressedNote = (
-    noteId: NoteId,
-    operation: (note: ListItemNode) => void,
-  ): Promise<void> => updateDocument(() => {
-    operation($requireNote(noteId));
-  });
-
-  /** Inserts under the addressed note, or at the top level for the document root. */
-  const appendChildren = (parentNoteId: NoteId | null, notes: readonly NewNote[]): Promise<NoteId[]> =>
-    updateDocument(() => {
-      if (hasLineBreak(notes)) {
-        throw new IneligibleOperationError('Note text cannot contain a line break.');
-      }
-      const parent = parentNoteId === null ? null : $requireNote(parentNoteId);
-      if (notes.length === 0) {
-        return [];
-      }
-      if (parent) {
-        return $appendNewNotes($getOrCreateChildList(parent), notes);
-      }
-      return $appendNewNotes($requireRootContentList(), notes, $getDocumentPlaceholder());
-    });
-
-  const refresh = (forceRoot = false) => {
+  const refresh = (forceDocument = false) => {
     pending = false;
     if (!started || disposed) {
       return;
     }
-
-    let capabilitiesChanged = false;
-    let rootChanged = forceRoot;
-    const addressedListeners = new Set<() => void>();
-
     if (!sourceReady) {
-      publishUnavailable(forceRoot);
+      publishUnavailable(forceDocument);
       return;
     }
 
-    if (rootListeners.size > 0 && rootDirty) {
-      rootDirty = false;
-      const next = readRootObservation();
-      rootChanged ||= rootValues == null || next == null
-        || rootValues.childListType !== next.childListType
-        || !sameIds(rootValues.childIds, next.childIds);
-      rootValues = next;
-    }
-
+    let capabilitiesChanged = false;
+    const documentChanged = forceDocument || documentDirty;
+    documentDirty = false;
     if (capabilityListeners.size > 0 && capabilitiesDirty) {
       capabilitiesDirty = false;
       const next = readCapabilityObservation();
@@ -439,25 +298,11 @@ export function createLexicalEditorSessionRuntime({
       capabilityValues = next;
     }
 
-    if (addressedNotesDirty) {
-      addressedNotesDirty = false;
-      for (const [noteId, observation] of addressedNotes) {
-        const next = readNoteObservation(noteId);
-        if (observation.values === undefined || next === undefined || !addressedNoteValuesEqual(observation.values, next)) {
-          observation.values = next;
-          for (const listener of observation.listeners) {
-            addressedListeners.add(listener);
-          }
-        }
-      }
-    }
-
-    // Refresh observations before invoking listeners, which may mutate notes.
+    // Refresh observations before invoking listeners, which may change the document.
     if (capabilitiesChanged) {
       notify(capabilityListeners);
     }
-    notify(addressedListeners);
-    if (rootChanged) notify(rootListeners);
+    if (documentChanged) notify(documentListeners);
   };
 
   const schedule = () => {
@@ -526,119 +371,20 @@ export function createLexicalEditorSessionRuntime({
       return;
     }
     disposed = true;
-    documentLifetime.abort();
     stop();
     unregisterHistory();
     unregisterHistory = () => {};
     capabilityListeners.clear();
-    addressedNotes.clear();
-    rootListeners.clear();
+    documentListeners.clear();
   };
 
-  const rootNote = createDocumentNote(docId, {
-    isActive: () => started,
-    signal: documentLifetime.signal,
-    content: {
-      getChildren: () => {
-        if (!started || disposed || !sourceReady) {
-          throw new NoteUnavailableError(docId);
-        }
-        return editor.getEditorState()
-          .read(() => $getChildNoteIds($requireRootContentList()), { editor })
-          .map(createNoteRef);
-      },
-      getChildListType: () => {
-        if (!started || disposed || !sourceReady) {
-          throw new NoteUnavailableError(docId);
-        }
-        return editor.getEditorState().read(() => $getListTypeOfList($requireRootContentList()), { editor });
-      },
-      appendChildren: (notes: readonly NewNote[]) => appendChildren(null, notes),
-      subscribe: (listener) => {
-        if (rootListeners.size === 0) rootValues = readRootObservation();
-        const registration = () => {
-          if (rootListeners.has(registration)) listener();
-        };
-        rootListeners.add(registration);
-        return () => {
-          if (!rootListeners.delete(registration)) return;
-          if (rootListeners.size === 0) {
-            rootDirty = false;
-            rootValues = null;
-          }
-        };
-      },
-    },
-  });
-
-  function createNoteRef(noteId: NoteId): EditorNote {
-    const kind = () => 'editor-note' as const;
-    const handle: EditorNote = {
-      getId: () => noteId,
-      getKind: kind,
-      as: createNoteAs(noteId, kind, () => handle),
-      getParent: () => {
-        const parentId = requireAddressedNote(noteId, $getParentNoteId);
-        return parentId === null ? rootNote.content : createNoteRef(parentId);
-      },
-      getChildren: () => requireAddressedNote(noteId, $getNestedChildNoteIds).map(createNoteRef),
-      appendChildren: (notes) => appendChildren(noteId, notes),
-      getText: () => requireAddressedNote(noteId, getNoteOwnText),
-      getBody: () => requireAddressedNote(noteId, getNoteBodyText),
-      getFolded: () => requireAddressedNote(noteId, $isNoteFolded),
-      getChecked: () => requireAddressedNote(noteId, (note) => $getNoteChecked(note) === true),
-      getChildListType: () => requireAddressedNote(noteId, $getNestedListType),
-      canToggleFold: () => writable() && readAddressedNote(noteId, (note) => note !== null && noteHasChildren(note)),
-      canToggleChecked: () => writable() && readAddressedNote(noteId, (note) => note !== null && $canToggleChecked(note)),
-      canSetChildListType: () => writable() && readAddressedNote(noteId, (note) => note !== null && noteHasChildren(note)),
-      toggleFold: () => updateAddressedNote(noteId, (note) => {
-        if (!noteHasChildren(note)) {
-          throw new IneligibleOperationError('Only a note with children can fold.');
-        }
-        $setNoteFolded(note, !$isNoteFolded(note));
-      }),
-      toggleChecked: () => updateAddressedNote(noteId, (note) => $asNoteOperation(() => $setNotesChecked([note], 'toggle'))),
-      setChildListType: (listType) => updateAddressedNote(noteId, (note) => {
-        if (!noteHasChildren(note)) {
-          throw new IneligibleOperationError('Only a note with children has a child list.');
-        }
-        $asNoteOperation(() => $applyNoteOperations([{ op: 'setListType', target: noteId, listType }]));
-      }),
-      getChildListTypeChanges: () => {
-        const changes = requireAddressedNote(noteId, $childListTypeChanges);
-        return editor.isEditable() ? changes : [];
-      },
-      zoom: () => {
-        if (readAddressedNote(noteId, (note) => note !== null)) {
-          editor.dispatchCommand(ZOOM_TO_NOTE_COMMAND, { noteId });
-        }
-      },
-      subscribe: (listener) => {
-        if (disposed) {
-          return () => {};
-        }
-        let observation = addressedNotes.get(noteId);
-        if (!observation) {
-          observation = {
-            listeners: new Set(),
-            values: readNoteObservation(noteId),
-          };
-          addressedNotes.set(noteId, observation);
-        }
-        const registration = () => {
-          if (observation.listeners.has(registration)) listener();
-        };
-        observation.listeners.add(registration);
-        return () => {
-          if (!observation.listeners.delete(registration)) return;
-          if (observation.listeners.size === 0) {
-            addressedNotes.delete(noteId);
-          }
-        };
-      },
-    };
-    return Object.freeze(handle);
-  }
+  const readNote = <T>(noteId: NoteId, read: (note: ListItemNode) => T, missing: T): T => {
+    if (!available()) return missing;
+    return editor.getEditorState().read(() => {
+      const note = $findNoteById(noteId);
+      return note ? read(note) : missing;
+    }, { editor });
+  };
 
   const editorSession: EditorSession = {
     documentId: docId,
@@ -665,9 +411,31 @@ export function createLexicalEditorSessionRuntime({
         }
       };
     },
-    noteRef: createNoteRef,
-    root: rootNote,
+    notes: createNotes(server, document),
+    document,
+    subscribe: (listener) => {
+      if (disposed) return () => {};
+      const registration = () => {
+        if (documentListeners.has(registration)) listener();
+      };
+      documentListeners.add(registration);
+      return () => {
+        documentListeners.delete(registration);
+      };
+    },
     view: {
+      zoom: (noteId) => {
+        if (readNote(noteId, () => true, false)) editor.dispatchCommand(ZOOM_TO_NOTE_COMMAND, { noteId });
+      },
+      getFolded: (noteId) => readNote(noteId, $isNoteFolded, false),
+      canToggleFold: (noteId) => writable() && readNote(noteId, noteHasChildren, false),
+      toggleFold: (noteId) => {
+        if (!writable()) return;
+        editor.update(() => {
+          const note = $findNoteById(noteId);
+          if (note && noteHasChildren(note)) $setNoteFolded(note, !$isNoteFolded(note));
+        });
+      },
       zoomOut: () => {
         if (started && !disposed && sourceReady) editor.dispatchCommand(ZOOM_OUT_COMMAND, undefined);
       },
@@ -734,16 +502,13 @@ export function createLexicalEditorSessionRuntime({
 
     unregisterSource = mergeRegister(
       editor.registerUpdateListener(({ dirtyElements, dirtyLeaves }) => {
-        if (dirtyElements.size > 0 || dirtyLeaves.size > 0) {
-          if (rootListeners.size > 0) rootDirty = true;
-          if (addressedNotes.size > 0) {
-            addressedNotesDirty = true;
-          }
+        if ((dirtyElements.size > 0 || dirtyLeaves.size > 0) && documentListeners.size > 0) {
+          documentDirty = true;
         }
         if (capabilityListeners.size > 0) {
           capabilitiesDirty = true;
         }
-        if (capabilitiesDirty || addressedNotesDirty || rootDirty) {
+        if (capabilitiesDirty || documentDirty) {
           schedule();
         }
       }),
@@ -757,15 +522,12 @@ export function createLexicalEditorSessionRuntime({
       editor.registerEditableListener(() => {
         capabilityValues = undefined;
         capabilitiesDirty = capabilityListeners.size > 0;
-        for (const observation of addressedNotes.values()) observation.values = undefined;
-        addressedNotesDirty = addressedNotes.size > 0;
+        documentDirty = documentListeners.size > 0;
         schedule();
       }),
     );
 
     capabilitiesDirty = capabilityListeners.size > 0;
-    addressedNotesDirty = addressedNotes.size > 0;
-    rootDirty = rootListeners.size > 0;
     refresh(true);
     return stop;
   };
@@ -776,12 +538,11 @@ export function createLexicalEditorSessionRuntime({
     }
     sourceReady = nextReady;
     if (!sourceReady) {
-      publishUnavailable();
+      publishUnavailable(true);
       return;
     }
     capabilitiesDirty = capabilityListeners.size > 0;
-    addressedNotesDirty = addressedNotes.size > 0;
-    rootDirty = rootListeners.size > 0;
+    documentDirty = documentListeners.size > 0;
     if (started) {
       schedule();
     }
@@ -793,14 +554,16 @@ export function createLexicalEditorSessionRuntime({
 export function useLexicalEditorSession({
   editor,
   docId,
+  server,
+  persist,
   ready: sourceReady = false,
 }: UseLexicalEditorSessionOptions): EditorSession {
   const lifecycle = useMemo(
     () => ({
       generation: 0,
-      runtime: createLexicalEditorSessionRuntime({ editor, docId }),
+      runtime: createLexicalEditorSessionRuntime({ editor, docId, server, persist }),
     }),
-    [docId, editor],
+    [docId, editor, server, persist],
   );
   const { runtime } = lifecycle;
   useEffect(() => {

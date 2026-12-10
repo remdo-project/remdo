@@ -1,8 +1,8 @@
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useEffect } from 'react';
 import { Header, Menu, MenuItem, MenuSection } from 'react-aria-components';
-import { IneligibleOperationError } from '#note-sdk';
-import type { NoteListType, EditorSession, EditorNote } from '#note-sdk';
+import { NoteRefusal } from '#note-sdk';
+import type { EditorSession, NoteId, NoteListType } from '#note-sdk';
 import { useZoomNoteId } from '#client/editor/view/EditorViewProvider';
 import { useNoteMenuState } from './useNoteMenuState';
 import { handleNoteMenuShortcut } from './note-menu-shortcuts';
@@ -30,9 +30,8 @@ const renderShortcutLabel = (label: string, shortcut: string) => {
 };
 
 interface NoteMenuProps {
-  note: EditorNote;
-  view: EditorSession['view'];
-  selection: EditorSession['selection'];
+  noteId: NoteId;
+  session: EditorSession;
   editorRoot: HTMLElement | null;
   closeMenu: () => void;
   focusRoot: () => void;
@@ -40,27 +39,29 @@ interface NoteMenuProps {
   editable: boolean;
 }
 
-export function NoteMenu({ note, view, selection, editorRoot, closeMenu, focusRoot, editable }: NoteMenuProps) {
-  const state = useNoteMenuState(note);
+export function NoteMenu({ noteId, session, editorRoot, closeMenu, focusRoot, editable }: NoteMenuProps) {
+  const { view, selection } = session;
+  const state = useNoteMenuState(session, noteId);
   const zoomNoteId = useZoomNoteId();
   // Folding does not offer the zoom root, whose children stay visible anyway.
-  const canToggleFold = state !== null && state.canToggleFold && note.getId() !== zoomNoteId;
+  const canToggleFold = state !== null && state.canToggleFold && noteId !== zoomNoteId;
 
   const runAction = (operation: () => void | Promise<void>) => {
     focusRoot();
     // A collaborator may change the note after the menu opened; that race is not a failure.
     void Promise.resolve(operation()).catch((error: unknown) => {
-      if (!(error instanceof IneligibleOperationError)) throw error;
+      if (!(error instanceof NoteRefusal)) throw error;
     });
     closeMenu();
   };
-  const triggerFoldToggle = () => runAction(note.toggleFold);
+  const triggerFoldToggle = () => runAction(() => view.toggleFold(noteId));
   // eslint-disable-next-line no-restricted-syntax -- SDK selection operation, not Lexical's node toggle.
-  const triggerToggleChecked = () => runAction(() => selection.toggleChecked({ noteId: note.getId() }));
-  const triggerZoom = () => runAction(note.zoom);
+  const triggerToggleChecked = () => runAction(() => selection.toggleChecked({ noteId }));
+  const triggerZoom = () => runAction(() => view.zoom(noteId));
   const triggerZoomOut = () => runAction(view.zoomOut);
   const triggerFoldViewToLevel = (level: number) => runAction(() => view.foldToLevel(level));
-  const convertChildList = (listType: NoteListType) => runAction(() => note.setChildListType(listType));
+  const convertChildList = (listType: NoteListType) =>
+    runAction(() => session.notes.note(`${session.documentId}_${noteId}`).setListType(listType).then(() => {}));
   const actions = {
     foldViewToLevel: editable ? triggerFoldViewToLevel : undefined,
     toggleFold: canToggleFold ? triggerFoldToggle : undefined,
@@ -94,7 +95,7 @@ export function NoteMenu({ note, view, selection, editorRoot, closeMenu, focusRo
 
   if (!state) return null;
   const foldLabel = state.folded ? 'Unfold' : 'Fold';
-  const listActions = listTypeOptions.filter((option) => state.childListTypeChanges.includes(option.type));
+  const listActions = listTypeOptions.filter((option) => (state.childListTypeChanges ?? []).includes(option.type));
 
   return (
     <div onKeyDown={handleMenuKeyDown}>
@@ -103,7 +104,7 @@ export function NoteMenu({ note, view, selection, editorRoot, closeMenu, focusRo
         autoFocus
         className="remdo-menu"
         data-note-menu
-        data-note-menu-note-id={note.getId()}
+        data-note-menu-note-id={noteId}
       >
         <MenuSection>
           <Header data-note-menu-section="note">Note</Header>

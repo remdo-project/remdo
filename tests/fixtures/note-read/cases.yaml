@@ -1,0 +1,131 @@
+# Each case: a notebook document's text, the note to read named by its text (or README.md for the
+# document), Read's depth and whether it gives runs, and what it reads. A reference reads as
+# README.md for the document's path, as the ID it ends in when that's an ID the text writes, and as
+# cache otherwise. Python (backend/workspaces/test_read_cases.py) reads the file through the notes
+# API, the browser (src/headless/outline-tree/read-notes.spec.ts) its outline tree.
+
+- name: a document gives its notes' markers, numbers counted on past a body, and checked states
+  source: |
+    1. a
+    2. b
+
+    > c
+
+    3) d
+    - [x] e
+    - ~~f~~
+    ## g
+  target: README.md
+  depth: 1
+  read:
+    ref: README.md
+    kind: document
+    text: README
+    operations: [read, insert, setListType, setContent, ensureId]
+    children:
+      - {ref: cache, kind: outlineNote, text: a, operations: [read, insert, move, delete, setText, setListType, setChecked, ensureId], marker: {kind: number, number: 1, headingLevel: null, checkbox: false}, checked: false, hasChildren: false}
+      - {ref: cache, kind: outlineNote, text: b, operations: [read, insert, move, delete, setText, setListType, setChecked, ensureId], marker: {kind: number, number: 2, headingLevel: null, checkbox: false}, checked: false, hasChildren: false}
+      - {ref: cache, kind: body, text: "> c", operations: [read, move, delete, setText], hasChildren: false}
+      - {ref: cache, kind: outlineNote, text: d, operations: [read, insert, move, delete, setText, setListType, setChecked, ensureId], marker: {kind: number, number: 3, headingLevel: null, checkbox: false}, checked: false, hasChildren: false}
+      - {ref: cache, kind: outlineNote, text: e, operations: [read, insert, move, delete, setText, setListType, setChecked, ensureId], marker: {kind: bullet, number: null, headingLevel: null, checkbox: true}, checked: true, hasChildren: false}
+      - {ref: cache, kind: outlineNote, text: f, operations: [read, insert, move, delete, setText, setListType, setChecked, ensureId], marker: {kind: bullet, number: null, headingLevel: null, checkbox: false}, checked: true, hasChildren: false}
+      - {ref: cache, kind: outlineNote, text: g, operations: [read, insert, move, delete, setText, setListType, setChecked, ensureId], marker: {kind: heading, number: null, headingLevel: 2, checkbox: false}, checked: false, hasChildren: false}
+
+- name: a note reads its children to the depth asked, saying whether there are more below
+  source: |
+    - a
+        - b
+            - c
+        - d
+  target: a
+  depth: 1
+  read:
+    ref: cache
+    kind: outlineNote
+    text: a
+    operations: [read, insert, move, delete, setText, setListType, setChecked, ensureId]
+    marker: {kind: bullet, number: null, headingLevel: null, checkbox: false}
+    checked: false
+    children:
+      - {ref: cache, kind: outlineNote, text: b, operations: [read, insert, move, delete, setText, setListType, setChecked, ensureId], marker: {kind: bullet, number: null, headingLevel: null, checkbox: false}, checked: false, hasChildren: true}
+      - {ref: cache, kind: outlineNote, text: d, operations: [read, insert, move, delete, setText, setListType, setChecked, ensureId], marker: {kind: bullet, number: null, headingLevel: null, checkbox: false}, checked: false, hasChildren: false}
+
+- name: a body at the depth limit has no children, and below it an empty list
+  source: |
+    - a
+
+      body
+  target: a
+  depth: 2
+  read:
+    ref: cache
+    kind: outlineNote
+    text: a
+    operations: [read, insert, move, delete, setText, setListType, setChecked, ensureId]
+    marker: {kind: bullet, number: null, headingLevel: null, checkbox: false}
+    checked: false
+    children:
+      - {ref: cache, kind: body, text: body, operations: [read, move, delete, setText], children: []}
+
+- name: runs give a note's name and runs and a body's blocks
+  source: |
+    - due:: **soon**
+
+      one
+      two
+
+      ```
+      code
+      ```
+  target: README.md
+  depth: 2
+  runs: true
+  read:
+    ref: README.md
+    kind: document
+    text: README
+    operations: [read, insert, setListType, setContent, ensureId]
+    children:
+      - ref: cache
+        kind: outlineNote
+        text: "due:: **soon**"
+        operations: [read, insert, move, delete, setText, setListType, setChecked, ensureId]
+        marker: {kind: bullet, number: null, headingLevel: null, checkbox: false}
+        checked: false
+        name: due
+        runs: [{kind: text, text: soon, marks: [bold]}]
+        children:
+          - {ref: cache, kind: body, text: "one two\n\n```\ncode\n```", operations: [read, move, delete, setText], blocks: [[{kind: text, text: one two, marks: []}], [{kind: verbatim, text: "```\ncode\n```"}]], hasChildren: false}
+
+- name: a note and a document with an ID of their own read by it, and a shared ID by the cache ID
+  source: |
+    - id:: d0c1
+    - a
+        - id:: k3x9
+    - b
+        - id:: s5h7
+    - c
+        - id:: s5h7
+  target: README.md
+  depth: 1
+  read:
+    ref: d0c1
+    kind: document
+    text: README
+    operations: [read, insert, setListType, setContent, ensureId]
+    children:
+      - {ref: k3x9, kind: outlineNote, text: a, operations: [read, insert, move, delete, setText, setListType, setChecked, ensureId], marker: {kind: bullet, number: null, headingLevel: null, checkbox: false}, checked: false, hasChildren: false}
+      - {ref: s5h7, kind: outlineNote, text: b, operations: [read, insert, move, delete, setText, setListType, setChecked, ensureId], marker: {kind: bullet, number: null, headingLevel: null, checkbox: false}, checked: false, hasChildren: false}
+      - {ref: cache, kind: outlineNote, text: c, operations: [read, insert, move, delete, setText, setListType, setChecked, ensureId], marker: {kind: bullet, number: null, headingLevel: null, checkbox: false}, checked: false, hasChildren: false}
+
+- name: a document read to no depth keeps its path reference
+  source: |
+    - id:: d0c1
+    - a
+  target: README.md
+  depth: 0
+  read:
+    ref: README.md
+    kind: document
+    text: README
+    operations: [read, insert, setListType, setContent, ensureId]

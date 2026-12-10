@@ -53,7 +53,7 @@ redesign's vocabulary when the redesign lands.
   wanted: recent notebooks for an empty query, fuzzy name matching, and
   searching other notebooks cached offline.
 - **Unopened documents.** Settle host-owned acquisition of non-current documents,
-  content retention, and offline availability under the [editor-session read boundary](specs/outliner/editor-session.md#state-and-observation).
+  content retention, and offline availability under the [editor-session read boundary](specs/outliner/editor-session.md#notes).
   Reassess document-specific kinds
   against the [app metadata](architecture.md#app-metadata) and [offline inventory](architecture.md#future). The retired
   projection-backed implementation remains historical evidence. Once decided,
@@ -150,19 +150,7 @@ Steps, in order:
    and the Sentry event for refused room loads and saves, accepting that its
    issues regroup; the migration runs the live models, so they keep the old
    name until then.
-3. **Note API.** Alongside step 2, give the
-   editor the [note operations](specs/outliner/note-operations.md)
-   files already have, so the MCP server, the menu, the toolbars and later
-   plugins act on notes alike. Python applies them to files and the browser to
-   the open document's outline tree, which child list types, toggling checked,
-   indent, outdent, move up and move down already use. What remains is `Notes`
-   and note handles, routing each reference to the editor or the notes API,
-   replacing the [editor session](specs/outliner/editor-session.md)'s kinds
-   (its document root, editor note and collection); the menu, search and Home
-   move onto them. Set content given as replacements needs the file's text, so
-   it goes to the notes API, as does Ensure ID until the browser knows the
-   notebook's other IDs: it would keep an ID another document shares.
-4. **Tracking cleanup.** Fold into their owners or remove what this migration
+3. **Tracking cleanup.** Fold into their owners or remove what this migration
    made obsolete in this record, the [legacy backlog](legacy-backlog.md) and the format's
    Follow-up, then delete this section.
 
@@ -379,13 +367,8 @@ removal; an accepted interface change must still keep ChatGPT's published contra
 
 ### SDK
 
-- **Shared note implementation.** The non-editor kinds use the
-  [shared note implementation](dev/sdk.md#note-kinds); editor notes stay with their adapter.
-  Avoid a runtime descriptor framework and a generic property API; add untyped
-  properties only if user-defined types become a product feature.
-
-- **Non-editor sources.** [Account roots](specs/outliner/note-model.md#definitions) have no SDK kind, and no
-  consumer reads ownership yet. Use the [external-source examples](#cross-source-discovery) to
+- **Non-editor sources.** No consumer reads
+  [account root](specs/outliner/note-model.md#definitions) ownership yet. Use the [external-source examples](#cross-source-discovery) to
   test the same role for a scope such as a mailbox or calendar. Settle which
   account root owns an aggregate across servers, and the owner under the
   [no-login mode](specs/access/access-control.md#future). Additional runtime kinds remain undecided.
@@ -399,18 +382,16 @@ removal; an accepted interface change must still keep ChatGPT's published contra
   update the design guidance, affected behavior owners, and the executable
   [editor showcase](../src/note-sdk/note-sdk-showcase.spec.ts) with each
   changed decision. Before closing the SDK work, reconcile those artifacts with
-  the final choices and explicitly track any remaining gaps. With account
-  metadata gone, the name, parent, rename and delete of an editor session's
-  document root have no source and read as unavailable; decide whether the
-  root keeps them.
+  the final choices and explicitly track any remaining gaps.
   Add external-source and saved-filter consumer examples when real host support
   exists.
 
 - **Note-centered SDK consumer boundary.** The
   [editor session](specs/outliner/editor-session.md) now owns the first
   settled slice around the shared [note model](specs/outliner/note-model.md):
-  addressed-note access and observation, observable action capabilities, and
-  semantic operations. [Search](specs/outliner/search.md) requests results through
+  notes read and changed through the note operations wherever they are held,
+  document observation, observable action capabilities, and semantic
+  operations. [Search](specs/outliner/search.md) requests results through
   the editor session. The [mobile toolbar](specs/outliner/mobile-toolbar.md) and [quick action menu](specs/outliner/menu.md) consume its
   capabilities and operations; editor bindings resolve menu targets to stable
   note identity.

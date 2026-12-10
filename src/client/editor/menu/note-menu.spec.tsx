@@ -1,4 +1,4 @@
-import { $getNoteByText, getNoteElement, getNoteKey, meta, placeCaretAtNote } from '#tests';
+import { $getNoteByText, getNoteElement, getNoteKey, meta, noteHandle, placeCaretAtNote, readOutline } from '#tests';
 import { fireEvent, waitFor } from '@testing-library/react';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
@@ -94,8 +94,8 @@ describe('quick action menu (docs/specs/outliner/menu.md)', () => {
     await remdo.dispatchCommand(OPEN_NOTE_MENU_COMMAND, { noteItemKey: getNoteKey(remdo, 'note1') });
     await waitFor(() => expect(document.querySelector('[data-note-menu-note-id="note1"]')).not.toBeNull());
 
-    await remdo.editorSession.noteRef('note1').setChildListType('check');
-    await remdo.editorSession.noteRef('note1').toggleFold();
+    await noteHandle(remdo, 'note1').setListType('check');
+    remdo.editorSession.view.toggleFold('note1');
 
     await waitFor(() => {
       expect(document.querySelector('[data-note-menu-item="list-check"]')).toBeNull();
@@ -116,9 +116,9 @@ describe('quick action menu (docs/specs/outliner/menu.md)', () => {
 
     await waitFor(() => {
       expect(document.querySelector('[data-note-menu]')).toBeNull();
-      expect(remdo.editorSession.noteRef('note2').getFolded()).toBe(true);
+      expect(remdo.editorSession.view.getFolded('note2')).toBe(true);
     });
-    expect(remdo.editorSession.noteRef('note1').getFolded()).toBe(false);
+    expect(remdo.editorSession.view.getFolded('note1')).toBe(false);
   });
 
   it('closes when its addressed note disappears', meta({ fixture: 'flat' }), async ({ remdo }) => {
@@ -222,10 +222,11 @@ describe('quick action menu (docs/specs/outliner/menu.md)', () => {
     });
 
     remdo.editor.update(() => $getNoteByText('note3').remove(), { discrete: true });
+    const before = readOutline(remdo);
     fireEvent.click(convert);
 
     await waitFor(() => expect(document.querySelector('[data-note-menu]')).toBeNull());
-    expect(remdo.editorSession.noteRef('note2').getChildListType()).toBeNull();
+    expect(readOutline(remdo)).toEqual(before);
   });
 
   it(
