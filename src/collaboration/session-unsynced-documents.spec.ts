@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LOCAL_CACHE_ORIGIN } from '#collaboration/local-persistence';
 import * as Y from 'yjs';
+import type { LocalPersistenceStatus } from '#collaboration/runtime';
 import { CollabSession } from '#collaboration/session';
 import {
   clearUnsyncedLocalChanges,
@@ -11,11 +12,11 @@ import { createMockProvider, createMockProviderFactory } from '#tests-collab/moc
 
 const hasUnsyncedLocalChanges = () => readLocalRisk().length > 0;
 
-function createSession(docId: string) {
+function createSession(docId: string, cache: LocalPersistenceStatus = 'enabled') {
   const docMap = new Map<string, Y.Doc>([[docId, new Y.Doc()]]);
   const mock = createMockProvider();
   mock.synced = true;
-  mock.localPersistenceStatus = 'enabled';
+  mock.localPersistenceStatus = cache;
   const session = new CollabSession({
     docId,
     room: docId,
@@ -222,15 +223,26 @@ describe('collaboration session unsynced document ledger', () => {
     expect(hasUnsyncedLocalChanges()).toBe(true);
   });
 
-  it('drops the mark of a session that dies dirty with no cache holding its edits', () => {
-    const { mock, session } = createSession('doc-a');
-    mock.localPersistenceStatus = 'error';
+  it('drops the mark of a session that dies dirty with a cache that never opened', () => {
+    const { mock, session } = createSession('doc-a', 'error');
     mock.hasLocalChanges = true;
     mock.emit('local-changes', true);
 
     session.destroy();
 
     expect(hasUnsyncedLocalChanges()).toBe(false);
+  });
+
+  it('keeps the mark of a session whose cache failed after it held edits', () => {
+    const { mock, session } = createSession('doc-a');
+    mock.hasLocalChanges = true;
+    mock.emit('local-changes', true);
+    mock.localPersistenceStatus = 'error';
+    mock.emit('local-persistence-status', 'error');
+
+    session.destroy();
+
+    expect(hasUnsyncedLocalChanges()).toBe(true);
   });
 
   it('clears the mark only when the provider acknowledges the document', () => {

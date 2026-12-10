@@ -78,6 +78,7 @@ export class CollabSession {
   private awaitController: AbortController | null = null;
   private cleanup: (() => void) | null = null;
   private providerHadLocalChanges = false;
+  private cacheOpened = false;
   private sawProviderAck = false;
   private unsavedLocalEdits = false;
   // The provider counts cached updates as pending whether or not the server
@@ -187,6 +188,7 @@ export class CollabSession {
         const hasLocalChanges = this.unsavedLocalEdits
           || (((this.sawProviderAck && !readOnly) || this.restoredUnsyncedEdits) && providerUnacked);
         this.recordProviderLocalChanges(hasLocalChanges);
+        if (events.localPersistenceStatus === 'enabled') this.cacheOpened = true;
         const nextState: CollabSnapshot = {
           ...base, hasLocalChanges, hydrated, synced, readOnly,
           localPersistenceStatus: events.localPersistenceStatus ?? 'disabled',
@@ -370,10 +372,12 @@ export class CollabSession {
     this.cleanup = null;
     this.recompute = null;
     // A still-dirty document stays in origin storage until a later provider acknowledges it,
-    // unless no cache holds its edits: then they leave with this session.
-    const uncached = this.state.localPersistenceStatus === 'disabled' || this.state.localPersistenceStatus === 'error';
+    // unless no cache ever opened to hold its edits: then they leave with this session.
+    // A cache that failed after opening may still hold the earlier ones.
+    const uncached = !this.cacheOpened && this.state.localPersistenceStatus !== 'loading';
     if (this.providerHadLocalChanges && uncached) markDocumentSynced(this.accountId, this.state.room);
     this.providerHadLocalChanges = false;
+    this.cacheOpened = false;
     this.sawProviderAck = false;
     this.unsavedLocalEdits = false;
     this.restoredUnsyncedEdits = false;
