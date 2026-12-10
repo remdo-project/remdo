@@ -7,6 +7,7 @@ import { stopKeyboardEvent } from '#client/editor/foundation/keyboard-event';
 import { $placeNotes } from '#client/editor/outline/placement';
 import { $requireRootContentList, resolveContentItemFromNode } from '#client/editor/outline/schema';
 import { $selectItemEdge } from '#client/editor/outline/selection/caret';
+import { $insertFirstNotes } from '#client/editor/outline/selection/split-content-item';
 import { getFirstDescendantListItem } from '#client/editor/outline/selection/tree';
 import { $isCaretOnElementEdgeVisualLine } from '#client/editor/outline/selection/visual-line';
 import { isAnyPopupActive } from '#client/editor/triggers/active-popup';
@@ -30,8 +31,7 @@ export function DocumentTitlePlugin({ enterOutlineRef, focusTitle }: DocumentTit
       let first = getFirstDescendantListItem(list);
       if (action === 'insert') {
         const note = $createListItemNode();
-        if (first) first.insertBefore(note);
-        else list.append(note);
+        $insertFirstNotes(list, [note]);
         $placeNotes([note]);
         first = note;
       }

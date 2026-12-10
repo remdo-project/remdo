@@ -84,6 +84,7 @@ function NotebookDocument({ notebook, notebooks, zoomed, onAccessDenied, onClose
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const [renameOpening, setRenameOpening] = useState<{ name: string; selection?: [number, number] } | null>(null);
   const renameTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const titleButtonRef = useRef<HTMLButtonElement | null>(null);
   const pointerAnchorRef = useRef(0);
   const enterOutlineRef = useRef<EnterOutline>(null);
   const shareTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -112,7 +113,7 @@ function NotebookDocument({ notebook, notebooks, zoomed, onAccessDenied, onClose
   const name = notebook.getText();
   const headingName = formatNavigationLabel(name, Number.POSITIVE_INFINITY);
   const focusTitle = useCallback(() => {
-    renameTriggerRef.current = headingRef.current?.querySelector('button') ?? null;
+    renameTriggerRef.current = titleButtonRef.current;
     setRenameOpening({ name, selection: [name.length, name.length] });
   }, [name]);
   const closeRename = (restoreFocus: boolean) => {
@@ -206,6 +207,7 @@ function NotebookDocument({ notebook, notebooks, zoomed, onAccessDenied, onClose
                 <button
                   aria-label={`Rename notebook: ${headingName}`}
                   hidden={Boolean(renameOpening)}
+                  ref={titleButtonRef}
                   onPointerDown={(event) => {
                     pointerAnchorRef.current = titleCaret(event.currentTarget, event.clientX, event.clientY, name);
                     if (event.pointerType === 'mouse') event.currentTarget.setPointerCapture(event.pointerId);
