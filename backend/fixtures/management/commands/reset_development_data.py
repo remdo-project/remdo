@@ -2,7 +2,6 @@ import sqlite3
 from contextlib import closing
 
 from accounts.models import User
-from django.conf import settings
 from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
@@ -23,8 +22,6 @@ class Command(BaseCommand):
         )
 
     def handle(self, force, **options):
-        if settings.SETTINGS_MODULE != "remdo.development":
-            raise CommandError("The data reset requires development settings.")
         if force and connection.vendor != "sqlite":
             raise CommandError("--force only rebuilds a local SQLite database.")
 
@@ -41,7 +38,8 @@ class Command(BaseCommand):
             if force or connection.vendor != "sqlite":
                 raise
             raise CommandError(
-                f"{exc}\nTo discard all local SQLite data, run pnpm run dev:data-reset --force."
+                f"{exc}\nIf the local data is old or damaged, discard all of it with"
+                " pnpm run dev:data-reset --force."
             ) from exc
 
         with transaction.atomic():

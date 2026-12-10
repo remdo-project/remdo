@@ -11,7 +11,7 @@ from accounts.models import User
 from allauth.account.models import EmailAddress
 from django.core.management import call_command
 from django.db import IntegrityError
-from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings
+from django.test import SimpleTestCase, TestCase, TransactionTestCase
 from workspaces import store
 from workspaces.models import Workspace, WorkspaceMember
 
@@ -40,7 +40,6 @@ class DevelopmentUsersTests(TestCase):
         self.assertEqual(User.objects.count(), 3)
 
 
-@override_settings(SETTINGS_MODULE="remdo.development")
 class DevelopmentResetTests(TransactionTestCase):
     def test_restores_fixtures_and_preserves_unrelated_work(self):
         call_command("setup_development_users")
@@ -52,7 +51,7 @@ class DevelopmentResetTests(TransactionTestCase):
         preserved = Workspace.objects.create(owner=other, name="Keep")
 
         self.client.force_login(admin)
-        call_command("reset_development_data")
+        call_command("reset_development_data", stdout=io.StringIO())
 
         replacement = User.objects.get(email="admin@example.test")
         self.assertNotEqual(replacement.pk, admin.pk)
@@ -126,16 +125,11 @@ class OfflineResetTests(SimpleTestCase):
             ).fetchone()
             self.assertEqual(count, 3)
 
-    def test_full_reset_requires_development_settings_and_a_local_database(self):
-        for env, message in (
-            ({"DJANGO_SETTINGS_MODULE": "remdo.testing"}, "requires development settings"),
-            ({"DATABASE_URL": "postgresql://localhost/unused"}, "only rebuilds a local SQLite"),
-        ):
-            with self.subTest(env=env):
-                result = self.reset("--force", **env)
-                self.assertNotEqual(result.returncode, 0)
-                self.assertIn(message, result.stderr)
-                self.assertFalse(self.database.exists())
+    def test_full_reset_requires_a_local_database(self):
+        result = self.reset("--force", DATABASE_URL="postgresql://localhost/unused")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("only rebuilds a local SQLite", result.stderr)
+        self.assertFalse(self.database.exists())
 
 
 class FixtureWorkspacesTests(TestCase):
