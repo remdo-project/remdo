@@ -94,6 +94,23 @@ class WorkspaceShareView(WorkspacesView):
         return Response(NotebookMemberSerializer(member).data)
 
 
+@method_decorator(never_cache, name="dispatch")
+class WorkspaceMemberView(WorkspacesView):
+    lookup_url_kwarg = "notebook_id"
+    serializer_class = None
+
+    @extend_schema(request=None, responses={204: None})
+    def delete(self, request, notebook_id, member_user_id):
+        """Remove a member, closing their connections; removing a non-member changes nothing."""
+        workspace = self.owned("Only the notebook's owner removes members.")
+        user_id = int(member_user_id)
+        removed, _ = WorkspaceMember.objects.filter(workspace=workspace, user_id=user_id).delete()
+        if removed:
+            notify_access_changed(workspace.pk, user_id)
+            notify_document_list_changed({workspace.owner_id, user_id})
+        return Response(status=204)
+
+
 SETS_LINK = "Only the notebook's owner sets its link."
 
 

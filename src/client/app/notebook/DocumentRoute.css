@@ -219,6 +219,12 @@
   cursor: default;
 }
 
+.document-share-role-remove {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--mantine-color-dark-4);
+}
+
 .document-share-suggestions.document-share-role-options {
   width: max-content;
   min-width: var(--trigger-width);

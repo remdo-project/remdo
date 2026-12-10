@@ -115,23 +115,6 @@ checked against the viewer's own access, as in Notion and Confluence, cannot.
   through the record rather than the viewer's own access, and
   [public audiences](specs/access/access-control.md#future).
 
-### Sharing and delegated access
-
-One model covers people, connected apps, access tokens, and links:
-each grant names a notebook scope and a role, **Can view** or **Can edit**, and
-is capped by its grantor's current access when checked. A stored grant is never
-rewritten when that access changes, and every surface shows the capped role.
-
-Access tokens, [app access](specs/access/access-control.md#app-access), and
-[notebook links](specs/access/access-control.md#notebook-links) implement it
-already. **Viewer role** (step 1) leaves gaps.
-
-1. **Viewer role.** Direct-grant revocation is unbuilt and reuses the closing
-   a role change uses. A member demoted with unsaved edits sees them as still
-   saving rather than refused. A member who can view, opening a notebook no
-   editor has opened, normalizes its empty outline locally, a change the server
-   refuses, so it too shows as saving.
-
 ### Text format migration
 
 Goal: every user's notes are documents in the [RemDo text format](format.md), kept in
@@ -473,6 +456,17 @@ removal; an accepted interface change must still keep ChatGPT's published contra
   informative evidence rather than requirements or a predetermined API, then
   migrate, rewrite, or remove them according to current owners and what remains
   useful.
+
+### Sharing
+
+- **Refused edits stay unsaved for good.** Edits the server never acknowledged
+  stay on a member's device when their role
+  [drops to Can view](specs/access/access-control.md#notebook-sharing), and on
+  a removed member's device too. Each reload shows a demoted member those edits
+  as not saved, and the logout warning counts them for both, with no way to
+  discard them; a removed member can't even open the notebook to see them.
+  Decide how they end: an action that discards them, or dropping the device's
+  copy when access ends.
 
 ### Outliner
 

@@ -1,7 +1,7 @@
 import { Anchor, Avatar, Button, Group, InputBase, Stack, Text, VisuallyHidden } from '@mantine/core';
 import { IconCheck, IconChevronDown } from '@tabler/icons-react';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Button as AriaButton, ComboBox, Input, ListBox, ListBoxItem, Popover, Select, SelectValue } from 'react-aria-components';
+import { Button as AriaButton, ComboBox, Input, ListBox, ListBoxItem, ListBoxSection, Popover, Select, SelectValue } from 'react-aria-components';
 import { Icon } from '#client/ui/Icon';
 import { RemdoDialog } from '#client/ui/RemdoDialog';
 import { createDocumentPath, createLinkFragment } from '#document-routes';
@@ -24,20 +24,30 @@ const LINK_ROLES: LinkRole[] = ['none', 'view'];
 
 const CAN: Record<AppRole, string> = { none: "can't open", view: 'can view', edit: 'can edit' };
 
-function RoleSelect<Role extends AppRole>({ label, value, onChange, isDisabled, roles }: {
+const REMOVE = 'remove';
+
+function RoleSelect<Role extends AppRole>({ label, value, onChange, onRemove, isDisabled, roles }: {
   label: string;
   value: Role;
   onChange: (role: Role) => void;
+  onRemove?: () => void;
   isDisabled?: boolean;
   roles: readonly Role[];
 }) {
-  const items = roles.map((id) => ({ id, label: ROLE_LABELS[id] }));
+  const openRef = useRef(false);
+  const choose = (key: unknown) => {
+    // A closed select also steps through its options by arrow key or typed letter.
+    if (key === REMOVE) {
+      if (openRef.current) onRemove?.();
+    } else if (key !== value) onChange(key as Role);
+  };
   return (
     <Select
       aria-label={label}
       className="document-share-role"
       isDisabled={isDisabled}
-      onChange={(key) => { if (key !== value) onChange(key as Role); }}
+      onChange={choose}
+      onOpenChange={(isOpen) => { openRef.current = isOpen; }}
       value={value}
     >
       <AriaButton className="document-share-role-button">
@@ -45,8 +55,13 @@ function RoleSelect<Role extends AppRole>({ label, value, onChange, isDisabled, 
         <Icon aria-hidden icon={IconChevronDown} size={14} />
       </AriaButton>
       <Popover className="document-share-suggestions document-share-role-options" placement="bottom end">
-        <ListBox className="document-share-suggestions-list" items={items}>
-          {(role) => <ListBoxItem className="document-share-suggestion" id={role.id}>{role.label}</ListBoxItem>}
+        <ListBox className="document-share-suggestions-list">
+          {roles.map((role) => <ListBoxItem className="document-share-suggestion" id={role} key={role}>{ROLE_LABELS[role]}</ListBoxItem>)}
+          {onRemove && (
+            <ListBoxSection className="document-share-role-remove">
+              <ListBoxItem className="document-share-suggestion" id={REMOVE}>Remove access</ListBoxItem>
+            </ListBoxSection>
+          )}
         </ListBox>
       </Popover>
     </Select>
@@ -206,18 +221,29 @@ export function NotebookShareDialog({ notebookId, onClose }: { notebookId: strin
     }
   };
 
-  const changeRole = async (member: NotebookMember, next: MemberRole) => {
+  const changeMember = async (member: NotebookMember, apply: (entry: NotebookEntry) => Promise<string>, failed: string) => {
     if (!notebook) return;
     setRoleChange({ status: 'pending' });
     setState(previous => previous.status === 'success' ? { status: 'idle' } : previous);
     try {
-      const changed = await notebook.shareWith(member.email, next);
-      setRoleChange({ status: 'success', message: `${changed.email} ${CAN[changed.role]} this notebook.` });
+      setRoleChange({ status: 'success', message: await apply(notebook) });
     } catch (failure) {
-      const message = failure instanceof Error ? failure.message : 'Could not change access.';
+      const message = failure instanceof Error ? failure.message : failed;
       setRoleChange({ status: 'error', message: `${member.email}: ${message}` });
     }
   };
+
+  const changeRole = (member: NotebookMember, next: MemberRole) => changeMember(member, async (entry) => {
+    const changed = await entry.shareWith(member.email, next);
+    return `${changed.email} ${CAN[changed.role]} this notebook.`;
+  }, 'Could not change access.');
+
+  const removeMember = (member: NotebookMember) => changeMember(member, async (entry) => {
+    await entry.removeMember(member.memberUserId);
+    // Their row, the select that had focus included, is gone.
+    emailInputRef.current?.focus();
+    return `${member.email} no longer has access.`;
+  }, 'Could not remove access.');
 
   return (
     <RemdoDialog onClose={onClose} title={`Share “${name}”`}>
@@ -244,6 +270,7 @@ export function NotebookShareDialog({ notebookId, onClose }: { notebookId: strin
                     isDisabled={roleChange.status === 'pending'}
                     label={`Access for ${recipient.name || recipient.email}`}
                     onChange={(next) => { void changeRole(recipient, next); }}
+                    onRemove={() => { void removeMember(recipient); }}
                     roles={MEMBER_ROLES}
                     value={recipient.role}
                   />

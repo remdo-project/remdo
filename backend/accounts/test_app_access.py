@@ -106,11 +106,15 @@ class AppAccessTests(TestCase):
             ),
             self.client.post(link, headers=self.bearer()),
         ]
+        removed = self.client.delete(
+            f"/api/notebooks/{self.own.pk}/members/{self.other.pk}", headers=self.bearer()
+        )
         listed = self.client.get("/api/notebooks", headers=self.bearer()).json()
 
         self.assertTrue(Workspace.objects.filter(pk=self.own.pk).exists())
         self.assertEqual((refused.code, str(refused)), ("PERMISSION_DENIED", APPS_CAN_VIEW))
         self.assertEqual((shared.status_code, shared.json()["detail"]), (403, APPS_CAN_VIEW))
+        self.assertEqual((removed.status_code, removed.json()["detail"]), (403, APPS_CAN_VIEW))
         self.assertEqual(WorkspaceMember.objects.get(workspace=self.own).role, "edit")
         self.assertEqual(
             [(response.status_code, response.json()["detail"]) for response in linked],

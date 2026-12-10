@@ -26,6 +26,7 @@ interface CollaborationStatusSnapshot {
   hasLocalChanges: boolean;
   saveRefusal: string | null;
   denial: ConnectionDenial | null;
+  readOnly: boolean;
 }
 
 const SAVE_REFUSALS: Partial<Record<string, string>> = {
@@ -72,7 +73,8 @@ export function buildCollaborationIndicatorViewModel(snapshot: CollaborationStat
     unsaved,
     unsavedOffline: unsaved && server === 'disconnected',
     refusal: (snapshot.denial && DENIAL_REFUSALS[snapshot.denial])
-      ?? (snapshot.saveRefusal === null ? null : (SAVE_REFUSALS[snapshot.saveRefusal] ?? 'Not saved')),
+      ?? (snapshot.saveRefusal === null ? null : (SAVE_REFUSALS[snapshot.saveRefusal] ?? 'Not saved'))
+      ?? (unsaved && snapshot.readOnly ? 'Not saved · you can only view this notebook' : null),
   };
 }
 
@@ -126,6 +128,6 @@ export function buildCollaborationIndicator(snapshot: CollaborationStatusSnapsho
 }
 
 export function useCollaborationIndicator(): StatusDescriptor {
-  const { enabled, connectionStatus, hasLocalChanges, localPersistenceStatus, saveRefusal, denial } = useCollaborationStatus();
-  return buildCollaborationIndicator({ enabled, localPersistenceStatus, connectionStatus, hasLocalChanges, saveRefusal, denial });
+  const { enabled, connectionStatus, hasLocalChanges, localPersistenceStatus, saveRefusal, denial, readOnly } = useCollaborationStatus();
+  return buildCollaborationIndicator({ enabled, localPersistenceStatus, connectionStatus, hasLocalChanges, saveRefusal, denial, readOnly });
 }

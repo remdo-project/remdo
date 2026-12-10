@@ -4,7 +4,7 @@ import { ContentEditable } from '@lexical/react/LexicalContentEditable';
 import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary';
 import { ListPlugin } from '@lexical/react/LexicalListPlugin';
 import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { editorExtension } from '#client/editor/runtime/config';
 import { CollaborationPlugin, useCollaborationStatus, useDocumentUnavailable } from '#client/editor/runtime/collaboration';
 import type { DocumentUnavailable } from '#client/editor/runtime/collaboration';
@@ -125,10 +125,13 @@ function EditorRuntime({
   const editorSession = useLexicalEditorSession({ editor, docId, ready: schemaReady });
   const registerEditorSession = useRegisterEditorSession();
   const unavailable = useDocumentUnavailable();
-  const { denial } = useCollaborationStatus();
+  const { denial, session } = useCollaborationStatus();
   useEffect(() => {
     if (denial === 'access') onAccessDenied?.();
   }, [denial, onAccessDenied]);
+  useLayoutEffect(() => {
+    session.setReadOnly(readOnly === true);
+  }, [session, readOnly]);
   const handleSchemaReadyChange = useCallback((ready: boolean) => {
     setSchemaReady(ready);
   }, []);
