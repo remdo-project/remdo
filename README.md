@@ -133,9 +133,8 @@ Start the application:
 pnpm run dev
 ```
 
-Startup creates the [development accounts](docs/guides/local-development.md#run-main-development) and prepares the backend environment. A
-data reset is not required before signing in. Use [Reset Development Data](docs/guides/local-development.md#reset-development-data) only to
-recreate the fixture users and documents.
+Startup creates the [development accounts](docs/guides/local-development.md#run-main-development) and prepares the backend environment.
+See [Reset Development Data](docs/guides/local-development.md#reset-development-data) to restore fixtures or recover an unusable local database.
 
 Repository defaults work without additional configuration. For local overrides,
 copy `.env.example` to `.env`.

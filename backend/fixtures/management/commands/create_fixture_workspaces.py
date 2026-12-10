@@ -18,23 +18,24 @@ class Command(BaseCommand):
     # Fixture READMEs together outgrow the size of one command-line argument.
     stealth_options = ("stdin",)
 
-    @transaction.atomic
     def handle(self, **options):
-        workspaces = json.load(options.get("stdin", sys.stdin.buffer))
-        emails = {fixture["email"] for fixture in workspaces}
-        emails.update(
-            member["email"] for fixture in workspaces for member in fixture.get("members", [])
+        create_fixture_workspaces(json.load(options.get("stdin", sys.stdin.buffer)))
+
+
+@transaction.atomic
+def create_fixture_workspaces(workspaces):
+    emails = {fixture["email"] for fixture in workspaces}
+    emails.update(
+        member["email"] for fixture in workspaces for member in fixture.get("members", [])
+    )
+    users = {user.email: user for user in User.objects.filter(email__in=emails)}
+    for fixture in workspaces:
+        owner = users[fixture["email"]]
+        fields = {"id": fixture["id"]} if "id" in fixture else {}
+        workspace = Workspace.objects.create(owner=owner, name=fixture["name"], **fields)
+        readme = fixture["readme"].encode()
+        store.commit(workspace, owner, FIXTURE_MESSAGE, {store.README: (None, readme)})
+        WorkspaceMember.objects.bulk_create(
+            WorkspaceMember(workspace=workspace, user=users[member["email"]], role=member["role"])
+            for member in fixture.get("members", [])
         )
-        users = {user.email: user for user in User.objects.filter(email__in=emails)}
-        for fixture in workspaces:
-            owner = users[fixture["email"]]
-            fields = {"id": fixture["id"]} if "id" in fixture else {}
-            workspace = Workspace.objects.create(owner=owner, name=fixture["name"], **fields)
-            readme = fixture["readme"].encode()
-            store.commit(workspace, owner, FIXTURE_MESSAGE, {store.README: (None, readme)})
-            WorkspaceMember.objects.bulk_create(
-                WorkspaceMember(
-                    workspace=workspace, user=users[member["email"]], role=member["role"]
-                )
-                for member in fixture.get("members", [])
-            )

@@ -1,13 +1,19 @@
 import io
 import json
+import sqlite3
+import subprocess
+import sys
+from contextlib import closing
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from accounts.models import User
 from allauth.account.models import EmailAddress
 from django.core.management import call_command
 from django.db import IntegrityError
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings
 from workspaces import store
-from workspaces.models import Workspace
+from workspaces.models import Workspace, WorkspaceMember
 
 
 class DevelopmentUsersTests(TestCase):
@@ -33,7 +39,10 @@ class DevelopmentUsersTests(TestCase):
         self.assertTrue(Workspace.objects.filter(pk=workspace.pk, owner=admin).exists())
         self.assertEqual(User.objects.count(), 3)
 
-    def test_reset_restores_roles_and_preserves_unrelated_accounts(self):
+
+@override_settings(SETTINGS_MODULE="remdo.development")
+class DevelopmentResetTests(TransactionTestCase):
+    def test_restores_fixtures_and_preserves_unrelated_work(self):
         call_command("setup_development_users")
         admin = User.objects.get(email="admin@example.test")
         admin.is_staff = admin.is_superuser = False
@@ -42,13 +51,91 @@ class DevelopmentUsersTests(TestCase):
         other = User.objects.create_user("other@example.test", "other-password")
         preserved = Workspace.objects.create(owner=other, name="Keep")
 
-        call_command("setup_development_users", reset=True)
+        self.client.force_login(admin)
+        call_command("reset_development_data")
 
         replacement = User.objects.get(email="admin@example.test")
         self.assertNotEqual(replacement.pk, admin.pk)
         self.assertTrue(replacement.is_staff and replacement.is_superuser)
         self.assertFalse(Workspace.objects.filter(pk=workspace.pk).exists())
         self.assertTrue(Workspace.objects.filter(pk=preserved.pk, owner=other).exists())
+
+        self.assertEqual(self.client.get("/api/current-user").status_code, 403)
+        fixtures = Path(__file__).resolve().parents[2] / "tests/fixtures"
+        expected = {f"fixture: {p.stem}": p.read_bytes() for p in fixtures.glob("*.md")}
+        for name in ("Admin", "User", "Guest"):
+            notebooks = Workspace.objects.filter(
+                owner__first_name=name, name__startswith="fixture: "
+            )
+            self.assertEqual(
+                {n.name: store.read(n, store.README).content for n in notebooks}, expected
+            )
+        self.assertCountEqual(
+            WorkspaceMember.objects.values_list(
+                "workspace__name", "workspace__owner__first_name", "user__first_name", "role"
+            ),
+            [
+                ("shared: user can edit, guest can view", "Admin", "User", "edit"),
+                ("shared: user can edit, guest can view", "Admin", "Guest", "view"),
+                ("shared: user can view", "Admin", "User", "view"),
+                ("shared: admin can view", "User", "Admin", "view"),
+            ],
+        )
+
+
+class OfflineResetTests(SimpleTestCase):
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.database = Path(directory.name) / "django.sqlite3"
+        self.env = {
+            "DJANGO_SETTINGS_MODULE": "remdo.development",
+            "DATA_DIR": directory.name,
+            "APP_ORIGIN": "http://localhost:4000",
+            "COLLAB_SERVER_PORT": "4004",
+            "AUTH_SECRET": "offline-test-auth-secret",
+            "COLLAB_INTERNAL_SECRET": "offline-test-collab-secret",
+            "PATH": "",
+        }
+
+    def reset(self, *args, **env):
+        manage = Path(__file__).resolve().parents[1] / "manage.py"
+        return subprocess.run(
+            [sys.executable, manage, "reset_development_data", *args],
+            env=self.env | env,
+            text=True,
+            capture_output=True,
+        )
+
+    def test_initializes_a_fresh_database_and_recovers_an_unreadable_one(self):
+        fresh = self.reset()
+        self.assertEqual(fresh.returncode, 0, fresh.stderr)
+        broken = b"incompatible development data" * 50
+        self.database.write_bytes(broken)
+
+        result = self.reset()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("--force", result.stderr)
+        self.assertEqual(self.database.read_bytes(), broken)
+
+        rebuilt = self.reset("--force")
+        self.assertEqual(rebuilt.returncode, 0, rebuilt.stderr)
+        with closing(sqlite3.connect(self.database)) as db:
+            (count,) = db.execute(
+                "SELECT COUNT(*) FROM workspaces_workspace WHERE name = 'fixture: tree'"
+            ).fetchone()
+            self.assertEqual(count, 3)
+
+    def test_full_reset_requires_development_settings_and_a_local_database(self):
+        for env, message in (
+            ({"DJANGO_SETTINGS_MODULE": "remdo.testing"}, "requires development settings"),
+            ({"DATABASE_URL": "postgresql://localhost/unused"}, "only rebuilds a local SQLite"),
+        ):
+            with self.subTest(env=env):
+                result = self.reset("--force", **env)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(message, result.stderr)
+                self.assertFalse(self.database.exists())
 
 
 class FixtureWorkspacesTests(TestCase):
