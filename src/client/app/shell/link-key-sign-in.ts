@@ -15,7 +15,11 @@ export function linkSignIn({ pathname, search, hash }: { pathname: string; searc
   if (!key || !docId) return null;
   return {
     href: createSignInPath(createPostAuthNextSearch({ pathname, search })),
-    keep: () => getTabStorage()?.setItem(storageKey(docId), key),
+    keep: (click: Pick<MouseEvent, 'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey'>) => {
+      // A modified click signs in from another tab or window, whose storage this tab's isn't.
+      if (click.altKey || click.ctrlKey || click.metaKey || click.shiftKey) return;
+      getTabStorage()?.setItem(storageKey(docId), key);
+    },
   };
 }
 

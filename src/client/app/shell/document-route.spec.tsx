@@ -13,7 +13,7 @@ afterEach(() => {
 });
 
 it('drops a key kept for a sign-in the visitor returned from unfinished', async () => {
-  linkSignIn({ pathname: '/n/routeDoc', search: '', hash: '#key=kept' })!.keep();
+  linkSignIn({ pathname: '/n/routeDoc', search: '', hash: '#key=kept' })!.keep(new MouseEvent('click'));
   const router = createMemoryRouter([{
     path: '/n/:docRef',
     loader: () => ({ sessionState: { status: 'unauthenticated' }, docId: 'routeDoc', noteId: null, canonicalPath: '/n/routeDoc' }),

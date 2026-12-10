@@ -1,5 +1,6 @@
 import { Button, Container } from '@mantine/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { MouseEvent } from 'react';
 import { Link, useLoaderData } from 'react-router-dom';
 import Editor from '#client/editor/shell/Editor';
 import { EditorViewProvider, useEditorViewActions, useZoomPath } from '#client/editor/view/EditorViewProvider';
@@ -20,7 +21,7 @@ import { useDocumentSearchShortcut } from './useDocumentSearchShortcut';
 type LinkedNotebook = components['schemas']['LinkedNotebook'];
 
 /** Signing in back to the link, keeping its key meanwhile. */
-interface LinkSignIn { href: string; keep: () => void }
+interface LinkSignIn { href: string; keep: (click: MouseEvent<HTMLAnchorElement>) => void }
 
 const NO_OTHER_NOTEBOOKS = [] as const;
 const ignore = () => {};
@@ -57,7 +58,7 @@ export function LinkNotebookRoute({ linkKey, signIn }: { linkKey: string; signIn
   const refuse = useCallback(() => setLinked('refused'), []);
 
   let content = null;
-  if (linked === 'refused') content = <DeadLink signInPath={signIn?.href} />;
+  if (linked === 'refused') content = <DeadLink signIn={signIn} />;
   else if (linked === 'failed') {
     content = <NotebooksError title="Could not open this notebook" onRetry={() => { setLinked('loading'); setAttempt((count) => count + 1); }} />;
   }
@@ -150,14 +151,14 @@ function LinkNotebookDocument({ notebook, linkKey, zoomed, onRefused, signIn }: 
   );
 }
 
-function DeadLink({ signInPath }: { signInPath?: string }) {
+function DeadLink({ signIn }: { signIn?: LinkSignIn }) {
   return (
     <section className="link-view-dead">
       <h1>This link doesn&apos;t open a notebook</h1>
       <p>It may have been reset or turned off, or the notebook may have been deleted. Ask its owner for a new link.</p>
-      {signInPath === undefined
+      {signIn === undefined
         ? <Button component={Link} to="/" variant="default">Go to Home</Button>
-        : <Button color="violet" component="a" href={signInPath}>Sign in</Button>}
+        : <Button color="violet" component="a" href={signIn.href} onClick={signIn.keep}>Sign in</Button>}
     </section>
   );
 }

@@ -104,6 +104,10 @@ test('a signed-out visitor reads a notebook through its link until the owner res
 
     await expect(visitor.getByRole('heading', { name: 'This link doesn\'t open a notebook' })).toBeVisible();
     await expect(visitor.getByRole('textbox', { name: 'Outline' })).toHaveCount(0);
+    // Its Sign in returns to the link too, which then explains itself to whoever signed in.
+    await visitor.locator('.link-view-dead').getByRole('link', { name: 'Sign in' }).click();
+    await visitor.waitForURL(/\/accounts\/login\//u);
+    expect(await visitor.evaluate((key) => sessionStorage.getItem(key), `remdo-link-key:${id}`)).toBe(new URL(link).hash.slice('#key='.length));
     await expect(stranger.getByRole('heading', { name: 'This link doesn\'t open a notebook' })).toBeVisible();
     await stranger.getByRole('link', { name: 'Go to Home' }).click();
     await expect(stranger.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
