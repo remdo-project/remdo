@@ -713,6 +713,7 @@ it('refuses a viewer\'s edits while the room\'s editors keep editing', async () 
 
   expect(roomText('notebook:ws')).toBe('bob');
   expect(bob.document.getText('text').toString()).toBe('bob');
+  expect(await persist(bob)).toBe('persisted');
   expect(text(persisted)).toBe('bob');
 });
 
@@ -766,8 +767,8 @@ it('opens a room read-only to its link and closes only the link\'s connections w
   ann.document.getText('text').insert(0, 'ann');
   await expect.poll(() => visitor.document.getText('text').toString()).toBe('ann');
   visitor.document.getText('text').insert(3, ' visitor');
-  // Handled after the edit sent before it on the same connection; a read-only one never stores.
-  expect(await persist(visitor)).toBe('failed');
+  // Handled after the edit sent before it on the same connection.
+  expect(await persist(visitor)).toBe('persisted');
   expect(roomText('notebook:ws')).toBe('ann');
   const authorized = authorizations;
   linkKey = 'new';
@@ -794,35 +795,44 @@ it.each([
   expectDiagnostics(['[onAuthenticate]']);
 });
 
-it('keeps a link visitor\'s presence out of the room', async () => {
-  linkKey = 'key';
-  const ann = connect('notebook:ws', { cookie: 'user=ann', origin: 'http://remdo.test' });
-  const visitor = connect('notebook:ws', signedOut, 'key');
-  await expect.poll(() => ann.synced && visitor.synced).toBe(true);
-  ann.awareness!.setLocalStateField('user', { name: 'Ann' });
-  await expect.poll(() => visitor.awareness!.getStates().has(ann.document.clientID)).toBe(true);
+const readOnlyConnections = [
+  ['a member who can view', () => {
+    viewers.add('bob');
+    return connect('notebook:ws', { cookie: 'user=bob', origin: 'http://remdo.test' });
+  }],
+  ['a link\'s visitor', () => {
+    linkKey = 'key';
+    return connect('notebook:ws', signedOut, 'key');
+  }],
+] as const;
 
-  visitor.awareness!.setLocalStateField('user', { name: 'Ann (owner)' });
+it.each(readOnlyConnections)('keeps the presence of %s out of the room', async (_, connectReader) => {
+  const ann = connect('notebook:ws', { cookie: 'user=ann', origin: 'http://remdo.test' });
+  const reader = connectReader();
+  await expect.poll(() => ann.synced && reader.synced).toBe(true);
+  ann.awareness!.setLocalStateField('user', { name: 'Ann' });
+  await expect.poll(() => reader.awareness!.getStates().has(ann.document.clientID)).toBe(true);
+
+  reader.awareness!.setLocalStateField('user', { name: 'Ann (owner)' });
   // A removal of Ann's presence, as a hand-built client could send.
-  visitor.awareness!.states.delete(ann.document.clientID);
-  visitor.awareness!.emit('update', [{ added: [], updated: [], removed: [ann.document.clientID] }, 'forged']);
+  reader.awareness!.states.delete(ann.document.clientID);
+  reader.awareness!.emit('update', [{ added: [], updated: [], removed: [ann.document.clientID] }, 'forged']);
   // Handled after the presence sent before it on the same connection.
-  expect(await persist(visitor)).toBe('persisted');
+  expect(await persist(reader)).toBe('persisted');
 
   const room = runtime.server.hocuspocus.documents.get('notebook:ws')!.awareness.getStates();
   expect([...room.keys()]).toEqual([ann.document.clientID]);
 });
 
-it('answers a link visitor\'s persistence request without storing', async () => {
-  linkKey = 'key';
+it.each(readOnlyConnections)('answers the persistence request of %s at once, without storing', async (_, connectReader) => {
   const ann = connect('notebook:ws', { cookie: 'user=ann', origin: 'http://remdo.test' });
-  const visitor = connect('notebook:ws', signedOut, 'key');
-  await expect.poll(() => ann.synced && visitor.synced).toBe(true);
+  const reader = connectReader();
+  await expect.poll(() => ann.synced && reader.synced).toBe(true);
   ann.document.getText('text').insert(0, 'ann');
-  expect(await persist(ann)).toBe('persisted');
+  await expect.poll(() => reader.document.getText('text').toString()).toBe('ann');
   const stored = stores.length;
 
-  expect(await persist(visitor)).toBe('persisted');
+  expect(await persist(reader)).toBe('persisted');
 
   expect(stores).toHaveLength(stored);
 });

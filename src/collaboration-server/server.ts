@@ -473,10 +473,9 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
       connectionConfig.readOnly = canEdit !== true;
       return { userId, accessSubject: viaLink ? LINK_HOLDERS : userId!, accessChangesSeen };
     },
-    // A link's visitors read unseen: their presence would show the room any name they chose,
-    // and a removal could take an editor's cursor away.
-    async beforeHandleAwareness({ context, states, removedClients }) {
-      if ((context as AccessContext | undefined)?.accessSubject !== LINK_HOLDERS) return;
+    // A read-only connection only receives, presence included.
+    async beforeHandleAwareness({ connection, states, removedClients }) {
+      if (!connection?.readOnly) return;
       states.clear();
       removedClients.clear();
     },
@@ -499,11 +498,9 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
     async onStateless({ connection, document, payload }) {
       const message = decodePersistenceMessage(payload);
       if (message?.type !== 'persist') return;
-      // A link's visitor never stores: it has nothing of its own to save, and storing on its request
-      // would let anyone holding a link load the store at will.
-      if ((connection.context as AccessContext).accessSubject === LINK_HOLDERS) {
-        const unsaved = dirty.has(document) || saveRefusals.has(document.name) || deleted.has(document);
-        connection.sendStateless(encodePersistenceMessage({ type: unsaved ? 'persist-failed' : 'persisted', id: message.id }));
+      // A read-only connection only receives, so it has nothing to persist.
+      if (connection.readOnly) {
+        connection.sendStateless(encodePersistenceMessage({ type: 'persisted', id: message.id }));
         return;
       }
       try {

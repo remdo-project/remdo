@@ -396,11 +396,10 @@ A [host without a
 viewer](specs/outliner/editor-session.md#operations-and-ownership), such as the
 [MCP server](specs/integrations/mcp.md), reports a write complete only after a
 persistence barrier, requested after synchronization while the document remains
-attached. Any connection authorized for the document may request it over that
+attached. A connection that can edit the document may request it over that
 connection. It completes only after Django commits the full current state,
 including deletion-only changes, and rejects on persistence failure. A
-link connection's request never stores: it completes when the room has nothing
-unsaved and rejects otherwise.
+read-only connection's request completes at once: it has nothing to persist.
 If an operation fails after changing the document, other than by
 [load-time normalization](specs/editor/lexical-outline.md#runtime-and-persistence-boundaries),
 the host reports the cause and that the write's outcome is unconfirmed: changes

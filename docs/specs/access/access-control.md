@@ -146,9 +146,10 @@ their own role.
 
 Django authorizes each [collaboration connection](../../architecture.md#collaboration-credentials-and-paths) to a notebook's document
 using its browser session; other users are denied before document content loads.
-A member who can view connects read-only: the collaboration server refuses
-their updates. A role change closes the member's open connections to the
-notebook's document, so each reconnects under its new role.
+A member who can view connects read-only. A read-only connection only
+receives: the collaboration server takes none of its updates or presence, so
+others in the notebook don't see it. A role change closes the member's open
+connections to the notebook's document, so each reconnects under its new role.
 
 ### Notebook links
 
@@ -165,11 +166,10 @@ owner can copy the link again; only the owner receives it.
   it already has changes nothing.
 - **Resolution.** Anyone holding the link, signed in or not, reads the
   notebook's name, its owner's display name, and its document, connecting
-  read-only and unseen: no presence of theirs reaches the notebook. The key
-  opens nothing else: note operations, Git, and every other API refuse it. A
-  session that grants access to the notebook keeps its own role, and the key
-  applies only when it grants none. Opening a link never adds the notebook to
-  the visitor's notebooks. **Deterministic.**
+  read-only. The key opens nothing else: note operations, Git, and every other
+  API refuse it. A session that grants access to the notebook keeps its own
+  role, and the key applies only when it grants none. Opening a link never adds
+  the notebook to the visitor's notebooks. **Deterministic.**
 - **Regeneration.** **Reset link** issues a new key while the link is Can view.
 - **Revocation.** Reset and No access end the old key at once and close the
   collaboration connections it opened; members' connections stay open.
