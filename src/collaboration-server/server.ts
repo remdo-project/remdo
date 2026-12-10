@@ -286,7 +286,10 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
 
   function showSaveSucceeded(document: Document, savedRevision: number | undefined) {
     const saved = encodePersistenceMessage({ type: 'save-refused', code: null });
-    if (saveRefusals.delete(document.name)) {
+    if (saveRefusals.has(document.name)) {
+      // A newer change may be a client's replay of the refused edits, which this save doesn't hold.
+      if (dirty.has(document)) return;
+      saveRefusals.delete(document.name);
       document.broadcastStateless(saved);
       return;
     }
