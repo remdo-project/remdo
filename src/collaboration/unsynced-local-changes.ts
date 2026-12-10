@@ -80,22 +80,31 @@ function refusalPrefix(accountId: string): string {
   return `${REFUSED_PREFIX}${encodeURIComponent(accountId)}:`;
 }
 
+function refusalKey(accountId: string, room: string): string {
+  return refusalPrefix(accountId) + room;
+}
+
 export function storedSaveRefusal(accountId: string, room: string): string | null {
-  return getLocalStorage()?.getItem(refusalPrefix(accountId) + room) ?? null;
+  return getLocalStorage()?.getItem(refusalKey(accountId, room)) ?? null;
 }
 
 export function recordSaveRefusal(accountId: string, room: string, code: string | null): void {
   const storage = getLocalStorage();
-  if (code === null) storage?.removeItem(refusalPrefix(accountId) + room);
-  else storage?.setItem(refusalPrefix(accountId) + room, code);
+  if (code === null) storage?.removeItem(refusalKey(accountId, room));
+  else storage?.setItem(refusalKey(accountId, room), code);
 }
 
-/** A null entry warns about another account's copy without disclosing its notebook. */
-export function refusedRooms(accountId: string | null): (string | null)[] {
+export function refusedRooms(accountId: string): string[] {
   const storage = getLocalStorage();
   if (!storage) return [];
-  const prefix = accountId && refusalPrefix(accountId);
-  return storageKeys(storage, REFUSED_PREFIX).map(key => prefix && key.startsWith(prefix) ? key.slice(prefix.length) : null);
+  const prefix = refusalPrefix(accountId);
+  return storageKeys(storage, prefix).map(key => key.slice(prefix.length));
+}
+
+/** Counts every account's refusals, so logout warns about another account's copy without naming it. */
+export function hasSaveRefusals(): boolean {
+  const storage = getLocalStorage();
+  return !!storage && storageKeys(storage, REFUSED_PREFIX).length > 0;
 }
 
 export function clearUnsyncedLocalChanges(): void {

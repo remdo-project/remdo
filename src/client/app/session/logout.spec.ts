@@ -15,8 +15,8 @@ import {
   clearUnsyncedLocalChanges,
   hasUnsyncedLocalChanges,
   markDocumentUnsynced,
+  hasSaveRefusals,
   recordSaveRefusal,
-  refusedRooms,
 } from '#collaboration/unsynced-local-changes';
 
 vi.mock('#client/app/session/session-http', () => ({
@@ -65,7 +65,7 @@ describe('logout', () => {
     await logoutCurrentUser();
 
     expect(hasUnsyncedLocalChanges()).toBe(false);
-    expect(refusedRooms('account')).toEqual([]);
+    expect(hasSaveRefusals()).toBe(false);
   });
 
   it('signs out locally when the server never answers', async () => {

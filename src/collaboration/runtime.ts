@@ -309,10 +309,14 @@ export function createProviderFactory({ visibleOrigin, accountId, linkKey, WebSo
       confirmAfterSync = false;
       network.sendStateless(encodePersistenceMessage({ type: 'confirm-save' }));
     }
-    network.on('synced', ({ state }: { state: boolean }) => network.notify('sync', state));
-    network.on('unsyncedChanges', () => network.notify('local-changes', network.hasUnsyncedChanges));
-    network.on('synced', confirmRecoveredSave);
-    network.on('unsyncedChanges', confirmRecoveredSave);
+    network.on('synced', ({ state }: { state: boolean }) => {
+      network.notify('sync', state);
+      confirmRecoveredSave();
+    });
+    network.on('unsyncedChanges', () => {
+      network.notify('local-changes', network.hasUnsyncedChanges);
+      confirmRecoveredSave();
+    });
     network.on('status', ({ status: next }: { status: string }) => {
       status = next === 'disconnected' ? 'offline' : next === 'connected' ? 'connected' : 'connecting';
       network.notify('connection-status', status);

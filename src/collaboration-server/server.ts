@@ -267,7 +267,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
       if (!response.ok) throw new Error('collaboration.store-failed');
       if (dirty.get(document) === savedRevision) dirty.delete(document);
       forgetRetry(document);
-      showSaveRefusal(document, null, savedRevision);
+      showSaveSucceeded(document, savedRevision);
     } catch (error) {
       if (error instanceof DocumentDeleted) retire(document);
       if (error instanceof FileRefused) {
@@ -283,17 +283,18 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
     }
   }
 
-  function showSaveRefusal(document: Document, code: string | null, savedRevision?: number) {
-    if (code === null) {
-      const requested = awaitingSaveConfirmation.get(document);
-      if (requested !== undefined && (savedRevision ?? 0) < requested) return;
-      awaitingSaveConfirmation.delete(document);
-      if (!saveRefusals.delete(document.name) && requested === undefined) return;
-    } else {
-      awaitingSaveConfirmation.delete(document);
-      if (saveRefusals.get(document.name) === code) return;
-      saveRefusals.set(document.name, code);
-    }
+  function showSaveSucceeded(document: Document, savedRevision: number | undefined) {
+    const requested = awaitingSaveConfirmation.get(document);
+    if (requested !== undefined && (savedRevision ?? 0) < requested) return;
+    awaitingSaveConfirmation.delete(document);
+    if (!saveRefusals.delete(document.name) && requested === undefined) return;
+    document.broadcastStateless(encodePersistenceMessage({ type: 'save-refused', code: null }));
+  }
+
+  function showSaveRefusal(document: Document, code: string) {
+    awaitingSaveConfirmation.delete(document);
+    if (saveRefusals.get(document.name) === code) return;
+    saveRefusals.set(document.name, code);
     document.broadcastStateless(encodePersistenceMessage({ type: 'save-refused', code }));
   }
 

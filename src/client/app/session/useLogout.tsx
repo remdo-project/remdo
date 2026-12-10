@@ -9,7 +9,8 @@ import { readStoredNotebookList } from '#client/app/user-data/current-user-boots
 import { notebookOfRoom } from '#platform/net/notebook-room';
 import { createDocumentPath } from '#document-routes';
 import { normalizeDocumentId } from '#domain/documents/ids';
-import { hasUnsyncedLocalChanges, refusedRooms } from '#collaboration/unsynced-local-changes';
+import { hasSaveRefusals, hasUnsyncedLocalChanges, refusedRooms } from '#collaboration/unsynced-local-changes';
+import type { LogoutLoss } from '#client/ui/UnsyncedLogoutDialog';
 import { forgetAuthenticatedSession } from './client';
 import { logoutCurrentUser } from './logout';
 import { subscribeToSignOut } from './logout-broadcast';
@@ -20,7 +21,7 @@ export interface LogoutController {
   /** The departing route must unmount before session revocation starts. */
   signingOut: boolean;
   /** The local edits the user would discard by signing out. */
-  pendingLoss: ReturnType<typeof localEditsAtRisk>;
+  pendingLoss: LogoutLoss | null;
   /** Starts logout, or asks for confirmation when local edits would be lost. */
   requestLogout: () => void;
   confirmLogout: () => void;
@@ -42,16 +43,17 @@ export function useLogout(): LogoutController {
   return controller;
 }
 
-function localEditsAtRisk(userId: string | null) {
+function localEditsAtRisk(userId: string | null): LogoutLoss | null {
   const unacknowledged = hasUnsyncedLocalChanges();
-  const rooms = refusedRooms(userId);
-  if (!unacknowledged && !rooms.length) return null;
+  const refused = hasSaveRefusals();
+  if (!unacknowledged && !refused) return null;
+  const rooms = userId ? refusedRooms(userId) : [];
   const list = userId && rooms.length ? readStoredNotebookList(userId)?.children : undefined;
   const notebooks = rooms.flatMap(room => {
-    const id = room && normalizeDocumentId(notebookOfRoom(room));
+    const id = normalizeDocumentId(notebookOfRoom(room));
     return id ? [{ href: createDocumentPath(id), name: list?.find(note => note.ref === id)?.text ?? id }] : [];
   });
-  return { unacknowledged, refused: rooms.length > 0, notebooks };
+  return { unacknowledged, refused, notebooks };
 }
 
 function useLogoutController(userId: string | null): LogoutController {
@@ -59,7 +61,7 @@ function useLogoutController(userId: string | null): LogoutController {
   const { key: locationKey } = useLocation();
   // Keep the old route unmounted until navigation commits its replacement.
   const [departingLocationKey, setDepartingLocationKey] = useState<string | null>(null);
-  const [pendingLoss, setPendingLoss] = useState<ReturnType<typeof localEditsAtRisk>>(null);
+  const [pendingLoss, setPendingLoss] = useState<LogoutLoss | null>(null);
 
   const leaveCurrentRoute = useCallback(() => {
     // eslint-disable-next-line react/dom-no-flush-sync -- Editor cleanup must finish before session revocation starts.

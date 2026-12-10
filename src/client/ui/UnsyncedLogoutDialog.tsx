@@ -2,14 +2,16 @@ import { Button, Group, Stack, Text } from '@mantine/core';
 import { Link } from 'react-router-dom';
 import { RemdoDialog } from './RemdoDialog';
 
+export interface LogoutLoss {
+  unacknowledged: boolean;
+  refused: boolean;
+  notebooks: { href: string; name: string }[];
+}
+
 interface UnsyncedLogoutDialogProps {
   onCancel: () => void;
   onConfirm: () => void;
-  loss: {
-    unacknowledged: boolean;
-    refused: boolean;
-    notebooks: { href: string; name: string }[];
-  } | null;
+  loss: LogoutLoss | null;
 }
 
 export default function UnsyncedLogoutDialog({
