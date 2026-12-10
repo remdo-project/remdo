@@ -9,7 +9,6 @@ import * as Y from 'yjs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createCollaborationServer, INTERNAL_SECRET_HEADER } from './server';
 import { DOCUMENT_LIST_KEEPALIVE, DOCUMENT_LIST_KEEPALIVE_INTERVAL_MS, DOCUMENT_LIST_PATH } from '#platform/net/document-list-socket';
-import { decodePersistenceMessage, encodePersistenceMessage } from '#platform/net/persistence-barrier';
 import { LINK_KEY_HEADER } from '#platform/net/notebook-room';
 import { requestPersistence } from '../collaboration/persistence-barrier';
 import { asCollaborationProviderEvents, createProviderFactory, waitForSync } from '../collaboration/runtime';
@@ -286,28 +285,6 @@ it('serializes persistence requests so a deletion made during a save is committe
   expect(text(persisted)).toBe('');
 });
 
-it('confirms a replayed edit only after the save that contains it', async () => {
-  const provider = connect();
-  const confirmed: string[] = [];
-  provider.on('stateless', ({ payload }: { payload: string }) => {
-    const message = decodePersistenceMessage(payload);
-    if (message?.type === 'save-refused' && !message.initial && message.code === null) confirmed.push(text(persisted));
-  });
-  await expect.poll(() => provider.synced).toBe(true);
-  provider.document.getText('text').insert(0, 'old');
-  await expect.poll(() => provider.unsyncedChanges).toBe(0);
-  holdStore = new Promise(resolve => { releaseStore = resolve; });
-  const first = persist(provider);
-  await expect.poll(() => stores.length).toBe(1);
-  provider.document.getText('text').insert(3, ' and replayed');
-  await expect.poll(() => provider.unsyncedChanges).toBe(0);
-  provider.sendStateless(encodePersistenceMessage({ type: 'confirm-save' }));
-  releaseStore!();
-  expect(await first).toBe('persisted');
-  expect(await persist(provider)).toBe('persisted');
-  await expect.poll(() => confirmed).toEqual(['old and replayed']);
-});
-
 it('shares one waiting save among persistence requests made during a save', async () => {
   const provider = connect();
   await expect.poll(() => provider.synced).toBe(true);
@@ -562,29 +539,6 @@ it('tells a notebook room\'s clients why its save was refused until a save succe
   typist.doc.getText('text').insert(0, 'more ');
   expect(await persist(typist.provider)).toBe('persisted');
   await expect.poll(() => [typist.session.snapshot().saveRefusal, joining.session.snapshot().saveRefusal]).toEqual([null, null]);
-});
-
-it('keeps a refusal until a save holds the edits that arrived while it ran', async () => {
-  const provider = connect();
-  const cleared: string[] = [];
-  provider.on('stateless', ({ payload }: { payload: string }) => {
-    const message = decodePersistenceMessage(payload);
-    if (message?.type === 'save-refused' && !message.initial && message.code === null) cleared.push(text(persisted));
-  });
-  await expect.poll(() => provider.synced).toBe(true);
-  notebookReplies = [{ status: 422, body: { code: 'TOO_LARGE' } }];
-  provider.document.getText('text').insert(0, 'refused');
-  expect(await persist(provider)).toBe('failed');
-  holdStore = new Promise(resolve => { releaseStore = resolve; });
-  provider.document.getText('text').insert(0, 'smaller ');
-  const running = persist(provider);
-  await expect.poll(() => stores.length).toBe(2);
-  provider.document.getText('text').insert(0, 'replayed ');
-  await expect.poll(() => provider.unsyncedChanges).toBe(0);
-  releaseStore!();
-  expect(await running).toBe('persisted');
-  expect(await persist(provider)).toBe('persisted');
-  await expect.poll(() => cleared).toEqual(['replayed smaller refused']);
 });
 
 it('keeps a refused save shown to a client reconnecting to its reloaded room until the room saves', async () => {

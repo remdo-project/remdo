@@ -5,7 +5,8 @@ import { createLocalPersistence } from './local-persistence';
 import type { LocalPersistence } from './local-persistence';
 import { CollaborationUnavailableError, DocumentAccessDeniedError, LOAD_REFUSED, STATE_REFUSED } from '#platform/net/collaboration-errors';
 import { recordSaveRefusal, storedSaveRefusal } from './unsynced-local-changes';
-import { decodePersistenceMessage, encodePersistenceMessage } from '#platform/net/persistence-barrier';
+import { requestPersistence } from './persistence-barrier';
+import { decodePersistenceMessage } from '#platform/net/persistence-barrier';
 import * as Y from 'yjs';
 
 export type CollaborationProviderInstance = Provider & { destroy: () => void };
@@ -305,9 +306,15 @@ export function createProviderFactory({ visibleOrigin, accountId, linkKey, WebSo
       hasLocalChanges: { get: () => network.hasUnsyncedChanges },
     });
     function confirmRecoveredSave() {
-      if (!confirmAfterSync || !network.synced || network.hasUnsyncedChanges) return;
+      if (!accountId || !confirmAfterSync || !network.synced || network.hasUnsyncedChanges) return;
+      // A read-only connection's barrier completes at once, holding none of this device's edits.
+      if (network.authorizedScope !== 'read-write') return;
       confirmAfterSync = false;
-      network.sendStateless(encodePersistenceMessage({ type: 'confirm-save' }));
+      void requestPersistence(network).then(() => {
+        recordSaveRefusal(accountId, id, null);
+        saveRefusal = null;
+        network.notify('save-refusal', saveRefusal);
+      }, () => {});
     }
     network.on('synced', ({ state }: { state: boolean }) => {
       network.notify('sync', state);
@@ -329,8 +336,8 @@ export function createProviderFactory({ visibleOrigin, accountId, linkKey, WebSo
       const message = decodePersistenceMessage(payload);
       if (message?.type !== 'save-refused') return;
       const cached = accountId && localPersistenceStatus === 'enabled';
-      const needsReplay = message.initial || !network.synced || network.hasUnsyncedChanges;
-      if (cached && message.code === null && needsReplay && storedSaveRefusal(accountId, id) !== null) {
+      // Only a save this device requests after replaying its cache is known to hold the refused edits.
+      if (cached && message.code === null && storedSaveRefusal(accountId, id) !== null) {
         confirmAfterSync = true;
         confirmRecoveredSave();
         return;

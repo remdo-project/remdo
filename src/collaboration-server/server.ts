@@ -3,7 +3,7 @@ import { timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { Server } from '@hocuspocus/server';
-import type { Connection, Document } from '@hocuspocus/server';
+import type { Document } from '@hocuspocus/server';
 import { Database } from '@hocuspocus/extension-database';
 import * as Y from 'yjs';
 import { WebSocketServer } from 'ws';
@@ -114,8 +114,6 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
   const warnedClientIds = new WeakSet<Document>();
   // By room name, so a client joining a room reloaded since its save was refused still learns it.
   const saveRefusals = new Map<string, string>();
-  // By connection, so another client's confirmation can't clear a replay its save doesn't hold yet.
-  const awaitingSaveConfirmation = new WeakMap<Connection, number>();
   // Numbers access notices; each room and subject maps to its latest, so a connection authorized
   // before one naming its subject stops.
   let accessChanges = 0;
@@ -268,7 +266,7 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
       if (!response.ok) throw new Error('collaboration.store-failed');
       if (dirty.get(document) === savedRevision) dirty.delete(document);
       forgetRetry(document);
-      showSaveSucceeded(document, savedRevision);
+      showSaveRefusal(document, null);
     } catch (error) {
       if (error instanceof DocumentDeleted) retire(document);
       if (error instanceof FileRefused) {
@@ -284,27 +282,10 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
     }
   }
 
-  function showSaveSucceeded(document: Document, savedRevision: number | undefined) {
-    const saved = encodePersistenceMessage({ type: 'save-refused', code: null });
-    if (saveRefusals.has(document.name)) {
-      // A newer change may be a client's replay of the refused edits, which this save doesn't hold.
-      if (dirty.has(document)) return;
-      saveRefusals.delete(document.name);
-      document.broadcastStateless(saved);
-      return;
-    }
-    for (const connection of document.getConnections()) {
-      const requested = awaitingSaveConfirmation.get(connection);
-      if (requested === undefined || (savedRevision ?? 0) < requested) continue;
-      awaitingSaveConfirmation.delete(connection);
-      connection.sendStateless(saved);
-    }
-  }
-
-  function showSaveRefusal(document: Document, code: string) {
-    for (const connection of document.getConnections()) awaitingSaveConfirmation.delete(connection);
-    if (saveRefusals.get(document.name) === code) return;
-    saveRefusals.set(document.name, code);
+  function showSaveRefusal(document: Document, code: string | null) {
+    if ((saveRefusals.get(document.name) ?? null) === code) return;
+    if (code === null) saveRefusals.delete(document.name);
+    else saveRefusals.set(document.name, code);
     document.broadcastStateless(encodePersistenceMessage({ type: 'save-refused', code }));
   }
 
@@ -512,18 +493,10 @@ export function createCollaborationServer({ port, apiOrigin, secret, appOrigin }
         return;
       }
       const code = saveRefusals.get(connection.document.name) ?? null;
-      connection.sendStateless(encodePersistenceMessage({ type: 'save-refused', code, initial: true }));
+      connection.sendStateless(encodePersistenceMessage({ type: 'save-refused', code }));
     },
     async onStateless({ connection, document, payload }) {
       const message = decodePersistenceMessage(payload);
-      if (message?.type === 'confirm-save') {
-        // The client has replayed its cache. A restarted hub can confirm it only once that state is durable.
-        if (deleted.has(document) || saveRefusals.has(document.name)) return;
-        const pending = dirty.get(document);
-        if (pending !== undefined) awaitingSaveConfirmation.set(connection, pending);
-        else connection.sendStateless(encodePersistenceMessage({ type: 'save-refused', code: null }));
-        return;
-      }
       if (message?.type !== 'persist') return;
       // A read-only connection only receives, so it has nothing to persist.
       if (connection.readOnly) {

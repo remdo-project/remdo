@@ -326,7 +326,9 @@ keeps the cache IDs this gives, and the file is unchanged.
   its clients. Until a save succeeds, its clients, including ones joining
   later, show that the file holds none of their edits since, and why; a client
   whose load is refused shows that the document can't open, and stops
-  reconnecting. **Deterministic.**
+  reconnecting. A device whose cached copy may hold the refused edits shows
+  the refusal until a persistence barrier it requests after syncing that copy
+  completes. **Deterministic.**
 - **Sync failure:** a client that can't apply a change to the document's
   state, as one from a newer release with a node type it doesn't know, stops
   syncing before anything its editor holds from then reaches the hub or its
