@@ -22,13 +22,15 @@ export default function NoteRoute({ linkKey = null }: { linkKey?: string | null 
   const [deletedAt, setDeletedAt] = useState<string | null>(null);
   // A list refresh can temporarily clear gone. Keep a resolved link view mounted during the reread.
   const [refusal, setRefusal] = useState<'unlisted' | 'access' | null>(null);
-  const missing = gone && deletedAt !== location.key;
+  const leaving = deletedAt === location.key;
+  const missing = gone && !leaving;
+  const denied = refusal === 'access' && !leaving;
   if (missing && refusal !== 'unlisted') setRefusal('unlisted');
-  const viaLink = linkKey !== null && (refusal === 'access' || (!notebook && refusal === 'unlisted'));
+  const viaLink = linkKey !== null && (denied || (!notebook && refusal === 'unlisted'));
   useDocumentSearchShortcut(notebook || viaLink ? null : navigateHomeToSearch);
 
   if (viaLink) return <LinkNotebookRoute key={`${docId}#${linkKey}`} linkKey={linkKey} />;
-  if (refusal === 'access' || missing) return <Navigate replace state={NOTEBOOK_UNAVAILABLE_STATE} to="/" />;
+  if (denied || missing) return <Navigate replace state={NOTEBOOK_UNAVAILABLE_STATE} to="/" />;
   if (!notebook) {
     return notebooks.listUnavailable && !notebooks.listed
       ? <Container className="document-route-container" component="main" fluid><NotebooksError onRetry={notebooks.retry} /></Container>

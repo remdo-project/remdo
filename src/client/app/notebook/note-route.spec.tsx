@@ -28,6 +28,10 @@ vi.mock('./notebooks/NotebookDocumentView', () => ({
   ),
 }));
 
+vi.mock('./LinkNotebookRoute', () => ({
+  LinkNotebookRoute: ({ linkKey }: { linkKey: string }) => <p>{`Viewing with ${linkKey}`}</p>,
+}));
+
 let client: QueryClient;
 let unmountRoute: () => void;
 
@@ -36,14 +40,14 @@ function Home() {
   return <p>{`Home ${JSON.stringify(location.state)}`}</p>;
 }
 
-function renderRoute(path: string) {
+function renderRoute(path: string, linkKey: string | null = null) {
   const router = createMemoryRouter([
     // Like the app's, Home's loader keeps the route open while it runs.
     { path: '/', loader: () => new Promise((resolve) => { setTimeout(resolve, 50, null); }), element: <Home /> },
     {
       path: 'n/:docRef',
       loader: ({ params }) => parseDocumentRef(params.docRef),
-      element: <NoteRoute />,
+      element: <NoteRoute linkKey={linkKey} />,
       hydrateFallbackElement: <div />,
     },
   ], { initialEntries: [path] });
@@ -105,6 +109,30 @@ it('replaces a still-listed notebook with the Home notice when collaboration ref
 
   expect(await screen.findByText('Home {"notebookUnavailable":true}')).toBeInTheDocument();
   expect(router.state.historyAction).toBe('REPLACE');
+});
+
+it('opens a still-listed notebook through its link when collaboration refuses the account', async () => {
+  serveNotebooks([{ id: 'trip', text: 'Trip', sharedBy: null, members: [] }]);
+  renderRoute('/n/trip', 'linkKey');
+  fireEvent.click(await screen.findByRole('button', { name: 'Refuse document connection' }));
+
+  expect(await screen.findByText('Viewing with linkKey')).toBeInTheDocument();
+});
+
+it('opens an unlisted notebook through its link', async () => {
+  serveNotebooks([{ id: 'trip', text: 'Trip', sharedBy: null, members: [] }]);
+  renderRoute('/n/other', 'linkKey');
+
+  expect(await screen.findByText('Viewing with linkKey')).toBeInTheDocument();
+});
+
+it('keeps leaving without a notice when collaboration refuses the notebook it deleted', async () => {
+  serveNotebooks([{ id: 'trip', text: 'Trip', sharedBy: null, members: [] }]);
+  renderRoute('/n/trip');
+  fireEvent.click(await screen.findByRole('button', { name: 'Deleted' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Refuse document connection' }));
+
+  expect(await screen.findByText('Home null')).toBeInTheDocument();
 });
 
 it('reports the notebook list with Retry when it doesn\'t load', async () => {
