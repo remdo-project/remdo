@@ -6,9 +6,11 @@ from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
 
-from fixtures.development import DEVELOPMENT_USERS, development_notebooks
-
-from .create_fixture_workspaces import create_fixture_workspaces
+from fixtures.development import (
+    DEVELOPMENT_USERS,
+    create_fixture_workspaces,
+    development_notebooks,
+)
 
 
 class Command(BaseCommand):
