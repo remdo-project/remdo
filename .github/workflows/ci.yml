@@ -1,13 +1,12 @@
 name: CI
 
 # Validate proposed merges (including fork PRs) without duplicate branch-push CI.
-# Verify main and the text format integration branch after integration, and
-# allow explicit pre-PR checks.
+# Verify main after integration, and allow explicit pre-PR checks.
 on:
   pull_request:
-    branches: [main, feat/text-format]
+    branches: [main]
   push:
-    branches: [main, feat/text-format]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
