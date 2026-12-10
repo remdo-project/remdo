@@ -43,6 +43,7 @@ type Listener = () => void;
 
 interface SessionOptions {
   accountId?: string;
+  linkKey?: string;
   enabled: boolean;
   docId: string;
   room: string;
@@ -84,9 +85,9 @@ export class CollabSession {
   private state: CollabSnapshot;
 
   constructor(options: SessionOptions) {
-    const { accountId, enabled, docId, room, providerFactory } = options;
+    const { accountId, linkKey, enabled, docId, room, providerFactory } = options;
     this.enabled = enabled;
-    this.providerFactory = providerFactory ?? createProviderFactory({ accountId });
+    this.providerFactory = providerFactory ?? createProviderFactory({ accountId, linkKey });
     this.state = {
       docId,
       room,

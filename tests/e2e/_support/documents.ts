@@ -47,6 +47,15 @@ export async function shareUserNotebook(page: Requester, notebookId: string, ema
   await expect(response).toBeOK();
 }
 
+export async function setUserNotebookLink(page: Requester, notebookId: string, role: 'view' | 'none') {
+  const response = await page.request.put(`/api/notebooks/${notebookId}/link`, {
+    headers: await fetchWriteHeaders(page),
+    data: { role },
+  });
+  await expect(response).toBeOK();
+  return await response.json() as components['schemas']['NotebookLink'];
+}
+
 export async function expectCollaborationDenied(page: Page, room: string): Promise<void> {
   const outcome = await page.evaluate(async (room) => {
     const runtimePath = '/src/collaboration/runtime.ts';

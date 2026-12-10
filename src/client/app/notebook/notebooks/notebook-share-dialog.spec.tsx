@@ -249,10 +249,9 @@ describe('notebook share dialog', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('bob@example.test: Too many attempts. Try again later.');
   });
 
-  it.each([
-    ['missing@example.test', 'No account with this email exists on this server.'],
-    ['alice@example.test', 'You already own this notebook.'],
-  ])('reports a rejected invite to %s while retaining the address and members', async (email, message) => {
+  it('reports a rejected invite while retaining the address and members', async () => {
+    const email = 'alice@example.test';
+    const message = 'You already own this notebook.';
     listed[0]!.members = [BOB];
     await renderDialog(rejected(message));
 
@@ -293,6 +292,87 @@ describe('notebook share dialog', () => {
     await renderDialog();
 
     expect(await screen.findByText(/You can view this notebook. Only its owner can add people/u)).toBeInTheDocument();
+  });
+
+  it('offers to turn the link on for an address no account uses', async () => {
+    await renderDialog(async () => Response.json({ email: ['No account uses this address.'], noAccount: true }, { status: 400 }));
+
+    invite('friend@example.test');
+
+    expect(await screen.findByText(/No account uses this address\. Turn on the link below to send it to them\./u)).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('offers to email the link to an address no account uses while the link can view', async () => {
+    listed[0]!.link = { role: 'view', key: 'secret' };
+    await renderDialog(async () => Response.json({ email: ['No account uses this address.'], noAccount: true }, { status: 400 }));
+
+    invite('friend@example.test');
+
+    const mail = await screen.findByRole('link', { name: 'Email them the link ↗' });
+    const url = `${location.origin}/n/w1#key=secret`;
+    expect(mail).toHaveAttribute('href', `mailto:friend@example.test?subject=Project%20Roadmap&body=${encodeURIComponent(url)}`);
+  });
+
+  it('turns the link on, shows it and states who it lets in', async () => {
+    await renderDialog();
+    expect(screen.getByText('Only the people above can open this notebook.')).toBeInTheDocument();
+
+    await pickRole(/Access for anyone with the link/u, 'Can view');
+
+    expect(await screen.findByRole('textbox', { name: 'Link to this notebook' })).toHaveValue(`${location.origin}/n/w1#key=key-1`);
+    expect(screen.getByText('Anyone with the link can view this notebook.')).toBeInTheDocument();
+    expect(screen.queryByText('Only you have access.')).toBeNull();
+  });
+
+  it('resets the link to a new key and turns it off', async () => {
+    listed[0]!.link = { role: 'view', key: 'old' };
+    await renderDialog();
+    expect(screen.getByRole('textbox', { name: 'Link to this notebook' })).toHaveValue(`${location.origin}/n/w1#key=old`);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset link' }));
+
+    expect(await screen.findByText('The link was reset. The old one no longer opens this notebook.')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Link to this notebook' })).toHaveValue(`${location.origin}/n/w1#key=key-1`);
+
+    await pickRole(/Access for anyone with the link/u, 'No access');
+
+    expect(await screen.findByText('The link no longer opens this notebook.')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Link to this notebook' })).toBeNull();
+  });
+
+  it('reports a reset that a change made elsewhere refused, showing the link as it stands', async () => {
+    listed[0]!.link = { role: 'view', key: 'old' };
+    await renderDialog();
+    listed[0]!.link = { role: 'none', key: null };
+    const served = globalThis.fetch;
+    vi.stubGlobal('fetch', async (request: Request) => (request.method === 'POST' && request.url.endsWith('/link')
+      ? Response.json(['The link has No access.'], { status: 400 })
+      : served(request)));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset link' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The link has No access.');
+    expect(screen.queryByRole('textbox', { name: 'Link to this notebook' })).toBeNull();
+  });
+
+  it('copies the link', async () => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    listed[0]!.link = { role: 'view', key: 'secret' };
+    await renderDialog();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+
+    expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument();
+    expect(writeText).toHaveBeenCalledWith(`${location.origin}/n/w1#key=secret`);
+  });
+
+  it('shows a member no link to change', async () => {
+    listed[0]!.sharedBy = { userId: 'olga', email: 'olga@example.test', name: 'Olga' };
+    await renderDialog();
+
+    expect(screen.queryByRole('heading', { name: 'Link' })).toBeNull();
   });
 
   it('shows that apps can edit every notebook and links to Apps and tokens', async () => {

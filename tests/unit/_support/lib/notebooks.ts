@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 import type { AppAccess } from '#client/app/notebook/notebooks/use-notebook-access';
-import type { MemberRole, NotebookContact, NotebookEntry, NotebookMember, NotebookSharingStatus } from '#client/app/notebook/notebooks/use-notebooks';
+import type { LinkRole, MemberRole, NotebookContact, NotebookEntry, NotebookLink, NotebookMember, NotebookSharingStatus } from '#client/app/notebook/notebooks/use-notebooks';
 
 export interface TestNotebook {
   id: string;
@@ -10,6 +10,8 @@ export interface TestNotebook {
   members: NotebookMember[];
   /** The signed-in user's role in another user's notebook; Can edit unless given. */
   role?: MemberRole;
+  /** The signed-in user's own notebook's link; No access unless given. */
+  link?: NotebookLink;
 }
 
 /** A note a Read with a query matches, under `ancestors` in its notebook's README. */
@@ -42,6 +44,8 @@ export function noteSearchAnswer(matches: TestNoteMatch[], moreMatches = false) 
   });
 }
 
+const NO_LINK: NotebookLink = { role: 'none', key: null };
+
 /**
  * Serves `notebooks` to the signed-in user, as the notes and notebook sharing APIs
  * list them. `share` answers adding a member; an accepted member joins the notebook's list.
@@ -56,6 +60,7 @@ export function serveNotebooks(
     search: () => noteSearchAnswer([]),
     apps: { allNotebooks: true, role: 'edit', roles: [], apps: [] },
   };
+  let keys = 0;
   const added = vi.fn(async (notebookId: string, email: string, role: MemberRole) => {
     const response = await share(notebookId, email, role);
     if (response.ok) {
@@ -79,9 +84,21 @@ export function serveNotebooks(
       });
     }
     if (pathname === '/api/notebooks') {
-      return Response.json(server.notebooks.map(({ id, sharedBy, members, role = 'edit' }) => ({
-        id, sharedBy, members, role: sharedBy ? role : 'owner',
+      return Response.json(server.notebooks.map(({ id, sharedBy, members, role = 'edit', link = NO_LINK }) => ({
+        id, sharedBy, members, role: sharedBy ? role : 'owner', link: sharedBy ? null : link,
       })));
+    }
+    const link = /^\/api\/notebooks\/([^/]+)\/link$/u.exec(pathname);
+    if (link) {
+      const notebook = server.notebooks.find(({ id }) => id === link[1])!;
+      const current = notebook.link ?? NO_LINK;
+      const issued = { role: 'view', key: `key-${++keys}` } as const;
+      if (request.method === 'POST') notebook.link = issued;
+      else {
+        const { role } = await request.json() as { role: LinkRole };
+        notebook.link = role === 'none' ? NO_LINK : current.key ? current : issued;
+      }
+      return Response.json(notebook.link);
     }
     const access = /^\/api\/notebooks\/([^/]+)\/access$/u.exec(pathname);
     if (access) {
@@ -114,4 +131,7 @@ export const testNotebookEntry = (id: string, text: string, sharing: NotebookSha
   rename: async () => {},
   delete: async () => {},
   shareWith: async () => { throw new Error('Not shared in this test.'); },
+  getLink: () => null,
+  setLinkRole: async () => { throw new Error('Not linked in this test.'); },
+  resetLink: async () => { throw new Error('Not linked in this test.'); },
 });

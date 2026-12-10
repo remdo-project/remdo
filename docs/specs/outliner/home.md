@@ -61,7 +61,8 @@ blur halo around the button.
    While connected, the list reflects changes made elsewhere without user
    action; after reconnecting, it also reflects changes made while
    disconnected. A notebook owned by another user, or owned by the user with
-   at least one [member](../access/access-control.md#sources), also shows a **Shared** marker beside its
+   at least one [member](../access/access-control.md#sources) or a
+   [notebook link](../access/access-control.md#notebook-links) that can view, also shows a **Shared** marker beside its
    name. The marker adds **Shared with you** or **Shared by you** to the row's
    description, respectively, and shows the same text on hover, without changing
    the row's accessible name. On a notebook the user owns, the marker is a

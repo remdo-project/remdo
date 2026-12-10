@@ -15,7 +15,8 @@ export default function DocumentToolbar({
   documentLabel: string;
   keyboardReference?: ReactNode;
   shareControl?: ReactNode;
-  onSelectHome: () => void;
+  /** Leads the breadcrumb with Home; absent for a visitor without one. */
+  onSelectHome?: () => void;
   onSelectNoteId: (noteId: string | null) => void;
   onStatusHostChange: (host: HTMLDivElement | null) => void;
   path: NotePathItem[];

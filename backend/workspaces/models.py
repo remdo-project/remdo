@@ -4,6 +4,7 @@ import string
 from django.conf import settings
 from django.db import models
 from django.db.models.functions import Coalesce
+from django.utils.crypto import constant_time_compare
 
 WORKSPACE_NAME_MAX_LENGTH = 200
 PATH_MAX_LENGTH = 200
@@ -13,10 +14,16 @@ WORKSPACE_ID_ALPHABET = "".join(
     char for char in string.ascii_letters + string.digits if char not in "0OIl"
 )
 WORKSPACE_ID_LENGTH = 10
+# 128 bits, so guessing a link is as hopeless as guessing a session.
+LINK_KEY_LENGTH = 22
 
 
-def workspace_id():
-    return "".join(secrets.choice(WORKSPACE_ID_ALPHABET) for _ in range(WORKSPACE_ID_LENGTH))
+def workspace_id(length=WORKSPACE_ID_LENGTH):
+    return "".join(secrets.choice(WORKSPACE_ID_ALPHABET) for _ in range(length))
+
+
+def link_key():
+    return workspace_id(LINK_KEY_LENGTH)
 
 
 OWNER = "owner"
@@ -25,6 +32,7 @@ CAN_VIEW = "view"
 NO_ACCESS = "none"
 MEMBER_ROLES = [(CAN_VIEW, "Can view"), (CAN_EDIT, "Can edit")]
 NOTEBOOK_ROLES = [(OWNER, "Owner"), *MEMBER_ROLES]
+LINK_ROLES = [(NO_ACCESS, "No access"), (CAN_VIEW, "Can view")]
 APP_BASE_ROLES = [(NO_ACCESS, "No access"), (CAN_VIEW, "Can view")]
 APP_ROLES = [*APP_BASE_ROLES, (CAN_EDIT, "Can edit")]
 
@@ -87,12 +95,32 @@ class Workspace(models.Model):
     head = models.CharField(max_length=40, null=True, blank=True)
     # Only the head can be open, taking a live document's further saves until it is sealed.
     head_open = models.BooleanField(default=False)
+    # Opens the notebook read-only to anyone holding it; empty while its link has No access.
+    link_key = models.CharField(max_length=LINK_KEY_LENGTH, blank=True, default="")
 
     class Meta:
         ordering = ["created_at", "id"]
 
     def audience(self):
         return {self.owner_id, *self.members.values_list("user_id", flat=True)}
+
+    @property
+    def link_role(self):
+        return CAN_VIEW if self.link_key else NO_ACCESS
+
+
+LINK_KEY_HEADER = "X-Remdo-Link-Key"
+
+
+def link_opens(workspace, key):
+    return bool(workspace.link_key) and constant_time_compare(workspace.link_key, key)
+
+
+def opened_by_link(workspace_id, key):
+    """The workspace whose link `key` opens it, or None alike for a wrong key, a link with No
+    access, and a missing workspace."""
+    workspace = Workspace.objects.select_related("owner").filter(pk=workspace_id).first()
+    return workspace if workspace and link_opens(workspace, key) else None
 
 
 class WorkspaceMember(models.Model):

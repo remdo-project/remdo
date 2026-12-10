@@ -19,6 +19,8 @@ export type NotebookMember = components['schemas']['NotebookMember'];
 export type NotebookContact = components['schemas']['DocumentContact'];
 export type NotebookSharingStatus = 'private' | 'shared-by-you' | 'shared-with-you';
 export type MemberRole = components['schemas']['MemberRoleEnum'];
+export type NotebookLink = components['schemas']['NotebookLink'];
+export type LinkRole = components['schemas']['LinkRoleEnum'];
 export type NotebookRole = components['schemas']['NotebookRoleEnum'];
 
 export interface NotebookEntry {
@@ -44,6 +46,15 @@ export interface NotebookEntry {
   delete: () => Promise<void>;
   /** Adds the member with `role`, or sets the role of one already added. */
   shareWith: (email: string, role: MemberRole) => Promise<NotebookMember>;
+  /** The notebook's link, with its key while it can view; for the owner only, null until sharing loads. */
+  getLink: () => NotebookLink | null;
+  setLinkRole: (role: LinkRole) => Promise<NotebookLink>;
+  /** Issues a new key, so the old link opens nothing. */
+  resetLink: () => Promise<NotebookLink>;
+}
+
+export class NoAccountError extends Error {
+  constructor() { super('No account uses this address.'); }
 }
 
 const ADD_FAILED = 'Could not add access. Try again.';
@@ -126,11 +137,31 @@ async function share(account: Account, notebookId: string, email: string, role: 
   });
   if (result.response.status === 404) throw new Error('This notebook is no longer available.');
   if (result.response.status === 429) throw new Error('Too many attempts. Try again later.');
+  if (result.error?.noAccount) throw new NoAccountError();
   if (result.response.status === 400) {
     throw new Error(result.error?.email?.[0] ?? 'That email was rejected. Check the address and try again.');
   }
   if (!result.data) throw new Error(ADD_FAILED);
   await confirm(account, SHARING_QUERY, readSharing);
+  return result.data;
+}
+
+const LINK_FAILED = 'Could not change the link. Try again.';
+
+async function changeLink(account: Account, notebookId: string, role: LinkRole | 'reset'): Promise<NotebookLink> {
+  const path = { params: { path: { notebook_id: notebookId } }, signal: account.lifetime };
+  const result = await (role === 'reset'
+    ? api.POST('/api/notebooks/{notebook_id}/link', path)
+    : api.PUT('/api/notebooks/{notebook_id}/link', { ...path, body: { role } })
+  ).catch((error: unknown) => {
+    if (account.lifetime.aborted) throw error;
+    throw new Error(LINK_FAILED);
+  });
+  if (result.response.status === 404) throw new Error('This notebook is no longer available.');
+  // A change made elsewhere meanwhile can refuse this one, so the dialog rereads the link either way.
+  await confirm(account, SHARING_QUERY, readSharing);
+  if (result.response.status === 400) throw new Error(result.error?.[0] ?? LINK_FAILED);
+  if (!result.data) throw new Error(LINK_FAILED);
   return result.data;
 }
 
@@ -160,7 +191,7 @@ function sharingSuggestions(listed: readonly NotebookSharing[], sharing: Noteboo
 function sharingStatus(sharing: NotebookSharing | undefined): NotebookSharingStatus | null {
   if (!sharing) return null;
   if (sharing.sharedBy) return 'shared-with-you';
-  return sharing.members.length > 0 ? 'shared-by-you' : 'private';
+  return sharing.members.length > 0 || sharing.link?.role === 'view' ? 'shared-by-you' : 'private';
 }
 
 function notebookEntry(
@@ -188,6 +219,21 @@ function notebookEntry(
     rename: async (name) => { await change(account, { op: 'setText', target: ref, text: name }); },
     delete: async () => { await change(account, { op: 'delete', target: ref, withChildren: true }); },
     shareWith: (email, role) => share(account, ref, email, role),
+    getLink: () => sharing?.link ?? null,
+    setLinkRole: (role) => changeLink(account, ref, role),
+    resetLink: () => changeLink(account, ref, 'reset'),
+  };
+}
+
+/** The account's notebook `docId`, `gone` once a read since opening finds the account without it. */
+export function useAccountNotebook(docId: string) {
+  const notebooks = useNotebooks();
+  const notebook = notebooks.notebooks.find((entry) => entry.getId() === docId);
+  return {
+    notebooks,
+    notebook,
+    // A cached list may predate the notebook, so only the read since opening decides it's gone.
+    gone: notebooks.listed && !notebooks.refreshing && !notebook,
   };
 }
 

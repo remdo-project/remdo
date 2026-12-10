@@ -6,7 +6,7 @@ import { ListPlugin } from '@lexical/react/LexicalListPlugin';
 import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
 import { useCallback, useEffect, useState } from 'react';
 import { editorExtension } from '#client/editor/runtime/config';
-import { CollaborationPlugin, useDocumentUnavailable } from '#client/editor/runtime/collaboration';
+import { CollaborationPlugin, useCollaborationStatus, useDocumentUnavailable } from '#client/editor/runtime/collaboration';
 import type { DocumentUnavailable } from '#client/editor/runtime/collaboration';
 import { CheckListPlugin } from '#client/editor/features/list-types/CheckListPlugin';
 import { NoteCheckedDisplayPlugin } from '#client/editor/features/list-types/NoteCheckedDisplayPlugin';
@@ -46,9 +46,14 @@ interface EditorProps {
   docId: string;
   room: string;
   accountId: string | undefined;
+  /** A notebook link's key, which opens the document read-only when the session grants nothing. */
+  linkKey?: string;
+  /** Called once the server refuses the document, as when the link that opened it is reset. */
+  onAccessDenied?: () => void;
   onSelectHome: () => void;
   statusPortalRoot: HTMLElement | null;
   editingToolbarPortalRoot?: HTMLElement | null;
+  editingToolbar?: boolean;
   /** Shows the document's Markdown beside the outline, kept in step both ways. */
   markdownSource?: MarkdownSourcePane | null;
   readOnly?: boolean;
@@ -58,8 +63,11 @@ export default function Editor({
   docId,
   room,
   accountId,
+  linkKey,
+  onAccessDenied,
   statusPortalRoot,
   editingToolbarPortalRoot,
+  editingToolbar = true,
   onSelectHome,
   markdownSource,
   readOnly = false,
@@ -68,11 +76,13 @@ export default function Editor({
     <div className="editor-container">
       {/* RemDo renders its own ContentEditable under the offline gate. */}
       <LexicalExtensionComposer extension={editorExtension} contentEditable={null}>
-        <CollaborationPlugin docId={docId} room={room} accountId={accountId}>
+        <CollaborationPlugin docId={docId} room={room} accountId={accountId} linkKey={linkKey}>
           <EditorRuntime
             docId={docId}
+            onAccessDenied={onAccessDenied}
             statusPortalRoot={statusPortalRoot}
             editingToolbarPortalRoot={editingToolbarPortalRoot}
+            editingToolbar={editingToolbar}
             onSelectHome={onSelectHome}
             markdownSource={markdownSource}
             readOnly={readOnly}
@@ -103,16 +113,22 @@ function EditorRuntime({
   docId,
   statusPortalRoot,
   editingToolbarPortalRoot = null,
+  editingToolbar,
   onSelectHome,
   markdownSource,
   readOnly,
-}: Omit<EditorProps, 'room' | 'accountId'>) {
+  onAccessDenied,
+}: Omit<EditorProps, 'room' | 'accountId' | 'linkKey'>) {
   const [editor] = useLexicalComposerContext();
   const coarse = useCoarsePointer();
   const [schemaReady, setSchemaReady] = useState(false);
   const editorSession = useLexicalEditorSession({ editor, docId, ready: schemaReady });
   const registerEditorSession = useRegisterEditorSession();
   const unavailable = useDocumentUnavailable();
+  const { denial } = useCollaborationStatus();
+  useEffect(() => {
+    if (denial === 'access') onAccessDenied?.();
+  }, [denial, onAccessDenied]);
   const handleSchemaReadyChange = useCallback((ready: boolean) => {
     setSchemaReady(ready);
   }, []);
@@ -134,7 +150,7 @@ function EditorRuntime({
         </section>
       ) : (
         <>
-          {schemaReady && !coarse && <DesktopEditingToolbar editorSession={editorSession} portalRoot={editingToolbarPortalRoot} />}
+          {schemaReady && !coarse && editingToolbar && <DesktopEditingToolbar editorSession={editorSession} portalRoot={editingToolbarPortalRoot} />}
           <RichTextPlugin
             contentEditable={
               <ContentEditable

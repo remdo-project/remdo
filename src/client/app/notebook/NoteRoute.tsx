@@ -4,16 +4,15 @@ import { useLoaderData, useLocation, useNavigate } from 'react-router-dom';
 import type { ParsedDocumentRef } from '#document-routes';
 import { useNoteRouteNavigation, useOpenNoteRef, useZoomRequestId } from './note-route-navigation';
 import { useDocumentSearchShortcut } from './useDocumentSearchShortcut';
-import { useNotebooks } from './notebooks/use-notebooks';
+import { useAccountNotebook } from './notebooks/use-notebooks';
 import { NotebookDocumentView } from './notebooks/NotebookDocumentView';
 import { NotebooksError } from './notebooks/NotebooksError';
 import { NOTEBOOK_UNAVAILABLE_STATE } from './notebooks/notebook-unavailable';
 
 /** Opens `/n/<id>` as the account's notebook with that ID; any other ID reports it unavailable on Home. */
-export default function NoteRoute() {
+export default function NoteRoute({ onDeleted }: { onDeleted?: () => void }) {
   const { docId, noteId } = useLoaderData<ParsedDocumentRef>();
-  const notebooks = useNotebooks();
-  const notebook = notebooks.notebooks.find((entry) => entry.getId() === docId);
+  const { notebooks, notebook, gone } = useAccountNotebook(docId);
   const zoomRequestId = useZoomRequestId();
   const { navigateHome, navigateHomeToSearch, navigateToZoomNote } = useNoteRouteNavigation(docId);
   const navigate = useNavigate();
@@ -24,8 +23,6 @@ export default function NoteRoute() {
   // is kept first because the list's observers hear of the refresh only on a later task, and
   // stops matching once another navigation supersedes the close.
   const deletedAtKeyRef = useRef<string | null>(null);
-  // A cached list may predate the notebook, so only the read since opening decides it's gone.
-  const gone = notebooks.listed && !notebooks.refreshing && !notebook;
 
   useEffect(() => {
     if (gone && deletedAtKeyRef.current !== location.key) {
@@ -46,6 +43,7 @@ export default function NoteRoute() {
         onClose={navigateHome}
         onDeleted={() => {
           deletedAtKeyRef.current = location.key;
+          onDeleted?.();
           // Its entry leaves history, so Back doesn't return to a notebook that's gone.
           void navigate('/', { replace: true });
         }}

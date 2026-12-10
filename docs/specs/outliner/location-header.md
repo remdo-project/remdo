@@ -36,8 +36,8 @@ control is gone.
 The Share icon uses outlined connections for private notebooks and filled,
 accented connections when other people have access. Its tooltip and accessible
 name distinguish **Private**, **Shared by you** with a count of the owner and
-members, and **Shared with you** with editing access. The location heading
-carries no sharing badge.
+members, that anyone with the link can view, or both, and **Shared with you**
+with editing access. The location heading carries no sharing badge.
 
 ## Document rename
 

@@ -121,30 +121,16 @@ One model covers people, connected apps, access tokens, and links:
 each grant names a notebook scope and a role, **Can view** or **Can edit**, and
 is capped by its grantor's current access when checked. A stored grant is never
 rewritten when that access changes, and every surface shows the capped role.
-[Notebook sharing](specs/access/access-control.md#notebook-sharing) still rejects
-addresses without an account until link sharing lands.
 
-Access tokens and [app access](specs/access/access-control.md#app-access)
-implement it already. **Viewer role** (step 1) leaves gaps, and **Link sharing**
-(step 2) delivers the rest.
+Access tokens, [app access](specs/access/access-control.md#app-access), and
+[notebook links](specs/access/access-control.md#notebook-links) implement it
+already. **Viewer role** (step 1) leaves gaps.
 
 1. **Viewer role.** Direct-grant revocation is unbuilt and reuses the closing
    a role change uses. A member demoted with unsaved edits sees them as still
    saving rather than refused. A member who can view, opening a notebook no
    editor has opened, normalizes its empty outline locally, a change the server
    refuses, so it too shows as saving.
-2. **Link sharing.** An owner sets **Anyone with the link** to
-   No access or Can view. One link per notebook is the notebook's URL with the
-   key in the fragment, `/n/<notebookId>#key=<key>`, so the key never reaches
-   the server in a request line, log, or Referer: the client sends it to the
-   API in a header and to the collaboration server in an authentication
-   message. The server stores the key so Share… can show
-   it again. **Reset link** issues a new key; Reset and No access close
-   connections opened with the old key. An address without an account gets a
-   `mailto:` link from the user's own mail client, never email sent by RemDo.
-   Define issuance, resolution, regeneration, revocation, and invalid-link
-   behavior in [Access Scope](specs/access/access-control.md#access-scope),
-   which today excludes bearer links.
 
 ### Text format migration
 
@@ -502,6 +488,16 @@ removal; an accepted interface change must still keep ChatGPT's published contra
   holder only while its cache ID still matches, in `outline_tree.match` and
   `$applyTree` alike. Found by reading the code, not reproduced; it needs a
   hand-typed duplicate `id::`.
+
+- **Note-link clicks within the open notebook.** [Links](specs/outliner/links.md)
+  item 7 gives note-link clicks native `href` navigation, which keeps only the
+  path: in a [link view](specs/access/access-control.md#notebook-links) a note
+  link drops the `#key=` fragment, so the visitor loses the notebook. It also
+  diverges from a bullet click, which zooms in place. Decided: keep real hrefs,
+  but a plain primary click on a link into the open notebook zooms in place;
+  modified and middle clicks and links to other notebooks stay native. A link
+  view's hrefs into its notebook carry its key, so new tabs and copied
+  addresses keep it.
 
 - **Touch and menu entry for note bodies.** [Body](specs/outliner/body.md#core-behavior)
   creation is reachable only through `Shift+Enter`, so touch devices cannot add

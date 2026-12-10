@@ -18,14 +18,16 @@ export function CollaborationPlugin({
   docId,
   room,
   accountId,
+  linkKey,
 }: {
   children?: ReactNode;
   docId: string;
   room: string;
   accountId?: string;
+  linkKey?: string;
 }) {
   return (
-    <CollaborationProvider docId={docId} room={room} accountId={accountId}>
+    <CollaborationProvider docId={docId} room={room} accountId={accountId} linkKey={linkKey}>
       {children}
       <CollaborationRuntimePlugin />
     </CollaborationProvider>

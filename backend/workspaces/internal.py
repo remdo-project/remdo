@@ -11,7 +11,14 @@ from django.shortcuts import get_object_or_404
 from django.views.decorators.http import require_GET, require_http_methods
 
 from . import outline_tree, store, text_format
-from .models import CAN_VIEW, FILE_MAX_BYTES, DocumentState, Workspace
+from .models import (
+    CAN_VIEW,
+    FILE_MAX_BYTES,
+    LINK_KEY_HEADER,
+    DocumentState,
+    Workspace,
+    link_opens,
+)
 from .source import README
 
 SAVE_MESSAGE = "Edit in the editor"
@@ -19,20 +26,20 @@ SAVE_MESSAGE = "Edit in the editor"
 
 @require_GET
 def authorize(request, workspace_id):
-    """Owners' and members' browser sessions open the room, read-only to viewers; integrations use
-    note operations."""
+    """Owners' and members' browser sessions open the room, read-only to viewers, and so does the
+    notebook's link, read-only, for anyone holding it; integrations use note operations."""
     workspace = get_object_or_404(Workspace, pk=workspace_id)
+    if request.headers.get("Origin") not in settings.CSRF_TRUSTED_ORIGINS:
+        return HttpResponse(status=403)
     user = request.user
-    if (
-        request.headers.get("Origin") not in settings.CSRF_TRUSTED_ORIGINS
-        or not user.is_authenticated
-    ):
-        return HttpResponse(status=403)
-    accessible = Workspace.objects.accessible_to(user).filter(pk=workspace.pk)
-    role = accessible.values_list("role", flat=True).first()
-    if role is None:
-        return HttpResponse(status=403)
-    return JsonResponse({"userId": str(user.pk), "canEdit": role != CAN_VIEW})
+    if user.is_authenticated:
+        accessible = Workspace.objects.accessible_to(user).filter(pk=workspace.pk)
+        role = accessible.values_list("role", flat=True).first()
+        if role is not None:
+            return JsonResponse({"userId": str(user.pk), "canEdit": role != CAN_VIEW})
+    if link_opens(workspace, request.headers.get(LINK_KEY_HEADER, "")):
+        return JsonResponse({"canEdit": False, "viaLink": True})
+    return HttpResponse(status=403)
 
 
 @require_http_methods(["GET", "PUT"])

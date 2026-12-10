@@ -26,7 +26,7 @@ function getSessionStorage(): Storage | null {
   }
 }
 
-function getTabStorage(): Storage | null {
+export function getTabStorage(): Storage | null {
   try {
     return globalThis.sessionStorage;
   } catch {
