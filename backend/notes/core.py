@@ -175,12 +175,6 @@ class Call:
         except UnicodeEncodeError:
             self.refuse("INVALID_ARGUMENT", f"{field}: the text isn't valid Unicode.")
 
-    def changed_text(self, current, operation):
-        text = self.replaced(current, operation, "text")
-        if text == current:
-            self.refuse("INVALID_ARGUMENT", "The text is unchanged.")
-        return text
-
     def replaced(self, value, operation, field):
         if "replacements" not in operation:
             new = operation.get(field)

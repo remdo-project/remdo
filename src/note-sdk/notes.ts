@@ -32,6 +32,8 @@ export interface NoteRead {
   readonly hasChildren?: boolean;
   readonly marker?: MarkerRead;
   readonly checked?: boolean;
+  /** Whether an outline note is folded; only the open document gives it. */
+  readonly folded?: boolean;
   readonly name?: string | null;
   readonly runs?: readonly unknown[];
   readonly blocks?: readonly (readonly unknown[])[];
@@ -84,6 +86,11 @@ export interface OperationResult {
   readonly kind?: string;
 }
 
+/** A handle's result: its one operation's, and whether the call changed anything. */
+export interface HandleResult extends OperationResult {
+  readonly changed: boolean;
+}
+
 export interface CallResult {
   readonly results: readonly OperationResult[];
   readonly changes: ReadonlyArray<{ readonly ref: NoteRef; readonly change: 'added' | 'changed' | 'deleted' | 'renamed'; readonly version?: string | null; readonly text?: string; readonly diff?: string }>;
@@ -126,14 +133,14 @@ export interface NoteHandle {
   readonly ref: NoteRef;
   read: (options?: ReadOptions) => Promise<NoteRead>;
   /** Adds notes under this note: a Markdown fragment, or a notebook under the account root. */
-  insert: (fields: Pick<NoteOperation, 'text' | 'kind' | 'content' | 'contentEncoding' | 'position' | 'sibling'>, options?: CallOptions) => Promise<OperationResult>;
-  move: (fields: Pick<NoteOperation, 'parent' | 'position' | 'sibling' | 'through'>, options?: CallOptions) => Promise<OperationResult>;
-  delete: (fields?: Pick<NoteOperation, 'withChildren'>, options?: CallOptions) => Promise<OperationResult>;
-  setText: (fields: Pick<NoteOperation, 'text' | 'replacements'>, options?: CallOptions) => Promise<OperationResult>;
-  setListType: (listType: ListType, options?: CallOptions) => Promise<OperationResult>;
-  setChecked: (checked: boolean, options?: CallOptions) => Promise<OperationResult>;
-  setContent: (fields: Pick<NoteOperation, 'content' | 'contentEncoding' | 'replacements'>, options?: CallOptions) => Promise<OperationResult>;
-  ensureId: (options?: CallOptions) => Promise<OperationResult>;
+  insert: (fields: Pick<NoteOperation, 'text' | 'kind' | 'content' | 'contentEncoding' | 'position' | 'sibling'>, options?: CallOptions) => Promise<HandleResult>;
+  move: (fields: Pick<NoteOperation, 'parent' | 'position' | 'sibling' | 'through'>, options?: CallOptions) => Promise<HandleResult>;
+  delete: (fields?: Pick<NoteOperation, 'withChildren'>, options?: CallOptions) => Promise<HandleResult>;
+  setText: (fields: Pick<NoteOperation, 'text' | 'replacements'>, options?: CallOptions) => Promise<HandleResult>;
+  setListType: (listType: ListType, options?: CallOptions) => Promise<HandleResult>;
+  setChecked: (checked: boolean, options?: CallOptions) => Promise<HandleResult>;
+  setContent: (fields: Pick<NoteOperation, 'content' | 'contentEncoding' | 'replacements'>, options?: CallOptions) => Promise<HandleResult>;
+  ensureId: (options?: CallOptions) => Promise<HandleResult>;
 }
 
 /** The notes the account reaches, each call routed to the open document or the server. */
@@ -176,8 +183,10 @@ export function createNotes(server: NotesRoute, open: OpenDocument | null = null
       return server.call(operations, options);
     },
     note(ref) {
-      const one = async (operation: Omit<NoteOperation, 'target' | 'parent'> & Partial<NoteOperation>, options?: CallOptions) =>
-        (await notes.call([operation], options)).results[0]!;
+      const one = async (operation: Omit<NoteOperation, 'target' | 'parent'> & Partial<NoteOperation>, options?: CallOptions): Promise<HandleResult> => {
+        const { results: [result], changes } = await notes.call([operation], options);
+        return { ...result, changed: changes.length > 0 };
+      };
       return {
         ref,
         read: (options) => notes.read(ref, options),

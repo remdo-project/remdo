@@ -10,9 +10,10 @@ import {
   mergeRegister,
 } from 'lexical';
 import { useEffect, useMemo } from 'react';
-import type { CallResult, EditorSession, NoteId, NoteRead, NoteRef, NotesRoute, OpenDocument } from '#note-sdk';
+import type { CallResult, EditorNotes, EditorSession, NoteId, NoteRead, NoteRef, NotesRoute, OpenDocument } from '#note-sdk';
 import { createNotes, NoteRefusal } from '#note-sdk';
-import { $applyNoteOperations, applyOperations, Refusal } from '../../../headless/outline-tree/operations';
+import { $applyTree, sameJson } from '../../../headless/outline-tree/apply';
+import { applyOperations, Refusal } from '../../../headless/outline-tree/operations';
 import type { NoteOperation as TreeOperation, OperationResult as TreeResult } from '../../../headless/outline-tree/operations';
 import { $readTree } from '../../../headless/outline-tree/read';
 import { cacheIdOf, documentRef, readNotes, README } from '../../../headless/outline-tree/read-notes';
@@ -146,6 +147,28 @@ export function createLexicalEditorSessionRuntime({
 
   const readTree = <T>(read: (tree: Document) => T): T => editor.getEditorState().read(() => read($readTree()), { editor });
 
+  const $withFolded = (tree: Document, note: NoteRead): NoteRead => {
+    const cacheId = note.kind === 'outlineNote' ? localOf(tree, note.ref) : null;
+    const item = cacheId ? $findNoteById(cacheId) : null;
+    return {
+      ...note,
+      ...(item ? { folded: $isNoteFolded(item) } : {}),
+      ...(note.children ? { children: note.children.map((child) => $withFolded(tree, child)) } : {}),
+    };
+  };
+
+  /** The editor's ID of the outline note `ref` names, for an action only such a note of this document takes. */
+  const outlineNoteOf = (ref: NoteRef): NoteId => {
+    if (!available()) throw new NoteRefusal('UNAVAILABLE', 'The document is not available.');
+    const found = readTree((tree) => {
+      const cacheId = localOf(tree, ref);
+      return cacheId === undefined ? undefined : { cacheId, kind: readNotes(tree, docId, cacheId, { depth: 0 })?.kind };
+    });
+    if (found === undefined || found.kind === undefined) throw new NoteRefusal('NOT_FOUND', `ref: no note of the open document is ${ref}.`);
+    if (found.cacheId === null || found.kind !== 'outlineNote') throw new NoteRefusal('INVALID_ARGUMENT', `ref: ${ref} isn't an outline note.`);
+    return found.cacheId;
+  };
+
   const refused = (error: unknown): unknown => (error instanceof Refusal ? new NoteRefusal(error.code, error.message, error.index) : error);
 
   const writable = () => started && !disposed && sourceReady && editor.isEditable();
@@ -230,7 +253,9 @@ export function createLexicalEditorSessionRuntime({
       if (!available()) throw new NoteRefusal('UNAVAILABLE', 'The document is not available.');
       const read = readTree((tree) => {
         const cacheId = localOf(tree, ref);
-        return cacheId === undefined ? null : readNotes(tree, docId, cacheId, { depth: options.depth ?? 1, runs: options.runs, viewing: !editor.isEditable() });
+        if (cacheId === undefined) return null;
+        const note = readNotes(tree, docId, cacheId, { depth: options.depth ?? 1, runs: options.runs, viewing: !editor.isEditable() });
+        return note && $withFolded(tree, note);
       });
       if (read === null) throw new NoteRefusal('NOT_FOUND', `ref: no note is ${ref}.`);
       return read;
@@ -249,29 +274,26 @@ export function createLexicalEditorSessionRuntime({
         }
         return mapped as unknown as TreeOperation;
       });
-      const shown = (results: TreeResult[], tree: Document): CallResult => ({
-        results: results.map((result) => shownResult(result, tree, docId)),
-        changes: [{ ref: documentRef(tree, docId), change: 'changed' }],
-        revision: null,
-        dryRun: options.dryRun === true,
-      });
-      if (options.dryRun) {
-        return readTree((tree) => {
-          try {
-            const applied = applyOperations(tree, local(tree));
-            return shown(applied.results, applied.tree);
-          } catch (error) {
-            throw refused(error);
-          }
-        });
-      }
-      return updateDocument(() => {
+      const applied = (base: Document): [CallResult, Document] => {
+        let tree: Document, results: TreeResult[];
         try {
-          const results = $applyNoteOperations(local($readTree()));
-          return shown(results, $readTree());
+          ({ tree, results } = applyOperations(base, local(base)));
         } catch (error) {
           throw refused(error);
         }
+        return [{
+          results: results.map((result) => shownResult(result, tree, docId)),
+          changes: sameJson(tree, base) ? [] : [{ ref: documentRef(tree, docId), change: 'changed' }],
+          revision: null,
+          dryRun: options.dryRun === true,
+        }, tree];
+      };
+      if (options.dryRun) return readTree((tree) => applied(tree)[0]);
+      return updateDocument(() => {
+        const base = $readTree();
+        const [result, tree] = applied(base);
+        if (result.changes.length > 0) $applyTree(tree, base);
+        return result;
       });
     },
     persist,
@@ -378,12 +400,23 @@ export function createLexicalEditorSessionRuntime({
     documentListeners.clear();
   };
 
-  const readNote = <T>(noteId: NoteId, read: (note: ListItemNode) => T, missing: T): T => {
-    if (!available()) return missing;
-    return editor.getEditorState().read(() => {
-      const note = $findNoteById(noteId);
-      return note ? read(note) : missing;
-    }, { editor });
+  const baseNotes = createNotes(server, document);
+  const notes: EditorNotes = {
+    ...baseNotes,
+    note: (ref) => ({
+      ...baseNotes.note(ref),
+      setFolded: async (folded) => {
+        const noteId = outlineNoteOf(ref);
+        if (!editor.isEditable()) throw new NoteRefusal('PERMISSION_DENIED', 'The notebook is read-only here.');
+        await updateDocument(() => {
+          const note = $findNoteById(noteId);
+          if (note && noteHasChildren(note) && $isNoteFolded(note) !== folded) $setNoteFolded(note, folded);
+        });
+      },
+      zoom: async () => {
+        editor.dispatchCommand(ZOOM_TO_NOTE_COMMAND, { noteId: outlineNoteOf(ref) });
+      },
+    }),
   };
 
   const editorSession: EditorSession = {
@@ -411,7 +444,7 @@ export function createLexicalEditorSessionRuntime({
         }
       };
     },
-    notes: createNotes(server, document),
+    notes,
     document,
     subscribe: (listener) => {
       if (disposed) return () => {};
@@ -424,18 +457,6 @@ export function createLexicalEditorSessionRuntime({
       };
     },
     view: {
-      zoom: (noteId) => {
-        if (readNote(noteId, () => true, false)) editor.dispatchCommand(ZOOM_TO_NOTE_COMMAND, { noteId });
-      },
-      getFolded: (noteId) => readNote(noteId, $isNoteFolded, false),
-      canToggleFold: (noteId) => writable() && readNote(noteId, noteHasChildren, false),
-      toggleFold: (noteId) => {
-        if (!writable()) return;
-        editor.update(() => {
-          const note = $findNoteById(noteId);
-          if (note && noteHasChildren(note)) $setNoteFolded(note, !$isNoteFolded(note));
-        });
-      },
       zoomOut: () => {
         if (started && !disposed && sourceReady) editor.dispatchCommand(ZOOM_OUT_COMMAND, undefined);
       },

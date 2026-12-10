@@ -39,9 +39,6 @@ export class Refusal extends Error {
   }
 }
 
-/** A Refusal of an operation that would change nothing. */
-export class Unchanged extends Refusal {}
-
 /** Whether `change` runs without a Refusal. */
 export function applies(change: () => unknown): boolean {
   try {
@@ -117,10 +114,6 @@ class Call {
 
   refuse(message: string, code: Refusal['code'] = 'INVALID_ARGUMENT'): never {
     throw new Refusal(code, message, this.index);
-  }
-
-  unchanged(message: string): never {
-    throw new Unchanged('INVALID_ARGUMENT', message, this.index);
   }
 
   apply(operation: NoteOperation): OperationResult {
@@ -224,7 +217,7 @@ class Call {
   setText(note: TreeNote, operation: Extract<NoteOperation, { op: 'setText' }>): OperationResult {
     const current = textOf(note);
     const text = this.replaced(current, operation);
-    if (text === current) this.unchanged('The text is unchanged.');
+    if (text === current) return { ref: note.cacheId };
     const [tree, node] = edited(this.tree, note.cacheId!);
     const before = { ...node };
     if (node.kind === 'body') {
@@ -246,7 +239,7 @@ class Call {
       }
       Object.assign(node, read);
     }
-    if (sameJson(node, before)) this.unchanged('The text is unchanged.');
+    if (sameJson(node, before)) return { ref: note.cacheId };
     this.change(tree, `text: ${CHANGES_OTHERS}`);
     return { ref: note.cacheId };
   }
@@ -264,7 +257,7 @@ class Call {
     const [tree, parent] = edited(this.tree, ref);
     const level = childLevel(parent);
     const children = parent.children.map((child) => (child.kind === 'outline' ? listed(child, listType, level) : child));
-    if (sameJson(children, parent.children)) this.unchanged('listType: it would change no outline child.');
+    if (sameJson(children, parent.children)) return { ref };
     if (parent.children.some((child, index) => dropsCheck(child, children[index]!))) this.refuse(`listType: ${NO_STRIKE}`);
     parent.children = children;
     this.change(tree, `listType: ${CANT_HOLD}`);
@@ -275,7 +268,7 @@ class Call {
     const [tree, node] = edited(this.tree, note.cacheId!) as [Document, OutlineNote];
     const changed = checkedAs(node, checked) as OutlineNote;
     if (inOrder([changed]).some((each) => each.kind === 'outline' && isChecked(each) !== checked)) this.refuse(`checked: ${NO_STRIKE}`);
-    if (sameJson(changed, node)) this.unchanged('checked: the note and its descendants already read so.');
+    if (sameJson(changed, node)) return { ref: note.cacheId };
     Object.assign(node, changed);
     this.change(tree, `checked: ${CANT_HOLD}`);
     return { ref: note.cacheId };
@@ -283,7 +276,7 @@ class Call {
 
   setContent(content: string): OperationResult {
     const next = trackCacheIds(this.tree, readDocument(content));
-    if (sameJson(withoutCacheIds(next), withoutCacheIds(this.tree))) this.unchanged('The content is unchanged.');
+    if (sameJson(withoutCacheIds(next), withoutCacheIds(this.tree))) return { ref: null };
     if (idsOf(next).sort().join() !== idsOf(this.tree).sort().join()) this.refuse('content: Set content can\'t add or remove IDs.');
     const live = new Set(inOrder(next.children).flatMap((note) => note.cacheId ?? []));
     for (const note of inOrder(next.children)) {

@@ -1,6 +1,6 @@
-import { $getNoteByText, getNoteElement, getNoteKey, meta, placeCaretAtNote, pressKey, readCaretNoteId } from '#tests';
+import { $getNoteByText, getNoteElement, getNoteKey, meta, noteHandle, placeCaretAtNote, pressKey, readCaretNoteId, readFolded } from '#tests';
 import { act, waitFor } from '@testing-library/react';
-import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 
 import { FOLD_VIEW_TO_LEVEL_COMMAND, SET_NOTE_FOLD_COMMAND } from '#client/editor/foundation/commands';
 import { removeNoteSubtree } from '#client/editor/outline/selection/tree';
@@ -113,13 +113,10 @@ describe('folding (docs/specs/outliner/folding.md)', () => {
     });
     await placeCaretAtNote(remdo, 'note3');
 
-    remdo.editorSession.view.toggleFold('note2');
-    remdo.editorSession.view.toggleFold('note1');
+    await noteHandle(remdo, 'note2').setFolded(true);
+    await noteHandle(remdo, 'note1').setFolded(true);
 
-    await vi.waitFor(() => {
-      expect(remdo.editorSession.view.getFolded('note2')).toBe(true);
-      expect(remdo.editorSession.view.getFolded('note1')).toBe(true);
-    });
+    expect([await readFolded(remdo, 'note2'), await readFolded(remdo, 'note1')]).toEqual([true, true]);
     expect(remdo).toMatchSelection({ state: 'caret', note: 'note3' });
   });
 

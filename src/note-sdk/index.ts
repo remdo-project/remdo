@@ -1,6 +1,5 @@
 export type {
   CallResult,
-  NoteHandle,
   NoteId,
   NoteOperation,
   NoteRead,
@@ -14,6 +13,8 @@ export type {
   ChildPreview,
   DocumentSearchOptions,
   DocumentSearchResults,
+  EditorNoteHandle,
+  EditorNotes,
   EditorSession,
   NoteListType,
   NoteMarkerView,

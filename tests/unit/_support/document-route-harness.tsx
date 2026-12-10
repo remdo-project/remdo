@@ -82,14 +82,15 @@ function MockEditor({ docId }: MockEditorProps) {
     const noOp = () => {};
     const refused = () => Promise.reject(new NoteRefusal('UNAVAILABLE', 'The mock editor holds no notes.'));
     const document: OpenDocument = { notebookId: docId, holds: () => false, read: refused, call: refused, persist: () => Promise.resolve() };
+    const notes = createNotes(document, document);
     return {
       documentId: docId,
-      notes: createNotes(document, document),
+      notes: { ...notes, note: (ref) => ({ ...notes.note(ref), setFolded: refused, zoom: refused }) },
       document,
       subscribe: () => noOp,
       search: mockDocumentSearch(docId),
       subscribeCapabilities: () => noOp,
-      view: { zoom: noOp, getFolded: () => false, canToggleFold: () => false, toggleFold: noOp, zoomOut: noOp, foldToLevel: noOp },
+      view: { zoomOut: noOp, foldToLevel: noOp },
       focus: { canToggleFold: () => false, toggleFold: noOp },
       selection: {
         canDelete: () => false,

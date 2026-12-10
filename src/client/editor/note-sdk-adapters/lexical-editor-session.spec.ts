@@ -17,7 +17,7 @@ import {
 import type { LexicalEditor, TextNode } from 'lexical';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { NoteRefusal } from '#note-sdk';
-import type { EditorSession, NoteHandle } from '#note-sdk';
+import type { EditorNoteHandle, EditorSession } from '#note-sdk';
 import { editorConfig } from '#client/editor/runtime/config';
 import { $addNoteBody } from '#client/editor/features/note-body/note-body-ops';
 import {
@@ -28,6 +28,7 @@ import {
   REORDER_NOTES_UP_COMMAND,
   SET_NOTE_CHECKED_COMMAND,
   SET_NOTE_FOLD_COMMAND,
+  ZOOM_TO_NOTE_COMMAND,
 } from '#client/editor/foundation/commands';
 import { $setNoteFolded } from '#client/editor/outline/fold-state';
 import { $resolveViewRoot, setViewRoot } from '#client/editor/outline/view-root';
@@ -65,8 +66,12 @@ function $setSingleNoteDocument(noteId: string, text: string): void {
 const SEARCH_ALL = { query: '', limit: 10, childPreviewLimit: 2 };
 
 /** The handle for note `noteId` of the session's document, or for the document itself when omitted. */
-function noteOf({ documentId, notes }: EditorSession, noteId?: string): NoteHandle {
+function noteOf({ documentId, notes }: EditorSession, noteId?: string): EditorNoteHandle {
   return notes.note(noteId === undefined ? `${documentId}/README.md` : `${documentId}_${noteId}`);
+}
+
+async function foldedOf(editorSession: EditorSession, noteId: string): Promise<boolean | undefined> {
+  return (await noteOf(editorSession, noteId).read({ depth: 0 })).folded;
 }
 
 async function checkedOf(editorSession: EditorSession, noteIds: readonly string[]): Promise<(boolean | undefined)[]> {
@@ -106,7 +111,7 @@ describe('lexical editor session', () => {
     const { editorSession } = runtime;
     const reads = [
       editorSession.focus.canToggleFold, editorSession.selection.canDelete, editorSession.history.canUndo, editorSession.history.canRedo,
-      () => editorSession.view.canToggleFold('note1'), () => editorSession.document.holds(`${editorSession.documentId}_note1`),
+      () => editorSession.document.holds(`${editorSession.documentId}_note1`),
     ];
 
     for (const read of reads) expect(read()).toBe(false);
@@ -193,7 +198,6 @@ describe('lexical editor session', () => {
     const read = vi.spyOn(remdo.editor.getEditorState(), 'read').mockImplementation(() => { throw failure; });
     expect(runtime.editorSession.focus.canToggleFold).toThrow(failure);
     expect(runtime.editorSession.selection.canDelete).toThrow(failure);
-    expect(() => runtime.editorSession.view.canToggleFold('note2')).toThrow(failure);
     const values: boolean[] = [];
     const unsubscribe = runtime.editorSession.subscribeCapabilities(() => values.push(runtime.editorSession.focus.canToggleFold()));
     onTestFinished(unsubscribe);
@@ -246,7 +250,7 @@ describe('lexical editor session', () => {
     onTestFinished(unsubscribe);
 
     await placeCaretAtNote(remdo, 'note2');
-    await waitFor(() => expect(runtime.editorSession.view.getFolded('note2')).toBe(true));
+    await waitFor(async () => expect(await foldedOf(runtime.editorSession, 'note2')).toBe(true));
   });
 
   it('notifies once per change of the document and reads each move where it left the note', meta({ fixture: 'tree-list-types' }), async ({ remdo }) => {
@@ -334,7 +338,7 @@ describe('lexical editor session', () => {
 
     const serialized = remdo.getEditorState();
     remdo.editor.setEditorState(remdo.editor.parseEditorState(JSON.stringify(serialized)));
-    editorSession.view.toggleFold('note2');
+    await note.setFolded(true);
     await note.setListType('number');
     await note.setChecked(true);
 
@@ -376,7 +380,8 @@ describe('lexical editor session', () => {
     runtime.start();
     runtime.setSourceReady(true);
     onTestFinished(runtime.dispose);
-    const { selection, view } = runtime.editorSession;
+    const { editorSession } = runtime;
+    const { selection } = editorSession;
 
     await placeCaretAtNote(remdo, 'note5');
     selection.toggleChecked();
@@ -384,12 +389,11 @@ describe('lexical editor session', () => {
       expect(remdo.editor.read(() => $getNoteChecked($getNoteByText('note5')))).toBe(true);
     });
 
-    expect([view.canToggleFold('note6'), view.canToggleFold('note7'), view.canToggleFold('missing')]).toEqual([true, false, false]);
-    view.toggleFold('note7');
-    view.toggleFold('missing');
-    view.toggleFold('note6');
-    await waitFor(() => expect(view.getFolded('note6')).toBe(true));
-    expect(view.getFolded('note7')).toBe(false);
+    // A note without children has nothing to fold; a missing one can't fold.
+    await expect(noteOf(editorSession, 'note7').setFolded(true)).resolves.toBeUndefined();
+    await expect(noteOf(editorSession, 'missing').setFolded(true)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await noteOf(editorSession, 'note6').setFolded(true);
+    expect([await foldedOf(editorSession, 'note6'), await foldedOf(editorSession, 'note7')]).toEqual([true, false]);
   });
 
   it('searches the current hierarchy after moving and deleting notes', meta({ fixture: 'basic' }), async ({ remdo }) => {
@@ -494,18 +498,16 @@ describe('lexical editor session', () => {
   });
 
   it('folds an addressed note whatever the view shows', meta({ fixture: 'tree' }), async ({ remdo }) => {
-    const { view } = remdo.editorSession;
     onTestFinished(() => setViewRoot(remdo.editor, null));
 
     setViewRoot(remdo.editor, getNoteKey(remdo, 'note2'));
-    expect(view.canToggleFold('note2')).toBe(true);
-    view.toggleFold('note2');
-    await waitFor(() => expect(view.getFolded('note2')).toBe(true));
+    await noteOf(remdo.editorSession, 'note2').setFolded(true);
+    expect(await foldedOf(remdo.editorSession, 'note2')).toBe(true);
   });
 
   it('changes addressed notes outside the zoom boundary while selection toggling stays inside', meta({ fixture: 'tree-complex', viewProps: { zoomNoteId: 'note2' } }), async ({ remdo }) => {
     const editorSession = remdo.editorSession;
-    editorSession.view.toggleFold('note6');
+    await noteOf(editorSession, 'note6').setFolded(true);
     await noteOf(editorSession, 'note1').setListType('number');
     await noteOf(editorSession, 'note5').setChecked(true);
 
@@ -518,7 +520,7 @@ describe('lexical editor session', () => {
   it('changes the zoom root and its descendants by address', meta({ fixture: 'tree-complex', viewProps: { zoomNoteId: 'note1' } }), async ({ remdo }) => {
     const editorSession = remdo.editorSession;
     await noteOf(editorSession, 'note1').setListType('number');
-    editorSession.view.toggleFold('note2');
+    await noteOf(editorSession, 'note2').setFolded(true);
     await noteOf(editorSession, 'note3').setChecked(true);
 
     await noteOf(editorSession, 'note1').setChecked(true);
@@ -528,7 +530,7 @@ describe('lexical editor session', () => {
 
   it('zooms by stable note ID and applies fold levels within the current view', meta({ fixture: 'tree-complex' }), async ({ remdo }) => {
     const editorSession = remdo.editorSession;
-    editorSession.view.zoom('note2');
+    await noteOf(editorSession, 'note2').zoom();
     await waitFor(() => {
       expect(remdo.editor.read(() => $resolveViewRoot(remdo.editor)?.getKey())).toBe(getNoteKey(remdo, 'note2'));
       expect(remdo).toMatchSelection({ state: 'caret', note: 'note3' });
@@ -540,17 +542,17 @@ describe('lexical editor session', () => {
       expect(remdo).toMatchSelection({ state: 'caret', note: 'note2' });
     });
     editorSession.view.foldToLevel(1);
-    await waitFor(() => expect(editorSession.view.getFolded('note2')).toBe(true));
-    expect(editorSession.view.getFolded('note1')).toBe(false);
-    expect(editorSession.view.getFolded('note6')).toBe(false);
+    await waitFor(async () => expect(await foldedOf(editorSession, 'note2')).toBe(true));
+    expect([await foldedOf(editorSession, 'note1'), await foldedOf(editorSession, 'note6')]).toEqual([false, false]);
 
     editorSession.view.foldToLevel(0);
-    await waitFor(() => expect(editorSession.view.getFolded('note2')).toBe(false));
-    editorSession.view.zoom('note6');
+    await waitFor(async () => expect(await foldedOf(editorSession, 'note2')).toBe(false));
+    await noteOf(editorSession, 'note6').zoom();
     await waitFor(() => {
       expect(remdo.editor.read(() => $resolveViewRoot(remdo.editor)?.getKey())).toBe(getNoteKey(remdo, 'note6'));
     });
-    editorSession.view.zoom('missing');
+    await expect(noteOf(editorSession, 'missing').zoom()).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(noteOf(editorSession).zoom()).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
     expect(remdo.editor.read(() => $resolveViewRoot(remdo.editor)?.getKey())).toBe(getNoteKey(remdo, 'note6'));
   });
 
@@ -584,11 +586,11 @@ describe('lexical editor session', () => {
 
     expect(remdo).toMatchDocument('- note1\n    1. note2\n        - ~~note3~~\n    2. note4\n- note5\n- note6\n    - note7');
     expect(remdo).toMatchSelection({ state: 'caret', note: 'note6' });
-    // A leaf has no child list to convert.
-    await expect(noteOf(editorSession, 'note3').setListType('check')).rejects.toBeInstanceOf(NoteRefusal);
+    // A leaf has no child list to convert, so this changes nothing.
+    await expect(noteOf(editorSession, 'note3').setListType('check')).resolves.toMatchObject({ changed: false });
   });
 
-  it('undoes a conversion at once, refuses setting the same type, and refuses one the text format can\'t hold', meta({ document: '- p\n    - h\n        - g\n- q\n    - r' }), async ({ remdo }) => {
+  it('undoes a conversion at once, changes nothing setting the same type, and refuses one the text format can\'t hold', meta({ document: '- p\n    - h\n        - g\n- q\n    - r' }), async ({ remdo }) => {
     // q, a list item after a heading, is already a shape the file can't hold, which converting r leaves as it is.
     await remdo.mutate(() => {
       $setState($getNoteByText('p'), markerState, 'heading:1');
@@ -609,7 +611,7 @@ describe('lexical editor session', () => {
     await parent.setListType('number');
     expect(await childMarker()).toBe('number');
     const converted = remdo.getEditorState();
-    await expect(parent.setListType('number')).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+    await expect(parent.setListType('number')).resolves.toMatchObject({ changed: false });
     expect(remdo.getEditorState()).toEqual(converted);
     editorSession.history.undo();
     await waitFor(async () => expect(await childMarker()).toBe('bullet'));
@@ -623,8 +625,7 @@ describe('lexical editor session', () => {
       $addNoteBody($getNoteById('a')).append($createTextNode('details'));
     });
     await noteOf(editorSession, 'b').setChecked(true);
-    editorSession.view.toggleFold('b');
-    await waitFor(() => expect(editorSession.view.getFolded('b')).toBe(true));
+    await noteOf(editorSession, 'b').setFolded(true);
     const dirty: string[] = [];
     onTestFinished(remdo.editor.registerUpdateListener(({ dirtyElements, dirtyLeaves, editorState }) => {
       editorState.read(() => {
@@ -639,7 +640,7 @@ describe('lexical editor session', () => {
 
     // The lists and the item wrapping p's children are dirty only as the converted notes' ancestors.
     expect(dirty.toSorted()).toEqual(['list', 'list', 'root', 'wrapper', 'x', 'y']);
-    expect(editorSession.view.getFolded('b')).toBe(true);
+    expect(await foldedOf(editorSession, 'b')).toBe(true);
   });
 
   it('checks a subtree at once, changing only its notes, and refuses what the text format can\'t hold', meta({ document: '- a\n- p\n    - x\n        - y\n- r\n    - s' }), async ({ remdo }) => {
@@ -685,7 +686,7 @@ describe('lexical editor session', () => {
     const afterDeletion = remdo.getEditorState();
     await expect(note.setChecked(true)).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await expect(note.setListType('check')).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    expect(editorSession.view.canToggleFold('note2')).toBe(false);
+    await expect(note.setFolded(true)).rejects.toMatchObject({ code: 'NOT_FOUND' });
     editorSession.selection.toggleChecked({ noteId: 'note2' });
     expect(remdo.getEditorState()).toEqual(afterDeletion);
   });
@@ -708,7 +709,7 @@ describe('lexical editor session', () => {
     expect(listener).toHaveBeenCalledOnce();
     await expect(note.read()).rejects.toMatchObject(unavailable);
     await expect(note.setChecked(true)).rejects.toMatchObject(unavailable);
-    expect(editorSession.view.canToggleFold('note2')).toBe(false);
+    await expect(note.setFolded(true)).rejects.toMatchObject(unavailable);
     runtime.setSourceReady(true);
     await waitFor(() => expect(listener).toHaveBeenCalledTimes(2));
     expect((await note.read()).checked).toBe(false);
@@ -939,12 +940,11 @@ describe('lexical editor session', () => {
     expect(runtime.editorSession.focus.canToggleFold()).toBe(false);
     expect(runtime.editorSession.selection.canDelete()).toBe(false);
     expect(runtime.editorSession.history.canUndo()).toBe(false);
-    expect(runtime.editorSession.view.canToggleFold('note2')).toBe(false);
     expect((await note.read()).operations).toEqual(['read']);
+    await expect(note.setFolded(true)).rejects.toMatchObject(denied);
     await expect(note.setChecked(true)).rejects.toMatchObject(denied);
     await expect(note.setListType('check', { dryRun: true })).rejects.toMatchObject(denied);
     await expect(noteOf(runtime.editorSession).insert({ text: '- new\n' })).rejects.toMatchObject(denied);
-    runtime.editorSession.view.toggleFold('note2');
     runtime.editorSession.focus.toggleFold();
     runtime.editorSession.view.foldToLevel(1);
     runtime.editorSession.selection.toggleChecked({ noteId: 'note2' });
@@ -959,8 +959,8 @@ describe('lexical editor session', () => {
     expect(dispatch).not.toHaveBeenCalled();
     expect(remdo).toMatchDocument('- note1\n- note2\n    - note3');
 
-    runtime.editorSession.view.zoom('note2');
-    expect(dispatch).toHaveBeenCalledTimes(1);
+    await note.zoom();
+    expect(dispatch).toHaveBeenCalledWith(ZOOM_TO_NOTE_COMMAND, { noteId: 'note2' });
   });
 
   it('notifies capability and document subscribers when editability changes', meta({ fixture: 'tree' }), async ({ remdo }) => {
@@ -985,7 +985,6 @@ describe('lexical editor session', () => {
     await waitFor(() => expect(capabilities).toHaveBeenCalled());
     expect(document).toHaveBeenCalled();
     expect(runtime.editorSession.focus.canToggleFold()).toBe(false);
-    expect(runtime.editorSession.view.canToggleFold('note2')).toBe(false);
   });
 
   it('refuses calls and makes other operations inert after stop and dispose', meta({ fixture: 'tree' }), async ({ remdo }) => {
@@ -1006,8 +1005,8 @@ describe('lexical editor session', () => {
     expect(runtime.editorSession.history.canUndo()).toBe(false);
     await expect(noteOf(runtime.editorSession, 'note2').setChecked(true)).rejects.toMatchObject({ code: 'UNAVAILABLE' });
     await expect(noteOf(runtime.editorSession).insert({ text: '- new\n' })).rejects.toMatchObject({ code: 'UNAVAILABLE' });
-    runtime.editorSession.view.toggleFold('note2');
-    runtime.editorSession.view.zoom('note2');
+    await expect(noteOf(runtime.editorSession, 'note2').setFolded(true)).rejects.toMatchObject({ code: 'UNAVAILABLE' });
+    await expect(noteOf(runtime.editorSession, 'note2').zoom()).rejects.toMatchObject({ code: 'UNAVAILABLE' });
     runtime.editorSession.view.zoomOut();
     runtime.editorSession.view.foldToLevel(1);
     runtime.editorSession.selection.toggleChecked({ noteId: 'note2' });
@@ -1047,7 +1046,7 @@ describe('lexical editor session', () => {
       const editorSession = remdo.editorSession;
       const parent = noteOf(editorSession, 'note2');
       await parent.setListType('number');
-      editorSession.view.toggleFold('note2');
+      await parent.setFolded(true);
       await placeCaretAtNote(remdo, 'note1');
 
       await parent.insert({ text: '- added\n' });
@@ -1082,7 +1081,7 @@ describe('lexical editor session', () => {
       runtime.start();
       runtime.setSourceReady(true);
       onTestFinished(runtime.dispose);
-      const { notes, search, view } = runtime.editorSession;
+      const { notes, search } = runtime.editorSession;
 
       const { refs } = await noteOf(runtime.editorSession, 'rootnote').insert({ text: '- Parent\n    - Child\n' });
       const parentId = refs![0]!.slice('headless_'.length);
@@ -1091,9 +1090,9 @@ describe('lexical editor session', () => {
       expect(flatResults[0]!.path.map(({ id, text }) => [id === parentId, text]))
         .toEqual([[false, 'Root'], [true, 'Parent'], [false, 'Child']]);
 
-      view.toggleFold(parentId);
+      await notes.note(refs![0]!).setFolded(true);
       await notes.note(refs![0]!).setListType('number');
-      expect(view.getFolded(parentId)).toBe(true);
+      expect(await foldedOf(runtime.editorSession, parentId)).toBe(true);
       expect((await notes.note(refs![0]!).read()).children!.map(({ marker }) => marker!.kind)).toEqual(['number']);
     });
   });

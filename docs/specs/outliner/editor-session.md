@@ -33,7 +33,8 @@ An editor session reads and changes notes through the
 
 While the document is unavailable, the open document refuses as unavailable.
 While the editor is read-only, its notes offer only Read and calls are refused
-as denied. A refused call changes nothing.
+as denied. A refused call changes nothing. A note handle's call also says
+whether it changed anything.
 
 ## Observation
 
@@ -57,13 +58,20 @@ operations.
 
 ## Operations and ownership
 
-The view, focus, selection and history operations are synchronous and no-op
-when ineligible. View operations address notes by document-local note ID:
+Through the editor session, the handle of an outline note of the open document
+also folds it and zooms the view to it. Neither is a note operation, so a call
+can't hold them, and only the open document's Read gives fold state.
 
-- Zoom shows an existing note's subtree, per [Zoom](./zoom.md).
-- Fold state is view state, which Read doesn't give. An addressed note with
-  children folds and unfolds while the editor is editable, whatever the view
-  shows, per [Folding](./folding.md).
+- Setting a note's fold state applies whatever the view shows, per
+  [Folding](./folding.md). It succeeds without change for a note without
+  children or already so, and is refused as denied while the editor is
+  read-only.
+- Zoom shows the note's subtree, per [Zoom](./zoom.md), also while read-only.
+- Both refuse any other note: one outside the open document as not found, the
+  document or a body as invalid.
+
+Zooming out, folding the view to a level, and the focus, selection and history
+operations are synchronous and no-op when ineligible.
 
 Changing the document name leaves editor content unchanged.
 

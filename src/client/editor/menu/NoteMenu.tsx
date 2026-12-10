@@ -42,9 +42,10 @@ interface NoteMenuProps {
 export function NoteMenu({ noteId, session, editorRoot, closeMenu, focusRoot, editable }: NoteMenuProps) {
   const { view, selection } = session;
   const state = useNoteMenuState(session, noteId);
+  const note = session.notes.note(`${session.documentId}_${noteId}`);
   const zoomNoteId = useZoomNoteId();
   // Folding does not offer the zoom root, whose children stay visible anyway.
-  const canToggleFold = state !== null && state.canToggleFold && noteId !== zoomNoteId;
+  const canToggleFold = editable && !!state?.hasChildren && noteId !== zoomNoteId;
 
   const runAction = (operation: () => void | Promise<void>) => {
     focusRoot();
@@ -54,14 +55,14 @@ export function NoteMenu({ noteId, session, editorRoot, closeMenu, focusRoot, ed
     });
     closeMenu();
   };
-  const triggerFoldToggle = () => runAction(() => view.toggleFold(noteId));
+  const triggerFoldToggle = () => runAction(() => note.setFolded(!state?.folded));
   // eslint-disable-next-line no-restricted-syntax -- SDK selection operation, not Lexical's node toggle.
   const triggerToggleChecked = () => runAction(() => selection.toggleChecked({ noteId }));
-  const triggerZoom = () => runAction(() => view.zoom(noteId));
+  const triggerZoom = () => runAction(note.zoom);
   const triggerZoomOut = () => runAction(view.zoomOut);
   const triggerFoldViewToLevel = (level: number) => runAction(() => view.foldToLevel(level));
   const convertChildList = (listType: NoteListType) =>
-    runAction(() => session.notes.note(`${session.documentId}_${noteId}`).setListType(listType).then(() => {}));
+    runAction(() => note.setListType(listType).then(() => {}));
   const actions = {
     foldViewToLevel: editable ? triggerFoldViewToLevel : undefined,
     toggleFold: canToggleFold ? triggerFoldToggle : undefined,
@@ -70,7 +71,7 @@ export function NoteMenu({ noteId, session, editorRoot, closeMenu, focusRoot, ed
   };
 
   useEffect(() => {
-    if (!state) closeMenu();
+    if (state === null) closeMenu();
   }, [closeMenu, state]);
 
   useEffect(() => {
@@ -95,7 +96,7 @@ export function NoteMenu({ noteId, session, editorRoot, closeMenu, focusRoot, ed
 
   if (!state) return null;
   const foldLabel = state.folded ? 'Unfold' : 'Fold';
-  const listActions = listTypeOptions.filter((option) => (state.childListTypeChanges ?? []).includes(option.type));
+  const listActions = listTypeOptions.filter((option) => state.childListTypeChanges.includes(option.type));
 
   return (
     <div onKeyDown={handleMenuKeyDown}>

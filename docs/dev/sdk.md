@@ -39,8 +39,10 @@ methods follow the same conventions.
 Notes are read and changed asynchronously through the
 [note operations](../specs/outliner/note-operations.md), wherever they are
 held, so consumer code doesn't depend on which source holds a note. Editor
-state no file holds, such as capabilities and fold state, reads synchronously.
-Asynchronous operations have an explicit completion contract.
+state only a viewer has, such as capabilities, reads synchronously.
+Asynchronous operations have an explicit completion contract. An operation
+with nothing to do succeeds and reports no change; a refusal means it couldn't
+apply, so callers needn't guard against no-ops.
 
 ## Notes
 

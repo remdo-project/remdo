@@ -34,12 +34,13 @@
     - ~~a~~ [1 Jan 2024](date:2024-01-01) ~~b~~
         - c d
 
-- name: a checked state that changes no note is refused
+- name: a checked state that changes no note changes nothing
   before: |
     - [x] a
   operations:
     - {op: setChecked, target: a, checked: true}
-  refused: INVALID_ARGUMENT
+  after: |
+    - [x] a
 
 - name: a note with neither a checkbox nor text to strike through can't be checked
   before: |

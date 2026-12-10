@@ -77,9 +77,9 @@ describe('notes routing', () => {
     expect(log).toEqual(['server read me', 'server call setText', 'server read nb_a']);
   });
 
-  it('gives a handle\'s operation its one result', async () => {
+  it('gives a handle\'s operation its one result and whether the call changed anything', async () => {
     const { server, open } = routes([]);
 
-    await expect(createNotes(server, open).note('nb_a').setChecked(true)).resolves.toEqual({ ref: 'open' });
+    await expect(createNotes(server, open).note('nb_a').setChecked(true)).resolves.toEqual({ ref: 'open', changed: false });
   });
 });

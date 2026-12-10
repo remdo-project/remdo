@@ -1,4 +1,4 @@
-import type { NoteId, Notes, OpenDocument } from './notes';
+import type { NoteHandle, NoteId, NoteRef, Notes, OpenDocument } from './notes';
 
 /** How a list's notes read: a check list when every one is a bullet with a checkbox, otherwise as their first note. */
 export type NoteListType = 'bullet' | 'number' | 'check';
@@ -59,6 +59,21 @@ export interface DocumentSearchOptions {
 }
 
 /**
+ * A note reached through the editor. For an outline note of the open document it also folds and
+ * zooms; for any other note these refuse. Each resolves without change when there is nothing to do.
+ */
+export interface EditorNoteHandle extends NoteHandle {
+  /** Folds or unfolds the note's children; a note without children has nothing to fold. */
+  setFolded: (folded: boolean) => Promise<void>;
+  /** Shows only the note and its descendants. */
+  zoom: () => Promise<void>;
+}
+
+export interface EditorNotes extends Notes {
+  note: (ref: NoteRef) => EditorNoteHandle;
+}
+
+/**
  * RemDo's adapter-neutral API for one editor session. Framework transactions,
  * commands, storage keys, and observation mechanics stay behind its adapter.
  * Current capability reads need no subscription and return false when the source
@@ -67,7 +82,7 @@ export interface DocumentSearchOptions {
 export interface EditorSession {
   readonly documentId: string;
   /** The notes the account reaches: this document's as the editor shows them, the rest through the server. */
-  readonly notes: Notes;
+  readonly notes: EditorNotes;
   /** This document alone, as the editor shows it. */
   readonly document: OpenDocument;
   /** Notifies when the document's notes may have changed. */
@@ -78,11 +93,6 @@ export interface EditorSession {
   /** Searches current committed data; rejects when the source cannot be read. */
   readonly search: (options: DocumentSearchOptions) => Promise<DocumentSearchResults>;
   readonly view: {
-    /** Shows only the note and its descendants. */
-    zoom: (noteId: NoteId) => void;
-    getFolded: (noteId: NoteId) => boolean;
-    canToggleFold: (noteId: NoteId) => boolean;
-    toggleFold: (noteId: NoteId) => void;
     zoomOut: () => void;
     /** Applies a level from 0 (unfold) through 9 within the current zoom boundary. */
     foldToLevel: (level: number) => void;

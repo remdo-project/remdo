@@ -591,7 +591,7 @@ class Workspace(Container):
         return super().children()
 
     def set_text(self, operation):
-        self.call.name = self.name_for(self.call, self.call.changed_text(self.text, operation))
+        self.call.name = self.name_for(self.call, self.call.replaced(self.text, operation, "text"))
         return {"ref": self.call.ref("")}
 
     def delete(self, operation):
@@ -625,11 +625,10 @@ class Movable(Note):
         return {"ref": self.call.ref(new_path)}
 
     def set_text(self, operation):
-        text = self.call.changed_text(self.text, operation)
+        text = self.call.replaced(self.text, operation, "text")
         new_path = self.call.path(_join(_parent(self.path), self.name_for(self.call, text)), "text")
-        if new_path == self.path:
-            self.call.refuse("INVALID_ARGUMENT", "The text is unchanged.")
-        self.relocate(new_path, "text")
+        if new_path != self.path:
+            self.relocate(new_path, "text")
         return {"ref": self.call.ref(new_path)}
 
     def delete(self, operation):
@@ -713,10 +712,9 @@ class File(Movable):
             content = self.call.content(operation)
         else:
             self.call.refuse("INVALID_ARGUMENT", "Give content or replacements.")
-        if content == current:
-            self.call.refuse("INVALID_ARGUMENT", "The content is unchanged.")
-        self.check_content(current, content)
-        self.call.put(self.path, content)
+        if content != current:
+            self.check_content(current, content)
+            self.call.put(self.path, content)
         return {"ref": self.call.ref(self.path)}
 
     def check_content(self, current, content):
@@ -927,8 +925,7 @@ class Document(File):
         return self.set_list_type_under(None, self.ref(), operation["listType"])
 
     def set_list_type_under(self, cache_id, ref, list_type):
-        if not self.list_children(cache_id, list_type):
-            self.call.refuse("INVALID_ARGUMENT", "listType: it would change no outline child.")
+        self.list_children(cache_id, list_type)
         return {"ref": ref}
 
     def list_children(self, cache_id, list_type, headings=True):
@@ -1091,7 +1088,7 @@ class TextNote(Note):
         return with_children(node, self.children(), depth)
 
     def set_text(self, operation):
-        text = self.call.changed_text(self.text, operation)
+        text = self.call.replaced(self.text, operation, "text")
         self.call.encoded(text, "text")
         ref = self.ref()
         tree, node = _edited(self.document.outline, self.cache_id)
@@ -1120,7 +1117,7 @@ class TextNote(Note):
                     )
             node.update(new)
         if node == before:
-            self.call.refuse("INVALID_ARGUMENT", "The text is unchanged.")
+            return {"ref": ref}
         self.document.change(
             tree, "INVALID_ARGUMENT", f"text: {CHANGES_OTHERS}", [(node, lines)] if lines else ()
         )
@@ -1142,9 +1139,7 @@ class TextNote(Note):
         ):
             self.call.refuse("INVALID_ARGUMENT", f"checked: {NO_STRIKE}")
         if changed == node:
-            self.call.refuse(
-                "INVALID_ARGUMENT", "checked: the note and its descendants already read so."
-            )
+            return {"ref": ref}
         node.update(changed)
         self.document.change(tree, "INVALID_ARGUMENT", f"checked: {CANT_HOLD}")
         return {"ref": ref}

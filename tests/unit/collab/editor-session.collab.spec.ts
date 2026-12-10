@@ -67,14 +67,14 @@ describe('editor session collaboration', () => {
     await peer.waitForSynced();
 
     await noteHandle(peer, 'note2').setListType('number');
-    peer.editorSession.view.toggleFold('note2');
+    await noteHandle(peer, 'note2').setFolded(true);
     await noteHandle(peer, 'note2').setChecked(true);
 
     await waitFor(async () => {
       const note2 = await noteHandle(remdo, 'note2').read();
       expect(note2.checked).toBe(true);
       expect(note2.children!.map(({ marker, checked }) => [marker?.kind, checked])).toEqual([['number', true]]);
-      expect(remdo.editorSession.view.getFolded('note2')).toBe(true);
+      expect(note2.folded).toBe(true);
     });
   });
 });

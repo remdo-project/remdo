@@ -6,7 +6,7 @@
  * Uses the existing editor fixtures and real SDK adapter.
  */
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { meta, placeCaretAtNote, selectNoteRange } from '#tests';
+import { getNoteElement, meta, placeCaretAtNote, selectNoteRange } from '#tests';
 import { NoteRefusal } from '#note-sdk';
 import type { NoteRead } from '#note-sdk';
 
@@ -59,20 +59,26 @@ describe('note SDK showcase', () => {
     it('asks whether an operation would apply with a dry run, which changes nothing', meta({ fixture: 'tree-list-types' }), async ({ remdo }) => {
       const note1 = remdo.editorSession.notes.note(`${remdo.editorSession.documentId}_note1`);
 
-      await expect(note1.setListType('check', { dryRun: true })).resolves.toBeDefined();
-      // Setting the list type the children already have would change nothing, so it is refused.
-      await expect(note1.setListType('number', { dryRun: true })).rejects.toBeInstanceOf(NoteRefusal);
+      await expect(note1.setListType('check', { dryRun: true })).resolves.toMatchObject({ changed: true });
+      // Setting the list type the children already have succeeds without changing anything.
+      await expect(note1.setListType('number', { dryRun: true })).resolves.toMatchObject({ changed: false });
       expect(remdo).toMatchDocument('- note1\n    1. note2\n- note3\n    - [ ] note4\n- note5\n    - note6');
     });
 
-    it('folds a note as a view change, which no Read reports', meta({ fixture: 'tree' }), async ({ remdo }) => {
-      const { view } = remdo.editorSession;
-      expect(view.canToggleFold('note2')).toBe(true);
-      expect(view.canToggleFold('note1')).toBe(false);
+    it('folds and zooms to a note of the open document through its handle', meta({ fixture: 'tree' }), async ({ remdo }) => {
+      const { documentId, notes } = remdo.editorSession;
+      const note2 = notes.note(`${documentId}_note2`);
 
-      view.toggleFold('note2');
+      await note2.setFolded(true);
+      // A note without children has nothing to fold, so this resolves without a change.
+      await notes.note(`${documentId}_note1`).setFolded(true);
+      await note2.zoom();
 
-      await vi.waitFor(() => expect(view.getFolded('note2')).toBe(true));
+      expect((await note2.read({ depth: 0 })).folded).toBe(true);
+      expect((await notes.note(`${documentId}_note1`).read({ depth: 0 })).folded).toBe(false);
+      await vi.waitFor(() => expect(getNoteElement(remdo, 'note2')).toHaveAttribute('data-zoom-root', 'true'));
+      // Only a note of the open document folds or zooms here.
+      await expect(notes.note('other_note1').zoom()).rejects.toMatchObject({ code: 'NOT_FOUND' });
     });
 
     it('uses the selected range when a contextual target belongs to it', meta({ fixture: 'flat' }), async ({ remdo }) => {

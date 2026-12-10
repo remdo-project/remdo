@@ -2,7 +2,7 @@ import type { ListItemNode } from '@lexical/list';
 import type { SetNoteCheckedPayload } from '#client/editor/foundation/commands';
 import { $requireContentItemNoteId } from '#client/editor/outline/schema';
 import { $applyTree } from '../../../../headless/outline-tree/apply';
-import { applyOperations, Refusal, Unchanged } from '../../../../headless/outline-tree/operations';
+import { applyOperations, Refusal } from '../../../../headless/outline-tree/operations';
 import { $readTree } from '../../../../headless/outline-tree/read';
 import type { Document } from '../../../../headless/outline-tree/tree';
 
@@ -14,7 +14,7 @@ function checkedTargets(tree: Document, targets: readonly string[], checked: boo
       return applyOperations(current, [{ op: 'setChecked', target, checked }]).tree;
     } catch (error) {
       if (!(error instanceof Refusal)) throw error;
-      if (!(error instanceof Unchanged)) refusal ??= error;
+      refusal ??= error;
       return current;
     }
   }, tree);

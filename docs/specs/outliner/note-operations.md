@@ -24,7 +24,7 @@ agents and integrations use them alike.
    last, or before or after a sibling, first coming after any bodies the parent
    starts with, which read as its own text. The fragment's top-level notes land
    by [placement](./list-types.md#placement); a body landing beside another
-   body is refused. **Deterministic.**
+   body, or a fragment holding no note, is refused. **Deterministic.**
 3. **Move** puts a note, with its children, under a new parent in the same
    notebook, at a position as for Insert, where it lands by placement. Given a
    later sibling, it moves the note through that sibling, and the notes between,
@@ -126,9 +126,9 @@ content, and deletes the notebook's history with it.
    result, the new references and the new versions. **Deterministic.**
 6. A dry run returns a reviewable description of the change and changes
    nothing. **Deterministic.**
-7. A call that changes nothing succeeds without a revision. Insert, Set text,
-   Set list type, Set checked and Set content that would change nothing are
-   refused. **Deterministic.**
+7. A call that changes nothing, such as Set text to the text a note already
+   has, succeeds without a revision or changes. A refusal means the call
+   couldn't apply, never that it had nothing to do. **Deterministic.**
 
 ## Future
 

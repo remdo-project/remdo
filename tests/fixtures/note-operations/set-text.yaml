@@ -271,12 +271,13 @@
     - {op: setText, target: one, text: ""}
   refused: INVALID_ARGUMENT
 
-- name: text that differs only by a final line break is refused
+- name: text that differs only by a final line break changes nothing
   before: |
     - a
   operations:
     - {op: setText, target: a, text: "a\n"}
-  refused: INVALID_ARGUMENT
+  after: |
+    - a
 
 - name: a name followed by a final line break names the note
   before: |
@@ -295,12 +296,13 @@
     -
         - c
 
-- name: unchanged text is refused
+- name: unchanged text changes nothing
   before: |
     - a
   operations:
     - {op: setText, target: a, text: a}
-  refused: INVALID_ARGUMENT
+  after: |
+    - a
 
 - name: a note whose child starts on its line changes, its child taking a line of its own
   before: |

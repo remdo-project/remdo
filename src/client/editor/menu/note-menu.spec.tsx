@@ -1,4 +1,4 @@
-import { $getNoteByText, getNoteElement, getNoteKey, meta, noteHandle, placeCaretAtNote, readOutline } from '#tests';
+import { $getNoteByText, getNoteElement, getNoteKey, meta, noteHandle, placeCaretAtNote, readFolded, readOutline } from '#tests';
 import { fireEvent, waitFor } from '@testing-library/react';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
@@ -95,7 +95,7 @@ describe('quick action menu (docs/specs/outliner/menu.md)', () => {
     await waitFor(() => expect(document.querySelector('[data-note-menu-note-id="note1"]')).not.toBeNull());
 
     await noteHandle(remdo, 'note1').setListType('check');
-    remdo.editorSession.view.toggleFold('note1');
+    await noteHandle(remdo, 'note1').setFolded(true);
 
     await waitFor(() => {
       expect(document.querySelector('[data-note-menu-item="list-check"]')).toBeNull();
@@ -114,11 +114,9 @@ describe('quick action menu (docs/specs/outliner/menu.md)', () => {
 
     fireEvent.click(document.querySelector('[data-note-menu-item="fold"]')!);
 
-    await waitFor(() => {
-      expect(document.querySelector('[data-note-menu]')).toBeNull();
-      expect(remdo.editorSession.view.getFolded('note2')).toBe(true);
-    });
-    expect(remdo.editorSession.view.getFolded('note1')).toBe(false);
+    await waitFor(() => expect(document.querySelector('[data-note-menu]')).toBeNull());
+    await vi.waitFor(async () => expect(await readFolded(remdo, 'note2')).toBe(true));
+    expect(await readFolded(remdo, 'note1')).toBe(false);
   });
 
   it('closes when its addressed note disappears', meta({ fixture: 'flat' }), async ({ remdo }) => {
