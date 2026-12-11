@@ -6,6 +6,7 @@ compatibility, and follow-up.
 
 Durable documentation has its own contract in [Documentation](docs/documentation.md).
 Testing follows the [contributor testing policy](docs/dev/testing.md).
+User-facing message wording follows the [message policy](docs/dev/ui-messages.md).
 
 ## Git Workflow
 
