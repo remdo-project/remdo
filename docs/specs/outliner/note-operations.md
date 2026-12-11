@@ -19,13 +19,14 @@ agents and integrations use them alike.
    [outline tree](../../architecture.md#outline-tree) holds them.
    **Deterministic.**
 2. **Insert** adds new notes under a parent: one outline note given its
-   text, which it reads as Set text does, or outline notes and bodies from a
-   Markdown fragment, or notebooks named by their text, which may come with
-   their document's content. In a document, the position is first, last, or
-   before or after a sibling, first coming after any bodies the parent starts
-   with, which read as its own text. The new note, or the fragment's top-level
-   notes, land by [placement](./list-types.md#placement); a body landing
-   beside another body, or a fragment holding no note, is refused.
+   text on one line, which it reads as Set text does, or outline notes and
+   bodies from a Markdown fragment, not both, or notebooks named by their
+   text, which may come with their document's content. In a document, the
+   position is first, last, or before or after a sibling, first coming after
+   any bodies the parent starts with, which read as its own text. The new
+   note, or the fragment's top-level notes, land by
+   [placement](./list-types.md#placement); a body landing beside another body,
+   or a fragment holding no note, is refused.
    **Deterministic.**
 3. **Move** puts a note, with its children, under a new parent in the same
    notebook, at a position as for Insert, where it lands by placement. Given a

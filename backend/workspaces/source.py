@@ -821,6 +821,11 @@ class Document(File):
                 )
         if "markdown" in operation:
             return {"refs": self.inserted(cache_id, operation["markdown"], "markdown", operation)}
+        if any(brk in operation["text"] for brk in "\r\n"):
+            self.call.refuse(
+                "INVALID_ARGUMENT",
+                "text: it holds one note's text, on one line; give notes as markdown.",
+            )
         [ref] = self.inserted(cache_id, "-\n", "text", operation)
         self.call.note(ref, "parent").set_text({"text": operation["text"]})
         return {"ref": ref}

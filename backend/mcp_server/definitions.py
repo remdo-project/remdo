@@ -335,8 +335,8 @@ NOTE_TOOLS = [
             },
             "text": {
                 "type": "string",
-                "description": "A notebook's name, or one outline note's inline Markdown, as for "
-                "set_note_text. Give text or markdown.",
+                "description": "A notebook's name, or one outline note's inline Markdown on one "
+                "line, as for set_note_text. Give text or markdown.",
             },
             "markdown": {
                 "type": "string",

@@ -150,6 +150,7 @@ class Call {
       if (field in operation) this.refuse(`${field}: notes in a document take theirs from their text.`);
     }
     if (operation.markdown !== undefined) return { refs: this.inserted(parentRef, operation.markdown, 'markdown', operation) };
+    if (/[\r\n]/.test(operation.text!)) this.refuse('text: it holds one note\'s text, on one line; give notes as markdown.');
     const [ref] = this.inserted(parentRef, '-\n', 'text', operation);
     this.setText(this.note(ref!, 'parent')!, { op: 'setText', target: ref!, text: operation.text });
     return { ref };

@@ -40,6 +40,20 @@
     - {op: insert, parent: README.md, text: ~~b~~}
   refused: INVALID_ARGUMENT
 
+- name: a note's text on several lines, such as a fragment, is refused
+  before: |
+    - a
+  operations:
+    - {op: insert, parent: README.md, text: "- b\n"}
+  refused: INVALID_ARGUMENT
+
+- name: insert with neither text nor markdown is refused
+  before: |
+    - a
+  operations:
+    - {op: insert, parent: README.md}
+  refused: INVALID_ARGUMENT
+
 - name: text and markdown together are refused
   before: |
     - a

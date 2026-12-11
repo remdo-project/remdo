@@ -144,6 +144,20 @@ class WorkspaceMcpTests(McpClient, TransactionTestCase):
         content = (await sync_to_async(self.read)(workspace["ref"], "README.md")).content
         self.assertEqual(content.decode(), "- c\n- a\n")
 
+    async def test_an_agent_inserts_one_note_by_its_text(self):
+        inserted = await self.call_json(
+            "insert_note", {"kind": "notebook", "text": "Plan", "content": "- [ ] a\n"}
+        )
+        [workspace] = inserted["results"]
+        readme = f"{workspace['ref']}/README.md"
+
+        added = await self.call_json("insert_note", {"parent": readme, "text": "b, *soon*"})
+
+        [result] = added["results"]
+        content = (await sync_to_async(self.read)(workspace["ref"], "README.md")).content
+        self.assertEqual(content.decode(), "- [ ] a\n- [ ] b, *soon*\n")
+        self.assertEqual(result["url"], f"{settings.APP_ORIGIN}/n/{result['ref']}")
+
     async def test_results_link_notebooks_and_their_notes(self):
         inserted = await self.call_json("insert_note", {"kind": "notebook", "text": "Plan"})
         [workspace] = inserted["results"]
