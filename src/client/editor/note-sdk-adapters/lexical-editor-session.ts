@@ -11,7 +11,7 @@ import {
 } from 'lexical';
 import { useEffect, useMemo } from 'react';
 import type { CallResult, EditorNoteHandle, EditorSession, NoteId, NoteRead, NoteRef, NotesRoute, OpenDocument } from '#note-sdk';
-import { createNotes, NoteRefusal, REF_FIELDS } from '#note-sdk';
+import { createOpenDocumentNotes, NoteRefusal } from '#note-sdk';
 import { $applyTree, sameJson } from '../../../headless/outline-tree/apply';
 import { applyOperations, Refusal } from '../../../headless/outline-tree/operations';
 import type { NoteOperation as TreeOperation, OperationResult as TreeResult } from '../../../headless/outline-tree/operations';
@@ -72,6 +72,8 @@ interface CapabilityValues {
   canUndo: boolean;
   canRedo: boolean;
 }
+
+const REF_FIELDS = ['target', 'parent', 'sibling', 'through'] as const;
 
 const NO_SERVER: NotesRoute = {
   read: () => Promise.reject(new NoteRefusal('UNAVAILABLE', 'No server reads notes here.')),
@@ -271,8 +273,6 @@ export function createLexicalEditorSessionRuntime({
   };
 
   const openDocument: OpenDocument = {
-    notebookId: docId,
-    holds: (ref) => available() && (ref === `${docId}/${README}` || ref.startsWith(`${docId}_`)),
     read: async (ref, options): Promise<NoteRead> => {
       requireAvailable();
       const read = readTree((tree) => {
@@ -432,7 +432,7 @@ export function createLexicalEditorSessionRuntime({
     return note;
   };
 
-  const notes = createNotes(server, openDocument);
+  const notes = createOpenDocumentNotes(openDocument, server);
   const editorNote = (noteId: NoteId): EditorNoteHandle => {
     const ref = `${docId}_${noteId}`;
     return {

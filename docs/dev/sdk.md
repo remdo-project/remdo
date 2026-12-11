@@ -46,13 +46,15 @@ apply, so callers needn't guard against no-ops.
 
 Every note is reached through `Notes` and its note handles, whatever its kind
 or source: Read and the note operations, each with one definition. A source's
-adapter supplies a route for the notes it holds, and the router alone decides
-which route serves a reference, under the
-[editor session](../specs/outliner/editor-session.md#notes)'s routing. A new
-source adds a route, not new note methods. Consumers call one operation at a
-time through a handle; calls of several operations stay within routes. A
-handle inserts one outline note by its text; Markdown fragments of several
-notes are for agents, through MCP.
+adapter supplies a route for the notes it holds, and where a handle comes from
+fixes its route: the
+[editor session](../specs/outliner/editor-session.md#notes) for the open
+document, the server's notes for the rest. The routes differ in unsaved edits,
+undo, versions and failures, so the SDK never switches between them as a
+document loads. A new source adds a route, not new note methods. Consumers call
+one operation at a time through a handle; calls of several operations stay
+within routes. A handle inserts one outline note by its text; Markdown
+fragments of several notes are for agents, through MCP.
 
 ## References
 

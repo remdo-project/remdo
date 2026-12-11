@@ -9,7 +9,7 @@ export type {
   OpenDocument,
   RefusalCode,
 } from './notes';
-export { createNotes, NoteRefusal, REF_FIELDS } from './notes';
+export { createNotes, createOpenDocumentNotes, NoteRefusal } from './notes';
 export type {
   ChildPreview,
   DocumentSearchOptions,

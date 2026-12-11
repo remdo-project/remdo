@@ -11,7 +11,6 @@ import type {
   NoteId,
   EditorNoteSnapshot,
   NoteMarkerView,
-  OpenDocument,
   SearchResult,
 } from '#note-sdk';
 import { createNotes, NoteRefusal } from '#note-sdk';
@@ -81,8 +80,7 @@ function MockEditor({ docId }: MockEditorProps) {
   const editorSession = React.useMemo<EditorSession>(() => {
     const noOp = () => {};
     const refused = () => Promise.reject(new NoteRefusal('UNAVAILABLE', 'The mock editor holds no notes.'));
-    const route: OpenDocument = { notebookId: docId, holds: () => false, read: refused, call: refused, persist: () => Promise.resolve() };
-    const notes = createNotes(route, route);
+    const notes = createNotes({ read: refused, call: refused });
     return {
       documentId: docId,
       notes,

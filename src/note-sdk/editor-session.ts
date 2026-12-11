@@ -76,7 +76,7 @@ export interface EditorNoteHandle extends NoteHandle {
  */
 export interface EditorSession {
   readonly documentId: string;
-  /** The notes the account reaches by reference: this document's as the editor shows them, the rest through the server. */
+  /** The open document's notes by reference, as the editor shows them; any other note is refused. */
   readonly notes: Notes;
   /** The open document. */
   readonly document: NoteHandle;

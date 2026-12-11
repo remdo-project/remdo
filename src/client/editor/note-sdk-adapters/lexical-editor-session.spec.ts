@@ -17,7 +17,7 @@ import {
 import type { LexicalEditor, TextNode } from 'lexical';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { NoteRefusal } from '#note-sdk';
-import type { EditorSession } from '#note-sdk';
+import type { EditorSession, NotesRoute } from '#note-sdk';
 import { editorConfig } from '#client/editor/runtime/config';
 import { $addNoteBody } from '#client/editor/features/note-body/note-body-ops';
 import {
@@ -100,13 +100,25 @@ describe('lexical editor session', () => {
     expect(editorSession.history.canUndo()).toBe(false);
   });
 
-  it('returns false for capabilities and holds no notes while their source is unavailable', meta({ fixture: 'flat' }), ({ remdo }) => {
+  it('refuses the open document\'s notes as unavailable while loading, without asking the server', meta({ fixture: 'flat' }), async ({ remdo }) => {
+    const server = { read: vi.fn<NotesRoute['read']>(), call: vi.fn<NotesRoute['call']>() };
+    const persist = vi.fn(async () => {});
+    const runtime = createLexicalEditorSessionRuntime({ editor: remdo.editor, docId: remdo.getCollabDocId(), server, persist });
+    onTestFinished(runtime.dispose);
+    runtime.start();
+    const note = runtime.editorSession.note('note1');
+
+    await expect(note.read()).rejects.toMatchObject({ code: 'UNAVAILABLE' });
+    await expect(note.setChecked(true)).rejects.toMatchObject({ code: 'UNAVAILABLE' });
+    expect([server.read, server.call, persist].map((spy) => spy.mock.calls.length)).toEqual([0, 0, 0]);
+  });
+
+  it('returns false for capabilities while their source is unavailable', meta({ fixture: 'flat' }), ({ remdo }) => {
     const runtime = createLexicalEditorSessionRuntime({ editor: remdo.editor, docId: remdo.getCollabDocId() });
     onTestFinished(runtime.dispose);
     const { editorSession } = runtime;
     const reads = [
       editorSession.focus.canToggleFold, editorSession.selection.canDelete, editorSession.history.canUndo, editorSession.history.canRedo,
-      () => runtime.document.holds(`${editorSession.documentId}_note1`),
     ];
 
     for (const read of reads) expect(read()).toBe(false);

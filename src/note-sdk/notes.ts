@@ -152,9 +152,6 @@ export interface NotesRoute {
 
 /** The document open in the editor, which reads and applies calls to its notes as they show, unsaved edits included. */
 export interface OpenDocument extends NotesRoute {
-  readonly notebookId: string;
-  /** Whether `ref` names the document or a note of it, which it reads and refuses as missing itself. */
-  holds: (ref: NoteRef) => boolean;
   /** Saves the edits not yet saved, so the notebook's file holds them. */
   persist: () => Promise<void>;
 }
@@ -212,9 +209,6 @@ export interface Notes {
   note: (ref: NoteRef) => NoteHandle;
 }
 
-/** The fields of an operation that hold references. */
-export const REF_FIELDS = ['target', 'parent', 'sibling', 'through'] as const;
-
 /** `fields` without those left undefined, which an operation would read as given. */
 const given = <T extends object>(fields: T): Partial<T> =>
   Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) as Partial<T>;
@@ -222,22 +216,32 @@ const given = <T extends object>(fields: T): Partial<T> =>
 /** Operations only the server applies: Ensure ID needs the notebook's other IDs, Set content its file. */
 const SERVER_ONLY = new Set<NoteOperation['op']>(['ensureId', 'setContent']);
 
-/**
- * Notes routed to `open`, the document open in the editor, for reads and calls on its notes it can
- * apply, and to `server` for the rest, which first sees the open document's edits saved.
- */
-export function createNotes(server: NotesRoute, open: OpenDocument | null = null): Notes {
-  const inOpenNotebook = (ref: NoteRef) =>
-    open !== null && (ref === open.notebookId || ref.startsWith(`${open.notebookId}_`) || ref.startsWith(`${open.notebookId}/`));
-  const persisted = async (touchesOpen: boolean) => {
-    if (touchesOpen) await open!.persist();
-  };
+/** Notes served by `route` alone. */
+export function createNotes(route: NotesRoute): Notes {
+  return notesOver(() => route, () => route);
+}
 
+/**
+ * The open document's notes, read and changed in the editor, which refuses any other note. A read
+ * of content or by query, Ensure ID and Set content need the notebook's file, so the server serves
+ * them once the document is saved.
+ */
+export function createOpenDocumentNotes(open: OpenDocument, server: NotesRoute): Notes {
+  const saved = async () => {
+    await open.persist();
+    return server;
+  };
+  return notesOver(
+    (options) => (options.content || options.query !== undefined ? saved() : open),
+    (op) => (SERVER_ONLY.has(op) ? saved() : open),
+  );
+}
+
+type Chooser<T> = (choice: T) => NotesRoute | Promise<NotesRoute>;
+
+function notesOver(readRoute: Chooser<ReadOptions>, callRoute: Chooser<NoteOperation['op']>): Notes {
   const called = async (operation: NoteOperation, options: CallOptions = {}): Promise<[OperationResult, HandleResult]> => {
-    const refs = REF_FIELDS.map((field) => operation[field]).filter((ref) => ref !== undefined);
-    const route = open !== null && refs.length > 0 && refs.every((ref) => open.holds(ref)) && !SERVER_ONLY.has(operation.op) ? open : null;
-    if (route === null) await persisted(refs.some(inOpenNotebook));
-    const { results: [result], changes } = await (route ?? server).call([operation], options);
+    const { results: [result], changes } = await (await callRoute(operation.op)).call([operation], options);
     return [result!, { changed: changes.length > 0 }];
   };
   const call = async (operation: NoteOperation, options?: CallOptions): Promise<HandleResult> => (await called(operation, options))[1];
@@ -247,12 +251,7 @@ export function createNotes(server: NotesRoute, open: OpenDocument | null = null
   };
 
   const notes: Notes = {
-    async read(ref, options = {}) {
-      if (open?.holds(ref) && !options.content && options.query === undefined) return open.read(ref, options);
-      const queriesOpen = ref === 'me' && options.query !== undefined && options.exclude !== open?.notebookId;
-      await persisted(inOpenNotebook(ref) || (open !== null && queriesOpen));
-      return server.read(ref, options);
-    },
+    read: async (ref, options = {}) => (await readRoute(options)).read(ref, options),
     note(ref) {
       return {
         ref,
