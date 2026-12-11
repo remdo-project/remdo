@@ -5,47 +5,45 @@ import { ZOOM_TO_NOTE_COMMAND } from '#client/editor/foundation/commands';
 import { $resolveContentNoteFromDOMNode } from '#client/editor/outline/note-context';
 import { $getListItemByKey } from '#client/editor/outline/list-structure';
 import { $requireContentItemNoteId } from '#client/editor/outline/schema';
-import { $canDropRange, $dropRange } from '#client/editor/outline/note-ops';
+import { $canDropRange, $dropRange, resolveRange } from '#client/editor/outline/note-ops';
 import type { Place } from '#client/editor/outline/note-ops';
 import { $resolveStructuralHeadsFromRange } from '#client/editor/outline/selection/range';
-import { resolveContiguousSiblingRangeBetween } from '#client/editor/outline/selection/sibling-run';
 import { getParentContentItem, getSubtreeItems, isContentDescendantOf } from '#client/editor/outline/selection/tree';
 import { getViewRoot } from '#client/editor/outline/view-root';
 import { $readDropGaps, findDropSlot } from './drop-placement';
+import type { Slot } from './drop-placement';
 
 function $pickup(editor: LexicalEditor, row: HTMLElement) {
   const note = $resolveContentNoteFromDOMNode(row);
-  if (!note || note.getKey() === getViewRoot(editor)) return null;
+  const view = getViewRoot(editor);
+  if (!note || note.getKey() === view) return null;
   const selection = editor.selection.get();
   const selected = selection?.kind === 'structural' && selection.range ? $resolveStructuralHeadsFromRange(selection.range) : [];
   const selectedRange = selected.some(head => isContentDescendantOf(note, head));
   const heads = selectedRange ? selected : [note];
   return {
-    key: note.getKey(), id: $requireContentItemNoteId(note), view: getViewRoot(editor), selectedRange,
+    key: note.getKey(), id: $requireContentItemNoteId(note), view, selectedRange,
     heads: heads.map(head => head.getKey()), parent: getParentContentItem(heads[0]!)?.getKey(),
   };
 }
 
 type Pickup = NonNullable<ReturnType<typeof $pickup>>;
 function $currentRange(source: Pickup): ListItemNode[] | null {
-  const first = $getListItemByKey(source.heads[0]!);
-  const last = $getListItemByKey(source.heads.at(-1)!);
-  if (!first || !last || getParentContentItem(first)?.getKey() !== source.parent) return null;
-  if (source.view) {
-    const boundary = $getListItemByKey(source.view);
-    if (!boundary || first.is(boundary) || !isContentDescendantOf(first, boundary)) return null;
-  }
-  const range = resolveContiguousSiblingRangeBetween(first, last);
-  return range?.length === source.heads.length && range.every((item, i) => item.getKey() === source.heads[i]) ? range : null;
+  const heads = source.heads.map(key => $getListItemByKey(key)).filter(head => head !== null);
+  const boundary = source.view ? $getListItemByKey(source.view) : null;
+  if (heads.length !== source.heads.length || (source.view && !boundary) || heads[0]!.is(boundary)) return null;
+  if (getParentContentItem(heads[0]!)?.getKey() !== source.parent) return null;
+  return resolveRange(heads, boundary);
 }
+
+const $noteLabel = (note: ListItemNode) => note.getTextContent() || 'Empty note';
 
 function $dragLabel(range: ListItemNode[]): string {
   if (range.length > 1) return `${range.length} selected notes`;
   const head = range[0]!;
-  const label = head.getTextContent() || 'Empty note';
   const descendants = getSubtreeItems(head).length - 1;
-  if (descendants === 0) return label;
-  return `${label} · ${descendants} ${descendants === 1 ? 'descendant' : 'descendants'}`;
+  if (descendants === 0) return $noteLabel(head);
+  return `${$noteLabel(head)} · ${descendants} ${descendants === 1 ? 'descendant' : 'descendants'}`;
 }
 
 function samePlace(a: Place | undefined, b: Place | undefined) {
@@ -57,6 +55,13 @@ function scrollHost(root: HTMLElement): HTMLElement {
     if (el.scrollHeight > el.clientHeight && /auto|scroll/.test(getComputedStyle(el).overflowY)) return el;
   }
   return document.documentElement;
+}
+
+interface Layout {
+  state: EditorState;
+  base: ReturnType<typeof $readTree>;
+  gaps: ReturnType<typeof $readDropGaps>;
+  valid: Map<Slot, boolean>;
 }
 
 /** One primary-pointer press. Its listeners and presentation live only until release or cancellation. */
@@ -90,13 +95,11 @@ function trackPress(editor: LexicalEditor, root: HTMLElement, row: HTMLElement, 
   let timer = 0;
   let waiting: string | undefined;
   let holdScroll = false;
-  let gaps: ReturnType<typeof $readDropGaps> = [];
-  let snapshot: EditorState | null = null;
-  let base: ReturnType<typeof $readTree>;
-  let checked: Place | undefined;
-  let valid = false;
+  let layout: Layout | null = null;
   let landing: Place | undefined;
   const host = scrollHost(root);
+  const nearDown = (px: number, py: number) => Math.hypot(px - down.clientX, py - down.clientY) < 6;
+  const own = (event: PointerEvent) => event.pointerId === down.pointerId;
   const unregisterEditable = editor.registerEditableListener(editable => { if (!editable) cancel(); });
   const unregisterUpdate = editor.registerUpdateListener(({ dirtyElements, dirtyLeaves }) => {
     if (!active || !(dirtyElements.size || dirtyLeaves.size)) return;
@@ -120,18 +123,24 @@ function trackPress(editor: LexicalEditor, root: HTMLElement, row: HTMLElement, 
     ghost.remove();
     done();
   }
+  function reveal(key: string) {
+    const element = editor.getElementByKey(key);
+    if (!element) return;
+    revealed.add(key);
+    marked.add(element);
+    element.dataset.dragRevealed = 'true';
+    holdScroll = true;
+    layout = null;
+    preview();
+  }
   function preview() {
     const current = editor.getEditorState();
-    if (snapshot !== current) {
-      current.read(() => {
-        base = $readTree();
-        gaps = $readDropGaps(editor, revealed);
-      });
-      snapshot = current;
-      checked = undefined;
+    if (layout?.state !== current) {
+      layout = current.read(() => ({ state: current, base: $readTree(), gaps: $readDropGaps(editor, revealed), valid: new Map() }));
     }
+    const { base, gaps, valid } = layout;
     const under = doc.elementFromPoint(x, y);
-    const target = under && root.contains(under) && !under.closest('[data-zoom-root="true"]') ? findDropSlot(gaps, x, y) : null;
+    const target = under && root.contains(under) && !under.closest('[data-zoom-root]') ? findDropSlot(gaps, x, y) : null;
     const slot = target?.slot;
     const foldedParent = slot?.folded ? slot.parent : null;
     const fold = foldedParent && current.read(() => source.heads.every(key => {
@@ -141,36 +150,26 @@ function trackPress(editor: LexicalEditor, root: HTMLElement, row: HTMLElement, 
     if (waiting !== fold) {
       clearTimeout(timer);
       waiting = fold;
-      if (fold) timer = window.setTimeout(() => {
-        const element = editor.getElementByKey(fold);
-        if (!element) return;
-        revealed.add(fold);
-        marked.add(element);
-        element.dataset.dragRevealed = 'true';
-        holdScroll = true;
-        snapshot = null;
-        preview();
-      }, 450);
+      if (fold) timer = window.setTimeout(reveal, 450, fold);
     }
-    if (slot !== checked) {
-      checked = slot;
-      valid = Boolean(slot && !slot.folded && current.read(() => {
+    if (slot && !valid.has(slot)) {
+      valid.set(slot, !slot.folded && current.read(() => {
         const range = $currentRange(source);
         return range !== null && $canDropRange(base, range, slot);
       }));
     }
-    landing = valid && getViewRoot(editor) === source.view ? slot : undefined;
+    landing = slot && valid.get(slot) && getViewRoot(editor) === source.view ? slot : undefined;
     line.hidden = !landing;
     if (target && landing) {
+      const right = root.getBoundingClientRect().right;
       line.style.left = `${target.left}px`;
       line.style.top = `${target.top}px`;
-      line.style.width = `${Math.max(0, root.getBoundingClientRect().right - target.left)}px`;
+      line.style.width = `${Math.max(0, right - target.left)}px`;
     }
     const place = landing;
     const announcement = place ? current.read(() => {
-      const parent = place.parent ? place.parent.getTextContent() || 'Empty note' : 'Document';
-      const beside = place.sibling?.getTextContent() || 'Empty note';
-      const position = place.sibling ? `${place.position === 'before' ? 'Before' : 'After'} ${beside}` : 'First child';
+      const parent = place.parent ? $noteLabel(place.parent) : 'Document';
+      const position = place.sibling ? `${place.position === 'before' ? 'Before' : 'After'} ${$noteLabel(place.sibling)}` : 'First child';
       return ` → ${position} · ${parent}`;
     }) : fold ? ' · Hold to reveal children' : '';
     if (destination.textContent !== announcement) destination.textContent = announcement;
@@ -187,12 +186,12 @@ function trackPress(editor: LexicalEditor, root: HTMLElement, row: HTMLElement, 
     frame = requestAnimationFrame(scroll);
   }
   function move(event: PointerEvent) {
-    if (event.pointerId !== down.pointerId) return;
+    if (!own(event)) return;
     if (event.clientX !== x || event.clientY !== y) holdScroll = false;
     x = event.clientX;
     y = event.clientY;
     if (!active) {
-      if (Math.hypot(x - down.clientX, y - down.clientY) < 6) return;
+      if (nearDown(x, y)) return;
       if (!editor.isEditable()) {
         cancel();
         return;
@@ -218,23 +217,23 @@ function trackPress(editor: LexicalEditor, root: HTMLElement, row: HTMLElement, 
       root.parentElement!.append(line, ghost);
       frame = requestAnimationFrame(scroll);
     }
-    if (editor.isEditable()) preview();
+    preview();
     event.preventDefault();
   }
   function up(event: PointerEvent) {
-    if (event.pointerId !== down.pointerId) return;
+    if (!own(event)) return;
     const expected = landing;
-    if (active && editor.isEditable()) {
+    if (active) {
       x = event.clientX;
       y = event.clientY;
       preview();
     }
     const place = landing;
-    const tap = !active && Math.hypot(event.clientX - down.clientX, event.clientY - down.clientY) < 6 && row.contains(doc.elementFromPoint(event.clientX, event.clientY));
+    const tap = !active && nearDown(event.clientX, event.clientY) && row.contains(doc.elementFromPoint(event.clientX, event.clientY));
     cancel();
     if (tap) {
       editor.dispatchCommand(ZOOM_TO_NOTE_COMMAND, { noteId: source.id });
-    } else if (place && samePlace(expected, place) && editor.isEditable()) {
+    } else if (place && samePlace(expected, place)) {
       editor.update(() => {
         if (getViewRoot(editor) !== source.view) return;
         const range = $currentRange(source);
@@ -242,13 +241,14 @@ function trackPress(editor: LexicalEditor, root: HTMLElement, row: HTMLElement, 
       });
     }
   }
+  const cancelOwn = (event: PointerEvent) => { if (own(event)) cancel(); };
 
   doc.addEventListener('pointermove', move, options);
   doc.addEventListener('pointerup', up, options);
-  doc.addEventListener('pointercancel', e => { if (e.pointerId === down.pointerId) cancel(); }, options);
-  root.addEventListener('lostpointercapture', e => { if (e.pointerId === down.pointerId) cancel(); }, options);
+  doc.addEventListener('pointercancel', cancelOwn, options);
+  root.addEventListener('lostpointercapture', cancelOwn, options);
   doc.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel(); } }, options);
-  doc.addEventListener('scroll', () => { if (active && editor.isEditable()) preview(); }, options);
+  doc.addEventListener('scroll', () => { if (active) preview(); }, options);
   // Only a press that began on a marker owns touch panning. Text and the rest of the gutter retain native scrolling.
   root.addEventListener('touchstart', event => event.preventDefault(), { ...options, passive: false });
   window.addEventListener('blur', cancel, options);

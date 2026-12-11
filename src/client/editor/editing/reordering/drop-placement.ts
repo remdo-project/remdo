@@ -8,7 +8,7 @@ import { getNestedList } from '#client/editor/outline/selection/tree';
 import { $resolveViewRoot } from '#client/editor/outline/view-root';
 import type { Place } from '#client/editor/outline/note-ops';
 
-interface Slot extends Place {
+export interface Slot extends Place {
   column: HTMLElement;
   childColumn: boolean;
   folded: boolean;
@@ -64,10 +64,10 @@ export function findDropSlot(gaps: Gap[], x: number, y: number) {
   }
   const gap = gaps[low - 1]!;
   const top = gap.rowAbove?.getBoundingClientRect().bottom ?? gaps[1]!.rowAbove!.getBoundingClientRect().top;
-  let nearest: { slot: Slot; left: number; top: number } | null = null;
+  let nearest: { slot: Slot; left: number } | null = null;
   for (const slot of gap.slots) {
     const left = bulletColumn(slot.column, slot.childColumn);
-    if (!nearest || Math.abs(left - x) < Math.abs(nearest.left - x)) nearest = { slot, left, top };
+    if (!nearest || Math.abs(left - x) < Math.abs(nearest.left - x)) nearest = { slot, left };
   }
-  return nearest;
+  return nearest && { ...nearest, top };
 }

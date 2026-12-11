@@ -12,27 +12,24 @@ export function useBulletInteractions(editor: LexicalEditor) {
       const events = new AbortController();
       const options = { signal: events.signal };
       let cancelPress: (() => void) | null = null;
-      let hovered: HTMLElement | null = null;
+      let hovered: { row: HTMLElement; mark: 'zoomBulletHover' | 'zoomCheckboxHover' } | null = null;
       const rowAt = (event: PointerEvent) => event.target instanceof Element
         ? event.target.closest<HTMLElement>('li.list-item:not(.note-body, .list-nested-item, [data-zoom-root])')
         : null;
 
       function clearHover() {
-        if (hovered) {
-          delete hovered.dataset.zoomBulletHover;
-          delete hovered.dataset.zoomCheckboxHover;
-          hovered = null;
-        }
+        if (hovered) delete hovered.row.dataset[hovered.mark];
+        hovered = null;
       }
       root.addEventListener('pointermove', event => {
         if (cancelPress) return;
         const row = rowAt(event);
+        const mark = row && (isBulletHit(row, event) ? 'zoomBulletHover' : isCheckboxHit(row, event) ? 'zoomCheckboxHover' : null);
+        if (hovered?.row === row && hovered.mark === mark) return;
         clearHover();
-        if (!row) return;
-        if (isBulletHit(row, event)) row.dataset.zoomBulletHover = 'true';
-        else if (isCheckboxHit(row, event)) row.dataset.zoomCheckboxHover = 'true';
-        else return;
-        hovered = row;
+        if (!row || !mark) return;
+        row.dataset[mark] = 'true';
+        hovered = { row, mark };
       }, options);
       root.addEventListener('pointerleave', clearHover, options);
       root.addEventListener('pointerdown', event => {

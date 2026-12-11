@@ -19,11 +19,7 @@ export interface Place {
   sibling?: ListItemNode;
 }
 
-/**
- * Move `range`, contiguous siblings, to `place` as one change; their parent's bodies among them
- * first step out before them, staying with it. A Refusal, as of a place the text format can't
- * hold, moves nothing.
- */
+/** Moves `range`, contiguous siblings, to `place`; their parent's bodies among them first step out before them, staying with it. */
 function $rangeMoveOperations(range: readonly ListItemNode[], { parent, position, sibling }: Place): NoteOperation[] {
   const id = $requireContentItemNoteId;
   const first = range[0]!;
@@ -36,6 +32,7 @@ function $rangeMoveOperations(range: readonly ListItemNode[], { parent, position
   ];
 }
 
+/** Moves the range as one change. A Refusal, as of a place the text format can't hold, moves nothing. */
 function $moveRange(range: readonly ListItemNode[], place: Place): boolean {
   return applies(() => $applyNoteOperations($rangeMoveOperations(range, place)));
 }
@@ -63,7 +60,7 @@ export function $dropRange(editor: LexicalEditor, range: ListItemNode[], place: 
   $isolateHistoryStep(editor);
 }
 
-function resolveRange(notes: readonly ListItemNode[], boundaryRoot: ListItemNode | null): ListItemNode[] | null {
+export function resolveRange(notes: readonly ListItemNode[], boundaryRoot: ListItemNode | null): ListItemNode[] | null {
   if (!notes.every((note) => isWithinBoundary(note, boundaryRoot))) {
     return null;
   }

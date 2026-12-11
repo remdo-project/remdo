@@ -1,18 +1,13 @@
 import { expect, test } from '#editor/fixtures';
 import type { Page } from '#editor/fixtures';
-import { editorLocator, noteRow, setCaretAtText } from '#editor/locators';
+import { editorLocator, markerCenter, noteRow, setCaretAtText } from '#editor/locators';
 import { createUserNotebook } from '../_support/documents';
 import { createEditorDocumentPath } from './_support/routes';
 import { ensureReady } from './_support/bridge';
 import { openNoteMenu } from './_support/menu';
 
 async function marker(page: Page, note: string) {
-  return noteRow(page, note).evaluate(el => {
-    const rect = el.getBoundingClientRect();
-    const glyph = getComputedStyle(el, '::before');
-    return { x: rect.left + Number.parseFloat(glyph.left) + Number.parseFloat(glyph.width) / 2,
-      y: rect.top + Number.parseFloat(glyph.top) + Number.parseFloat(glyph.height) / 2, bottom: rect.bottom };
-  });
+  return (await markerCenter(noteRow(page, note)))!;
 }
 
 async function grab(page: Page, label: string) {
