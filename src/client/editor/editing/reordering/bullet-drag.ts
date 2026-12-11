@@ -180,7 +180,7 @@ function trackPress(editor: LexicalEditor, root: HTMLElement, row: HTMLElement, 
   function scroll() {
     const rect = host === doc.documentElement ? { top: 0, bottom: window.innerHeight } : host.getBoundingClientRect();
     const bounds = root.getBoundingClientRect();
-    if (!waiting && !holdScroll && x >= bounds.left && x <= bounds.right && y >= rect.top && y <= rect.bottom) {
+    if (!waiting && !holdScroll && x >= bounds.left && x <= bounds.right) {
       const by = y < rect.top + 28 ? -8 : y > rect.bottom - 28 ? 8 : 0;
       if (by) host.scrollTop += by;
     }
@@ -188,6 +188,11 @@ function trackPress(editor: LexicalEditor, root: HTMLElement, row: HTMLElement, 
   }
   function move(event: PointerEvent) {
     if (!own(event)) return;
+    // A release can be lost, as to a macOS Ctrl+click context menu, leaving moves without a button.
+    if (event.buttons === 0) {
+      cancel();
+      return;
+    }
     if (event.clientX !== x || event.clientY !== y) holdScroll = false;
     x = event.clientX;
     y = event.clientY;
@@ -238,7 +243,7 @@ function trackPress(editor: LexicalEditor, root: HTMLElement, row: HTMLElement, 
       editor.update(() => {
         if (getViewRoot(editor) !== source.view) return;
         const range = $currentRange(source);
-        if (range) $dropRange(editor, range, place, source.view, source.selectedRange);
+        if (range) $dropRange(editor, range, place, source.view, !source.selectedRange && down.pointerType !== 'touch');
       });
     }
   }
@@ -248,10 +253,15 @@ function trackPress(editor: LexicalEditor, root: HTMLElement, row: HTMLElement, 
   doc.addEventListener('pointerup', up, options);
   doc.addEventListener('pointercancel', cancelOwn, options);
   root.addEventListener('lostpointercapture', cancelOwn, options);
-  doc.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel(); } }, options);
+  doc.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    if (active) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    cancel();
+  }, options);
   doc.addEventListener('scroll', () => { if (active) preview(); }, options);
-  // Only a press that began on a marker owns touch panning. Text and the rest of the gutter retain native scrolling.
-  root.addEventListener('touchstart', event => event.preventDefault(), { ...options, passive: false });
   window.addEventListener('blur', cancel, options);
   return cancel;
 }

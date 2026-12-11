@@ -194,8 +194,9 @@ test('removing the previewed destination in another editor cancels the drop', as
 
 test.describe('touch bullet', () => {
   test.use({ hasTouch: true });
-  test('a drag moves the note and a tap zooms', async ({ page, editor }) => {
+  test('a drag moves the note without moving the caret and a tap zooms', async ({ page, editor }) => {
     await editor.load('flat');
+    await setCaretAtText(page, 'note2');
     const start = await marker(page, 'note1');
     const end = await marker(page, 'note3');
     const cdp = await page.context().newCDPSession(page);
@@ -205,8 +206,52 @@ test.describe('touch bullet', () => {
     await expect(preview.getByText('note1', { exact: true })).toBeVisible();
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await expect(editor).toMatchOutline('- note2\n- note3\n- note1');
+    expect(await page.evaluate(() => getSelection()?.anchorNode?.textContent)).toBe('note2');
     const tap = await marker(page, 'note1');
     await page.touchscreen.tap(tap.x, tap.y);
     await expect(noteRow(page, 'note1')).toHaveAttribute('data-zoom-root', 'true');
   });
 });
+
+test('a press whose release was lost ends at the next buttonless move', async ({ page, editor }) => {
+  await editor.load('flat');
+  const target = await marker(page, 'note3');
+  await grab(page, 'note1');
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: target.x, y: target.bottom - 1, button: 'none', buttons: 0 });
+  await page.mouse.move(target.x, target.bottom - 1);
+  await expect(editorLocator(page).locator('.note-drag-preview')).toHaveCount(0);
+  await page.mouse.up();
+  await expect(editor).toMatchOutline('- note1\n- note2\n- note3');
+});
+
+test('Escape during a stationary press reaches the selection and ends the press', async ({ page, editor }) => {
+  await editor.load('flat');
+  await setCaretAtText(page, 'note1');
+  await noteRow(page, 'note2').getByText('note2').click({ modifiers: ['Shift'] });
+  const input = editorLocator(page).locator('.editor-input');
+  await expect(input).toHaveClass(/editor-input--structural/);
+  await grab(page, 'note2');
+  await page.keyboard.press('Escape');
+  await expect(input).not.toHaveClass(/editor-input--structural/);
+  await page.mouse.up();
+  await expect(noteRow(page, 'note2')).not.toHaveAttribute('data-zoom-root', 'true');
+});
+
+test('holding beyond the top edge keeps scrolling the outline', async ({ page }) => {
+  const content = Array.from({ length: 80 }, (_, i) => `- item ${String(i + 1).padStart(2, '0')}`).join('\n');
+  const notebook = await createUserNotebook(page, 'Long outline', content);
+  await page.goto(createEditorDocumentPath(notebook));
+  await noteRow(page, 'item 80').scrollIntoViewIfNeeded();
+  const scrolled = () => page.evaluate(() => [document.scrollingElement!, ...document.querySelectorAll('*')].reduce((sum, el) => sum + el.scrollTop, 0));
+  const start = await scrolled();
+  expect(start).toBeGreaterThan(0);
+  const point = await marker(page, 'item 79');
+  await grab(page, 'item 79');
+  await page.mouse.move(point.x, point.y - 40, { steps: 4 });
+  await page.mouse.move(point.x, -20, { steps: 4 });
+  await expect.poll(scrolled).toBeLessThan(start - 100);
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+});
+

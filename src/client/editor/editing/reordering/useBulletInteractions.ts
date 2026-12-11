@@ -13,9 +13,10 @@ export function useBulletInteractions(editor: LexicalEditor) {
       const options = { signal: events.signal };
       let cancelPress: (() => void) | null = null;
       let hovered: { row: HTMLElement; mark: 'zoomBulletHover' | 'zoomCheckboxHover' } | null = null;
-      const rowAt = (event: PointerEvent) => event.target instanceof Element
-        ? event.target.closest<HTMLElement>('li.list-item:not(.note-body, .list-nested-item, [data-zoom-root])')
+      const rowAt = (event: Event) => event.target instanceof Element
+        ? event.target.closest<HTMLElement>('li.list-item:not(.note-body, .list-nested-item)')
         : null;
+      const isBullet = (row: HTMLElement, point: { clientX: number }) => !row.dataset.zoomRoot && isBulletHit(row, point as PointerEvent);
 
       function clearHover() {
         if (hovered) delete hovered.row.dataset[hovered.mark];
@@ -24,7 +25,7 @@ export function useBulletInteractions(editor: LexicalEditor) {
       root.addEventListener('pointermove', event => {
         if (cancelPress) return;
         const row = rowAt(event);
-        const mark = row && (isBulletHit(row, event) ? 'zoomBulletHover' : isCheckboxHit(row, event) ? 'zoomCheckboxHover' : null);
+        const mark = row && (isBullet(row, event) ? 'zoomBulletHover' : isCheckboxHit(row, event) ? 'zoomCheckboxHover' : null);
         if (hovered?.row === row && hovered.mark === mark) return;
         clearHover();
         if (!row || !mark) return;
@@ -32,9 +33,15 @@ export function useBulletInteractions(editor: LexicalEditor) {
         hovered = { row, mark };
       }, options);
       root.addEventListener('pointerleave', clearHover, options);
+      // Safari decides whether a touch may pan before it starts, so the block must already be in place.
+      root.addEventListener('touchstart', event => {
+        const row = rowAt(event);
+        const touch = event.touches[0];
+        if (event.touches.length === 1 && touch && row && editor.isEditable() && isBullet(row, touch)) event.preventDefault();
+      }, { signal: events.signal, passive: false });
       root.addEventListener('pointerdown', event => {
         const row = rowAt(event);
-        if (cancelPress || event.button !== 0 || !event.isPrimary || !row || !isBulletHit(row, event)) return;
+        if (cancelPress || event.button !== 0 || !event.isPrimary || !row || !isBullet(row, event)) return;
         cancelPress = beginBulletPress(editor, root, row, event, () => { cancelPress = null; clearHover(); });
       }, options);
       dispose = () => { events.abort(); cancelPress?.(); clearHover(); };

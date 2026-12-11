@@ -53,12 +53,12 @@ export function $canDropRange(base: Document, range: ListItemNode[], place: Plac
   }
 }
 
-export function $dropRange(editor: LexicalEditor, range: ListItemNode[], place: Place, view: string | null, selectedRange: boolean): void {
+export function $dropRange(editor: LexicalEditor, range: ListItemNode[], place: Place, view: string | null, placeCaret: boolean): void {
   if (!$moveRange(range, place)) return;
   for (let parent = place.parent; parent && parent.getKey() !== view; parent = getParentContentItem(parent)) {
     $autoExpandIfFolded(parent);
   }
-  if (!selectedRange) $applyCaretEdge(range[0]!.getKey(), 'start');
+  if (placeCaret) $applyCaretEdge(range[0]!.getKey(), 'start');
   $isolateHistoryStep(editor);
 }
 

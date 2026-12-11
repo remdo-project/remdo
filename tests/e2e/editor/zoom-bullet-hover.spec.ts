@@ -1,5 +1,5 @@
 import { expect, test } from '#editor/fixtures';
-import { editorLocator, noteRow } from '#editor/locators';
+import { editorLocator, markerCenter, noteRow } from '#editor/locators';
 import { createUserNotebook } from '../_support/documents';
 import { createEditorDocumentPath } from './_support/routes';
 
@@ -96,5 +96,17 @@ test.describe('Zoom bullet hover', () => {
       .toMatch(/^rgba\(\d+, \d+, \d+, 0\)$/u);
     await page.mouse.click(marker.left + marker.width - 1, marker.y);
     await expect(archive).toHaveAttribute('data-zoom-root', 'true');
+  });
+
+  test('keeps the checkbox hover on the zoom root', async ({ page }) => {
+    const notebook = await createUserNotebook(page, 'Zoomed task', '- [ ] Parent\n    - Child');
+    await page.goto(createEditorDocumentPath(notebook));
+    const parent = noteRow(page, 'Parent');
+    const bullet = (await markerCenter(parent))!;
+    await page.mouse.click(bullet.x, bullet.y);
+    await expect(parent).toHaveAttribute('data-zoom-root', 'true');
+    const checkbox = (await markerCenter(parent, '::after'))!;
+    await page.mouse.move(checkbox.x, checkbox.y);
+    await expect(parent).toHaveAttribute('data-zoom-checkbox-hover', 'true');
   });
 });
