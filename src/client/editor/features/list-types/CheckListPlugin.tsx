@@ -8,10 +8,9 @@ import { useEffect } from 'react';
 import { $isolateHistoryStep } from '#client/editor/runtime/history';
 import { $setNotesChecked } from './checked-operations';
 import { applies } from '../../../../headless/outline-tree/operations';
-import { SET_NOTE_CHECKED_COMMAND, SET_NOTE_FOLD_COMMAND, ZOOM_TO_NOTE_COMMAND } from '#client/editor/foundation/commands';
+import { SET_NOTE_CHECKED_COMMAND, SET_NOTE_FOLD_COMMAND } from '#client/editor/foundation/commands';
 import type { SetNoteCheckedPayload } from '#client/editor/foundation/commands';
 import { isBulletHit, isCheckboxHit } from '#client/editor/outline/bullet-hit-test';
-import { $resolveNoteIdFromDOMNode } from '#client/editor/outline/note-context';
 import { $getSelectionBody, $resolveNoteForSelectionPoint } from '#client/editor/outline/selection/body-region';
 import { $resolveStructuralItemsFromRange } from '#client/editor/outline/selection/range';
 import { requireContentItemFromNode, resolveContentItemFromNode } from '#client/editor/outline/schema';
@@ -95,23 +94,13 @@ function $checkTargets(editor: LexicalEditor, targets: ListItemNode[], state: Se
   });
 }
 
-const registerChecklistBulletZoomGuard = (editor: LexicalEditor) => {
+const registerChecklistPointerInteractions = (editor: LexicalEditor) => {
   const handleChecklistPointerDown = (event: PointerEvent | MouseEvent) => {
     if (!(event.target instanceof Element)) {
       return;
     }
     const listItem = event.target.closest<HTMLElement>('li.list-item');
     if (!listItem || !isChecklistItem(listItem)) {
-      return;
-    }
-    if (isBulletHit(listItem, event as PointerEvent)) {
-      const noteId = editor.read(() => $resolveNoteIdFromDOMNode(listItem));
-      if (!noteId) {
-        return;
-      }
-      event.preventDefault();
-      event.stopPropagation();
-      editor.dispatchCommand(ZOOM_TO_NOTE_COMMAND, { noteId });
       return;
     }
     if (isCheckboxHit(listItem, event as PointerEvent)) {
@@ -188,7 +177,7 @@ export function CheckListPlugin() {
     installOutlineSelectionHelpers(editor);
 
     return mergeRegister(
-      registerChecklistBulletZoomGuard(editor),
+      registerChecklistPointerInteractions(editor),
       editor.registerCommand(
         SET_NOTE_CHECKED_COMMAND,
         (payload) => {

@@ -1,50 +1,16 @@
 import type { SerializedLexicalNode } from 'lexical';
 import type { Locator } from '#editor/fixtures';
 import { expect, test } from '#editor/fixtures';
-import { editorLocator, noteRow, setCaretAtText } from '#editor/locators';
+import { editorLocator, markerCenter, noteRow, setCaretAtText } from '#editor/locators';
 import { createEditorDocumentPathRegExp } from './_support/routes';
 
-const getPseudoMetrics = async (listItem: Locator, pseudo: '::before' | '::after') => {
-  return listItem.evaluate((element, pseudoSelector) => {
-    const style = globalThis.getComputedStyle(element, pseudoSelector);
-    const rect = element.getBoundingClientRect();
-    const width = Number.parseFloat(style.width);
-    const height = Number.parseFloat(style.height);
-    if (!Number.isFinite(width) || width <= 0 || !Number.isFinite(height) || height <= 0) {
-      return null;
-    }
-    const left = Number.parseFloat(style.left);
-    const top = Number.parseFloat(style.top);
-    const baseLeft = rect.left + (Number.isFinite(left) ? left : 0);
-    const baseTop = rect.top + (Number.isFinite(top) ? top : 0);
-    return {
-      x: baseLeft + width / 2,
-      y: baseTop + height / 2,
-      offsetX: baseLeft + width / 2 - rect.left,
-      offsetY: baseTop + height / 2 - rect.top,
-    };
-  }, pseudo);
-};
-
 const clickMarker = async (listItem: Locator, pseudo: '::before' | '::after') => {
-  const metrics = await getPseudoMetrics(listItem, pseudo);
+  const metrics = await markerCenter(listItem, pseudo);
   expect(metrics).not.toBeNull();
   if (!metrics) {
     return;
   }
-  await listItem.evaluate(
-    (element, point) => {
-      const options = {
-        bubbles: true,
-        clientX: point.x,
-        clientY: point.y,
-      };
-      element.dispatchEvent(new PointerEvent('pointerdown', options));
-      element.dispatchEvent(new PointerEvent('pointerup', options));
-      element.dispatchEvent(new MouseEvent('click', options));
-    },
-    { x: metrics.x, y: metrics.y }
-  );
+  await listItem.page().mouse.click(metrics.x, metrics.y);
 };
 
 test.describe('Checklist markers', () => {

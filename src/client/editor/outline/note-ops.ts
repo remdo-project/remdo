@@ -1,37 +1,68 @@
+import type { LexicalEditor } from 'lexical';
+import { $isolateHistoryStep } from '#client/editor/runtime/history';
 import type { ListItemNode, ListNode } from '@lexical/list';
-import { $applyNoteOperations, applies } from '../../../headless/outline-tree/operations';
+import type { NoteOperation } from '../../../headless/outline-tree/operations';
+import type { Document } from '../../../headless/outline-tree/tree';
+import { $applyNoteOperations, applyOperations, applies, Refusal } from '../../../headless/outline-tree/operations';
 import { $autoExpandIfFolded } from './fold-state';
 import { getChildItems, getPreviousContentSibling, isBodyItem } from './list-structure';
 import { $requireContentItemNoteId } from './schema';
 import type { OutlineSelectionRange } from './selection/model';
+import { $applyCaretEdge } from './selection/apply';
 import { $resolveStructuralHeadsFromRange } from './selection/range';
 import { resolveContiguousSiblingRangeFromHeads } from './selection/sibling-run';
 import { getNextContentSibling, getParentContentItem, isContentDescendantOf, isWithinBoundary } from './selection/tree';
 
-interface Place {
+export interface Place {
   parent: ListItemNode | null;
   position: 'first' | 'last' | 'before' | 'after';
   sibling?: ListItemNode;
 }
 
-/**
- * Move `range`, contiguous siblings, to `place` as one change; their parent's bodies among them
- * first step out before them, staying with it. A Refusal, as of a place the text format can't
- * hold, moves nothing.
- */
-function $moveRange(range: readonly ListItemNode[], { parent, position, sibling }: Place): boolean {
+/** Moves `range`, contiguous siblings, to `place`; their parent's bodies among them first step out before them, staying with it. */
+function $rangeMoveOperations(range: readonly ListItemNode[], { parent, position, sibling }: Place): NoteOperation[] {
   const id = $requireContentItemNoteId;
   const first = range[0]!;
   const items = getChildItems(first.getParent() as ListNode);
   const bodies = items.slice(items.indexOf(first), items.indexOf(range.at(-1)!)).filter(isBodyItem);
   const from = getParentContentItem(first);
-  return applies(() => $applyNoteOperations([
+  return [
     ...bodies.map((body) => ({ op: 'move' as const, target: id(body), parent: from && id(from), position: 'before' as const, sibling: id(first) })),
     { op: 'move', target: id(first), through: id(range.at(-1)!), parent: parent && id(parent), position, sibling: sibling && id(sibling) },
-  ]));
+  ];
 }
 
-function resolveRange(notes: readonly ListItemNode[], boundaryRoot: ListItemNode | null): ListItemNode[] | null {
+/** Moves the range as one change. A Refusal, as of a place the text format can't hold, moves nothing. */
+function $moveRange(range: readonly ListItemNode[], place: Place): boolean {
+  return applies(() => $applyNoteOperations($rangeMoveOperations(range, place)));
+}
+
+export function $canDropRange(base: Document, range: ListItemNode[], place: Place): boolean {
+  // At the range's existing gap or a gap inside it, even parent-owned bodies between its heads stay put.
+  if (place.sibling && place.parent === getParentContentItem(range[0]!)) {
+    const items = getChildItems(range[0]!.getParent() as ListNode);
+    const start = items.indexOf(range[0]!);
+    const at = items.indexOf(place.sibling) - start;
+    if (at >= 0 && at <= items.indexOf(range.at(-1)!) - start + (place.position === 'before' ? 1 : 0)) return false;
+  }
+  try {
+    return applyOperations(base, $rangeMoveOperations(range, place)).tree !== base;
+  } catch (error) {
+    if (error instanceof Refusal) return false;
+    throw error;
+  }
+}
+
+export function $dropRange(editor: LexicalEditor, range: ListItemNode[], place: Place, view: string | null, placeCaret: boolean): void {
+  if (!$moveRange(range, place)) return;
+  for (let parent = place.parent; parent && parent.getKey() !== view; parent = getParentContentItem(parent)) {
+    $autoExpandIfFolded(parent);
+  }
+  if (placeCaret) $applyCaretEdge(range[0]!.getKey(), 'start');
+  $isolateHistoryStep(editor);
+}
+
+export function resolveRange(notes: readonly ListItemNode[], boundaryRoot: ListItemNode | null): ListItemNode[] | null {
   if (!notes.every((note) => isWithinBoundary(note, boundaryRoot))) {
     return null;
   }

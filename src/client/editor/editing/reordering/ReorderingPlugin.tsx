@@ -6,6 +6,7 @@ import { REORDER_NOTES_DOWN_COMMAND, REORDER_NOTES_UP_COMMAND } from '#client/ed
 import { moveNotesDownInRange, moveNotesUpInRange } from '#client/editor/outline/note-ops';
 import { $resolveViewRoot } from '#client/editor/outline/view-root';
 import { $resolveSelectedNoteRange } from '#client/editor/outline/selection/selected-note-range';
+import { useBulletInteractions } from './useBulletInteractions';
 
 type MoveDirection = 'up' | 'down';
 
@@ -23,6 +24,8 @@ function $moveSelection(
 
 export function ReorderingPlugin() {
   const [editor] = useLexicalComposerContext();
+
+  useBulletInteractions(editor);
 
   useEffect(() => {
     const $moveUp = () => $moveSelection(editor, 'up');
