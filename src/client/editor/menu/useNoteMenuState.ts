@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NoteRefusal } from '#note-sdk';
-import type { EditorSession, NoteId, NoteListType } from '#note-sdk';
+import type { EditorSession, HandleResult, NoteId, NoteListType } from '#note-sdk';
 
 const LIST_TYPES: readonly NoteListType[] = ['bullet', 'number', 'check'];
 
@@ -9,6 +9,8 @@ interface NoteMenuState {
   /** Bodies read as children but don't fold. */
   hasOutlineChildren: boolean;
   childListTypeChanges: readonly NoteListType[];
+  /** Whether checking the note would change its subtree; toggling unchecks it otherwise. */
+  checkChanges: boolean;
 }
 
 /** The menu's view of note `noteId`: undefined until known, null once the note is gone. */
@@ -18,9 +20,10 @@ export function useNoteMenuState(session: EditorSession, noteId: NoteId): NoteMe
   useEffect(() => {
     let current = true;
     const ref = `${session.documentId}_${noteId}`;
-    // A dry run says whether setting the children to a list type would change them.
-    const changes = (listType: NoteListType) => session.document.call([{ op: 'setListType', target: ref, listType }], { dryRun: true }).then(
-      (result) => result.changes.length > 0,
+    const note = session.notes.note(ref);
+    // A dry run says whether an operation would change the note.
+    const changes = (dryRun: Promise<HandleResult>) => dryRun.then(
+      (result) => result.changed,
       (error: unknown) => {
         if (error instanceof NoteRefusal && error.code !== 'NOT_FOUND') return false;
         throw error;
@@ -29,11 +32,17 @@ export function useNoteMenuState(session: EditorSession, noteId: NoteId): NoteMe
     const check = async () => {
       let state: NoteMenuState | null;
       try {
-        const [read, ...outcomes] = await Promise.all([session.document.read(ref, { depth: 1 }), ...LIST_TYPES.map(changes)]);
+        const [read, checkChanges, ...outcomes] = await Promise.all([
+          note.read({ depth: 1 }),
+          // eslint-disable-next-line no-restricted-syntax -- SDK note operation, not Lexical's node method.
+          changes(note.setChecked(true, { dryRun: true })),
+          ...LIST_TYPES.map((listType) => changes(note.setListType(listType, { dryRun: true }))),
+        ]);
         state = {
           folded: read.folded ?? false,
           hasOutlineChildren: read.children?.some((child) => child.kind === 'outlineNote') ?? false,
           childListTypeChanges: LIST_TYPES.filter((_, index) => outcomes[index]),
+          checkChanges,
         };
       } catch {
         state = null;

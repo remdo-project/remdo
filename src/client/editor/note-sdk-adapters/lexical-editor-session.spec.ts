@@ -505,14 +505,11 @@ describe('lexical editor session', () => {
     expect(await foldedOf(remdo.editorSession, 'note2')).toBe(true);
   });
 
-  it('changes addressed notes outside the zoom boundary while selection toggling stays inside', meta({ fixture: 'tree-complex', viewProps: { zoomNoteId: 'note2' } }), async ({ remdo }) => {
+  it('changes addressed notes outside the zoom boundary', meta({ fixture: 'tree-complex', viewProps: { zoomNoteId: 'note2' } }), async ({ remdo }) => {
     const editorSession = remdo.editorSession;
     await noteOf(editorSession, 'note6').setFolded(true);
     await noteOf(editorSession, 'note1').setListType('number');
     await noteOf(editorSession, 'note5').setChecked(true);
-
-    editorSession.selection.toggleChecked({ noteId: 'note6' });
-    await flushObservations();
 
     expect(remdo).toMatchDocument('- note1\n    1. note2\n        - note3\n    2. note4\n- ~~note5~~\n- note6\n    - folded:: true\n    - note7');
   });
@@ -566,13 +563,10 @@ describe('lexical editor session', () => {
     await noteOf(editorSession, 'note3').setChecked(true);
     expect(await checkedOf(editorSession, ['note1', 'note2', 'note3', 'note4', 'note5'])).toEqual([false, false, true, false, false]);
 
-    editorSession.selection.toggleChecked({ noteId: 'note3' });
+    expect(['note2', 'note3', 'note4', 'note6'].map(editorSession.selection.includes)).toEqual([true, true, true, false]);
+    editorSession.selection.toggleChecked();
     await waitFor(async () => {
       expect(await checkedOf(editorSession, ['note1', 'note2', 'note3', 'note4', 'note5'])).toEqual([false, true, true, true, false]);
-    });
-    editorSession.selection.toggleChecked({ noteId: 'note6' });
-    await waitFor(async () => {
-      expect(await checkedOf(editorSession, ['note2', 'note3', 'note4', 'note6', 'note7'])).toEqual([true, true, true, false, false]);
     });
     expect(remdo).toMatchSelection({ state: 'structural', notes: ['note2', 'note3', 'note4'] });
   });
@@ -687,7 +681,6 @@ describe('lexical editor session', () => {
     await expect(note.setChecked(true)).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await expect(note.setListType('check')).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await expect(note.setFolded(true)).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    editorSession.selection.toggleChecked({ noteId: 'note2' });
     expect(remdo.getEditorState()).toEqual(afterDeletion);
   });
 
@@ -947,7 +940,6 @@ describe('lexical editor session', () => {
     await expect(noteOf(runtime.editorSession).insert({ text: 'new' })).rejects.toMatchObject(denied);
     runtime.editorSession.focus.toggleFold();
     runtime.editorSession.view.foldToLevel(1);
-    runtime.editorSession.selection.toggleChecked({ noteId: 'note2' });
     runtime.editorSession.selection.indent();
     runtime.editorSession.selection.outdent();
     runtime.editorSession.selection.moveUp();
@@ -1009,7 +1001,6 @@ describe('lexical editor session', () => {
     await expect(noteOf(runtime.editorSession, 'note2').zoom()).rejects.toMatchObject({ code: 'UNAVAILABLE' });
     runtime.editorSession.view.zoomOut();
     runtime.editorSession.view.foldToLevel(1);
-    runtime.editorSession.selection.toggleChecked({ noteId: 'note2' });
     runtime.editorSession.selection.indent();
     runtime.editorSession.selection.outdent();
     runtime.editorSession.selection.moveUp();

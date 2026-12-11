@@ -36,8 +36,10 @@ import { isContentItem } from '#client/editor/outline/list-structure';
 import { $resolveFocusNoteKey } from '#client/editor/outline/note-context';
 import { $canDeleteFocusedOrSelectedNotes } from '#client/editor/outline/selection/delete-selection';
 import { $findNoteById } from '#client/editor/outline/note-traversal';
-import { isWithinBoundary, noteHasChildren } from '#client/editor/outline/selection/tree';
-import { $resolveViewRoot, subscribeViewRoot } from '#client/editor/outline/view-root';
+import { $resolveStructuralItemsFromRange } from '#client/editor/outline/selection/range';
+import { noteHasChildren } from '#client/editor/outline/selection/tree';
+import { $requireContentItemNoteId } from '#client/editor/outline/schema';
+import { subscribeViewRoot } from '#client/editor/outline/view-root';
 import { collectLexicalDocumentSearchResults } from './lexical-document-search';
 
 interface LexicalEditorSessionSource {
@@ -184,6 +186,15 @@ export function createLexicalEditorSessionRuntime({
   const readCanDelete = () => {
     if (!writable()) return false;
     return editor.getEditorState().read(() => $canDeleteFocusedOrSelectedNotes(editor), { editor });
+  };
+
+  const readIncludes = (noteId: NoteId) => {
+    if (!started || disposed || !sourceReady) return false;
+    return editor.getEditorState().read(() => {
+      const range = editor.selection.get();
+      return range?.kind === 'structural' && !!range.range &&
+        $resolveStructuralItemsFromRange(range.range).some((item) => $requireContentItemNoteId(item) === noteId);
+    }, { editor });
   };
 
   const readCanUndo = () => {
@@ -470,6 +481,7 @@ export function createLexicalEditorSessionRuntime({
     },
     selection: {
       canDelete: readCanDelete,
+      includes: readIncludes,
       indent: () => {
         if (writable()) editor.dispatchCommand(INDENT_NOTES_COMMAND, undefined);
       },
@@ -482,18 +494,8 @@ export function createLexicalEditorSessionRuntime({
       moveDown: () => {
         if (writable()) editor.dispatchCommand(REORDER_NOTES_DOWN_COMMAND, undefined);
       },
-      toggleChecked: (target) => {
-        if (!writable()) return;
-        if (!target) {
-          editor.dispatchCommand(SET_NOTE_CHECKED_COMMAND, { state: 'toggle' });
-          return;
-        }
-        editor.update(() => {
-          const note = $findNoteById(target.noteId);
-          if (note && isWithinBoundary(note, $resolveViewRoot(editor))) {
-            editor.dispatchCommand(SET_NOTE_CHECKED_COMMAND, { state: 'toggle', noteItemKey: note.getKey() });
-          }
-        });
+      toggleChecked: () => {
+        if (writable()) editor.dispatchCommand(SET_NOTE_CHECKED_COMMAND, { state: 'toggle' });
       },
       delete: () => {
         if (writable()) editor.dispatchCommand(DELETE_SELECTED_NOTES_COMMAND, undefined);

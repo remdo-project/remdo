@@ -17,6 +17,7 @@ function createEditorSession() {
     focus: { canToggleFold: () => false, toggleFold: operations.toggleFocusedFold },
     selection: {
       canDelete: () => false,
+      includes: () => false,
       indent: operations.indent,
       outdent: operations.outdent,
       moveUp: operations.moveUp,

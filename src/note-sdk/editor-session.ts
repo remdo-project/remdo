@@ -104,15 +104,13 @@ export interface EditorSession {
   };
   readonly selection: {
     canDelete: () => boolean;
+    /** Whether a structural selection's note range includes the note. */
+    includes: (noteId: NoteId) => boolean;
     indent: () => void;
     outdent: () => void;
     moveUp: () => void;
     moveDown: () => void;
-    /**
-     * Without a target, toggles the current selection. With a note ID, toggles
-     * the selected range when it contains that note, otherwise its subtree.
-     */
-    toggleChecked: (target?: { noteId: NoteId }) => void;
+    toggleChecked: () => void;
     delete: () => void;
   };
   readonly history: {

@@ -72,15 +72,17 @@ describe('note SDK showcase', () => {
       await expect(notes.note('other_note1').zoom()).rejects.toMatchObject({ code: 'NOT_FOUND' });
     });
 
-    it('uses the selected range when a contextual target belongs to it', meta({ fixture: 'flat' }), async ({ remdo }) => {
+    it('toggles the selected range, while a handle changes only its own note', meta({ fixture: 'flat' }), async ({ remdo }) => {
       const { documentId, notes, selection } = remdo.editorSession;
       await selectNoteRange(remdo, 'note1', 'note2');
+      expect([selection.includes('note2'), selection.includes('note3')]).toEqual([true, false]);
 
-      selection.toggleChecked({ noteId: 'note2' });
+      selection.toggleChecked();
+      await notes.note(`${documentId}_note3`).setChecked(true);
 
       await vi.waitFor(async () => {
         const { children } = await notes.read(`${documentId}/README.md`);
-        expect(children!.map(({ checked }) => checked)).toEqual([true, true, false]);
+        expect(children!.map(({ checked }) => checked)).toEqual([true, true, true]);
       });
     });
 

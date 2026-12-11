@@ -94,6 +94,7 @@ function MockEditor({ docId }: MockEditorProps) {
       focus: { canToggleFold: () => false, toggleFold: noOp },
       selection: {
         canDelete: () => false,
+        includes: () => false,
         indent: noOp,
         outdent: noOp,
         moveUp: noOp,

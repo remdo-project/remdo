@@ -1,5 +1,6 @@
 export type {
   CallResult,
+  HandleResult,
   NoteId,
   NoteRead,
   NoteRef,
