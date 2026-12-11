@@ -19,7 +19,7 @@ describe('editor session collaboration', () => {
 
     await waitFor(async () => {
       const { children } = await remdo.note('note3').read();
-      expect(children!.map(({ text, marker }) => [text, marker?.checkbox])).toEqual([['note2', true], ['note4', true]]);
+      expect(children).toMatchObject([{ text: 'note2', marker: { checkbox: true } }, { text: 'note4', marker: { checkbox: true } }]);
       expect(listener).toHaveBeenCalled();
     });
     expect((await remdo.note('note1').read()).children).toEqual([]);
@@ -71,10 +71,11 @@ describe('editor session collaboration', () => {
     await peer.note('note2').setChecked(true);
 
     await waitFor(async () => {
-      const note2 = await remdo.note('note2').read();
-      expect(note2.checked).toBe(true);
-      expect(note2.children!.map(({ marker, checked }) => [marker?.kind, checked])).toEqual([['number', true]]);
-      expect(note2.folded).toBe(true);
+      await expect(remdo.note('note2').read()).resolves.toMatchObject({
+        checked: true,
+        folded: true,
+        children: [{ marker: { kind: 'number' }, checked: true }],
+      });
     });
   });
 });

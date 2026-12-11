@@ -142,7 +142,7 @@ describe('list types per note', () => {
     document: '- ~~a~~\n- ~~b~~ c\n- ~~d~~ [1 Nov 2026](date:2026-11-01)\n- [x] e',
   }), async ({ remdo }) => {
     const { children } = await remdo.editorSession.document.read();
-    expect(children!.map((note) => note.checked)).toEqual([true, false, true, true]);
+    expect(children).toMatchObject([{ checked: true }, { checked: false }, { checked: true }, { checked: true }]);
     expect(remdo).toMatchDocument('- ~~a~~\n- ~~b~~ c\n- ~~d~~ [1 Nov 2026](date:2026-11-01)\n- [x] e');
   });
 });

@@ -34,7 +34,7 @@ export function useNoteMenuState(session: EditorSession, noteId: NoteId): NoteMe
           ...LIST_TYPES.map((listType) => changes(note.setListType(listType, { dryRun: true }))),
         ]);
         state = {
-          folded: read.folded ?? false,
+          folded: read.kind === 'outlineNote' && (read.folded ?? false),
           hasOutlineChildren: read.children?.some((child) => child.kind === 'outlineNote') ?? false,
           childListTypeChanges: LIST_TYPES.filter((_, index) => outcomes[index]),
         };

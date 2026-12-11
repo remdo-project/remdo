@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { EditorNoteSnapshot, NoteMarkerView, NoteRead, SearchResult } from '#note-sdk';
+import type { EditorNoteSnapshot, NoteRead, OutlineNoteRead, SearchResult } from '#note-sdk';
 import { isLikelyFetchUnavailableError } from '#client/browser/fetch-unavailable';
 import { useOnline } from '#client/browser/useOnline';
 import { outlineBodyText, outlineNoteText } from '#client/editor/shell/outline-text';
@@ -35,9 +35,9 @@ const snapshot = (ref: string, text: string, fields: Partial<EditorNoteSnapshot>
   { id: ref, text, body: null, checked: false, folded: false, children: null, ...fields }
 );
 
-const outlineText = (note: NoteRead) => outlineNoteText(note.name ?? null, (note.runs ?? []) as Run[]);
+const outlineText = (note: OutlineNoteRead) => outlineNoteText(note.name ?? null, (note.runs ?? []) as Run[]);
 
-function outlineSnapshot(note: NoteRead): EditorNoteSnapshot {
+function outlineSnapshot(note: OutlineNoteRead): EditorNoteSnapshot {
   const bodies = (note.children ?? []).flatMap((child) => (
     child.kind === 'body' ? [outlineBodyText((child.blocks ?? []) as Run[][])] : []
   ));
@@ -47,8 +47,8 @@ function outlineSnapshot(note: NoteRead): EditorNoteSnapshot {
   });
 }
 
-function matchOf(note: NoteRead, path: readonly EditorNoteSnapshot[]): NotebookNoteMatch {
-  const outline = (note.children ?? []).filter((child) => child.kind === 'outlineNote');
+function matchOf(note: OutlineNoteRead, path: readonly EditorNoteSnapshot[]): NotebookNoteMatch {
+  const outline = (note.children ?? []).filter((child): child is OutlineNoteRead => child.kind === 'outlineNote');
   const preview = outline.slice(0, CHILD_PREVIEW_LIMIT);
   return {
     ref: note.ref,
@@ -57,7 +57,7 @@ function matchOf(note: NoteRead, path: readonly EditorNoteSnapshot[]): NotebookN
       path,
       childPreview: {
         notes: preview.map(outlineSnapshot),
-        markers: preview.map((child): NoteMarkerView => child.marker!),
+        markers: preview.map((child) => child.marker),
         totalCount: note.outlineChildCount ?? outline.length,
       },
     },

@@ -7,7 +7,6 @@ export type NoteId = string;
 /** A note's reference, as Read gives it and callers pass back unchanged (docs/specs/outliner/note-ids.md#ids-in-notebooks). */
 export type NoteRef = string;
 
-export type NoteKind = 'account' | 'notebook' | 'folder' | 'file' | 'document' | 'outlineNote' | 'body';
 export type OperationName = 'read' | 'insert' | 'move' | 'delete' | 'setText' | 'setListType' | 'setChecked' | 'setContent' | 'ensureId';
 export type ListType = 'bullet' | 'number' | 'check' | 'heading';
 export type Position = 'first' | 'last' | 'before' | 'after';
@@ -20,29 +19,59 @@ export interface MarkerRead {
   readonly checkbox: boolean;
 }
 
-/** A note as Read gives it. */
-export interface NoteRead {
+interface ReadBase {
   readonly ref: NoteRef;
-  readonly kind: NoteKind;
   readonly text: string;
   readonly operations: readonly string[];
   /** The version of the file read; none for the account root, or for a read of the open document, which holds edits not yet saved. */
   readonly version?: string | null;
+  /** Present to the depth read. */
   readonly children?: readonly NoteRead[];
   readonly hasChildren?: boolean;
-  readonly marker?: MarkerRead;
-  readonly checked?: boolean;
-  /** Whether an outline note is folded; only the open document gives it. */
+}
+
+/** A container lists its children by name; a query's read says whether it holds more matches. */
+interface ContainerRead extends ReadBase {
+  readonly moreMatches?: boolean;
+}
+
+export interface AccountRead extends ContainerRead { readonly kind: 'account' }
+export interface NotebookRead extends ContainerRead { readonly kind: 'notebook' }
+export interface FolderRead extends ContainerRead { readonly kind: 'folder' }
+
+export interface FileRead extends ReadBase {
+  readonly kind: 'file';
+  readonly content?: string;
+  readonly contentEncoding?: 'utf8' | 'base64';
+}
+
+export interface DocumentRead extends ContainerRead {
+  readonly kind: 'document';
+  readonly content?: string;
+  readonly contentEncoding?: 'utf8' | 'base64';
+  readonly outlineChildCount?: number;
+}
+
+export interface OutlineNoteRead extends ReadBase {
+  readonly kind: 'outlineNote';
+  readonly marker: MarkerRead;
+  readonly checked: boolean;
+  /** Whether it is folded; only the open document gives it. */
   readonly folded?: boolean;
   readonly name?: string | null;
   readonly runs?: readonly unknown[];
-  readonly blocks?: readonly (readonly unknown[])[];
-  readonly content?: string;
-  readonly contentEncoding?: 'utf8' | 'base64';
+  /** In a query's read, whether the note itself matched rather than only leading to a match. */
   readonly matched?: boolean;
-  readonly moreMatches?: boolean;
   readonly outlineChildCount?: number;
 }
+
+export interface BodyRead extends ReadBase {
+  readonly kind: 'body';
+  readonly blocks?: readonly (readonly unknown[])[];
+}
+
+/** A note as Read gives it, with the fields its kind has. */
+export type NoteRead = AccountRead | NotebookRead | FolderRead | FileRead | DocumentRead | OutlineNoteRead | BodyRead;
 
 export interface ReadOptions {
   depth?: number;

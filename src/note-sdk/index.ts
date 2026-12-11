@@ -3,6 +3,7 @@ export type {
   HandleResult,
   NoteId,
   NoteRead,
+  OutlineNoteRead,
   NoteRef,
   NotesRoute,
   OpenDocument,

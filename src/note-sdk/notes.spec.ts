@@ -7,7 +7,7 @@ function routes(log: string[]): { server: NotesRoute; open: OpenDocument } {
   const result = (source: string): CallResult => ({ results: [{ ref: source }], changes: [], revision: null, dryRun: false });
   const read = (source: string) => async (ref: NoteRef): Promise<NoteRead> => {
     log.push(`${source} read ${ref}`);
-    return { ref, kind: 'outlineNote', text: source, operations: ['read'] };
+    return { ref, kind: 'document', text: source, operations: ['read'] };
   };
   return {
     server: {

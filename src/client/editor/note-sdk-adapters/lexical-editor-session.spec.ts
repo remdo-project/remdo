@@ -1,5 +1,5 @@
 import { stopHistoryCapture } from '#client/editor/runtime/history';
-import { $getNoteById, $getNoteByText, createMountedLexicalEditor, getNoteKey, meta, placeCaretAtNote, selectNoteRange, typeText } from '#tests';
+import { $getNoteById, $getNoteByText, createMountedLexicalEditor, getNoteKey, meta, outlineRead, placeCaretAtNote, selectNoteRange, typeText } from '#tests';
 import { $getNoteChecked, markerState } from '#client/editor/outline/note-state';
 import { waitFor } from '@testing-library/react';
 import { $createListItemNode, $createListNode, $isListItemNode } from '@lexical/list';
@@ -65,13 +65,12 @@ function $setSingleNoteDocument(noteId: string, text: string): void {
 
 const SEARCH_ALL = { query: '', limit: 10, childPreviewLimit: 2 };
 
-/** The handle for note `noteId` of the session's document, or for the document itself when omitted. */
 async function foldedOf(editorSession: EditorSession, noteId: string): Promise<boolean | undefined> {
-  return (await editorSession.note(noteId).read({ depth: 0 })).folded;
+  return outlineRead(await editorSession.note(noteId).read({ depth: 0 })).folded;
 }
 
-async function checkedOf(editorSession: EditorSession, noteIds: readonly string[]): Promise<(boolean | undefined)[]> {
-  return Promise.all(noteIds.map(async (noteId) => (await editorSession.note(noteId).read({ depth: 0 })).checked));
+async function checkedOf(editorSession: EditorSession, noteIds: readonly string[]): Promise<boolean[]> {
+  return Promise.all(noteIds.map(async (noteId) => outlineRead(await editorSession.note(noteId).read({ depth: 0 })).checked));
 }
 
 describe('lexical editor session', () => {
@@ -597,7 +596,7 @@ describe('lexical editor session', () => {
     stopHistoryCapture(remdo.editor);
     const editorSession = remdo.editorSession;
     const parent = editorSession.note('q');
-    const childMarker = async () => (await parent.read()).children![0]!.marker!.kind;
+    const childMarker = async () => outlineRead((await parent.read()).children![0]!).marker.kind;
 
     const before = remdo.getEditorState();
     // g would be a heading under a list item.
@@ -707,7 +706,7 @@ describe('lexical editor session', () => {
     await expect(note.setFolded(true)).rejects.toMatchObject(unavailable);
     runtime.setSourceReady(true);
     await waitFor(() => expect(listener).toHaveBeenCalledTimes(2));
-    expect((await note.read()).checked).toBe(false);
+    await expect(note.read()).resolves.toMatchObject({ checked: false });
     stop();
     await expect(note.read()).rejects.toMatchObject(unavailable);
   });
@@ -1087,7 +1086,7 @@ describe('lexical editor session', () => {
       await runtime.editorSession.note(parentId).setFolded(true);
       await notes.note(parent).setListType('number');
       expect(await foldedOf(runtime.editorSession, parentId)).toBe(true);
-      expect((await notes.note(parent).read()).children!.map(({ marker }) => marker!.kind)).toEqual(['number']);
+      expect((await notes.note(parent).read()).children).toMatchObject([{ marker: { kind: 'number' } }]);
     });
   });
 });

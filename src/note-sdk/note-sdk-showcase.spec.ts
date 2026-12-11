@@ -65,8 +65,8 @@ describe('note SDK showcase', () => {
       await note('note1').setFolded(true);
       await note2.zoom();
 
-      expect((await note2.read({ depth: 0 })).folded).toBe(true);
-      expect((await note('note1').read({ depth: 0 })).folded).toBe(false);
+      await expect(note2.read({ depth: 0 })).resolves.toMatchObject({ folded: true });
+      await expect(note('note1').read({ depth: 0 })).resolves.toMatchObject({ folded: false });
       await vi.waitFor(() => expect(getNoteElement(remdo, 'note2')).toHaveAttribute('data-zoom-root', 'true'));
     });
 
@@ -80,7 +80,7 @@ describe('note SDK showcase', () => {
 
       await vi.waitFor(async () => {
         const { children } = await document.read();
-        expect(children!.map(({ checked }) => checked)).toEqual([true, true, true]);
+        expect(children).toMatchObject([{ checked: true }, { checked: true }, { checked: true }]);
       });
     });
 
@@ -92,8 +92,12 @@ describe('note SDK showcase', () => {
       expect(named(document, 'Note with body').children!.map(({ kind, text }) => [kind, text])).toEqual([
         ['body', 'Body has **rich text** and a [note link](note:checkDone)\\\nSecond body line\\\nThird body line'],
       ]);
-      // Each child shows its own marker, which is how a list reads as a checklist.
-      expect(named(document, 'Checklist').children!.map(({ text, marker, checked }) => [text, marker!.checkbox, checked])).toEqual([
+      // Each child shows its own marker, which is how a list reads as a checklist. An outline
+      // note's fields are there once its kind says so.
+      const checklist = named(document, 'Checklist').children!.flatMap((note) => (
+        note.kind === 'outlineNote' ? [[note.text, note.marker.checkbox, note.checked]] : []
+      ));
+      expect(checklist).toEqual([
         ['Done task', true, true],
         ['Open task', true, false],
       ]);
@@ -102,11 +106,12 @@ describe('note SDK showcase', () => {
     it('rereads after a change notice and handles a deleted note', meta({ fixture: 'tree' }), async ({ remdo }) => {
       const { subscribe } = remdo.editorSession;
       const note = remdo.editorSession.note('note2');
-      let checked: boolean | null | undefined = (await note.read()).checked;
+      const checkedOf = (read: NoteRead) => read.kind === 'outlineNote' && read.checked;
+      let checked: boolean | null = checkedOf(await note.read());
       // Notifications tell the consumer to reread; they carry no state.
       const unsubscribe = subscribe(() => {
         note.read().then(
-          (read) => { checked = read.checked; },
+          (read) => { checked = checkedOf(read); },
           (error: unknown) => {
             if (!(error instanceof NoteRefusal) || error.code !== 'NOT_FOUND') throw error;
             checked = null;

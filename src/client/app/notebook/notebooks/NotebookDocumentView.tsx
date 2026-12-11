@@ -105,7 +105,7 @@ function NotebookDocument({ notebook, notebooks, zoomed, onAccessDenied, onClose
   const readReadme = async (signal: AbortSignal) => {
     const readme = await accountNotes.read(`${id}/README.md`, { depth: 0, content: true, signal });
     // Text that isn't UTF-8 has no spelling to keep.
-    return readme.contentEncoding === 'base64' ? '' : readme.content ?? '';
+    return readme.kind !== 'document' || readme.contentEncoding === 'base64' ? '' : readme.content ?? '';
   };
   const sourceShown = sourceOpen && !zoomed;
   const name = notebook.getText();
