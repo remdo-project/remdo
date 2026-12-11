@@ -108,9 +108,45 @@ describe('lexical editor session', () => {
     runtime.start();
     const note = runtime.editorSession.note('note1');
 
-    await expect(note.read()).rejects.toMatchObject({ code: 'UNAVAILABLE' });
-    await expect(note.setChecked(true)).rejects.toMatchObject({ code: 'UNAVAILABLE' });
+    for (const call of [() => note.read(), () => note.setChecked(true), () => note.ensureId(), () => note.read({ content: true })]) {
+      await expect(call()).rejects.toMatchObject({ code: 'UNAVAILABLE' });
+    }
     expect([server.read, server.call, persist].map((spy) => spy.mock.calls.length)).toEqual([0, 0, 0]);
+  });
+
+  it('refuses notes of other notebooks, and saves before the server serves what needs the file', meta({ fixture: 'flat' }), async ({ remdo }) => {
+    const log: string[] = [];
+    const server: NotesRoute = {
+      read: async (ref) => {
+        log.push(`server read ${ref}`);
+        return { ref, kind: 'document', text: '', operations: ['read'] };
+      },
+      call: async (operations) => {
+        log.push(`server call ${operations.map(({ op }) => op).join(',')}`);
+        return { results: [{ ref: operations[0]!.target!, id: 'x' }], changes: [], revision: null, dryRun: false };
+      },
+    };
+    const persist = async () => {
+      log.push('persist');
+    };
+    const docId = remdo.getCollabDocId();
+    const runtime = createLexicalEditorSessionRuntime({ editor: remdo.editor, docId, server, persist });
+    onTestFinished(runtime.dispose);
+    runtime.start();
+    runtime.setSourceReady(true);
+    const { notes } = runtime.editorSession;
+
+    for (const call of [
+      () => notes.note('other_note1').setChecked(true),
+      () => notes.note('other_note1').ensureId(),
+      () => notes.read('me', { query: 'note' }),
+    ]) {
+      await expect(call()).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    }
+    await runtime.editorSession.note('note1').ensureId();
+    await runtime.editorSession.document.read({ content: true });
+
+    expect(log).toEqual(['persist', 'server call ensureId', 'persist', `server read ${docId}/README.md`]);
   });
 
   it('returns false for capabilities while their source is unavailable', meta({ fixture: 'flat' }), ({ remdo }) => {

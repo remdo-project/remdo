@@ -150,12 +150,6 @@ export interface NotesRoute {
   call: (operations: readonly NoteOperation[], options: CallOptions) => Promise<CallResult>;
 }
 
-/** The document open in the editor, which reads and applies calls to its notes as they show, unsaved edits included. */
-export interface OpenDocument extends NotesRoute {
-  /** Saves the edits not yet saved, so the notebook's file holds them. */
-  persist: () => Promise<void>;
-}
-
 /** Where a note goes among its new siblings: first or last (the default), or beside a sibling. */
 export type Placement =
   | { readonly position?: 'first' | 'last'; readonly sibling?: never }
@@ -203,7 +197,7 @@ export interface NoteHandle {
   ensureId: (options?: CallOptions) => Promise<HandleResult & { readonly id: string }>;
 }
 
-/** The notes the account reaches, each call routed to the open document or the server. */
+/** The notes one source serves, by reference. */
 export interface Notes {
   read: (ref: NoteRef, options?: ReadOptions) => Promise<NoteRead>;
   note: (ref: NoteRef) => NoteHandle;
@@ -213,35 +207,10 @@ export interface Notes {
 const given = <T extends object>(fields: T): Partial<T> =>
   Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) as Partial<T>;
 
-/** Operations only the server applies: Ensure ID needs the notebook's other IDs, Set content its file. */
-const SERVER_ONLY = new Set<NoteOperation['op']>(['ensureId', 'setContent']);
-
-/** Notes served by `route` alone. */
+/** Notes served by `route`, as its source reads and changes them. */
 export function createNotes(route: NotesRoute): Notes {
-  return notesOver(() => route, () => route);
-}
-
-/**
- * The open document's notes, read and changed in the editor, which refuses any other note. A read
- * of content or by query, Ensure ID and Set content need the notebook's file, so the server serves
- * them once the document is saved.
- */
-export function createOpenDocumentNotes(open: OpenDocument, server: NotesRoute): Notes {
-  const saved = async () => {
-    await open.persist();
-    return server;
-  };
-  return notesOver(
-    (options) => (options.content || options.query !== undefined ? saved() : open),
-    (op) => (SERVER_ONLY.has(op) ? saved() : open),
-  );
-}
-
-type Chooser<T> = (choice: T) => NotesRoute | Promise<NotesRoute>;
-
-function notesOver(readRoute: Chooser<ReadOptions>, callRoute: Chooser<NoteOperation['op']>): Notes {
   const called = async (operation: NoteOperation, options: CallOptions = {}): Promise<[OperationResult, HandleResult]> => {
-    const { results: [result], changes } = await (await callRoute(operation.op)).call([operation], options);
+    const { results: [result], changes } = await route.call([operation], options);
     return [result!, { changed: changes.length > 0 }];
   };
   const call = async (operation: NoteOperation, options?: CallOptions): Promise<HandleResult> => (await called(operation, options))[1];
@@ -251,7 +220,7 @@ function notesOver(readRoute: Chooser<ReadOptions>, callRoute: Chooser<NoteOpera
   };
 
   const notes: Notes = {
-    read: async (ref, options = {}) => (await readRoute(options)).read(ref, options),
+    read: (ref, options = {}) => route.read(ref, options),
     note(ref) {
       return {
         ref,

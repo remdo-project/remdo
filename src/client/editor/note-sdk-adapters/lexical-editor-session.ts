@@ -10,8 +10,8 @@ import {
   mergeRegister,
 } from 'lexical';
 import { useEffect, useMemo } from 'react';
-import type { CallResult, EditorNoteHandle, EditorSession, NoteId, NoteRead, NoteRef, NotesRoute, OpenDocument } from '#note-sdk';
-import { createOpenDocumentNotes, NoteRefusal } from '#note-sdk';
+import type { CallResult, EditorNoteHandle, EditorSession, NoteId, NoteOperation, NoteRead, NoteRef, NotesRoute } from '#note-sdk';
+import { createNotes, NoteRefusal } from '#note-sdk';
 import { $applyTree, sameJson } from '../../../headless/outline-tree/apply';
 import { applyOperations, Refusal } from '../../../headless/outline-tree/operations';
 import type { NoteOperation as TreeOperation, OperationResult as TreeResult } from '../../../headless/outline-tree/operations';
@@ -60,7 +60,7 @@ interface UseLexicalEditorSessionOptions extends LexicalEditorSessionSource {
 export interface LexicalEditorSessionRuntime {
   editorSession: EditorSession;
   /** The route that reads and changes the open document, under the session's handles. */
-  document: OpenDocument;
+  document: NotesRoute;
   start: () => () => void;
   setSourceReady: (ready: boolean) => void;
   dispose: () => void;
@@ -74,6 +74,8 @@ interface CapabilityValues {
 }
 
 const REF_FIELDS = ['target', 'parent', 'sibling', 'through'] as const;
+/** Operations the server applies to the saved file: Ensure ID needs the notebook's other IDs, Set content its file. */
+const FILE_OPERATIONS = new Set<NoteOperation['op']>(['ensureId', 'setContent']);
 
 const NO_SERVER: NotesRoute = {
   read: () => Promise.reject(new NoteRefusal('UNAVAILABLE', 'No server reads notes here.')),
@@ -272,9 +274,24 @@ export function createLexicalEditorSessionRuntime({
     });
   };
 
-  const openDocument: OpenDocument = {
+  const requireInDocument = (ref: NoteRef, field: string, index: number | null = null) => {
+    if (ref !== `${docId}/${README}` && !ref.startsWith(`${docId}_`)) {
+      throw new NoteRefusal('NOT_FOUND', `${field}: no note of the open document is ${ref}.`, index);
+    }
+  };
+  // The open document's own checks hold here too, and its edits are saved before the server sees the file.
+  const savedFile = async () => {
+    await persist();
+    return server;
+  };
+
+  const openDocument: NotesRoute = {
     read: async (ref, options): Promise<NoteRead> => {
       requireAvailable();
+      if (options.content || options.query !== undefined) {
+        requireInDocument(ref, 'ref');
+        return (await savedFile()).read(ref, options);
+      }
       const read = readTree((tree) => {
         const cacheId = localOf(tree, ref);
         if (cacheId === undefined) return null;
@@ -288,6 +305,12 @@ export function createLexicalEditorSessionRuntime({
     call: async (operations, options): Promise<CallResult> => {
       requireAvailable();
       requireEditable();
+      if (operations.some((operation) => FILE_OPERATIONS.has(operation.op))) {
+        operations.forEach((operation, index) => {
+          for (const field of REF_FIELDS) if (operation[field] !== undefined) requireInDocument(operation[field], field, index);
+        });
+        return (await savedFile()).call(operations, options);
+      }
       const local = (tree: Document) => operations.map((operation, index) => {
         const mapped: Record<string, unknown> = { ...operation };
         for (const field of REF_FIELDS) {
@@ -321,7 +344,6 @@ export function createLexicalEditorSessionRuntime({
         return result;
       });
     },
-    persist,
   };
 
   const refresh = (forceDocument = false) => {
@@ -432,7 +454,7 @@ export function createLexicalEditorSessionRuntime({
     return note;
   };
 
-  const notes = createOpenDocumentNotes(openDocument, server);
+  const notes = createNotes(openDocument);
   const editorNote = (noteId: NoteId): EditorNoteHandle => {
     const ref = `${docId}_${noteId}`;
     return {

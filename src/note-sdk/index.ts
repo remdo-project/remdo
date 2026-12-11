@@ -2,14 +2,14 @@ export type {
   CallResult,
   HandleResult,
   NoteId,
+  NoteOperation,
   NoteRead,
   OutlineNoteRead,
   NoteRef,
   NotesRoute,
-  OpenDocument,
   RefusalCode,
 } from './notes';
-export { createNotes, createOpenDocumentNotes, NoteRefusal } from './notes';
+export { createNotes, NoteRefusal } from './notes';
 export type {
   ChildPreview,
   DocumentSearchOptions,
