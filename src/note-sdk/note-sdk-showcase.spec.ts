@@ -70,13 +70,13 @@ describe('note SDK showcase', () => {
       await vi.waitFor(() => expect(getNoteElement(remdo, 'note2')).toHaveAttribute('data-zoom-root', 'true'));
     });
 
-    it('toggles the selected range, while a handle changes only its own note', meta({ fixture: 'flat' }), async ({ remdo }) => {
+    it('toggles the selected range, while a handle toggles only its own note', meta({ fixture: 'flat' }), async ({ remdo }) => {
       const { document, note, selection } = remdo.editorSession;
       await selectNoteRange(remdo, 'note1', 'note2');
       expect([selection.includes('note2'), selection.includes('note3')]).toEqual([true, false]);
 
       selection.toggleChecked();
-      await note('note3').setChecked(true);
+      await note('note3').toggleChecked();
 
       await vi.waitFor(async () => {
         const { children } = await document.read();

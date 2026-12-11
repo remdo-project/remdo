@@ -9,8 +9,6 @@ interface NoteMenuState {
   /** Bodies read as children but don't fold. */
   hasOutlineChildren: boolean;
   childListTypeChanges: readonly NoteListType[];
-  /** Whether checking the note would change its subtree; toggling unchecks it otherwise. */
-  checkChanges: boolean;
 }
 
 /** The menu's view of note `noteId`: undefined until known, null once the note is gone. */
@@ -31,17 +29,14 @@ export function useNoteMenuState(session: EditorSession, noteId: NoteId): NoteMe
     const check = async () => {
       let state: NoteMenuState | null;
       try {
-        const [read, checkChanges, ...outcomes] = await Promise.all([
+        const [read, ...outcomes] = await Promise.all([
           note.read({ depth: 1 }),
-          // eslint-disable-next-line no-restricted-syntax -- SDK note operation, not Lexical's node method.
-          changes(note.setChecked(true, { dryRun: true })),
           ...LIST_TYPES.map((listType) => changes(note.setListType(listType, { dryRun: true }))),
         ]);
         state = {
           folded: read.folded ?? false,
           hasOutlineChildren: read.children?.some((child) => child.kind === 'outlineNote') ?? false,
           childListTypeChanges: LIST_TYPES.filter((_, index) => outcomes[index]),
-          checkChanges,
         };
       } catch {
         state = null;

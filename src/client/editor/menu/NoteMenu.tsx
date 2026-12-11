@@ -57,10 +57,8 @@ export function NoteMenu({ noteId, session, editorRoot, closeMenu, focusRoot, ed
   };
   const triggerFoldToggle = () => runAction(() => note.setFolded(!state?.folded));
   const triggerToggleChecked = () => runAction(() => {
-    // eslint-disable-next-line no-restricted-syntax -- SDK selection operation, not Lexical's node toggle.
-    if (selection.includes(noteId)) selection.toggleChecked();
-    // eslint-disable-next-line no-restricted-syntax -- SDK note operation, not Lexical's node method.
-    else return note.setChecked(!!state?.checkChanges).then(() => {});
+    // eslint-disable-next-line no-restricted-syntax -- SDK operations, not Lexical's node toggle.
+    return selection.includes(noteId) ? selection.toggleChecked() : note.toggleChecked();
   });
   const triggerZoom = () => runAction(note.zoom);
   const triggerZoomOut = () => runAction(view.zoomOut);

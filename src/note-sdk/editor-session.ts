@@ -59,12 +59,14 @@ export interface DocumentSearchOptions {
 }
 
 /**
- * A note of the open document, which also folds and zooms as the editor shows it. These refuse a
- * body, and resolve without change when there is nothing to do.
+ * A note of the open document, which also folds, zooms and toggles as the editor does. These
+ * refuse a body, and resolve without change when there is nothing to do.
  */
 export interface EditorNoteHandle extends NoteHandle {
   /** Folds or unfolds the note's children; a note without children has nothing to fold. */
   setFolded: (folded: boolean) => Promise<void>;
+  /** Checks the note and its descendants, or unchecks them when all already are. */
+  toggleChecked: () => Promise<void>;
   /** Shows only the note and its descendants. */
   zoom: () => Promise<void>;
 }

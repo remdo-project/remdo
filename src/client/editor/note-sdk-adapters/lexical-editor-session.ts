@@ -31,6 +31,7 @@ import {
   ZOOM_TO_NOTE_COMMAND,
 } from '#client/editor/foundation/commands';
 import { $canOfferFold } from '#client/editor/features/folding/fold-offer';
+import { $setNotesChecked } from '#client/editor/features/list-types/checked-operations';
 import { $isNoteFolded, $setNoteFolded } from '#client/editor/outline/fold-state';
 import { isContentItem } from '#client/editor/outline/list-structure';
 import { $resolveFocusNoteKey } from '#client/editor/outline/note-context';
@@ -171,6 +172,12 @@ export function createLexicalEditorSessionRuntime({
     if (found === undefined || found.kind === undefined) throw new NoteRefusal('NOT_FOUND', `ref: no note of the open document is ${ref}.`);
     if (found.cacheId === null || found.kind !== 'outlineNote') throw new NoteRefusal('INVALID_ARGUMENT', `ref: ${ref} isn't an outline note.`);
     return found.cacheId;
+  };
+
+  const editableNoteOf = (ref: NoteRef): NoteId => {
+    const noteId = outlineNoteOf(ref);
+    if (!editor.isEditable()) throw new NoteRefusal('PERMISSION_DENIED', 'The notebook is read-only here.');
+    return noteId;
   };
 
   const refused = (error: unknown): unknown => (error instanceof Refusal ? new NoteRefusal(error.code, error.message, error.index) : error);
@@ -419,11 +426,21 @@ export function createLexicalEditorSessionRuntime({
     return {
       ...notes.note(ref),
       setFolded: async (folded) => {
-        const noteId = outlineNoteOf(ref);
-        if (!editor.isEditable()) throw new NoteRefusal('PERMISSION_DENIED', 'The notebook is read-only here.');
+        const noteId = editableNoteOf(ref);
         await updateDocument(() => {
           const note = $findNoteById(noteId);
           if (note && noteHasChildren(note) && $isNoteFolded(note) !== folded) $setNoteFolded(note, folded);
+        });
+      },
+      toggleChecked: async () => {
+        const noteId = editableNoteOf(ref);
+        await updateDocument(() => {
+          const note = $findNoteById(noteId);
+          try {
+            if (note) $setNotesChecked([note], 'toggle');
+          } catch (error) {
+            throw refused(error);
+          }
         });
       },
       zoom: async () => {

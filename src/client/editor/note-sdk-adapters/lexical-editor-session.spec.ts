@@ -563,6 +563,13 @@ describe('lexical editor session', () => {
     await waitFor(async () => {
       expect(await checkedOf(editorSession, ['note1', 'note2', 'note3', 'note4', 'note5'])).toEqual([false, true, true, true, false]);
     });
+
+    // A handle toggles its own subtree: it checks while any of it is unchecked, then unchecks.
+    await editorSession.note('note7').setChecked(false);
+    await editorSession.note('note6').toggleChecked();
+    expect(await checkedOf(editorSession, ['note6', 'note7'])).toEqual([true, true]);
+    await editorSession.note('note6').toggleChecked();
+    expect(await checkedOf(editorSession, ['note2', 'note6', 'note7'])).toEqual([true, false, false]);
     expect(remdo).toMatchSelection({ state: 'structural', notes: ['note2', 'note3', 'note4'] });
   });
 
@@ -930,6 +937,7 @@ describe('lexical editor session', () => {
     expect(runtime.editorSession.history.canUndo()).toBe(false);
     expect((await note.read()).operations).toEqual(['read']);
     await expect(note.setFolded(true)).rejects.toMatchObject(denied);
+    await expect(note.toggleChecked()).rejects.toMatchObject(denied);
     await expect(note.setChecked(true)).rejects.toMatchObject(denied);
     await expect(note.setListType('check', { dryRun: true })).rejects.toMatchObject(denied);
     await expect(runtime.editorSession.document.insert({ text: 'new' })).rejects.toMatchObject(denied);
