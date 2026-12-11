@@ -50,8 +50,9 @@ def refusals(argument):
     except notes.Refusal as error:
         # A workspace deleted since it was opened.
         message = DOCUMENT_NOT_FOUND if error.code == "NOT_FOUND" else str(error)
-        if message.startswith("text: "):
-            message = f"{argument}: {message.removeprefix('text: ')}"
+        for field in ("text: ", "markdown: "):
+            if message.startswith(field):
+                message = f"{argument}: {message.removeprefix(field)}"
         raise OperationError(error.code, message) from error
     except notes.NothingWritten as error:
         raise OperationError("UNAVAILABLE", UNAVAILABLE) from error

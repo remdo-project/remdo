@@ -156,6 +156,11 @@ class PublishedToolTests(TestCase):
         self.assertEqual(str(refused.exception), f"notes: {CANT_HOLD}")
         self.assertEqual(self.file(document_id), "")
 
+    def test_a_refusal_of_the_inserted_markdown_names_the_tools_argument(self):
+        with self.assertRaises(OperationError) as refused, published.refusals("notes"):
+            raise notes.Refusal("INVALID_ARGUMENT", f"markdown: {CANT_HOLD}")
+        self.assertEqual(str(refused.exception), f"notes: {CANT_HOLD}")
+
     def test_a_viewer_reads_a_document_and_every_change_is_refused(self):
         document_id = self.workspace("- Trip\n  - Visa\n")
         published.append_children(self.user, document_id, None, [{"text": "Hotel"}])

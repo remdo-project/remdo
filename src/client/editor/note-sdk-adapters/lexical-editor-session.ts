@@ -39,7 +39,8 @@ import { $canDeleteFocusedOrSelectedNotes } from '#client/editor/outline/selecti
 import { $findNoteById } from '#client/editor/outline/note-traversal';
 import { $resolveStructuralItemsFromRange } from '#client/editor/outline/selection/range';
 import { noteHasChildren } from '#client/editor/outline/selection/tree';
-import { $requireContentItemNoteId } from '#client/editor/outline/schema';
+import { forEachContentItemInOutline } from '#client/editor/outline/list-traversal';
+import { $requireContentItemNoteId, $requireRootContentList } from '#client/editor/outline/schema';
 import { subscribeViewRoot } from '#client/editor/outline/view-root';
 import { collectLexicalDocumentSearchResults } from './lexical-document-search';
 
@@ -76,8 +77,6 @@ const NO_SERVER: NotesRoute = {
   read: () => Promise.reject(new NoteRefusal('UNAVAILABLE', 'No server reads notes here.')),
   call: () => Promise.reject(new NoteRefusal('UNAVAILABLE', 'No server applies calls here.')),
 };
-
-/** The reference fields of an operation, which the tree names by cache ID and the document as null. */
 
 /** A tree operation's result with its references as Read gives them. */
 function shownResult(result: TreeResult, tree: Document, notebookId: string): CallResult['results'][number] {
@@ -157,9 +156,14 @@ export function createLexicalEditorSessionRuntime({
 
   const readTree = <T>(read: (tree: Document) => T): T => editor.getEditorState().read(() => read($readTree()), { editor });
 
-  const $foldedOf = (cacheId: string): boolean | undefined => {
-    const item = $findNoteById(cacheId);
-    return item ? $isNoteFolded(item) : undefined;
+  // Reading a whole document addresses every note, so each lookup must not walk the outline.
+  const $foldedNotes = (): Map<NoteId, boolean> => {
+    const folded = new Map<NoteId, boolean>();
+    forEachContentItemInOutline($requireRootContentList(), (item) => {
+      const noteId = $requireContentItemNoteId(item);
+      if (!folded.has(noteId)) folded.set(noteId, $isNoteFolded(item));
+    });
+    return folded;
   };
 
   /** The editor's ID of the outline note `ref` names, for an action only such a note of this document takes. */
@@ -274,6 +278,8 @@ export function createLexicalEditorSessionRuntime({
       const read = readTree((tree) => {
         const cacheId = localOf(tree, ref);
         if (cacheId === undefined) return null;
+        let folded: Map<NoteId, boolean> | undefined;
+        const $foldedOf = (id: NoteId) => (folded ??= $foldedNotes()).get(id);
         return readNotes(tree, docId, cacheId, { depth: options.depth ?? 1, runs: options.runs, viewing: !editor.isEditable(), folded: $foldedOf });
       });
       if (read === null) throw new NoteRefusal('NOT_FOUND', `ref: no note is ${ref}.`);
@@ -419,6 +425,13 @@ export function createLexicalEditorSessionRuntime({
     documentListeners.clear();
   };
 
+  // A collaborator may remove the note between resolving its reference and the update.
+  const $requireNote = (noteId: NoteId): ListItemNode => {
+    const note = $findNoteById(noteId);
+    if (!note) throw new NoteRefusal('NOT_FOUND', `ref: no note of the open document is ${docId}_${noteId}.`);
+    return note;
+  };
+
   const notes = createNotes(server, openDocument);
   const editorNote = (noteId: NoteId): EditorNoteHandle => {
     const ref = `${docId}_${noteId}`;
@@ -427,16 +440,16 @@ export function createLexicalEditorSessionRuntime({
       setFolded: async (folded) => {
         const noteId = editableNoteOf(ref);
         await updateDocument(() => {
-          const note = $findNoteById(noteId);
-          if (note && noteHasChildren(note) && $isNoteFolded(note) !== folded) $setNoteFolded(note, folded);
+          const note = $requireNote(noteId);
+          if (noteHasChildren(note) && $isNoteFolded(note) !== folded) $setNoteFolded(note, folded);
         });
       },
       toggleChecked: async () => {
         const noteId = editableNoteOf(ref);
         await updateDocument(() => {
-          const note = $findNoteById(noteId);
+          const note = $requireNote(noteId);
           try {
-            if (note) $setNotesChecked([note], 'toggle');
+            $setNotesChecked([note], 'toggle');
           } catch (error) {
             throw refused(error);
           }
