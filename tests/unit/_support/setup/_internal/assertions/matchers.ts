@@ -260,7 +260,6 @@ function $resolveTestSelection(selection: MarkdownSelection): SelectionDetail {
   return resolveMarkdownSelection(selection, (path) => ids.get(path.join('.')));
 }
 
-/** The document state a fresh editor holds after applying the tree. */
 function canonicalState(read: ReadDocument): SerializedEditorState {
   const editor = createEditor(editorConfig);
   editor.update(() => $applyTestDocument(read), { discrete: true });

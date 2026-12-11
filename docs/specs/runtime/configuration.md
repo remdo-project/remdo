@@ -85,9 +85,10 @@ The reset works even when the development server cannot start.
 
 An ordinary reset recreates the [development accounts](../../../backend/fixtures/development-users.json), invalidates their
 sessions and preserves unrelated accounts and their data. Each development
-account gets a fresh notebook per [Markdown fixture](../../../tests/fixtures), with the fixture as its
-README. Shared notebooks cover editor and viewer access, including an
-administrator viewing another user's notebook.
+account gets a fresh notebook per [Markdown fixture](../../../tests/fixtures), including the
+[perf fixtures](../../../tests/fixtures/perf), with the fixture as its README. Shared
+notebooks cover editor and viewer access, including an administrator viewing
+another user's notebook.
 
 Fixture management commands are available only in Development and Verification;
 Production uses Django's normal account administration.

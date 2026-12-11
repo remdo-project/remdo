@@ -6,8 +6,8 @@ doesn't hold; the [testing policy](../../dev/testing.md#fixture-assumptions)
 owns when tests use them.
 
 Routine fixture checks cover the Markdown files directly under [tests/fixtures](../../../tests/fixtures).
-The [perf fixtures](../../../tests/fixtures/perf) are available for explicit performance runs and appear on Home
-after a [development data reset](../runtime/configuration.md#development-data-reset).
+The [perf fixtures](../../../tests/fixtures/perf) are for explicit performance runs and the
+[development data reset](../runtime/configuration.md#development-data-reset).
 
 - Fold:: `folded` is a [property](../../format.md#properties) holding a note's
   fold state: `true` folds the note. Production readers give it no meaning,
