@@ -30,10 +30,10 @@ async function warmDocument(page: Page, title: string) {
   await waitForEditableEditor(page);
   await page.locator('.editor-input').click();
   await page.keyboard.type(title);
-  await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Saved to server.*Server connected/u);
+  await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Up to date/u);
   await waitForServiceWorkerControl(page);
   await expect(page.locator('.editor-input')).toContainText(title);
-  await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Saved to server.*Server connected/u);
+  await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Up to date/u);
   return notebook;
 }
 
@@ -64,7 +64,7 @@ test('reopens persisted content offline and delivers offline edits after reconne
     await offline.goto(`/n/${docId}`);
     await waitForEditableEditor(offline);
     await expect(offline.locator('.editor-input')).toContainText('Offline persisted document');
-    const unsaved = offline.getByText('Unsaved · syncs when reconnected');
+    const unsaved = offline.getByRole('region', { name: 'Waiting to sync' });
     await expect(unsaved).toHaveCount(0);
     await offline.locator('.editor-input').click();
     await offline.keyboard.press('ControlOrMeta+End');
@@ -76,7 +76,7 @@ test('reopens persisted content offline and delivers offline edits after reconne
       await localReader.goto(`/n/${docId}`);
       await expect(localReader.locator('.editor-input')).toContainText('with offline edits');
       // Another tab's edits reach this tab only through the shared cache.
-      await expect(localReader.getByText('Unsaved · syncs when reconnected')).toBeVisible();
+      await expect(localReader.getByRole('region', { name: 'Waiting to sync' })).toBeVisible();
       await localReader.close();
     }, testInfo);
     await offline.reload();
@@ -84,7 +84,7 @@ test('reopens persisted content offline and delivers offline edits after reconne
     // Otherwise reconnecting reports the edits saved before the handshake sends them.
     await expect(unsaved).toBeVisible();
     await context.setOffline(false);
-    await expect(offline.locator('.collab-status')).toHaveAttribute('aria-label', /Saved to server.*Server connected/u);
+    await expect(offline.locator('.collab-status')).toHaveAttribute('aria-label', /Up to date/u);
     await expect(unsaved).toHaveCount(0);
   });
 
@@ -107,7 +107,7 @@ test('reopens a notebook offline at its URL and saves offline edits after reconn
   await page.goto(`/n/${notebook}`);
   await waitForEditableEditor(page);
   await expect(page.locator('.editor-input')).toContainText('Packing list');
-  await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Saved to server.*Server connected/u);
+  await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Up to date/u);
   await waitForServiceWorkerControl(page);
   allowOfflineDisconnectedConsoleIssue(page);
   await page.close();
@@ -120,9 +120,9 @@ test('reopens a notebook offline at its URL and saves offline edits after reconn
     await offline.locator('.editor-input').click();
     await offline.keyboard.press('ControlOrMeta+End');
     await offline.keyboard.type(' packed offline');
-    await expect(offline.getByText('Unsaved · syncs when reconnected')).toBeVisible();
+    await expect(offline.getByRole('region', { name: 'Waiting to sync' })).toBeVisible();
     await context.setOffline(false);
-    await expect(offline.locator('.collab-status')).toHaveAttribute('aria-label', /Saved to server.*Server connected/u);
+    await expect(offline.locator('.collab-status')).toHaveAttribute('aria-label', /Up to date/u);
   });
   await expect.poll(async () => {
     const read = await context.request.get(`/api/notes/${encodeURIComponent(`${notebook}/README.md`)}?content=true`);
@@ -147,7 +147,7 @@ test('offline logout discards edits across tabs and isolates the next account', 
       await waitForEditableEditor(page);
       await page.locator('.editor-input').click();
       await page.keyboard.type(' discard this edit');
-      await expect(page.getByText('Unsaved · syncs when reconnected')).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Waiting to sync' })).toBeVisible();
       const logout = page.getByRole('link', { name: 'Logout', exact: true });
       await logout.click();
       await expect(page.getByRole('status')).toContainText('Not saved · this device is offline');
@@ -235,7 +235,7 @@ test('native admin logout clears cached content and peer editors before another 
   await withPageGuards(peer, async () => {
     await peer.goto(`/n/${docId}`);
     await expect(peer.locator('.editor-input')).toContainText(title);
-    await expect(peer.locator('.collab-status')).toHaveAttribute('aria-label', /Saved to server.*Server connected/u);
+    await expect(peer.locator('.collab-status')).toHaveAttribute('aria-label', /Up to date/u);
     await page.goto('/admin/');
     await page.getByRole('button', { name: 'Log out', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Sign out of RemDo?' })).toBeVisible();

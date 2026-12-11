@@ -79,7 +79,7 @@ test.describe('Routing', () => {
     // An explicit post-login document target must not collapse into Home.
     await page.goto(`/?next=${encodeURIComponent(documentPath)}`);
     await expectPath(page, documentPath);
-    await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Server connected/i);
+    await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Up to date/i);
     await page.reload();
     await expectPath(page, documentPath);
     await expect(page.locator('.document-editor-shell')).toBeVisible();

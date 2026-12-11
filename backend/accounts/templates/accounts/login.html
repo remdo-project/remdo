@@ -18,11 +18,7 @@
 </aside>
 <div class="landing-signin-pane">
   <main class="landing-signin-main">
-    {% if messages %}
-      <div role="status">
-        {% for message in messages %}<p>{{ message }}</p>{% endfor %}
-      </div>
-    {% endif %}
+    {% include "account_messages.html" %}
     <div class="landing-signin-heading">
       <h1 class="remdo-title">Sign in</h1>
       <p class="remdo-description">Sign in to access your documents.</p>

@@ -73,12 +73,7 @@ export function NotebookCloneDialog({ note, onClose }: { note: NotebookEntry; on
           )}
           {created
             ? (
-                <Stack gap={4} role="status">
-                  <CopyField label="Your new access token" value={tokenState.token} />
-                  <Text c="dimmed" size="sm">
-                    Copy it now: RemDo won&apos;t show it again. It reads every notebook you can open.
-                  </Text>
-                </Stack>
+                <CopyField label="Your new access token" tokenHint="It reads every notebook you can open." value={tokenState.token} />
               )
             : (
                 <div>

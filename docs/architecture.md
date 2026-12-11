@@ -65,8 +65,35 @@ also identifies the loaded frontend with “Build #revision” in readable secon
 text, linking the revision to its commit. Absent metadata shows “Local
 development” or “Build unknown”. When startup configuration reports a different
 server revision, the app shows a prominent mismatch warning with both commit
-links. Missing revisions or unavailable configuration do not imply a mismatch.
+links in the footer. Missing revisions or unavailable configuration do not imply
+a mismatch.
 The comparison does not monitor subsequent deployments.
+
+### User feedback
+
+Home and document views place page-wide notices below the site header, before
+the document toolbar. Independent notices stack in order of urgency and clear
+individually. Related consequences share one notice. A field, dialog, search
+group or pane owns feedback specific to its task. An unavailable destination
+explains recovery in place.
+
+Status uses words and symbols with color: blue for information, green for
+confirmed success, amber for degraded protection or an action needed before
+leaving, and red for failure or imminent loss. A changing notice preserves
+editing focus and selection. Its announcement contains the outcome or
+instruction and excludes token values.
+
+The notebook status control exposes save and connection details by keyboard and
+touch. An unavailable offline copy alone shows an amber icon. Its details
+explain the limitation and indicate when the server has acknowledged the edits.
+Diagnostics appear in these details alongside the save state. Waiting
+offline edits announce the interruption once and retain their warning through
+reconnect until acknowledged. A [file refusal](#notebook-document-state)
+supersedes a transport acknowledgement. When pending edits have neither a server
+acknowledgement nor an available offline copy during interruption, the
+banner says **Keep this tab open**. While its notice is visible, the toolbar
+uses the status symbol alone. When the notice scrolls away, the control shows
+its short consequence or action.
 
 ### Public Pages
 

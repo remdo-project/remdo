@@ -135,6 +135,11 @@ export function DocumentSearchResults({ model }: { model: DocumentSearchModel })
       data-testid="document-search-results"
       ref={model.searchResultsRef}
     >
+      <span className="remdo-sr-only" role="status">
+        {!model.searchResultsPending && model.notebookNotesStatus !== 'pending' && (
+          [`${model.results.length} results shown`, model.notebookNotesStatus && NOTEBOOK_NOTES_STATUS[model.notebookNotesStatus]].filter(Boolean).join('. ')
+        )}
+      </span>
       <ol
         aria-label="Search results"
         className="document-search-results-list"

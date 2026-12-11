@@ -387,6 +387,11 @@ creation and last use, and revokes each one, ending it at once. A token whose
 notebook its user can no longer open is listed with **No access**, without
 that notebook's name.
 
+Both this page and Clone show the new token in a labeled field with a warning to
+copy it before leaving. A confirmed clipboard write shows **Copied** on the
+control; failure selects the value for manual copying. Keep the Git password
+instruction on this page and the token’s scope in Clone throughout.
+
 ## Apps and tokens
 
 A signed-in user's **Apps and tokens** page holds everything that acts as them:

@@ -273,10 +273,10 @@ export function useNotebooks() {
     // When the account's list last finished a read, with the list or an error.
     readAt: Math.max(query.dataUpdatedAt, query.errorUpdatedAt),
     loading: query.isPending || sharing.isPending,
-    // Unlike error, ignores sharing.
     listUnavailable: query.error !== null,
-    // Offline with nothing stored, only reconnecting can load the list.
-    error: (query.error instanceof NothingStoredError ? null : query.error) ?? sharing.error,
+    problem: query.error instanceof NothingStoredError ? 'offline' as const
+      : query.error ? (query.data ? 'refresh' as const : 'load' as const)
+        : sharing.error ? 'sharing' as const : null,
     retry: () => {
       void query.refetch();
       void sharing.refetch();

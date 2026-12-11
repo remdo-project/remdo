@@ -1,4 +1,5 @@
-import { Alert, Button } from '@mantine/core';
+import { Notice } from '#client/ui/Notice';
+import { Button } from '@mantine/core';
 import { Link } from 'react-router-dom';
 import CenteredCardPage from '#client/ui/CenteredCardPage';
 import { readStoredNotebookList } from '#client/app/user-data/current-user-bootstrap-storage';
@@ -23,10 +24,10 @@ export default function SignOutRoute() {
   };
 
   return (
-    <CenteredCardPage title="Sign out of RemDo?" description="Signing out clears this device's local data.">
+    <CenteredCardPage title="Sign out of RemDo?" description={atRisk ? undefined : "Signing out clears this device's local data."}>
       {atRisk && (
-        <Alert color="yellow" role="status" title={saving ? 'Saving changes before you sign out…' : 'Some changes aren\'t saved'}>
-          Signing out erases this device&apos;s copy of these changes.
+        <Notice tone="warning" role="status" title={saving ? 'Saving changes before you sign out…' : 'Some changes aren\'t saved'}>
+          Signing out clears local data, including the changes below.
           <ul>
             {risk.notebooks.map((notebook) => {
               const id = normalizeDocumentId(notebookOfRoom(notebook.room));
@@ -41,7 +42,7 @@ export default function SignOutRoute() {
             })}
             {risk.otherAccounts && <li>Unsaved changes from another account on this device</li>}
           </ul>
-        </Alert>
+        </Notice>
       )}
       {atRisk ? (
         <Button className="remdo-account-button remdo-account-button-danger" onClick={() => { void confirm(); }}>Discard changes and sign out</Button>

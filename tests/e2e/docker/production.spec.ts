@@ -209,11 +209,11 @@ test('production launcher serves login, collaboration, and persistent data throu
   await page.getByRole('dialog', { name: 'New notebook' }).getByRole('button', { name: 'Create notebook' }).click();
   const editor = page.locator('.editor-input');
   await waitForEditableEditor(page);
-  await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Server connected/u);
+  await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Up to date/u);
   await editor.click();
   await page.keyboard.type('Persisted through Django production restart');
   await expect(editor).toContainText('Persisted through Django production restart');
-  await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Saved to server.*Server connected/u);
+  await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Up to date/u);
   const documentUrl = page.url();
   const cookie = (await page.context().cookies()).map(({ name, value }) => `${name}=${value}`).join('; ');
   const saved = await openRoom(origin, notebookRoom(new URL(documentUrl).pathname.split('/').at(-1)!), { Origin: origin, Cookie: cookie });
@@ -247,7 +247,7 @@ test('production launcher serves login, collaboration, and persistent data throu
     await reopened.getByLabel('Password:', { exact: true }).fill(password);
     await reopened.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(reopened.locator('.editor-input')).toContainText('Persisted through Django production restart');
-    await expect(reopened.locator('.collab-status')).toHaveAttribute('aria-label', /Server connected/u);
+    await expect(reopened.locator('.collab-status')).toHaveAttribute('aria-label', /Up to date/u);
     expect((await fresh.request.post('/doc/new')).status()).toBe(404);
     expect((await fresh.request.get('/api/not-a-route')).status()).toBe(404);
   } finally {

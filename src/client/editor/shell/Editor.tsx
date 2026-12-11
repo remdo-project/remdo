@@ -4,6 +4,7 @@ import { ContentEditable } from '@lexical/react/LexicalContentEditable';
 import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary';
 import { ListPlugin } from '@lexical/react/LexicalListPlugin';
 import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
+import type { ReactNode } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { editorExtension } from '#client/editor/runtime/config';
@@ -55,6 +56,7 @@ interface EditorProps {
   onAccessDenied: () => void;
   onSelectHome: () => void;
   statusPortalRoot: HTMLElement | null;
+  notices?: { host: HTMLElement | null; additional?: ReactNode };
   editingToolbarPortalRoot?: HTMLElement | null;
   editingToolbar?: boolean;
   /** Shows the document's Markdown beside the outline, kept in step both ways. */
@@ -70,6 +72,7 @@ export default function Editor({
   linkKey,
   onAccessDenied,
   statusPortalRoot,
+  notices,
   editingToolbarPortalRoot,
   editingToolbar = true,
   onSelectHome,
@@ -86,6 +89,7 @@ export default function Editor({
             docId={docId}
             onAccessDenied={onAccessDenied}
             statusPortalRoot={statusPortalRoot}
+            notices={notices}
             editingToolbarPortalRoot={editingToolbarPortalRoot}
             editingToolbar={editingToolbar}
             onSelectHome={onSelectHome}
@@ -110,14 +114,15 @@ const UNAVAILABLE: Record<Exclude<DocumentUnavailable, 'access'>, { title: strin
     lines: ['This tab couldn\'t read a change to it, so it stopped syncing.', 'Reload the page to open it again.'],
   },
   offline: {
-    title: 'Connection unavailable',
-    lines: ['This document isn\'t available offline yet.', 'It will load once the RemDo server can be reached.'],
+    title: "This document isn't available offline yet.",
+    lines: ['It will open here when RemDo reconnects.'],
   },
 };
 
 function EditorRuntime({
   docId,
   statusPortalRoot,
+  notices,
   editingToolbarPortalRoot = null,
   editingToolbar,
   onSelectHome,
@@ -154,7 +159,7 @@ function EditorRuntime({
 
   return (
     <>
-      <StatusIndicators portalRoot={statusPortalRoot} />
+      <StatusIndicators blocked={unavailable !== null} notices={notices} portalRoot={statusPortalRoot} />
       {unavailable ? (
         <section className="editor-offline-empty-state" role="status" aria-live="polite">
           <h2>{UNAVAILABLE[unavailable].title}</h2>

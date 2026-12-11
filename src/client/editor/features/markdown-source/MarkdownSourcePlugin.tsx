@@ -19,7 +19,6 @@ const OUTLINE_PAUSE_MS = 250;
 const FILE_MAX_BYTES = 10 * 1024 * 1024;
 const SOURCE_PAUSE_MS = 350;
 
-const describe = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** The text both sides last agreed on, the tree it was written from, and that tree's Yjs state. */
 interface Agreed {
@@ -87,8 +86,8 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
     let written: Awaited<ReturnType<typeof writeTree>>;
     try {
       written = await writeTree(tree, source);
-    } catch (error) {
-      if (ticket === sequenceRef.current) setStatus(`Not following the outline: ${describe(error)}`);
+    } catch {
+      if (ticket === sequenceRef.current) setStatus("Markdown isn’t following the outline. RemDo will try again after the next outline edit.");
       return;
     }
     if (ticket !== sequenceRef.current || typingRef.current) return;
@@ -113,9 +112,9 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
     let next: Document;
     try {
       next = readDocument(text);
-    } catch (error) {
+    } catch {
       // The text stays unapplied and unreplaced; the next pause in typing retries.
-      setStatus(`Not applied: ${describe(error)}`);
+      setStatus("Couldn’t apply this Markdown. Review the source and try again.");
       return;
     }
     let dropped = droppedIds(agreed.tree, next);
@@ -146,9 +145,9 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
     loadingRef.current ??= loadSource(signal).then((saved) => {
       savedRef.current = saved;
       return fromOutline(saved);
-    }, (error: unknown) => {
+    }, () => {
       loadingRef.current = null;
-      if (!signal.aborted) setStatus(`Could not load: ${describe(error)}`);
+      if (!signal.aborted) setStatus("Could not load the Markdown file. RemDo will try again after the next outline edit.");
     });
   });
 
@@ -222,7 +221,7 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
         <span className="markdown-source-status" role="status">{status}</span>
       </header>
       {warning && <p className="markdown-source-warning" role="alert">{warning}</p>}
-      {!faithful && <p className="markdown-source-warning" role="alert">Read only: the outline doesn&apos;t read back the same from Markdown, as a note nested past the format&apos;s depth doesn&apos;t.</p>}
+      {!faithful && <p className="markdown-source-warning" role="alert">Markdown is read-only. This outline can’t be represented faithfully in Markdown. You can still edit the outline.</p>}
       {(loaded === 'loading' || (loaded === 'ready' && !following && status === null)) && <p className="markdown-source-loading">Loading editor…</p>}
       {loaded === 'failed' && <p className="markdown-source-loading" role="alert">The Markdown editor didn&apos;t load. Reload the page to retry.</p>}
       <div className="markdown-source-editor" hidden={loaded !== 'ready' || !following} ref={hostRef} />

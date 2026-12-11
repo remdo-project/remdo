@@ -232,10 +232,10 @@ async function openRefusedNotebook(page: Page, name: string, answerPersist?: Per
   const id = await createUserNotebook(page, name, '- Flights\n');
   const hub = await routeHub(page, notebookRoom(id), answerPersist);
   await openNotebook(page, name);
-  await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Saved to server.*Local persistence enabled/u);
+  await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Up to date/u);
   // Supply the hub's refusal at the socket boundary without making a ten-megabyte fixture.
   hub.send({ type: 'save-refused', code: 'TOO_LARGE' });
-  await expect(page.getByText('Not saved · too large for its file')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Changes weren’t saved to the file' }).getByText('Reduce the notebook’s size so it can be saved.')).toBeVisible();
   return { sendToBrowser: hub.send };
 }
 
@@ -243,7 +243,7 @@ async function typeUnsent(page: Page, name: string, text: string, { unreachable 
   const id = await createUserNotebook(page, name, '- Flights\n');
   const hub = await routeHub(page, notebookRoom(id));
   await openNotebook(page, name);
-  await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Saved to server.*Local persistence enabled/u);
+  await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Up to date/u);
   hub.dropSent(unreachable);
   await setCaretAtText(page, 'Flights', Number.POSITIVE_INFINITY);
   await page.keyboard.type(text);
@@ -307,10 +307,29 @@ test('sign-out names a notebook the server keeps refusing and links to it', asyn
 
   refusing = false;
   await warning.getByRole('link', { name }).click();
-  await expect(page.getByText('Not saved · too large for its file')).toBeHidden();
+  await expect(page.getByRole('region', { name: 'Changes weren’t saved to the file' }).getByText('Reduce the notebook’s size so it can be saved.')).toBeHidden();
   allowUnauthorizedNetwork(page);
   await signOutFromHeader(page);
   await expect(page.getByRole('status')).toContainText("You're signed out");
+});
+
+test('shows a save refusal above an independent refresh warning and keeps it visible after Retry', async ({ page }) => {
+  await openRefusedNotebook(page, 'Trip with notices');
+  setExpectedConsoleIssues(page, ['net::ERR_FAILED'], { mode: 'allowContains' });
+  await page.route('**/api/notebooks', route => route.abort('failed'));
+  await createUserNotebook(page, 'Trigger list refresh');
+
+  const refusal = page.getByRole('region', { name: 'Changes weren’t saved to the file' });
+  const refresh = page.getByRole('region', { name: 'Couldn’t refresh sharing details' });
+  await expect(refresh).toBeVisible({ timeout: 20_000 });
+  await expect(refusal).toBeVisible();
+  const first = (await refusal.boundingBox())!;
+  expect(first.y + first.height).toBeLessThanOrEqual((await refresh.boundingBox())!.y);
+
+  await page.unroute('**/api/notebooks');
+  await refresh.getByRole('button', { name: 'Retry' }).click();
+  await expect(refresh).toHaveCount(0);
+  await expect(refusal).toBeVisible();
 });
 
 test('a refused notebook stays unsaved when its recovery save fails, until a later one holds it', async ({ page }) => {
@@ -323,10 +342,10 @@ test('a refused notebook stays unsaved when its recovery save fails, until a lat
   });
   sendToBrowser({ type: 'save-refused', code: null });
   await expect.poll(() => failedPersists.length).toBe(1);
-  await expect(page.getByText('Not saved · too large for its file')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Changes weren’t saved to the file' }).getByText('Reduce the notebook’s size so it can be saved.')).toBeVisible();
   await setCaretAtText(page, 'Flights', Number.POSITIVE_INFINITY);
   await page.keyboard.type(' booked');
-  await expect(page.getByText('Not saved · too large for its file')).toBeHidden();
+  await expect(page.getByRole('region', { name: 'Changes weren’t saved to the file' }).getByText('Reduce the notebook’s size so it can be saved.')).toBeHidden();
 });
 
 test('a refused notebook can be discarded at sign-out while offline', async ({ page, context }) => {

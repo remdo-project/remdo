@@ -47,7 +47,7 @@
     const text = source.textContent.trim();
     const label = (action) => {
       copy.textContent = action;
-      copy.setAttribute('aria-label', `${action} ${text}`);
+      copy.setAttribute('aria-label', action === 'Copy' ? `Copy ${text}` : action);
     };
     box.className = 'assistant-copy';
     label('Copy');
@@ -59,6 +59,7 @@
         label('Copied');
       } catch {
         getSelection().selectAllChildren(source);
+        label('Text selected · use Copy');
       }
     });
   }

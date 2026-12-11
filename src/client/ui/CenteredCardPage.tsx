@@ -3,13 +3,15 @@ import { Container, Stack, Text, Title } from '@mantine/core';
 
 interface CenteredCardPageProps {
   children: ReactNode;
-  description: string;
+  notice?: ReactNode;
+  description?: string;
   title: string;
   titleRef?: Ref<HTMLHeadingElement>;
 }
 
 export default function CenteredCardPage({
   children,
+  notice,
   description,
   title,
   titleRef,
@@ -17,11 +19,12 @@ export default function CenteredCardPage({
   return (
     <Container component="main" className="remdo-card-page">
       <Stack className="remdo-stack">
+        {notice}
         <div>
           <Title className="remdo-title" order={1} ref={titleRef} tabIndex={titleRef ? -1 : undefined}>{title}</Title>
-          <Text className="remdo-description">
+          {description && <Text className="remdo-description">
             {description}
-          </Text>
+          </Text>}
         </div>
         {children}
       </Stack>

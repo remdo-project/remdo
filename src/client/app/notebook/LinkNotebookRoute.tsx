@@ -1,3 +1,4 @@
+import { Notice } from '#client/ui/Notice';
 import { Button, Container } from '@mantine/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
@@ -58,7 +59,7 @@ export function LinkNotebookRoute({ linkKey, signIn }: { linkKey: string; signIn
   const { navigateToZoomNote } = useNoteRouteNavigation(docId);
   const refuse = useCallback(() => setLinked('refused'), []);
 
-  let content = null;
+  let content = <p role="status">Opening notebook…</p>;
   if (linked === 'refused') content = <DeadLink signIn={signIn} />;
   else if (linked === 'failed') {
     content = <NotebooksError title="Could not open this notebook" onRetry={() => { setLinked('loading'); setAttempt((count) => count + 1); }} />;
@@ -105,20 +106,17 @@ function LinkNotebookDocument({ notebook, linkKey, zoomed, onRefused, signIn }: 
 
   return (
     <div className="document-editor-shell" data-menu-target="note" ref={shellRef}>
+      <div className="link-view-banner">
+        <Notice title="Viewing with a link" tone="info">
+          {signIn === undefined
+            ? "Read-only. This notebook isn't added to your notebooks."
+            : <>Read-only. <a href={signIn.href} onClick={signIn.keep}>Sign in</a></>}
+        </Notice>
+      </div>
       <DocumentToolbar
         onStatusHostChange={ignore}
         searchControl={<DocumentSearchInput model={search} />}
       />
-      <p className="link-view-banner">
-        {signIn === undefined
-          ? 'You\'re viewing with a link. It isn\'t added to your notebooks.'
-          : (
-              <>
-                You&apos;re viewing with a link, read-only.
-                <a href={signIn.href} onClick={signIn.keep}>Sign in</a>
-              </>
-            )}
-      </p>
       <ZoomBreadcrumbs className="location-breadcrumbs" docLabel={label} path={zoomPath} onSelectHome={onHome} onSelectNoteId={requestZoomNoteId} showCurrent={search.searchModeActive} zoomed={zoomed} />
       {!zoomed && (
         <div className="location-header">

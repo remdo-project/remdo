@@ -84,23 +84,24 @@ it('keeps listed notebooks visible through a Home refresh failure and retries wi
 
   unavailable = true;
   await act(async () => { await client.refetchQueries({ queryKey: NOTES_QUERY_KEY }); });
-  expect(await screen.findByRole('alert')).toHaveTextContent('Could not load notebooks');
+  expect(await screen.findByRole('region', { name: 'Couldn’t refresh notebooks' })).toHaveTextContent('Showing the list already on this device.');
   expect(screen.getByRole('button', { name: 'Research' })).toBeInTheDocument();
 
   unavailable = false;
   text = 'Recovered research';
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(await screen.findByRole('button', { name: text })).toBeInTheDocument();
-  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Couldn’t refresh notebooks' })).toBeNull();
 });
 
-it('reports on Home a notebook that is no longer available', async () => {
+it.each(['Dismiss', 'Retry'])('keeps independent Home notices visible when the user selects %s', async (action) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const runtime = createUserDataRuntime('alice', client);
+  let loadFailed = true;
   vi.stubGlobal('fetch', vi.fn(async (request: Request) => {
     const path = new URL(request.url).pathname;
     if (path === '/api/current-user') return Response.json({ userId: 'alice' });
-    if (path === '/api/notes/me') return Response.json({ ref: 'me', kind: 'account', text: 'alice@example.test', operations: ['read'], children: [] });
+    if (path === '/api/notes/me') return loadFailed ? new Response(null, { status: 503 }) : accountListing([]);
     return Response.json([]);
   }));
   const Wrapper = wrapperFor(runtime);
@@ -118,6 +119,15 @@ it('reports on Home a notebook that is no longer available', async () => {
 
   fireEvent.click(screen.getByRole('link', { name: 'Open gone' }));
 
-  expect(await screen.findByRole('alert')).toHaveTextContent('This notebook is no longer available.');
-  expect(screen.getByRole('heading', { name: 'Home' })).toBeInTheDocument();
+  const loadError = await screen.findByRole('alert', { name: 'Could not load notebooks' });
+  const unavailable = screen.getByRole('alert', { name: 'This notebook is no longer available.' });
+  expect(screen.getAllByRole('alert')).toEqual([loadError, unavailable]);
+  expect(loadError).toBeVisible();
+  expect(unavailable).toBeVisible();
+
+  loadFailed = false;
+  fireEvent.click(screen.getByRole('button', { name: action }));
+  const [cleared, remaining] = action === 'Retry' ? [loadError, unavailable] : [unavailable, loadError];
+  await vi.waitFor(() => expect(cleared).not.toBeInTheDocument());
+  expect(remaining).toBeVisible();
 });

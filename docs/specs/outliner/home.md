@@ -97,7 +97,9 @@ current account's notebooks owned by others. Each entry names the
 notebook and opens its document; choosing one that is no longer available
 reports that on Home. The panel reports an empty list only
 after loading, shows listing failures with Retry, and keeps available cached
-entries usable. It has no unread state or notification history.
+entries usable. Each entry describes its member’s role. A failed refresh with
+usable entries shows a warning; a failed load without an available list shows an
+error. It has no unread state or notification history.
 
 ## Document actions
 

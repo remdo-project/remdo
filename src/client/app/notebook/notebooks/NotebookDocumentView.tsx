@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useUserDataRuntime } from '#client/app/user-data/user-data';
@@ -37,6 +38,7 @@ function titleCaret(button: HTMLButtonElement, x: number, y: number, name: strin
 /** A notebook's document in the editor, joined to the notebook's room, whose hub saves it to the file. */
 export function NotebookDocumentView({
   notebook,
+  listNotice,
   notebooks,
   zoomNoteId,
   zoomRequestId,
@@ -47,6 +49,7 @@ export function NotebookDocumentView({
   onOpenRef,
 }: {
   notebook: NotebookEntry;
+  listNotice?: ReactNode;
   /** The account's notebooks, which search lists by name. */
   notebooks: readonly NotebookEntry[];
   zoomNoteId: string | null;
@@ -64,6 +67,7 @@ export function NotebookDocumentView({
         onClose={onClose}
         onDeleted={onDeleted}
         onOpenRef={onOpenRef}
+        listNotice={listNotice}
         notebook={notebook}
         notebooks={notebooks}
         zoomed={zoomNoteId !== null}
@@ -72,8 +76,9 @@ export function NotebookDocumentView({
   );
 }
 
-function NotebookDocument({ notebook, notebooks, zoomed, onAccessDenied, onClose, onDeleted, onOpenRef }: {
+function NotebookDocument({ notebook, listNotice, notebooks, zoomed, onAccessDenied, onClose, onDeleted, onOpenRef }: {
   notebook: NotebookEntry;
+  listNotice?: ReactNode;
   notebooks: readonly NotebookEntry[];
   zoomed: boolean;
   onAccessDenied: () => void;
@@ -90,6 +95,7 @@ function NotebookDocument({ notebook, notebooks, zoomed, onAccessDenied, onClose
   const enterOutlineRef = useRef<EnterOutline>(null);
   const shareTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [menuTarget, setMenuTarget] = useState<'header' | 'note'>('header');
+  const [noticeHost, setNoticeHost] = useState<HTMLDivElement | null>(null);
   const [statusHost, setStatusHost] = useState<HTMLDivElement | null>(null);
   const [editingToolbarHost, setEditingToolbarHost] = useState<HTMLDivElement | null>(null);
   const [sourceHost, setSourceHost] = useState<HTMLDivElement | null>(null);
@@ -168,6 +174,7 @@ function NotebookDocument({ notebook, notebooks, zoomed, onAccessDenied, onClose
 
   return (
     <div className="document-editor-shell" data-menu-target={activeMenuTarget} ref={shellRef}>
+      <div ref={setNoticeHost} />
       <DocumentToolbar
         editingToolbarHidden={search.searchModeActive}
         keyboardReference={<KeyboardReference onClose={focusEditorInput} />}
@@ -261,6 +268,7 @@ function NotebookDocument({ notebook, notebooks, zoomed, onAccessDenied, onClose
             accountId={userId}
             onAccessDenied={onAccessDenied}
             onSelectHome={onClose}
+            notices={{ host: noticeHost, additional: listNotice }}
             statusPortalRoot={statusHost}
             editingToolbarPortalRoot={editingToolbarHost}
             markdownSource={sourceShown ? { loadSource: readReadme, portalRoot: sourceHost } : null}

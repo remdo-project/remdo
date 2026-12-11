@@ -443,7 +443,7 @@ export function HomeView({
             value={query}
           />
           <VisuallyHidden role="status">
-            {hasQuery ? matchCount(documentIds.length, noteMatches.length) : ''}
+            {hasQuery ? [matchCount(documentIds.length, noteMatches.length), notesStatus].filter(Boolean).join('. ') : ''}
           </VisuallyHidden>
         </>
       )}
