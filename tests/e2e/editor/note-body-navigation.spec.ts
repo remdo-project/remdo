@@ -275,16 +275,6 @@ test.describe('note body shift-arrow selection boundary (docs/specs/outliner/bod
     `);
   });
 
-  test('Escape in the body before the first note returns to the end of the document title', async ({ page, editor }) => {
-    await editor.load(editorState(note('intro', 1, [text('intro')], { marker: 'block' })));
-    await setCaretAtText(page, 'intro', 0);
-    await page.keyboard.press('Escape');
-
-    const name = page.getByRole('textbox', { name: 'Notebook name' });
-    await expect(name).toBeFocused();
-    expect(await name.evaluate((input: HTMLInputElement) => input.selectionStart === input.value.length)).toBe(true);
-  });
-
   test('Shift+Enter in a body returns to the end of its note, and again to the end of the body', async ({ page, editor }) => {
     await editor.load('flat');
     await addBody(page, 'note1', 'thebody');
@@ -303,14 +293,16 @@ test.describe('note body shift-arrow selection boundary (docs/specs/outliner/bod
     `);
   });
 
-  test('Shift+Enter in the body before the first note returns to the end of the document title', async ({ page, editor }) => {
-    await editor.load(editorState(note('intro', 1, [text('intro')], { marker: 'block' })));
-    await setCaretAtText(page, 'intro', 0);
-    await page.keyboard.press('Shift+Enter');
+  for (const key of ['Escape', 'Shift+Enter']) {
+    test(`${key} in the body before the first note returns to the end of the document title`, async ({ page, editor }) => {
+      await editor.load(editorState(note('intro', 1, [text('intro')], { marker: 'block' })));
+      await setCaretAtText(page, 'intro', 0);
+      await page.keyboard.press(key);
 
-    const name = page.getByRole('textbox', { name: 'Notebook name' });
-    await expect(name).toBeFocused();
-    expect(await name.evaluate((input: HTMLInputElement) => input.selectionStart === input.value.length)).toBe(true);
-    await expect(editorLocator(page).locator('.note-body')).toHaveText('intro');
-  });
+      const name = page.getByRole('textbox', { name: 'Notebook name' });
+      await expect(name).toBeFocused();
+      expect(await name.evaluate((input: HTMLInputElement) => input.selectionStart === input.value.length)).toBe(true);
+      await expect(editorLocator(page).locator('.note-body')).toHaveText('intro');
+    });
+  }
 });

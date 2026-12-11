@@ -6,6 +6,7 @@ import type { LexicalNode, RangeSelection } from 'lexical';
 import { findNearestListItem, isBodyItem } from '#client/editor/outline/list-structure';
 import { $setNoteMarker } from '#client/editor/outline/note-state';
 import { resolveContentItemFromNode } from '#client/editor/outline/schema';
+import { $insertFirstNotes } from '#client/editor/outline/selection/split-content-item';
 import { getNestedList, getParentContentItem } from '#client/editor/outline/selection/tree';
 
 export function getNoteBodies(note: ListItemNode): ListItemNode[] {
@@ -68,11 +69,15 @@ export function $focusDocumentBody(list: ListNode): void {
     child.selectEnd();
     return;
   }
+  const body = $createBody();
+  $insertFirstNotes(list, [body]);
+  body.select(0, 0);
+}
+
+export function $createBody(): ListItemNode {
   const body = $createListItemNode();
   $setNoteMarker(body, 'block');
-  if (child) child.insertBefore(body);
-  else list.append(body);
-  body.select(0, 0);
+  return body;
 }
 
 export function $isFrontMatter(body: ListItemNode): boolean {

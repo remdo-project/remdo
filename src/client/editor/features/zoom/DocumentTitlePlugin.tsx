@@ -6,7 +6,8 @@ import { FOCUS_DOCUMENT_TITLE_COMMAND } from '#client/editor/foundation/commands
 import { stopKeyboardEvent } from '#client/editor/foundation/keyboard-event';
 import { $focusDocumentBody } from '#client/editor/outline/selection/body-region';
 import { $requireRootContentList, resolveContentItemFromNode } from '#client/editor/outline/schema';
-import { $focusFirstNote, $insertFirstNote } from '#client/editor/outline/selection/split-content-item';
+import { $selectItemEdge } from '#client/editor/outline/selection/caret';
+import { $addFirstNote, $focusFirstNote } from '#client/editor/outline/selection/split-content-item';
 import { getFirstDescendantListItem } from '#client/editor/outline/selection/tree';
 import { $isCaretOnElementEdgeVisualLine } from '#client/editor/outline/selection/visual-line';
 import { isAnyPopupActive } from '#client/editor/triggers/active-popup';
@@ -26,7 +27,7 @@ export function DocumentTitlePlugin({ enterOutlineRef, focusTitle }: DocumentTit
     editor.update(() => {
       const list = $requireRootContentList();
       focusEditorRoot(editor);
-      if (action === 'insert') $insertFirstNote(list);
+      if (action === 'insert') $selectItemEdge($addFirstNote(list), 'start');
       else if (action === 'body') $focusDocumentBody(list);
       else $focusFirstNote(list);
     });

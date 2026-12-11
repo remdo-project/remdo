@@ -27,19 +27,16 @@ export function $insertFirstNotes(list: ListNode, nodes: LexicalNode[]): void {
   list.append(...nodes);
 }
 
-/** Inserts an empty note as the first of `list` and puts the caret in it. */
-export function $insertFirstNote(list: ListNode): void {
+export function $addFirstNote(list: ListNode): ListItemNode {
   const note = $createListItemNode();
   $insertFirstNotes(list, [note]);
   $placeNotes([note]);
-  note.selectStart();
+  return note;
 }
 
 /** Puts the caret at the start of the first note of `list`, adding an empty one when it holds none. */
 export function $focusFirstNote(list: ListNode): void {
-  const first = getFirstDescendantListItem(list);
-  if (first) $selectItemEdge(first, 'start');
-  else $insertFirstNote(list);
+  $selectItemEdge(getFirstDescendantListItem(list) ?? $addFirstNote(list), 'start');
 }
 
 export function $splitContentItemAtSelection(

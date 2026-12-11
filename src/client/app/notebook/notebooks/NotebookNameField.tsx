@@ -102,13 +102,13 @@ export function NotebookNameField({ openingSelection, enterOutline, openingName,
           }
           if (event.key !== 'Escape' && event.key !== 'Enter') return;
           event.preventDefault();
-          if (event.key === 'Enter' && isShiftPressed(event.nativeEvent) && enterOutline) {
-            void submit('body');
-          } else if (event.key === 'Enter') {
+          if (event.key === 'Escape') discard();
+          else if (enterOutline && isShiftPressed(event.nativeEvent)) void submit('body');
+          else {
             const input = event.currentTarget;
             const atEnd = input.selectionStart === input.value.length && input.selectionEnd === input.value.length;
             void submit(atEnd ? 'insert' : undefined);
-          } else discard();
+          }
         }}
         readOnly={status === 'pending'}
         ref={inputRef}

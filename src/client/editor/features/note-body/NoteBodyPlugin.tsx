@@ -25,7 +25,7 @@ import { useEffect } from 'react';
 import { $createBodySourceNode, linesOf, sourceLines } from '#client/editor/outline/body-source-node';
 import { isBodyItem } from '#client/editor/outline/list-structure';
 import { $requireRootContentList, resolveContentItemFromNode } from '#client/editor/outline/schema';
-import { $insertFirstNote } from '#client/editor/outline/selection/split-content-item';
+import { $focusFirstNote } from '#client/editor/outline/selection/split-content-item';
 import { getFirstDescendantListItem } from '#client/editor/outline/selection/tree';
 import { FOCUS_DOCUMENT_TITLE_COMMAND } from '#client/editor/foundation/commands';
 import { isShiftPressed, stopKeyboardEvent } from '#client/editor/foundation/keyboard-event';
@@ -112,13 +112,10 @@ function $isCaretAtBodyEdge(body: ListItemNode, direction: 'backward' | 'forward
 
 type ArrowDirection = 'up' | 'down' | 'left' | 'right';
 
-function $isCaretOnBodyEdgeVisualLine(
-  editor: LexicalEditor,
-  body: ListItemNode,
-  edge: 'leading' | 'trailing'
-): boolean | null {
+function $isOnBodyEdgeLine(editor: LexicalEditor, body: ListItemNode, point: Point, edge: 'leading' | 'trailing'): boolean {
   const bodyElement = editor.getElementByKey(body.getKey());
-  return bodyElement === null ? null : $isCaretOnElementEdgeVisualLine(editor, bodyElement, edge);
+  const onVisualLine = bodyElement === null ? null : $isCaretOnElementEdgeVisualLine(editor, bodyElement, edge);
+  return onVisualLine ?? $pointOnBodyEdgeLine(body, point, edge);
 }
 
 /**
@@ -151,9 +148,7 @@ function $handleBodyShiftArrow(editor: LexicalEditor, direction: ArrowDirection,
   }
 
   // Vertical: block on the edge visual line; otherwise allow native selection.
-  const onEdgeLine =
-    $isCaretOnBodyEdgeVisualLine(editor, body, edge) ?? $pointOnBodyEdgeLine(body, selection.focus, edge);
-  if (onEdgeLine) stopKeyboardEvent(event);
+  if ($isOnBodyEdgeLine(editor, body, selection.focus, edge)) stopKeyboardEvent(event);
   return true;
 }
 
@@ -181,7 +176,6 @@ function $joinNextBody(item: ListItemNode): void {
   if (isBodyItem(next) && !$isFrontMatter(item)) $joinBodies(item, [item, next]);
 }
 
-// Down off the end of a document holding only bodies has no note to land on, so it adds one.
 function $isLastBodyOfNotelessDocument(body: ListItemNode): boolean {
   const list = $requireRootContentList();
   return body.getParent() === list && body.getNextSibling() === null && getFirstDescendantListItem(list) === null;
@@ -231,8 +225,8 @@ export function NoteBodyPlugin() {
         if (direction !== 'down' || !$isLastBodyOfNotelessDocument(body)) return false;
         const selection = $getSelection();
         if (!$isRangeSelection(selection) || !selection.isCollapsed()) return false;
-        if (!($isCaretOnBodyEdgeVisualLine(editor, body, 'trailing') ?? $pointOnBodyEdgeLine(body, selection.focus, 'trailing'))) return false;
-        $insertFirstNote($requireRootContentList());
+        if (!$isOnBodyEdgeLine(editor, body, selection.focus, 'trailing')) return false;
+        $focusFirstNote($requireRootContentList());
         return stopKeyboardEvent(event);
       }
       const viewRoot = $resolveViewRoot(editor);
@@ -277,7 +271,7 @@ export function NoteBodyPlugin() {
           const shift = event !== null && isShiftPressed(event);
           const body = $getActiveNoteBody();
           if (body) {
-            if (!shift || !$leaveBody(body)) selection.insertLineBreak();
+            if (!(shift && $leaveBody(body))) selection.insertLineBreak();
             return stopKeyboardEvent(event);
           }
 

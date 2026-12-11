@@ -25,5 +25,4 @@ export function trackShift(target: EventTarget): (event: KeyboardEvent) => boole
   return event => held && event.shiftKey;
 }
 
-/** Whether the user pressed Shift for `event`. */
 export const isShiftPressed: (event: KeyboardEvent) => boolean = IS_IOS ? trackShift(window) : event => event.shiftKey;
