@@ -5,7 +5,6 @@ import {
   $getSelection,
   $isLineBreakNode,
   $isRangeSelection,
-  $isRootNode,
   COMMAND_PRIORITY_CRITICAL,
   COMMAND_PRIORITY_HIGH,
   KEY_ARROW_DOWN_COMMAND,
@@ -25,8 +24,11 @@ import { useEffect } from 'react';
 
 import { $createBodySourceNode, linesOf, sourceLines } from '#client/editor/outline/body-source-node';
 import { isBodyItem } from '#client/editor/outline/list-structure';
-import { resolveContentItemFromNode } from '#client/editor/outline/schema';
-import { stopKeyboardEvent } from '#client/editor/foundation/keyboard-event';
+import { $requireRootContentList, resolveContentItemFromNode } from '#client/editor/outline/schema';
+import { $insertFirstNote } from '#client/editor/outline/selection/split-content-item';
+import { getFirstDescendantListItem } from '#client/editor/outline/selection/tree';
+import { FOCUS_DOCUMENT_TITLE_COMMAND } from '#client/editor/foundation/commands';
+import { isShiftPressed, stopKeyboardEvent } from '#client/editor/foundation/keyboard-event';
 import { $resolveViewRoot } from '#client/editor/outline/view-root';
 import {
   $addNoteBody,
@@ -35,7 +37,7 @@ import {
   $skipBodyForNav,
   isNoteBodyEmpty,
 } from './note-body-ops';
-import { $getNoteBodyFromNode, $getNoteForBody, $getSelectionBody } from '#client/editor/outline/selection/body-region';
+import { $getNoteBodyFromNode, $getNoteForBody, $getSelectionBody, $isFrontMatter } from '#client/editor/outline/selection/body-region';
 import { $isCaretOnElementEdgeVisualLine } from '#client/editor/outline/selection/visual-line';
 import './note-body.css';
 
@@ -179,9 +181,10 @@ function $joinNextBody(item: ListItemNode): void {
   if (isBodyItem(next) && !$isFrontMatter(item)) $joinBodies(item, [item, next]);
 }
 
-function $isFrontMatter(body: ListItemNode): boolean {
-  const lines = body.getTextContent().split('\n');
-  return $isRootNode(body.getParent()?.getParent()) && body.getPreviousSibling() === null && lines.length > 1 && lines[0] === '---' && lines.at(-1) === '---';
+// Down off the end of a document holding only bodies has no note to land on, so it adds one.
+function $isLastBodyOfNotelessDocument(body: ListItemNode): boolean {
+  const list = $requireRootContentList();
+  return body.getParent() === list && body.getNextSibling() === null && getFirstDescendantListItem(list) === null;
 }
 
 /** The note body containing the current caret/selection, or null. */
@@ -194,6 +197,14 @@ export function NoteBodyPlugin() {
   const [editor] = useLexicalComposerContext();
 
   useEffect(() => {
+    // A body before the first note belongs to the document, whose title is its owner's text.
+    const $leaveBody = (body: ListItemNode): boolean => {
+      const note = $getNoteForBody(body);
+      if (!note) return editor.dispatchCommand(FOCUS_DOCUMENT_TITLE_COMMAND, undefined);
+      note.selectEnd();
+      return true;
+    };
+
     const $onArrow = (direction: ArrowDirection, event: KeyboardEvent | null): boolean => {
       // Shift+Arrow: a body owns its selection world, so block extension out of
       // it at the boundary (other modifiers fall through).
@@ -215,8 +226,14 @@ export function NoteBodyPlugin() {
       }
       // Plain arrows: inside a body the caret leaves freely (native); only skip
       // when entering from outside, so an arrow never lands in a body.
-      if ($getActiveNoteBody()) {
-        return false;
+      const body = $getActiveNoteBody();
+      if (body) {
+        if (direction !== 'down' || !$isLastBodyOfNotelessDocument(body)) return false;
+        const selection = $getSelection();
+        if (!$isRangeSelection(selection) || !selection.isCollapsed()) return false;
+        if (!($isCaretOnBodyEdgeVisualLine(editor, body, 'trailing') ?? $pointOnBodyEdgeLine(body, selection.focus, 'trailing'))) return false;
+        $insertFirstNote($requireRootContentList());
+        return stopKeyboardEvent(event);
       }
       const viewRoot = $resolveViewRoot(editor);
       return $skipBodyForNav(editor, direction, viewRoot) ? stopKeyboardEvent(event) : false;
@@ -257,12 +274,14 @@ export function NoteBodyPlugin() {
             return false;
           }
 
-          if ($getActiveNoteBody()) {
-            selection.insertLineBreak();
+          const shift = event !== null && isShiftPressed(event);
+          const body = $getActiveNoteBody();
+          if (body) {
+            if (!shift || !$leaveBody(body)) selection.insertLineBreak();
             return stopKeyboardEvent(event);
           }
 
-          if (!event?.shiftKey) {
+          if (!shift) {
             return false;
           }
           const contentItem = resolveContentItemFromNode(selection.anchor.getNode());
@@ -282,14 +301,9 @@ export function NoteBodyPlugin() {
         KEY_ESCAPE_COMMAND,
         (event) => {
           const body = $getActiveNoteBody();
-          if (!body) {
+          if (!body || !$leaveBody(body)) {
             return false;
           }
-          const note = $getNoteForBody(body);
-          if (!note) {
-            return false;
-          }
-          note.selectEnd();
           return stopKeyboardEvent(event);
         },
         COMMAND_PRIORITY_HIGH

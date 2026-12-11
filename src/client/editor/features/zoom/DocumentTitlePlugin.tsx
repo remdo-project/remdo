@@ -1,21 +1,19 @@
-import { $createListItemNode } from '@lexical/list';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
-import { $getSelection, $isRangeSelection, COMMAND_PRIORITY_BEFORE_CRITICAL, KEY_ARROW_UP_COMMAND } from 'lexical';
+import { $getSelection, $isRangeSelection, COMMAND_PRIORITY_BEFORE_CRITICAL, COMMAND_PRIORITY_EDITOR, KEY_ARROW_UP_COMMAND } from 'lexical';
 import { useEffect, useImperativeHandle } from 'react';
 import type { Ref } from 'react';
+import { FOCUS_DOCUMENT_TITLE_COMMAND } from '#client/editor/foundation/commands';
 import { stopKeyboardEvent } from '#client/editor/foundation/keyboard-event';
-import { $placeNotes } from '#client/editor/outline/placement';
+import { $focusDocumentBody } from '#client/editor/outline/selection/body-region';
 import { $requireRootContentList, resolveContentItemFromNode } from '#client/editor/outline/schema';
-import { $selectItemEdge } from '#client/editor/outline/selection/caret';
-import { $insertFirstNotes } from '#client/editor/outline/selection/split-content-item';
+import { $focusFirstNote, $insertFirstNote } from '#client/editor/outline/selection/split-content-item';
 import { getFirstDescendantListItem } from '#client/editor/outline/selection/tree';
 import { $isCaretOnElementEdgeVisualLine } from '#client/editor/outline/selection/visual-line';
 import { isAnyPopupActive } from '#client/editor/triggers/active-popup';
 import { focusEditorRoot } from '#client/editor/runtime/focus';
 
-export type DocumentTitleAction = 'insert' | 'focus';
-/** Whether the caret moved into the outline; a document with no note leaves it in the title. */
-export type EnterOutline = (action: DocumentTitleAction) => boolean;
+export type DocumentTitleAction = 'insert' | 'focus' | 'body';
+export type EnterOutline = (action: DocumentTitleAction) => void;
 
 export interface DocumentTitleBindings {
   enterOutlineRef: Ref<EnterOutline>;
@@ -25,21 +23,13 @@ export interface DocumentTitleBindings {
 export function DocumentTitlePlugin({ enterOutlineRef, focusTitle }: DocumentTitleBindings) {
   const [editor] = useLexicalComposerContext();
   useImperativeHandle(enterOutlineRef, () => (action) => {
-    let entered = false;
     editor.update(() => {
       const list = $requireRootContentList();
-      let first = getFirstDescendantListItem(list);
-      if (action === 'insert') {
-        first = $createListItemNode();
-        $insertFirstNotes(list, [first]);
-        $placeNotes([first]);
-      }
-      if (!first) return;
       focusEditorRoot(editor);
-      $selectItemEdge(first, 'start');
-      entered = true;
+      if (action === 'insert') $insertFirstNote(list);
+      else if (action === 'body') $focusDocumentBody(list);
+      else $focusFirstNote(list);
     });
-    return entered;
   }, [editor]);
 
   // At the document boundary, Up crosses to the title even when a body precedes the first note.
@@ -55,5 +45,11 @@ export function DocumentTitlePlugin({ enterOutlineRef, focusTitle }: DocumentTit
     focusTitle();
     return stopKeyboardEvent(event);
   }, COMMAND_PRIORITY_BEFORE_CRITICAL), [editor, focusTitle]);
+
+  useEffect(() => editor.registerCommand(FOCUS_DOCUMENT_TITLE_COMMAND, () => {
+    focusTitle();
+    return true;
+  }, COMMAND_PRIORITY_EDITOR), [editor, focusTitle]);
+
   return null;
 }

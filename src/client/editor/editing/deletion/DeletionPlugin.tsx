@@ -8,13 +8,14 @@ import {
   $getSelection,
   $isRangeSelection,
   $isTextNode,
+  $setSelection,
   COMMAND_PRIORITY_CRITICAL,
   COMMAND_PRIORITY_LOW,
   KEY_BACKSPACE_COMMAND,
   KEY_DELETE_COMMAND,
 } from 'lexical';
 import type { LexicalNode, TextNode } from 'lexical';
-import { DELETE_SELECTED_NOTES_COMMAND } from '#client/editor/foundation/commands';
+import { DELETE_SELECTED_NOTES_COMMAND, FOCUS_DOCUMENT_TITLE_COMMAND } from '#client/editor/foundation/commands';
 import { useEffect, useState } from 'react';
 import {
   $getOrCreateChildList,
@@ -329,6 +330,12 @@ export function DeletionPlugin() {
     const $mergeAtStartOfNote = (selection: ReturnType<typeof $getSelection>, current: ListItemNode): boolean => {
       const target = getPreviousNoteInDocumentOrder(current);
       if (!target) {
+        // The title comes before the first note, so an empty first note goes as it would before any other note.
+        const removable = !noteHasChildren(current) && hasNoContentText(current) && $noteBodyIsEmpty(current);
+        if (removable && getNextNoteInDocumentOrder(current) && editor.dispatchCommand(FOCUS_DOCUMENT_TITLE_COMMAND, undefined)) {
+          removeNoteSubtree(current);
+          $setSelection(null);
+        }
         return true;
       }
 

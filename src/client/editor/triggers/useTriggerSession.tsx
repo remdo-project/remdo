@@ -20,6 +20,7 @@ import {
 import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 
+import { isShiftPressed } from '#client/editor/foundation/keyboard-event';
 import { restoreEditorFocus } from '#client/editor/runtime/focus';
 import { installOutlineSelectionHelpers } from '#client/editor/outline/selection/store';
 import { $isTriggerAtBoundary } from './boundary';
@@ -418,7 +419,7 @@ export function useTriggerSession<TOption>(spec: TriggerSpec<TOption>): ReactNod
       if (!sessionRef.current) {
         return false;
       }
-      if (event && (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey)) {
+      if (event && (event.metaKey || event.ctrlKey || event.altKey || isShiftPressed(event))) {
         return completeKeyboardCommand(event);
       }
       return $confirmActiveOption() ? completeKeyboardCommand(event) : false;

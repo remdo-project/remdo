@@ -23,6 +23,7 @@ import {
 import type { LexicalNode } from 'lexical';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { isShiftPressed } from '#client/editor/foundation/keyboard-event';
 import { focusEditorRoot, restoreEditorFocus } from '#client/editor/runtime/focus';
 import { installOutlineSelectionHelpers } from '#client/editor/outline/selection/store';
 import { EditorPopupOverlay } from '#client/editor/triggers/overlay';
@@ -42,7 +43,7 @@ interface DatePointerTarget {
 }
 
 function isPlainKeyboardEvent(event: KeyboardEvent | null): boolean {
-  return !event || !(event.shiftKey || event.altKey || event.metaKey || event.ctrlKey);
+  return !event || !(isShiftPressed(event) || event.altKey || event.metaKey || event.ctrlKey);
 }
 
 function completeKeyboardCommand(event: KeyboardEvent | null): true {

@@ -228,7 +228,7 @@ function NotebookDocument({ notebook, notebooks, zoomed, onAccessDenied, onClose
             {renameOpening && (
               <NotebookNameField
                 onClose={closeRename}
-                enterOutline={editorSession && editableTitleAndOutline ? action => enterOutlineRef.current?.(action) ?? false : undefined}
+                enterOutline={editorSession && editableTitleAndOutline ? action => enterOutlineRef.current?.(action) : undefined}
                 openingSelection={renameOpening.selection}
                 openingName={renameOpening.name}
                 rename={notebook.rename}

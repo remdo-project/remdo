@@ -55,9 +55,13 @@ Rename follows [Sources](../access/access-control.md#sources) and changes only t
   - With the caret at the end and an editable outline visible, `Enter` creates
     and focuses an empty first top-level note after saving succeeds. Otherwise
     `Enter` saves and refocuses the title.
+  - With an editable outline visible, `Shift+Enter` saves and then adds or
+    focuses the document's [owned body](#editor-note-editing), placed after any
+    front matter.
   - Plain `ArrowDown` saves and moves to the start of the first outline note if
-    available. Plain `ArrowUp` from a caret on its first visual line moves to
-    the end of the editable title.
+    available, adding an empty one when an editable outline has none. Plain
+    `ArrowUp` from a caret on its first visual line moves to the end of the
+    editable title.
 
   During input-method composition, the input method handles these keys.
 - **On Home.** **Rename…** opens a dialog with the current name selected.
@@ -91,4 +95,6 @@ In a zoomed editor note's editable heading, `Enter` creates an empty first child
 and moves the caret into it. `Backspace` at the start is a no-op.
 
 An owned [body](./body.md) appears between the header and its children and follows the
-body contract for creation, focus, and navigation.
+body contract for creation, focus, and navigation. A document's bodies before
+its first note are its own, so `Esc` or `Shift+Enter` in one returns to its
+title.

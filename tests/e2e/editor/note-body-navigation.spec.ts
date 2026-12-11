@@ -1,6 +1,7 @@
 import { expect, test } from '#editor/fixtures';
 import { editorLocator, setCaretAtText } from '#editor/locators';
 import { captureEditorSnapshot } from '#editor/state';
+import { editorState, note, text } from '#tests-common/editor-states';
 
 // Vertical arrow navigation is transparent to a note body (see
 // docs/specs/outliner/body.md): it lands where it would if the body were not there,
@@ -260,5 +261,56 @@ test.describe('note body shift-arrow selection boundary (docs/specs/outliner/bod
     // blocked at a leading edge misread from the whole selection's bounds.
     expect(await focusInBody(page)).toBe(true);
     expect(shrunk).toBeLessThan(extended);
+  });
+
+  test('ArrowDown at the end of a document holding only a body adds its first note', async ({ page, editor }) => {
+    await editor.load(editorState(note('intro', 1, [text('intro')], { marker: 'block' })));
+    await setCaretAtText(page, 'intro', Number.POSITIVE_INFINITY);
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.type('first');
+
+    expect(await caretInBody(page)).toBe(false);
+    await expect(editor).toMatchOutline(`
+      - first
+    `);
+  });
+
+  test('Escape in the body before the first note returns to the end of the document title', async ({ page, editor }) => {
+    await editor.load(editorState(note('intro', 1, [text('intro')], { marker: 'block' })));
+    await setCaretAtText(page, 'intro', 0);
+    await page.keyboard.press('Escape');
+
+    const name = page.getByRole('textbox', { name: 'Notebook name' });
+    await expect(name).toBeFocused();
+    expect(await name.evaluate((input: HTMLInputElement) => input.selectionStart === input.value.length)).toBe(true);
+  });
+
+  test('Shift+Enter in a body returns to the end of its note, and again to the end of the body', async ({ page, editor }) => {
+    await editor.load('flat');
+    await addBody(page, 'note1', 'thebody');
+
+    await page.keyboard.press('Shift+Enter');
+    expect(await caretInBody(page)).toBe(false);
+    await page.keyboard.type('!');
+    await page.keyboard.press('Shift+Enter');
+    await page.keyboard.type('?');
+
+    await expect(editor).toMatchOutline(`
+      - note1!
+        > thebody?
+      - note2
+      - note3
+    `);
+  });
+
+  test('Shift+Enter in the body before the first note returns to the end of the document title', async ({ page, editor }) => {
+    await editor.load(editorState(note('intro', 1, [text('intro')], { marker: 'block' })));
+    await setCaretAtText(page, 'intro', 0);
+    await page.keyboard.press('Shift+Enter');
+
+    const name = page.getByRole('textbox', { name: 'Notebook name' });
+    await expect(name).toBeFocused();
+    expect(await name.evaluate((input: HTMLInputElement) => input.selectionStart === input.value.length)).toBe(true);
+    await expect(editorLocator(page).locator('.note-body')).toHaveText('intro');
   });
 });
