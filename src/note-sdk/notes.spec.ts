@@ -82,4 +82,18 @@ describe('notes routing', () => {
 
     await expect(createNotes(server, open).note('nb_a').setChecked(true)).resolves.toEqual({ ref: 'open', changed: false });
   });
+
+  it('sends a handle\'s operation only the fields it declares, on the handle\'s own note', async () => {
+    const sent: unknown[] = [];
+    const { server } = routes([]);
+    const notes = createNotes({ ...server, call: async (operations, options) => {
+      sent.push(...operations);
+      return server.call(operations, options);
+    } });
+    const edit = { text: 'Title', target: 'nb_other', position: undefined };
+
+    await notes.note('nb_a').setText(edit);
+
+    expect(sent).toEqual([{ op: 'setText', target: 'nb_a', text: 'Title' }]);
+  });
 });

@@ -55,6 +55,8 @@ export interface ReadOptions {
   signal?: AbortSignal;
 }
 
+type Replacements = ReadonlyArray<{ readonly old: string; readonly new: string }>;
+
 export interface NoteOperation {
   readonly op: Exclude<OperationName, 'read'>;
   readonly target?: NoteRef;
@@ -63,7 +65,7 @@ export interface NoteOperation {
   readonly text?: string;
   readonly content?: string;
   readonly contentEncoding?: 'utf8' | 'base64';
-  readonly replacements?: ReadonlyArray<{ readonly old: string; readonly new: string }>;
+  readonly replacements?: Replacements;
   readonly withChildren?: boolean;
   readonly position?: Position;
   readonly sibling?: NoteRef;
@@ -128,18 +130,44 @@ export interface OpenDocument extends NotesRoute {
   persist: () => Promise<void>;
 }
 
+/** Where a note goes among its new siblings: first or last (the default), or beside a sibling. */
+export type Placement =
+  | { readonly position?: 'first' | 'last'; readonly sibling?: never }
+  | { readonly position: 'before' | 'after'; readonly sibling: NoteRef };
+
+/** One outline note by its text, on one line; or a notebook, folder or file by its name, perhaps with content. */
+export type InsertFields =
+  | Placement & { readonly text: string; readonly kind?: never; readonly content?: never; readonly contentEncoding?: never }
+  | {
+    readonly text: string;
+    readonly kind: 'notebook' | 'folder' | 'file';
+    readonly content?: string;
+    readonly contentEncoding?: 'utf8' | 'base64';
+    readonly position?: never;
+    readonly sibling?: never;
+  };
+
 /** A note by its reference, offering the operations as calls of one operation. */
 export interface NoteHandle {
   readonly ref: NoteRef;
   read: (options?: ReadOptions) => Promise<NoteRead>;
-  /** Adds notes under this note: a Markdown fragment, or a notebook under the account root. */
-  insert: (fields: Pick<NoteOperation, 'text' | 'kind' | 'content' | 'contentEncoding' | 'position' | 'sibling'>, options?: CallOptions) => Promise<HandleResult>;
-  move: (fields: Pick<NoteOperation, 'parent' | 'position' | 'sibling' | 'through'>, options?: CallOptions) => Promise<HandleResult>;
-  delete: (fields?: Pick<NoteOperation, 'withChildren'>, options?: CallOptions) => Promise<HandleResult>;
-  setText: (fields: Pick<NoteOperation, 'text' | 'replacements'>, options?: CallOptions) => Promise<HandleResult>;
+  /** Adds a note under this note. */
+  insert: (fields: InsertFields, options?: CallOptions) => Promise<HandleResult>;
+  /** Puts this note under `parent`, with its later siblings up to `through`, if given. */
+  move: (fields: Placement & { readonly parent: NoteRef; readonly through?: NoteRef }, options?: CallOptions) => Promise<HandleResult>;
+  delete: (fields?: { readonly withChildren?: boolean }, options?: CallOptions) => Promise<HandleResult>;
+  setText: (
+    fields: { readonly text: string; readonly replacements?: never } | { readonly replacements: Replacements; readonly text?: never },
+    options?: CallOptions,
+  ) => Promise<HandleResult>;
   setListType: (listType: ListType, options?: CallOptions) => Promise<HandleResult>;
   setChecked: (checked: boolean, options?: CallOptions) => Promise<HandleResult>;
-  setContent: (fields: Pick<NoteOperation, 'content' | 'contentEncoding' | 'replacements'>, options?: CallOptions) => Promise<HandleResult>;
+  setContent: (
+    fields:
+      | { readonly content: string; readonly contentEncoding?: 'utf8' | 'base64'; readonly replacements?: never }
+      | { readonly replacements: Replacements; readonly content?: never; readonly contentEncoding?: never },
+    options?: CallOptions,
+  ) => Promise<HandleResult>;
   ensureId: (options?: CallOptions) => Promise<HandleResult>;
 }
 
@@ -150,6 +178,10 @@ export interface Notes {
 }
 
 const REF_FIELDS = ['target', 'parent', 'sibling', 'through'] as const;
+
+/** `fields` without those left undefined, which an operation would read as given. */
+const given = <T extends object>(fields: T): Partial<T> =>
+  Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) as Partial<T>;
 
 /** Operations only the server applies: Ensure ID needs the notebook's other IDs, Set content its file. */
 const SERVER_ONLY = new Set<NoteOperation['op']>(['ensureId', 'setContent']);
@@ -184,13 +216,16 @@ export function createNotes(server: NotesRoute, open: OpenDocument | null = null
       return {
         ref,
         read: (options) => notes.read(ref, options),
-        insert: (fields, options) => call({ op: 'insert', parent: ref, ...fields }, options),
-        move: (fields, options) => call({ op: 'move', target: ref, ...fields }, options),
-        delete: (fields, options) => call({ op: 'delete', target: ref, ...fields }, options),
-        setText: (fields, options) => call({ op: 'setText', target: ref, ...fields }, options),
+        insert: ({ text, kind, content, contentEncoding, position, sibling }, options) =>
+          call({ op: 'insert', parent: ref, ...given({ text, kind, content, contentEncoding, position, sibling }) }, options),
+        move: ({ parent, position, sibling, through }, options) =>
+          call({ op: 'move', target: ref, parent, ...given({ position, sibling, through }) }, options),
+        delete: ({ withChildren } = {}, options) => call({ op: 'delete', target: ref, ...given({ withChildren }) }, options),
+        setText: ({ text, replacements }, options) => call({ op: 'setText', target: ref, ...given({ text, replacements }) }, options),
         setListType: (listType, options) => call({ op: 'setListType', target: ref, listType }, options),
         setChecked: (checked, options) => call({ op: 'setChecked', target: ref, checked }, options),
-        setContent: (fields, options) => call({ op: 'setContent', target: ref, ...fields }, options),
+        setContent: ({ content, contentEncoding, replacements }, options) =>
+          call({ op: 'setContent', target: ref, ...given({ content, contentEncoding, replacements }) }, options),
         ensureId: (options) => call({ op: 'ensureId', target: ref }, options),
       };
     },
