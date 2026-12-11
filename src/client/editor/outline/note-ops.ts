@@ -11,7 +11,7 @@ import type { OutlineSelectionRange } from './selection/model';
 import { $applyCaretEdge } from './selection/apply';
 import { $resolveStructuralHeadsFromRange } from './selection/range';
 import { resolveContiguousSiblingRangeFromHeads } from './selection/sibling-run';
-import { getAdjacentItem, getNextContentSibling, getParentContentItem, isContentDescendantOf, isWithinBoundary } from './selection/tree';
+import { getNextContentSibling, getParentContentItem, isContentDescendantOf, isWithinBoundary } from './selection/tree';
 
 export interface Place {
   parent: ListItemNode | null;
@@ -38,10 +38,12 @@ function $moveRange(range: readonly ListItemNode[], place: Place): boolean {
 }
 
 export function $canDropRange(base: Document, range: ListItemNode[], place: Place): boolean {
-  // At the range's existing gap, even parent-owned bodies between its heads stay put.
+  // At the range's existing gap or a gap inside it, even parent-owned bodies between its heads stay put.
   if (place.sibling && place.parent === getParentContentItem(range[0]!)) {
-    if (range.includes(place.sibling)) return false;
-    if (place.position === 'before' && place.sibling === getAdjacentItem(range.at(-1)!, 'next')) return false;
+    const items = getChildItems(range[0]!.getParent() as ListNode);
+    const start = items.indexOf(range[0]!);
+    const at = items.indexOf(place.sibling) - start;
+    if (at >= 0 && at <= items.indexOf(range.at(-1)!) - start + (place.position === 'before' ? 1 : 0)) return false;
   }
   try {
     return applyOperations(base, $rangeMoveOperations(range, place)).tree !== base;

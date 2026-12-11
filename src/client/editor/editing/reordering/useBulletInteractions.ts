@@ -35,7 +35,7 @@ export function useBulletInteractions(editor: LexicalEditor) {
       root.addEventListener('pointerdown', event => {
         const row = rowAt(event);
         if (cancelPress || event.button !== 0 || !event.isPrimary || !row || !isBulletHit(row, event)) return;
-        cancelPress = beginBulletPress(editor, root, row, event, () => { cancelPress = null; });
+        cancelPress = beginBulletPress(editor, root, row, event, () => { cancelPress = null; clearHover(); });
       }, options);
       dispose = () => { events.abort(); cancelPress?.(); clearHover(); };
     });

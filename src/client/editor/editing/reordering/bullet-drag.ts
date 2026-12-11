@@ -112,6 +112,7 @@ function trackPress(editor: LexicalEditor, root: HTMLElement, row: HTMLElement, 
     unregisterUpdate();
     unregisterEditable();
     events.abort();
+    if (root.hasPointerCapture(down.pointerId)) root.releasePointerCapture(down.pointerId);
     clearTimeout(timer);
     cancelAnimationFrame(frame);
     for (const el of marked) {
