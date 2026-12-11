@@ -17,7 +17,8 @@ only; it never changes the underlying outline structure or note identities.
 2. The toggle appears beside the [quick action menu button](./menu.md#entry) when its active
    target is a foldable note. `+` means folded and `-` means expanded.
 3. Toggling fold state hides or reveals descendants. Descendants keep their own
-   fold status when an ancestor is toggled.
+   fold status when an ancestor is toggled. A single-note fold or expand animates
+   the change in height over 150 ms. Reduced motion makes it instant.
    Using the row toggle returns DOM focus to the editor and leaves the
    [focus note](./selection.md#selection-states) unchanged, so typing continues
    where it left off; the toggle itself never becomes the focused element.

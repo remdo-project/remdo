@@ -61,8 +61,9 @@ list items, is refused.
 
 ## Checked state
 
-A note is checked or unchecked, whatever its list type, and checking or
-unchecking it changes only that. Checked state survives conversion, reload, and
+A note is checked or unchecked, whatever its list type. Setting checked state
+changes only completion, apart from the viewer's [fold on completion](#toggling).
+Checked state survives conversion, reload, and
 collaboration, as far as the [text format](../../format.md#note-model) holds
 it; an operation that would leave a checked note with neither a checkbox nor
 text to strike through is refused. Bodies have no checked state.
@@ -84,7 +85,8 @@ unchecked, and existing descendants retain their states.
 
 Toggling checks the targets' notes and all their descendants, and unchecks
 them instead when checking would change none of them, as when every one is
-already checked.
+already checked. When a viewer completes a target's subtree, the same edit
+[folds](./folding.md#core-behavior) that target if it is foldable. Unchecking preserves the fold layout.
 
 [A caret or inline text selection](./selection.md#selection-states) in an [outline selection region](./selection.md#selection-states) targets the editor
 note owning the region; [Body](./body.md#selection-and-structural-targeting) owns the mapping from a

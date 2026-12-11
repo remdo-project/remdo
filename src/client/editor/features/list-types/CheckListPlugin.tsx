@@ -2,12 +2,13 @@ import { $isListItemNode } from '@lexical/list';
 import type { ListItemNode } from '@lexical/list';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import type { LexicalEditor } from 'lexical';
-import { $getNearestNodeFromDOMNode, $getNodeByKey, $getSelection, $isRangeSelection, COMMAND_PRIORITY_LOW, mergeRegister } from 'lexical';
+import { $addUpdateTag, $onUpdate, HISTORY_PUSH_TAG, $getNearestNodeFromDOMNode, $getNodeByKey, $getSelection, $isRangeSelection, COMMAND_PRIORITY_LOW, mergeRegister } from 'lexical';
 import { useEffect } from 'react';
 
+import { stopHistoryCapture } from '#client/editor/runtime/history';
 import { $setNotesChecked } from './checked-operations';
 import { applies } from '../../../../headless/outline-tree/operations';
-import { SET_NOTE_CHECKED_COMMAND, ZOOM_TO_NOTE_COMMAND } from '#client/editor/foundation/commands';
+import { SET_NOTE_CHECKED_COMMAND, SET_NOTE_FOLD_COMMAND, ZOOM_TO_NOTE_COMMAND } from '#client/editor/foundation/commands';
 import type { SetNoteCheckedPayload } from '#client/editor/foundation/commands';
 import { isBulletHit, isCheckboxHit } from '#client/editor/outline/bullet-hit-test';
 import { $resolveNoteIdFromDOMNode } from '#client/editor/outline/note-context';
@@ -83,6 +84,19 @@ const $resolveToggleTargets = (
   return [contentItem];
 };
 
+function $checkTargets(editor: LexicalEditor, targets: ListItemNode[], state: SetNoteCheckedPayload['state']) {
+  applies(() => {
+    const completed = $setNotesChecked(targets, state);
+    if (!completed) return;
+    for (const note of completed) {
+      editor.dispatchCommand(SET_NOTE_FOLD_COMMAND, { state: 'folded', noteItemKey: note.getKey() });
+    }
+    stopHistoryCapture(editor);
+    $addUpdateTag(HISTORY_PUSH_TAG);
+    $onUpdate(() => stopHistoryCapture(editor));
+  });
+}
+
 const registerChecklistBulletZoomGuard = (editor: LexicalEditor) => {
   const handleChecklistPointerDown = (event: PointerEvent | MouseEvent) => {
     if (!(event.target instanceof Element)) {
@@ -153,7 +167,7 @@ const registerChecklistBulletZoomGuard = (editor: LexicalEditor) => {
         root.focus({ preventScroll: true });
       }
       // A toggle the text format can't hold, such as checking a note with no text to strike through, does nothing.
-      applies(() => $setNotesChecked(targets, 'toggle'));
+      $checkTargets(editor, targets, 'toggle');
     });
   };
 
@@ -185,7 +199,7 @@ export function CheckListPlugin() {
             return false;
           }
           // A change the text format can't hold, such as checking a note with no text to strike through, does nothing.
-          applies(() => $setNotesChecked(targets, payload.state));
+          $checkTargets(editor, targets, payload.state);
           return true;
         },
         COMMAND_PRIORITY_LOW

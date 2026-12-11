@@ -1,8 +1,38 @@
 import { expect, test } from '#editor/fixtures';
-import { editorLocator, setCaretAtText } from '#editor/locators';
+import { editorLocator, noteRow, setCaretAtText } from '#editor/locators';
 import { openNoteMenu } from './_support/menu';
 
 test.describe('Folding', () => {
+  test('checking folds only the completed branch and undo restores its previous layout', async ({ page, editor }) => {
+    await editor.load('tree-complex');
+    const parent = noteRow(page, 'note1');
+    const child = noteRow(page, 'note2');
+    const grandchild = noteRow(page, 'note3');
+    await setCaretAtText(page, 'note1');
+    await page.keyboard.press('Control+Enter');
+    await expect(parent).toHaveAttribute('data-folded', 'true');
+    await expect(grandchild).toHaveAttribute('data-note-checked', 'true');
+    await expect(child).toBeHidden();
+
+    await page.keyboard.press('Control+z');
+    await expect(grandchild).toBeVisible();
+    await expect(parent).not.toHaveAttribute('data-note-checked', 'true');
+    await expect(grandchild).not.toHaveAttribute('data-note-checked', 'true');
+
+    await page.keyboard.press('Control+Enter');
+    await expect(child).toBeHidden();
+    await page.keyboard.press('Control+Enter');
+    await expect(parent).not.toHaveAttribute('data-note-checked', 'true');
+    await expect(child).toBeHidden();
+
+    await page.keyboard.press('Control+Enter');
+    const menu = await openNoteMenu(page, 'note1', { anchor: 'caret', openMethod: 'shortcut' });
+    await menu.pressShortcut('f');
+    await expect(grandchild).toBeVisible();
+    const textColor = await parent.evaluate((row) => getComputedStyle(row).color);
+    await expect(grandchild).toHaveCSS('color', textColor);
+  });
+
   test('toggles folding via double-shift then F and hides descendants', async ({ page, editor }) => {
     await editor.load('tree');
 

@@ -2,7 +2,7 @@ import type { ListNode } from '@lexical/list';
 import { ListItemNode } from '@lexical/list';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { useEffect, useRef } from 'react';
-import type { LexicalEditor } from 'lexical';
+import type { EditorState, LexicalEditor } from 'lexical';
 import { $getNodeByKey, $getSelection, $isRangeSelection, COMMAND_PRIORITY_LOW } from 'lexical';
 
 import { $isNoteFolded, $setNoteFolded } from '#client/editor/outline/fold-state';
@@ -18,7 +18,8 @@ import { $resolveStructuralItemsFromRange } from '#client/editor/outline/selecti
 import { installOutlineSelectionHelpers } from '#client/editor/outline/selection/store';
 import { isContentDescendantOf, noteHasChildren } from '#client/editor/outline/selection/tree';
 
-const FOLD_ATTR = 'folded';
+import { $canOfferFold } from './fold-offer';
+import { setFoldDisclosure } from './fold-disclosure';
 
 const collectFoldedKeys = (list: ListNode, keys: Set<string>): void => {
   forEachContentItemInOutline(list, (item) => {
@@ -116,29 +117,23 @@ export function FoldingPlugin() {
   useEffect(() => {
     installOutlineSelectionHelpers(editor);
 
-    const applyFoldedAttributes = (nextFoldedKeys: Set<string>) => {
+    const applyFoldedAttributes = (nextFoldedKeys: Set<string>, prevEditorState?: EditorState) => {
       const previous = foldedKeysRef.current;
-
+      const changedKeys: string[] = [];
       for (const key of previous) {
-        if (nextFoldedKeys.has(key)) {
-          continue;
-        }
-        const element = editor.getElementByKey(key);
-        if (element instanceof HTMLElement) {
-          delete element.dataset[FOLD_ATTR];
-        }
+        if (!nextFoldedKeys.has(key)) changedKeys.push(key);
       }
-
       for (const key of nextFoldedKeys) {
-        if (previous.has(key)) {
-          continue;
-        }
+        if (!previous.has(key)) changedKeys.push(key);
+      }
+      for (const key of changedKeys) {
         const element = editor.getElementByKey(key);
         if (element instanceof HTMLElement) {
-          element.dataset[FOLD_ATTR] = 'true';
+          // Project saved and bulk layouts without measuring every subtree.
+          const animate = changedKeys.length === 1 && (prevEditorState?.read(() => $getNodeByKey(key) !== null) ?? false);
+          setFoldDisclosure(element, nextFoldedKeys.has(key), animate);
         }
       }
-
       foldedKeysRef.current = nextFoldedKeys;
     };
 
@@ -188,18 +183,8 @@ export function FoldingPlugin() {
       }
     });
 
-    const unregisterUpdate = editor.registerUpdateListener(({ editorState }) => {
-      const { nextFoldedKeys } = editorState.read(() => {
-        const nextFoldedKeys = new Set<string>();
-        const rootList = $resolveRootContentList();
-        if (!rootList) {
-          return { nextFoldedKeys };
-        }
-        collectFoldedKeys(rootList, nextFoldedKeys);
-        return { nextFoldedKeys };
-      });
-
-      applyFoldedAttributes(nextFoldedKeys);
+    const unregisterUpdate = editor.registerUpdateListener(({ editorState, prevEditorState }) => {
+      applyFoldedAttributes(readFoldedKeys(editorState), prevEditorState);
     });
 
     const unregisterRootListener = editor.registerRootListener(() => {
@@ -211,10 +196,7 @@ export function FoldingPlugin() {
       ({ state, noteItemKey }) => {
         const node = $getNodeByKey(noteItemKey);
         const contentItem = node ? resolveContentItemFromNode(node) : null;
-        if (!contentItem) {
-          return false;
-        }
-        if (!noteHasChildren(contentItem)) {
+        if (!contentItem || !$canOfferFold(editor, contentItem)) {
           return false;
         }
         if (state === 'toggle') {
