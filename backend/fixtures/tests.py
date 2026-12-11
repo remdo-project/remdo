@@ -61,7 +61,11 @@ class DevelopmentResetTests(TransactionTestCase):
 
         self.assertEqual(self.client.get("/api/current-user").status_code, 403)
         fixtures = Path(__file__).resolve().parents[2] / "tests/fixtures"
-        expected = {f"fixture: {p.stem}": p.read_bytes() for p in fixtures.glob("*.md")}
+        expected = {
+            f"fixture: {p.stem}": p.read_bytes()
+            for directory in (fixtures, fixtures / "perf")
+            for p in directory.glob("*.md")
+        }
         for name in ("Admin", "User", "Guest"):
             notebooks = Workspace.objects.filter(
                 owner__first_name=name, name__startswith="fixture: "
