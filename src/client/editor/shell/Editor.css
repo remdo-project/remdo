@@ -42,6 +42,12 @@
   color: var(--mantine-color-yellow-6);
 }
 
+.editor-root[data-note-drag-source],
+.editor-root[data-note-drag-source] * {
+  cursor: grabbing;
+  user-select: none;
+}
+
 /* Shared outline rendering scope: the list/marker rules below target
    `.remdo-outline` so any surface (the editor, the search result preview) renders
    notes identically. `.editor-root` carries this class plus editor-only chrome. */
@@ -194,7 +200,7 @@
 /* A folded note hides its children but keeps its own bodies, unless it is the
    zoom root or its children are flattened into the zoomed view. */
 .editor-root
-  li.list-item[data-folded='true']:not([data-zoom-root='true'])
+  li.list-item[data-folded='true']:not([data-zoom-root='true'], [data-drag-revealed])
   + li.list-nested-item:not([data-zoom-flatten='true']) {
   /* The repeated folded test rejects unfolded lists before :has scans every
      child, which otherwise makes restyling a long child list quadratic. */
@@ -547,6 +553,10 @@
   --indicator-color: var(--indicator-highlight-color);
 }
 
+.editor-root[contenteditable='true'] li.list-item[data-zoom-bullet-hover='true'] {
+  cursor: grab;
+}
+
 /* The bullet is a masked pseudo-element, so its hover layer is a second mask
    layer through which the bullet's fill shows translucently, sized to match the
    note controls' layer. It gets room from content-box padding, which leaves the
@@ -732,4 +742,54 @@
 
 .mobile-action-toolbar__button:active:not([aria-disabled="true"]) {
   background-color: var(--mantine-color-dark-5);
+}
+
+.editor-root [data-drag-head],
+.editor-root [data-drag-head] + .list-nested-item {
+  opacity: 0.4;
+}
+
+.editor-container:has([data-note-drag-source]) .note-controls__button {
+  pointer-events: none;
+}
+
+.note-drop-line,
+.note-drag-preview {
+  position: fixed;
+  z-index: 300;
+  pointer-events: none;
+  background: var(--remdo-accent);
+}
+
+.note-drop-line {
+  height: 2px;
+}
+
+.note-drop-line::before {
+  content: '';
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: inherit;
+  transform: translate(-50%, -2px);
+}
+
+.note-drag-preview {
+  max-width: min(24rem, 75vw);
+  overflow: hidden;
+  padding: 3px 8px;
+  border-radius: 4px;
+  color: var(--remdo-surface);
+  font-size: 0.85rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.note-drag-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }

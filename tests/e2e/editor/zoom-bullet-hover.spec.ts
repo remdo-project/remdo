@@ -91,7 +91,9 @@ test.describe('Zoom bullet hover', () => {
     await expect(archive).toHaveAttribute('aria-checked', 'true');
     await page.mouse.move(marker.left + marker.width - 1, marker.y);
     await expect(archive).toHaveAttribute('data-zoom-bullet-hover', 'true');
-    expect(await archive.evaluate(row => getComputedStyle(row, '::before').backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+    // Chromium can retain the transitioning RGB channels even at zero alpha.
+    await expect.poll(() => archive.evaluate(row => getComputedStyle(row, '::before').backgroundColor))
+      .toMatch(/^rgba\(\d+, \d+, \d+, 0\)$/u);
     await page.mouse.click(marker.left + marker.width - 1, marker.y);
     await expect(archive).toHaveAttribute('data-zoom-root', 'true');
   });

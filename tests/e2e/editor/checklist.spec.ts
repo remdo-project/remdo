@@ -20,8 +20,6 @@ const getPseudoMetrics = async (listItem: Locator, pseudo: '::before' | '::after
     return {
       x: baseLeft + width / 2,
       y: baseTop + height / 2,
-      offsetX: baseLeft + width / 2 - rect.left,
-      offsetY: baseTop + height / 2 - rect.top,
     };
   }, pseudo);
 };
@@ -32,19 +30,7 @@ const clickMarker = async (listItem: Locator, pseudo: '::before' | '::after') =>
   if (!metrics) {
     return;
   }
-  await listItem.evaluate(
-    (element, point) => {
-      const options = {
-        bubbles: true,
-        clientX: point.x,
-        clientY: point.y,
-      };
-      element.dispatchEvent(new PointerEvent('pointerdown', options));
-      element.dispatchEvent(new PointerEvent('pointerup', options));
-      element.dispatchEvent(new MouseEvent('click', options));
-    },
-    { x: metrics.x, y: metrics.y }
-  );
+  await listItem.page().mouse.click(metrics.x, metrics.y);
 };
 
 test.describe('Checklist markers', () => {

@@ -163,6 +163,12 @@ export function NoteControlsPlugin() {
         return;
       }
 
+      const grabbed = root.dataset.noteDragSource;
+      if (grabbed) {
+        const row = editor.getElementByKey(grabbed);
+        if (row) syncControlsForElement(row, root, anchor, readMode);
+        return;
+      }
       const hoverElement = hoverElementRef.current;
       if (hoverElement && !root.contains(hoverElement)) {
         hoverElementRef.current = null;
@@ -206,6 +212,14 @@ export function NoteControlsPlugin() {
       const container = root.closest<HTMLElement>('.editor-container');
       const eventTarget = event.target;
       const eventTargetElement = eventTarget instanceof Element ? eventTarget : null;
+      if (root.dataset.noteDragSource) {
+        if (hoverElementRef.current !== editor.getElementByKey(root.dataset.noteDragSource)) {
+          hoverElementRef.current = editor.getElementByKey(root.dataset.noteDragSource);
+          interactionSourceRef.current = 'hover';
+          syncActiveControls();
+        }
+        return;
+      }
       if (container?.querySelector('[data-note-menu]')) {
         return;
       }

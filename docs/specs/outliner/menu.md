@@ -14,13 +14,13 @@ contract.
 2. On hover-capable devices, one active menu button remains visible beside its
    target, unless the target has no actions. Hovering another note or keyboard
    navigation moves it; leaving the
-   row or page preserves the target. Only an open menu/dialog holds its target;
-   restored button focus does not block subsequent hover. Keyboard input
-   reveals the focused target before acting. Initially use the document heading,
-   or the caret note when
-   editing starts; Home follows its [active row](./home.md#active-row), which
-   decides what leaving the list preserves. A removed or hidden target
-   falls back to an available target. The button scrolls with its note.
+   row or page preserves the target. An open menu/dialog or a [bullet drag](./reordering.md#pointer-placement)
+   holds its target. Restored button focus does not block subsequent hover.
+   Keyboard input reveals the focused target before acting. Initially use the
+   document heading, or the caret note when editing starts; Home follows its
+   [active row](./home.md#active-row), which decides what leaving the list preserves. A removed or
+   hidden target falls back to an available target. The button scrolls with
+   its note.
    Header and Home row buttons remain keyboard reachable while visually hidden.
    Without hover, header and Home row buttons remain visible; editor actions
    remain available for the caret target and through the [touch toolbar](./mobile-toolbar.md).
