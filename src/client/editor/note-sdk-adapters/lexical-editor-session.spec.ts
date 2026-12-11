@@ -1019,11 +1019,11 @@ describe('lexical editor session', () => {
       const editorSession = remdo.editorSession;
 
       const summary = await editorSession.note('note1').insert({ text: 'Summary' });
-      const done = await editorSession.notes.note(summary.ref!).insert({ text: 'Done' });
+      const done = await editorSession.notes.note(summary.ref).insert({ text: 'Done' });
       const first = await editorSession.document.insert({ text: 'First' });
 
       expect(remdo).toMatchDocument('- note1\n    - Summary\n        - Done\n- note2\n    - note3\n- First');
-      const texts = await Promise.all([summary, done, first].map(async ({ ref }) => (await editorSession.notes.read(ref!, { depth: 0 })).text));
+      const texts = await Promise.all([summary, done, first].map(async ({ ref }) => (await editorSession.notes.read(ref, { depth: 0 })).text));
       expect(texts).toEqual(['Summary', 'Done', 'First']);
     });
 
@@ -1069,17 +1069,17 @@ describe('lexical editor session', () => {
       const { notes, search } = runtime.editorSession;
 
       const { ref: parent } = await runtime.editorSession.note('rootnote').insert({ text: 'Parent' });
-      await notes.note(parent!).insert({ text: 'Child' });
-      const parentId = parent!.slice('headless_'.length);
+      await notes.note(parent).insert({ text: 'Child' });
+      const parentId = parent.slice('headless_'.length);
 
       const { flatResults } = await search({ ...SEARCH_ALL, query: 'Child' });
       expect(flatResults[0]!.path.map(({ id, text }) => [id === parentId, text]))
         .toEqual([[false, 'Root'], [true, 'Parent'], [false, 'Child']]);
 
       await runtime.editorSession.note(parentId).setFolded(true);
-      await notes.note(parent!).setListType('number');
+      await notes.note(parent).setListType('number');
       expect(await foldedOf(runtime.editorSession, parentId)).toBe(true);
-      expect((await notes.note(parent!).read()).children!.map(({ marker }) => marker!.kind)).toEqual(['number']);
+      expect((await notes.note(parent).read()).children!.map(({ marker }) => marker!.kind)).toEqual(['number']);
     });
   });
 });

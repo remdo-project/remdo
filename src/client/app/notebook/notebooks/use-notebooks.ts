@@ -270,7 +270,7 @@ export function useNotebooks() {
   const create = async (name: string) => {
     // The new notebook's sharing names its owner, who can share it.
     const result = await change(account, (options) => accountNotes.note('me').insert({ kind: 'notebook', text: name }, options), true);
-    return String(result.ref);
+    return result.ref;
   };
   return {
     notebooks,

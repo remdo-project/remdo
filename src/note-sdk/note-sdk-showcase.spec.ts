@@ -41,7 +41,7 @@ describe('note SDK showcase', () => {
       const { document, notes } = remdo.editorSession;
 
       const { ref } = await document.insert({ text: 'Conversation summary' });
-      const summary = notes.note(ref!);
+      const summary = notes.note(ref);
       await summary.insert({ text: 'Follow up' });
       await summary.setListType('check');
       expect(remdo).toMatchDocument('- note1\n- note2\n- note3\n- Conversation summary\n    - [ ] Follow up');

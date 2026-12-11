@@ -80,7 +80,7 @@ describe('notes routing', () => {
   it('gives a handle\'s operation its one result and whether the call changed anything', async () => {
     const { server, open } = routes([]);
 
-    await expect(createNotes(server, open).note('nb_a').setChecked(true)).resolves.toEqual({ ref: 'open', changed: false });
+    await expect(createNotes(server, open).note('nb_a').setChecked(true)).resolves.toEqual({ changed: false });
   });
 
   it('sends a handle\'s operation only the fields it declares, on the handle\'s own note', async () => {

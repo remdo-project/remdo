@@ -88,8 +88,8 @@ export interface OperationResult {
   readonly kind?: string;
 }
 
-/** A handle's result: its one operation's, and whether the call changed anything. */
-export interface HandleResult extends OperationResult {
+/** What a handle's call says: whether it changed anything, with what its operation gives, if anything. */
+export interface HandleResult {
   readonly changed: boolean;
 }
 
@@ -151,10 +151,16 @@ export type InsertFields =
 export interface NoteHandle {
   readonly ref: NoteRef;
   read: (options?: ReadOptions) => Promise<NoteRead>;
-  /** Adds a note under this note. */
-  insert: (fields: InsertFields, options?: CallOptions) => Promise<HandleResult>;
-  /** Puts this note under `parent`, with its later siblings up to `through`, if given. */
-  move: (fields: Placement & { readonly parent: NoteRef; readonly through?: NoteRef }, options?: CallOptions) => Promise<HandleResult>;
+  /** Adds a note under this note, giving its reference; a dry run's names no note. */
+  insert: (fields: InsertFields, options?: CallOptions) => Promise<HandleResult & { readonly ref: NoteRef }>;
+  /**
+   * Puts this note under `parent`, with its later siblings up to `through`, if given. Gives the
+   * moved note's reference: a body joining the one before it is that body.
+   */
+  move: (
+    fields: Placement & { readonly parent: NoteRef; readonly through?: NoteRef },
+    options?: CallOptions,
+  ) => Promise<HandleResult & { readonly ref: NoteRef }>;
   delete: (fields?: { readonly withChildren?: boolean }, options?: CallOptions) => Promise<HandleResult>;
   setText: (
     fields: { readonly text: string; readonly replacements?: never } | { readonly replacements: Replacements; readonly text?: never },
@@ -168,7 +174,7 @@ export interface NoteHandle {
       | { readonly replacements: Replacements; readonly content?: never; readonly contentEncoding?: never },
     options?: CallOptions,
   ) => Promise<HandleResult>;
-  ensureId: (options?: CallOptions) => Promise<HandleResult>;
+  ensureId: (options?: CallOptions) => Promise<HandleResult & { readonly id: string }>;
 }
 
 /** The notes the account reaches, each call routed to the open document or the server. */
@@ -197,12 +203,17 @@ export function createNotes(server: NotesRoute, open: OpenDocument | null = null
     if (touchesOpen) await open!.persist();
   };
 
-  const call = async (operation: NoteOperation, options: CallOptions = {}): Promise<HandleResult> => {
+  const called = async (operation: NoteOperation, options: CallOptions = {}): Promise<[OperationResult, HandleResult]> => {
     const refs = REF_FIELDS.map((field) => operation[field]).filter((ref) => ref !== undefined);
     const route = open !== null && refs.length > 0 && refs.every((ref) => open.holds(ref)) && !SERVER_ONLY.has(operation.op) ? open : null;
     if (route === null) await persisted(refs.some(inOpenNotebook));
     const { results: [result], changes } = await (route ?? server).call([operation], options);
-    return { ...result!, changed: changes.length > 0 };
+    return [result!, { changed: changes.length > 0 }];
+  };
+  const call = async (operation: NoteOperation, options?: CallOptions): Promise<HandleResult> => (await called(operation, options))[1];
+  const placing = async (operation: NoteOperation, options?: CallOptions) => {
+    const [{ ref }, result] = await called(operation, options);
+    return { ...result, ref: ref as NoteRef };
   };
 
   const notes: Notes = {
@@ -217,16 +228,19 @@ export function createNotes(server: NotesRoute, open: OpenDocument | null = null
         ref,
         read: (options) => notes.read(ref, options),
         insert: ({ text, kind, content, contentEncoding, position, sibling }, options) =>
-          call({ op: 'insert', parent: ref, ...given({ text, kind, content, contentEncoding, position, sibling }) }, options),
+          placing({ op: 'insert', parent: ref, ...given({ text, kind, content, contentEncoding, position, sibling }) }, options),
         move: ({ parent, position, sibling, through }, options) =>
-          call({ op: 'move', target: ref, parent, ...given({ position, sibling, through }) }, options),
+          placing({ op: 'move', target: ref, parent, ...given({ position, sibling, through }) }, options),
         delete: ({ withChildren } = {}, options) => call({ op: 'delete', target: ref, ...given({ withChildren }) }, options),
         setText: ({ text, replacements }, options) => call({ op: 'setText', target: ref, ...given({ text, replacements }) }, options),
         setListType: (listType, options) => call({ op: 'setListType', target: ref, listType }, options),
         setChecked: (checked, options) => call({ op: 'setChecked', target: ref, checked }, options),
         setContent: ({ content, contentEncoding, replacements }, options) =>
           call({ op: 'setContent', target: ref, ...given({ content, contentEncoding, replacements }) }, options),
-        ensureId: (options) => call({ op: 'ensureId', target: ref }, options),
+        ensureId: async (options) => {
+          const [{ id }, result] = await called({ op: 'ensureId', target: ref }, options);
+          return { ...result, id: id as string };
+        },
       };
     },
   };
