@@ -3,7 +3,7 @@
   margin: 0 auto;
   box-sizing: border-box;
   position: relative;
-  padding: var(--mantine-spacing-lg) var(--remdo-body-inset);
+  padding: 0 var(--remdo-body-inset) var(--mantine-spacing-lg);
   --note-control-size: var(--menu-icon-size);
   --note-control-gap: 0.35rem;
   --note-controls-strip-width: calc(var(--note-control-size) * 2 + var(--note-control-gap));
@@ -280,6 +280,19 @@
 
 .remdo-outline li.list-item[data-heading-level] > * {
   font-size: calc(var(--heading-scale, 1) * 1em);
+}
+
+/* The zoom root heads its view, so it takes the document title's size over any heading level. */
+.editor-root li.list-item[data-zoom-root='true'] {
+  --heading-scale: calc(28 / 18);
+  --list-line-height: calc(var(--heading-scale) * 1.125rem * 1.15);
+  font-weight: 700;
+  line-height: var(--list-line-height);
+}
+
+.editor-root li.list-item[data-zoom-root='true'] > * {
+  font-size: calc(var(--heading-scale) * 1em);
+  vertical-align: top;
 }
 
 .remdo-outline li.list-item[data-number],

@@ -70,11 +70,12 @@ determines the result.
 
 ## Breadcrumbs
 
-The breadcrumb shows the current location and provides navigation to its ancestors.
+The breadcrumb provides navigation to the current location's ancestors. It sits
+directly above the [location header](./location-header.md), whose heading names
+the current location, so the breadcrumb omits it.
 
-1. The document-root view contains Home / document name.
-2. A subtree view contains Home / document name / ancestor notes / current note.
-   The current note is non-interactive text marked with `aria-current="page"`.
+1. The document-root view contains Home, and no breadcrumb when Home is absent.
+2. A subtree view contains Home / document name / ancestor notes.
 3. Home opens [Home](./home.md). The document name clears zoom to the document
    root, and an ancestor note changes the zoom root to that note.
 

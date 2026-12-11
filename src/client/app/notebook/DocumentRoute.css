@@ -9,33 +9,25 @@
   padding-block: 0 var(--mantine-spacing-md);
 }
 
-/* The document label / search / actions read as a quiet strip. A hairline
-   inset by `--remdo-body-inset` separates it from the outline, which shares that
-   inset with the editor pane and search results, keeping the label row
-   column-aligned with the notes. */
+/* The editing toolbar, search and actions read as a quiet strip of chrome. The
+   location breadcrumbs belong to the heading below instead, so the strip keeps
+   no rule of its own and the heading's group starts right under it. */
 .document-header {
-  position: relative;
-  padding: 1.5rem var(--remdo-body-inset) calc(1.5rem + 1px);
-  margin-bottom: 1.5rem;
+  padding: 0.875rem var(--remdo-body-inset);
+  margin-bottom: 0.625rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--mantine-spacing-md);
 }
 
-.document-header::after {
-  content: '';
-  position: absolute;
-  left: var(--remdo-body-inset);
-  right: var(--remdo-body-inset);
-  bottom: 0;
-  height: 1px;
-  background: var(--chrome-line);
-}
-
-.document-header-breadcrumbs {
+.document-header-editing {
   flex: 1;
   min-width: 0;
+}
+
+.document-header-editing:empty {
+  display: none;
 }
 
 .document-header-actions {
@@ -253,19 +245,18 @@
    - Horizontal: the body inset matches the editor pane, and each result's
      text is indented by the note-text indent (list indent + bullet allowance) via
      the shared `.remdo-outline` variables.
-   - Vertical: the editor pane offsets its first note by `lg` (its padding-top).
-     Each result card adds its own padding-top (`--result-card-padding`) on top of
-     this section, so the section's padding-top is `lg` minus that, keeping the
-     first result's text on the editor's note-text row. */
+   - Vertical: the editor pane has no padding-top, so its first note sits one
+     row padding below the header. Each result card adds its own padding-top
+     (`--result-card-padding`), so the section pulls up by the difference,
+     keeping the first result's text on the editor's note-text row. */
 .document-search-results {
   --remdo-indent: var(--mantine-spacing-xs);
   --remdo-bullet-allowance: calc(0.4em + 0.6em);
   /* Internal card padding (half of spacing-xs); shared with the vertical-anchor
      formula below so the two stay in sync. */
   --result-card-padding: calc(var(--mantine-spacing-xs) / 2);
-  padding: calc(var(--mantine-spacing-lg) + var(--remdo-row-padding) - var(--result-card-padding))
-    var(--remdo-body-inset)
-    var(--mantine-spacing-md);
+  margin-top: calc(var(--remdo-row-padding) - var(--result-card-padding));
+  padding: 0 var(--remdo-body-inset) var(--mantine-spacing-md);
   font-size: 1.125rem;
   line-height: 1.75rem;
 }
@@ -472,15 +463,28 @@
   letter-spacing: -0.025rem;
 }
 
-/* The heading sits on the note column. The menu button, styled with the other
-   document menu buttons below, takes the gutter to its left through a negative
-   margin, so revealing it shifts nothing. */
+/* The breadcrumbs and heading start on the note bullets' edge, where a zoomed
+   note's heading draws its bullet. The menu button, styled with the other document
+   menu buttons below, takes the gutter to its left through a negative margin, so
+   revealing it shifts nothing. */
+.location-breadcrumbs,
 .location-header {
+  --location-edge: calc(var(--remdo-body-inset) + var(--mantine-spacing-xs));
+}
+
+.location-breadcrumbs {
+  padding: 0 var(--remdo-body-inset) 0.25rem var(--location-edge);
+  color: var(--mantine-color-dark-2);
+  font-size: var(--mantine-font-size-sm);
+}
+
+.location-header {
+  --location-title-size: 1.75rem;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 1rem;
-  padding: var(--mantine-spacing-xs) var(--remdo-body-inset) 0;
+  padding: 0 var(--remdo-body-inset) 0 var(--location-edge);
 }
 
 .location-header-heading {
@@ -495,7 +499,8 @@
   margin: 0;
   overflow-wrap: anywhere;
   color: var(--mantine-color-dark-0);
-  font-size: var(--mantine-font-size-xl);
+  font-size: var(--location-title-size);
+  line-height: 1.25;
 }
 
 .location-header-title button,
@@ -531,7 +536,7 @@
 .notebook-name-field input {
   width: 100%;
   min-width: 1ch;
-  font-size: var(--mantine-font-size-xl);
+  font-size: var(--location-title-size);
   font-weight: bold;
   outline: none;
 }
@@ -563,16 +568,6 @@
     outline: 2px solid Highlight;
     outline-offset: 2px;
   }
-}
-
-.location-header-toolbar {
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 100%;
-}
-
-.location-header-toolbar:empty {
-  display: none;
 }
 
 .home-search-empty {

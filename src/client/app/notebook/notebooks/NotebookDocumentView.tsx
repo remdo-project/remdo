@@ -16,6 +16,7 @@ import { notebookRoom } from '#platform/net/notebook-room';
 import { DocumentMenu } from '../document/DocumentMenu';
 import { DocumentSearchInput, DocumentSearchResults } from '../document/DocumentSearch';
 import DocumentToolbar from '../document/DocumentToolbar';
+import { LocationBreadcrumbs } from '../document/LocationBreadcrumbs';
 import { useDocumentDialogs } from '../document/useDocumentDialogs';
 import { useNotebookPageTitle } from '../document/useNotebookPageTitle';
 import { noteMenuTargetHandlers } from '../document/note-menu-target';
@@ -168,12 +169,10 @@ function NotebookDocument({ notebook, notebooks, zoomed, onAccessDenied, onClose
   return (
     <div className="document-editor-shell" data-menu-target={activeMenuTarget} ref={shellRef}>
       <DocumentToolbar
-        documentLabel={label}
+        editingToolbarHidden={search.searchModeActive}
         keyboardReference={<KeyboardReference onClose={focusEditorInput} />}
-        onSelectHome={onClose}
-        onSelectNoteId={requestZoomNoteId}
+        onEditingToolbarHostChange={setEditingToolbarHost}
         onStatusHostChange={setStatusHost}
-        path={zoomPath}
         searchControl={<DocumentSearchInput model={search} />}
         shareControl={sharing && (
           <TooltipTrigger>
@@ -192,6 +191,7 @@ function NotebookDocument({ notebook, notebooks, zoomed, onAccessDenied, onClose
           </TooltipTrigger>
         )}
       />
+      <LocationBreadcrumbs docLabel={label} path={zoomPath} onSelectHome={onClose} onSelectNoteId={requestZoomNoteId} />
       {!zoomed && (
         <div className="location-header" onFocus={targetHeader} onPointerMove={targetHeader}>
           <div className="location-header-heading">
@@ -235,11 +235,6 @@ function NotebookDocument({ notebook, notebooks, zoomed, onAccessDenied, onClose
               />
             )}
           </div>
-          <div
-            className="location-header-toolbar"
-            ref={setEditingToolbarHost}
-            style={{ visibility: search.searchModeActive ? 'hidden' : undefined }}
-          />
           <ActionTooltip label="Markdown source">
             <ToggleButton
               aria-label="Markdown source"

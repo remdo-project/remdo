@@ -7,6 +7,12 @@
   line-height: 1.45;
 }
 
+/* The bodies a location heading owns sit with it, set apart from the outline below. */
+.editor-root > :is(ul, ol) > li.list-item.note-body:has(+ li.list-item:not(.note-body)),
+.editor-root li[data-zoom-root='true'] + li.list-nested-item > :is(ul, ol) > li.list-item.note-body:has(+ li.list-item:not(.note-body)) {
+  margin-bottom: 0.4rem;
+}
+
 /* Sized on the text, so the item's em-based offsets match its note's. */
 .remdo-outline li.list-item.note-body > * {
   font-size: 0.9em;

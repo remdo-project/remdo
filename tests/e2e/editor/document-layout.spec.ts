@@ -1,5 +1,5 @@
 import { expect, isolatedTest as test } from '#editor/fixtures';
-import { editorLocator, homeZoomBreadcrumb, homeView, noteRow as row, setCaretAtText, zoomBreadcrumbs } from '#editor/locators';
+import { editorLocator, homeZoomBreadcrumb, homeView, noteRow as row, setCaretAtText } from '#editor/locators';
 import { createUserNotebook } from '../_support/documents';
 import { openNoteMenu } from './_support/menu';
 import { createEditorDocumentPath } from './_support/routes';
@@ -63,37 +63,37 @@ test.describe('Document layout', () => {
     await page.goto(createEditorDocumentPath(notebook));
     await editorLocator(page).locator('.editor-input').first().waitFor();
 
-    const crumb = zoomBreadcrumbs(page).locator('[data-zoom-crumb="document"]');
-    await expect(crumb).toBeVisible();
+    const title = page.getByRole('heading', { level: 1 });
+    await expect(title).toBeVisible();
     const overflow = await page.evaluate(() => ({
       header: window.document.querySelector<HTMLElement>('.document-header')!.scrollWidth -
         window.document.querySelector<HTMLElement>('.document-header')!.clientWidth,
       page: window.document.documentElement.scrollWidth - window.document.documentElement.clientWidth,
     }));
     expect(overflow).toEqual({ header: 0, page: 0 });
-    const box = (await crumb.boundingBox())!;
+    const box = (await title.boundingBox())!;
     expect(box.x + box.width).toBeLessThanOrEqual(375);
   });
 
-  test('stacks the breadcrumb and search controls without horizontal overflow on narrow screens', async ({ page, editor }) => {
+  test('stacks the editing toolbar and search controls without horizontal overflow on narrow screens', async ({ page, editor }) => {
     await editor.load('basic');
     await page.setViewportSize({ width: 375, height: 812 });
     await editorLocator(page).locator('.editor-input').first().waitFor();
 
     const shell = editorLocator(page)
       .locator('xpath=ancestor-or-self::*[contains(@class,"document-editor-shell")]');
-    const breadcrumbs = shell.locator('.document-header-breadcrumbs');
+    const editing = shell.getByRole('toolbar', { name: 'Document editing' });
     const actions = shell.locator('.document-header-actions');
-    await expect(breadcrumbs).toBeVisible();
+    await expect(editing).toBeVisible();
     await expect(actions).toBeVisible();
 
-    const [breadcrumbsBox, actionsBox] = await Promise.all([
-      breadcrumbs.boundingBox(),
+    const [editingBox, actionsBox] = await Promise.all([
+      editing.boundingBox(),
       actions.boundingBox(),
     ]);
-    expect(breadcrumbsBox).not.toBeNull();
+    expect(editingBox).not.toBeNull();
     expect(actionsBox).not.toBeNull();
-    expect(actionsBox!.y).toBeGreaterThanOrEqual(breadcrumbsBox!.y + breadcrumbsBox!.height);
+    expect(actionsBox!.y).toBeGreaterThanOrEqual(editingBox!.y + editingBox!.height);
 
     const overflow = await page.evaluate(() => ({
       header: document.querySelector<HTMLElement>('.document-header')!.scrollWidth -

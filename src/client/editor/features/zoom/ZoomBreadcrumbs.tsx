@@ -10,6 +10,8 @@ interface ZoomBreadcrumbsProps {
 }
 
 export function ZoomBreadcrumbs({ docLabel, path, onSelectHome, onSelectNoteId }: ZoomBreadcrumbsProps) {
+  const zoomed = path.length > 0;
+  if (!zoomed && !onSelectHome) return null;
   return (
     <nav aria-label="Breadcrumb" className={styles.breadcrumbs} data-zoom-breadcrumbs>
       <ol className={styles.list}>
@@ -25,32 +27,28 @@ export function ZoomBreadcrumbs({ docLabel, path, onSelectHome, onSelectNoteId }
             </button>
           </li>
         ) : null}
-        <li>
-          <button
-            type="button"
-            className={styles.crumbButton}
-            data-zoom-crumb="document"
-            onClick={() => onSelectNoteId(null)}
-          >
-            {formatNavigationLabel(docLabel)}
-          </button>
-        </li>
-        {path.map((item, index) => (
+        {zoomed ? (
+          <li>
+            <button
+              type="button"
+              className={styles.crumbButton}
+              data-zoom-crumb="document"
+              onClick={() => onSelectNoteId(null)}
+            >
+              {formatNavigationLabel(docLabel)}
+            </button>
+          </li>
+        ) : null}
+        {path.slice(0, -1).map(item => (
           <li key={item.noteId}>
-            {index === path.length - 1 ? (
-              <span aria-current="page" className={styles.currentCrumb} data-zoom-crumb="current">
-                {formatNavigationLabel(item.label)}
-              </span>
-            ) : (
-              <button
-                type="button"
-                className={styles.crumbButton}
-                data-zoom-crumb="ancestor"
-                onClick={() => onSelectNoteId(item.noteId)}
-              >
-                {formatNavigationLabel(item.label)}
-              </button>
-            )}
+            <button
+              type="button"
+              className={styles.crumbButton}
+              data-zoom-crumb="ancestor"
+              onClick={() => onSelectNoteId(item.noteId)}
+            >
+              {formatNavigationLabel(item.label)}
+            </button>
           </li>
         ))}
       </ol>

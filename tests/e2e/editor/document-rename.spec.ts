@@ -334,7 +334,7 @@ test.describe('Document rename', () => {
     const name = page.getByRole('textbox', { name: 'Notebook name' });
     await name.fill('Local draft');
     await callNotes(page, [{ op: 'setText', target: editor.docId, text: 'Renamed elsewhere' }]);
-    await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText('Renamed elsewhere');
+    await expect(page).toHaveTitle(/Renamed elsewhere/u);
     await expect(name).toHaveValue('Local draft');
     await name.press('Escape');
     await expect(trigger).toBeFocused();
