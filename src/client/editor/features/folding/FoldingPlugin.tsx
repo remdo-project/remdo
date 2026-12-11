@@ -119,18 +119,13 @@ export function FoldingPlugin() {
 
     const applyFoldedAttributes = (nextFoldedKeys: Set<string>, prevEditorState?: EditorState) => {
       const previous = foldedKeysRef.current;
-      const changedKeys: string[] = [];
-      for (const key of previous) {
-        if (!nextFoldedKeys.has(key)) changedKeys.push(key);
-      }
-      for (const key of nextFoldedKeys) {
-        if (!previous.has(key)) changedKeys.push(key);
-      }
+      const changedKeys = [...previous, ...nextFoldedKeys].filter((key) => previous.has(key) !== nextFoldedKeys.has(key));
+      // Loads and bulk folds apply instantly rather than measuring every subtree.
+      const animate = changedKeys.length === 1
+        && (prevEditorState?.read(() => $getNodeByKey(changedKeys[0]!) !== null) ?? false);
       for (const key of changedKeys) {
         const element = editor.getElementByKey(key);
         if (element instanceof HTMLElement) {
-          // Project saved and bulk layouts without measuring every subtree.
-          const animate = changedKeys.length === 1 && (prevEditorState?.read(() => $getNodeByKey(key) !== null) ?? false);
           setFoldDisclosure(element, nextFoldedKeys.has(key), animate);
         }
       }

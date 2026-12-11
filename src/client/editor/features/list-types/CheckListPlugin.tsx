@@ -2,10 +2,10 @@ import { $isListItemNode } from '@lexical/list';
 import type { ListItemNode } from '@lexical/list';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import type { LexicalEditor } from 'lexical';
-import { $addUpdateTag, $onUpdate, HISTORY_PUSH_TAG, $getNearestNodeFromDOMNode, $getNodeByKey, $getSelection, $isRangeSelection, COMMAND_PRIORITY_LOW, mergeRegister } from 'lexical';
+import { $getNearestNodeFromDOMNode, $getNodeByKey, $getSelection, $isRangeSelection, COMMAND_PRIORITY_LOW, mergeRegister } from 'lexical';
 import { useEffect } from 'react';
 
-import { stopHistoryCapture } from '#client/editor/runtime/history';
+import { $isolateHistoryStep } from '#client/editor/runtime/history';
 import { $setNotesChecked } from './checked-operations';
 import { applies } from '../../../../headless/outline-tree/operations';
 import { SET_NOTE_CHECKED_COMMAND, SET_NOTE_FOLD_COMMAND, ZOOM_TO_NOTE_COMMAND } from '#client/editor/foundation/commands';
@@ -91,9 +91,7 @@ function $checkTargets(editor: LexicalEditor, targets: ListItemNode[], state: Se
     for (const note of completed) {
       editor.dispatchCommand(SET_NOTE_FOLD_COMMAND, { state: 'folded', noteItemKey: note.getKey() });
     }
-    stopHistoryCapture(editor);
-    $addUpdateTag(HISTORY_PUSH_TAG);
-    $onUpdate(() => stopHistoryCapture(editor));
+    $isolateHistoryStep(editor);
   });
 }
 

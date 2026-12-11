@@ -7,8 +7,9 @@ import { $readTree } from '../../../../headless/outline-tree/read';
 import type { Document } from '../../../../headless/outline-tree/tree';
 
 /**
- * Apply one polarity across all targets, skipping refusals. Toggle tries unchecking
- * only when checking would change nothing. Only successful checks can fold a branch.
+ * `tree` with the targets checked, unchecked, or toggled: unchecked when checking would change none of them.
+ * A target Set checked refuses keeps its state; when that leaves every target unchanged, the Refusal is thrown.
+ * `completed` holds the targets a check changed.
  */
 export function checkedTree(tree: Document, targets: readonly string[], state: SetNoteCheckedPayload['state']) {
   let refusal: Refusal | undefined;

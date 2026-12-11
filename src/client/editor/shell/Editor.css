@@ -197,8 +197,10 @@
 .editor-root
   li.list-item[data-folded='true']:not([data-zoom-root='true'])
   + li.list-nested-item:not([data-zoom-flatten='true']) {
+  /* The repeated folded test rejects unfolded lists before :has scans every
+     child, which otherwise makes restyling a long child list quadratic. */
   &:not(:has(> :is(ul, ol) > .note-body)),
-  > :is(ul, ol):has(> .note-body) > li:not(.note-body) {
+  > :is(ul, ol):is(li[data-folded='true'] + li > *):has(> .note-body) > li:not(.note-body) {
     display: none;
     interactivity: inert;
   }
