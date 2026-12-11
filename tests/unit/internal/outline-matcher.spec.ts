@@ -1,18 +1,13 @@
-import { config } from '#config';
 import { describe, expect, it } from 'vitest';
 import { selectStructuralNotes, meta, setRawNoteCheckedState } from '#tests';
 import { $getNoteId } from '#client/editor/runtime/note-ids/note-id-state';
 import { $outlineItems } from '#tests-common/test-document';
 import { listFixtureNames, readFixtureMarkdown } from '#tools/fixtures';
 
-// A collaborating editor stores formatted text unlike a fresh one applying the same tree.
-const UNHELD = new Set(config.env.COLLAB_ENABLED ? ['editor-showcase', 'formatted', 'large'] : []);
-
 describe('toMatchOutline smoke coverage', async () => {
   for (const fixture of await listFixtureNames()) {
     const markdown = await readFixtureMarkdown(fixture);
-    const test = UNHELD.has(fixture) ? it.fails : it;
-    test(`loads ${fixture} as its test document describes`, meta({ fixture }), async ({ remdo }) => {
+    it(`loads ${fixture} as its test document describes`, meta({ fixture }), async ({ remdo }) => {
       expect(remdo).toMatchDocument(markdown);
     });
   }

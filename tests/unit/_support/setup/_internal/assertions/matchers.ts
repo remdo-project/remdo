@@ -260,11 +260,11 @@ function $resolveTestSelection(selection: MarkdownSelection): SelectionDetail {
   return resolveMarkdownSelection(selection, (path) => ids.get(path.join('.')));
 }
 
-/** The root a fresh editor holds after applying `read`, which a canonical state matches exactly. */
-function canonicalRoot(read: ReadDocument): unknown {
+/** The document state a fresh editor holds after applying the tree. */
+function canonicalState(read: ReadDocument): SerializedEditorState {
   const editor = createEditor(editorConfig);
   editor.update(() => $applyTestDocument(read), { discrete: true });
-  return editor.getEditorState().toJSON().root;
+  return editor.getEditorState().toJSON();
 }
 
 expect.extend({
@@ -281,8 +281,8 @@ expect.extend({
       return {
         actual: compared(actual, wanted.selection ? readSelectionDetail(remdo) : undefined),
         wanted: compared(wanted, wanted.selection ? live.read(() => $resolveTestSelection(wanted.selection!)) : undefined),
-        stored: live.toJSON().root,
-        canonical: canonicalRoot(actual),
+        stored: withoutTypingFormat(live.toJSON()),
+        canonical: withoutTypingFormat(canonicalState(actual)),
       };
     });
     if (!read.ok) return read.result;

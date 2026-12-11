@@ -62,6 +62,10 @@ class DevelopmentResetTests(TransactionTestCase):
         self.assertEqual(self.client.get("/api/current-user").status_code, 403)
         fixtures = Path(__file__).resolve().parents[2] / "tests/fixtures"
         expected = {f"fixture: {p.stem}": p.read_bytes() for p in fixtures.glob("*.md")}
+        expected.update(
+            {f"fixture: {p.stem}": p.read_bytes() for p in (fixtures / "perf").glob("*.md")}
+        )
+        self.assertIn("fixture: journal-10k", expected)
         for name in ("Admin", "User", "Guest"):
             notebooks = Workspace.objects.filter(
                 owner__first_name=name, name__startswith="fixture: "

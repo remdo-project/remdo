@@ -12,14 +12,16 @@ DEVELOPMENT_USERS = json.loads(Path(__file__).with_name("development-users.json"
 
 
 def development_notebooks():
+    root = Path(__file__).resolve().parents[2] / "tests/fixtures"
     fixtures = {
-        path.stem: path.read_text(encoding="utf-8", newline="")
-        for path in sorted((Path(__file__).resolve().parents[2] / "tests/fixtures").glob("*.md"))
+        path: path.read_text(encoding="utf-8", newline="")
+        for directory in (root, root / "perf")
+        for path in sorted(directory.glob("*.md"))
     }
     notebooks = [
-        {"email": user["email"], "name": f"fixture: {name}", "readme": readme}
+        {"email": user["email"], "name": f"fixture: {path.stem}", "readme": readme}
         for user in DEVELOPMENT_USERS.values()
-        for name, readme in fixtures.items()
+        for path, readme in fixtures.items()
     ]
     for owner, members in (
         ("admin", {"user": "edit", "guest": "view"}),
@@ -31,7 +33,7 @@ def development_notebooks():
             {
                 "email": DEVELOPMENT_USERS[owner]["email"],
                 "name": f"shared: {roles}",
-                "readme": fixtures["tree"],
+                "readme": fixtures[root / "tree.md"],
                 "members": [
                     {"email": DEVELOPMENT_USERS[user]["email"], "role": role}
                     for user, role in members.items()

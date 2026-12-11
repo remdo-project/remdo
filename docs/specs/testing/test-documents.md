@@ -5,6 +5,10 @@ They extend the [RemDo text format](../../format.md) with state the text
 doesn't hold; the [testing policy](../../dev/testing.md#fixture-assumptions)
 owns when tests use them.
 
+Routine fixture checks cover the Markdown files directly under [tests/fixtures](../../../tests/fixtures).
+The [perf fixtures](../../../tests/fixtures/perf) are available for explicit performance runs and appear on Home
+after a [development data reset](../runtime/configuration.md#development-data-reset).
+
 - Fold:: `folded` is a [property](../../format.md#properties) holding a note's
   fold state: `true` folds the note. Production readers give it no meaning,
   since fold state belongs to [folding](../outliner/folding.md).
@@ -17,7 +21,8 @@ owns when tests use them.
   note's edges, which production readers drop.
 - Expectations:: an expected outline states the whole document: each note's
   marker, checkbox, text, written ID, body and fold state. The editor must store
-  it exactly as it would after loading that text.
+  the same document state as a fresh editor loading that text. The current
+  typing format belongs to the selection.
 - Selection:: in an expected outline, `<selection />` marks a caret and
   `<selection>…</selection>` a range within one note's text, or whole notes
   when the tags stand on their own lines around them. A selected inline token,
