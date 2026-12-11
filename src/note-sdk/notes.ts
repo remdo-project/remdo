@@ -146,8 +146,6 @@ export interface NoteHandle {
 /** The notes the account reaches, each call routed to the open document or the server. */
 export interface Notes {
   read: (ref: NoteRef, options?: ReadOptions) => Promise<NoteRead>;
-  /** Applies `operations` in order, all or none, within one source. */
-  call: (operations: readonly NoteOperation[], options?: CallOptions) => Promise<CallResult>;
   note: (ref: NoteRef) => NoteHandle;
 }
 
@@ -167,6 +165,14 @@ export function createNotes(server: NotesRoute, open: OpenDocument | null = null
     if (touchesOpen) await open!.persist();
   };
 
+  const call = async (operation: NoteOperation, options: CallOptions = {}): Promise<HandleResult> => {
+    const refs = REF_FIELDS.map((field) => operation[field]).filter((ref) => ref !== undefined);
+    const route = open !== null && refs.length > 0 && refs.every((ref) => open.holds(ref)) && !SERVER_ONLY.has(operation.op) ? open : null;
+    if (route === null) await persisted(refs.some(inOpenNotebook));
+    const { results: [result], changes } = await (route ?? server).call([operation], options);
+    return { ...result!, changed: changes.length > 0 };
+  };
+
   const notes: Notes = {
     async read(ref, options = {}) {
       if (open?.holds(ref) && !options.content && options.query === undefined) return open.read(ref, options);
@@ -174,30 +180,18 @@ export function createNotes(server: NotesRoute, open: OpenDocument | null = null
       await persisted(inOpenNotebook(ref) || (open !== null && queriesOpen));
       return server.read(ref, options);
     },
-    async call(operations, options = {}) {
-      const refs = operations.flatMap((operation) => REF_FIELDS.map((field) => operation[field]).filter((ref) => ref !== undefined));
-      if (open !== null && refs.length > 0 && refs.every((ref) => open.holds(ref)) && !operations.some((operation) => SERVER_ONLY.has(operation.op))) {
-        return open.call(operations, options);
-      }
-      await persisted(refs.some(inOpenNotebook));
-      return server.call(operations, options);
-    },
     note(ref) {
-      const one = async (operation: Omit<NoteOperation, 'target' | 'parent'> & Partial<NoteOperation>, options?: CallOptions): Promise<HandleResult> => {
-        const { results: [result], changes } = await notes.call([operation], options);
-        return { ...result, changed: changes.length > 0 };
-      };
       return {
         ref,
         read: (options) => notes.read(ref, options),
-        insert: (fields, options) => one({ op: 'insert', parent: ref, ...fields }, options),
-        move: (fields, options) => one({ op: 'move', target: ref, ...fields }, options),
-        delete: (fields, options) => one({ op: 'delete', target: ref, ...fields }, options),
-        setText: (fields, options) => one({ op: 'setText', target: ref, ...fields }, options),
-        setListType: (listType, options) => one({ op: 'setListType', target: ref, listType }, options),
-        setChecked: (checked, options) => one({ op: 'setChecked', target: ref, checked }, options),
-        setContent: (fields, options) => one({ op: 'setContent', target: ref, ...fields }, options),
-        ensureId: (options) => one({ op: 'ensureId', target: ref }, options),
+        insert: (fields, options) => call({ op: 'insert', parent: ref, ...fields }, options),
+        move: (fields, options) => call({ op: 'move', target: ref, ...fields }, options),
+        delete: (fields, options) => call({ op: 'delete', target: ref, ...fields }, options),
+        setText: (fields, options) => call({ op: 'setText', target: ref, ...fields }, options),
+        setListType: (listType, options) => call({ op: 'setListType', target: ref, listType }, options),
+        setChecked: (checked, options) => call({ op: 'setChecked', target: ref, checked }, options),
+        setContent: (fields, options) => call({ op: 'setContent', target: ref, ...fields }, options),
+        ensureId: (options) => call({ op: 'ensureId', target: ref }, options),
       };
     },
   };

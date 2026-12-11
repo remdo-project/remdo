@@ -5,7 +5,7 @@ import { NothingStoredError, NOTES_QUERY_KEY, storedNotebookList, storeNotebookL
 import { useUserDataRuntime } from '#client/app/user-data/user-data';
 import { api, requireData } from '#platform/http/api-client';
 import type { components } from '#platform/http/api-schema';
-import type { NoteOperation, NoteRead } from '#note-sdk';
+import type { NoteRead } from '#note-sdk';
 import { accountNotes } from './notes-api';
 
 const ACCOUNT_QUERY = [...NOTES_QUERY_KEY, 'me'] as const;
@@ -118,9 +118,9 @@ async function confirm<T>(
   }
 }
 
-async function change(account: Account, operation: NoteOperation, alsoSharing = false) {
+async function change<T>(account: Account, run: (options: { signal: AbortSignal }) => Promise<T>, alsoSharing = false) {
   try {
-    return await accountNotes.call([operation], { signal: account.lifetime });
+    return await run({ signal: account.lifetime });
   } finally {
     await Promise.all([
       confirm(account, ACCOUNT_QUERY, readAccount, (list) => keep(account, list)),
@@ -227,8 +227,8 @@ function notebookEntry(
     getRole: () => sharing?.role ?? null,
     getMembers: () => sharing?.members ?? [],
     getSharingSuggestions: () => sharing && owned ? suggestions ??= sharingSuggestions(listed, sharing) : [],
-    rename: async (name) => { await change(account, { op: 'setText', target: ref, text: name }); },
-    delete: async () => { await change(account, { op: 'delete', target: ref, withChildren: true }); },
+    rename: async (name) => { await change(account, (options) => accountNotes.note(ref).setText({ text: name }, options)); },
+    delete: async () => { await change(account, (options) => accountNotes.note(ref).delete({ withChildren: true }, options)); },
     shareWith: (email, role) => share(account, ref, email, role),
     removeMember: (memberUserId) => removeMember(account, ref, memberUserId),
     getLink: () => sharing?.link ?? null,
@@ -269,8 +269,8 @@ export function useNotebooks() {
   }, [account, query.data, sharing.data]);
   const create = async (name: string) => {
     // The new notebook's sharing names its owner, who can share it.
-    const result = await change(account, { op: 'insert', parent: 'me', kind: 'notebook', text: name }, true);
-    return String(result.results[0]?.ref);
+    const result = await change(account, (options) => accountNotes.note('me').insert({ kind: 'notebook', text: name }, options), true);
+    return String(result.ref);
   };
   return {
     notebooks,

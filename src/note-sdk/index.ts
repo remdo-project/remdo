@@ -1,7 +1,6 @@
 export type {
   CallResult,
   NoteId,
-  NoteOperation,
   NoteRead,
   NoteRef,
   NotesRoute,

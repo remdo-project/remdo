@@ -39,7 +39,7 @@ describe('notes routing', () => {
     const notes = createNotes(server, open);
 
     await notes.read('nb_a');
-    await notes.call([{ op: 'move', target: 'nb_a', parent: 'nb/README.md', position: 'last' }]);
+    await notes.note('nb_a').move({ parent: 'nb/README.md', position: 'last' });
 
     expect(log).toEqual(['open read nb_a', 'open call move']);
   });
@@ -52,16 +52,16 @@ describe('notes routing', () => {
     // Content is the saved file's spelling, which only the server has.
     await notes.read('nb/README.md', { content: true });
     // Ensure ID needs the notebook's other IDs.
-    await notes.call([{ op: 'ensureId', target: 'nb_a' }]);
-    // One call applies within one source, so a call reaching past the document goes to the server.
-    await notes.call([{ op: 'setText', target: 'nb_a', text: 'x' }, { op: 'setText', target: 'other_b', text: 'y' }]);
+    await notes.note('nb_a').ensureId();
+    // A call applies within one source, so a move reaching past the document goes to the server.
+    await notes.note('nb_a').move({ parent: 'other/README.md', position: 'last' });
     // A query searches every notebook unless it leaves this one out.
     await notes.read('me', { query: 'x' });
 
     expect(log).toEqual([
       'persist', 'server read nb/README.md',
       'persist', 'server call ensureId',
-      'persist', 'server call setText,setText',
+      'persist', 'server call move',
       'persist', 'server read me',
     ]);
   });

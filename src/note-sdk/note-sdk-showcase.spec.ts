@@ -37,22 +37,11 @@ describe('note SDK showcase', () => {
       expect(note2.children!.map(({ text }) => text)).toEqual(['note3']);
     });
 
-    it('applies a call\'s operations together, or none of them', meta({ fixture: 'flat' }), async ({ remdo }) => {
+    it('inserts a Markdown fragment, then changes a note it created by the reference it gave', meta({ fixture: 'flat' }), async ({ remdo }) => {
       const { documentId, notes } = remdo.editorSession;
-      const document = `${documentId}/README.md`;
 
-      const { results } = await notes.call([
-        { op: 'insert', parent: document, text: '- Conversation summary\n    - Follow up\n' },
-      ]);
-      await notes.note(results[0]!.refs![0]!).setListType('check');
-      expect(remdo).toMatchDocument('- note1\n- note2\n- note3\n- Conversation summary\n    - [ ] Follow up');
-
-      // The second operation names no note, so the first is not applied either.
-      const refused = notes.call([
-        { op: 'insert', parent: document, text: '- Lost\n' },
-        { op: 'setText', target: `${documentId}_missing`, text: 'x' },
-      ]);
-      await expect(refused).rejects.toMatchObject({ code: 'NOT_FOUND', index: 1 });
+      const { refs } = await notes.note(`${documentId}/README.md`).insert({ text: '- Conversation summary\n    - Follow up\n' });
+      await notes.note(refs![0]!).setListType('check');
       expect(remdo).toMatchDocument('- note1\n- note2\n- note3\n- Conversation summary\n    - [ ] Follow up');
     });
 

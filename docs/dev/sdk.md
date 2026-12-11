@@ -49,7 +49,8 @@ or source: Read and the note operations, each with one definition. A source's
 adapter supplies a route for the notes it holds, and the router alone decides
 which route serves a reference, under the
 [editor session](../specs/outliner/editor-session.md#notes)'s routing. A new
-source adds a route, not new note methods.
+source adds a route, not new note methods. Consumers call one operation at a
+time through a handle; calls of several operations stay within routes.
 
 ## References
 

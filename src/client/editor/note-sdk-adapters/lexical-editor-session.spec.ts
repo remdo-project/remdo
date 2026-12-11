@@ -440,10 +440,10 @@ describe('lexical editor session', () => {
 
     expect((await note.read()).text).toBe('changed');
     await expect(missing.read()).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    await expect(runtime.editorSession.notes.call([
+    await expect(runtime.editorSession.document.call([
       { op: 'setText', target: note.ref, text: 'again' },
       { op: 'setText', target: missing.ref, text: 'x' },
-    ])).rejects.toMatchObject({ code: 'NOT_FOUND', index: 1 });
+    ], {})).rejects.toMatchObject({ code: 'NOT_FOUND', index: 1 });
     expect((await note.read()).text).toBe('changed');
   });
 
@@ -908,7 +908,7 @@ describe('lexical editor session', () => {
       const before = mounted.editor.getEditorState().toJSON();
       const unreadable = { op: 'insert', parent: noteOf(runtime.editorSession, 'note2').ref, get text(): string { throw failure; } } as const;
       let outcome: unknown = 'pending';
-      const mutation = runtime.editorSession.notes.call([unreadable]);
+      const mutation = runtime.editorSession.document.call([unreadable], {});
       void mutation.then(() => { outcome = 'resolved'; }, (error: unknown) => { outcome = error; });
       await vi.waitFor(() => expect(outcome).toBe(failure));
       expect(errors).toEqual([failure]);
@@ -1032,10 +1032,10 @@ describe('lexical editor session', () => {
     it('inserts Markdown fragments under a note and at the document end, giving their references', meta({ fixture: 'tree' }), async ({ remdo }) => {
       const editorSession = remdo.editorSession;
 
-      const { results } = await editorSession.notes.call([
-        { op: 'insert', parent: noteOf(editorSession, 'note1').ref, text: '- Summary\n    - [x] Done\n    - [ ] Open\n' },
-        { op: 'insert', parent: noteOf(editorSession).ref, text: '- First\n- Second\n' },
-      ]);
+      const results = [
+        await noteOf(editorSession, 'note1').insert({ text: '- Summary\n    - [x] Done\n    - [ ] Open\n' }),
+        await noteOf(editorSession).insert({ text: '- First\n- Second\n' }),
+      ];
 
       expect(remdo).toMatchDocument('- note1\n    - Summary\n        - [x] Done\n        - [ ] Open\n- note2\n    - note3\n- First\n- Second');
       const texts = await Promise.all(results.map(({ refs }) => Promise.all(refs!.map(async (ref) => (await editorSession.notes.read(ref, { depth: 0 })).text))));
