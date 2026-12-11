@@ -136,20 +136,25 @@ While these steps last:
 
 Steps, in order:
 
-1. **OpenAI plugin.** Submit the [OpenAI plugin](specs/integrations/openai-plugin.md)'s
-   0.2.0 package, whose review cases use only the note tools, after uploading
-   its walkthrough to the manifest's review URL. Until OpenAI accepts it,
-   ChatGPT's submitted MCP tools keep their names and schemas, acting on
-   notebooks. Once it does, remove the superseded tools, `published.py`, their
-   compatibility guards and `list_children`'s `headings`, and rewrite the MCP
-   instructions for notebooks.
-2. **Migration removal.** The next release deletes the migration, the
+1. **Migration removal.** The next release deletes the migration, the
    exporter and what it imports, editor documents' tables, and their admin,
    kept until then to check the cutover. Then rename the
    Django `workspaces` app, its models, tables and Python names to notebooks,
    and the Sentry event for refused room loads and saves, accepting that its
    issues regroup; the migration runs the live models, so they keep the old
    name until then.
+2. **Plugin submissions.** OpenAI approved the
+   [OpenAI plugin](specs/integrations/openai-plugin.md)'s 0.2.0 package, and
+   Claude.ai the earlier submission with the document tools, as the developer
+   reported on 2026-12-11. Both stay as approved until this step. Then submit
+   one new version to both, after uploading its walkthrough to the manifest's
+   review URL: the note tools alone, with `insert_note` taking a fragment as
+   `markdown` and one note's text as `text`, as
+   [Insert](specs/outliner/note-operations.md#operations) does. Once both
+   accept it, remove the superseded tools, `published.py`, their compatibility
+   guards, `list_children`'s `headings` and the MCP server's mapping of
+   `insert_note`'s `text` to `markdown`, and rewrite the MCP instructions for
+   notebooks.
 3. **Tracking cleanup.** Fold into their owners or remove what this migration
    made obsolete in this record, the [legacy backlog](legacy-backlog.md) and the format's
    Follow-up, then delete this section.
@@ -267,9 +272,12 @@ Goal: a Claude web custom connector that saves a conversation outline into a
 RemDo document, minimal but useful for real work.
 
 - **ChatGPT's published contract.** The ChatGPT plugin (submitted 2026-10-12)
-  is approved and published, as the developer reported on 2026-11-04. Keep its
+  is approved and published, as the developer reported on 2026-11-04, and its
+  0.2.0 package, adding the note tools, on 2026-12-11. Keep its
   MCP endpoint and authentication, its submitted tools' names, schemas,
   descriptions and annotations, and their result and error behavior working.
+  A note tool call that changes nothing succeeds since 0.2.0's approval, where
+  0.2.0 refused it; callers needn't guard against no-ops.
   On 2026-12-06 the developer approved prefixing each description with the
   note tool that supersedes it, so 0.2.0's reviewers reach the note tools.
   Under OpenAI's [continuous review](https://developers.openai.com/plugins/deploy/app-review), a
@@ -282,10 +290,10 @@ RemDo document, minimal but useful for real work.
   unlinked notes addressable no longer holds; retiring the tool removes it.
   [Production deploys from `main` after CI](guides/production-deployment.md#deploy-on-render), so check the contract before
   merging affected changes.
-- **Claude submission set aside.** The Claude.ai submission (2026-09-28) still
-  awaits review, with no known completion date. On 2026-12-04 the developer
-  chose not to hold work for it, so its submitted surface may change; revisit
-  it once RemDo is stable.
+- **Claude's approved submission.** Claude.ai approved the submission of
+  2026-09-28, with the document tools, as the developer reported on
+  2026-12-11; keep them working until
+  [plugin submissions](#text-format-migration).
 - **Submission baseline.** Obtain ChatGPT's saved submission-time tool
   definitions and detailed OAuth configuration where available, so a later
   change is compared with what was submitted rather than with the repository's
@@ -349,8 +357,9 @@ These cross-file guards are marked `Temporary compatibility freeze` at their
 assertions. Review and migration completion trigger reassessment, not automatic
 removal; an accepted interface change must still keep ChatGPT's published contract.
 
-- **Submitted package.** Once OpenAI accepts 0.2.0, retire or replace the
-  [package hash assertion](../plugins/openai/package.spec.ts) and [baseline](../plugins/openai/submitted-package-baseline.json) together. Keep general package-builder coverage.
+- **Submitted package.** The [package hash assertion](../plugins/openai/package.spec.ts) and
+  [baseline](../plugins/openai/submitted-package-baseline.json) pin the approved 0.2.0 payload; replace them
+  together with the next package. Keep general package-builder coverage.
 - **MCP interface.** After the backend migration, reassess
   the published descriptor snapshot, error wording and stateless-transport
   assertions in the [HTTP checks](../tests/unit/collab/mcp-contract.collab.spec.ts). Retire obsolete literal comparisons and their

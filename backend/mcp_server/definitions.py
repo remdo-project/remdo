@@ -317,11 +317,10 @@ NOTE_TOOLS = [
         "insert_note",
         "Insert note",
         "Create a notebook under the account root (`me`, the default parent), optionally with "
-        "its document's Markdown content; or, under a notebook document or one of its outline "
-        "notes, insert one outline note by its text, or outline notes and bodies written as a "
-        "Markdown fragment. Each call creates new notes, including retries. Inserted outline notes "
-        "take the marker and checkbox of a sibling, or the heading level of their place. Returns "
-        "the new notes' references.",
+        "its document's Markdown content; or insert outline notes and bodies, written as a "
+        "Markdown fragment, under a notebook document or one of its outline notes. Each call "
+        "creates new notes, including retries. Inserted outline notes take the marker and checkbox "
+        "of a sibling, or the heading level of their place. Returns the new notes' references.",
         {
             "parent": {
                 **REF,
@@ -330,25 +329,18 @@ NOTE_TOOLS = [
             "kind": {
                 "type": "string",
                 "enum": ["notebook"],
-                "description": "Needed for a notebook; notes in a document take theirs from their "
-                "text.",
+                "description": "Needed for a notebook; notes in a document take theirs from text.",
             },
             "text": {
                 "type": "string",
-                "description": "A notebook's name, or one outline note's inline Markdown on one "
-                "line, as for set_note_text. Give text or markdown.",
-            },
-            "markdown": {
-                "type": "string",
-                "description": "Outline notes and bodies as a Markdown fragment, without IDs: "
-                "list items nest by indentation, and other blocks are bodies.",
+                "description": "A notebook's name, or the notes' Markdown, without IDs.",
             },
             "content": {"type": "string", "description": "The notebook document's content."},
             "contentEncoding": CONTENT_ENCODING,
             **POSITION,
             "dryRun": DRY_RUN,
         },
-        [],
+        ["text"],
         destructive=False,
     ),
     declare_note_tool(

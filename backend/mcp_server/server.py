@@ -88,6 +88,10 @@ def note_tool_call(name, arguments, user):
     try:
         if name == "read_note":
             return notes.read(user, **arguments)
+        if name == "insert_note" and "kind" not in arguments and "text" in arguments:
+            # ChatGPT's published insert_note gives a document's notes as a fragment in text.
+            arguments = {**arguments, "markdown": arguments["text"]}
+            del arguments["text"]
         operation = {
             **{key: value for key, value in arguments.items() if key not in ("expected", "dryRun")},
             "op": NOTE_OPERATIONS[name],
