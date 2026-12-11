@@ -88,5 +88,6 @@ replacements refuses expected versions, which replacements don't check.
 
 ## References
 
+- [AIP-193: Errors](https://google.aip.dev/193) — error codes.
 - [Model Context Protocol: Authorization](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization)
 - [OpenAI: Authentication](https://developers.openai.com/plugins/build/auth#triggering-authentication-ui)

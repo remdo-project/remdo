@@ -142,6 +142,7 @@ content, and deletes the notebook's history with it.
 
 ## References
 
+- [AIP-163: Change validation](https://google.aip.dev/163) — dry runs.
 - [JMAP core (RFC 8620)](https://www.rfc-editor.org/rfc/rfc8620)
 - [WebDAV (RFC 4918)](https://www.rfc-editor.org/rfc/rfc4918)
 - [Roam Research MCP tools](https://github.com/Roam-Research/roam-tools/blob/master/packages/core/src/tools.ts)

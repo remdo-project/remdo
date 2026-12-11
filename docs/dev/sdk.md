@@ -31,10 +31,8 @@ construction and prototypes belong in ordinary tests or research.
 
 ## API conventions
 
-Fallible reads use explicit methods; mutations have separate semantic operations.
-The naming defaults are `getX()` for state reads, `canX()` for eligibility, and
-semantic verbs for operations, including `setX(value)` for assignment. Related
-methods follow the same conventions.
+Reads that can fail are methods, not properties. A viewer's eligibility reads
+as `canX()`, beside an operation that does nothing when it doesn't apply.
 
 Notes are read and changed asynchronously through the
 [note operations](../specs/outliner/note-operations.md), wherever they are
