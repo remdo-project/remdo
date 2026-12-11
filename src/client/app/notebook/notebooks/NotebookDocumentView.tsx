@@ -191,7 +191,7 @@ function NotebookDocument({ notebook, notebooks, zoomed, onAccessDenied, onClose
           </TooltipTrigger>
         )}
       />
-      <ZoomBreadcrumbs className="location-breadcrumbs" docLabel={label} path={zoomPath} onSelectHome={onClose} onSelectNoteId={requestZoomNoteId} />
+      <ZoomBreadcrumbs className="location-breadcrumbs" docLabel={label} path={zoomPath} onSelectHome={onClose} onSelectNoteId={requestZoomNoteId} showCurrent={search.searchModeActive} zoomed={zoomed} />
       {!zoomed && (
         <div className="location-header" onFocus={targetHeader} onPointerMove={targetHeader}>
           <div className="location-header-heading">

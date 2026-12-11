@@ -119,7 +119,7 @@ function LinkNotebookDocument({ notebook, linkKey, zoomed, onRefused, signIn }: 
               </>
             )}
       </p>
-      <ZoomBreadcrumbs className="location-breadcrumbs" docLabel={label} path={zoomPath} onSelectHome={onHome} onSelectNoteId={requestZoomNoteId} />
+      <ZoomBreadcrumbs className="location-breadcrumbs" docLabel={label} path={zoomPath} onSelectHome={onHome} onSelectNoteId={requestZoomNoteId} showCurrent={search.searchModeActive} zoomed={zoomed} />
       {!zoomed && (
         <div className="location-header">
           <div className="location-header-heading link-view-heading">

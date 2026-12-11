@@ -534,6 +534,7 @@
   min-width: 1ch;
   font-size: var(--remdo-location-title-size);
   font-weight: bold;
+  line-height: var(--remdo-location-title-line-height);
   outline: none;
 }
 

@@ -8,10 +8,13 @@ interface ZoomBreadcrumbsProps {
   path: NotePathItem[];
   onSelectHome?: () => void;
   onSelectNoteId: (noteId: string | null) => void;
+  /** Shows the current note, which otherwise only assistive technology reads, while its heading is hidden. */
+  showCurrent?: boolean;
+  zoomed: boolean;
 }
 
-export function ZoomBreadcrumbs({ className, docLabel, path, onSelectHome, onSelectNoteId }: ZoomBreadcrumbsProps) {
-  const zoomed = path.length > 0;
+export function ZoomBreadcrumbs({ className, docLabel, path, onSelectHome, onSelectNoteId, showCurrent = false, zoomed }: ZoomBreadcrumbsProps) {
+  const current = path.at(-1);
   if (!zoomed && !onSelectHome) return null;
   return (
     <nav aria-label="Breadcrumb" className={className ? `${styles.breadcrumbs} ${className}` : styles.breadcrumbs} data-zoom-breadcrumbs>
@@ -52,6 +55,11 @@ export function ZoomBreadcrumbs({ className, docLabel, path, onSelectHome, onSel
             </button>
           </li>
         ))}
+        {current ? (
+          <li className={showCurrent ? undefined : styles.hiddenCrumb}>
+            <span aria-current="page" data-zoom-crumb="current">{formatNavigationLabel(current.label)}</span>
+          </li>
+        ) : null}
       </ol>
     </nav>
   );

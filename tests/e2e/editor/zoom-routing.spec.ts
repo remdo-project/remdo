@@ -79,7 +79,14 @@ test.describe('Zoom routing', () => {
     await expect(page).toHaveURL(createEditorDocumentPathRegExp(editor.docId, 'note1'));
     const breadcrumbs = zoomBreadcrumbs(page);
     await expect(heading).toHaveText('note1');
-    await expect(breadcrumbs.locator('[aria-current]')).toHaveCount(0);
+    const current = breadcrumbs.locator('[aria-current="page"]');
+    const currentWidth = () => current.evaluate(element => element.closest('li')!.getBoundingClientRect().width);
+    await expect(current).toHaveText('note1');
+    expect(await currentWidth()).toBeLessThanOrEqual(1);
+    await page.getByRole('combobox', { name: 'Search document' }).focus();
+    await expect.poll(currentWidth).toBeGreaterThan(1);
+    await page.keyboard.press('Escape');
+    await expect.poll(currentWidth).toBeLessThanOrEqual(1);
     await expect(breadcrumbs.locator('[data-zoom-crumb="ancestor"]')).toHaveCount(0);
 
     const note2 = editorRoot.locator('li.list-item:not(.list-nested-item)', { hasText: 'note2' }).first();
