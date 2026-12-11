@@ -9,7 +9,12 @@ to the caret and selection. Selection semantics are defined in
 1. Inline text selection: `Backspace`/`Delete` remove only the highlighted characters.
 
 2. Backspace at start of note (caret at column 0):
-   1. If the note is the first note in [document order](./note-model.md#definitions): **no-op**; caret stays put.
+   1. If the note is the first note in [document order](./note-model.md#definitions):
+      when it has no children, no content text, no body text and is not the
+      document's only note, and the document's
+      [title](./location-header.md#document-rename) is editable, delete it and
+      move the caret to the end of the title, which comes before it. Otherwise
+      **no-op**; caret stays put.
    2. Otherwise: use the [previous note](./note-model.md#definitions) in document order.
       1. If either note has no children and its
          [content text](./note-model.md#definitions) has length 0: delete it;

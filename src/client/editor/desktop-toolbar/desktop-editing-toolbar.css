@@ -11,22 +11,6 @@
   color: var(--mantine-color-dark-0);
 }
 
-.desktop-editing-toolbar-zoom-host {
-  position: absolute;
-  z-index: 1;
-  max-width: calc(100% - 2 * var(--remdo-body-inset));
-}
-
-.editor-root li.list-item[data-desktop-toolbar='beside'] {
-  box-sizing: border-box;
-  min-height: var(--desktop-toolbar-height);
-  width: calc(100% - var(--desktop-toolbar-width) - 1rem);
-}
-
-.editor-root li.list-item[data-desktop-toolbar='below'] {
-  margin-block-end: calc(var(--desktop-toolbar-height) + 0.5rem);
-}
-
 .desktop-editing-toolbar__group {
   display: flex;
   flex: none;

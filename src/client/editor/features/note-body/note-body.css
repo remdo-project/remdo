@@ -45,3 +45,10 @@
 .remdo-outline li.list-item.note-body .body-source {
   font-family: var(--mantine-font-family-monospace, monospace);
 }
+
+/* The bodies before a location heading's first child sit with it, set apart from the outline below. */
+:is(.editor-root, .editor-root li[data-zoom-root='true'] + li.list-nested-item)
+  > :is(ul, ol)
+  > li.list-item.note-body:has(+ li.list-item:not(.note-body)):not(li.list-item:not(.note-body) ~ li) {
+  margin-bottom: 0.4rem;
+}

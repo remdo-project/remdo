@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import { useBlocker } from 'react-router-dom';
+import { isShiftPressed } from '#client/editor/view/app-surface';
 import type { DocumentTitleAction, EnterOutline } from '#client/editor/view/app-surface';
 import { NOTEBOOK_NAME_MAX_LENGTH } from './use-notebooks';
 
@@ -61,9 +62,9 @@ export function NotebookNameField({ openingSelection, enterOutline, openingName,
   // A click on a breadcrumb can blur the field and start navigation during
   // the same rename. Keep the draft available if that request fails.
   const finish = useEffectEvent(() => {
-    const action = outlineActionRef.current;
-    if (blocker.state !== 'blocked' && action && enterOutline && fieldRef.current?.contains(document.activeElement) && enterOutline(action)) {
+    if (blocker.state !== 'blocked' && outlineActionRef.current && enterOutline && fieldRef.current?.contains(document.activeElement)) {
       onClose(false);
+      enterOutline(outlineActionRef.current);
     } else close();
   });
   const submitBeforeLeaving = useEffectEvent(submit);
@@ -101,11 +102,13 @@ export function NotebookNameField({ openingSelection, enterOutline, openingName,
           }
           if (event.key !== 'Escape' && event.key !== 'Enter') return;
           event.preventDefault();
-          if (event.key === 'Enter') {
+          if (event.key === 'Escape') discard();
+          else if (enterOutline && isShiftPressed(event.nativeEvent)) void submit('body');
+          else {
             const input = event.currentTarget;
             const atEnd = input.selectionStart === input.value.length && input.selectionEnd === input.value.length;
             void submit(atEnd ? 'insert' : undefined);
-          } else discard();
+          }
         }}
         readOnly={status === 'pending'}
         ref={inputRef}

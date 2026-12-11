@@ -5,7 +5,6 @@ import {
   $getSelection,
   $isLineBreakNode,
   $isRangeSelection,
-  $isRootNode,
   COMMAND_PRIORITY_CRITICAL,
   COMMAND_PRIORITY_HIGH,
   KEY_ARROW_DOWN_COMMAND,
@@ -25,8 +24,11 @@ import { useEffect } from 'react';
 
 import { $createBodySourceNode, linesOf, sourceLines } from '#client/editor/outline/body-source-node';
 import { isBodyItem } from '#client/editor/outline/list-structure';
-import { resolveContentItemFromNode } from '#client/editor/outline/schema';
-import { stopKeyboardEvent } from '#client/editor/foundation/keyboard-event';
+import { $requireRootContentList, resolveContentItemFromNode } from '#client/editor/outline/schema';
+import { $focusFirstNote } from '#client/editor/outline/selection/split-content-item';
+import { getFirstDescendantListItem } from '#client/editor/outline/selection/tree';
+import { FOCUS_DOCUMENT_TITLE_COMMAND } from '#client/editor/foundation/commands';
+import { isShiftPressed, stopKeyboardEvent } from '#client/editor/foundation/keyboard-event';
 import { $resolveViewRoot } from '#client/editor/outline/view-root';
 import {
   $addNoteBody,
@@ -35,7 +37,7 @@ import {
   $skipBodyForNav,
   isNoteBodyEmpty,
 } from './note-body-ops';
-import { $getNoteBodyFromNode, $getNoteForBody, $getSelectionBody } from '#client/editor/outline/selection/body-region';
+import { $getNoteBodyFromNode, $getNoteForBody, $getSelectionBody, $isFrontMatter } from '#client/editor/outline/selection/body-region';
 import { $isCaretOnElementEdgeVisualLine } from '#client/editor/outline/selection/visual-line';
 import './note-body.css';
 
@@ -110,13 +112,10 @@ function $isCaretAtBodyEdge(body: ListItemNode, direction: 'backward' | 'forward
 
 type ArrowDirection = 'up' | 'down' | 'left' | 'right';
 
-function $isCaretOnBodyEdgeVisualLine(
-  editor: LexicalEditor,
-  body: ListItemNode,
-  edge: 'leading' | 'trailing'
-): boolean | null {
+function $isOnBodyEdgeLine(editor: LexicalEditor, body: ListItemNode, point: Point, edge: 'leading' | 'trailing'): boolean {
   const bodyElement = editor.getElementByKey(body.getKey());
-  return bodyElement === null ? null : $isCaretOnElementEdgeVisualLine(editor, bodyElement, edge);
+  const onVisualLine = bodyElement === null ? null : $isCaretOnElementEdgeVisualLine(editor, bodyElement, edge);
+  return onVisualLine ?? $pointOnBodyEdgeLine(body, point, edge);
 }
 
 /**
@@ -149,9 +148,7 @@ function $handleBodyShiftArrow(editor: LexicalEditor, direction: ArrowDirection,
   }
 
   // Vertical: block on the edge visual line; otherwise allow native selection.
-  const onEdgeLine =
-    $isCaretOnBodyEdgeVisualLine(editor, body, edge) ?? $pointOnBodyEdgeLine(body, selection.focus, edge);
-  if (onEdgeLine) stopKeyboardEvent(event);
+  if ($isOnBodyEdgeLine(editor, body, selection.focus, edge)) stopKeyboardEvent(event);
   return true;
 }
 
@@ -179,9 +176,9 @@ function $joinNextBody(item: ListItemNode): void {
   if (isBodyItem(next) && !$isFrontMatter(item)) $joinBodies(item, [item, next]);
 }
 
-function $isFrontMatter(body: ListItemNode): boolean {
-  const lines = body.getTextContent().split('\n');
-  return $isRootNode(body.getParent()?.getParent()) && body.getPreviousSibling() === null && lines.length > 1 && lines[0] === '---' && lines.at(-1) === '---';
+function $isLastBodyOfNotelessDocument(body: ListItemNode): boolean {
+  const list = $requireRootContentList();
+  return body.getParent() === list && body.getNextSibling() === null && getFirstDescendantListItem(list) === null;
 }
 
 /** The note body containing the current caret/selection, or null. */
@@ -194,6 +191,14 @@ export function NoteBodyPlugin() {
   const [editor] = useLexicalComposerContext();
 
   useEffect(() => {
+    // A body before the first note belongs to the document, whose title is its owner's text.
+    const $leaveBody = (body: ListItemNode): boolean => {
+      const note = $getNoteForBody(body);
+      if (!note) return editor.dispatchCommand(FOCUS_DOCUMENT_TITLE_COMMAND, undefined);
+      note.selectEnd();
+      return true;
+    };
+
     const $onArrow = (direction: ArrowDirection, event: KeyboardEvent | null): boolean => {
       // Shift+Arrow: a body owns its selection world, so block extension out of
       // it at the boundary (other modifiers fall through).
@@ -213,10 +218,17 @@ export function NoteBodyPlugin() {
       if ((direction === 'up' || direction === 'down') && isAnyPopupActive(editor)) {
         return false;
       }
-      // Plain arrows: inside a body the caret leaves freely (native); only skip
+      // Plain arrows: inside a body the caret leaves freely (native), except Down
+      // off a noteless document's last body, which has nowhere to go; only skip
       // when entering from outside, so an arrow never lands in a body.
-      if ($getActiveNoteBody()) {
-        return false;
+      const body = $getActiveNoteBody();
+      if (body) {
+        if (direction !== 'down' || !$isLastBodyOfNotelessDocument(body)) return false;
+        const selection = $getSelection();
+        if (!$isRangeSelection(selection) || !selection.isCollapsed()) return false;
+        if (!$isOnBodyEdgeLine(editor, body, selection.focus, 'trailing')) return false;
+        $focusFirstNote($requireRootContentList());
+        return stopKeyboardEvent(event);
       }
       const viewRoot = $resolveViewRoot(editor);
       return $skipBodyForNav(editor, direction, viewRoot) ? stopKeyboardEvent(event) : false;
@@ -246,9 +258,10 @@ export function NoteBodyPlugin() {
         COMMAND_PRIORITY_CRITICAL
       ),
       // Enter inside a body inserts a line break (the body is multi-line);
-      // Shift+Enter on a note adds or focuses its body. Registered at HIGH (not
-      // CRITICAL) so an open typeahead — e.g. the `@` link picker — confirms its
-      // option on Enter first, matching how note insertion defers to the picker.
+      // Shift+Enter on a note adds or focuses its body, and inside a body leaves
+      // it. Registered at HIGH (not CRITICAL) so an open typeahead — e.g. the `@`
+      // link picker — confirms its option on Enter first, matching how note
+      // insertion defers to the picker.
       editor.registerCommand(
         KEY_ENTER_COMMAND,
         (event) => {
@@ -257,12 +270,14 @@ export function NoteBodyPlugin() {
             return false;
           }
 
-          if ($getActiveNoteBody()) {
-            selection.insertLineBreak();
+          const shift = event !== null && isShiftPressed(event);
+          const body = $getActiveNoteBody();
+          if (body) {
+            if (!(shift && $leaveBody(body))) selection.insertLineBreak();
             return stopKeyboardEvent(event);
           }
 
-          if (!event?.shiftKey) {
+          if (!shift) {
             return false;
           }
           const contentItem = resolveContentItemFromNode(selection.anchor.getNode());
@@ -274,22 +289,18 @@ export function NoteBodyPlugin() {
         },
         COMMAND_PRIORITY_HIGH
       ),
-      // Escape inside a body returns the caret to the end of its owning note —
-      // the deliberate way out, since arrows only leave across a boundary and a
-      // body is otherwise reachable only by gesture or click. Registered at HIGH
-      // so a structural collapse (CRITICAL) still wins when one is pending.
+      // Escape inside a body returns the caret to the end of its owning note, or
+      // to the title for a document's own body — the deliberate way out, since
+      // arrows only leave across a boundary and a body is otherwise reachable
+      // only by gesture or click. Registered at HIGH so a structural collapse
+      // (CRITICAL) still wins when one is pending.
       editor.registerCommand(
         KEY_ESCAPE_COMMAND,
         (event) => {
           const body = $getActiveNoteBody();
-          if (!body) {
+          if (!body || !$leaveBody(body)) {
             return false;
           }
-          const note = $getNoteForBody(body);
-          if (!note) {
-            return false;
-          }
-          note.selectEnd();
           return stopKeyboardEvent(event);
         },
         COMMAND_PRIORITY_HIGH

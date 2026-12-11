@@ -5,6 +5,7 @@ import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary';
 import { ListPlugin } from '@lexical/react/LexicalListPlugin';
 import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { editorExtension } from '#client/editor/runtime/config';
 import { CollaborationPlugin, useCollaborationStatus, useDocumentUnavailable } from '#client/editor/runtime/collaboration';
 import type { DocumentUnavailable } from '#client/editor/runtime/collaboration';
@@ -33,7 +34,7 @@ import { NoteMenuPlugin } from '#client/editor/menu/NoteMenuPlugin';
 import { MobileActionToolbarPlugin } from '#client/editor/mobile-toolbar/MobileActionToolbarPlugin';
 import { InlineSelectionToolbarPlugin } from '#client/editor/features/inline-formatting/InlineSelectionToolbarPlugin';
 import { InlineFormattingPlugin } from '#client/editor/features/inline-formatting/InlineFormattingPlugin';
-import { DesktopEditingToolbar } from './DesktopEditingToolbar';
+import { DesktopEditingToolbarPlugin } from '#client/editor/desktop-toolbar/DesktopEditingToolbarPlugin';
 import { useCoarsePointer } from '#client/browser/useCoarsePointer';
 import { DocumentEditAnalyticsPlugin } from '#client/editor/runtime/DocumentEditAnalyticsPlugin';
 import { MarkdownSourcePlugin } from '#client/editor/features/markdown-source/MarkdownSourcePlugin';
@@ -161,7 +162,8 @@ function EditorRuntime({
         </section>
       ) : (
         <>
-          {schemaReady && !coarse && editingToolbar && <DesktopEditingToolbar editorSession={editorSession} portalRoot={editingToolbarPortalRoot} />}
+          {schemaReady && !coarse && editingToolbar && editingToolbarPortalRoot
+            && createPortal(<DesktopEditingToolbarPlugin editorSession={editorSession} />, editingToolbarPortalRoot)}
           <RichTextPlugin
             contentEditable={
               <ContentEditable

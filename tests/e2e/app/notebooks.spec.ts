@@ -7,7 +7,7 @@ import { encodePersistenceMessage } from '#platform/net/persistence-barrier';
 import type { PersistenceMessage } from '#platform/net/persistence-barrier';
 import { createDocumentPath } from '#document-routes';
 import { ensureReady } from '../editor/_support/bridge';
-import { clearZoom, noteRow, setCaretAtText, zoomBreadcrumbs } from '../editor/_support/locators';
+import { clearZoom, noteRow, setCaretAtText, zoomRoot } from '../editor/_support/locators';
 import { openNoteMenu } from '../editor/_support/menu';
 import { accountNotebooks, callNotes, createUserNotebook } from '../_support/documents';
 
@@ -77,7 +77,7 @@ test('a notebook opens at its URL, and a note in it at its zoom URL', async ({ p
   const menu = await openNoteMenu(page, 'Day one');
   await menu.item('zoom').click();
   await expect(page).toHaveURL(new RegExp(`${createDocumentPath(notebook)}_\\w+$`, 'u'));
-  const current = zoomBreadcrumbs(page).locator('[aria-current="page"]');
+  const current = zoomRoot(page);
   await expect(current).toHaveText('Day one');
   await page.reload();
   await expect(current).toHaveText('Day one');
@@ -124,7 +124,7 @@ test('a notebook document searches its notes, then on Cmd/Ctrl+K the names of ot
   await expect(page.locator('[data-search-result-item]')).toHaveCount(1);
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(new RegExp(`${createDocumentPath(notebook)}_\\w+$`, 'u'));
-  await expect(zoomBreadcrumbs(page).locator('[aria-current="page"]')).toHaveText('Ribeira');
+  await expect(zoomRoot(page)).toHaveText('Ribeira');
 
   await outline.focus();
   await page.keyboard.press('ControlOrMeta+K');

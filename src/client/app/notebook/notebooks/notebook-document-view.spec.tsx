@@ -17,7 +17,7 @@ vi.mock('#client/app/user-data/user-data', async () => (await import('#tests')).
 
 const notebook = testNotebookEntry('w1', 'Trip');
 
-it('opens the notebook\'s document in the editor, under Home and the notebook\'s name', async () => {
+it('opens the notebook\'s document in the editor, headed by the notebook\'s name under Home', async () => {
   const onClose = vi.fn();
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -30,8 +30,7 @@ it('opens the notebook\'s document in the editor, under Home and the notebook\'s
   expect(await screen.findByRole('heading', { name: 'Trip', level: 1 })).toBeVisible();
   expect(editorProps.at(-1)).toMatchObject({ docId: 'w1', room: 'notebook:w1', accountId: 'test-user' });
 
-  const breadcrumb = screen.getByRole('navigation', { name: 'Breadcrumb' });
-  expect(breadcrumb).toHaveTextContent('Trip');
+  expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toHaveTextContent(/^Home$/u);
   fireEvent.click(screen.getByRole('button', { name: 'Home' }));
   expect(onClose).toHaveBeenCalled();
 });

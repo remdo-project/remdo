@@ -10,8 +10,8 @@ const truncateLabel = (label: string) => {
   return `${label.slice(0, NAVIGATION_LABEL_MAX_LENGTH)}...`;
 };
 
-const renderBreadcrumbs = (props: Parameters<typeof ZoomBreadcrumbs>[0]) =>
-  render(<ZoomBreadcrumbs {...props} />);
+const renderBreadcrumbs = (props: Omit<Parameters<typeof ZoomBreadcrumbs>[0], 'zoomed'> & { zoomed?: boolean }) =>
+  render(<ZoomBreadcrumbs zoomed={props.path.length > 0} {...props} />);
 
 describe('zoom breadcrumbs', () => {
   it('renders a Home crumb that opens Home when provided', () => {
@@ -41,28 +41,35 @@ describe('zoom breadcrumbs', () => {
     expect(screen.queryByRole('button', { name: 'Home' })).toBeNull();
   });
 
-  it('renders the document crumb as the only item at the root', () => {
-    const onSelect = vi.fn();
-    const docLabel = '1234567890123456789012345';
+  it('renders nothing at the root without a Home crumb', () => {
     const { container } = renderBreadcrumbs({
-      docLabel,
+      docLabel: 'project',
       path: [],
-      onSelectNoteId: onSelect,
+      onSelectNoteId: vi.fn(),
+    });
+
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('leads to Home alone at the root, leaving the document to its heading', () => {
+    renderBreadcrumbs({
+      docLabel: 'project',
+      onSelectHome: vi.fn(),
+      path: [],
+      onSelectNoteId: vi.fn(),
     });
 
     const nav = screen.getByRole('navigation', { name: 'Breadcrumb' });
-    expect(within(nav).getByRole('list')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: truncateLabel(docLabel) })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { current: 'page' })).toBeNull();
-    expect(container.querySelector('[data-zoom-crumb=\"ancestor\"]')).toBeNull();
+    expect(within(nav).getAllByRole('listitem')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'project' })).toBeNull();
   });
 
-  it('marks the current note without making it a navigation control', () => {
+  it('lists the document and ancestors, keeping the current note for assistive technology', () => {
     const onSelect = vi.fn();
     const ancestorLabel = 'abcdefghijklmnopqrstuvwxyz';
     const currentLabel = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
     renderBreadcrumbs({
-      docLabel: 'project',
+      docLabel: '1234567890123456789012345',
       path: [
         { noteId: 'note1', label: ancestorLabel },
         { noteId: 'note2', label: currentLabel },
@@ -70,33 +77,52 @@ describe('zoom breadcrumbs', () => {
       onSelectNoteId: onSelect,
     });
 
-    expect(screen.getByRole('button', { name: 'project' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: truncateLabel(ancestorLabel) })).toBeInTheDocument();
     const current = screen.getByText(truncateLabel(currentLabel));
     expect(current).toHaveAttribute('aria-current', 'page');
-    expect(current).not.toHaveAttribute('tabindex');
     expect(screen.queryByRole('button', { name: truncateLabel(currentLabel) })).toBeNull();
-    current.click();
-    expect(onSelect).not.toHaveBeenCalled();
-
-    screen.getByRole('button', { name: 'project' }).click();
+    screen.getByRole('button', { name: truncateLabel('1234567890123456789012345') }).click();
     screen.getByRole('button', { name: truncateLabel(ancestorLabel) }).click();
 
     expect(onSelect).toHaveBeenNthCalledWith(1, null);
     expect(onSelect).toHaveBeenNthCalledWith(2, 'note1');
   });
 
-  it('includes a top-level zoom root after the document crumb', () => {
-    const onSelect = vi.fn();
+  it('lists only the document above a top-level zoom root', () => {
     renderBreadcrumbs({
       docLabel: 'project',
       path: [{ noteId: 'note1', label: 'note1' }],
+      onSelectNoteId: vi.fn(),
+    });
+
+    const nav = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(within(nav).getAllByRole('button').map(button => button.textContent)).toEqual(['project']);
+  });
+
+  it('keeps the document crumb while a zoom route waits for its note', () => {
+    const onSelect = vi.fn();
+    renderBreadcrumbs({
+      docLabel: 'project',
+      path: [],
+      zoomed: true,
       onSelectNoteId: onSelect,
     });
 
-    expect(screen.getByRole('button', { name: 'project' })).toBeInTheDocument();
-    expect(screen.getByText('note1')).toHaveAttribute('aria-current', 'page');
-    expect(screen.queryByRole('button', { name: 'note1' })).toBeNull();
+    screen.getByRole('button', { name: 'project' }).click();
+    expect(onSelect).toHaveBeenCalledWith(null);
+  });
+
+  it('hides the current note visually unless its heading is hidden', () => {
+    const props = {
+      docLabel: 'project',
+      path: [{ noteId: 'note1', label: 'note1' }],
+      onSelectNoteId: vi.fn(),
+    };
+    const { rerender } = renderBreadcrumbs(props);
+    const hiddenItem = screen.getByText('note1').closest('li')!;
+    expect(hiddenItem.className).not.toBe('');
+
+    rerender(<ZoomBreadcrumbs {...props} showCurrent zoomed />);
+    expect(screen.getByText('note1').closest('li')!.className).toBe('');
   });
 
   it('uses shared fallback labels for empty ancestor crumbs', () => {

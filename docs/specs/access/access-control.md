@@ -194,7 +194,7 @@ The link view shows the notebook read-only under the site header: its title,
 **Shared by** its owner's name, and a banner stating that it is viewed with a
 link, read-only, with **Sign in** when signed out, or that it isn't added to the
 visitor's notebooks when signed in. It offers zooming and searching the
-document; the breadcrumb starts at the notebook, after **Home** when signed in.
+document; its [breadcrumb](../outliner/zoom.md#breadcrumbs) offers **Home** only when signed in.
 It offers no editing toolbar, sharing, status, or menu action that changes
 anything, and keeps nothing of the notebook on the device. Its **Sign in**
 returns to the link: the key waits in the tab, never in sign-in's address, and

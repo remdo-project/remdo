@@ -1,5 +1,5 @@
 import type { ListItemNode, ListNode } from '@lexical/list';
-import { $isListItemNode } from '@lexical/list';
+import { $createListItemNode, $isListItemNode } from '@lexical/list';
 import type { LexicalNode, RangeSelection } from 'lexical';
 import { $autoExpandIfFolded, $isNoteFolded, $setNoteFolded } from '#client/editor/outline/fold-state';
 import { $getOrCreateChildList, getNodesForNote, insertBefore } from '#client/editor/outline/list-structure';
@@ -25,6 +25,18 @@ export function $insertFirstNotes(list: ListNode, nodes: LexicalNode[]): void {
     return;
   }
   list.append(...nodes);
+}
+
+export function $addFirstNote(list: ListNode): ListItemNode {
+  const note = $createListItemNode();
+  $insertFirstNotes(list, [note]);
+  $placeNotes([note]);
+  return note;
+}
+
+/** Puts the caret at the start of the first note of `list`, adding an empty one when it holds none. */
+export function $focusFirstNote(list: ListNode): void {
+  $selectItemEdge(getFirstDescendantListItem(list) ?? $addFirstNote(list), 'start');
 }
 
 export function $splitContentItemAtSelection(

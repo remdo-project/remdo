@@ -3,7 +3,7 @@
   margin: 0 auto;
   box-sizing: border-box;
   position: relative;
-  padding: var(--mantine-spacing-lg) var(--remdo-body-inset);
+  padding: 0 var(--remdo-body-inset) var(--mantine-spacing-lg);
   --note-control-size: var(--menu-icon-size);
   --note-control-gap: 0.35rem;
   --note-controls-strip-width: calc(var(--note-control-size) * 2 + var(--note-control-gap));
@@ -46,7 +46,6 @@
    `.remdo-outline` so any surface (the editor, the search result preview) renders
    notes identically. `.editor-root` carries this class plus editor-only chrome. */
 .remdo-outline {
-  --remdo-indent: var(--mantine-spacing-xs);
   --remdo-nested-indent: 0.875rem;
   --bullet-width: 0.4em;
   --bullet-gap: 0.6em;
@@ -284,6 +283,19 @@
 
 .remdo-outline li.list-item[data-heading-level] > * {
   font-size: calc(var(--heading-scale, 1) * 1em);
+}
+
+/* The zoom root heads its view, so it takes the location title's size over any heading level.
+   Top alignment keeps the larger text from growing the row past its line height. */
+.editor-root li.list-item[data-zoom-root='true'] {
+  --list-line-height: calc(var(--remdo-location-title-size) * var(--remdo-location-title-line-height));
+  font-weight: 700;
+  line-height: var(--list-line-height);
+}
+
+.editor-root li.list-item[data-zoom-root='true'] > * {
+  font-size: var(--remdo-location-title-size);
+  vertical-align: top;
 }
 
 .remdo-outline li.list-item[data-number],

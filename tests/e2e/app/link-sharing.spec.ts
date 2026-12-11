@@ -1,6 +1,6 @@
 import { attachPageGuards, expect, test } from '#e2e/fixtures';
 import { ensureReady } from '../editor/_support/bridge';
-import { noteRow, zoomBreadcrumbs } from '../editor/_support/locators';
+import { noteRow, zoomRoot } from '../editor/_support/locators';
 import { openNoteMenu } from '../editor/_support/menu';
 import { createAuthenticatedContext } from '../_support/auth-context';
 import { accountNotebooks, createUserNotebook } from '../_support/documents';
@@ -61,7 +61,7 @@ test('a signed-out visitor reads a notebook through its link until the owner res
     await menu.item('zoom').click();
     await expect(visitor).toHaveURL(new RegExp(`/n/${id}_\\w+${new URL(link).hash}$`, 'u'));
     await visitor.reload();
-    await expect(zoomBreadcrumbs(visitor).locator('[aria-current="page"]')).toHaveText('Day one');
+    await expect(zoomRoot(visitor)).toHaveText('Day one');
     await expect(noteRow(visitor, 'Alfama')).toBeVisible();
     await expect(noteRow(visitor, 'Day two')).toBeHidden();
     await expect(visitor.getByRole('button', { name: 'Bold' })).toHaveCount(0);

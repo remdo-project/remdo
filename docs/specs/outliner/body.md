@@ -72,14 +72,17 @@ Within a body, keys behave as follows:
    would if the body were not there (the next or previous note in
    [document order](./note-model.md#definitions)). But once the caret is inside
    a body, any arrow that crosses a boundary leaves it. The only ways into a
-   body are the add/focus gesture and clicking.
+   body are the add/focus gesture and clicking. In a document holding no note,
+   `ArrowDown` on the last line of its last body adds an empty first note and
+   moves the caret into it.
 2. **`Enter` inserts a line break.** Inside a body, `Enter` adds a newline (the
    body is multi-line), rather than creating a note as it does in note content.
 3. **`Cmd/Ctrl+A` is local.** Inside a body it selects that body's text only and
    never advances the [selection ladder](./selection.md#the-selection-ladder).
 4. **`Esc` leaves the body.** Inside a body it returns the caret to the end of
    the owning note's content — the deliberate way out, since arrows only leave
-   across a boundary. A pending [structural selection](./selection.md#selection-states)
+   across a boundary. `Shift+Enter` does the same, so the add gesture's key
+   moves between a note and its body. A pending [structural selection](./selection.md#selection-states)
    collapses first.
 
 ## Lifecycle

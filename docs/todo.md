@@ -470,11 +470,10 @@ removal; an accepted interface change must still keep ChatGPT's published contra
   view's hrefs into its notebook carry its key, so new tabs and copied
   addresses keep it.
 
-- **Touch and menu entry for note bodies.** [Body](specs/outliner/body.md#core-behavior)
-  creation is reachable only through `Shift+Enter`, so touch devices cannot add
-  a body at all, and iOS hardware keyboards can report `Enter` as
-  `Shift+Enter` when auto-capitalization fires. Add an add/focus-body action to
-  the [note menu](specs/outliner/menu.md) and the
+- **Touch and menu entry for note bodies.** Tapping opens an existing
+  [body](specs/outliner/body.md#core-behavior), but adding one takes
+  `Shift+Enter`, which a touch keyboard offers at most as Shift then Return on
+  iOS. Add an add-body action to the [note menu](specs/outliner/menu.md) and the
   [mobile toolbar](specs/outliner/mobile-toolbar.md#actions) with the same
   add-or-focus semantics as the key gesture, and cover both surfaces.
 
