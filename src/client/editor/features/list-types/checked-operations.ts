@@ -6,39 +6,37 @@ import { applyOperations, Refusal, Unchanged } from '../../../../headless/outlin
 import { $readTree } from '../../../../headless/outline-tree/read';
 import type { Document } from '../../../../headless/outline-tree/tree';
 
-/** `tree` with each target and its descendants set as Set checked does, with the first Refusal of a target it skips. */
-function checkedTargets(tree: Document, targets: readonly string[], checked: boolean): [Document, Refusal | undefined] {
-  let refusal: Refusal | undefined;
-  const changed = targets.reduce((current, target) => {
-    try {
-      return applyOperations(current, [{ op: 'setChecked', target, checked }]).tree;
-    } catch (error) {
-      if (!(error instanceof Refusal)) throw error;
-      if (!(error instanceof Unchanged)) refusal ??= error;
-      return current;
-    }
-  }, tree);
-  return [changed, refusal];
-}
-
 /**
  * `tree` with the targets checked, unchecked, or toggled: unchecked when checking would change none of them.
  * A target Set checked refuses keeps its state; when that leaves every target unchanged, the Refusal is thrown.
+ * `completed` holds the targets a check changed.
  */
-export function checkedTree(tree: Document, targets: readonly string[], state: SetNoteCheckedPayload['state']): Document {
+export function checkedTree(tree: Document, targets: readonly string[], state: SetNoteCheckedPayload['state']) {
   let refusal: Refusal | undefined;
   for (const checked of state === 'toggle' ? [true, false] : [state === 'checked']) {
-    const [changed, refused] = checkedTargets(tree, targets, checked);
-    if (changed !== tree) return changed;
-    refusal ??= refused;
+    let changed = tree;
+    const completed = new Set<string>();
+    for (const target of targets) {
+      try {
+        changed = applyOperations(changed, [{ op: 'setChecked', target, checked }]).tree;
+        if (checked) completed.add(target);
+      } catch (error) {
+        if (!(error instanceof Refusal)) throw error;
+        if (!(error instanceof Unchanged)) refusal ??= error;
+      }
+    }
+    if (changed !== tree) return { changed, completed };
   }
   if (refusal) throw refusal;
-  return tree;
+  return { changed: tree, completed: new Set<string>() };
 }
 
-/** Set the targets' checked state as one change; a Refusal changes nothing. */
-export function $setNotesChecked(targets: readonly ListItemNode[], state: SetNoteCheckedPayload['state']): void {
+/** Set checked state in one edit and return the targets newly completed by it. */
+export function $setNotesChecked(targets: readonly ListItemNode[], state: SetNoteCheckedPayload['state']): ListItemNode[] | null {
   const tree = $readTree();
-  const changed = checkedTree(tree, targets.map($requireContentItemNoteId), state);
-  if (changed !== tree) $applyTree(changed, tree);
+  const ids = targets.map($requireContentItemNoteId);
+  const { changed, completed } = checkedTree(tree, ids, state);
+  if (changed === tree) return null;
+  $applyTree(changed, tree);
+  return targets.filter((_, index) => completed.has(ids[index]!));
 }

@@ -196,10 +196,14 @@
    zoom root or its children are flattened into the zoomed view. */
 .editor-root
   li.list-item[data-folded='true']:not([data-zoom-root='true'])
-  + li.list-nested-item:not([data-zoom-flatten='true'])
-  > :is(ul, ol)
-  > li:not(.note-body) {
-  display: none;
+  + li.list-nested-item:not([data-zoom-flatten='true']) {
+  /* The repeated folded test rejects unfolded lists before :has scans every
+     child, which otherwise makes restyling a long child list quadratic. */
+  &:not(:has(> :is(ul, ol) > .note-body)),
+  > :is(ul, ol):is(li[data-folded='true'] + li > *):has(> .note-body) > li:not(.note-body) {
+    display: none;
+    interactivity: inert;
+  }
 }
 
 .editor-root li.list-item[data-folded='true'] {
@@ -352,7 +356,7 @@
    so the dim step stops at dark-2, which still clears the 4.5:1 contrast floor. */
 .remdo-outline
   li.list-nested-item[data-note-under-checked='true']
-  li.list-item:not([data-note-checked='true']) {
+  li.list-item:not(.list-nested-item, .note-body, [data-note-checked='true']) {
   color: var(--mantine-color-dark-2);
 }
 

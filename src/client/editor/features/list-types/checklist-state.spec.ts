@@ -1,4 +1,5 @@
 import { $getNoteById, $getNoteByText, getNoteElement, meta, placeCaretAtNote, selectNoteRange, setRawNoteCheckedState } from '#tests';
+import { $isNoteFolded } from '#client/editor/outline/fold-state';
 import { $getNoteChecked } from '#client/editor/outline/note-state';
 import { $createTextNode } from 'lexical';
 import { expect, it } from 'vitest';
@@ -82,6 +83,17 @@ it('excludes the location heading from selection toggling while its body still t
   });
   await remdo.dispatchCommand(SET_NOTE_CHECKED_COMMAND, { state: 'toggle' });
   expect(checkedStates(remdo, 'note2', 'note3')).toEqual([true, true]);
+  expect(remdo.editor.read(() => $isNoteFolded($getNoteById('note2')))).toBe(false);
+});
+
+it('reverses a range toggle that folded a completed target', meta({ fixture: 'tree-complex' }), async ({ remdo }) => {
+  await selectNoteRange(remdo, 'note2', 'note4');
+  await remdo.dispatchCommand(SET_NOTE_CHECKED_COMMAND, { state: 'toggle' });
+  expect(checkedStates(remdo, 'note2', 'note3', 'note4')).toEqual([true, true, true]);
+  expect(remdo.editor.read(() => $isNoteFolded($getNoteById('note2')))).toBe(true);
+
+  await remdo.dispatchCommand(SET_NOTE_CHECKED_COMMAND, { state: 'toggle' });
+  expect(checkedStates(remdo, 'note2', 'note3', 'note4')).toEqual([undefined, undefined, undefined]);
 });
 
 it('completes a partly checked subtree instead of clearing it', meta({ fixture: 'tree-complex' }), async ({ remdo }) => {
@@ -282,6 +294,7 @@ it('changes the other targets of a range when one would be checked with no text 
   await selectNoteRange(remdo, 'a', 'c');
   await remdo.dispatchCommand(SET_NOTE_CHECKED_COMMAND, { state: 'checked' });
   expect(checkedStates(remdo, 'a', 'b', 'x', 'c')).toEqual([true, undefined, undefined, true]);
+  expect(remdo.editor.read(() => $isNoteFolded($getNoteById('b')))).toBe(false);
 
   await selectNoteRange(remdo, 'a', 'c');
   await remdo.dispatchCommand(SET_NOTE_CHECKED_COMMAND, { state: 'toggle' });

@@ -2,7 +2,7 @@ import type { ListNode } from '@lexical/list';
 import { ListItemNode } from '@lexical/list';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { useEffect, useRef } from 'react';
-import type { LexicalEditor } from 'lexical';
+import type { EditorState, LexicalEditor } from 'lexical';
 import { $getNodeByKey, $getSelection, $isRangeSelection, COMMAND_PRIORITY_LOW } from 'lexical';
 
 import { $isNoteFolded, $setNoteFolded } from '#client/editor/outline/fold-state';
@@ -14,11 +14,12 @@ import { $resolveNoteForSelectionPoint } from '#client/editor/outline/selection/
 import { isChildrenWrapper } from '#client/editor/outline/list-structure';
 import { $selectItemEdge } from '#client/editor/outline/selection/caret';
 import type { OutlineSelection } from '#client/editor/outline/selection/model';
-import { $resolveStructuralItemsFromRange } from '#client/editor/outline/selection/range';
+import { $resolveStructuralHeadsFromRange } from '#client/editor/outline/selection/range';
 import { installOutlineSelectionHelpers } from '#client/editor/outline/selection/store';
 import { isContentDescendantOf, noteHasChildren } from '#client/editor/outline/selection/tree';
 
-const FOLD_ATTR = 'folded';
+import { $canOfferFold } from './fold-offer';
+import { setFoldDisclosure } from './fold-disclosure';
 
 const collectFoldedKeys = (list: ListNode, keys: Set<string>): void => {
   forEachContentItemInOutline(list, (item) => {
@@ -77,15 +78,8 @@ const $shouldCollapseSelection = (
   foldedItem: ListItemNode
 ): boolean => {
   if (outlineSelection?.kind === 'structural' && outlineSelection.range) {
-    for (const contentItem of $resolveStructuralItemsFromRange(outlineSelection.range)) {
-      if (contentItem.getKey() === foldedItem.getKey()) {
-        continue;
-      }
-      if (isContentDescendantOf(contentItem, foldedItem)) {
-        return true;
-      }
-    }
-    return false;
+    return $resolveStructuralHeadsFromRange(outlineSelection.range)
+      .some((head) => !head.is(foldedItem) && isContentDescendantOf(head, foldedItem));
   }
 
   if (!$isRangeSelection(selection)) {
@@ -116,29 +110,18 @@ export function FoldingPlugin() {
   useEffect(() => {
     installOutlineSelectionHelpers(editor);
 
-    const applyFoldedAttributes = (nextFoldedKeys: Set<string>) => {
+    const applyFoldedAttributes = (nextFoldedKeys: Set<string>, prevEditorState?: EditorState) => {
       const previous = foldedKeysRef.current;
-
-      for (const key of previous) {
-        if (nextFoldedKeys.has(key)) {
-          continue;
-        }
+      const changedKeys = [...previous, ...nextFoldedKeys].filter((key) => previous.has(key) !== nextFoldedKeys.has(key));
+      // Loads and bulk folds apply instantly rather than measuring every subtree.
+      const animate = changedKeys.length === 1
+        && (prevEditorState?.read(() => $getNodeByKey(changedKeys[0]!) !== null) ?? false);
+      for (const key of changedKeys) {
         const element = editor.getElementByKey(key);
         if (element instanceof HTMLElement) {
-          delete element.dataset[FOLD_ATTR];
+          setFoldDisclosure(element, nextFoldedKeys.has(key), animate);
         }
       }
-
-      for (const key of nextFoldedKeys) {
-        if (previous.has(key)) {
-          continue;
-        }
-        const element = editor.getElementByKey(key);
-        if (element instanceof HTMLElement) {
-          element.dataset[FOLD_ATTR] = 'true';
-        }
-      }
-
       foldedKeysRef.current = nextFoldedKeys;
     };
 
@@ -188,18 +171,8 @@ export function FoldingPlugin() {
       }
     });
 
-    const unregisterUpdate = editor.registerUpdateListener(({ editorState }) => {
-      const { nextFoldedKeys } = editorState.read(() => {
-        const nextFoldedKeys = new Set<string>();
-        const rootList = $resolveRootContentList();
-        if (!rootList) {
-          return { nextFoldedKeys };
-        }
-        collectFoldedKeys(rootList, nextFoldedKeys);
-        return { nextFoldedKeys };
-      });
-
-      applyFoldedAttributes(nextFoldedKeys);
+    const unregisterUpdate = editor.registerUpdateListener(({ editorState, prevEditorState }) => {
+      applyFoldedAttributes(readFoldedKeys(editorState), prevEditorState);
     });
 
     const unregisterRootListener = editor.registerRootListener(() => {
@@ -211,10 +184,7 @@ export function FoldingPlugin() {
       ({ state, noteItemKey }) => {
         const node = $getNodeByKey(noteItemKey);
         const contentItem = node ? resolveContentItemFromNode(node) : null;
-        if (!contentItem) {
-          return false;
-        }
-        if (!noteHasChildren(contentItem)) {
+        if (!contentItem || !$canOfferFold(editor, contentItem)) {
           return false;
         }
         if (state === 'toggle') {

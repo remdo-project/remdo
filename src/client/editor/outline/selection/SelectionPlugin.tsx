@@ -176,12 +176,24 @@ export function SelectionPlugin() {
       }, { tag: 'kind' in action ? [PROGRESSIVE_SELECTION_TAG, SNAP_SELECTION_TAG] : SNAP_SELECTION_TAG });
     });
 
+    // Layout can change after the update that measured the overlay, as when a
+    // fold animates. The root keeps its min-height, so only its list resizes.
+    let highlighted: { range: OutlineSelectionRange; content: Element } | null = null;
+    const contentResizeObserver = new ResizeObserver(() => {
+      if (highlighted) updateStructuralOverlay(editor, highlighted.range, true, STRUCTURAL_OVERLAY);
+    });
     const renderStructuralHighlight = (
       range: OutlineSelectionRange | null,
       isActive: boolean,
       rootElement = editor.getRootElement()
     ) => {
       updateStructuralOverlay(editor, range, isActive, STRUCTURAL_OVERLAY, rootElement);
+      const content = isActive && range ? rootElement?.firstElementChild ?? null : null;
+      if (content !== (highlighted?.content ?? null)) {
+        contentResizeObserver.disconnect();
+        if (content) contentResizeObserver.observe(content);
+      }
+      highlighted = range && content ? { range, content } : null;
     };
 
     const unregisterRootListener = editor.registerRootListener((rootElement, previousRootElement) => {
@@ -483,6 +495,7 @@ export function SelectionPlugin() {
       ownerDocument.removeEventListener('pointerdown', clearReactiveMotion, true);
       clearTimeout(handoffTimer);
       renderStructuralHighlight(null, false);
+      contentResizeObserver.disconnect();
       unregisterProgressionListener();
       unregisterSelectAll();
       for (const unregister of unregisterHorizontalArrows) unregister();

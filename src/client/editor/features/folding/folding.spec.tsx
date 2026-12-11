@@ -1,4 +1,4 @@
-import { $getNoteByText, getNoteElement, getNoteKey, meta, placeCaretAtNote, pressKey, readCaretNoteId } from '#tests';
+import { $getNoteByText, getNoteElement, getNoteKey, meta, placeCaretAtNote, pressKey, readCaretNoteId, selectNoteRange } from '#tests';
 import { act, waitFor } from '@testing-library/react';
 import { describe, expect, it, onTestFinished } from 'vitest';
 
@@ -153,6 +153,20 @@ describe('folding (docs/specs/outliner/folding.md)', () => {
           - note2
       - note3
     `);
+  });
+
+  it('keeps a selected note range that includes the folded note', meta({ fixture: 'tree-complex' }), async ({ remdo }) => {
+    await selectNoteRange(remdo, 'note2', 'note4');
+    await remdo.dispatchCommand(SET_NOTE_FOLD_COMMAND, { state: 'folded', noteItemKey: getNoteKey(remdo, 'note2') });
+
+    expect(remdo).toMatchSelection({ state: 'structural', notes: ['note2', 'note3', 'note4'] });
+  });
+
+  it('collapses a selected note range that the folded note hides', meta({ fixture: 'tree-complex' }), async ({ remdo }) => {
+    await selectNoteRange(remdo, 'note2', 'note4');
+    await remdo.dispatchCommand(SET_NOTE_FOLD_COMMAND, { state: 'folded', noteItemKey: getNoteKey(remdo, 'note1') });
+
+    expect(remdo).toMatchSelection({ state: 'caret', note: 'note1' });
   });
 
   it('folds the document view to a specific level and clears it with 0', meta({ fixture: 'tree-complex' }), async ({ remdo }) => {
