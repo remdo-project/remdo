@@ -25,7 +25,9 @@ only; it never changes the underlying outline structure or note identities.
 4. Folding is saved per note and synced in collaboration; undo/redo restores it
    like any other edit.
 5. If folding would hide the active selection, it collapses to the folded note
-   (caret at end of its text). Hidden descendants are not selectable.
+   (caret at end of its text). Hidden descendants are not selectable. A
+   [selected note range](./selection.md#note-ranges) is hidden only when its
+   notes are; one that includes the folded note keeps its selection.
 6. If the viewer's editing command inserts or moves a child under a folded
    parent, the parent auto-expands. If a note loses its last child, it is no
    longer folded.

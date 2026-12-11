@@ -148,7 +148,10 @@ export function NoteControlsPlugin() {
         return;
       }
       const zoomRoot = root.querySelector<HTMLElement>('[data-zoom-root]');
-      observeLayout(zoomRoot ? [root, element, zoomRoot] : [root, element]);
+      // The root keeps its min-height, so a content height change, such as an
+      // animating fold above the row, resizes only its list.
+      const content = root.firstElementChild;
+      observeLayout([root, element, ...[content, zoomRoot].filter((item) => item instanceof HTMLElement)]);
       setControls({ ...layout, ...noteState });
     };
 

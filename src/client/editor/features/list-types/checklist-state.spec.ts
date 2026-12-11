@@ -86,6 +86,16 @@ it('excludes the location heading from selection toggling while its body still t
   expect(remdo.editor.read(() => $isNoteFolded($getNoteById('note2')))).toBe(false);
 });
 
+it('reverses a range toggle that folded a completed target', meta({ fixture: 'tree-complex' }), async ({ remdo }) => {
+  await selectNoteRange(remdo, 'note2', 'note4');
+  await remdo.dispatchCommand(SET_NOTE_CHECKED_COMMAND, { state: 'toggle' });
+  expect(checkedStates(remdo, 'note2', 'note3', 'note4')).toEqual([true, true, true]);
+  expect(remdo.editor.read(() => $isNoteFolded($getNoteById('note2')))).toBe(true);
+
+  await remdo.dispatchCommand(SET_NOTE_CHECKED_COMMAND, { state: 'toggle' });
+  expect(checkedStates(remdo, 'note2', 'note3', 'note4')).toEqual([undefined, undefined, undefined]);
+});
+
 it('completes a partly checked subtree instead of clearing it', meta({ fixture: 'tree-complex' }), async ({ remdo }) => {
   // note2 is checked while its child note3 is not: the subtree is mixed.
   await setRawNoteCheckedState(remdo, 'note2', true);

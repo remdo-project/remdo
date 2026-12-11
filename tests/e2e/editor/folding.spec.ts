@@ -33,6 +33,27 @@ test.describe('Folding', () => {
     await expect(grandchild).toHaveCSS('color', textColor);
   });
 
+  test('a checked range stays selected and its highlight follows the fold', async ({ page, editor }) => {
+    await editor.load('tree-complex');
+    await setCaretAtText(page, 'note2', 0);
+    for (let step = 0; step < 3; step++) await page.keyboard.press('Shift+ArrowDown');
+    await page.keyboard.press('Control+Enter');
+    await expect(noteRow(page, 'note2')).toHaveAttribute('data-folded', 'true');
+
+    const highlightGap = async () => {
+      const height = await editorLocator(page).locator('.editor-root').evaluate((root) =>
+        Number.parseFloat(root.style.getPropertyValue('--structural-selection-height')));
+      const first = (await noteRow(page, 'note2').boundingBox())!;
+      const last = (await noteRow(page, 'note4').boundingBox())!;
+      return Math.abs(height - (last.y + last.height - first.y));
+    };
+    await expect.poll(highlightGap).toBeLessThan(1);
+
+    await page.keyboard.press('Control+Enter');
+    await expect(noteRow(page, 'note4')).not.toHaveAttribute('data-note-checked', 'true');
+    await expect(noteRow(page, 'note2')).not.toHaveAttribute('data-note-checked', 'true');
+  });
+
   test('toggles folding via double-shift then F and hides descendants', async ({ page, editor }) => {
     await editor.load('tree');
 

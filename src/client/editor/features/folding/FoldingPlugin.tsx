@@ -14,7 +14,7 @@ import { $resolveNoteForSelectionPoint } from '#client/editor/outline/selection/
 import { isChildrenWrapper } from '#client/editor/outline/list-structure';
 import { $selectItemEdge } from '#client/editor/outline/selection/caret';
 import type { OutlineSelection } from '#client/editor/outline/selection/model';
-import { $resolveStructuralItemsFromRange } from '#client/editor/outline/selection/range';
+import { $resolveStructuralHeadsFromRange } from '#client/editor/outline/selection/range';
 import { installOutlineSelectionHelpers } from '#client/editor/outline/selection/store';
 import { isContentDescendantOf, noteHasChildren } from '#client/editor/outline/selection/tree';
 
@@ -78,15 +78,8 @@ const $shouldCollapseSelection = (
   foldedItem: ListItemNode
 ): boolean => {
   if (outlineSelection?.kind === 'structural' && outlineSelection.range) {
-    for (const contentItem of $resolveStructuralItemsFromRange(outlineSelection.range)) {
-      if (contentItem.getKey() === foldedItem.getKey()) {
-        continue;
-      }
-      if (isContentDescendantOf(contentItem, foldedItem)) {
-        return true;
-      }
-    }
-    return false;
+    return $resolveStructuralHeadsFromRange(outlineSelection.range)
+      .some((head) => !head.is(foldedItem) && isContentDescendantOf(head, foldedItem));
   }
 
   if (!$isRangeSelection(selection)) {

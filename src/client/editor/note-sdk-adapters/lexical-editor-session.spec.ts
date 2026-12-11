@@ -640,8 +640,7 @@ describe('lexical editor session', () => {
       expect(['note2', 'note3', 'note4', 'note6', 'note7'].map((id) => editorSession.noteRef(id).getChecked()))
         .toEqual([true, true, true, false, false]);
     });
-    // Completing note2 folded it around the selected note3.
-    expect(remdo).toMatchSelection({ state: 'caret', note: 'note2' });
+    expect(remdo).toMatchSelection({ state: 'structural', notes: ['note2', 'note3', 'note4'] });
   });
 
   it('converts only the addressed child list and preserves checked state and deeper lists', meta({ fixture: 'tree-complex' }), async ({ remdo }) => {
