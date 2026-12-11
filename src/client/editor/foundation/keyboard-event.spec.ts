@@ -32,4 +32,14 @@ describe('the iOS Shift tracker', () => {
     target.dispatchEvent(new FocusEvent('blur'));
     expect(isShiftPressed(press(target, 'keydown', 'Enter', true))).toBe(false);
   });
+
+  it('keeps a held Shift while focus moves within the target', () => {
+    const target = document.createElement('div');
+    const field = target.appendChild(document.createElement('input'));
+    const isShiftPressed = trackShift(target);
+
+    press(target, 'keydown', 'Shift', true);
+    field.dispatchEvent(new FocusEvent('blur'));
+    expect(isShiftPressed(press(target, 'keydown', 'Enter', true))).toBe(true);
+  });
 });

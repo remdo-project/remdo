@@ -21,7 +21,8 @@ export function trackShift(target: EventTarget): (event: KeyboardEvent) => boole
     const { key, shiftKey } = event as KeyboardEvent;
     if (!shiftKey || key === 'CapsLock') held = false;
   }, true);
-  target.addEventListener('blur', () => { held = false; }, true);
+  // Only the target's own blur can swallow Shift's keyup; focus moving between its descendants can't.
+  target.addEventListener('blur', (event) => { if (event.target === target) held = false; }, true);
   return event => held && event.shiftKey;
 }
 

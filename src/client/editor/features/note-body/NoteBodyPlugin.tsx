@@ -218,7 +218,8 @@ export function NoteBodyPlugin() {
       if ((direction === 'up' || direction === 'down') && isAnyPopupActive(editor)) {
         return false;
       }
-      // Plain arrows: inside a body the caret leaves freely (native); only skip
+      // Plain arrows: inside a body the caret leaves freely (native), except Down
+      // off a noteless document's last body, which has nowhere to go; only skip
       // when entering from outside, so an arrow never lands in a body.
       const body = $getActiveNoteBody();
       if (body) {
@@ -257,9 +258,10 @@ export function NoteBodyPlugin() {
         COMMAND_PRIORITY_CRITICAL
       ),
       // Enter inside a body inserts a line break (the body is multi-line);
-      // Shift+Enter on a note adds or focuses its body. Registered at HIGH (not
-      // CRITICAL) so an open typeahead — e.g. the `@` link picker — confirms its
-      // option on Enter first, matching how note insertion defers to the picker.
+      // Shift+Enter on a note adds or focuses its body, and inside a body leaves
+      // it. Registered at HIGH (not CRITICAL) so an open typeahead — e.g. the `@`
+      // link picker — confirms its option on Enter first, matching how note
+      // insertion defers to the picker.
       editor.registerCommand(
         KEY_ENTER_COMMAND,
         (event) => {
@@ -287,10 +289,11 @@ export function NoteBodyPlugin() {
         },
         COMMAND_PRIORITY_HIGH
       ),
-      // Escape inside a body returns the caret to the end of its owning note —
-      // the deliberate way out, since arrows only leave across a boundary and a
-      // body is otherwise reachable only by gesture or click. Registered at HIGH
-      // so a structural collapse (CRITICAL) still wins when one is pending.
+      // Escape inside a body returns the caret to the end of its owning note, or
+      // to the title for a document's own body — the deliberate way out, since
+      // arrows only leave across a boundary and a body is otherwise reachable
+      // only by gesture or click. Registered at HIGH so a structural collapse
+      // (CRITICAL) still wins when one is pending.
       editor.registerCommand(
         KEY_ESCAPE_COMMAND,
         (event) => {
