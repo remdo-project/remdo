@@ -7,7 +7,9 @@ import { ensureReady } from './_support/bridge';
 import { openNoteMenu } from './_support/menu';
 
 async function marker(page: Page, note: string) {
-  return (await markerCenter(noteRow(page, note)))!;
+  const row = noteRow(page, note);
+  await row.scrollIntoViewIfNeeded();
+  return (await markerCenter(row))!;
 }
 
 async function grab(page: Page, label: string) {
@@ -102,6 +104,7 @@ test('a folded branch counts hidden descendants and a range counts its selected 
   await expect(noteRow(page, 'note3')).toBeVisible();
   await setCaretAtText(page, 'note1');
   await noteRow(page, 'note5').getByText('note5').click({ modifiers: ['Shift'] });
+  await expect(editorLocator(page).locator('.editor-input')).toHaveClass(/editor-input--structural/);
   await grab(page, 'note3');
   const end = await marker(page, 'note6');
   await page.mouse.move(end.x, end.y);
