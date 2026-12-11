@@ -212,7 +212,8 @@ export interface Notes {
   note: (ref: NoteRef) => NoteHandle;
 }
 
-const REF_FIELDS = ['target', 'parent', 'sibling', 'through'] as const;
+/** The fields of an operation that hold references. */
+export const REF_FIELDS = ['target', 'parent', 'sibling', 'through'] as const;
 
 /** `fields` without those left undefined, which an operation would read as given. */
 const given = <T extends object>(fields: T): Partial<T> =>

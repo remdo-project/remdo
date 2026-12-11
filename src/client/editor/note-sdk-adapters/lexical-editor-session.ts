@@ -11,7 +11,7 @@ import {
 } from 'lexical';
 import { useEffect, useMemo } from 'react';
 import type { CallResult, EditorNoteHandle, EditorSession, NoteId, NoteRead, NoteRef, NotesRoute, OpenDocument } from '#note-sdk';
-import { createNotes, NoteRefusal } from '#note-sdk';
+import { createNotes, NoteRefusal, REF_FIELDS } from '#note-sdk';
 import { $applyTree, sameJson } from '../../../headless/outline-tree/apply';
 import { applyOperations, Refusal } from '../../../headless/outline-tree/operations';
 import type { NoteOperation as TreeOperation, OperationResult as TreeResult } from '../../../headless/outline-tree/operations';
@@ -78,7 +78,6 @@ const NO_SERVER: NotesRoute = {
 };
 
 /** The reference fields of an operation, which the tree names by cache ID and the document as null. */
-const REF_FIELDS = ['target', 'parent', 'sibling', 'through'] as const;
 
 /** A tree operation's result with its references as Read gives them. */
 function shownResult(result: TreeResult, tree: Document, notebookId: string): CallResult['results'][number] {
@@ -143,6 +142,12 @@ export function createLexicalEditorSessionRuntime({
   };
 
   const available = () => started && !disposed && sourceReady;
+  const requireAvailable = () => {
+    if (!available()) throw new NoteRefusal('UNAVAILABLE', 'The document is not available.');
+  };
+  const requireEditable = () => {
+    if (!editor.isEditable()) throw new NoteRefusal('PERMISSION_DENIED', 'The notebook is read-only here.');
+  };
 
   /** The note `ref` names in the tree: its cache ID, null for the document, or undefined for none. */
   const localOf = (tree: Document, ref: NoteRef): string | null | undefined => {
@@ -152,19 +157,14 @@ export function createLexicalEditorSessionRuntime({
 
   const readTree = <T>(read: (tree: Document) => T): T => editor.getEditorState().read(() => read($readTree()), { editor });
 
-  const $withFolded = (tree: Document, note: NoteRead): NoteRead => {
-    const cacheId = note.kind === 'outlineNote' ? localOf(tree, note.ref) : null;
-    const item = cacheId ? $findNoteById(cacheId) : null;
-    return {
-      ...note,
-      ...(item ? { folded: $isNoteFolded(item) } : {}),
-      ...(note.children ? { children: note.children.map((child) => $withFolded(tree, child)) } : {}),
-    };
+  const $foldedOf = (cacheId: string): boolean | undefined => {
+    const item = $findNoteById(cacheId);
+    return item ? $isNoteFolded(item) : undefined;
   };
 
   /** The editor's ID of the outline note `ref` names, for an action only such a note of this document takes. */
   const outlineNoteOf = (ref: NoteRef): NoteId => {
-    if (!available()) throw new NoteRefusal('UNAVAILABLE', 'The document is not available.');
+    requireAvailable();
     const found = readTree((tree) => {
       const cacheId = localOf(tree, ref);
       return cacheId === undefined ? undefined : { cacheId, kind: readNotes(tree, docId, cacheId, { depth: 0 })?.kind };
@@ -176,16 +176,16 @@ export function createLexicalEditorSessionRuntime({
 
   const editableNoteOf = (ref: NoteRef): NoteId => {
     const noteId = outlineNoteOf(ref);
-    if (!editor.isEditable()) throw new NoteRefusal('PERMISSION_DENIED', 'The notebook is read-only here.');
+    requireEditable();
     return noteId;
   };
 
   const refused = (error: unknown): unknown => (error instanceof Refusal ? new NoteRefusal(error.code, error.message, error.index) : error);
 
-  const writable = () => started && !disposed && sourceReady && editor.isEditable();
+  const writable = () => available() && editor.isEditable();
 
   const readCanToggleFold = () => {
-    if (!started || disposed || !sourceReady) return false;
+    if (!available()) return false;
     return editor.getEditorState().read(() => {
       const note = $resolveFocusedNote();
       return note ? $canOfferFold(editor, note) : false;
@@ -198,7 +198,7 @@ export function createLexicalEditorSessionRuntime({
   };
 
   const readIncludes = (noteId: NoteId) => {
-    if (!started || disposed || !sourceReady) return false;
+    if (!available()) return false;
     return editor.getEditorState().read(() => {
       const range = editor.selection.get();
       return range?.kind === 'structural' && !!range.range &&
@@ -217,7 +217,7 @@ export function createLexicalEditorSessionRuntime({
   };
 
   const readCapabilityObservation = (): CapabilityValues | null | undefined => {
-    if (!started || disposed || !sourceReady) return null;
+    if (!available()) return null;
     try {
       return {
         canToggleFold: readCanToggleFold(),
@@ -232,7 +232,7 @@ export function createLexicalEditorSessionRuntime({
   };
 
   const toggleFocusedFold = () => {
-    if (disposed || !started || !sourceReady) {
+    if (!available()) {
       return;
     }
     let noteItemKey: string | null;
@@ -270,19 +270,18 @@ export function createLexicalEditorSessionRuntime({
     notebookId: docId,
     holds: (ref) => available() && (ref === `${docId}/${README}` || ref.startsWith(`${docId}_`)),
     read: async (ref, options): Promise<NoteRead> => {
-      if (!available()) throw new NoteRefusal('UNAVAILABLE', 'The document is not available.');
+      requireAvailable();
       const read = readTree((tree) => {
         const cacheId = localOf(tree, ref);
         if (cacheId === undefined) return null;
-        const note = readNotes(tree, docId, cacheId, { depth: options.depth ?? 1, runs: options.runs, viewing: !editor.isEditable() });
-        return note && $withFolded(tree, note);
+        return readNotes(tree, docId, cacheId, { depth: options.depth ?? 1, runs: options.runs, viewing: !editor.isEditable(), folded: $foldedOf });
       });
       if (read === null) throw new NoteRefusal('NOT_FOUND', `ref: no note is ${ref}.`);
       return read;
     },
     call: async (operations, options): Promise<CallResult> => {
-      if (!available()) throw new NoteRefusal('UNAVAILABLE', 'The document is not available.');
-      if (!editor.isEditable()) throw new NoteRefusal('PERMISSION_DENIED', 'The notebook is read-only here.');
+      requireAvailable();
+      requireEditable();
       const local = (tree: Document) => operations.map((operation, index) => {
         const mapped: Record<string, unknown> = { ...operation };
         for (const field of REF_FIELDS) {
@@ -452,7 +451,7 @@ export function createLexicalEditorSessionRuntime({
   const editorSession: EditorSession = {
     documentId: docId,
     search: async (options) => {
-      if (disposed || !started || !sourceReady) {
+      if (!available()) {
         throw new Error('The document is not available for search.');
       }
       return collectLexicalDocumentSearchResults(editor, options);
@@ -489,7 +488,7 @@ export function createLexicalEditorSessionRuntime({
     },
     view: {
       zoomOut: () => {
-        if (started && !disposed && sourceReady) editor.dispatchCommand(ZOOM_OUT_COMMAND, undefined);
+        if (available()) editor.dispatchCommand(ZOOM_OUT_COMMAND, undefined);
       },
       foldToLevel: (level) => {
         if (writable()) editor.dispatchCommand(FOLD_VIEW_TO_LEVEL_COMMAND, { level });

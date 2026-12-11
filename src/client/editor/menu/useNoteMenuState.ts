@@ -11,6 +11,10 @@ interface NoteMenuState {
   childListTypeChanges: readonly NoteListType[];
 }
 
+const sameState = (a: NoteMenuState | null, b: NoteMenuState | null) =>
+  a === b || (a !== null && b !== null && a.folded === b.folded && a.hasOutlineChildren === b.hasOutlineChildren
+    && a.childListTypeChanges.join() === b.childListTypeChanges.join());
+
 /** The menu's view of note `noteId`: undefined until known, null once the note is gone. */
 export function useNoteMenuState(session: EditorSession, noteId: NoteId): NoteMenuState | null | undefined {
   const [known, setKnown] = useState<{ noteId: NoteId; state: NoteMenuState | null } | null>(null);
@@ -41,7 +45,8 @@ export function useNoteMenuState(session: EditorSession, noteId: NoteId): NoteMe
       } catch {
         state = null;
       }
-      if (current) setKnown({ noteId, state });
+      // Keeping the previous view while nothing in it changed spares the menu a render per edit.
+      if (current) setKnown((known) => (known?.noteId === noteId && sameState(known.state, state) ? known : { noteId, state }));
     };
     void check();
     const unsubscribe = session.subscribe(() => void check());

@@ -7,7 +7,7 @@ import { bodySource, textOf } from '../text-format/write';
 import { $applyTree, sameJson } from './apply';
 import { $readTree, isNumbered } from './read';
 import { idsOf, inOrder, trackCacheIds } from './track';
-import { isStruck, withStrike } from './runs';
+import { isChecked, isStruck, withStrike } from './runs';
 import type { Body, Document, Marker, OutlineNote, TreeNote } from './tree';
 
 type ListType = 'bullet' | 'number' | 'check' | 'heading';
@@ -75,8 +75,6 @@ const startOf = (note: TreeNote | undefined) => (note?.kind === 'outline' && not
 const starting = (note: TreeNote, start: number | null): TreeNote => ({ ...(note as OutlineNote), marker: { kind: 'number', start } });
 /** Whether `note` has a start of 1 heading a list, which the file reads as no start. */
 const unreadStart = (note: TreeNote | undefined, previous: TreeNote | undefined) => startOf(note) === 1 && !isNumbered(previous);
-
-const isChecked = (note: OutlineNote) => (note.checkbox === null ? isStruck(note.runs) : note.checkbox === 'checked');
 
 function freshId(live: Set<string>): string {
   const id = createNoteIdAvoiding(live);

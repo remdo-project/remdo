@@ -47,7 +47,7 @@ export function NoteMenu({ noteId, session, editorRoot, closeMenu, focusRoot, ed
   // Folding does not offer the zoom root, whose children stay visible anyway.
   const canToggleFold = editable && !!state?.hasOutlineChildren && noteId !== zoomNoteId;
 
-  const runAction = (operation: () => void | Promise<void>) => {
+  const runAction = (operation: () => unknown) => {
     focusRoot();
     // A collaborator may change the note after the menu opened; that race is not a failure.
     void Promise.resolve(operation()).catch((error: unknown) => {
@@ -64,7 +64,7 @@ export function NoteMenu({ noteId, session, editorRoot, closeMenu, focusRoot, ed
   const triggerZoomOut = () => runAction(view.zoomOut);
   const triggerFoldViewToLevel = (level: number) => runAction(() => view.foldToLevel(level));
   const convertChildList = (listType: NoteListType) =>
-    runAction(() => note.setListType(listType).then(() => {}));
+    runAction(() => note.setListType(listType));
   const actions = {
     foldViewToLevel: editable ? triggerFoldViewToLevel : undefined,
     toggleFold: canToggleFold ? triggerFoldToggle : undefined,

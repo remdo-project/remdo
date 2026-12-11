@@ -25,7 +25,7 @@ function checkedTargets(tree: Document, targets: readonly string[], checked: boo
  * `tree` with the targets checked, unchecked, or toggled: unchecked when checking would change none of them.
  * A target Set checked refuses keeps its state; when that leaves every target unchanged, the Refusal is thrown.
  */
-export function checkedTree(tree: Document, targets: readonly string[], state: SetNoteCheckedPayload['state']): Document {
+function checkedTree(tree: Document, targets: readonly string[], state: SetNoteCheckedPayload['state']): Document {
   let refusal: Refusal | undefined;
   for (const checked of state === 'toggle' ? [true, false] : [state === 'checked']) {
     const [changed, refused] = checkedTargets(tree, targets, checked);

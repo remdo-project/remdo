@@ -12,8 +12,8 @@ CASES = Path(__file__).resolve().parents[2] / "tests/fixtures/note-operations"
 NEW = "<new>"
 
 
-class OperationCaseTests(TestCase):
-    """The shared operation cases, run on the workspace source's note operations."""
+class SeededCases:
+    """Shared cases run on a workspace seeded with each case's document."""
 
     @classmethod
     def setUpTestData(cls):
@@ -35,6 +35,10 @@ class OperationCaseTests(TestCase):
         workspace = Workspace.objects.create(name="Cases", owner=self.owner)
         store.commit(workspace, self.owner, "", {"README.md": (None, text.encode())})
         return workspace, *self.refs(workspace)
+
+
+class OperationCaseTests(SeededCases, TestCase):
+    """The shared operation cases, run on the workspace source's note operations."""
 
     def run_case(self, case):
         workspace, refs, version = self.seeded(case["before"])

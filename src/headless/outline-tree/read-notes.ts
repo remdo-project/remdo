@@ -1,9 +1,9 @@
 // Read (docs/specs/outliner/note-operations.md) of a document's notes from its outline tree, as
-// backend/workspaces/source.py reads them from its file. tests/fixtures/note-operations/read.yaml
+// backend/workspaces/source.py reads them from its file. tests/fixtures/note-read/cases.yaml
 // pins the two.
 
 import { textOf } from '../text-format/write';
-import { isStruck } from './runs';
+import { isChecked } from './runs';
 import type { Document, OutlineNote, Run, TreeNote } from './tree';
 
 export const README = 'README.md';
@@ -30,6 +30,7 @@ export interface OutlineNoteRead extends ReadBase {
   kind: 'outlineNote';
   marker: MarkerView;
   checked: boolean;
+  folded?: boolean;
   name?: string | null;
   runs?: Run[];
   children?: TextNoteRead[];
@@ -56,6 +57,8 @@ export interface ReadOptions {
   runs?: boolean;
   /** A reader who can only view is offered only Read. */
   viewing?: boolean;
+  /** Whether the outline note holding a cache ID is folded, where the reader knows. */
+  folded?: (cacheId: string) => boolean | undefined;
 }
 
 /**
@@ -129,8 +132,10 @@ class Reader {
       kind: 'outlineNote',
       operations: this.offered('outlineNote'),
       marker: this.markers.get(note)!,
-      checked: note.checkbox === null ? isStruck(note.runs) : note.checkbox === 'checked',
+      checked: isChecked(note),
     };
+    const folded = note.cacheId === null ? undefined : this.options.folded?.(note.cacheId);
+    if (folded !== undefined) node.folded = folded;
     if (this.options.runs) Object.assign(node, { name: note.name, runs: note.runs });
     if (depth > 0) node.children = note.children.map((child) => this.note(child, depth - 1));
     else node.hasChildren = note.children.length > 0;

@@ -1,4 +1,4 @@
-import type { NoteHandle, NoteId, Notes } from './notes';
+import type { MarkerRead, NoteHandle, NoteId, Notes } from './notes';
 
 /** How a list's notes read: a check list when every one is a bullet with a checkbox, otherwise as their first note. */
 export type NoteListType = 'bullet' | 'number' | 'check';
@@ -28,12 +28,9 @@ export interface SearchResult {
   path: readonly EditorNoteSnapshot[];
 }
 
-/** How a note's marker shows: its kind, its number or heading level, and whether it has a checkbox. */
-export interface NoteMarkerView {
-  readonly kind: 'bullet' | 'number' | 'heading' | 'block';
-  readonly number: number | null;
-  readonly headingLevel: number | null;
-  readonly checkbox: boolean;
+/** How a note's marker shows, as Read gives it; a body shows as a block. */
+export interface NoteMarkerView extends Omit<MarkerRead, 'kind'> {
+  readonly kind: MarkerRead['kind'] | 'block';
 }
 
 /** The first few direct children, each with its marker, plus the exact direct-child count. */
