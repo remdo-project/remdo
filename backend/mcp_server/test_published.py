@@ -133,7 +133,13 @@ class PublishedToolTests(TestCase):
         [trip] = published.append_children(self.user, document_id, None, [{"text": "Trip"}])
         notes.call(
             self.user,
-            [{"op": "insert", "parent": f"{document_id}_{trip}", "text": "3. [ ] a\n4. [ ] b\n"}],
+            [
+                {
+                    "op": "insert",
+                    "parent": f"{document_id}_{trip}",
+                    "markdown": "3. [ ] a\n4. [ ] b\n",
+                }
+            ],
         )
         published.set_child_list_type(self.user, document_id, trip, "number")
         self.assertEqual(self.file(document_id), f"- Trip\n    - id:: {trip}\n    3. a\n    4. b\n")

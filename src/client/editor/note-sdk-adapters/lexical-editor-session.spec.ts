@@ -944,7 +944,7 @@ describe('lexical editor session', () => {
     await expect(note.setFolded(true)).rejects.toMatchObject(denied);
     await expect(note.setChecked(true)).rejects.toMatchObject(denied);
     await expect(note.setListType('check', { dryRun: true })).rejects.toMatchObject(denied);
-    await expect(noteOf(runtime.editorSession).insert({ text: '- new\n' })).rejects.toMatchObject(denied);
+    await expect(noteOf(runtime.editorSession).insert({ text: 'new' })).rejects.toMatchObject(denied);
     runtime.editorSession.focus.toggleFold();
     runtime.editorSession.view.foldToLevel(1);
     runtime.editorSession.selection.toggleChecked({ noteId: 'note2' });
@@ -1004,7 +1004,7 @@ describe('lexical editor session', () => {
     await expect(runtime.editorSession.search(SEARCH_ALL)).rejects.toThrow('not available');
     expect(runtime.editorSession.history.canUndo()).toBe(false);
     await expect(noteOf(runtime.editorSession, 'note2').setChecked(true)).rejects.toMatchObject({ code: 'UNAVAILABLE' });
-    await expect(noteOf(runtime.editorSession).insert({ text: '- new\n' })).rejects.toMatchObject({ code: 'UNAVAILABLE' });
+    await expect(noteOf(runtime.editorSession).insert({ text: 'new' })).rejects.toMatchObject({ code: 'UNAVAILABLE' });
     await expect(noteOf(runtime.editorSession, 'note2').setFolded(true)).rejects.toMatchObject({ code: 'UNAVAILABLE' });
     await expect(noteOf(runtime.editorSession, 'note2').zoom()).rejects.toMatchObject({ code: 'UNAVAILABLE' });
     runtime.editorSession.view.zoomOut();
@@ -1029,17 +1029,16 @@ describe('lexical editor session', () => {
   });
 
   describe('note insertion', () => {
-    it('inserts Markdown fragments under a note and at the document end, giving their references', meta({ fixture: 'tree' }), async ({ remdo }) => {
+    it('inserts notes under a note and at the document end, each giving its reference', meta({ fixture: 'tree' }), async ({ remdo }) => {
       const editorSession = remdo.editorSession;
 
-      const results = [
-        await noteOf(editorSession, 'note1').insert({ text: '- Summary\n    - [x] Done\n    - [ ] Open\n' }),
-        await noteOf(editorSession).insert({ text: '- First\n- Second\n' }),
-      ];
+      const summary = await noteOf(editorSession, 'note1').insert({ text: 'Summary' });
+      const done = await editorSession.notes.note(summary.ref!).insert({ text: 'Done' });
+      const first = await noteOf(editorSession).insert({ text: 'First' });
 
-      expect(remdo).toMatchDocument('- note1\n    - Summary\n        - [x] Done\n        - [ ] Open\n- note2\n    - note3\n- First\n- Second');
-      const texts = await Promise.all(results.map(({ refs }) => Promise.all(refs!.map(async (ref) => (await editorSession.notes.read(ref, { depth: 0 })).text))));
-      expect(texts).toEqual([['Summary', 'Done', 'Open'], ['First', 'Second']]);
+      expect(remdo).toMatchDocument('- note1\n    - Summary\n        - Done\n- note2\n    - note3\n- First');
+      const texts = await Promise.all([summary, done, first].map(async ({ ref }) => (await editorSession.notes.read(ref!, { depth: 0 })).text));
+      expect(texts).toEqual(['Summary', 'Done', 'First']);
     });
 
     it('keeps the existing child list type, fold state, and caret', meta({ fixture: 'tree' }), async ({ remdo }) => {
@@ -1049,27 +1048,27 @@ describe('lexical editor session', () => {
       await parent.setFolded(true);
       await placeCaretAtNote(remdo, 'note1');
 
-      await parent.insert({ text: '- added\n' });
+      await parent.insert({ text: 'added' });
 
       expect(remdo).toMatchDocument('- note1\n- note2\n    - folded:: true\n    1. note3\n    2. added');
       expect(remdo).toMatchSelection({ state: 'caret', note: 'note1' });
     });
 
-    it('undoes a whole insertion at once', meta({ fixture: 'flat' }), async ({ remdo }) => {
+    it('undoes an insertion at once', meta({ fixture: 'flat' }), async ({ remdo }) => {
       const editorSession = remdo.editorSession;
-      await noteOf(editorSession, 'note1').insert({ text: '- parent\n    - child\n' });
+      await noteOf(editorSession, 'note1').insert({ text: 'child, *styled*' });
 
       editorSession.history.undo();
 
       await waitFor(() => expect(remdo).toMatchDocument('- note1\n- note2\n- note3'));
     });
 
-    it('refuses a missing parent or a fragment holding no note without changing the document', meta({ fixture: 'tree' }), async ({ remdo }) => {
+    it('refuses a missing parent or text that would check the note without changing the document', meta({ fixture: 'tree' }), async ({ remdo }) => {
       const editorSession = remdo.editorSession;
       const before = remdo.getEditorState();
 
-      await expect(noteOf(editorSession, 'missing').insert({ text: '- orphan\n' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-      await expect(noteOf(editorSession).insert({ text: '' })).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+      await expect(noteOf(editorSession, 'missing').insert({ text: 'orphan' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+      await expect(noteOf(editorSession).insert({ text: '~~done~~' })).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
 
       expect(remdo.getEditorState()).toEqual(before);
     });
@@ -1083,17 +1082,18 @@ describe('lexical editor session', () => {
       onTestFinished(runtime.dispose);
       const { notes, search } = runtime.editorSession;
 
-      const { refs } = await noteOf(runtime.editorSession, 'rootnote').insert({ text: '- Parent\n    - Child\n' });
-      const parentId = refs![0]!.slice('headless_'.length);
+      const { ref: parent } = await noteOf(runtime.editorSession, 'rootnote').insert({ text: 'Parent' });
+      await notes.note(parent!).insert({ text: 'Child' });
+      const parentId = parent!.slice('headless_'.length);
 
       const { flatResults } = await search({ ...SEARCH_ALL, query: 'Child' });
       expect(flatResults[0]!.path.map(({ id, text }) => [id === parentId, text]))
         .toEqual([[false, 'Root'], [true, 'Parent'], [false, 'Child']]);
 
-      await notes.note(refs![0]!).setFolded(true);
-      await notes.note(refs![0]!).setListType('number');
+      await notes.note(parent!).setFolded(true);
+      await notes.note(parent!).setListType('number');
       expect(await foldedOf(runtime.editorSession, parentId)).toBe(true);
-      expect((await notes.note(refs![0]!).read()).children!.map(({ marker }) => marker!.kind)).toEqual(['number']);
+      expect((await notes.note(parent!).read()).children!.map(({ marker }) => marker!.kind)).toEqual(['number']);
     });
   });
 });

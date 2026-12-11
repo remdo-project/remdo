@@ -547,7 +547,9 @@ class Container(Note):
     def insert(self, operation):
         new = self.call.new_kind(self, operation.get("kind"))
         self.call.unordered(self, operation)
-        path = self.call.path(_join(self.path, new.name_for(self.call, operation["text"])), "text")
+        path = self.call.path(
+            _join(self.path, new.name_for(self.call, self.call.name_of(operation))), "text"
+        )
         content = self.call.content(operation)
         new.check_new(self.call, content)
         self.call.place(path)
@@ -810,20 +812,28 @@ class Document(File):
         return self.insert_under(None, operation)
 
     def insert_under(self, cache_id, operation):
-        """Insert the notes of the operation's Markdown fragment under the note holding
-        `cache_id`, or the document when it is None."""
+        """Insert under the note holding `cache_id`, or the document when it is None, an
+        outline note with the operation's text, or the notes of its Markdown fragment."""
         for field in ("kind", "content"):
             if field in operation:
                 self.call.refuse(
-                    "INVALID_ARGUMENT", f"{field}: notes in a document take theirs from text."
+                    "INVALID_ARGUMENT", f"{field}: notes in a document take theirs from their text."
                 )
-        text = operation["text"]
-        self.call.encoded(text, "text")
-        fragment = text_format.read(text)
+        if "markdown" in operation:
+            return {"refs": self.inserted(cache_id, operation["markdown"], "markdown", operation)}
+        [ref] = self.inserted(cache_id, "-\n", "text", operation)
+        self.call.note(ref, "parent").set_text({"text": operation["text"]})
+        return {"ref": ref}
+
+    def inserted(self, cache_id, markdown, field, operation):
+        """The references of the notes of `markdown`, inserted under the note holding
+        `cache_id`, or the document when it is None, as `operation` places them."""
+        self.call.encoded(markdown, field)
+        fragment = text_format.read(markdown)
         if not fragment.children:
-            self.call.refuse("INVALID_ARGUMENT", "text: it holds no note.")
+            self.call.refuse("INVALID_ARGUMENT", f"{field}: it holds no note.")
         if any(_identified(fragment)):
-            self.call.refuse("INVALID_ARGUMENT", "text: an inserted note can't carry an ID.")
+            self.call.refuse("INVALID_ARGUMENT", f"{field}: an inserted note can't carry an ID.")
         nodes = text_format.to_json(fragment)["children"]
         tree, parent = _edited(self.outline, cache_id)
         live = {note["cacheId"] for note in outline_tree.in_order(tree["children"])}
@@ -838,8 +848,8 @@ class Document(File):
             for note, node in _pairs(fragment.children, nodes)
             if note.kind == "body"
         ]
-        self.change(tree, "INVALID_ARGUMENT", f"text: {CANT_HOLD}", bodies)
-        return {"refs": [self.cache_ref(node["cacheId"]) for node in outline_tree.in_order(nodes)]}
+        self.change(tree, "INVALID_ARGUMENT", f"{field}: {CANT_HOLD}", bodies)
+        return [self.cache_ref(node["cacheId"]) for node in outline_tree.in_order(nodes)]
 
     def placed(self, parent, nodes, operation, landing=True):
         """`parent`'s children with `nodes` at the operation's position among them, landing

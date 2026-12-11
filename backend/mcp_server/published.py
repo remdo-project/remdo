@@ -192,7 +192,7 @@ def append_children(user, document_id, note_id, new_notes):
             raise OperationError("INVALID_ARGUMENT", f"notes: {CANT_HOLD}")
         call = parent.call
         document = parent if isinstance(parent, Document) else parent.document
-        insert = {"op": "insert", "parent": parent.ref(), "text": text}
+        insert = {"op": "insert", "parent": parent.ref(), "markdown": text}
         with refusals("notes"):
             refs = call.apply(insert)["refs"]
             top, at = [], 0

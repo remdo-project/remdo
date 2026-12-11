@@ -17,7 +17,7 @@ type Position = 'first' | 'last' | 'before' | 'after';
 type Ref = string | null;
 
 export type NoteOperation =
-  | { op: 'insert'; parent: Ref; text: string; position?: Position; sibling?: string }
+  | { op: 'insert'; parent: Ref; text?: string; markdown?: string; position?: Position; sibling?: string }
   | { op: 'move'; target: Ref; parent: Ref; position?: Position; sibling?: string; through?: string }
   | { op: 'delete'; target: Ref; withChildren?: boolean }
   | { op: 'setText'; target: Ref; text?: string; replacements?: ReadonlyArray<{ old: string; new: string }> }
@@ -119,6 +119,9 @@ class Call {
   apply(operation: NoteOperation): OperationResult {
     if (operation.op !== 'move' && (operation as { through?: string }).through !== undefined) this.refuse('through: only move takes it.');
     if (operation.op === 'setText' && operation.replacements && operation.text !== undefined) this.refuse('Give text or replacements, not both.');
+    if (operation.op === 'insert' && (operation.text === undefined) === (operation.markdown === undefined)) {
+      this.refuse(`Give text or markdown, ${operation.text === undefined ? 'one of them' : 'not both'}.`);
+    }
     const field = operation.op === 'insert' ? 'parent' : 'target';
     const ref = operation.op === 'insert' ? operation.parent : operation.target;
     const note = this.note(ref, field);
@@ -141,21 +144,30 @@ class Call {
     return noteAt(this.tree, pathTo(this.tree.children, ref) ?? this.refuse(`${field}: no note has cache ID '${ref}'.`, 'NOT_FOUND'));
   }
 
+  /** Inserts an outline note with the operation's text, or the notes of its Markdown fragment. */
   insert(parentRef: Ref, operation: Extract<NoteOperation, { op: 'insert' }>): OperationResult {
     for (const field of ['kind', 'content']) {
-      if (field in operation) this.refuse(`${field}: notes in a document take theirs from text.`);
+      if (field in operation) this.refuse(`${field}: notes in a document take theirs from their text.`);
     }
-    const fragment = readDocument(operation.text);
-    if (fragment.children.length === 0) this.refuse('text: it holds no note.');
+    if (operation.markdown !== undefined) return { refs: this.inserted(parentRef, operation.markdown, 'markdown', operation) };
+    const [ref] = this.inserted(parentRef, '-\n', 'text', operation);
+    this.setText(this.note(ref!, 'parent')!, { op: 'setText', target: ref!, text: operation.text });
+    return { ref };
+  }
+
+  /** The cache IDs of the notes of `markdown`, inserted under `parentRef` as `operation` places them. */
+  inserted(parentRef: Ref, markdown: string, field: string, operation: { position?: Position; sibling?: string }): string[] {
+    const fragment = readDocument(markdown);
+    if (fragment.children.length === 0) this.refuse(`${field}: it holds no note.`);
     if (fragment.id !== null || inOrder(fragment.children).some((note) => note.kind === 'outline' && note.id !== null)) {
-      this.refuse('text: an inserted note can\'t carry an ID.');
+      this.refuse(`${field}: an inserted note can't carry an ID.`);
     }
     const live = new Set(inOrder(this.tree.children).flatMap((note) => note.cacheId ?? []));
     for (const note of inOrder(fragment.children)) note.cacheId = freshId(live);
     const [tree, parent] = edited(this.tree, parentRef);
     parent.children = this.placed(parent, fragment.children, operation);
-    this.change(tree, `text: ${CANT_HOLD}`);
-    return { refs: inOrder(fragment.children).map((note) => note.cacheId!) };
+    this.change(tree, `${field}: ${CANT_HOLD}`);
+    return inOrder(fragment.children).map((note) => note.cacheId!);
   }
 
   /** `parent`'s children with `nodes` at the operation's position, landing there unless they come from among them. */

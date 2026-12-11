@@ -37,11 +37,13 @@ describe('note SDK showcase', () => {
       expect(note2.children!.map(({ text }) => text)).toEqual(['note3']);
     });
 
-    it('inserts a Markdown fragment, then changes a note it created by the reference it gave', meta({ fixture: 'flat' }), async ({ remdo }) => {
+    it('inserts a note, then a child under the reference it gave', meta({ fixture: 'flat' }), async ({ remdo }) => {
       const { documentId, notes } = remdo.editorSession;
 
-      const { refs } = await notes.note(`${documentId}/README.md`).insert({ text: '- Conversation summary\n    - Follow up\n' });
-      await notes.note(refs![0]!).setListType('check');
+      const { ref } = await notes.note(`${documentId}/README.md`).insert({ text: 'Conversation summary' });
+      const summary = notes.note(ref!);
+      await summary.insert({ text: 'Follow up' });
+      await summary.setListType('check');
       expect(remdo).toMatchDocument('- note1\n- note2\n- note3\n- Conversation summary\n    - [ ] Follow up');
     });
 

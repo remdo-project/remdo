@@ -34,7 +34,7 @@ function seeded(text: string): { tree: Document; refs: Map<string, string> } {
 
 // The shared cases name notes by their text, which can't name a missing one.
 it('refuses a sibling no note holds as not found, as Python does', () => {
-  const insert: NoteOperation = { op: 'insert', parent: null, text: '- b', position: 'after', sibling: 'missing' };
+  const insert: NoteOperation = { op: 'insert', parent: null, markdown: '- b', position: 'after', sibling: 'missing' };
   expect(() => applyOperations(seeded('- a\n').tree, [insert])).toThrow(expect.objectContaining({ code: 'NOT_FOUND' }));
 });
 
@@ -46,7 +46,7 @@ it('gives a moved body that joins the body before it as that body, as Python doe
 
 // JSON drops an undefined field, so Python never sees one.
 it('takes an undefined through on an operation other than Move as none, as Python does', () => {
-  const insert = { op: 'insert', parent: null, text: '- b', through: undefined } as unknown as NoteOperation;
+  const insert = { op: 'insert', parent: null, markdown: '- b', through: undefined } as unknown as NoteOperation;
   expect(applyOperations(seeded('- a\n').tree, [insert]).results).toHaveLength(1);
 });
 

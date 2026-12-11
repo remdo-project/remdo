@@ -893,7 +893,7 @@ class SingleFileWorkspaceTests(TestCase):
     def test_inserted_notes_take_further_operations_by_the_references_returned(self):
         store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n")})
         inserted = notes.call(
-            self.owner, [{"op": "insert", "parent": self.readme, "text": "- b\n- c\n"}]
+            self.owner, [{"op": "insert", "parent": self.readme, "markdown": "- b\n- c\n"}]
         )
         [b, c] = inserted["results"][0]["refs"]
 
@@ -1101,9 +1101,9 @@ class SingleFileWorkspaceTests(TestCase):
     def test_insert_and_read_give_a_new_note_the_same_reference(self):
         store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n")})
 
-        result = notes.call(self.owner, [{"op": "insert", "parent": self.readme, "text": "- b\n"}])
+        result = notes.call(self.owner, [{"op": "insert", "parent": self.readme, "text": "b"}])
 
-        [inserted] = result["results"][0]["refs"]
+        inserted = result["results"][0]["ref"]
         children = notes.read(self.owner, self.readme, depth=1)["children"]
         self.assertEqual(inserted, children[1]["ref"])
         self.assertRegex(inserted, rf"^{self.workspace.pk}_[A-Za-z0-9]+$")

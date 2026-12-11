@@ -5,17 +5,53 @@
   before: |
     - a
   operations:
-    - {op: insert, parent: README.md, text: "- b\n- c\n"}
+    - {op: insert, parent: README.md, markdown: "- b\n- c\n"}
   after: |
     - a
     - b
     - c
 
+- name: a note given its text goes last under its parent, taking a sibling's marker and checkbox
+  before: |
+    - a
+        1. [ ] x
+  operations:
+    - {op: insert, parent: a, text: y}
+  after: |
+    - a
+        1. [ ] x
+        2. [ ] y
+
+- name: a note's text that would start a marker or checkbox stays text
+  before: |
+    - a
+  operations:
+    - {op: insert, parent: README.md, text: 1. b}
+    - {op: insert, parent: README.md, text: "[x] c"}
+  after: |
+    - a
+    - 1\. b
+    - \[x\] c
+
+- name: a note's text all struck through, which would check it, is refused
+  before: |
+    - a
+  operations:
+    - {op: insert, parent: README.md, text: ~~b~~}
+  refused: INVALID_ARGUMENT
+
+- name: text and markdown together are refused
+  before: |
+    - a
+  operations:
+    - {op: insert, parent: README.md, text: b, markdown: "- b\n"}
+  refused: INVALID_ARGUMENT
+
 - name: notes go first
   before: |
     - a
   operations:
-    - {op: insert, parent: README.md, position: first, text: "- b\n"}
+    - {op: insert, parent: README.md, position: first, markdown: "- b\n"}
   after: |
     - b
     - a
@@ -26,7 +62,7 @@
         - x
         - z
   operations:
-    - {op: insert, parent: plan, position: after, sibling: x, text: "- y\n    - y1\n"}
+    - {op: insert, parent: plan, position: after, sibling: x, markdown: "- y\n    - y1\n"}
   after: |
     - plan
         - x
@@ -39,7 +75,7 @@
     * a
     * b
   operations:
-    - {op: insert, parent: README.md, position: before, sibling: b, text: "- x\n"}
+    - {op: insert, parent: README.md, position: before, sibling: b, markdown: "- x\n"}
   after: |
     * a
     - x
@@ -49,7 +85,7 @@
   before: |
     - a
   operations:
-    - {op: insert, parent: a, text: "| x | y |\n|---|---|\n| 1 | 2 |\n"}
+    - {op: insert, parent: a, markdown: "| x | y |\n|---|---|\n| 1 | 2 |\n"}
   after: |
     - a
         > | x | y |
@@ -60,28 +96,28 @@
   before: |
     - a
   operations:
-    - {op: insert, parent: README.md, text: "- b\n    - id:: k3x9\n"}
+    - {op: insert, parent: README.md, markdown: "- b\n    - id:: k3x9\n"}
   refused: INVALID_ARGUMENT
 
 - name: a fragment holding no note
   before: |
     - a
   operations:
-    - {op: insert, parent: README.md, text: ""}
+    - {op: insert, parent: README.md, markdown: ""}
   refused: INVALID_ARGUMENT
 
 - name: a heading under a list item
   before: |
     - a
   operations:
-    - {op: insert, parent: a, text: "# H\n"}
+    - {op: insert, parent: a, markdown: "# H\n"}
   refused: INVALID_ARGUMENT
 
 - name: a list item landing among headings becomes a heading
   before: |
     # H
   operations:
-    - {op: insert, parent: README.md, text: "- a\n"}
+    - {op: insert, parent: README.md, markdown: "- a\n"}
   after: |
     # H
 
@@ -93,14 +129,14 @@
         - a1
     - b
   operations:
-    - {op: insert, parent: README.md, position: after, sibling: a1, text: "- x\n"}
+    - {op: insert, parent: README.md, position: after, sibling: a1, markdown: "- x\n"}
   refused: INVALID_ARGUMENT
 
 - name: before without a sibling
   before: |
     - a
   operations:
-    - {op: insert, parent: README.md, position: before, text: "- x\n"}
+    - {op: insert, parent: README.md, position: before, markdown: "- x\n"}
   refused: INVALID_ARGUMENT
 
 - name: a body offers no insert
@@ -108,7 +144,7 @@
     - a
         > text
   operations:
-    - {op: insert, parent: text, text: "- x\n"}
+    - {op: insert, parent: text, markdown: "- x\n"}
   refused: INVALID_ARGUMENT
 
 - name: a kind in a document
@@ -122,7 +158,7 @@
   before: |
     1. a
   operations:
-    - {op: insert, parent: README.md, text: "2. x\n"}
+    - {op: insert, parent: README.md, markdown: "2. x\n"}
   after: |
     1. a
     2. x
@@ -132,7 +168,7 @@
     3. a
     4. b
   operations:
-    - {op: insert, parent: README.md, position: first, text: "1. x\n"}
+    - {op: insert, parent: README.md, position: first, markdown: "1. x\n"}
   after: |
     3. x
     4. a
@@ -143,7 +179,7 @@
     3. a
     4. b
   operations:
-    - {op: insert, parent: README.md, position: first, text: "1. x\n- y\n"}
+    - {op: insert, parent: README.md, position: first, markdown: "1. x\n- y\n"}
   after: |
     3. x
     4. y
@@ -155,7 +191,7 @@
     1. a
     1) b
   operations:
-    - {op: insert, parent: README.md, position: after, sibling: a, text: "para\n"}
+    - {op: insert, parent: README.md, position: after, sibling: a, markdown: "para\n"}
   after: |
     1. a
 
@@ -167,7 +203,7 @@
   before: |
     - [ ] a
   operations:
-    - {op: insert, parent: README.md, text: "1. b\n2. c"}
+    - {op: insert, parent: README.md, markdown: "1. b\n2. c"}
   after: |
     - [ ] a
     - [ ] b
@@ -177,7 +213,7 @@
   before: |
     - a
   operations:
-    - {op: insert, parent: README.md, text: "- [ ] ~~b~~\n- [x] c"}
+    - {op: insert, parent: README.md, markdown: "- [ ] ~~b~~\n- [x] c"}
   after: |
     - a
     - b
@@ -187,7 +223,7 @@
   before: |
     - a
   operations:
-    - {op: insert, parent: README.md, text: "# h"}
+    - {op: insert, parent: README.md, markdown: "# h"}
   after: |
     - a
     - h
@@ -198,7 +234,7 @@
 
     ## B
   operations:
-    - {op: insert, parent: A, text: "- c"}
+    - {op: insert, parent: A, markdown: "- c"}
   after: |
     # A
 
@@ -210,7 +246,7 @@
   before: |
     - a
   operations:
-    - {op: insert, parent: a, text: 1. x}
+    - {op: insert, parent: a, markdown: 1. x}
   after: |
     - a
         1. x
@@ -219,7 +255,7 @@
   before: |
     # A
   operations:
-    - {op: insert, parent: A, text: "# x\n\n## y"}
+    - {op: insert, parent: A, markdown: "# x\n\n## y"}
   after: |
     # A
 
@@ -234,14 +270,14 @@
     ```
     x
   operations:
-    - {op: insert, parent: A, text: "- y\n"}
+    - {op: insert, parent: A, markdown: "- y\n"}
   refused: INVALID_ARGUMENT
 
 - name: through, which only Move takes
   before: |
     - a
   operations:
-    - {op: insert, parent: a, text: "- b", through: a}
+    - {op: insert, parent: a, markdown: "- b", through: a}
   refused: INVALID_ARGUMENT
 
 - name: a note inserted first in a document, after the text it starts with
@@ -250,7 +286,7 @@
 
     - a
   operations:
-    - {op: insert, parent: README.md, text: "- b", position: first}
+    - {op: insert, parent: README.md, markdown: "- b", position: first}
   after: |
     intro
 
@@ -266,7 +302,7 @@
 
     - a
   operations:
-    - {op: insert, parent: README.md, text: "- b", position: first}
+    - {op: insert, parent: README.md, markdown: "- b", position: first}
   after: |
     ---
     t: x

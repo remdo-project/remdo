@@ -515,6 +515,7 @@ export interface components {
             parent?: string;
             kind?: string;
             text?: string;
+            markdown?: string;
             content?: string;
             contentEncoding?: components["schemas"]["ContentEncodingEnum"];
             replacements?: components["schemas"]["ReplacementRequest"][];

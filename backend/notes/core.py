@@ -9,8 +9,8 @@ LIST_TYPES = ("bullet", "number", "check", "heading")
 OPERATIONS = {
     "insert": (
         "insert",
-        ("text",),
-        ("parent", "kind", "content", "contentEncoding", "position", "sibling"),
+        (),
+        ("parent", "kind", "text", "markdown", "content", "contentEncoding", "position", "sibling"),
     ),
     "move": ("move", ("target", "parent"), ("position", "sibling", "through")),
     "delete": ("delete", ("target",), ("withChildren",)),
@@ -124,6 +124,9 @@ class Call:
                 self.refuse("INVALID_ARGUMENT", f"{field}: {op} doesn't take it.")
         if "contentEncoding" in operation and "content" not in operation:
             self.refuse("INVALID_ARGUMENT", "contentEncoding: only content takes it.")
+        if op == "insert" and ("text" in operation) == ("markdown" in operation):
+            given = "not both" if "text" in operation else "one of them"
+            self.refuse("INVALID_ARGUMENT", f"Give text or markdown, {given}.")
         if "replacements" in operation:
             for field in ("text", "content"):
                 if field in operation:
@@ -149,6 +152,12 @@ class Call:
             held = " and ".join(f"{name}s" for name in parent.holds)
             self.refuse("INVALID_ARGUMENT", f"kind: {_a(parent.kind)} holds {held}.")
         return new
+
+    def name_of(self, operation):
+        """The name a new notebook, folder or file takes from its text."""
+        if "markdown" in operation:
+            self.refuse("INVALID_ARGUMENT", "markdown: only a document's notes take it.")
+        return operation["text"]
 
     def unordered(self, parent, operation):
         """Refuse a position among `parent`'s children, which it lists by name."""

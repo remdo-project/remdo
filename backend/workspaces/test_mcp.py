@@ -136,7 +136,7 @@ class WorkspaceMcpTests(McpClient, TransactionTestCase):
         [workspace] = inserted["results"]
         readme = f"{workspace['ref']}/README.md"
 
-        notes = await self.call_json("insert_note", {"parent": readme, "text": "- b\n- c\n"})
+        notes = await self.call_json("insert_note", {"parent": readme, "markdown": "- b\n- c\n"})
         [b, c] = notes["results"][0]["refs"]
         await self.call_json("move_note", {"target": c, "parent": readme, "position": "first"})
         await self.call_json("delete_note", {"target": b})
@@ -152,13 +152,13 @@ class WorkspaceMcpTests(McpClient, TransactionTestCase):
             return f"{settings.APP_ORIGIN}/n/{ref}"
 
         readme = f"{workspace['ref']}/README.md"
-        notes = await self.call_json("insert_note", {"parent": readme, "text": "- a\n- b\n"})
+        notes = await self.call_json("insert_note", {"parent": readme, "markdown": "- a\n- b\n"})
         [added] = notes["results"]
         account = await self.call_json("read_note", {"depth": 3})
         [listed] = [child for child in account["children"] if child["ref"] == workspace["ref"]]
         [document] = listed["children"]
         dry_run = await self.call_json(
-            "insert_note", {"parent": readme, "text": "- c\n", "dryRun": True}
+            "insert_note", {"parent": readme, "text": "c", "dryRun": True}
         )
         deleted = await self.call_json("delete_note", {"target": added["refs"][0]})
 

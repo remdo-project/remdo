@@ -50,7 +50,9 @@ adapter supplies a route for the notes it holds, and the router alone decides
 which route serves a reference, under the
 [editor session](../specs/outliner/editor-session.md#notes)'s routing. A new
 source adds a route, not new note methods. Consumers call one operation at a
-time through a handle; calls of several operations stay within routes.
+time through a handle; calls of several operations stay within routes. A
+handle inserts one outline note by its text; Markdown fragments of several
+notes are for agents, through MCP.
 
 ## References
 

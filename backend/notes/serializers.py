@@ -112,6 +112,7 @@ class OperationSerializer(serializers.Serializer):
     parent = serializers.CharField(required=False)
     kind = serializers.CharField(required=False)
     text = serializers.CharField(required=False, allow_blank=True, trim_whitespace=False)
+    markdown = serializers.CharField(required=False, allow_blank=True, trim_whitespace=False)
     content = serializers.CharField(required=False, allow_blank=True, trim_whitespace=False)
     contentEncoding = serializers.ChoiceField(["utf8", "base64"], required=False)
     replacements = ReplacementSerializer(many=True, required=False)
