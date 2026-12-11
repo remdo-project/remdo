@@ -46,7 +46,7 @@ describe('a notebook document in the editor', { timeout: COLLAB_LONG_TIMEOUT_MS 
     await remdo.waitForSynced();
 
     // Content is the saved file's, so the server reads it once the edit is saved.
-    const read = await runtime.editorSession.notes.read(`${notebook}/README.md`, { content: true });
+    const read = await runtime.editorSession.document.read({ content: true });
     expect(read.content).toBe('- Flights booked\n');
   });
 });

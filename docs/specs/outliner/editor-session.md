@@ -58,16 +58,17 @@ operations.
 
 ## Operations and ownership
 
-Through the editor session, the handle of an outline note of the open document
-also folds it and zooms the view to it. Neither is a note operation, so a call
-can't hold them, and only the open document's Read gives fold state.
+The editor session also reaches the open document without a reference: the
+document itself, and its notes by their IDs. Such a note's handle also folds it
+and zooms the view to it. Neither is a note operation, so a call can't hold
+them, and only the open document's Read gives fold state.
 
 - Setting a note's fold state applies whatever the view shows, per
   [Folding](./folding.md). It succeeds without change for a note without
   children or already so, and is refused as denied while the editor is
   read-only.
 - Zoom shows the note's subtree, per [Zoom](./zoom.md), also while read-only.
-- Both refuse any other note: one outside the open document as not found, the
+- Both refuse any other note: an ID the document lacks as not found, the
   document or a body as invalid.
 
 Zooming out, folding the view to a level, and the focus, selection and history

@@ -39,7 +39,7 @@ describe('editor session collaboration', () => {
     runtime.start();
     runtime.setSourceReady(true);
     onTestFinished(() => runtime.dispose());
-    const note = runtime.editorSession.notes.note(`${runtime.editorSession.documentId}_note2`);
+    const note = runtime.editorSession.note('note2');
     const listener = vi.fn();
     runtime.editorSession.subscribe(listener);
 

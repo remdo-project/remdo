@@ -14,7 +14,6 @@ export type {
   DocumentSearchOptions,
   DocumentSearchResults,
   EditorNoteHandle,
-  EditorNotes,
   EditorSession,
   NoteListType,
   NoteMarkerView,

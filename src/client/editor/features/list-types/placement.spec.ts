@@ -141,7 +141,7 @@ describe('list types per note', () => {
   it('reads a note without a checkbox as checked when its text is all struck through, dates aside', meta({
     document: '- ~~a~~\n- ~~b~~ c\n- ~~d~~ [1 Nov 2026](date:2026-11-01)\n- [x] e',
   }), async ({ remdo }) => {
-    const { children } = await remdo.note().read();
+    const { children } = await remdo.editorSession.document.read();
     expect(children!.map((note) => note.checked)).toEqual([true, false, true, true]);
     expect(remdo).toMatchDocument('- ~~a~~\n- ~~b~~ c\n- ~~d~~ [1 Nov 2026](date:2026-11-01)\n- [x] e');
   });

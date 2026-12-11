@@ -42,7 +42,7 @@ interface NoteMenuProps {
 export function NoteMenu({ noteId, session, editorRoot, closeMenu, focusRoot, editable }: NoteMenuProps) {
   const { view, selection } = session;
   const state = useNoteMenuState(session, noteId);
-  const note = session.notes.note(`${session.documentId}_${noteId}`);
+  const note = session.note(noteId);
   const zoomNoteId = useZoomNoteId();
   // Folding does not offer the zoom root, whose children stay visible anyway.
   const canToggleFold = editable && !!state?.hasOutlineChildren && noteId !== zoomNoteId;

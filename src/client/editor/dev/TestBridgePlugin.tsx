@@ -207,10 +207,7 @@ function createTestBridgeApi(
 
   const getCollabDocId = () => collab.docId;
 
-  /** The handle of note `noteId` of the open document, or of the document itself when omitted. */
-  const note = (noteId?: string) => editorSession.notes.note(
-    noteId === undefined ? `${editorSession.documentId}/README.md` : `${editorSession.documentId}_${noteId}`,
-  );
+  const note = (noteId: string) => editorSession.note(noteId);
 
   const bridge = {
     applySerializedState,

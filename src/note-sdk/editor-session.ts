@@ -1,4 +1,4 @@
-import type { NoteHandle, NoteId, NoteRef, Notes, OpenDocument } from './notes';
+import type { NoteHandle, NoteId, Notes } from './notes';
 
 /** How a list's notes read: a check list when every one is a bullet with a checkbox, otherwise as their first note. */
 export type NoteListType = 'bullet' | 'number' | 'check';
@@ -59,18 +59,14 @@ export interface DocumentSearchOptions {
 }
 
 /**
- * A note reached through the editor. For an outline note of the open document it also folds and
- * zooms; for any other note these refuse. Each resolves without change when there is nothing to do.
+ * A note of the open document, which also folds and zooms as the editor shows it. These refuse a
+ * body, and resolve without change when there is nothing to do.
  */
 export interface EditorNoteHandle extends NoteHandle {
   /** Folds or unfolds the note's children; a note without children has nothing to fold. */
   setFolded: (folded: boolean) => Promise<void>;
   /** Shows only the note and its descendants. */
   zoom: () => Promise<void>;
-}
-
-export interface EditorNotes extends Notes {
-  note: (ref: NoteRef) => EditorNoteHandle;
 }
 
 /**
@@ -81,10 +77,12 @@ export interface EditorNotes extends Notes {
  */
 export interface EditorSession {
   readonly documentId: string;
-  /** The notes the account reaches: this document's as the editor shows them, the rest through the server. */
-  readonly notes: EditorNotes;
-  /** This document alone, as the editor shows it. */
-  readonly document: OpenDocument;
+  /** The notes the account reaches by reference: this document's as the editor shows them, the rest through the server. */
+  readonly notes: Notes;
+  /** The open document. */
+  readonly document: NoteHandle;
+  /** The open document's note `noteId`. */
+  readonly note: (noteId: NoteId) => EditorNoteHandle;
   /** Notifies when the document's notes may have changed. */
   readonly subscribe: (listener: () => void) => () => void;
   /** Notifies when action eligibility, source availability, or read failures may have changed. */

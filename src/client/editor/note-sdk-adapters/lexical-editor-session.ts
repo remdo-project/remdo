@@ -10,7 +10,7 @@ import {
   mergeRegister,
 } from 'lexical';
 import { useEffect, useMemo } from 'react';
-import type { CallResult, EditorNotes, EditorSession, NoteId, NoteRead, NoteRef, NotesRoute, OpenDocument } from '#note-sdk';
+import type { CallResult, EditorNoteHandle, EditorSession, NoteId, NoteRead, NoteRef, NotesRoute, OpenDocument } from '#note-sdk';
 import { createNotes, NoteRefusal } from '#note-sdk';
 import { $applyTree, sameJson } from '../../../headless/outline-tree/apply';
 import { applyOperations, Refusal } from '../../../headless/outline-tree/operations';
@@ -57,6 +57,8 @@ interface UseLexicalEditorSessionOptions extends LexicalEditorSessionSource {
 
 export interface LexicalEditorSessionRuntime {
   editorSession: EditorSession;
+  /** The route that reads and changes the open document, under the session's handles. */
+  document: OpenDocument;
   start: () => () => void;
   setSourceReady: (ready: boolean) => void;
   dispose: () => void;
@@ -257,7 +259,7 @@ export function createLexicalEditorSessionRuntime({
     });
   };
 
-  const document: OpenDocument = {
+  const openDocument: OpenDocument = {
     notebookId: docId,
     holds: (ref) => available() && (ref === `${docId}/${README}` || ref.startsWith(`${docId}_`)),
     read: async (ref, options): Promise<NoteRead> => {
@@ -411,11 +413,11 @@ export function createLexicalEditorSessionRuntime({
     documentListeners.clear();
   };
 
-  const baseNotes = createNotes(server, document);
-  const notes: EditorNotes = {
-    ...baseNotes,
-    note: (ref) => ({
-      ...baseNotes.note(ref),
+  const notes = createNotes(server, openDocument);
+  const editorNote = (noteId: NoteId): EditorNoteHandle => {
+    const ref = `${docId}_${noteId}`;
+    return {
+      ...notes.note(ref),
       setFolded: async (folded) => {
         const noteId = outlineNoteOf(ref);
         if (!editor.isEditable()) throw new NoteRefusal('PERMISSION_DENIED', 'The notebook is read-only here.');
@@ -427,7 +429,7 @@ export function createLexicalEditorSessionRuntime({
       zoom: async () => {
         editor.dispatchCommand(ZOOM_TO_NOTE_COMMAND, { noteId: outlineNoteOf(ref) });
       },
-    }),
+    };
   };
 
   const editorSession: EditorSession = {
@@ -456,7 +458,8 @@ export function createLexicalEditorSessionRuntime({
       };
     },
     notes,
-    document,
+    document: notes.note(`${docId}/${README}`),
+    note: editorNote,
     subscribe: (listener) => {
       if (disposed) return () => {};
       const registration = () => {
@@ -571,7 +574,7 @@ export function createLexicalEditorSessionRuntime({
     }
   };
 
-  return { dispose, editorSession, setSourceReady, start };
+  return { dispose, editorSession, document: openDocument, setSourceReady, start };
 }
 
 export function useLexicalEditorSession({

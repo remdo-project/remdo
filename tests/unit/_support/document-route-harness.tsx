@@ -81,12 +81,13 @@ function MockEditor({ docId }: MockEditorProps) {
   const editorSession = React.useMemo<EditorSession>(() => {
     const noOp = () => {};
     const refused = () => Promise.reject(new NoteRefusal('UNAVAILABLE', 'The mock editor holds no notes.'));
-    const document: OpenDocument = { notebookId: docId, holds: () => false, read: refused, call: refused, persist: () => Promise.resolve() };
-    const notes = createNotes(document, document);
+    const route: OpenDocument = { notebookId: docId, holds: () => false, read: refused, call: refused, persist: () => Promise.resolve() };
+    const notes = createNotes(route, route);
     return {
       documentId: docId,
-      notes: { ...notes, note: (ref) => ({ ...notes.note(ref), setFolded: refused, zoom: refused }) },
-      document,
+      notes,
+      document: notes.note(`${docId}/README.md`),
+      note: (noteId) => ({ ...notes.note(`${docId}_${noteId}`), setFolded: refused, zoom: refused }),
       subscribe: () => noOp,
       search: mockDocumentSearch(docId),
       subscribeCapabilities: () => noOp,

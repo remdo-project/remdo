@@ -19,8 +19,7 @@ export function useNoteMenuState(session: EditorSession, noteId: NoteId): NoteMe
 
   useEffect(() => {
     let current = true;
-    const ref = `${session.documentId}_${noteId}`;
-    const note = session.notes.note(ref);
+    const note = session.note(noteId);
     // A dry run says whether an operation would change the note.
     const changes = (dryRun: Promise<HandleResult>) => dryRun.then(
       (result) => result.changed,
