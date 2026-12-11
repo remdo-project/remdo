@@ -8,6 +8,7 @@ import { Icon } from '#client/ui/Icon';
 import { useDocumentSearchModel } from '#client/app/notebook/useDocumentSearchModel';
 import { useDocumentSearchShortcut } from '#client/app/notebook/useDocumentSearchShortcut';
 import Editor from '#client/editor/shell/Editor';
+import { ZoomBreadcrumbs } from '#client/editor/view/app-surface';
 import type { EnterOutline } from '#client/editor/view/app-surface';
 import { KeyboardReference } from '#client/editor/shell/KeyboardReference';
 import { EditorViewProvider, useEditorViewActions, useEditorSession, useZoomPath } from '#client/editor/view/EditorViewProvider';
@@ -16,7 +17,6 @@ import { notebookRoom } from '#platform/net/notebook-room';
 import { DocumentMenu } from '../document/DocumentMenu';
 import { DocumentSearchInput, DocumentSearchResults } from '../document/DocumentSearch';
 import DocumentToolbar from '../document/DocumentToolbar';
-import { LocationBreadcrumbs } from '../document/LocationBreadcrumbs';
 import { useDocumentDialogs } from '../document/useDocumentDialogs';
 import { useNotebookPageTitle } from '../document/useNotebookPageTitle';
 import { noteMenuTargetHandlers } from '../document/note-menu-target';
@@ -191,7 +191,7 @@ function NotebookDocument({ notebook, notebooks, zoomed, onAccessDenied, onClose
           </TooltipTrigger>
         )}
       />
-      <LocationBreadcrumbs docLabel={label} path={zoomPath} onSelectHome={onClose} onSelectNoteId={requestZoomNoteId} />
+      <ZoomBreadcrumbs className="location-breadcrumbs" docLabel={label} path={zoomPath} onSelectHome={onClose} onSelectNoteId={requestZoomNoteId} />
       {!zoomed && (
         <div className="location-header" onFocus={targetHeader} onPointerMove={targetHeader}>
           <div className="location-header-heading">

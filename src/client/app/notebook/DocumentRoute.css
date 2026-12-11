@@ -9,9 +9,6 @@
   padding-block: 0 var(--mantine-spacing-md);
 }
 
-/* The editing toolbar, search and actions read as a quiet strip of chrome. The
-   location breadcrumbs belong to the heading below instead, so the strip keeps
-   no rule of its own and the heading's group starts right under it. */
 .document-header {
   padding: 0.875rem var(--remdo-body-inset);
   margin-bottom: 0.625rem;
@@ -37,6 +34,7 @@
   gap: 1.5rem;
   min-height: 2.5rem;
   flex-shrink: 0;
+  margin-inline-start: auto;
 }
 
 .document-header-search {
@@ -250,7 +248,6 @@
      (`--result-card-padding`), so the section pulls up by the difference,
      keeping the first result's text on the editor's note-text row. */
 .document-search-results {
-  --remdo-indent: var(--mantine-spacing-xs);
   --remdo-bullet-allowance: calc(0.4em + 0.6em);
   /* Internal card padding (half of spacing-xs); shared with the vertical-anchor
      formula below so the two stay in sync. */
@@ -469,7 +466,7 @@
    revealing it shifts nothing. */
 .location-breadcrumbs,
 .location-header {
-  --location-edge: calc(var(--remdo-body-inset) + var(--mantine-spacing-xs));
+  --location-edge: calc(var(--remdo-body-inset) + var(--remdo-indent));
 }
 
 .location-breadcrumbs {
@@ -479,7 +476,6 @@
 }
 
 .location-header {
-  --location-title-size: 1.75rem;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -499,8 +495,8 @@
   margin: 0;
   overflow-wrap: anywhere;
   color: var(--mantine-color-dark-0);
-  font-size: var(--location-title-size);
-  line-height: 1.25;
+  font-size: var(--remdo-location-title-size);
+  line-height: var(--remdo-location-title-line-height);
 }
 
 .location-header-title button,
@@ -536,7 +532,7 @@
 .notebook-name-field input {
   width: 100%;
   min-width: 1ch;
-  font-size: var(--location-title-size);
+  font-size: var(--remdo-location-title-size);
   font-weight: bold;
   outline: none;
 }

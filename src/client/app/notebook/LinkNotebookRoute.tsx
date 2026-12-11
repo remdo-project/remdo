@@ -10,8 +10,8 @@ import { api, requireData } from '#platform/http/api-client';
 import type { components } from '#platform/http/api-schema';
 import { isPossibleLinkKey, LINK_KEY_HEADER, notebookRoom } from '#platform/net/notebook-room';
 import { DocumentSearchInput, DocumentSearchResults } from './document/DocumentSearch';
+import { ZoomBreadcrumbs } from '#client/editor/view/app-surface';
 import DocumentToolbar from './document/DocumentToolbar';
-import { LocationBreadcrumbs } from './document/LocationBreadcrumbs';
 import { useFocusEditorInput } from './document/useFocusEditorInput';
 import { useNotebookPageTitle } from './document/useNotebookPageTitle';
 import { useNoteRouteNavigation, useZoomRequestId } from './note-route-navigation';
@@ -119,7 +119,7 @@ function LinkNotebookDocument({ notebook, linkKey, zoomed, onRefused, signIn }: 
               </>
             )}
       </p>
-      <LocationBreadcrumbs docLabel={label} path={zoomPath} onSelectHome={onHome} onSelectNoteId={requestZoomNoteId} />
+      <ZoomBreadcrumbs className="location-breadcrumbs" docLabel={label} path={zoomPath} onSelectHome={onHome} onSelectNoteId={requestZoomNoteId} />
       {!zoomed && (
         <div className="location-header">
           <div className="location-header-heading link-view-heading">

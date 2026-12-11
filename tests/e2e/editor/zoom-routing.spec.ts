@@ -1,7 +1,7 @@
 import type { Locator } from '#editor/fixtures';
 import { expect, test } from '#editor/fixtures';
 import { withPageGuards } from '#e2e/fixtures';
-import { clearZoom, editorLocator, homeZoomBreadcrumb, noteRow, zoomBreadcrumbs } from '#editor/locators';
+import { clearZoom, editorLocator, homeZoomBreadcrumb, noteRow, zoomBreadcrumbs, zoomRoot } from '#editor/locators';
 import { load, waitForSynced } from './_support/bridge';
 import { createEditorDocumentPath, createEditorDocumentPathRegExp } from './_support/routes';
 
@@ -61,7 +61,7 @@ test.describe('Zoom routing', () => {
   test('clears the zoom route when the document crumb is selected', async ({ page, editor }) => {
     await editor.load('basic');
     await page.goto(createEditorDocumentPath(editor.docId, 'note1'));
-    await editorLocator(page).locator('[data-zoom-root]').waitFor();
+    await zoomRoot(page).waitFor();
 
     await clearZoom(page);
     await expect(page).toHaveURL(createEditorDocumentPath(editor.docId));
@@ -71,14 +71,14 @@ test.describe('Zoom routing', () => {
     await editor.load('basic');
 
     const editorRoot = editorLocator(page);
-    const zoomRoot = editorRoot.locator('[data-zoom-root]');
+    const heading = zoomRoot(page);
     const note1 = editorRoot.locator('li.list-item', { hasText: 'note1' }).first();
     const metrics = await getBulletMetrics(note1);
     await page.mouse.click(metrics.x, metrics.y);
 
     await expect(page).toHaveURL(createEditorDocumentPathRegExp(editor.docId, 'note1'));
     const breadcrumbs = zoomBreadcrumbs(page);
-    await expect(zoomRoot).toHaveText('note1');
+    await expect(heading).toHaveText('note1');
     await expect(breadcrumbs.locator('[aria-current]')).toHaveCount(0);
     await expect(breadcrumbs.locator('[data-zoom-crumb="ancestor"]')).toHaveCount(0);
 
@@ -86,16 +86,16 @@ test.describe('Zoom routing', () => {
     const childMetrics = await getBulletMetrics(note2);
     await page.mouse.click(childMetrics.x, childMetrics.y);
     await expect(page).toHaveURL(createEditorDocumentPathRegExp(editor.docId, 'note2'));
-    await expect(zoomRoot).toHaveText('note2');
+    await expect(heading).toHaveText('note2');
     const parent = breadcrumbs.getByRole('button', { name: 'note1', exact: true });
     await expect(breadcrumbs.locator('[data-zoom-crumb="ancestor"]')).toHaveText(['note1']);
     await parent.click();
     await expect(page).toHaveURL(createEditorDocumentPathRegExp(editor.docId, 'note1'));
-    await expect(zoomRoot).toHaveText('note1');
+    await expect(heading).toHaveText('note1');
 
     await clearZoom(page);
     await expect(page).toHaveURL(createEditorDocumentPath(editor.docId));
-    await expect(zoomRoot).toHaveCount(0);
+    await expect(heading).toHaveCount(0);
     await expect(breadcrumbs.locator('[data-zoom-crumb]')).toHaveCount(1);
   });
 
@@ -175,7 +175,7 @@ for (const target of ['note7', 'missingNote'] as const) {
       await page.evaluate(() => globalThis.dispatchEvent(new Event('online')));
       await waitForSynced(page);
       if (target === 'note7') {
-        await expect(editorLocator(page).locator('[data-zoom-root]')).toHaveText('note7');
+        await expect(zoomRoot(page)).toHaveText('note7');
         await expect(page).toHaveURL(createEditorDocumentPath(editor.docId, 'note7'));
       } else {
         await expect(page).toHaveURL(createEditorDocumentPath(editor.docId));

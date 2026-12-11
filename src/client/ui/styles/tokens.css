@@ -14,6 +14,10 @@
   --remdo-gutter: clamp(24px, 5.5556vw, 80px);
   --remdo-row-padding: 0.125rem;
   --remdo-body-inset: min(var(--mantine-spacing-xl), var(--remdo-gutter));
+  --remdo-indent: var(--mantine-spacing-xs);
+  /* Shared by the document title and a zoomed note's heading, which head the same place. */
+  --remdo-location-title-size: 1.75rem;
+  --remdo-location-title-line-height: 1.2;
   --remdo-glass-blur: 16px;
   /* Active-affordance fill, shared by surfaces outside the editor container. */
   --indicator-highlight-color: var(--mantine-color-dark-0);

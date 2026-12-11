@@ -3,17 +3,18 @@ import type { NotePathItem } from '#client/editor/outline/note-traversal';
 import { formatNavigationLabel } from '#client/ui/navigation-label';
 
 interface ZoomBreadcrumbsProps {
+  className?: string;
   docLabel: string;
   path: NotePathItem[];
   onSelectHome?: () => void;
   onSelectNoteId: (noteId: string | null) => void;
 }
 
-export function ZoomBreadcrumbs({ docLabel, path, onSelectHome, onSelectNoteId }: ZoomBreadcrumbsProps) {
+export function ZoomBreadcrumbs({ className, docLabel, path, onSelectHome, onSelectNoteId }: ZoomBreadcrumbsProps) {
   const zoomed = path.length > 0;
   if (!zoomed && !onSelectHome) return null;
   return (
-    <nav aria-label="Breadcrumb" className={styles.breadcrumbs} data-zoom-breadcrumbs>
+    <nav aria-label="Breadcrumb" className={className ? `${styles.breadcrumbs} ${className}` : styles.breadcrumbs} data-zoom-breadcrumbs>
       <ol className={styles.list}>
         {onSelectHome ? (
           <li>
