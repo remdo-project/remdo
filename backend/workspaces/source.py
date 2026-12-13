@@ -820,19 +820,40 @@ class Document(File):
                     "INVALID_ARGUMENT", f"{field}: notes in a document take theirs from their text."
                 )
         if "markdown" in operation:
-            return {"refs": self.inserted(cache_id, operation["markdown"], "markdown", operation)}
-        if any(brk in operation["text"] for brk in "\r\n"):
+            tree, nodes, bodies = self.inserted(
+                cache_id, operation["markdown"], "markdown", operation
+            )
+            self.change(tree, "INVALID_ARGUMENT", f"markdown: {CANT_HOLD}", bodies)
+            return {"refs": [self.cache_ref(node["cacheId"]) for node in nodes]}
+        text = operation["text"]
+        if any(brk in text for brk in "\r\n"):
             self.call.refuse(
                 "INVALID_ARGUMENT",
                 "text: it holds one note's text, on one line; give notes as markdown.",
             )
-        [ref] = self.inserted(cache_id, "-\n", "text", operation)
-        self.call.note(ref, "parent").set_text({"text": operation["text"]})
-        return {"ref": ref}
+        self.call.encoded(text, "text")
+        # The note lands empty first, so it takes its marker and checkbox as any inserted note does.
+        tree, [new], _ = self.inserted(cache_id, "-\n", "text", operation)
+        node = next(
+            each
+            for each in outline_tree.in_order(tree["children"])
+            if each["cacheId"] == new["cacheId"]
+        )
+        read = text_format.read_text(text)
+        if node["checkbox"] is None and text_format.is_struck(read["runs"]):
+            self.call.refuse(
+                "INVALID_ARGUMENT",
+                "text: all of it struck through would insert the note checked; insert it, then "
+                "use Set checked.",
+            )
+        node.update(read)
+        self.change(tree, "INVALID_ARGUMENT", f"text: {CANT_HOLD}")
+        return {"ref": self.cache_ref(node["cacheId"])}
 
     def inserted(self, cache_id, markdown, field, operation):
-        """The references of the notes of `markdown`, inserted under the note holding
-        `cache_id`, or the document when it is None, as `operation` places them."""
+        """The tree with the notes of `markdown` under the note holding `cache_id`, or the
+        document when it is None, as `operation` places them; those notes in order; and their
+        bodies with the lines they keep."""
         self.call.encoded(markdown, field)
         fragment = text_format.read(markdown)
         if not fragment.children:
@@ -853,8 +874,7 @@ class Document(File):
             for note, node in _pairs(fragment.children, nodes)
             if note.kind == "body"
         ]
-        self.change(tree, "INVALID_ARGUMENT", f"{field}: {CANT_HOLD}", bodies)
-        return [self.cache_ref(node["cacheId"]) for node in outline_tree.in_order(nodes)]
+        return tree, list(outline_tree.in_order(nodes)), bodies
 
     def placed(self, parent, nodes, operation, landing=True):
         """`parent`'s children with `nodes` at the operation's position among them, landing

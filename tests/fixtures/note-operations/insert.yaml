@@ -1,5 +1,6 @@
 # Each case: a notebook document's text before, operations whose targets, parents and siblings name
-# notes by their text (or README.md for the document), then the text after or the refusal's code.
+# notes by their text (or README.md for the document), then the text after or the refusal's code,
+# and its message where both readers must give the same.
 
 - name: notes go last under the document by default
   before: |
@@ -39,6 +40,7 @@
   operations:
     - {op: insert, parent: README.md, text: ~~b~~}
   refused: INVALID_ARGUMENT
+  message: "text: all of it struck through would insert the note checked; insert it, then use Set checked."
 
 - name: a note's text on several lines, such as a fragment, is refused
   before: |
@@ -325,3 +327,53 @@
     - b
 
     - a
+
+- name: a note's struck-through text stays text in a list whose notes have checkboxes
+  before: |
+    - a
+        - [ ] x
+  operations:
+    - {op: insert, parent: a, text: ~~y~~}
+  after: |
+    - a
+        - [ ] x
+        - [ ] ~~y~~
+
+- name: a note given its text keeps its name
+  before: |
+    - a
+  operations:
+    - {op: insert, parent: README.md, text: "n:: b"}
+  after: |
+    - a
+    - n:: b
+
+- name: a note given empty text
+  before: |
+    - a
+  operations:
+    - {op: insert, parent: README.md, text: ""}
+  after: |
+    - a
+    -
+
+- name: a note given its text goes before a sibling
+  before: |
+    - a
+    - b
+  operations:
+    - {op: insert, parent: README.md, position: before, sibling: b, text: x}
+  after: |
+    - a
+    - x
+    - b
+
+- name: a note given its text landing among headings becomes a heading
+  before: |
+    # H
+  operations:
+    - {op: insert, parent: README.md, text: a}
+  after: |
+    # H
+
+    # a

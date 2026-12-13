@@ -18,6 +18,7 @@ interface Case {
   operations: Array<Record<string, unknown>>;
   after?: string;
   refused?: string;
+  message?: string;
   results?: Array<Record<string, unknown>>;
 }
 
@@ -55,7 +56,7 @@ it('takes an undefined through on an operation other than Move as none, as Pytho
 describe.each(readdirSync(CASES).filter((name) => name.endsWith('.yaml')))('%s', (file) => {
   const cases = parse(readFileSync(`${CASES}/${file}`, 'utf8')) as Case[];
 
-  it.each(cases)('$name', ({ before, operations, after, refused, results }) => {
+  it.each(cases)('$name', ({ before, operations, after, refused, message, results }) => {
     const { tree, refs } = seeded(before);
     const named = operations.map((operation) => {
       const out: Record<string, unknown> = { ...operation };
@@ -66,7 +67,7 @@ describe.each(readdirSync(CASES).filter((name) => name.endsWith('.yaml')))('%s',
     });
 
     if (refused !== undefined) {
-      expect(() => applyOperations(tree, named)).toThrow(expect.objectContaining({ code: refused }));
+      expect(() => applyOperations(tree, named)).toThrow(expect.objectContaining({ code: refused, ...(message !== undefined && { message }) }));
       return;
     }
     const applied = applyOperations(tree, named);

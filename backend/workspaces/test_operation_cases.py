@@ -55,6 +55,8 @@ class OperationCaseTests(SeededCases, TestCase):
             with self.assertRaises(notes.Refusal) as refusal:
                 notes.call(self.owner, operations, expected)
             self.assertEqual(refusal.exception.code, case["refused"])
+            if "message" in case:
+                self.assertEqual(str(refusal.exception), case["message"])
             self.assertEqual(store.read(workspace, "README.md").content.decode(), case["before"])
             return
         result = notes.call(self.owner, operations, expected)

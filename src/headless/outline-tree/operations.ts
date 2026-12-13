@@ -147,15 +147,26 @@ class Call {
     for (const field of ['kind', 'content']) {
       if (field in operation) this.refuse(`${field}: notes in a document take theirs from their text.`);
     }
-    if (operation.markdown !== undefined) return { refs: this.inserted(parentRef, operation.markdown, 'markdown', operation) };
+    if (operation.markdown !== undefined) {
+      const [tree, refs] = this.inserted(parentRef, operation.markdown, 'markdown', operation);
+      this.change(tree, `markdown: ${CANT_HOLD}`);
+      return { refs };
+    }
     if (/[\r\n]/.test(operation.text!)) this.refuse('text: it holds one note\'s text, on one line; give notes as markdown.');
-    const [ref] = this.inserted(parentRef, '-\n', 'text', operation);
-    this.setText(this.note(ref!, 'parent')!, { op: 'setText', target: ref!, text: operation.text });
+    // The note lands empty first, so it takes its marker and checkbox as any inserted note does.
+    const [tree, [ref]] = this.inserted(parentRef, '-\n', 'text', operation);
+    const note = noteAt(tree, pathTo(tree.children, ref!)!);
+    const read = readText(operation.text!);
+    if (note.kind === 'outline' && note.checkbox === null && isStruck(read.runs)) {
+      this.refuse('text: all of it struck through would insert the note checked; insert it, then use Set checked.');
+    }
+    Object.assign(note, read);
+    this.change(tree, `text: ${CANT_HOLD}`);
     return { ref };
   }
 
-  /** The cache IDs of the notes of `markdown`, inserted under `parentRef` as `operation` places them. */
-  inserted(parentRef: Ref, markdown: string, field: string, operation: { position?: Position; sibling?: string }): string[] {
+  /** The tree with the notes of `markdown` under `parentRef` as `operation` places them, and their cache IDs. */
+  inserted(parentRef: Ref, markdown: string, field: string, operation: { position?: Position; sibling?: string }): [Document, string[]] {
     const fragment = readDocument(markdown);
     if (fragment.children.length === 0) this.refuse(`${field}: it holds no note.`);
     if (fragment.id !== null || inOrder(fragment.children).some((note) => note.kind === 'outline' && note.id !== null)) {
@@ -165,8 +176,7 @@ class Call {
     for (const note of inOrder(fragment.children)) note.cacheId = freshId(live);
     const [tree, parent] = edited(this.tree, parentRef);
     parent.children = this.placed(parent, fragment.children, operation);
-    this.change(tree, `${field}: ${CANT_HOLD}`);
-    return inOrder(fragment.children).map((note) => note.cacheId!);
+    return [tree, inOrder(fragment.children).map((note) => note.cacheId!)];
   }
 
   /** `parent`'s children with `nodes` at the operation's position, landing there unless they come from among them. */
