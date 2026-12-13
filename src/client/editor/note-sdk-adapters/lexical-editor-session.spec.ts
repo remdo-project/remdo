@@ -114,6 +114,18 @@ describe('lexical editor session', () => {
     expect([server.read, server.call, persist].map((spy) => spy.mock.calls.length)).toEqual([0, 0, 0]);
   });
 
+  it('refuses what needs the file as unavailable when the document can\'t be saved, without asking the server', meta({ fixture: 'flat' }), async ({ remdo }) => {
+    const server = { read: vi.fn<NotesRoute['read']>(), call: vi.fn<NotesRoute['call']>() };
+    const persist = () => Promise.reject(new Error('Collaboration is not connected.'));
+    const runtime = createLexicalEditorSessionRuntime({ editor: remdo.editor, docId: remdo.getCollabDocId(), server, persist });
+    onTestFinished(runtime.dispose);
+    runtime.start();
+    runtime.setSourceReady(true);
+
+    await expect(runtime.editorSession.note('note1').ensureId()).rejects.toMatchObject({ code: 'UNAVAILABLE' });
+    expect([server.read, server.call].map((spy) => spy.mock.calls.length)).toEqual([0, 0]);
+  });
+
   it('refuses notes of other notebooks, and saves before the server serves what needs the file', meta({ fixture: 'flat' }), async ({ remdo }) => {
     const log: string[] = [];
     const server: NotesRoute = {

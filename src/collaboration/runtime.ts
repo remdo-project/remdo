@@ -42,6 +42,7 @@ export interface CollaborationSessionProvider extends CollaborationProviderInsta
   localPersistenceStatus?: LocalPersistenceStatus;
   /** Django's code for why a notebook room's file holds none of its edits since its last save. */
   saveRefusal?: string | null;
+  sendStateless: (payload: string) => void;
 }
 
 export type CollaborationProviderEventsView = CollaborationSessionProvider & MinimalProviderEvents;

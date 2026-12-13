@@ -281,7 +281,11 @@ export function createLexicalEditorSessionRuntime({
   };
   // The open document's own checks hold here too, and its edits are saved before the server sees the file.
   const savedFile = async () => {
-    await persist();
+    try {
+      await persist();
+    } catch {
+      throw new NoteRefusal('UNAVAILABLE', 'The document could not be saved, so its file is behind it.');
+    }
     return server;
   };
 

@@ -26,7 +26,9 @@ An editor session reads and changes the open document's notes through the
   persistence. **Deterministic.**
 - **Saved file:** a Read asking for content or with a query, and Set content and
   Ensure ID, need the notebook's file. The host saves the open document's
-  edits, then the server's notes API serves them. **Deterministic.**
+  edits, then the server's notes API serves them; when it can't save them, such
+  as while collaboration is disconnected, they're refused as unavailable at
+  once. **Deterministic.**
 
 While the document is unavailable, the open document refuses as unavailable.
 While the editor is read-only, its notes offer only Read and calls are refused

@@ -118,9 +118,14 @@ export class CollabSession {
     return this.provider;
   }
 
-  /** Resolves once the hub has saved the document's current state, at once without a connection. */
+  /**
+   * Resolves once the hub has saved the document's current state, at once without collaboration;
+   * rejects at once while disconnected, when the hub can't hear the request.
+   */
   persist(): Promise<void> {
-    return this.provider ? requestPersistence(this.provider as unknown as Parameters<typeof requestPersistence>[0]) : Promise.resolve();
+    if (!this.provider) return Promise.resolve();
+    if (this.state.connectionStatus !== 'connected') return Promise.reject(new Error('Collaboration is not connected.'));
+    return requestPersistence(this.provider);
   }
 
   getDoc(): Y.Doc | null {
