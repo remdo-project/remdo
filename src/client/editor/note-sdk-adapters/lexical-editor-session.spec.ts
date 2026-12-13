@@ -126,6 +126,18 @@ describe('lexical editor session', () => {
     expect([server.read, server.call].map((spy) => spy.mock.calls.length)).toEqual([0, 0]);
   });
 
+  it('refuses a version check on the open document\'s notes, which give no version', meta({ fixture: 'flat' }), async ({ remdo }) => {
+    const runtime = createLexicalEditorSessionRuntime({ editor: remdo.editor, docId: remdo.getCollabDocId() });
+    onTestFinished(runtime.dispose);
+    runtime.start();
+    runtime.setSourceReady(true);
+    const docId = remdo.getCollabDocId();
+
+    await expect(runtime.editorSession.note('note1').setChecked(true, { expected: { [`${docId}/README.md`]: 'v1' } }))
+      .rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+    expect(remdo).toMatchDocument('- note1\n- note2\n- note3');
+  });
+
   it('refuses notes of other notebooks, and saves before the server serves what needs the file', meta({ fixture: 'flat' }), async ({ remdo }) => {
     const log: string[] = [];
     const server: NotesRoute = {

@@ -315,6 +315,9 @@ export function createLexicalEditorSessionRuntime({
         });
         return (await savedFile()).call(operations, options);
       }
+      if (options.expected !== undefined) {
+        throw new NoteRefusal('INVALID_ARGUMENT', 'expected: the open document applies calls to its notes as they show, with no version to check.');
+      }
       const local = (tree: Document) => operations.map((operation, index) => {
         const mapped: Record<string, unknown> = { ...operation };
         for (const field of REF_FIELDS) {

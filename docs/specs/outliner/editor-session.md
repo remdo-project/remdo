@@ -19,16 +19,18 @@ An editor session reads and changes the open document's notes through the
 
 - **Open document:** the document and its notes, by their paths or
   `<notebook>_<id>` forms, are read and changed as the editor shows them,
-  unsaved edits included, so a Read of them gives no version. A note the
-  document lacks, another notebook's included, is refused as not found. A call
-  applies as one local update, so undo never removes part of it, and resolves
-  once reads reflect its change, which implies neither collaboration nor
-  persistence. **Deterministic.**
+  unsaved edits included, so a Read of them gives no version and a call stating
+  expected versions is refused. A note the document lacks, another notebook's
+  included, is refused as not found. A call applies as one local update, so
+  undo never removes part of it, and resolves once reads reflect its change,
+  which implies neither collaboration nor persistence. **Deterministic.**
 - **Saved file:** a Read asking for content or with a query, and Set content and
   Ensure ID, need the notebook's file. The host saves the open document's
   edits, then the server's notes API serves them; when it can't save them, such
   as while collaboration is disconnected, they're refused as unavailable at
-  once. **Deterministic.**
+  once. **Deterministic.** Their changes reach the editor through
+  collaboration, so a reference Ensure ID gives may be refused as not found
+  until then.
 
 While the document is unavailable, the open document refuses as unavailable.
 While the editor is read-only, its notes offer only Read and calls are refused
