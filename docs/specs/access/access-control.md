@@ -323,8 +323,9 @@ page in a new tab, keeping the authorization request open. Applications
 identify themselves only by a client metadata document URL served over HTTPS.
 A registered `http` redirect URI on `127.0.0.1` or `::1`, or on `localhost`
 without a port, accepts any port, so native applications can receive the grant
-on an ephemeral local port. Staff and superuser accounts cannot grant or use
-delegated access, including a grant made before promotion.
+on an ephemeral local port. A password change leaves granted applications
+connected. Staff and superuser accounts cannot grant or use delegated access,
+including a grant made before promotion.
 
 A delegated access token authenticates as its user on the RemDo API, under
 that user's current [access](#sources) capped by their

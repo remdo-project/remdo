@@ -31,6 +31,10 @@ from rest_framework.exceptions import AuthenticationFailed
 
 from .models import SigningKey
 
+# allauth binds every code and token to the user's password hash, so a password
+# change would end delegated access; RemDo ends it only on Apps and tokens.
+Token.set_user_auth_hash = lambda self: None
+
 
 def may_delegate(user):
     # Control of a third-party application must not grant administration.
