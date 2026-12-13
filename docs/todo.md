@@ -125,8 +125,7 @@ editor documents loses no note, and afterwards nothing reads editor documents.
 While these steps last:
 
 - Each step deletes the editor-document code, tests and specification wording
-  it replaces, except what the exporter (`src/headless/editor-export.ts`)
-  imports, which moves beside it while its [stored cases](../tests/fixtures/editor-export/cases.json) keep passing.
+  it replaces.
 - A local copy of production data may be handled only by people cleared to see
   users' notes, kept where Git can't track it and deleted afterwards; nothing
   from it lands in the repository or its tracking.
@@ -136,13 +135,9 @@ While these steps last:
 
 Steps, in order:
 
-1. **Migration removal.** The next release deletes the migration, the
-   exporter and what it imports, editor documents' tables, and their admin,
-   kept until then to check the cutover. Then rename the
-   Django `workspaces` app, its models, tables and Python names to notebooks,
-   and the Sentry event for refused room loads and saves, accepting that its
-   issues regroup; the migration runs the live models, so they keep the old
-   name until then.
+1. **Notebooks rename.** Rename the Django `workspaces` app, its models,
+   tables and Python names to notebooks, and the Sentry event for refused room
+   loads and saves, accepting that its issues regroup.
 2. **Tracking cleanup.** Fold into their owners or remove what this migration
    made obsolete in this record and the format's Follow-up, leaving only the
    last step.

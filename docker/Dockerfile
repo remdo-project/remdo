@@ -31,7 +31,7 @@ COPY config ./config
 COPY public ./public
 COPY tools ./tools
 
-RUN pnpm exec esbuild collaboration=src/collaboration-server/main.ts editor-export=src/headless/editor-export-main.ts \
+RUN pnpm exec esbuild collaboration=src/collaboration-server/main.ts \
     --bundle --platform=node --target=node24 --format=esm --outdir=. --out-extension:.js=.mjs \
     --banner:js="const require = process.getBuiltinModule('module').createRequire(import.meta.url);"
 
@@ -71,7 +71,7 @@ COPY content /app/content
 COPY --from=builder /app/dist /srv/remdo
 COPY --from=builder /app/dist/.vite/manifest.json /app/dist/.vite/manifest.json
 COPY --from=builder /usr/local/bin/node /usr/local/bin/node
-COPY --from=builder /app/collaboration.mjs /app/editor-export.mjs /app/
+COPY --from=builder /app/collaboration.mjs /app/
 COPY docker/Caddyfile /etc/caddy/Caddyfile
 COPY docker/entrypoint.sh /entrypoint.sh
 COPY tools/env.defaults.sh /usr/local/share/remdo/env.defaults.sh

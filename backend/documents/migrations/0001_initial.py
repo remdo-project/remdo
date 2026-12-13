@@ -4,8 +4,6 @@ import django.db.models.deletion
 from django.conf import settings
 from django.db import migrations, models
 
-import documents.models
-
 
 class Migration(migrations.Migration):
     initial = True
@@ -21,7 +19,6 @@ class Migration(migrations.Migration):
                 (
                     "id",
                     models.CharField(
-                        default=documents.models.document_id,
                         editable=False,
                         max_length=20,
                         primary_key=True,
