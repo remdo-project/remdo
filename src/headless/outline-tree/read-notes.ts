@@ -72,6 +72,18 @@ export function readNotes(tree: Document, notebookId: string, cacheId: string | 
   return note ? reader.note(note, options.depth) : null;
 }
 
+/** The reference to notebook `notebookId`'s note by `x`, its ID or else its cache ID. */
+export const noteRef = (notebookId: string, x: string): string => `${notebookId}_${x}`;
+
+/** The reference to notebook `notebookId`'s document by its path. */
+export const documentPath = (notebookId: string): string => `${notebookId}/${README}`;
+
+/** What `ref` names in notebook `notebookId`: null for its document by path, `x` for its note, undefined for neither. */
+export function withinNotebook(notebookId: string, ref: string): string | null | undefined {
+  if (ref === documentPath(notebookId)) return null;
+  return ref.startsWith(`${notebookId}_`) ? ref.slice(notebookId.length + 1) : undefined;
+}
+
 /** The document's reference: by its ID when no note shares it, otherwise by its path. */
 export function documentRef(tree: Document, notebookId: string): string {
   return readNotes(tree, notebookId, null, { depth: 1 })!.ref;
@@ -108,7 +120,7 @@ class Reader {
   document(depth: number): DocumentRead {
     const ownId = this.ownId(this.tree.id);
     const node: DocumentRead = {
-      ref: ownId !== null && depth > 0 ? `${this.notebookId}_${ownId}` : `${this.notebookId}/${README}`,
+      ref: ownId !== null && depth > 0 ? noteRef(this.notebookId, ownId) : documentPath(this.notebookId),
       kind: 'document',
       text: README.slice(0, -'.md'.length),
       operations: this.offered('document'),
@@ -119,7 +131,7 @@ class Reader {
 
   note(note: TreeNote, depth: number): TextNoteRead {
     const ownId = note.kind === 'outline' ? this.ownId(note.id) : null;
-    const base = { ref: `${this.notebookId}_${ownId ?? note.cacheId}`, text: textOf(note) };
+    const base = { ref: noteRef(this.notebookId, ownId ?? note.cacheId!), text: textOf(note) };
     if (note.kind === 'body') {
       const node: BodyRead = { ...base, kind: 'body', operations: this.offered('body') };
       if (this.options.runs) node.blocks = note.blocks;

@@ -16,7 +16,7 @@ import { $applyTree, sameJson } from '../../../headless/outline-tree/apply';
 import { applyOperations, Refusal } from '../../../headless/outline-tree/operations';
 import type { NoteOperation as TreeOperation, OperationResult as TreeResult } from '../../../headless/outline-tree/operations';
 import { $readTree } from '../../../headless/outline-tree/read';
-import { cacheIdOf, documentRef, readNotes, README } from '../../../headless/outline-tree/read-notes';
+import { cacheIdOf, documentPath, documentRef, noteRef, readNotes, withinNotebook } from '../../../headless/outline-tree/read-notes';
 import type { Document } from '../../../headless/outline-tree/tree';
 import {
   DELETE_SELECTED_NOTES_COMMAND,
@@ -84,7 +84,7 @@ const NO_SERVER: NotesRoute = {
 
 /** A tree operation's result with its references as Read gives them. */
 function shownResult(result: TreeResult, tree: Document, notebookId: string): CallResult['results'][number] {
-  const shown = (ref: string | null) => (ref === null ? documentRef(tree, notebookId) : `${notebookId}_${ref}`);
+  const shown = (ref: string | null) => (ref === null ? documentRef(tree, notebookId) : noteRef(notebookId, ref));
   return {
     ...(result.ref === undefined ? {} : { ref: shown(result.ref) }),
     ...(result.refs === undefined ? {} : { refs: result.refs.map(shown) }),
@@ -154,8 +154,8 @@ export function createLexicalEditorSessionRuntime({
 
   /** The note `ref` names in the tree: its cache ID, null for the document, or undefined for none. */
   const localOf = (tree: Document, ref: NoteRef): string | null | undefined => {
-    if (ref === `${docId}/${README}`) return null;
-    return ref.startsWith(`${docId}_`) ? cacheIdOf(tree, ref.slice(docId.length + 1)) : undefined;
+    const x = withinNotebook(docId, ref);
+    return typeof x === 'string' ? cacheIdOf(tree, x) : x;
   };
 
   const readTree = <T>(read: (tree: Document) => T): T => editor.getEditorState().read(() => read($readTree()), { editor });
@@ -275,7 +275,7 @@ export function createLexicalEditorSessionRuntime({
   };
 
   const requireInDocument = (ref: NoteRef, field: string, index: number | null = null) => {
-    if (ref !== `${docId}/${README}` && !ref.startsWith(`${docId}_`)) {
+    if (withinNotebook(docId, ref) === undefined) {
       throw new NoteRefusal('NOT_FOUND', `${field}: no note of the open document is ${ref}.`, index);
     }
   };
@@ -457,13 +457,13 @@ export function createLexicalEditorSessionRuntime({
   // A collaborator may remove the note between resolving its reference and the update.
   const $requireNote = (noteId: NoteId): ListItemNode => {
     const note = $findNoteById(noteId);
-    if (!note) throw new NoteRefusal('NOT_FOUND', `ref: no note of the open document is ${docId}_${noteId}.`);
+    if (!note) throw new NoteRefusal('NOT_FOUND', `ref: no note of the open document is ${noteRef(docId, noteId)}.`);
     return note;
   };
 
   const notes = createNotes(openDocument);
   const editorNote = (noteId: NoteId): EditorNoteHandle => {
-    const ref = `${docId}_${noteId}`;
+    const ref = noteRef(docId, noteId);
     return {
       ...notes.note(ref),
       setFolded: async (folded) => {
@@ -516,7 +516,7 @@ export function createLexicalEditorSessionRuntime({
       };
     },
     notes,
-    document: notes.note(`${docId}/${README}`),
+    document: notes.note(documentPath(docId)),
     note: editorNote,
     subscribe: (listener) => {
       if (disposed) return () => {};
