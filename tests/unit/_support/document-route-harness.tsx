@@ -85,7 +85,7 @@ function MockEditor({ docId }: MockEditorProps) {
       documentId: docId,
       notes,
       document: notes.note(`${docId}/README.md`),
-      note: (noteId) => ({ ...notes.note(`${docId}_${noteId}`), setFolded: refused, toggleChecked: refused, zoom: refused }),
+      note: (noteId) => ({ ...notes.note(`${docId}_${noteId}`), canToggleFold: () => false, setFolded: refused, toggleChecked: refused, zoom: refused }),
       subscribe: () => noOp,
       search: mockDocumentSearch(docId),
       subscribeCapabilities: () => noOp,

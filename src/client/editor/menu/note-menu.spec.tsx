@@ -148,11 +148,14 @@ describe('quick action menu (docs/specs/outliner/menu.md)', () => {
     await remdo.dispatchCommand(OPEN_NOTE_MENU_COMMAND, undefined);
     await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
 
+    // An edit may also change other capabilities, each change starting a check of its own.
     await remdo.mutate(() => $getNoteByText('note1').remove());
-    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2));
-    pending[1]!(true);
+    await vi.waitFor(() => expect(read.mock.calls.length).toBeGreaterThan(1));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const [latest, ...earlier] = pending.toReversed();
+    latest!(true);
     await waitFor(() => expect(document.querySelector('[data-note-menu-item="fold"]')).toHaveTextContent('Unfold'));
-    pending[0]!(false);
+    for (const resolve of earlier) resolve(false);
     await new Promise((resolve) => setTimeout(resolve, 50));
 
     expect(document.querySelector('[data-note-menu-item="fold"]')).toHaveTextContent('Unfold');

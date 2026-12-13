@@ -572,6 +572,14 @@ describe('lexical editor session', () => {
     expect(await foldedOf(remdo.editorSession, 'note2')).toBe(true);
   });
 
+  it('offers to fold a note with children, but not a leaf, the zoom root, or a read-only note', meta({ fixture: 'tree-complex', viewProps: { zoomNoteId: 'note1' } }), async ({ remdo }) => {
+    const { note } = remdo.editorSession;
+
+    expect(['note1', 'note2', 'note3'].map((noteId) => note(noteId).canToggleFold())).toEqual([false, true, false]);
+    remdo.editor.setEditable(false);
+    expect(note('note2').canToggleFold()).toBe(false);
+  });
+
   it('changes addressed notes outside the zoom boundary', meta({ fixture: 'tree-complex', viewProps: { zoomNoteId: 'note2' } }), async ({ remdo }) => {
     const editorSession = remdo.editorSession;
     await editorSession.note('note6').setFolded(true);

@@ -6,13 +6,12 @@ const LIST_TYPES: readonly NoteListType[] = ['bullet', 'number', 'check'];
 
 interface NoteMenuState {
   folded: boolean;
-  /** Bodies read as children but don't fold. */
-  hasOutlineChildren: boolean;
+  canToggleFold: boolean;
   childListTypeChanges: readonly NoteListType[];
 }
 
 const sameState = (a: NoteMenuState | null, b: NoteMenuState | null) =>
-  a === b || (a !== null && b !== null && a.folded === b.folded && a.hasOutlineChildren === b.hasOutlineChildren
+  a === b || (a !== null && b !== null && a.folded === b.folded && a.canToggleFold === b.canToggleFold
     && a.childListTypeChanges.join() === b.childListTypeChanges.join());
 
 /** The menu's view of note `noteId`: undefined until known, null once the note is gone. */
@@ -42,7 +41,7 @@ export function useNoteMenuState(session: EditorSession, noteId: NoteId): NoteMe
         ]);
         state = {
           folded: read.kind === 'outlineNote' && (read.folded ?? false),
-          hasOutlineChildren: read.children?.some((child) => child.kind === 'outlineNote') ?? false,
+          canToggleFold: note.canToggleFold(),
           childListTypeChanges: LIST_TYPES.filter((_, index) => outcomes[index]),
         };
       } catch (error) {
@@ -57,10 +56,11 @@ export function useNoteMenuState(session: EditorSession, noteId: NoteId): NoteMe
       if (failure !== null) throw failure;
     };
     void check();
-    const unsubscribe = session.subscribe(() => void check());
+    // Editability and the zoom root change the fold offer without changing the notes.
+    const unsubscribes = [session.subscribe(() => void check()), session.subscribeCapabilities(() => void check())];
     return () => {
       current = false;
-      unsubscribe();
+      for (const unsubscribe of unsubscribes) unsubscribe();
     };
   }, [session, noteId]);
 

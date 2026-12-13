@@ -466,6 +466,10 @@ export function createLexicalEditorSessionRuntime({
     const ref = noteRef(docId, noteId);
     return {
       ...notes.note(ref),
+      canToggleFold: () => available() && editor.getEditorState().read(() => {
+        const note = $findNoteById(noteId);
+        return note !== null && $canOfferFold(editor, note);
+      }, { editor }),
       setFolded: async (folded) => {
         const noteId = editableNoteOf(ref);
         await updateDocument(() => {

@@ -3,7 +3,6 @@ import { useEffect } from 'react';
 import { Header, Menu, MenuItem, MenuSection } from 'react-aria-components';
 import { NoteRefusal } from '#note-sdk';
 import type { EditorSession, NoteId, NoteListType } from '#note-sdk';
-import { useZoomNoteId } from '#client/editor/view/EditorViewProvider';
 import { useNoteMenuState } from './useNoteMenuState';
 import { handleNoteMenuShortcut } from './note-menu-shortcuts';
 
@@ -43,9 +42,7 @@ export function NoteMenu({ noteId, session, editorRoot, closeMenu, focusRoot, ed
   const { view, selection } = session;
   const state = useNoteMenuState(session, noteId);
   const note = session.note(noteId);
-  const zoomNoteId = useZoomNoteId();
-  // Folding does not offer the zoom root, whose children stay visible anyway.
-  const canToggleFold = editable && !!state?.hasOutlineChildren && noteId !== zoomNoteId;
+  const canToggleFold = !!state?.canToggleFold;
 
   const runAction = (operation: () => unknown) => {
     focusRoot();

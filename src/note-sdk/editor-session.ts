@@ -60,6 +60,8 @@ export interface DocumentSearchOptions {
  * refuse a body, and resolve without change when there is nothing to do.
  */
 export interface EditorNoteHandle extends NoteHandle {
+  /** Whether the viewer offers to fold or unfold the note, as `focus.canToggleFold` does for the focused note. */
+  canToggleFold: () => boolean;
   /** Folds or unfolds the note's children; a note without children has nothing to fold. */
   setFolded: (folded: boolean) => Promise<void>;
   /** Checks the note and its descendants, or unchecks them when all already are. */

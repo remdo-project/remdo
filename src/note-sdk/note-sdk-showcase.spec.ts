@@ -59,6 +59,8 @@ describe('note SDK showcase', () => {
     it('folds and zooms to a note of the open document by its ID', meta({ fixture: 'tree' }), async ({ remdo }) => {
       const { note } = remdo.editorSession;
       const note2 = note('note2');
+      // The same offer the menu and toolbar show: a leaf has nothing to fold.
+      expect([note2.canToggleFold(), note('note1').canToggleFold()]).toEqual([true, false]);
 
       await note2.setFolded(true);
       // A note without children has nothing to fold, so this resolves without a change.

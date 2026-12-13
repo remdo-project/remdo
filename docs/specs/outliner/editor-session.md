@@ -63,6 +63,9 @@ The editor session also reaches the open document without a reference: the
 document itself, and its notes by their IDs. Such a note's handle also folds it,
 zooms the view to it, and toggles its checked state. None is a note operation,
 so a call can't hold them, and only the open document's Read gives fold state.
+The handle also says whether the viewer offers to fold the note, by the rule
+[Folding](./folding.md) gives the focused note, so every surface offers it
+alike.
 
 - Setting a note's fold state applies whatever the view shows, per
   [Folding](./folding.md). It succeeds without change for a note without
