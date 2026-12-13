@@ -6,7 +6,7 @@ test('preserves the requested route during an API outage and retries through Dja
   await context.route('**/api/**', (route) => route.abort());
   await page.goto('/n/offlineDoc');
   await expect(page).toHaveURL(/\/n\/offlineDoc$/u);
-  await expect(page.getByRole('heading', { name: 'Connection unavailable' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Can’t reach RemDo' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'RemDo home', exact: true })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Primary' }).getByRole('link')).toHaveCount(0);
 
@@ -21,7 +21,7 @@ test('registers no offline entry without a signed-in session', async ({ page, co
   allowServerUnavailableConsoleIssue(page);
   await context.route('**/api/**', (route) => route.abort());
   await page.goto('/n/offlineDoc');
-  await expect(page.getByRole('heading', { name: 'Connection unavailable' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Can’t reach RemDo' })).toBeVisible();
   await page.waitForLoadState('networkidle');
   expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
 });

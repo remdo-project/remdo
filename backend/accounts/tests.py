@@ -807,7 +807,7 @@ class EmailSignInTests(SessionEmailMixin, TestCase):
 
         self.assertTemplateUsed(response, "account/password_only.html")
         self.assertContains(response, "?method=password&amp;next=/admin/")
-        self.assertContains(response, "needs an operator to set one")
+        self.assertContains(response, "ask an operator to set it")
         self.assertNotContains(response, "Successfully signed in")
         self.assertIn("no-store", response["Cache-Control"])
         self.assertIsNone(User.objects.get(email="alice@example.test").last_login)

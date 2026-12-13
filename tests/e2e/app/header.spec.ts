@@ -91,7 +91,7 @@ test('public-page sign-out link opens the app without revoking the session until
   allowUnauthorizedNetwork(page);
   await expect(page.getByRole('status')).toContainText('Unsaved changes from another account on this device');
   await page.getByRole('button', { name: 'Discard changes and sign out', exact: true }).click();
-  await expect(page.getByRole('status')).toContainText("You're signed out");
+  await expect(page.getByRole('status')).toContainText('You’re signed out');
 
   await page.goto('/sign-out/');
   await expect(page).toHaveURL(new URL('/', page.url()).href);

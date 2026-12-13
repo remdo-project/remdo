@@ -291,7 +291,7 @@ test('sign-out lists a demoted member\'s unsent edits as unsavable without waiti
 
       await peer.getByRole('link', { name: 'Logout', exact: true }).click();
       // Well inside the sign-out save's 15-second budget: a read-only connection is known at once.
-      await expect(peer.getByRole('status')).toContainText('Not saved · it can\'t be opened', { timeout: 5000 });
+      await expect(peer.getByRole('status')).toContainText('Not saved · it can’t be opened', { timeout: 5000 });
       await expect(peer.getByRole('button', { name: 'Try again', exact: true })).toHaveCount(0);
     }, testInfo);
   } finally {

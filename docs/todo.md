@@ -486,15 +486,9 @@ removal; an accepted interface change must still keep ChatGPT's published contra
 
 ### User-facing messages
 
-- **Copy predates the message policy.** Rewrite conditional messages to the
-  [message policy](dev/ui-messages.md), with the specifications and tests that
-  pin them. This covers raw failure text in the create, rename, delete, and share
-  dialogs and in the Home alert of
-  [Session end while the app is open](#ux-direction).
-
 - **Quiet status for routine states.** Proposal: the notebook status control
-  stops labeling routine states, “Up to date”, “Saving…”, and “Waiting for
-  connection” with no edits waiting, either by showing only its icon or by
+  stops labeling routine states, “Saved”, “Saving…”, and “Connecting…” or
+  “Offline” with no edits waiting, either by showing only its icon or by
   reserving the label's width. The label changing with every edit is read from
   the code and not yet checked in a browser.
 

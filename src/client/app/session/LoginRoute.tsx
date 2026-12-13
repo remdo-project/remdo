@@ -76,13 +76,13 @@ export default function LoginRoute() {
     <Notice tone="warning" role="status" title="Sign-out incomplete">
       {online
         ? revokeFailed
-          ? 'The server could not be reached. Try signing in again.'
+          ? 'RemDo couldn’t be reached. Try signing in again.'
           : 'Local data cleared. Signing in finishes signing out first.'
         : 'Local data cleared. Connect to finish signing out.'}
     </Notice>
   ) : showReceipt && hasConfirmedSignOut() && (
-    <Notice tone="info" role="status" title="You're signed out" onDismiss={() => { setShowReceipt(false); titleRef.current?.focus(); }}>
-      This device's local data was cleared.
+    <Notice tone="info" role="status" title="You’re signed out" onDismiss={() => { setShowReceipt(false); titleRef.current?.focus(); }}>
+      This device’s local data was cleared.
     </Notice>
   );
 

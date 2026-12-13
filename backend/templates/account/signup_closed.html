@@ -4,9 +4,8 @@
   <div>
     <h1 class="remdo-title">Google sign-in unavailable</h1>
     <p class="remdo-description">
-      This Google account can't sign in to RemDo: either Google hasn't verified its email
-      address, or the address belongs to an administrator account, which must
-      <a href="{% url 'account_login' %}?method=password{% if next %}&amp;next={{ next|urlencode }}{% endif %}">sign in</a> with its RemDo password.
+      Google hasn’t verified this address, or it belongs to an administrator.
+      <a href="{% url 'account_login' %}?method=password{% if next %}&amp;next={{ next|urlencode }}{% endif %}">Sign in with your email and password</a>.
     </p>
   </div>
 {% endblock %}

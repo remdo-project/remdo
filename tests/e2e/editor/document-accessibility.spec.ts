@@ -8,10 +8,10 @@ test.describe('Document accessibility', () => {
     await editor.load('basic');
 
     await expect(page.getByRole('textbox', { name: 'Outline' })).toBeVisible();
-    const status = page.getByRole('button', { name: /Up to date/u });
+    const status = page.getByRole('button', { name: 'Notebook status. Saved' });
     await status.focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('dialog', { name: 'Notebook status' })).toContainText('The server has acknowledged your edits.');
+    await expect(page.getByRole('dialog', { name: 'Notebook status' })).toContainText('All changes are saved.');
     await page.keyboard.press('Escape');
     await expect(status).toBeFocused();
   });

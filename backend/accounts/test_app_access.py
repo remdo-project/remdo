@@ -202,8 +202,8 @@ class AppsAndTokensPageTests(TestCase):
         unopened = self.post(app_notebook=hidden.pk, app_role="view")
 
         self.assertFalse(AppNotebook.objects.exists())
-        self.assertContains(higher, "Apps can&#x27;t get more access to “Viewed” than you have.")
-        self.assertContains(unopened, "Nothing was added: you can&#x27;t open that notebook.")
+        self.assertContains(higher, "Apps can’t get more access to “Viewed” than you have.")
+        self.assertContains(unopened, "Nothing was added: you can’t open that notebook.")
 
     def test_a_stale_add_form_changes_nothing(self):
         stale_edit_all = self.post(app_notebook=self.own.pk, app_role="edit")
@@ -224,7 +224,7 @@ class AppsAndTokensPageTests(TestCase):
 
         page = self.client.get("/accounts/apps-and-tokens/")
 
-        self.assertContains(page, "A notebook you can't open")
+        self.assertContains(page, "A notebook you can’t open")
         self.assertNotContains(page, "Viewed")
 
     def test_reach_states_what_apps_can_do(self):
@@ -233,7 +233,7 @@ class AppsAndTokensPageTests(TestCase):
             reach(user), "can view and edit every notebook you can open, including new ones"
         )
         User.objects.filter(pk=user.pk).update(apps_edit_all=False)
-        self.assertEqual(reach(self.user_now()), "can't reach any of your notebooks")
+        self.assertEqual(reach(self.user_now()), "can’t reach any of your notebooks")
         AppNotebook.objects.create(user=user, notebook=self.own, role="edit")
         AppNotebook.objects.create(user=user, notebook=self.viewed, role="edit")
         self.assertEqual(

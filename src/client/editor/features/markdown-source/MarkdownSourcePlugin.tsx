@@ -87,7 +87,7 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
     try {
       written = await writeTree(tree, source);
     } catch {
-      if (ticket === sequenceRef.current) setStatus("Markdown isn’t following the outline. RemDo will try again after the next outline edit.");
+      if (ticket === sequenceRef.current) setStatus('Markdown isn’t following the outline. RemDo tries again after your next outline edit.');
       return;
     }
     if (ticket !== sequenceRef.current || typingRef.current) return;
@@ -106,7 +106,7 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
     if (text === undefined || !agreed || !doc) return;
     ++sequenceRef.current;
     if (new TextEncoder().encode(text).length > FILE_MAX_BYTES) {
-      setWarning('Not applied: the source is over the file limit of 10 MiB.');
+      setWarning('Not applied: the Markdown is over the 10 MiB limit.');
       return;
     }
     let next: Document;
@@ -114,7 +114,7 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
       next = readDocument(text);
     } catch {
       // The text stays unapplied and unreplaced; the next pause in typing retries.
-      setStatus("Couldn’t apply this Markdown. Review the source and try again.");
+      setStatus('Couldn’t apply this Markdown. Review the source and try again.');
       return;
     }
     let dropped = droppedIds(agreed.tree, next);
@@ -147,7 +147,7 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
       return fromOutline(saved);
     }, () => {
       loadingRef.current = null;
-      if (!signal.aborted) setStatus("Could not load the Markdown file. RemDo will try again after the next outline edit.");
+      if (!signal.aborted) setStatus('Couldn’t load the Markdown file. RemDo tries again after your next outline edit.');
     });
   });
 
@@ -221,9 +221,9 @@ export function MarkdownSourcePlugin({ loadSource, portalRoot }: MarkdownSourceP
         <span className="markdown-source-status" role="status">{status}</span>
       </header>
       {warning && <p className="markdown-source-warning" role="alert">{warning}</p>}
-      {!faithful && <p className="markdown-source-warning" role="alert">Markdown is read-only. This outline can’t be represented faithfully in Markdown. You can still edit the outline.</p>}
+      {!faithful && <p className="markdown-source-warning" role="alert">Markdown is read-only because it can’t represent this outline. Edit the outline instead.</p>}
       {(loaded === 'loading' || (loaded === 'ready' && !following && status === null)) && <p className="markdown-source-loading">Loading editor…</p>}
-      {loaded === 'failed' && <p className="markdown-source-loading" role="alert">The Markdown editor didn&apos;t load. Reload the page to retry.</p>}
+      {loaded === 'failed' && <p className="markdown-source-loading" role="alert">The Markdown editor didn’t load. Reload the page to try again.</p>}
       <div className="markdown-source-editor" hidden={loaded !== 'ready' || !following} ref={hostRef} />
     </section>,
     portalRoot,

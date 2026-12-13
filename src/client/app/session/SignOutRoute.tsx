@@ -24,9 +24,9 @@ export default function SignOutRoute() {
   };
 
   return (
-    <CenteredCardPage title="Sign out of RemDo?" description={atRisk ? undefined : "Signing out clears this device's local data."}>
+    <CenteredCardPage title="Sign out of RemDo?" description={atRisk ? undefined : 'Signing out clears this device’s local data.'}>
       {atRisk && (
-        <Notice tone="warning" role="status" title={saving ? 'Saving changes before you sign out…' : 'Some changes aren\'t saved'}>
+        <Notice tone="warning" role="status" title={saving ? 'Saving changes before you sign out…' : 'Some changes aren’t saved'}>
           Signing out clears local data, including the changes below.
           <ul>
             {risk.notebooks.map((notebook) => {

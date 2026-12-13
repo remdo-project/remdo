@@ -62,7 +62,7 @@ export function LinkNotebookRoute({ linkKey, signIn }: { linkKey: string; signIn
   let content = <p role="status">Opening notebook…</p>;
   if (linked === 'refused') content = <DeadLink signIn={signIn} />;
   else if (linked === 'failed') {
-    content = <NotebooksError title="Could not open this notebook" onRetry={() => { setLinked('loading'); setAttempt((count) => count + 1); }} />;
+    content = <NotebooksError title="Couldn’t open this notebook" onRetry={() => { setLinked('loading'); setAttempt((count) => count + 1); }} />;
   }
   else if (linked !== 'loading') {
     content = (
@@ -109,7 +109,7 @@ function LinkNotebookDocument({ notebook, linkKey, zoomed, onRefused, signIn }: 
       <div className="link-view-banner">
         <Notice title="Viewing with a link" tone="info">
           {signIn === undefined
-            ? "Read-only. This notebook isn't added to your notebooks."
+            ? 'Read-only. This notebook isn’t added to your notebooks.'
             : <>Read-only. <a href={signIn.href} onClick={signIn.keep}>Sign in</a></>}
         </Notice>
       </div>
@@ -150,8 +150,8 @@ function LinkNotebookDocument({ notebook, linkKey, zoomed, onRefused, signIn }: 
 function DeadLink({ signIn }: { signIn?: LinkSignIn }) {
   return (
     <section className="link-view-dead">
-      <h1>This link doesn&apos;t open a notebook</h1>
-      <p>It may have been reset or turned off, or the notebook may have been deleted. Ask its owner for a new link.</p>
+      <h1>This link doesn’t open a notebook</h1>
+      <p>Ask the notebook’s owner for a new link.</p>
       {signIn === undefined
         ? <Button component={Link} to="/" variant="default">Go to Home</Button>
         : <Button color="violet" component="a" href={signIn.href} onClick={signIn.keep}>Sign in</Button>}

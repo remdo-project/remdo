@@ -8,12 +8,12 @@ const saved = {
 
 describe('notebook save feedback', () => {
   it('keeps acknowledgement and in-flight writes quiet until pending edits cannot reach the server', () => {
-    expect(buildCollaborationIndicator(saved)).toMatchObject({ label: 'Up to date', tone: 'success' });
+    expect(buildCollaborationIndicator(saved)).toMatchObject({ label: 'Saved', tone: 'success' });
     const sending = { ...saved, hasLocalChanges: true };
     expect(buildCollaborationIndicator(sending)).toMatchObject({ tone: 'info', label: 'Saving…' });
     expect(buildCollaborationIndicator({ ...saved, connectionStatus: 'disconnected' }).notice).toBeUndefined();
-    expect(buildCollaborationIndicator({ ...sending, connectionStatus: 'disconnected' }).notice).toBe('Waiting to sync');
-    expect(buildCollaborationIndicator(sending, true).notice).toBe('Waiting to sync');
+    expect(buildCollaborationIndicator({ ...sending, connectionStatus: 'disconnected' }).notice).toBe('Not saved yet');
+    expect(buildCollaborationIndicator(sending, true).notice).toBe('Not saved yet');
     expect(buildCollaborationIndicator(saved, true).notice).toBeUndefined();
   });
 
@@ -22,9 +22,9 @@ describe('notebook save feedback', () => {
     const acknowledged = buildCollaborationIndicator({ ...saved, localPersistenceStatus });
     expect(acknowledged).toMatchObject({ tone: 'warning', iconOnly: true });
     expect(acknowledged.notice).toBeUndefined();
-    expect(acknowledged.detail).toContain('synced to the server');
+    expect(acknowledged.detail).toContain('Changes are saved.');
     const sending = buildCollaborationIndicator({ ...saved, localPersistenceStatus, synced: false, hasLocalChanges: true });
-    expect(sending.detail).not.toContain('synced to the server');
+    expect(sending.detail).not.toContain('Changes are saved.');
     expect(sending.notice).toBeUndefined();
     expect(buildCollaborationIndicator(offline)).toMatchObject({ tone: 'warning', iconOnly: true });
     expect(buildCollaborationIndicator(offline).notice).toBeUndefined();
@@ -34,8 +34,8 @@ describe('notebook save feedback', () => {
   });
 
   it.each([
-    ['TOO_LARGE', 'Reduce'], ['MALFORMED', 'represent'], ['UNREADABLE', 'existing notebook file'],
-    ['UNREADABLE_STATE', 'stored outline'], ['UNKNOWN', 'refused'],
+    ['TOO_LARGE', 'too large'], ['MALFORMED', 'can’t hold'], ['UNREADABLE', 'notebook’s file'],
+    ['UNREADABLE_STATE', 'version of RemDo'], ['UNKNOWN', 'couldn’t save'],
   ])('keeps a file refusal visible even after transport acknowledgment (%s)', (saveRefusal, reason) => {
     const indicator = buildCollaborationIndicator({ ...saved, saveRefusal });
     expect(indicator.tone).toBe('error');
@@ -44,7 +44,7 @@ describe('notebook save feedback', () => {
   });
 
   it('explains pending edits when edit access is lost', () => {
-    expect(buildCollaborationIndicator({ ...saved, hasLocalChanges: true, readOnly: true }).notice).toMatch(/edit access/u);
+    expect(buildCollaborationIndicator({ ...saved, hasLocalChanges: true, readOnly: true }).notice).toMatch(/only view/u);
     expect(buildCollaborationIndicator({ ...saved, readOnly: true }).notice).toBeUndefined();
   });
 

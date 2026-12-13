@@ -261,7 +261,7 @@ describe('notebook share dialog', () => {
 
     invite('bob@example.test');
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('bob@example.test: Could not add access. Try again.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('bob@example.test: Couldn’t add access. Try again.');
   });
 
   it('reports too many attempts', async () => {

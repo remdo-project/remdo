@@ -35,7 +35,7 @@ describe('collaboration sync failure', { timeout: COLLAB_LONG_TIMEOUT_MS }, () =
 
         // As a client of a release that adds a node type sends one.
         items(room.doc)[0]!.insert(1, [new Y.XmlElement('unknown')]);
-        await screen.findByText('Can\'t show this document');
+        await screen.findByText('This tab stopped updating');
 
         tab.api.editor.update(() => $getRoot().clear(), { discrete: true });
         await tabDisconnected(room.awareness);
@@ -67,7 +67,7 @@ describe('collaboration sync failure', { timeout: COLLAB_LONG_TIMEOUT_MS }, () =
         failing = true;
         tab.api.editor.dispatchCommand(UNDO_COMMAND, undefined);
         failing = false;
-        await screen.findByText('Can\'t show this document');
+        await screen.findByText('This tab stopped updating');
 
         tab.api.editor.update(() => $getRoot().clear(), { discrete: true });
         await tabDisconnected(room.awareness);
@@ -96,7 +96,7 @@ describe('collaboration sync failure', { timeout: COLLAB_LONG_TIMEOUT_MS }, () =
             <TestEditorView docId={notebook} room={notebookRoom(notebook)} />
           </TestMantineProvider>,
         ));
-        await screen.findByText('Can\'t show this document');
+        await screen.findByText('This tab stopped updating');
       } finally {
         unmount();
         room.close();

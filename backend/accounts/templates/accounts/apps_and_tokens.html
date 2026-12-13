@@ -57,7 +57,7 @@
           <span class="helptext">
             {% if not token.notebook %}All notebooks · {{ token.get_role_display }}
             {% elif token.notebook_id in reachable %}Only “{{ token.notebook.name }}” · {{ token.get_role_display }}
-            {% else %}A notebook you can't open · No access{% endif %}
+            {% else %}A notebook you can’t open · No access{% endif %}
             · Created {{ token.created_at|date:"j M Y" }}
             · {% if token.last_used_at %}Last used {{ token.last_used_at|date:"j M Y" }}{% else %}Never used{% endif %}
           </span>

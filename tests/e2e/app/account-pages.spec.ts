@@ -63,14 +63,14 @@ for (const width of [1280, 390]) {
     await page.waitForURL(new RegExp(`/n/${id}$`, 'u'));
     // Signing in leaves the login page, so the editor follows a cold SPA load.
     await expect(page.locator('.editor-input')).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Up to date/u);
+    await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', 'Notebook status. Saved');
 
     // Model another account's unsaved edits to exercise explicit discard on logout.
     await page.evaluate(() => localStorage.setItem('remdo-unsynced:previous-account:notebook%3Aold:closed-tab', '1'));
     allowUnauthorizedNetwork(page);
     await page.getByRole('link', { name: 'Logout', exact: true }).click();
     await page.getByRole('button', { name: 'Discard changes and sign out', exact: true }).click();
-    await expect(page.getByRole('status')).toContainText("You're signed out");
+    await expect(page.getByRole('status')).toContainText('You’re signed out');
     expect(await sharedSignIn(page)).toEqual(loginShared);
     await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Sign in', exact: true }).click();
     await page.getByLabel('Email:', { exact: true }).fill(bob.email);

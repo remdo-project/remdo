@@ -104,17 +104,17 @@ export default function Editor({
 }
 
 const UNAVAILABLE: Record<Exclude<DocumentUnavailable, 'access'>, { title: string; lines: string[] }> = {
-  'load-refused': { title: 'Can\'t open this document', lines: ['RemDo can\'t load its file.'] },
+  'load-refused': { title: 'Can’t open this notebook', lines: ['RemDo can’t load its file.'] },
   'state-refused': {
-    title: 'Can\'t open this document',
-    lines: ['It was last saved in a form this version of RemDo can\'t read.'],
+    title: 'Can’t open this notebook',
+    lines: ['This version of RemDo can’t read it.'],
   },
   'sync-failed': {
-    title: 'Can\'t show this document',
-    lines: ['This tab couldn\'t read a change to it, so it stopped syncing.', 'Reload the page to open it again.'],
+    title: 'This tab stopped updating',
+    lines: ['Reload the page to continue.'],
   },
   offline: {
-    title: "This document isn't available offline yet.",
+    title: 'This document isn’t available offline yet.',
     lines: ['It will open here when RemDo reconnects.'],
   },
 };

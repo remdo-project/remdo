@@ -78,8 +78,8 @@ function ConnectionUnavailable() {
 
   return (
     <CenteredCardPage
-      description="The RemDo app server can’t be reached right now."
-      title="Connection unavailable"
+      description="Check your connection and try again."
+      title="Can’t reach RemDo"
     >
       <Button className="remdo-account-button" onClick={armRetryBudget} type="button">
         Retry

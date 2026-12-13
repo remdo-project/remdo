@@ -58,7 +58,7 @@ it('keeps Home usable while the notebook list is unavailable and retries the fai
   expect(screen.getByRole('heading', { name: 'Home' })).toBeInTheDocument();
   expect(screen.queryByRole('alert')).toBeNull();
   await act(async () => release(new Response(null, { status: 503 })));
-  expect(await screen.findByRole('alert')).toHaveTextContent('Could not load notebooks');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t load your notebooks');
 
   listing = Promise.resolve(accountListing([{ ref: 'research', text: 'Research' }]));
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
@@ -119,7 +119,7 @@ it.each(['Dismiss', 'Retry'])('keeps independent Home notices visible when the u
 
   fireEvent.click(screen.getByRole('link', { name: 'Open gone' }));
 
-  const loadError = await screen.findByRole('alert', { name: 'Could not load notebooks' });
+  const loadError = await screen.findByRole('alert', { name: 'Couldn’t load your notebooks' });
   const unavailable = screen.getByRole('alert', { name: 'This notebook is no longer available.' });
   expect(screen.getAllByRole('alert')).toEqual([loadError, unavailable]);
   expect(loadError).toBeVisible();

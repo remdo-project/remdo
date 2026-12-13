@@ -11,7 +11,7 @@ export function NotebooksError({ onRetry, problem = 'load', title }: {
       It will load here when RemDo reconnects.
     </Notice>
   );
-  const titles = { refresh: 'Couldn’t refresh notebooks', sharing: 'Couldn’t refresh sharing details', load: 'Could not load notebooks' };
+  const titles = { refresh: 'Couldn’t refresh notebooks', sharing: 'Couldn’t refresh sharing details', load: 'Couldn’t load your notebooks' };
   return (
     <Notice tone={problem === 'load' ? 'error' : 'warning'} title={title ?? titles[problem]} role={problem === 'load' ? 'alert' : 'region'}>
       {problem === 'refresh' && <p>Showing the list already on this device.</p>}

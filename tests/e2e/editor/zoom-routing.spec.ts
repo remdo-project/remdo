@@ -175,7 +175,7 @@ for (const target of ['note7', 'missingNote'] as const) {
       await expect(noteRow(page, 'note1')).toBeVisible();
       await expect(page).toHaveURL(createEditorDocumentPath(editor.docId, target));
       releaseConnection();
-      await expect(page.getByLabel(/Waiting for connection|Waiting to sync/)).toBeVisible();
+      await expect(page.getByLabel(/Notebook status\. (Offline|Not saved yet)$/u)).toBeVisible();
       failConnection = false;
       await expect(page).toHaveURL(createEditorDocumentPath(editor.docId, target));
       releaseRetry();

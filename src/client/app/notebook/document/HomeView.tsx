@@ -50,7 +50,7 @@ function filterHomeDocuments(documents: readonly NotebookEntry[], query: string)
 const NOTES_STATUS: Partial<Record<NotebookNoteSearch['status'], string>> = {
   pending: 'Searching notes…',
   offline: 'Searching notes needs a connection',
-  failed: 'Could not search notes',
+  failed: 'Couldn’t search notes',
 };
 
 const noteRowId = (match: NotebookNoteMatch) => `note:${match.ref}`;

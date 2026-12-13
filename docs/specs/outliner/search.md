@@ -46,7 +46,7 @@ candidates and opening a result: notes within a document, documents on Home.
    document data. While other notebooks' notes are being read, or can't be
    read, their group shows a non-interactive status row instead, as
    **Searching other notebooks…**, **Other notebooks need a connection**
-   while offline, or **Could not search other notebooks** when the server
+   while offline, or **Couldn’t search other notebooks** when the server
    refuses, and `No matches` does not appear.
 4. Results and empty-state labels clear when the active document changes or
    becomes unavailable. While Search Mode remains active, the current query is
@@ -171,7 +171,7 @@ focus, so Search Mode does not apply.
    [note result's](#result-row-context) with its notebook's name starting
    its crumbs, and a trailing row as in Behavior 6 when more match. While the
    notes are being read, or can't be read, the group shows **Searching
-   notes…**, **Searching notes needs a connection** or **Could not search
+   notes…**, **Searching notes needs a connection** or **Couldn’t search
    notes** instead. When a non-empty query matches nothing and the notes were
    read, Home shows **No documents match** in place of the list.
 2. The highlighted document is the [active row](./home.md#active-row). When input has chosen no row, a

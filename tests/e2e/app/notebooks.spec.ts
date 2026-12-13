@@ -232,10 +232,10 @@ async function openRefusedNotebook(page: Page, name: string, answerPersist?: Per
   const id = await createUserNotebook(page, name, '- Flights\n');
   const hub = await routeHub(page, notebookRoom(id), answerPersist);
   await openNotebook(page, name);
-  await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Up to date/u);
+  await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', 'Notebook status. Saved');
   // Supply the hub's refusal at the socket boundary without making a ten-megabyte fixture.
   hub.send({ type: 'save-refused', code: 'TOO_LARGE' });
-  await expect(page.getByRole('region', { name: 'Changes weren’t saved to the file' }).getByText('Reduce the notebook’s size so it can be saved.')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Changes aren’t saved' }).getByText('This notebook is too large to save. Remove some notes.')).toBeVisible();
   return { sendToBrowser: hub.send };
 }
 
@@ -243,7 +243,7 @@ async function typeUnsent(page: Page, name: string, text: string, { unreachable 
   const id = await createUserNotebook(page, name, '- Flights\n');
   const hub = await routeHub(page, notebookRoom(id));
   await openNotebook(page, name);
-  await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Up to date/u);
+  await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', 'Notebook status. Saved');
   hub.dropSent(unreachable);
   await setCaretAtText(page, 'Flights', Number.POSITIVE_INFINITY);
   await page.keyboard.type(text);
@@ -261,7 +261,7 @@ test('sign-out saves edits the server has not received before offering to sign o
   await expect.poll(() => readme(page, id)).toBe('- Flights booked\n');
   allowUnauthorizedNetwork(page);
   await signOut.click();
-  await expect(page.getByRole('status')).toContainText("You're signed out");
+  await expect(page.getByRole('status')).toContainText('You’re signed out');
 });
 
 test('sign-out discards edits it is still saving and leaves no record of them', async ({ page }) => {
@@ -272,7 +272,7 @@ test('sign-out discards edits it is still saving and leaves no record of them', 
   allowUnauthorizedNetwork(page);
   await page.getByRole('button', { name: 'Discard changes and sign out', exact: true }).click();
 
-  await expect(page.getByRole('status')).toContainText("You're signed out");
+  await expect(page.getByRole('status')).toContainText('You’re signed out');
   expect(await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('remdo-unsynced:')))).toEqual([]);
 });
 
@@ -302,15 +302,15 @@ test('sign-out names a notebook the server keeps refusing and links to it', asyn
 
   await page.getByRole('link', { name: 'Logout', exact: true }).click();
   const warning = page.getByRole('status');
-  await expect(warning).toContainText(`${name} · Not saved · too large for its file`);
+  await expect(warning).toContainText(`${name} · Not saved · too large to save`);
   await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toHaveCount(0);
 
   refusing = false;
   await warning.getByRole('link', { name }).click();
-  await expect(page.getByRole('region', { name: 'Changes weren’t saved to the file' }).getByText('Reduce the notebook’s size so it can be saved.')).toBeHidden();
+  await expect(page.getByRole('region', { name: 'Changes aren’t saved' }).getByText('This notebook is too large to save. Remove some notes.')).toBeHidden();
   allowUnauthorizedNetwork(page);
   await signOutFromHeader(page);
-  await expect(page.getByRole('status')).toContainText("You're signed out");
+  await expect(page.getByRole('status')).toContainText('You’re signed out');
 });
 
 test('shows a save refusal above an independent refresh warning and keeps it visible after Retry', async ({ page }) => {
@@ -319,7 +319,7 @@ test('shows a save refusal above an independent refresh warning and keeps it vis
   await page.route('**/api/notebooks', route => route.abort('failed'));
   await createUserNotebook(page, 'Trigger list refresh');
 
-  const refusal = page.getByRole('region', { name: 'Changes weren’t saved to the file' });
+  const refusal = page.getByRole('region', { name: 'Changes aren’t saved' });
   const refresh = page.getByRole('region', { name: 'Couldn’t refresh sharing details' });
   await expect(refresh).toBeVisible({ timeout: 20_000 });
   await expect(refusal).toBeVisible();
@@ -342,10 +342,10 @@ test('a refused notebook stays unsaved when its recovery save fails, until a lat
   });
   sendToBrowser({ type: 'save-refused', code: null });
   await expect.poll(() => failedPersists.length).toBe(1);
-  await expect(page.getByRole('region', { name: 'Changes weren’t saved to the file' }).getByText('Reduce the notebook’s size so it can be saved.')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Changes aren’t saved' }).getByText('This notebook is too large to save. Remove some notes.')).toBeVisible();
   await setCaretAtText(page, 'Flights', Number.POSITIVE_INFINITY);
   await page.keyboard.type(' booked');
-  await expect(page.getByRole('region', { name: 'Changes weren’t saved to the file' }).getByText('Reduce the notebook’s size so it can be saved.')).toBeHidden();
+  await expect(page.getByRole('region', { name: 'Changes aren’t saved' }).getByText('This notebook is too large to save. Remove some notes.')).toBeHidden();
 });
 
 test('a refused notebook can be discarded at sign-out while offline', async ({ page, context }) => {
@@ -413,7 +413,7 @@ test('the Markdown source pane keeps written IDs and applies typing when closed'
     clipboardData.setData('text/plain', `\n- ${'x'.repeat(1023)}`.repeat(10 * 1024));
     content.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
   });
-  await expect(page.getByRole('alert')).toContainText('file limit');
+  await expect(page.getByRole('alert')).toContainText('10 MiB limit');
   await page.keyboard.press('ControlOrMeta+Z');
   await expect(page.getByRole('alert')).toHaveCount(0);
   await page.keyboard.press('ControlOrMeta+End');
@@ -508,7 +508,7 @@ test('the Markdown source pane retries loading the file at the next outline edit
   await page.route(/README\.md/, (route) => route.abort(), { times: 1 });
   setExpectedConsoleIssues(page, ['net::ERR_FAILED'], { mode: 'contains' });
   await page.getByRole('button', { name: 'Markdown source', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Markdown source' }).getByRole('status')).toContainText('Could not load');
+  await expect(page.getByRole('region', { name: 'Markdown source' }).getByRole('status')).toContainText('Couldn’t load');
 
   await outline.locator('li.list-item').filter({ hasText: 'Flights' }).click();
   await page.keyboard.press('End');

@@ -406,7 +406,7 @@ test.describe('Document rename', () => {
     const input = page.getByRole('textbox', { name: 'Document name' });
     await input.fill('   ');
     await input.press('Enter');
-    await expect(page.getByRole('alert')).toHaveText('Enter a document name.');
+    await expect(page.getByRole('alert')).toHaveText('Enter a notebook name.');
 
     await input.fill('Second attempt');
     await input.press('Enter');

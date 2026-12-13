@@ -41,7 +41,7 @@ export function StatusIndicators({ portalRoot, notices, blocked }: {
             <Dialog aria-label="Notebook status">
               {!state.iconOnly && <strong>{title ?? state.label}</strong>}
               <p>{state.detail}</p>
-              {diagnostic && <p>Editor diagnostic · An internal consistency check reported a problem.</p>}
+              {diagnostic && <p>RemDo found an internal problem. Reload the page if the outline looks wrong.</p>}
             </Dialog>
           </Popover>
         </DialogTrigger>, portalRoot)}

@@ -39,7 +39,7 @@ it('observes logout confirmation arriving between render and subscription', asyn
   }]);
   render(<TestMantineProvider><RouterProvider router={router} /></TestMantineProvider>);
 
-  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent("You're signed out"));
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('You’re signed out'));
   // A settled sign-out offers the ordinary link to the server-rendered form.
   expect(screen.getByRole('link', { name: 'Sign in' })).toBeVisible();
 });
@@ -67,7 +67,7 @@ it('reports an unreachable server instead of handing off to a form that loops ba
   fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
   await waitFor(() => expect(screen.getByRole('status'))
-    .toHaveTextContent('The server could not be reached. Try signing in again.'));
+    .toHaveTextContent('RemDo couldn’t be reached. Try signing in again.'));
   // The marker survives, so the session gate still refuses to resume the session.
   expect(localStorage.getItem(PENDING_SIGN_OUT_STORAGE_KEY)).toBe('logout-generation');
   expect(localStorage.getItem(CONFIRMED_SIGN_OUT_KEY)).toBeNull();

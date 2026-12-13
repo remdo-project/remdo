@@ -16,10 +16,10 @@ interface SaveState {
 }
 
 const SAVE_REFUSALS: Partial<Record<string, { label: string; detail: string }>> = {
-  TOO_LARGE: { label: 'too large for its file', detail: 'Reduce the notebook’s size so it can be saved.' },
-  MALFORMED: { label: "its file can't hold this outline", detail: 'The file format can’t represent this outline.' },
-  UNREADABLE: { label: "its file can't be read", detail: 'RemDo can’t read the existing notebook file.' },
-  UNREADABLE_STATE: { label: "RemDo can't read this outline", detail: 'RemDo can’t read the stored outline.' },
+  TOO_LARGE: { label: 'too large to save', detail: 'This notebook is too large to save. Remove some notes.' },
+  MALFORMED: { label: 'its file can’t hold this outline', detail: 'The notebook file can’t hold this outline.' },
+  UNREADABLE: { label: 'RemDo can’t read its file', detail: 'RemDo can’t read this notebook’s file.' },
+  UNREADABLE_STATE: { label: 'this version of RemDo can’t read it', detail: 'This version of RemDo can’t read this notebook.' },
 };
 
 export function saveRefusalLabel(code: string): string {
@@ -27,10 +27,10 @@ export function saveRefusalLabel(code: string): string {
   return reason ? `Not saved · ${reason.label}` : 'Not saved';
 }
 
-const DENIAL_REFUSALS: Partial<Record<ConnectionDenial, string>> = {
-  'load-refused': 'Can\'t open · its file can\'t be loaded',
-  'state-refused': 'Can\'t open · RemDo can\'t read this outline',
-  'sync-failed': 'Stopped · reload to open it again',
+const DENIALS: Partial<Record<ConnectionDenial, { label: string; detail: string }>> = {
+  'load-refused': { label: 'Can’t open', detail: 'RemDo can’t load this notebook’s file.' },
+  'state-refused': { label: 'Can’t open', detail: 'This version of RemDo can’t read this notebook.' },
+  'sync-failed': { label: 'Reload needed', detail: 'This tab stopped receiving changes. Reload the page.' },
 };
 
 function describeState(snapshot: Snapshot, interrupted: boolean): SaveState {
@@ -38,32 +38,33 @@ function describeState(snapshot: Snapshot, interrupted: boolean): SaveState {
   const connected = connectionStatus === 'connected';
   const unavailableCache = localPersistenceStatus === 'error' || localPersistenceStatus === 'disabled';
   if (!enabled) return { tone: 'info', label: 'Sync off', detail: 'Collaboration is disabled.' };
-  if (denial && DENIAL_REFUSALS[denial]) return { tone: 'error', label: 'Sync stopped', detail: DENIAL_REFUSALS[denial] };
+  const denied = denial && DENIALS[denial];
+  if (denied) return { tone: 'error', ...denied };
   const onlyCopy = hasLocalChanges && interrupted && unavailableCache;
-  const refusal = saveRefusal === null ? null : SAVE_REFUSALS[saveRefusal]?.detail ?? 'The server refused the save.';
+  const refusal = saveRefusal === null ? null : SAVE_REFUSALS[saveRefusal]?.detail ?? 'RemDo couldn’t save your changes.';
   if (onlyCopy) return {
     tone: 'error', label: 'Keep this tab open', notice: 'Keep this tab open', urgent: true,
-    detail: [refusal, 'Closing this tab could lose changes. This device has no up-to-date offline copy.'].filter(Boolean).join(' '),
+    detail: [refusal, 'Your latest changes exist only in this tab.'].filter(Boolean).join(' '),
   };
-  if (refusal) return { tone: 'error', label: 'Changes not saved', notice: 'Changes weren’t saved to the file', detail: refusal };
+  if (refusal) return { tone: 'error', label: 'Not saved', notice: 'Changes aren’t saved', detail: refusal };
   if (hasLocalChanges && readOnly) return {
-    tone: 'error', label: 'Edit access needed', notice: 'Changes are waiting for edit access', detail: 'You can only view this notebook. Your pending edits can sync if edit access returns.',
+    tone: 'error', label: 'Edit access needed', notice: 'You can only view this notebook', detail: 'Your recent changes save if you get edit access back.',
   };
   if (hasLocalChanges && interrupted) return {
-    tone: 'warning', label: 'Waiting to sync', notice: 'Waiting to sync', detail: 'You can keep editing. Your changes will be sent when the connection returns.',
+    tone: 'warning', label: 'Not saved yet', notice: 'Not saved yet', detail: 'Your changes save when the connection returns.',
   };
   if (unavailableCache) {
-    const offlineDetail = 'Offline access is unavailable on this device.';
+    const offlineDetail = 'This notebook won’t open offline on this device.';
     return {
-      tone: 'warning', label: 'Offline access unavailable', iconOnly: true,
+      tone: 'warning', label: 'Not available offline', iconOnly: true,
       detail: connected && snapshot.synced && !hasLocalChanges
-        ? `${offlineDetail} Your changes are synced to the server.`
+        ? `Changes are saved. ${offlineDetail}`
         : offlineDetail,
     };
   }
-  if (!connected) return { tone: 'warning', label: 'Waiting for connection', detail: 'No edits are waiting to be sent.' };
-  if (hasLocalChanges) return { tone: 'info', label: 'Saving…', detail: 'Sending changes to the server.' };
-  return { tone: 'success', label: 'Up to date', detail: 'The server has acknowledged your edits.' };
+  if (!connected) return { tone: 'warning', label: connectionStatus === 'connecting' ? 'Connecting…' : 'Offline', detail: 'All changes are saved.' };
+  if (hasLocalChanges) return { tone: 'info', label: 'Saving…', detail: 'Saving your latest changes.' };
+  return { tone: 'success', label: 'Saved', detail: 'All changes are saved.' };
 }
 
 export function buildCollaborationIndicator(snapshot: Snapshot, interrupted = false) {
