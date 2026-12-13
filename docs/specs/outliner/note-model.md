@@ -25,9 +25,6 @@ Adapters preserve these guarantees whenever they create, import, or export notes
   from the [ID](./note-ids.md#ids-in-notebooks) the document itself may hold.
 - A contained note has exactly one canonical parent, independent of the route
   used to reach it. Its parent lists it among its children.
-- A parent read identifies the current parent, or returns null for a known
-  structural root. Reparenting a note does not retarget a previously returned
-  parent reference.
 - A document open in the editor always contains at least one editor note. An operation
   that would remove the final editor note leaves an empty editor note instead.
 - A parent owns its contained children's order, so changing sibling order does
@@ -58,12 +55,9 @@ Adapters preserve these guarantees whenever they create, import, or export notes
 
 ## Collections
 
-A collection is a note kind that lists ordered notes through the shared
-`getChildren()` read and resolves a listed note by identity through `getById()`,
-returning null when it is known absent. A collection can compute its children
-without changing their parents. The collection determines listing order.
-Unavailable contents produce the
-[unavailable-note error](./editor-session.md#state-and-observation) rather than an empty list.
+A collection is a note kind that lists ordered notes. A collection can compute
+its children without changing their parents. The collection determines listing
+order.
 
 Listing a note does not imply ownership or support for insertion, reordering, or
 deletion. Structural operations follow containment; recursive navigation handles

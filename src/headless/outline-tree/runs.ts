@@ -1,4 +1,4 @@
-import type { Mark, Run } from './tree';
+import type { Mark, OutlineNote, Run } from './tree';
 
 // Python's reader (text_format.py) reads these rules from Markdown; Node applies them to editor
 // text so a tree read from the editor matches what its written text reads back as.
@@ -164,6 +164,9 @@ export function isStruck(runs: readonly Run[]): boolean {
   const texts = textsOf(runs).filter((run) => trim(run.text) !== '');
   return texts.length > 0 && texts.every((run) => run.marks.includes('strike'));
 }
+
+/** Whether `note` reads as checked: by its checkbox, or without one by its text all struck through. */
+export const isChecked = (note: OutlineNote) => (note.checkbox === null ? isStruck(note.runs) : note.checkbox === 'checked');
 
 /** Runs with all their text struck through, or none of it. */
 export function withStrike(runs: readonly Run[], struck: boolean): Run[] {

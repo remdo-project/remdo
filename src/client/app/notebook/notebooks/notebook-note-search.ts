@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react';
-import type { EditorNoteSnapshot, NoteMarkerView, SearchResult } from '#note-sdk';
+import type { EditorNoteSnapshot, NoteRead, OutlineNoteRead, SearchResult } from '#note-sdk';
 import { isLikelyFetchUnavailableError } from '#client/browser/fetch-unavailable';
 import { useOnline } from '#client/browser/useOnline';
 import { outlineBodyText, outlineNoteText } from '#client/editor/shell/outline-text';
 import type { Run } from '#client/editor/shell/outline-text';
 import { CHILD_PREVIEW_LIMIT, SEARCH_RESULT_LIMIT } from '#client/search/limits';
 import { tokenizeQuery } from '#client/search/query-match';
-import { readNote } from './notes-api';
-import type { NoteOf, NoteRead } from './notes-api';
+import { accountNotes } from './notes-api';
 
 /** A note another notebook holds, as a result row shows it: its path starts at its notebook. */
 export interface NotebookNoteMatch {
@@ -32,15 +31,13 @@ const UNANSWERED: Record<Unanswered, NotebookNoteSearch> = {
   failed: unanswered('failed'),
 };
 
-type OutlineNote = NoteOf<'outlineNote'>;
-
 const snapshot = (ref: string, text: string, fields: Partial<EditorNoteSnapshot> = {}): EditorNoteSnapshot => (
   { id: ref, text, body: null, checked: false, folded: false, children: null, ...fields }
 );
 
-const outlineText = (note: OutlineNote) => outlineNoteText(note.name ?? null, (note.runs ?? []) as Run[]);
+const outlineText = (note: OutlineNoteRead) => outlineNoteText(note.name ?? null, (note.runs ?? []) as Run[]);
 
-function outlineSnapshot(note: OutlineNote): EditorNoteSnapshot {
+function outlineSnapshot(note: OutlineNoteRead): EditorNoteSnapshot {
   const bodies = (note.children ?? []).flatMap((child) => (
     child.kind === 'body' ? [outlineBodyText((child.blocks ?? []) as Run[][])] : []
   ));
@@ -50,8 +47,8 @@ function outlineSnapshot(note: OutlineNote): EditorNoteSnapshot {
   });
 }
 
-function matchOf(note: OutlineNote, path: readonly EditorNoteSnapshot[]): NotebookNoteMatch {
-  const outline = (note.children ?? []).filter((child): child is OutlineNote => child.kind === 'outlineNote');
+function matchOf(note: OutlineNoteRead, path: readonly EditorNoteSnapshot[]): NotebookNoteMatch {
+  const outline = (note.children ?? []).filter((child): child is OutlineNoteRead => child.kind === 'outlineNote');
   const preview = outline.slice(0, CHILD_PREVIEW_LIMIT);
   return {
     ref: note.ref,
@@ -60,7 +57,7 @@ function matchOf(note: OutlineNote, path: readonly EditorNoteSnapshot[]): Notebo
       path,
       childPreview: {
         notes: preview.map(outlineSnapshot),
-        markers: preview.map((child): NoteMarkerView => child.marker),
+        markers: preview.map((child) => child.marker),
         totalCount: note.outlineChildCount ?? outline.length,
       },
     },
@@ -104,7 +101,7 @@ export function useNotebookNoteSearch(query: string, exclude: string | null, ena
       if (!controller.signal.aborted) setAnswer({ asked, search });
     };
     const request = { query: tokens, limit: SEARCH_RESULT_LIMIT, childLimit: CHILD_PREVIEW_LIMIT, ...(exclude ? { exclude } : {}) };
-    readNote('me', request, controller.signal).then(
+    accountNotes.read('me', { ...request, signal: controller.signal }).then(
       (root) => settle({
         status: 'ready',
         matches: notebookNoteMatches(root),

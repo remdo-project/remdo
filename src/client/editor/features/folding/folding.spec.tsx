@@ -1,4 +1,4 @@
-import { $getNoteByText, getNoteElement, getNoteKey, meta, placeCaretAtNote, pressKey, readCaretNoteId, selectNoteRange } from '#tests';
+import { $getNoteByText, getNoteElement, getNoteKey, meta, placeCaretAtNote, pressKey, readCaretNoteId, readFolded, selectNoteRange } from '#tests';
 import { act, waitFor } from '@testing-library/react';
 import { describe, expect, it, onTestFinished } from 'vitest';
 
@@ -113,11 +113,10 @@ describe('folding (docs/specs/outliner/folding.md)', () => {
     });
     await placeCaretAtNote(remdo, 'note3');
 
-    await remdo.editorSession.noteRef('note2').toggleFold();
-    await remdo.editorSession.noteRef('note1').toggleFold();
+    await remdo.note('note2').setFolded(true);
+    await remdo.note('note1').setFolded(true);
 
-    expect(remdo.editorSession.noteRef('note2').getFolded()).toBe(true);
-    expect(remdo.editorSession.noteRef('note1').getFolded()).toBe(true);
+    expect([await readFolded(remdo, 'note2'), await readFolded(remdo, 'note1')]).toEqual([true, true]);
     expect(remdo).toMatchSelection({ state: 'caret', note: 'note3' });
   });
 

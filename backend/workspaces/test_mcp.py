@@ -144,6 +144,15 @@ class WorkspaceMcpTests(McpClient, TransactionTestCase):
         content = (await sync_to_async(self.read)(workspace["ref"], "README.md")).content
         self.assertEqual(content.decode(), "- c\n- a\n")
 
+    async def test_a_refused_fragment_names_the_text_insert_note_takes(self):
+        inserted = await self.call_json("insert_note", {"kind": "notebook", "text": "Plan"})
+        [workspace] = inserted["results"]
+        readme = f"{workspace['ref']}/README.md"
+
+        refused = await self.call("insert_note", {"parent": readme, "text": ""})
+
+        self.assertTrue(self.error_text(refused).startswith("INVALID_ARGUMENT: text: "), refused)
+
     async def test_results_link_notebooks_and_their_notes(self):
         inserted = await self.call_json("insert_note", {"kind": "notebook", "text": "Plan"})
         [workspace] = inserted["results"]
@@ -171,6 +180,17 @@ class WorkspaceMcpTests(McpClient, TransactionTestCase):
         self.assertEqual([child["url"] for child in document["children"]], added_urls)
         self.assertNotIn("urls", dry_run["results"][0])
         self.assertNotIn("url", deleted["results"][0])
+
+    async def test_a_tool_with_nothing_to_change_succeeds_without_a_revision(self):
+        inserted = await self.call_json(
+            "insert_note", {"kind": "notebook", "text": "Plan", "content": "- a\n"}
+        )
+        readme = f"{inserted['results'][0]['ref']}/README.md"
+        [a] = (await self.call_json("read_note", {"ref": readme}))["children"]
+
+        unchanged = await self.call_json("set_note_text", {"target": a["ref"], "text": "a"})
+
+        self.assertEqual((unchanged["changes"], unchanged["revision"]), ([], None))
 
     async def test_a_tool_runs_only_its_own_operation(self):
         result = await self.call("insert_note", {"op": "delete", "kind": "notebook", "text": "x"})

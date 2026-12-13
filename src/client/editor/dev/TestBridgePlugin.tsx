@@ -207,6 +207,8 @@ function createTestBridgeApi(
 
   const getCollabDocId = () => collab.docId;
 
+  const note = (noteId: string) => editorSession.note(noteId);
+
   const bridge = {
     applySerializedState,
     waitForCollaborationReady,
@@ -223,6 +225,7 @@ function createTestBridgeApi(
     updateNoteText,
     dispatchCommand,
     getCollabDocId,
+    note,
     _bridge: bridge,
   };
 }

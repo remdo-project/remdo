@@ -105,6 +105,7 @@ class AccountRootAndReferenceTests(TestCase):
     def test_the_account_root_holds_only_workspaces(self):
         for operation, code in (
             ({"op": "insert", "kind": "document", "text": "Plan"}, "INVALID_ARGUMENT"),
+            ({"op": "insert", "kind": "notebook", "markdown": "- Plan\n"}, "INVALID_ARGUMENT"),
             ({"op": "delete", "target": "me"}, "INVALID_ARGUMENT"),
         ):
             with self.subTest(operation=operation), self.assertRaises(notes.Refusal) as refusal:

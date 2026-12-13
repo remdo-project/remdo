@@ -18,13 +18,16 @@ agents and integrations use them alike.
    each outline note's name and runs and each body's blocks as the
    [outline tree](../../architecture.md#outline-tree) holds them.
    **Deterministic.**
-2. **Insert** adds new notes under a parent: outline notes and bodies
-   from a Markdown fragment, or notebooks, which may
-   come with their document's content. In a document, the position is first,
-   last, or before or after a sibling, first coming after any bodies the parent
-   starts with, which read as its own text. The fragment's top-level notes land
-   by [placement](./list-types.md#placement); a body landing beside another
-   body is refused. **Deterministic.**
+2. **Insert** adds new notes under a parent: one outline note given its
+   text on one line, which it reads as Set text does, or outline notes and
+   bodies from a Markdown fragment, not both, or notebooks named by their
+   text, which may come with their document's content. In a document, the
+   position is first, last, or before or after a sibling, first coming after
+   any bodies the parent starts with, which read as its own text. The new
+   note, or the fragment's top-level notes, land by
+   [placement](./list-types.md#placement); a body landing beside another body,
+   or a fragment holding no note, is refused.
+   **Deterministic.**
 3. **Move** puts a note, with its children, under a new parent in the same
    notebook, at a position as for Insert, where it lands by placement. Given a
    later sibling, it moves the note through that sibling, and the notes between,
@@ -126,9 +129,9 @@ content, and deletes the notebook's history with it.
    result, the new references and the new versions. **Deterministic.**
 6. A dry run returns a reviewable description of the change and changes
    nothing. **Deterministic.**
-7. A call that changes nothing succeeds without a revision. Insert, Set text,
-   Set list type, Set checked and Set content that would change nothing are
-   refused. **Deterministic.**
+7. A call that changes nothing, such as Set text to the text a note already
+   has, succeeds without a revision or changes. A refusal means the call
+   couldn't apply, never that it had nothing to do. **Deterministic.**
 
 ## Future
 
@@ -142,6 +145,7 @@ content, and deletes the notebook's history with it.
 
 ## References
 
+- [AIP-163: Change validation](https://google.aip.dev/163) — dry runs.
 - [JMAP core (RFC 8620)](https://www.rfc-editor.org/rfc/rfc8620)
 - [WebDAV (RFC 4918)](https://www.rfc-editor.org/rfc/rfc4918)
 - [Roam Research MCP tools](https://github.com/Roam-Research/roam-tools/blob/master/packages/core/src/tools.ts)

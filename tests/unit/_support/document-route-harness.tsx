@@ -8,14 +8,13 @@ import type { Mock } from 'vitest';
 import { serveNotebooks, TestMantineProvider } from '#tests';
 import type {
   EditorSession,
-  EditorNote,
   NoteId,
   EditorNoteSnapshot,
   NoteMarkerView,
   SearchResult,
 } from '#note-sdk';
-import { createDocumentNote } from '../../../src/note-sdk/create-document-note';
-import { createNoteAs } from '../../../src/note-sdk/handle-utils';
+import { createNotes, NoteRefusal } from '#note-sdk';
+import { documentPath, noteRef } from '../../../src/headless/outline-tree/read-notes';
 import type { NotePathItem } from '#client/editor/view/app-surface';
 import {
   useEditorViewActions,
@@ -81,48 +80,21 @@ function MockEditor({ docId }: MockEditorProps) {
   const available = documentAvailability[docId] ?? true;
   const editorSession = React.useMemo<EditorSession>(() => {
     const noOp = () => {};
-    const root = createDocumentNote(docId, {
-      content: {
-        getChildren: () => [],
-        getChildListType: () => 'bullet',
-        appendChildren: () => Promise.resolve([]),
-        subscribe: () => noOp,
-      },
-    });
+    const refused = () => Promise.reject(new NoteRefusal('UNAVAILABLE', 'The mock editor holds no notes.'));
+    const notes = createNotes({ read: refused, call: refused });
     return {
       documentId: docId,
+      notes,
+      document: notes.note(documentPath(docId)),
+      note: (noteId) => ({ ...notes.note(noteRef(docId, noteId)), canToggleFold: () => false, setFolded: refused, toggleChecked: refused, zoom: refused }),
+      subscribe: () => noOp,
       search: mockDocumentSearch(docId),
       subscribeCapabilities: () => noOp,
-      root,
-      noteRef: (noteId) => {
-        const note: EditorNote = {
-          getId: () => noteId,
-          getKind: () => 'editor-note',
-          as: createNoteAs(noteId, () => 'editor-note', () => note),
-          getParent: () => root.content,
-          getChildren: () => [],
-          appendChildren: () => Promise.resolve([]),
-          getText: () => '',
-          getBody: () => null,
-          getFolded: () => false,
-          getChecked: () => false,
-          getChildListType: () => null,
-          getChildListTypeChanges: () => [],
-          canToggleFold: () => false,
-          canToggleChecked: () => true,
-          canSetChildListType: () => false,
-          toggleChecked: () => Promise.resolve(),
-          setChildListType: () => Promise.resolve(),
-          zoom: noOp,
-          toggleFold: () => Promise.resolve(),
-          subscribe: () => noOp,
-        };
-        return note;
-      },
       view: { zoomOut: noOp, foldToLevel: noOp },
       focus: { canToggleFold: () => false, toggleFold: noOp },
       selection: {
         canDelete: () => false,
+        includes: () => false,
         indent: noOp,
         outdent: noOp,
         moveUp: noOp,

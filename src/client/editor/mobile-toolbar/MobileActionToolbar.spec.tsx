@@ -62,6 +62,7 @@ function createEditorSession(initialCapabilities: ToolbarCapabilities | Error) {
     focus: { canToggleFold: () => capabilities.read().canToggleFold, toggleFold: operations.toggleFocusedFold },
     selection: {
       canDelete: () => capabilities.read().canDelete,
+      includes: () => false,
       indent: operations.indent,
       outdent: operations.outdent,
       moveUp: operations.moveUp,

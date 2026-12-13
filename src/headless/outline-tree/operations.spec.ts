@@ -18,6 +18,7 @@ interface Case {
   operations: Array<Record<string, unknown>>;
   after?: string;
   refused?: string;
+  message?: string;
   results?: Array<Record<string, unknown>>;
 }
 
@@ -34,7 +35,7 @@ function seeded(text: string): { tree: Document; refs: Map<string, string> } {
 
 // The shared cases name notes by their text, which can't name a missing one.
 it('refuses a sibling no note holds as not found, as Python does', () => {
-  const insert: NoteOperation = { op: 'insert', parent: null, text: '- b', position: 'after', sibling: 'missing' };
+  const insert: NoteOperation = { op: 'insert', parent: null, markdown: '- b', position: 'after', sibling: 'missing' };
   expect(() => applyOperations(seeded('- a\n').tree, [insert])).toThrow(expect.objectContaining({ code: 'NOT_FOUND' }));
 });
 
@@ -46,7 +47,7 @@ it('gives a moved body that joins the body before it as that body, as Python doe
 
 // JSON drops an undefined field, so Python never sees one.
 it('takes an undefined through on an operation other than Move as none, as Python does', () => {
-  const insert = { op: 'insert', parent: null, text: '- b', through: undefined } as unknown as NoteOperation;
+  const insert = { op: 'insert', parent: null, markdown: '- b', through: undefined } as unknown as NoteOperation;
   expect(applyOperations(seeded('- a\n').tree, [insert]).results).toHaveLength(1);
 });
 
@@ -55,7 +56,7 @@ it('takes an undefined through on an operation other than Move as none, as Pytho
 describe.each(readdirSync(CASES).filter((name) => name.endsWith('.yaml')))('%s', (file) => {
   const cases = parse(readFileSync(`${CASES}/${file}`, 'utf8')) as Case[];
 
-  it.each(cases)('$name', ({ before, operations, after, refused, results }) => {
+  it.each(cases)('$name', ({ before, operations, after, refused, message, results }) => {
     const { tree, refs } = seeded(before);
     const named = operations.map((operation) => {
       const out: Record<string, unknown> = { ...operation };
@@ -66,7 +67,7 @@ describe.each(readdirSync(CASES).filter((name) => name.endsWith('.yaml')))('%s',
     });
 
     if (refused !== undefined) {
-      expect(() => applyOperations(tree, named)).toThrow(expect.objectContaining({ code: refused }));
+      expect(() => applyOperations(tree, named)).toThrow(expect.objectContaining({ code: refused, ...(message !== undefined && { message }) }));
       return;
     }
     const applied = applyOperations(tree, named);

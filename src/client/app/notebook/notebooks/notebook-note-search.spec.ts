@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { formatDateNodeLabel } from '#client/editor/features/date/date-label';
-import type { NoteRead } from './notes-api';
+import type { NoteRead } from '#note-sdk';
 import { outlineNote } from '#tests';
 import { notebookNoteMatches } from './notebook-note-search';
 

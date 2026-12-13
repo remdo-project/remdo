@@ -180,12 +180,13 @@
     - {op: setListType, target: a, listType: heading}
   refused: INVALID_ARGUMENT
 
-- name: a list type that changes no child is refused
+- name: a list type that changes no child changes nothing
   before: |
     - a
   operations:
     - {op: setListType, target: README.md, listType: bullet}
-  refused: INVALID_ARGUMENT
+  after: |
+    - a
 
 - name: a body offers no list type
   before: |

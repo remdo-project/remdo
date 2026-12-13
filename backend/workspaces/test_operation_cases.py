@@ -12,8 +12,8 @@ CASES = Path(__file__).resolve().parents[2] / "tests/fixtures/note-operations"
 NEW = "<new>"
 
 
-class OperationCaseTests(TestCase):
-    """The shared operation cases, run on the workspace source's note operations."""
+class SeededCases:
+    """Shared cases run on a workspace seeded with each case's document."""
 
     @classmethod
     def setUpTestData(cls):
@@ -36,6 +36,10 @@ class OperationCaseTests(TestCase):
         store.commit(workspace, self.owner, "", {"README.md": (None, text.encode())})
         return workspace, *self.refs(workspace)
 
+
+class OperationCaseTests(SeededCases, TestCase):
+    """The shared operation cases, run on the workspace source's note operations."""
+
     def run_case(self, case):
         workspace, refs, version = self.seeded(case["before"])
         operations = []
@@ -51,6 +55,8 @@ class OperationCaseTests(TestCase):
             with self.assertRaises(notes.Refusal) as refusal:
                 notes.call(self.owner, operations, expected)
             self.assertEqual(refusal.exception.code, case["refused"])
+            if "message" in case:
+                self.assertEqual(str(refusal.exception), case["message"])
             self.assertEqual(store.read(workspace, "README.md").content.decode(), case["before"])
             return
         result = notes.call(self.owner, operations, expected)

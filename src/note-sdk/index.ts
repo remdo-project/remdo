@@ -1,16 +1,23 @@
-export type { NoteId } from './notes';
+export type {
+  CallResult,
+  HandleResult,
+  NoteId,
+  NoteOperation,
+  NoteRead,
+  OutlineNoteRead,
+  NoteRef,
+  NotesRoute,
+  RefusalCode,
+} from './notes';
+export { createNotes, NoteRefusal } from './notes';
 export type {
   ChildPreview,
   DocumentSearchOptions,
   DocumentSearchResults,
+  EditorNoteHandle,
   EditorSession,
   NoteListType,
   NoteMarkerView,
-  EditorNote,
   EditorNoteSnapshot,
-  NewNote,
   SearchResult,
 } from './editor-session';
-export type { DocumentNote } from './documents';
-export { NoteUnavailableError } from './note-unavailable-error';
-export { IneligibleOperationError } from './ineligible-operation-error';

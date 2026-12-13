@@ -50,8 +50,9 @@ def refusals(argument):
     except notes.Refusal as error:
         # A workspace deleted since it was opened.
         message = DOCUMENT_NOT_FOUND if error.code == "NOT_FOUND" else str(error)
-        if message.startswith("text: "):
-            message = f"{argument}: {message.removeprefix('text: ')}"
+        for field in ("text: ", "markdown: "):
+            if message.startswith(field):
+                message = f"{argument}: {message.removeprefix(field)}"
         raise OperationError(error.code, message) from error
     except notes.NothingWritten as error:
         raise OperationError("UNAVAILABLE", UNAVAILABLE) from error
@@ -192,7 +193,7 @@ def append_children(user, document_id, note_id, new_notes):
             raise OperationError("INVALID_ARGUMENT", f"notes: {CANT_HOLD}")
         call = parent.call
         document = parent if isinstance(parent, Document) else parent.document
-        insert = {"op": "insert", "parent": parent.ref(), "text": text}
+        insert = {"op": "insert", "parent": parent.ref(), "markdown": text}
         with refusals("notes"):
             refs = call.apply(insert)["refs"]
             top, at = [], 0

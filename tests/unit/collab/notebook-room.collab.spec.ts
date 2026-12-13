@@ -274,7 +274,7 @@ describe('notebook rooms', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
       const path = `${notebook}/README.md`;
 
       await call([
-        { op: 'insert', parent: path, text: '- d\n' },
+        { op: 'insert', parent: path, markdown: '- d\n' },
         { op: 'delete', target: refs.get('b')! },
       ]);
 

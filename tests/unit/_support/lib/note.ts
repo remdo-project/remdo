@@ -3,6 +3,7 @@ import { $setNoteCheckedRaw, $setNoteMarker } from '#client/editor/outline/note-
 import { getNodesForNote } from '#client/editor/outline/list-structure';
 import { $createListItemNode, $isListItemNode, $isListNode } from '@lexical/list';
 import type { RemdoTestApi } from '#client/editor/dev';
+import type { NoteRead, OutlineNoteRead } from '#note-sdk';
 import { waitFor } from '@testing-library/react';
 import type { LexicalNode, TextNode } from 'lexical';
 import {
@@ -96,6 +97,16 @@ function focusEditorRootElement(remdo: RemdoTestApi): void {
   if (document.activeElement !== rootElement) {
     rootElement.focus();
   }
+}
+
+/** `read`, which the test expects to be an outline note's; throws otherwise. */
+export function outlineRead(read: NoteRead): OutlineNoteRead {
+  if (read.kind !== 'outlineNote') throw new Error(`${read.ref} is a ${read.kind}, not an outline note.`);
+  return read;
+}
+
+export async function readFolded(remdo: RemdoTestApi, noteId: string): Promise<boolean | undefined> {
+  return outlineRead(await remdo.note(noteId).read({ depth: 0 })).folded;
 }
 
 /** The one note whose own text is `text`; throws when none or several match. */

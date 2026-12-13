@@ -102,6 +102,15 @@
   after: |
     - ~~finished~~
 
+- name: a checked note without a checkbox set to its text, or that text struck through, changes nothing
+  before: |
+    - ~~done~~
+  operations:
+    - {op: setText, target: done, text: done}
+    - {op: setText, target: done, text: ~~done~~}
+  after: |
+    - ~~done~~
+
 - name: text all struck through, which would check the note, is refused
   before: |
     - a
@@ -193,6 +202,16 @@
         > three
     - b
 
+- name: a body set to its text changes nothing
+  before: |
+    - a
+        > one
+  operations:
+    - {op: setText, target: one, text: one}
+  after: |
+    - a
+        > one
+
 - name: a body under a list item keeps a quote marker as its text
   before: |
     - a
@@ -271,12 +290,13 @@
     - {op: setText, target: one, text: ""}
   refused: INVALID_ARGUMENT
 
-- name: text that differs only by a final line break is refused
+- name: text that differs only by a final line break changes nothing
   before: |
     - a
   operations:
     - {op: setText, target: a, text: "a\n"}
-  refused: INVALID_ARGUMENT
+  after: |
+    - a
 
 - name: a name followed by a final line break names the note
   before: |
@@ -295,12 +315,13 @@
     -
         - c
 
-- name: unchanged text is refused
+- name: unchanged text changes nothing
   before: |
     - a
   operations:
     - {op: setText, target: a, text: a}
-  refused: INVALID_ARGUMENT
+  after: |
+    - a
 
 - name: a note whose child starts on its line changes, its child taking a line of its own
   before: |

@@ -3,13 +3,12 @@
  *
  * Example names identify the consumer lesson; comments distinguish related
  * lessons within a workflow. docs/dev/sdk.md owns the showcase conventions.
- * Uses the existing editor fixtures and real SDK adapter. Account examples run
- * against the real backend in tests/unit/collab/note-sdk-showcase.collab.spec.ts.
+ * Uses the existing editor fixtures and real SDK adapter.
  */
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { meta, placeCaretAtNote, selectNoteRange } from '#tests';
-import { IneligibleOperationError, NoteUnavailableError } from '#note-sdk';
-import type { DocumentNote, NoteListType, EditorNote } from '#note-sdk';
+import { getNoteElement, meta, placeCaretAtNote, selectNoteRange } from '#tests';
+import { NoteRefusal } from '#note-sdk';
+import type { NoteRead } from '#note-sdk';
 
 describe('note SDK showcase', () => {
   describe('editor session', () => {
@@ -28,136 +27,103 @@ describe('note SDK showcase', () => {
       unsubscribe();
     });
 
-    it('retains a live reference while previously read values stay unchanged', meta({ fixture: 'tree' }), async ({ remdo }) => {
-      const note = remdo.editorSession.noteRef('note2');
-      const earlierChecked = note.getChecked();
+    it('reads the open document, then a note by the reference Read gave it', meta({ fixture: 'tree' }), async ({ remdo }) => {
+      const { document, notes } = remdo.editorSession;
 
-      await note.toggleChecked();
-
-      expect(note.getChecked()).toBe(true);
-      expect(earlierChecked).toBe(false);
-      // An addressed toggle includes the note's descendants.
-      expect(remdo.editorSession.noteRef('note3').getChecked()).toBe(true);
+      const read = await document.read();
+      expect(read.children!.map(({ text }) => text)).toEqual(['note1', 'note2']);
+      // Any note is a handle away: references are what Read gives, passed back unchanged.
+      const note2 = await notes.note(read.children![1]!.ref).read();
+      expect(note2.children!.map(({ text }) => text)).toEqual(['note3']);
     });
 
-    it("reads and toggles an addressed note's folded state", meta({ fixture: 'tree' }), async ({ remdo }) => {
-      const note = remdo.editorSession.noteRef('note2');
+    it('inserts a note, then a child under the reference it gave', meta({ fixture: 'flat' }), async ({ remdo }) => {
+      const { document, notes } = remdo.editorSession;
 
-      expect(note.getFolded()).toBe(false);
-
-      await note.toggleFold();
-
-      expect(note.getFolded()).toBe(true);
+      const { ref } = await document.insert({ text: 'Conversation summary' });
+      const summary = notes.note(ref);
+      await summary.insert({ text: 'Follow up' });
+      await summary.setListType('check');
+      expect(remdo).toMatchDocument('- note1\n- note2\n- note3\n- Conversation summary\n    - [ ] Follow up');
     });
 
-    it('reads eligibility from an addressed note without moving focus', meta({ fixture: 'tree' }), ({ remdo }) => {
-      const parent = remdo.editorSession.noteRef('note2');
-      const leaf = remdo.editorSession.noteRef('note1');
+    it('asks whether an operation would apply with a dry run, which changes nothing', meta({ fixture: 'tree-list-types' }), async ({ remdo }) => {
+      const note1 = remdo.editorSession.note('note1');
 
-      expect(parent.canToggleFold()).toBe(true);
-      expect(leaf.canToggleFold()).toBe(false);
+      await expect(note1.setListType('check', { dryRun: true })).resolves.toMatchObject({ changed: true });
+      // Setting the list type the children already have succeeds without changing anything.
+      await expect(note1.setListType('number', { dryRun: true })).resolves.toMatchObject({ changed: false });
+      expect(remdo).toMatchDocument('- note1\n    1. note2\n- note3\n    - [ ] note4\n- note5\n    - note6');
     });
 
-    it('uses the selected range when a contextual target belongs to it', meta({ fixture: 'flat' }), async ({ remdo }) => {
+    it('folds and zooms to a note of the open document by its ID', meta({ fixture: 'tree' }), async ({ remdo }) => {
+      const { note } = remdo.editorSession;
+      const note2 = note('note2');
+      // The same offer the menu and toolbar show: a leaf has nothing to fold.
+      expect([note2.canToggleFold(), note('note1').canToggleFold()]).toEqual([true, false]);
+
+      await note2.setFolded(true);
+      // A note without children has nothing to fold, so this resolves without a change.
+      await note('note1').setFolded(true);
+      await note2.zoom();
+
+      await expect(note2.read({ depth: 0 })).resolves.toMatchObject({ folded: true });
+      await expect(note('note1').read({ depth: 0 })).resolves.toMatchObject({ folded: false });
+      await vi.waitFor(() => expect(getNoteElement(remdo, 'note2')).toHaveAttribute('data-zoom-root', 'true'));
+    });
+
+    it('toggles the selected range, while a handle toggles only its own note', meta({ fixture: 'flat' }), async ({ remdo }) => {
+      const { document, note, selection } = remdo.editorSession;
       await selectNoteRange(remdo, 'note1', 'note2');
+      expect([selection.includes('note2'), selection.includes('note3')]).toEqual([true, false]);
 
-      remdo.editorSession.selection.toggleChecked({ noteId: 'note2' });
+      selection.toggleChecked();
+      await note('note3').toggleChecked();
 
-      await vi.waitFor(() => {
-        expect(remdo.editorSession.noteRef('note1').getChecked()).toBe(true);
-        expect(remdo.editorSession.noteRef('note2').getChecked()).toBe(true);
-        expect(remdo.editorSession.noteRef('note3').getChecked()).toBe(false);
+      await vi.waitFor(async () => {
+        const { children } = await document.read();
+        expect(children).toMatchObject([{ checked: true }, { checked: true }, { checked: true }]);
       });
     });
 
-    it('reads fresh child-list state through a retained parent reference', meta({ fixture: 'tree-list-types' }), async ({ remdo }) => {
-      const parent = remdo.editorSession.noteRef('note2').getParent();
-      expect(parent.getChildListType()).toBe('number');
+    it('walks document content through one deep read, bodies included', meta({ fixture: 'editor-showcase' }), async ({ remdo }) => {
+      const document = await remdo.editorSession.document.read({ depth: 3 });
+      const named = (parent: NoteRead, text: string) => parent.children!.find((note) => note.text === text)!;
 
-      await remdo.editorSession.noteRef('note1').setChildListType('check');
-
-      expect(parent.getChildListType()).toBe('check');
+      // A note's body is a child of its own kind, read as the Markdown that spells it.
+      expect(named(document, 'Note with body').children!.map(({ kind, text }) => [kind, text])).toEqual([
+        ['body', 'Body has **rich text** and a [note link](note:checkDone)\\\nSecond body line\\\nThird body line'],
+      ]);
+      // Each child shows its own marker, which is how a list reads as a checklist. An outline
+      // note's fields are there once its kind says so.
+      const checklist = named(document, 'Checklist').children!.flatMap((note) => (
+        note.kind === 'outlineNote' ? [[note.text, note.marker.checkbox, note.checked]] : []
+      ));
+      expect(checklist).toEqual([
+        ['Done task', true, true],
+        ['Open task', true, false],
+      ]);
     });
 
-    it('appends an outline and addresses its new notes', meta({ fixture: 'flat' }), async ({ remdo }) => {
-      const editorSession = remdo.editorSession;
-
-      const [summaryId] = await editorSession.root.content.appendChildren([{
-        text: 'Conversation summary',
-        childListType: 'check',
-        children: [{ text: 'Follow up' }],
-      }]);
-      const summary = editorSession.noteRef(summaryId!);
-      expect(summary.getChildListType()).toBe('check');
-      expect(summary.getChildren().map((note) => note.getText())).toEqual(['Follow up']);
-      expect(editorSession.root.content.getChildren().at(-1)!.getText()).toBe('Conversation summary');
-      expect(summary.getParent()).toBe(editorSession.root.content);
-
-      // Appending to an unavailable note rejects instead of silently dropping data.
-      await expect(editorSession.noteRef('missing').appendChildren([{ text: 'Lost' }]))
-        .rejects.toThrow(IneligibleOperationError);
-    });
-
-    it('reaches fixed child collections through properties or children', meta({ fixture: 'tree' }), ({ remdo }) => {
-      const document = remdo.editorSession.root;
-
-      expect(document.getChildren()).toEqual([document.content]);
-
-      // Content children support the ordinary editor-note API.
-      const children = document.content.getChildren();
-      expect(children.map(note => note.getText())).toEqual(['note1', 'note2']);
-      expect(children[1]!.getChildren().map(note => note.getText())).toEqual(['note3']);
-    });
-
-    it('walks document content through children reads, including bodies', meta({ fixture: 'editor-showcase' }), ({ remdo }) => {
-      interface OutlineEntry { text: string; body: string | null; childListType: NoteListType | null; children: OutlineEntry[] }
-      const walk = (parent: DocumentNote['content'] | EditorNote): OutlineEntry[] => parent.getChildren().map((note) => ({
-        text: note.getText(),
-        body: note.getBody(),
-        childListType: note.getChildListType(),
-        children: walk(note),
-      }));
-
-      const outline = walk(remdo.editorSession.root.content);
-
-      // A note's body stays separate from its short label.
-      expect(outline.find(({ text }) => text === 'Note with body')).toEqual({
-        text: 'Note with body',
-        body: 'Body has rich text and a note link\nSecond body line\nThird body line',
-        childListType: null,
-        children: [],
-      });
-      // Child-list presentation belongs to the parent note.
-      expect(outline.find(({ text }) => text === 'Checklist')).toEqual({
-        text: 'Checklist',
-        body: null,
-        childListType: 'check',
-        children: [
-          { text: 'Done task', body: 'Done task body', childListType: null, children: [] },
-          { text: 'Open task', body: null, childListType: null, children: [] },
-        ],
-      });
-    });
-
-    it('rereads observed state and handles a deleted note', meta({ fixture: 'tree' }), async ({ remdo }) => {
-      const note = remdo.editorSession.noteRef('note2');
-      let checked: boolean | null = note.getChecked();
+    it('rereads after a change notice and handles a deleted note', meta({ fixture: 'tree' }), async ({ remdo }) => {
+      const { subscribe } = remdo.editorSession;
+      const note = remdo.editorSession.note('note2');
+      const checkedOf = (read: NoteRead) => read.kind === 'outlineNote' && read.checked;
+      let checked: boolean | null = checkedOf(await note.read());
       // Notifications tell the consumer to reread; they carry no state.
-      const unsubscribe = note.subscribe(() => {
-        try {
-          checked = note.getChecked();
-        } catch (error) {
-          if (!(error instanceof NoteUnavailableError)) throw error;
-          checked = null;
-        }
+      const unsubscribe = subscribe(() => {
+        note.read().then(
+          (read) => { checked = checkedOf(read); },
+          (error: unknown) => {
+            if (!(error instanceof NoteRefusal) || error.code !== 'NOT_FOUND') throw error;
+            checked = null;
+          },
+        );
       });
       onTestFinished(unsubscribe);
 
-      await note.toggleChecked();
-
-      await vi.waitFor(() => {
-        expect(checked).toBe(true);
-      });
+      await note.setChecked(true);
+      await vi.waitFor(() => expect(checked).toBe(true));
 
       await placeCaretAtNote(remdo, 'note2');
       remdo.editorSession.selection.delete();

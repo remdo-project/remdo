@@ -85,6 +85,11 @@ def note_tool_call(name, arguments, user):
             "expected: replacements apply to the document as it is; give content to check "
             "its version.",
         )
+    # ChatGPT's published insert_note gives a document's notes as a fragment in text.
+    fragment = name == "insert_note" and "kind" not in arguments and "text" in arguments
+    if fragment:
+        arguments = {**arguments, "markdown": arguments["text"]}
+        del arguments["text"]
     try:
         if name == "read_note":
             return notes.read(user, **arguments)
@@ -97,6 +102,8 @@ def note_tool_call(name, arguments, user):
         )
     except notes.Refusal as error:
         message = str(error)
+        if fragment and message.startswith("markdown: "):
+            message = f"text: {message.removeprefix('markdown: ')}"
         if error.versions:
             message += f" Current versions: {json.dumps(error.versions, ensure_ascii=False)}"
         raise OperationError(error.code, message) from error

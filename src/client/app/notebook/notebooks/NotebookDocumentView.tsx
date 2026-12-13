@@ -22,7 +22,7 @@ import { useNotebookPageTitle } from '../document/useNotebookPageTitle';
 import { noteMenuTargetHandlers } from '../document/note-menu-target';
 import { useFocusEditorInput } from '../document/useFocusEditorInput';
 import { NotebookNameField } from './NotebookNameField';
-import { readDocument } from './notes-api';
+import { accountNotes, serverNotes } from './notes-api';
 import type { NotebookEntry } from './use-notebooks';
 
 function titleCaret(button: HTMLButtonElement, x: number, y: number, name: string) {
@@ -111,9 +111,9 @@ function NotebookDocument({ notebook, listNotice, notebooks, zoomed, onAccessDen
   });
   const id = notebook.getId();
   const readReadme = async (signal: AbortSignal) => {
-    const readme = await readDocument(`${id}/README.md`, { depth: 0, content: true }, signal);
+    const readme = await accountNotes.read(`${id}/README.md`, { depth: 0, content: true, signal });
     // Text that isn't UTF-8 has no spelling to keep.
-    return readme.contentEncoding === 'base64' ? '' : readme.content ?? '';
+    return readme.kind !== 'document' || readme.contentEncoding === 'base64' ? '' : readme.content ?? '';
   };
   const sourceShown = sourceOpen && !zoomed;
   const name = notebook.getText();
@@ -280,6 +280,7 @@ function NotebookDocument({ notebook, listNotice, notebooks, zoomed, onAccessDen
             documentTitle={editableTitleAndOutline
               ? { enterOutlineRef, focusTitle } : undefined}
             readOnly={!notebook.canEdit()}
+            notesServer={serverNotes}
           />
         </div>
         {sourceShown && <div className="notebook-document-source" ref={setSourceHost} />}

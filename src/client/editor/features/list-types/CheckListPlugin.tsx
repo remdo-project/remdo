@@ -5,10 +5,9 @@ import type { LexicalEditor } from 'lexical';
 import { $getNearestNodeFromDOMNode, $getNodeByKey, $getSelection, $isRangeSelection, COMMAND_PRIORITY_LOW, mergeRegister } from 'lexical';
 import { useEffect } from 'react';
 
-import { $isolateHistoryStep } from '#client/editor/runtime/history';
-import { $setNotesChecked } from './checked-operations';
+import { $checkNotes } from './checked-operations';
 import { applies } from '../../../../headless/outline-tree/operations';
-import { SET_NOTE_CHECKED_COMMAND, SET_NOTE_FOLD_COMMAND } from '#client/editor/foundation/commands';
+import { SET_NOTE_CHECKED_COMMAND } from '#client/editor/foundation/commands';
 import type { SetNoteCheckedPayload } from '#client/editor/foundation/commands';
 import { isBulletHit, isCheckboxHit } from '#client/editor/outline/bullet-hit-test';
 import { $getSelectionBody, $resolveNoteForSelectionPoint } from '#client/editor/outline/selection/body-region';
@@ -84,14 +83,7 @@ const $resolveToggleTargets = (
 };
 
 function $checkTargets(editor: LexicalEditor, targets: ListItemNode[], state: SetNoteCheckedPayload['state']) {
-  applies(() => {
-    const completed = $setNotesChecked(targets, state);
-    if (!completed) return;
-    for (const note of completed) {
-      editor.dispatchCommand(SET_NOTE_FOLD_COMMAND, { state: 'folded', noteItemKey: note.getKey() });
-    }
-    $isolateHistoryStep(editor);
-  });
+  applies(() => $checkNotes(editor, targets, state));
 }
 
 const registerChecklistPointerInteractions = (editor: LexicalEditor) => {

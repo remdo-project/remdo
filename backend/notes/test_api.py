@@ -110,7 +110,7 @@ class NotesApiTests(TestCase):
         unknown = self.call([{"op": "setListType", "target": readme, "listType": "table"}])
 
         self.assertEqual(listed.status_code, 200, listed.json())
-        self.assertEqual(unchecked.status_code, 400)
+        self.assertEqual((unchecked.status_code, unchecked.json()["changes"]), (200, []))
         self.assertEqual(checked.status_code, 200, checked.json())
         self.assertEqual(unknown.status_code, 400)
         self.assertEqual(store.read(workspace, "README.md").content, b"- [x] pack\n")

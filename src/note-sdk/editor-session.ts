@@ -1,5 +1,4 @@
-import type { AddressableNote, NoteId } from './notes';
-import type { DocumentNote } from './documents';
+import type { MarkerRead, NoteHandle, NoteId, Notes } from './notes';
 
 /** How a list's notes read: a check list when every one is a bullet with a checkbox, otherwise as their first note. */
 export type NoteListType = 'bullet' | 'number' | 'check';
@@ -29,12 +28,9 @@ export interface SearchResult {
   path: readonly EditorNoteSnapshot[];
 }
 
-/** How a note's marker shows: its kind, its number or heading level, and whether it has a checkbox. */
-export interface NoteMarkerView {
-  readonly kind: 'bullet' | 'number' | 'heading' | 'block';
-  readonly number: number | null;
-  readonly headingLevel: number | null;
-  readonly checkbox: boolean;
+/** How a note's marker shows, as Read gives it; a body shows as a block. */
+export interface NoteMarkerView extends Omit<MarkerRead, 'kind'> {
+  readonly kind: MarkerRead['kind'] | 'block';
 }
 
 /** The first few direct children, each with its marker, plus the exact direct-child count. */
@@ -59,52 +55,19 @@ export interface DocumentSearchOptions {
   childPreviewLimit: number;
 }
 
-/** One note to insert, with its descendants. */
-export interface NewNote {
-  /** Plain single-line text. */
-  readonly text: string;
-  readonly checked?: boolean;
-  /** Type of the list holding `children`; defaults to the type of the list containing this note. */
-  readonly childListType?: NoteListType;
-  readonly children?: readonly NewNote[];
-}
-
 /**
- * A live, stable-ID reference to one editor note in the editor session.
- * Value reads throw NoteUnavailableError when the note or source is unavailable.
- * Capability reads return false in those states; unexpected read failures propagate.
- * Operations reject with IneligibleOperationError when they cannot apply.
+ * A note of the open document, which also folds, zooms and toggles as the editor does. These
+ * refuse a body, and resolve without change when there is nothing to do.
  */
-export interface EditorNote extends AddressableNote<'editor-note'> {
-  /** The current editor parent, or the Content collection for a top-level note. */
-  readonly getParent: () => EditorNote | DocumentNote['content'];
-  /** References to the current direct children in order. */
-  readonly getChildren: () => readonly EditorNote[];
-  /** How the children read, or null when there are none. */
-  readonly getChildListType: () => NoteListType | null;
-  /** The list types setting the children to would change them, none for a leaf. */
-  readonly getChildListTypeChanges: () => readonly NoteListType[];
-  /** Appends notes as the last children; resolves with their IDs in order. */
-  readonly appendChildren: (notes: readonly NewNote[]) => Promise<NoteId[]>;
-  /** Returns the current content text. */
-  readonly getText: () => string;
-  /** Returns the body's plain text, or null when the note has none. */
-  readonly getBody: () => string | null;
-  /** Returns the current stored fold state. */
-  readonly getFolded: () => boolean;
-  readonly getChecked: () => boolean;
-  readonly canToggleFold: () => boolean;
-  readonly canToggleChecked: () => boolean;
-  readonly canSetChildListType: () => boolean;
-  /** Resolves after the local fold update commits. */
-  readonly toggleFold: () => Promise<void>;
-  /** Toggles only this note's subtree, independently of selection. */
-  readonly toggleChecked: () => Promise<void>;
-  /** Converts only this note's children; rejects for a leaf. */
-  readonly setChildListType: (listType: NoteListType) => Promise<void>;
-  readonly zoom: () => void;
-  /** Notifies when this note's exposed values, parent identity, children, eligibility, or readability may have changed. */
-  readonly subscribe: (listener: () => void) => () => void;
+export interface EditorNoteHandle extends NoteHandle {
+  /** Whether the viewer offers to fold or unfold the note, as `focus.canToggleFold` does for the focused note. */
+  canToggleFold: () => boolean;
+  /** Folds or unfolds the note's children; a note without children has nothing to fold. */
+  setFolded: (folded: boolean) => Promise<void>;
+  /** Checks the note and its descendants, or unchecks them when all already are. */
+  toggleChecked: () => Promise<void>;
+  /** Shows only the note and its descendants. */
+  zoom: () => Promise<void>;
 }
 
 /**
@@ -115,15 +78,19 @@ export interface EditorNote extends AddressableNote<'editor-note'> {
  */
 export interface EditorSession {
   readonly documentId: string;
+  /** The open document's notes by reference, as the editor shows them; any other note is refused. */
+  readonly notes: Notes;
+  /** The open document. */
+  readonly document: NoteHandle;
+  /** The open document's note `noteId`. */
+  readonly note: (noteId: NoteId) => EditorNoteHandle;
+  /** Notifies when the document's notes, or what the view lets them offer, may have changed. */
+  readonly subscribe: (listener: () => void) => () => void;
   /** Notifies when action eligibility, source availability, or read failures may have changed. */
   readonly subscribeCapabilities: (listener: () => void) => () => void;
 
   /** Searches current committed data; rejects when the source cannot be read. */
   readonly search: (options: DocumentSearchOptions) => Promise<DocumentSearchResults>;
-  /** The document note, with metadata and top-level editor children available to this host. */
-  readonly root: DocumentNote;
-  /** Returns a live reference without checking existence or creating a note. */
-  readonly noteRef: (noteId: NoteId) => EditorNote;
   readonly view: {
     zoomOut: () => void;
     /** Applies a level from 0 (unfold) through 9 within the current zoom boundary. */
@@ -136,15 +103,13 @@ export interface EditorSession {
   };
   readonly selection: {
     canDelete: () => boolean;
+    /** Whether a structural selection's note range includes the note. */
+    includes: (noteId: NoteId) => boolean;
     indent: () => void;
     outdent: () => void;
     moveUp: () => void;
     moveDown: () => void;
-    /**
-     * Without a target, toggles the current selection. With a note ID, toggles
-     * the selected range when it contains that note, otherwise its subtree.
-     */
-    toggleChecked: (target?: { noteId: NoteId }) => void;
+    toggleChecked: () => void;
     delete: () => void;
   };
   readonly history: {

@@ -93,13 +93,13 @@ CASES = {
         before={"caf\u00e9.md": "a\n"},
         read=["caf\u00e9.md"],
         ops=[{"op": "setText", "target": "caf\u00e9.md", "text": "cafe\u0301"}],
-        refused=("INVALID_ARGUMENT", 0),
+        after={"caf\u00e9.md": "a\n"},
     ),
     "set text to the same text": dict(
         before={"a.md": "a\n"},
         read=["a.md"],
         ops=[{"op": "setText", "target": "a.md", "text": "a"}],
-        refused=("INVALID_ARGUMENT", 0),
+        after={"a.md": "a\n"},
     ),
     "delete a folder needs withChildren": dict(
         before={"a/x.md": "x\n"},
@@ -154,6 +154,12 @@ CASES = {
         read=["a.md"],
         ops=[{"op": "setContent", "target": "a.md", "content": "# Plan\n"}],
         refused=("INVALID_ARGUMENT", 0),
+    ),
+    "set content to the same content": dict(
+        before={"a.md": "a\n"},
+        read=["a.md"],
+        ops=[{"op": "setContent", "target": "a.md", "content": "a\n"}],
+        after={"a.md": "a\n"},
     ),
     "a file changed since it was read": dict(
         before={"a.md": "a\n"},
@@ -887,7 +893,7 @@ class SingleFileWorkspaceTests(TestCase):
     def test_inserted_notes_take_further_operations_by_the_references_returned(self):
         store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n")})
         inserted = notes.call(
-            self.owner, [{"op": "insert", "parent": self.readme, "text": "- b\n- c\n"}]
+            self.owner, [{"op": "insert", "parent": self.readme, "markdown": "- b\n- c\n"}]
         )
         [b, c] = inserted["results"][0]["refs"]
 
@@ -1095,9 +1101,9 @@ class SingleFileWorkspaceTests(TestCase):
     def test_insert_and_read_give_a_new_note_the_same_reference(self):
         store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n")})
 
-        result = notes.call(self.owner, [{"op": "insert", "parent": self.readme, "text": "- b\n"}])
+        result = notes.call(self.owner, [{"op": "insert", "parent": self.readme, "text": "b"}])
 
-        [inserted] = result["results"][0]["refs"]
+        inserted = result["results"][0]["ref"]
         children = notes.read(self.owner, self.readme, depth=1)["children"]
         self.assertEqual(inserted, children[1]["ref"])
         self.assertRegex(inserted, rf"^{self.workspace.pk}_[A-Za-z0-9]+$")

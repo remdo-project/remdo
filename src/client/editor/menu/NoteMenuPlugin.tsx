@@ -1,7 +1,7 @@
 import { useMediaQuery } from '@mantine/hooks';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { COMMAND_PRIORITY_LOW, SELECTION_CHANGE_COMMAND, mergeRegister } from 'lexical';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { EditorSession, NoteId } from '#note-sdk';
 import { OPEN_NOTE_MENU_COMMAND } from '#client/editor/foundation/commands';
 import { useCoarsePointer } from '#client/browser/useCoarsePointer';
@@ -226,8 +226,6 @@ export function NoteMenuPlugin({ editorSession }: { editorSession: EditorSession
     );
   }, [closeMenu, editor, popupToken, setMenuState]);
 
-  const note = useMemo(() => menu ? editorSession.noteRef(menu.noteId) : null, [menu, editorSession]);
-
   if (!portalRoot || !menu) {
     return null;
   }
@@ -258,9 +256,8 @@ export function NoteMenuPlugin({ editorSession }: { editorSession: EditorSession
       portalRoot={portalRoot}
     >
       <NoteMenu
-        note={note!}
-        view={editorSession.view}
-        selection={editorSession.selection}
+        noteId={menu.noteId}
+        session={editorSession}
         editorRoot={rootElement}
         closeMenu={closeMenu}
         focusRoot={focusRoot}

@@ -7,7 +7,7 @@ import { bodySource, textOf } from '../text-format/write';
 import { $applyTree, sameJson } from './apply';
 import { $readTree, isNumbered } from './read';
 import { idsOf, inOrder, trackCacheIds } from './track';
-import { isStruck, withStrike } from './runs';
+import { isChecked, isStruck, withStrike } from './runs';
 import type { Body, Document, Marker, OutlineNote, TreeNote } from './tree';
 
 type ListType = 'bullet' | 'number' | 'check' | 'heading';
@@ -17,7 +17,7 @@ type Position = 'first' | 'last' | 'before' | 'after';
 type Ref = string | null;
 
 export type NoteOperation =
-  | { op: 'insert'; parent: Ref; text: string; position?: Position; sibling?: string }
+  | { op: 'insert'; parent: Ref; text?: string; markdown?: string; position?: Position; sibling?: string }
   | { op: 'move'; target: Ref; parent: Ref; position?: Position; sibling?: string; through?: string }
   | { op: 'delete'; target: Ref; withChildren?: boolean }
   | { op: 'setText'; target: Ref; text?: string; replacements?: ReadonlyArray<{ old: string; new: string }> }
@@ -38,9 +38,6 @@ export class Refusal extends Error {
     super(message);
   }
 }
-
-/** A Refusal of an operation that would change nothing. */
-export class Unchanged extends Refusal {}
 
 /** Whether `change` runs without a Refusal. */
 export function applies(change: () => unknown): boolean {
@@ -78,8 +75,6 @@ const startOf = (note: TreeNote | undefined) => (note?.kind === 'outline' && not
 const starting = (note: TreeNote, start: number | null): TreeNote => ({ ...(note as OutlineNote), marker: { kind: 'number', start } });
 /** Whether `note` has a start of 1 heading a list, which the file reads as no start. */
 const unreadStart = (note: TreeNote | undefined, previous: TreeNote | undefined) => startOf(note) === 1 && !isNumbered(previous);
-
-const isChecked = (note: OutlineNote) => (note.checkbox === null ? isStruck(note.runs) : note.checkbox === 'checked');
 
 function freshId(live: Set<string>): string {
   const id = createNoteIdAvoiding(live);
@@ -119,13 +114,12 @@ class Call {
     throw new Refusal(code, message, this.index);
   }
 
-  unchanged(message: string): never {
-    throw new Unchanged('INVALID_ARGUMENT', message, this.index);
-  }
-
   apply(operation: NoteOperation): OperationResult {
     if (operation.op !== 'move' && (operation as { through?: string }).through !== undefined) this.refuse('through: only move takes it.');
     if (operation.op === 'setText' && operation.replacements && operation.text !== undefined) this.refuse('Give text or replacements, not both.');
+    if (operation.op === 'insert' && (operation.text === undefined) === (operation.markdown === undefined)) {
+      this.refuse(`Give text or markdown, ${operation.text === undefined ? 'one of them' : 'not both'}.`);
+    }
     const field = operation.op === 'insert' ? 'parent' : 'target';
     const ref = operation.op === 'insert' ? operation.parent : operation.target;
     const note = this.note(ref, field);
@@ -148,21 +142,37 @@ class Call {
     return noteAt(this.tree, pathTo(this.tree.children, ref) ?? this.refuse(`${field}: no note has cache ID '${ref}'.`, 'NOT_FOUND'));
   }
 
+  /** Inserts an outline note with the operation's text, or the notes of its Markdown fragment. */
   insert(parentRef: Ref, operation: Extract<NoteOperation, { op: 'insert' }>): OperationResult {
     for (const field of ['kind', 'content']) {
-      if (field in operation) this.refuse(`${field}: notes in a document take theirs from text.`);
+      if (field in operation) this.refuse(`${field}: notes in a document take theirs from their text.`);
     }
-    const fragment = readDocument(operation.text);
-    if (fragment.children.length === 0) this.refuse('text: it holds no note.');
+    if (operation.markdown !== undefined) {
+      const [tree, refs] = this.inserted(parentRef, operation.markdown, 'markdown', operation);
+      this.change(tree, `markdown: ${CANT_HOLD}`);
+      return { refs };
+    }
+    if (/[\r\n]/.test(operation.text!)) this.refuse('text: it holds one note\'s text, on one line; give notes as markdown.');
+    // The note lands empty first, so it takes its marker and checkbox as any inserted note does.
+    const [tree, [ref]] = this.inserted(parentRef, '-\n', 'text', operation);
+    const note = noteAt(tree, pathTo(tree.children, ref!)!) as OutlineNote;
+    Object.assign(note, this.outlineText(note, operation.text!, 'text: all of it struck through would insert the note checked; insert it, then use Set checked.'));
+    this.change(tree, `text: ${CANT_HOLD}`);
+    return { ref };
+  }
+
+  /** The tree with the notes of `markdown` under `parentRef` as `operation` places them, and their cache IDs. */
+  inserted(parentRef: Ref, markdown: string, field: string, operation: { position?: Position; sibling?: string }): [Document, string[]] {
+    const fragment = readDocument(markdown);
+    if (fragment.children.length === 0) this.refuse(`${field}: it holds no note.`);
     if (fragment.id !== null || inOrder(fragment.children).some((note) => note.kind === 'outline' && note.id !== null)) {
-      this.refuse('text: an inserted note can\'t carry an ID.');
+      this.refuse(`${field}: an inserted note can't carry an ID.`);
     }
     const live = new Set(inOrder(this.tree.children).flatMap((note) => note.cacheId ?? []));
     for (const note of inOrder(fragment.children)) note.cacheId = freshId(live);
     const [tree, parent] = edited(this.tree, parentRef);
     parent.children = this.placed(parent, fragment.children, operation);
-    this.change(tree, `text: ${CANT_HOLD}`);
-    return { refs: inOrder(fragment.children).map((note) => note.cacheId!) };
+    return [tree, inOrder(fragment.children).map((note) => note.cacheId!)];
   }
 
   /** `parent`'s children with `nodes` at the operation's position, landing there unless they come from among them. */
@@ -224,7 +234,7 @@ class Call {
   setText(note: TreeNote, operation: Extract<NoteOperation, { op: 'setText' }>): OperationResult {
     const current = textOf(note);
     const text = this.replaced(current, operation);
-    if (text === current) this.unchanged('The text is unchanged.');
+    if (text === current) return { ref: note.cacheId };
     const [tree, node] = edited(this.tree, note.cacheId!);
     const before = { ...node };
     if (node.kind === 'body') {
@@ -233,22 +243,25 @@ class Call {
       if (lines.join('\n') !== text) this.refuse('text: it wouldn\'t read back as given.');
       node.blocks = bodyBlocks(lines);
     } else {
-      const read = readText(text);
-      // Strikethrough over all of an unboxed note's text is its checked state, not text.
-      if (node.checkbox === null) {
-        const checked = isChecked(node);
-        if (checked) read.runs = asRead(withStrike(read.runs, true));
-        if (isStruck(read.runs) !== checked) {
-          this.refuse(checked
-            ? 'text: with no text to strike through, it would uncheck the note; use Set checked.'
-            : 'text: all of it struck through would check the note; use Set checked.');
-        }
-      }
-      Object.assign(node, read);
+      Object.assign(node, this.outlineText(node, text, 'text: all of it struck through would check the note; use Set checked.'));
     }
-    if (sameJson(node, before)) this.unchanged('The text is unchanged.');
+    if (sameJson(node, before)) return { ref: note.cacheId };
     this.change(tree, `text: ${CHANGES_OTHERS}`);
     return { ref: note.cacheId };
+  }
+
+  /** Outline note `node`'s name and runs for `text`, refused with `wouldCheck` when its strikethrough would check the note. */
+  outlineText(node: OutlineNote, text: string, wouldCheck: string) {
+    const read = readText(text);
+    // Strikethrough over all of an unboxed note's text is its checked state, not text.
+    if (node.checkbox === null) {
+      const checked = isChecked(node);
+      if (checked) read.runs = asRead(withStrike(read.runs, true));
+      if (isStruck(read.runs) !== checked) {
+        this.refuse(checked ? 'text: with no text to strike through, it would uncheck the note; use Set checked.' : wouldCheck);
+      }
+    }
+    return read;
   }
 
   replaced(value: string, operation: Extract<NoteOperation, { op: 'setText' }>): string {
@@ -264,7 +277,7 @@ class Call {
     const [tree, parent] = edited(this.tree, ref);
     const level = childLevel(parent);
     const children = parent.children.map((child) => (child.kind === 'outline' ? listed(child, listType, level) : child));
-    if (sameJson(children, parent.children)) this.unchanged('listType: it would change no outline child.');
+    if (sameJson(children, parent.children)) return { ref };
     if (parent.children.some((child, index) => dropsCheck(child, children[index]!))) this.refuse(`listType: ${NO_STRIKE}`);
     parent.children = children;
     this.change(tree, `listType: ${CANT_HOLD}`);
@@ -275,7 +288,7 @@ class Call {
     const [tree, node] = edited(this.tree, note.cacheId!) as [Document, OutlineNote];
     const changed = checkedAs(node, checked) as OutlineNote;
     if (inOrder([changed]).some((each) => each.kind === 'outline' && isChecked(each) !== checked)) this.refuse(`checked: ${NO_STRIKE}`);
-    if (sameJson(changed, node)) this.unchanged('checked: the note and its descendants already read so.');
+    if (sameJson(changed, node)) return { ref: note.cacheId };
     Object.assign(node, changed);
     this.change(tree, `checked: ${CANT_HOLD}`);
     return { ref: note.cacheId };
@@ -283,7 +296,7 @@ class Call {
 
   setContent(content: string): OperationResult {
     const next = trackCacheIds(this.tree, readDocument(content));
-    if (sameJson(withoutCacheIds(next), withoutCacheIds(this.tree))) this.unchanged('The content is unchanged.');
+    if (sameJson(withoutCacheIds(next), withoutCacheIds(this.tree))) return { ref: null };
     if (idsOf(next).sort().join() !== idsOf(this.tree).sort().join()) this.refuse('content: Set content can\'t add or remove IDs.');
     const live = new Set(inOrder(next.children).flatMap((note) => note.cacheId ?? []));
     for (const note of inOrder(next.children)) {

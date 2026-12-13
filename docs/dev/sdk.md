@@ -31,24 +31,28 @@ construction and prototypes belong in ordinary tests or research.
 
 ## API conventions
 
-Fallible reads use explicit methods; mutations have separate semantic operations.
-The naming defaults are `getX()` for state reads, `canX()` for eligibility, and
-semantic verbs for operations, including `setX(value)` for assignment. Related
-methods follow the same conventions. Fixed child references use readonly named
-properties; fallible state reads remain methods on those references.
+Reads that can fail are methods, not properties. A viewer's eligibility reads
+as `canX()`, beside an operation that does nothing when it doesn't apply.
 
-Direct reads of locally available note state are synchronous. Asynchronous
-operations have an explicit completion contract.
+Notes are read and changed asynchronously through the
+[note operations](../specs/outliner/note-operations.md), wherever they are
+held, so consumer code doesn't depend on which source holds a note. Editor
+state only a viewer has, such as capabilities, reads synchronously.
+Asynchronous operations have an explicit completion contract. An operation
+with nothing to do succeeds and reports no change; a refusal means it couldn't
+apply, so callers needn't guard against no-ops.
 
-## Note kinds
+## Notes
 
-A note kind supplies its reads, structure, observation, and operations to one
-shared note implementation, which owns identity, kind narrowing, the
-availability check before text and structure reads, and default collection
-lookup. Each kind keeps its named public interface under the
-[API conventions](#api-conventions). A new kind using existing abilities adds
-only that supply, its interface, and its entry in the kind map; the SDK grows
-only for a new category of ability, which later kinds reuse.
+Every note is reached through `Notes` and its note handles, whatever its kind
+or source: Read and the note operations, each with one definition. A source's
+adapter supplies a route for the notes it holds, and where a handle comes from
+fixes its route, never switched as a document loads: the
+[editor session](../specs/outliner/editor-session.md#notes) for the open
+document, the server's notes for the rest. A new source adds a route, not new
+note methods. Consumers call one operation at a time through a handle; calls of
+several operations stay within routes. A handle inserts one outline note by its
+text; Markdown fragments of several notes are for agents, through MCP.
 
 ## References
 

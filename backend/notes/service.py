@@ -50,7 +50,7 @@ class AccountRoot:
     def insert(self, operation):
         new = self.call.new_kind(self, operation.get("kind"))
         self.call.unordered(self, operation)
-        name = new.name_for(self.call, operation["text"])
+        name = new.name_for(self.call, self.call.name_of(operation))
         ref, files = workspaces.create_workspace(self.call, name, self.call.content(operation))
         self.call.created.append((ref, files))
         return {"ref": ref, "kind": new.kind}

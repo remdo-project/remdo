@@ -49,30 +49,3 @@ children follow that trailing note and become its children. `Enter` from the
 ## Paste placement (caret selection)
 
 [Clipboard](./clipboard.md#caret-position-placement-collapsed-selection) defines how paste applies the caret-position rules.
-
-## Appending notes
-
-Appending adds described notes as the last children of a note; appending to the
-[Content collection](./note-model.md#definitions) adds top-level notes, which replace
-the document's only editor note when it is an
-[empty note](./note-model.md#definitions) without a body. Each
-described note supplies its plain text and optionally its checked state, its
-children, and the list type of those children. A line break in any described
-text makes the append
-[ineligible](./editor-session.md#operations-and-ownership).
-
-- The append resolves with the directly appended notes'
-  [`noteId`](./note-ids.md#creation) values in order, or with none for an empty
-  description.
-- A described checked state applies to its own note only.
-- Each appended note takes its marker and checkbox by
-  [placement](./list-types.md#placement). A described list type then
-  [converts](./list-types.md#type-conversion) its note's children.
-- A caret in a replaced note moves to the first appended note; focus and
-  selection are otherwise unchanged.
-- The append is one local update, so undo never removes part of it.
-
-## Future
-
-- Add prepending as first children and inserting siblings before or after an
-  editor note when a consumer needs them.

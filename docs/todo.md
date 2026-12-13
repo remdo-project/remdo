@@ -53,7 +53,7 @@ redesign's vocabulary when the redesign lands.
   wanted: recent notebooks for an empty query, fuzzy name matching, and
   searching other notebooks cached offline.
 - **Unopened documents.** Settle host-owned acquisition of non-current documents,
-  content retention, and offline availability under the [editor-session read boundary](specs/outliner/editor-session.md#state-and-observation).
+  content retention, and offline availability under the [editor-session read boundary](specs/outliner/editor-session.md#notes).
   Reassess document-specific kinds
   against the [app metadata](architecture.md#app-metadata) and [offline inventory](architecture.md#future). The retired
   projection-backed implementation remains historical evidence. Once decided,
@@ -136,33 +136,26 @@ While these steps last:
 
 Steps, in order:
 
-1. **OpenAI plugin.** Submit the [OpenAI plugin](specs/integrations/openai-plugin.md)'s
-   0.2.0 package, whose review cases use only the note tools, after uploading
-   its walkthrough to the manifest's review URL. Until OpenAI accepts it,
-   ChatGPT's submitted MCP tools keep their names and schemas, acting on
-   notebooks. Once it does, remove the superseded tools, `published.py`, their
-   compatibility guards and `list_children`'s `headings`, and rewrite the MCP
-   instructions for notebooks.
-2. **Migration removal.** The next release deletes the migration, the
+1. **Migration removal.** The next release deletes the migration, the
    exporter and what it imports, editor documents' tables, and their admin,
    kept until then to check the cutover. Then rename the
    Django `workspaces` app, its models, tables and Python names to notebooks,
    and the Sentry event for refused room loads and saves, accepting that its
    issues regroup; the migration runs the live models, so they keep the old
    name until then.
-3. **Note API.** Alongside step 2, give the
-   editor the [note operations](specs/outliner/note-operations.md)
-   files already have, so the MCP server, the menu, the toolbars and later
-   plugins act on notes alike. Python applies them to files and the browser to
-   the open document's outline tree, which child list types, toggling checked,
-   indent, outdent, move up and move down already use. What remains is `Notes`
-   and note handles, routing each reference to the editor or the notes API,
-   replacing the [editor session](specs/outliner/editor-session.md)'s kinds
-   (its document root, editor note and collection); the menu, search and Home
-   move onto them. Set content given as replacements needs the file's text, so
-   it goes to the notes API, as does Ensure ID until the browser knows the
-   notebook's other IDs: it would keep an ID another document shares.
-4. **Tracking cleanup.** Fold into their owners or remove what this migration
+2. **Plugin submissions.** OpenAI approved the
+   [OpenAI plugin](specs/integrations/openai-plugin.md)'s 0.2.0 package, and
+   Claude.ai the earlier submission with the document tools, as the developer
+   reported on 2026-12-11. Both stay as approved until this step. Then submit
+   one new version to both, after uploading its walkthrough to the manifest's
+   review URL: the note tools alone, with `insert_note` taking a fragment as
+   `markdown` and one note's text as `text`, as
+   [Insert](specs/outliner/note-operations.md#operations) does. Once both
+   accept it, remove the superseded tools, `published.py`, their compatibility
+   guards, `list_children`'s `headings` and the MCP server's mapping of
+   `insert_note`'s `text` to `markdown`, and rewrite the MCP instructions for
+   notebooks.
+3. **Tracking cleanup.** Fold into their owners or remove what this migration
    made obsolete in this record and the format's Follow-up, then delete this
    section.
 
@@ -250,6 +243,12 @@ Later:
   remains tracked at that implementation; distinguish loaded lookup from cold
   document acquisition.
 
+- **Note menu checks.** While the [menu](specs/outliner/menu.md) is open, each
+  edit rereads its note and dry-runs each list type, each over the whole
+  document. Measure it on large documents with a collaborator editing; if it
+  shows, give the editor session one read answering all of them, rather than
+  repeating the list-type rules in the menu.
+
 - **Server capacity under load.** Measure a production image under a burst of
   concurrent [MCP](specs/integrations/mcp.md) saves alongside simulated editors:
   peak memory per process, CPU, and save latency across document sizes. Use the
@@ -270,9 +269,12 @@ Goal: a Claude web custom connector that saves a conversation outline into a
 RemDo document, minimal but useful for real work.
 
 - **ChatGPT's published contract.** The ChatGPT plugin (submitted 2026-10-12)
-  is approved and published, as the developer reported on 2026-11-04. Keep its
+  is approved and published, as the developer reported on 2026-11-04, and its
+  0.2.0 package, adding the note tools, on 2026-12-11. Keep its
   MCP endpoint and authentication, its submitted tools' names, schemas,
   descriptions and annotations, and their result and error behavior working.
+  A note tool call that changes nothing succeeds since 0.2.0's approval, where
+  0.2.0 refused it; callers needn't guard against no-ops.
   On 2026-12-06 the developer approved prefixing each description with the
   note tool that supersedes it, so 0.2.0's reviewers reach the note tools.
   Under OpenAI's [continuous review](https://developers.openai.com/plugins/deploy/app-review), a
@@ -285,10 +287,10 @@ RemDo document, minimal but useful for real work.
   unlinked notes addressable no longer holds; retiring the tool removes it.
   [Production deploys from `main` after CI](guides/production-deployment.md#deploy-on-render), so check the contract before
   merging affected changes.
-- **Claude submission set aside.** The Claude.ai submission (2026-09-28) still
-  awaits review, with no known completion date. On 2026-12-04 the developer
-  chose not to hold work for it, so its submitted surface may change; revisit
-  it once RemDo is stable.
+- **Claude's approved submission.** Claude.ai approved the submission of
+  2026-09-28, with the document tools, as the developer reported on
+  2026-12-11; keep them working until
+  [plugin submissions](#text-format-migration).
 - **Submission baseline.** Obtain ChatGPT's saved submission-time tool
   definitions and detailed OAuth configuration where available, so a later
   change is compared with what was submitted rather than with the repository's
@@ -352,8 +354,9 @@ These cross-file guards are marked `Temporary compatibility freeze` at their
 assertions. Review and migration completion trigger reassessment, not automatic
 removal; an accepted interface change must still keep ChatGPT's published contract.
 
-- **Submitted package.** Once OpenAI accepts 0.2.0, retire or replace the
-  [package hash assertion](../plugins/openai/package.spec.ts) and [baseline](../plugins/openai/submitted-package-baseline.json) together. Keep general package-builder coverage.
+- **Submitted package.** The [package hash assertion](../plugins/openai/package.spec.ts) and
+  [baseline](../plugins/openai/submitted-package-baseline.json) pin the approved 0.2.0 payload; replace them
+  together with the next package. Keep general package-builder coverage.
 - **MCP interface.** After the backend migration, reassess
   the published descriptor snapshot, error wording and stateless-transport
   assertions in the [HTTP checks](../tests/unit/collab/mcp-contract.collab.spec.ts). Retire obsolete literal comparisons and their
@@ -370,13 +373,8 @@ removal; an accepted interface change must still keep ChatGPT's published contra
 
 ### SDK
 
-- **Shared note implementation.** The non-editor kinds use the
-  [shared note implementation](dev/sdk.md#note-kinds); editor notes stay with their adapter.
-  Avoid a runtime descriptor framework and a generic property API; add untyped
-  properties only if user-defined types become a product feature.
-
-- **Non-editor sources.** [Account roots](specs/outliner/note-model.md#definitions) have no SDK kind, and no
-  consumer reads ownership yet. Use the [external-source examples](#cross-source-discovery) to
+- **Non-editor sources.** No consumer reads
+  [account root](specs/outliner/note-model.md#definitions) ownership yet. Use the [external-source examples](#cross-source-discovery) to
   test the same role for a scope such as a mailbox or calendar. Settle which
   account root owns an aggregate across servers, and the owner under the
   [no-login mode](specs/access/access-control.md#future). Additional runtime kinds remain undecided.
@@ -390,18 +388,16 @@ removal; an accepted interface change must still keep ChatGPT's published contra
   update the design guidance, affected behavior owners, and the executable
   [editor showcase](../src/note-sdk/note-sdk-showcase.spec.ts) with each
   changed decision. Before closing the SDK work, reconcile those artifacts with
-  the final choices and explicitly track any remaining gaps. With account
-  metadata gone, the name, parent, rename and delete of an editor session's
-  document root have no source and read as unavailable; decide whether the
-  root keeps them.
+  the final choices and explicitly track any remaining gaps.
   Add external-source and saved-filter consumer examples when real host support
   exists.
 
 - **Note-centered SDK consumer boundary.** The
   [editor session](specs/outliner/editor-session.md) now owns the first
   settled slice around the shared [note model](specs/outliner/note-model.md):
-  addressed-note access and observation, observable action capabilities, and
-  semantic operations. [Search](specs/outliner/search.md) requests results through
+  notes read and changed through the note operations wherever they are held,
+  document observation, observable action capabilities, and semantic
+  operations. [Search](specs/outliner/search.md) requests results through
   the editor session. The [mobile toolbar](specs/outliner/mobile-toolbar.md) and [quick action menu](specs/outliner/menu.md) consume its
   capabilities and operations; editor bindings resolve menu targets to stable
   note identity.

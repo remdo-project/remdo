@@ -89,6 +89,25 @@ def _note_at(tree, path):
     return note
 
 
+def _outline_text(call, node, text, would_check):
+    """Outline note `node`'s name and runs for `text`, refused with `would_check` when its
+    strikethrough would check the note."""
+    read = text_format.read_text(text)
+    # Strikethrough over all of an unboxed note's text is its checked state, not text.
+    if node["checkbox"] is None:
+        checked = text_format.is_checked(node)
+        if checked:
+            read["runs"] = text_format.with_strike(read["runs"], True)
+        if text_format.is_struck(read["runs"]) != checked:
+            call.refuse(
+                "INVALID_ARGUMENT",
+                "text: with no text to strike through, it would uncheck the note; use Set checked."
+                if checked
+                else would_check,
+            )
+    return read
+
+
 def _edited(tree, cache_id=None):
     """A copy of `tree` to change, sharing all but the path to its note holding `cache_id`, and
     that note's own copy; the document's when no cache ID is given."""
@@ -547,7 +566,9 @@ class Container(Note):
     def insert(self, operation):
         new = self.call.new_kind(self, operation.get("kind"))
         self.call.unordered(self, operation)
-        path = self.call.path(_join(self.path, new.name_for(self.call, operation["text"])), "text")
+        path = self.call.path(
+            _join(self.path, new.name_for(self.call, self.call.name_of(operation))), "text"
+        )
         content = self.call.content(operation)
         new.check_new(self.call, content)
         self.call.place(path)
@@ -591,7 +612,7 @@ class Workspace(Container):
         return super().children()
 
     def set_text(self, operation):
-        self.call.name = self.name_for(self.call, self.call.changed_text(self.text, operation))
+        self.call.name = self.name_for(self.call, self.call.replaced(self.text, operation, "text"))
         return {"ref": self.call.ref("")}
 
     def delete(self, operation):
@@ -625,11 +646,10 @@ class Movable(Note):
         return {"ref": self.call.ref(new_path)}
 
     def set_text(self, operation):
-        text = self.call.changed_text(self.text, operation)
+        text = self.call.replaced(self.text, operation, "text")
         new_path = self.call.path(_join(_parent(self.path), self.name_for(self.call, text)), "text")
-        if new_path == self.path:
-            self.call.refuse("INVALID_ARGUMENT", "The text is unchanged.")
-        self.relocate(new_path, "text")
+        if new_path != self.path:
+            self.relocate(new_path, "text")
         return {"ref": self.call.ref(new_path)}
 
     def delete(self, operation):
@@ -713,10 +733,9 @@ class File(Movable):
             content = self.call.content(operation)
         else:
             self.call.refuse("INVALID_ARGUMENT", "Give content or replacements.")
-        if content == current:
-            self.call.refuse("INVALID_ARGUMENT", "The content is unchanged.")
-        self.check_content(current, content)
-        self.call.put(self.path, content)
+        if content != current:
+            self.check_content(current, content)
+            self.call.put(self.path, content)
         return {"ref": self.call.ref(self.path)}
 
     def check_content(self, current, content):
@@ -812,20 +831,51 @@ class Document(File):
         return self.insert_under(None, operation)
 
     def insert_under(self, cache_id, operation):
-        """Insert the notes of the operation's Markdown fragment under the note holding
-        `cache_id`, or the document when it is None."""
+        """Insert under the note holding `cache_id`, or the document when it is None, an
+        outline note with the operation's text, or the notes of its Markdown fragment."""
         for field in ("kind", "content"):
             if field in operation:
                 self.call.refuse(
-                    "INVALID_ARGUMENT", f"{field}: notes in a document take theirs from text."
+                    "INVALID_ARGUMENT", f"{field}: notes in a document take theirs from their text."
                 )
+        if "markdown" in operation:
+            tree, new_ids, bodies = self.inserted(
+                cache_id, operation["markdown"], "markdown", operation
+            )
+            self.change(tree, "INVALID_ARGUMENT", f"markdown: {CANT_HOLD}", bodies)
+            return {"refs": [self.cache_ref(new_id) for new_id in new_ids]}
         text = operation["text"]
+        if any(brk in text for brk in "\r\n"):
+            self.call.refuse(
+                "INVALID_ARGUMENT",
+                "text: it holds one note's text, on one line; give notes as markdown.",
+            )
         self.call.encoded(text, "text")
-        fragment = text_format.read(text)
+        # The note lands empty first, so it takes its marker and checkbox as any inserted note does.
+        tree, [new_id], _ = self.inserted(cache_id, "-\n", "text", operation)
+        node = _note_at(tree, _path(tree["children"], new_id))
+        node.update(
+            _outline_text(
+                self.call,
+                node,
+                text,
+                "text: all of it struck through would insert the note checked; insert it, then "
+                "use Set checked.",
+            )
+        )
+        self.change(tree, "INVALID_ARGUMENT", f"text: {CANT_HOLD}")
+        return {"ref": self.cache_ref(new_id)}
+
+    def inserted(self, cache_id, markdown, field, operation):
+        """The tree with the notes of `markdown` under the note holding `cache_id`, or the
+        document when it is None, as `operation` places them; those notes' cache IDs in order; and
+        their bodies with the lines they keep."""
+        self.call.encoded(markdown, field)
+        fragment = text_format.read(markdown)
         if not fragment.children:
-            self.call.refuse("INVALID_ARGUMENT", "text: it holds no note.")
+            self.call.refuse("INVALID_ARGUMENT", f"{field}: it holds no note.")
         if any(_identified(fragment)):
-            self.call.refuse("INVALID_ARGUMENT", "text: an inserted note can't carry an ID.")
+            self.call.refuse("INVALID_ARGUMENT", f"{field}: an inserted note can't carry an ID.")
         nodes = text_format.to_json(fragment)["children"]
         tree, parent = _edited(self.outline, cache_id)
         live = {note["cacheId"] for note in outline_tree.in_order(tree["children"])}
@@ -840,8 +890,7 @@ class Document(File):
             for note, node in _pairs(fragment.children, nodes)
             if note.kind == "body"
         ]
-        self.change(tree, "INVALID_ARGUMENT", f"text: {CANT_HOLD}", bodies)
-        return {"refs": [self.cache_ref(node["cacheId"]) for node in outline_tree.in_order(nodes)]}
+        return tree, [node["cacheId"] for node in outline_tree.in_order(nodes)], bodies
 
     def placed(self, parent, nodes, operation, landing=True):
         """`parent`'s children with `nodes` at the operation's position among them, landing
@@ -927,8 +976,7 @@ class Document(File):
         return self.set_list_type_under(None, self.ref(), operation["listType"])
 
     def set_list_type_under(self, cache_id, ref, list_type):
-        if not self.list_children(cache_id, list_type):
-            self.call.refuse("INVALID_ARGUMENT", "listType: it would change no outline child.")
+        self.list_children(cache_id, list_type)
         return {"ref": ref}
 
     def list_children(self, cache_id, list_type, headings=True):
@@ -1091,7 +1139,7 @@ class TextNote(Note):
         return with_children(node, self.children(), depth)
 
     def set_text(self, operation):
-        text = self.call.changed_text(self.text, operation)
+        text = self.call.replaced(self.text, operation, "text")
         self.call.encoded(text, "text")
         ref = self.ref()
         tree, node = _edited(self.document.outline, self.cache_id)
@@ -1104,23 +1152,16 @@ class TextNote(Note):
                 self.call.refuse("INVALID_ARGUMENT", "text: it wouldn't read back as given.")
             node["blocks"] = text_format.blocks_json(lines)
         else:
-            new = text_format.read_text(text)
-            # Strikethrough over all of an unboxed note's text is its checked state, not text.
-            if node["checkbox"] is None:
-                checked = text_format.is_checked(node)
-                if checked:
-                    new["runs"] = text_format.with_strike(new["runs"], True)
-                if text_format.is_struck(new["runs"]) != checked:
-                    self.call.refuse(
-                        "INVALID_ARGUMENT",
-                        "text: with no text to strike through, it would uncheck the note; use Set "
-                        "checked."
-                        if checked
-                        else "text: all of it struck through would check the note; use Set checked.",
-                    )
-            node.update(new)
+            node.update(
+                _outline_text(
+                    self.call,
+                    node,
+                    text,
+                    "text: all of it struck through would check the note; use Set checked.",
+                )
+            )
         if node == before:
-            self.call.refuse("INVALID_ARGUMENT", "The text is unchanged.")
+            return {"ref": ref}
         self.document.change(
             tree, "INVALID_ARGUMENT", f"text: {CHANGES_OTHERS}", [(node, lines)] if lines else ()
         )
@@ -1142,9 +1183,7 @@ class TextNote(Note):
         ):
             self.call.refuse("INVALID_ARGUMENT", f"checked: {NO_STRIKE}")
         if changed == node:
-            self.call.refuse(
-                "INVALID_ARGUMENT", "checked: the note and its descendants already read so."
-            )
+            return {"ref": ref}
         node.update(changed)
         self.document.change(tree, "INVALID_ARGUMENT", f"checked: {CANT_HOLD}")
         return {"ref": ref}

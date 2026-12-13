@@ -9,6 +9,7 @@ import {
 } from './runtime';
 import { isDocumentUnsynced, markDocumentSynced, markDocumentUnsynced } from './unsynced-local-changes';
 import { trace } from '#platform/log';
+import { requestPersistence } from './persistence-barrier';
 import type {
   CollaborationConnectionStatus,
   CollaborationProviderInstance,
@@ -118,6 +119,16 @@ export class CollabSession {
 
   getProvider(): CollaborationProviderInstance | null {
     return this.provider;
+  }
+
+  /**
+   * Resolves once the hub has saved the document's current state, at once without collaboration;
+   * rejects at once while disconnected, when the hub can't hear the request.
+   */
+  persist(): Promise<void> {
+    if (!this.enabled) return Promise.resolve();
+    if (!this.provider || this.state.connectionStatus !== 'connected') return Promise.reject(new Error('Collaboration is not connected.'));
+    return requestPersistence(this.provider);
   }
 
   getDoc(): Y.Doc | null {

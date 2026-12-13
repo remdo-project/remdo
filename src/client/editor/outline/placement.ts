@@ -5,7 +5,7 @@ import { $getState, $isElementNode } from 'lexical';
 import type { NoteListType } from '#note-sdk';
 import { getContentSiblings, getPreviousContentSibling } from './list-structure';
 import { $hasNoteCheckbox, $setNoteCheckbox, $setNoteCheckedRaw, $setNoteMarker, markerState } from './note-state';
-import { getNestedList, getNextContentSibling, getParentContentItem, noteHasChildren } from './selection/tree';
+import { getNextContentSibling, getParentContentItem } from './selection/tree';
 
 // Placement, conversion and checkbox rules: docs/specs/outliner/list-types.md.
 
@@ -83,8 +83,6 @@ export function $adoptListTypes(nodes: readonly LexicalNode[]): void {
   }
 }
 
-const $countedNotes = (list: ListNode | null) => (list ? getContentSiblings(list).filter($counts) : []);
-
 export function $getListTypeOfList(list: ListNode): NoteListType {
   return $getListTypeOfNotes(getContentSiblings(list));
 }
@@ -93,18 +91,4 @@ export function $getListTypeOfNotes(siblings: readonly ListItemNode[]): NoteList
   const notes = siblings.filter($counts);
   if (notes.length > 0 && notes.every((note) => $ownListType(note) === 'check')) return 'check';
   return notes[0] && $isNumbered(notes[0]) ? 'number' : 'bullet';
-}
-
-/** How a note's children read, or null for a leaf. */
-export function $getNestedListType(note: ListItemNode): NoteListType | null {
-  return noteHasChildren(note) ? $getListTypeOfList(getNestedList(note)!) : null;
-}
-
-export function $setListType(list: ListNode | null, type: NoteListType): void {
-  for (const child of $countedNotes(list)) {
-    const numbered = type === 'number';
-    // A number keeps its start when its list becomes numbered.
-    if ($isNumbered(child) !== numbered) $setNoteMarker(child, numbered ? 'number' : 'bullet');
-    $setNoteCheckbox(child, type === 'check');
-  }
 }
