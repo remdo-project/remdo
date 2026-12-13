@@ -143,7 +143,11 @@ Steps, in order:
    and the Sentry event for refused room loads and saves, accepting that its
    issues regroup; the migration runs the live models, so they keep the old
    name until then.
-2. **Plugin submissions.** OpenAI approved the
+2. **Tracking cleanup.** Fold into their owners or remove what this migration
+   made obsolete in this record and the format's Follow-up, leaving only the
+   last step.
+3. **Plugin submissions.** Last, so no later change sends a plugin back for
+   review. OpenAI approved the
    [OpenAI plugin](specs/integrations/openai-plugin.md)'s 0.2.0 package, and
    Claude.ai the earlier submission with the document tools, as the developer
    reported on 2026-12-11. Both stay as approved until this step. Then submit
@@ -153,11 +157,8 @@ Steps, in order:
    [Insert](specs/outliner/note-operations.md#operations) does. Once both
    accept it, remove the superseded tools, `published.py`, their compatibility
    guards, `list_children`'s `headings` and the MCP server's mapping of
-   `insert_note`'s `text` to `markdown`, and rewrite the MCP instructions for
-   notebooks.
-3. **Tracking cleanup.** Fold into their owners or remove what this migration
-   made obsolete in this record and the format's Follow-up, then delete this
-   section.
+   `insert_note`'s `text` to `markdown`, rewrite the MCP instructions for
+   notebooks, and delete this section.
 
 Gaps:
 
