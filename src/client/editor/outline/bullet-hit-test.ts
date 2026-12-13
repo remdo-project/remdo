@@ -110,6 +110,18 @@ const measureGlyphWidth = (style: CSSStyleDeclaration): GlyphMetrics | null => {
   };
 };
 
+// The first child of a leaf has no rendered row to measure. Its wrapper indents by
+// the parent's marker and gap, then the nested list adds its own padding.
+export function bulletColumn(element: HTMLElement, child: boolean): number {
+  const marker = getComputedStyle(element, '::before');
+  const left = element.getBoundingClientRect().left + Number.parseFloat(marker.left);
+  const width = Number.parseFloat(marker.width);
+  if (!child) return left + width / 2;
+  const style = getComputedStyle(element);
+  const length = (name: string) => resolveLengthPx(style.getPropertyValue(name), style, element)!;
+  return left + width + length('--bullet-gap') + length('--remdo-nested-indent') + length('--bullet-width') / 2;
+}
+
 export const isBulletHit = (element: HTMLElement, event: PointerEvent) => {
   let pseudoStyle: CSSStyleDeclaration | null = null;
   const baseStyle = globalThis.getComputedStyle(element);

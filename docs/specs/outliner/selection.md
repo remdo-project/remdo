@@ -128,7 +128,7 @@ in place where possible; the disturbance tiers are defined in [Collaboration res
 | `Shift+Up/Down` | Follow [the selection ladder](#the-selection-ladder). |
 | `Cmd/Ctrl+A` | Inside a body, selects that body's text per [Body](./body.md#navigation). Otherwise, when the selection ladder applies, grow it outward one rung per press (direction-neutral), adding the whole sibling group of a sibling rung at once. |
 | `Shift+Click` | With a focus note other than the current zoom root, extend to the clicked note, producing a structural selection with a contiguous selected note range; the anchor is the click origin and the resulting range seeds the ladder so later `Shift+Up/Down` can pop it. |
-| Drag | Highlights text until it crosses a note boundary, then snaps to whole notes. |
+| Drag from text | Highlights text until it crosses a note boundary, then snaps to whole notes. |
 | Long-press (touch) | Enters caret selection; dragging handles behaves like text selection until it crosses a boundary, then snaps to whole notes. |
 | `Esc` | Collapses any structural selection to a caret without changing the document. |
 | Unmodified Arrow / `Home` / `End` / `Page` keys | Collapse a structural selection and place the caret at the corresponding edge (start/end or top/bottom) so typing resumes there. |

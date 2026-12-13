@@ -1,6 +1,6 @@
 # Reordering
 
-Reordering moves [target note ranges](./selection.md#note-ranges) directionally
+Reordering moves [target note ranges](./selection.md#note-ranges) by direction or placement
 while preserving their [document order](./note-model.md#definitions) and
 respecting [zoom boundaries](./zoom.md#definitions); inapplicable moves are no-ops.
 
@@ -86,7 +86,26 @@ An out-of-boundary step is skipped while the command continues through the
 directional cascade. When no in-boundary step is available, the document
 remains unchanged.
 
-## Future
+## Pointer placement
 
-- Pointer drag-and-drop reordering: placement-driven indent and reparent
-  following the same structural rules as the directional cascade.
+Dragging a note's bullet moves its subtree. Grabbing a note inside a structural
+selection moves the complete selected note range. A click or tap on the bullet
+[zooms](./zoom.md#entering-and-changing-zoom).
+
+The drag label names a single note and adds its outline descendant count when
+nonzero, including descendants hidden by folds. For a multi-note range it
+shows the number of selected siblings.
+
+The range stays dimmed in place during the drag. The [row controls](./menu.md#entry) stay
+with the grabbed note. Vertical position chooses a visible gap and horizontal
+position chooses its nesting depth. A single insertion line begins at the
+destination bullet column. Holding near the viewport edge scrolls the outline.
+
+Pausing at child depth below a [folded note](./folding.md) temporarily reveals its
+children so the user can choose an exact gap. A successful drop expands the
+path to its destination. Other temporary reveals end with the drag.
+
+Release at the indicated gap performs one undoable move within the current zoom
+boundary, subject to [placement](./list-types.md#placement). Escape, pointer cancellation, an unavailable
+destination, or a range that can no longer move there leaves the outline and
+its stored folds unchanged.

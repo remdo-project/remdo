@@ -40,6 +40,27 @@ export const noteRow = (page: Page, label: string): Locator =>
     .locator('li.list-item:not(.list-nested-item)')
     .filter({ hasText: exactly(label) });
 
+export async function markerCenter(row: Locator, pseudo: '::before' | '::after' = '::before') {
+  return row.evaluate((element, pseudoSelector) => {
+    const style = globalThis.getComputedStyle(element, pseudoSelector);
+    const rect = element.getBoundingClientRect();
+    const width = Number.parseFloat(style.width);
+    const height = Number.parseFloat(style.height);
+    if (!Number.isFinite(width) || width <= 0 || !Number.isFinite(height) || height <= 0) {
+      return null;
+    }
+    const left = Number.parseFloat(style.left);
+    const top = Number.parseFloat(style.top);
+    const baseLeft = rect.left + (Number.isFinite(left) ? left : 0);
+    const baseTop = rect.top + (Number.isFinite(top) ? top : 0);
+    return {
+      x: baseLeft + width / 2,
+      y: baseTop + height / 2,
+      bottom: rect.bottom,
+    };
+  }, pseudo);
+}
+
 export async function setCaretAtText(
   page: Page,
   label: string,

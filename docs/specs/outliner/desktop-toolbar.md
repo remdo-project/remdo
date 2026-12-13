@@ -11,9 +11,8 @@ The toolbar is present in a document view on devices outside the
 there is no eligible formatting selection. Home, an unavailable document, and a
 [link view](../access/access-control.md#notebook-links) have no editing toolbar.
 
-The row leads the document toolbar, before search, at every zoom level, using
-bare icons without a surrounding background or border. Its control groups
-appear in this order:
+The row accompanies the [location heading](./location-header.md). Its control
+groups appear in this order:
 
 1. Undo, Redo.
 2. Bold, Italic, Underline, Inline code, per [Inline formatting](./inline-formatting.md).

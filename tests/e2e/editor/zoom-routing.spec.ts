@@ -67,7 +67,7 @@ test.describe('Zoom routing', () => {
     await expect(page).toHaveURL(createEditorDocumentPath(editor.docId));
   });
 
-  test('heads nested zoom with the current note and lists its ancestors above it', async ({ page, editor }) => {
+  test('heads nested zoom with the current note and shows its location in the breadcrumb', async ({ page, editor }) => {
     await editor.load('basic');
 
     const editorRoot = editorLocator(page);
@@ -80,13 +80,7 @@ test.describe('Zoom routing', () => {
     const breadcrumbs = zoomBreadcrumbs(page);
     await expect(heading).toHaveText('note1');
     const current = breadcrumbs.locator('[aria-current="page"]');
-    const currentWidth = () => current.evaluate(element => element.closest('li')!.getBoundingClientRect().width);
     await expect(current).toHaveText('note1');
-    expect(await currentWidth()).toBeLessThanOrEqual(1);
-    await page.getByRole('combobox', { name: 'Search document' }).focus();
-    await expect.poll(currentWidth).toBeGreaterThan(1);
-    await page.keyboard.press('Escape');
-    await expect.poll(currentWidth).toBeLessThanOrEqual(1);
     await expect(breadcrumbs.locator('[data-zoom-crumb="ancestor"]')).toHaveCount(0);
 
     const note2 = editorRoot.locator('li.list-item:not(.list-nested-item)', { hasText: 'note2' }).first();
@@ -94,16 +88,21 @@ test.describe('Zoom routing', () => {
     await page.mouse.click(childMetrics.x, childMetrics.y);
     await expect(page).toHaveURL(createEditorDocumentPathRegExp(editor.docId, 'note2'));
     await expect(heading).toHaveText('note2');
+    await expect(current).toHaveText('note2');
     const parent = breadcrumbs.getByRole('button', { name: 'note1', exact: true });
-    await expect(breadcrumbs.locator('[data-zoom-crumb="ancestor"]')).toHaveText(['note1']);
+    await parent.focus();
+    await parent.press('Tab');
+    await expect(page.getByRole('combobox', { name: 'Search document' })).toBeFocused();
     await parent.click();
     await expect(page).toHaveURL(createEditorDocumentPathRegExp(editor.docId, 'note1'));
     await expect(heading).toHaveText('note1');
+    await expect(current).toHaveText('note1');
 
     await clearZoom(page);
     await expect(page).toHaveURL(createEditorDocumentPath(editor.docId));
     await expect(heading).toHaveCount(0);
-    await expect(breadcrumbs.locator('[data-zoom-crumb]')).toHaveCount(1);
+    await expect(current).toHaveCount(0);
+    await expect(breadcrumbs.locator('[data-zoom-crumb="ancestor"]')).toHaveCount(0);
   });
 
   test('invalid zoom route resets to document URL', async ({ page, editor }) => {

@@ -18,7 +18,6 @@ import { resolveZoomNoteId } from './zoom-note-id';
 import { ZOOM_CARET_TAG, ZOOM_INIT_TAG } from '#client/editor/foundation/update-tags';
 import { useEditorViewActions, useZoomNoteId } from '#client/editor/view/EditorViewProvider';
 import { $placeCaretAtZoomEntry, $placeCaretAtZoomEntryIfOutside, $placeCaretAtZoomExit } from './zoom-caret';
-import { useZoomBulletInteractions } from './useZoomBulletInteractions';
 
 const EMPTY_ZOOM_STATE = {
   root: null,
@@ -41,8 +40,6 @@ export function ZoomPlugin({ onSelectHome }: { onSelectHome: () => void }) {
   const previousZoomNoteIdRef = useRef(resolveZoomNoteId(zoomNoteId));
   const commandSelectionAppliedRef = useRef(false);
   const wasSyncedRef = useRef(collab.synced);
-
-  useZoomBulletInteractions(editor);
 
   useEffect(() => {
     const ownerDocument = editor.getRootElement()?.ownerDocument;

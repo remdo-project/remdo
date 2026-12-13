@@ -62,7 +62,7 @@ Commands run from outline children use their capability's boundary rules:
 1. [Insertion](./insertion.md) owns `Enter`.
 2. [Deletion](./deletion.md) owns `Backspace` and `Delete`.
 3. [Indentation](./indentation.md) owns indent and outdent.
-4. [Reordering](./reordering.md) owns directional movement.
+4. [Reordering](./reordering.md) owns directional movement and pointer placement.
 
 Commands from the [location header](./location-header.md) use its rules. A command may
 show brief non-modal feedback at a boundary, but its owning specification
@@ -70,15 +70,11 @@ determines the result.
 
 ## Breadcrumbs
 
-The breadcrumb provides navigation to the current location's ancestors. It sits
-directly above the [location header](./location-header.md), whose heading names
-the current location, so the breadcrumb shows it only while search hides that
-heading.
+The breadcrumb shows the current location and provides navigation to its ancestors.
 
-1. The document-root view contains Home, and no breadcrumb when Home is absent.
+1. The document-root view contains Home / document name.
 2. A subtree view contains Home / document name / ancestor notes / current note.
-   The current note is non-interactive text marked with `aria-current="page"`,
-   exposed to assistive technology even while hidden.
+   The current note is non-interactive text marked with `aria-current="page"`.
 3. Home opens [Home](./home.md). The document name clears zoom to the document
    root, and an ancestor note changes the zoom root to that note.
 
