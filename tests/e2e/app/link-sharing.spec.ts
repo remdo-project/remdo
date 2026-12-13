@@ -37,7 +37,7 @@ test('a signed-out visitor reads a notebook through its link until the owner res
     const outline = visitor.getByRole('textbox', { name: 'Outline' });
     await expect(outline).toContainText('Day two');
     await expect(outline).toHaveAttribute('contenteditable', 'false');
-    await expect(visitor.getByText('You\'re viewing with a link, read-only.')).toBeVisible();
+    await expect(visitor.getByText('Read-only.')).toBeVisible();
     await expect(visitor.getByText(/^Shared by /u)).toBeVisible();
     // Sign-in's address carries the notebook's path, never the key, from the banner and header alike.
     const signIn = await visitor.locator('.link-view-banner').getByRole('link', { name: 'Sign in' }).getAttribute('href');
@@ -72,7 +72,7 @@ test('a signed-out visitor reads a notebook through its link until the owner res
     const strangerOutline = stranger.getByRole('textbox', { name: 'Outline' });
     await expect(strangerOutline).toContainText('Day two edited');
     await expect(strangerOutline).toHaveAttribute('contenteditable', 'false');
-    await expect(stranger.getByText('You\'re viewing with a link. It isn\'t added to your notebooks.')).toBeVisible();
+    await expect(stranger.getByText('Read-only. This notebook isn’t added to your notebooks.')).toBeVisible();
     await expect(stranger.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('button', { name: 'Home' })).toBeVisible();
     await expect(stranger.getByRole('button', { name: 'Bold' })).toHaveCount(0);
     expect((await accountNotebooks(stranger)).map(({ ref }) => ref)).not.toContain(id);
@@ -88,27 +88,27 @@ test('a signed-out visitor reads a notebook through its link until the owner res
     await signingIn.getByLabel(/^Password/u).fill(newcomer.password);
     await signingIn.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(signingIn).toHaveURL(link);
-    await expect(signingIn.getByText('You\'re viewing with a link. It isn\'t added to your notebooks.')).toBeVisible();
+    await expect(signingIn.getByText('Read-only. This notebook isn’t added to your notebooks.')).toBeVisible();
     expect(await signingIn.evaluate(() => sessionStorage.length)).toBe(0);
     detachSigningIn();
 
     // The owner opening their own link gets their own editable notebook.
     await page.goto(link);
     await expect(editor).toHaveAttribute('contenteditable', 'true');
-    await expect(page.getByText(/^You're viewing with a link/u)).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Viewing with a link' })).toHaveCount(0);
 
     await shareButton.click();
     await dialog.getByRole('button', { name: 'Reset link', exact: true }).click();
     await expect(dialog.getByText('The link was reset. The old one no longer opens this notebook.')).toBeVisible();
     await expect(linkField).not.toHaveValue(link);
 
-    await expect(visitor.getByRole('heading', { name: 'This link doesn\'t open a notebook' })).toBeVisible();
+    await expect(visitor.getByRole('heading', { name: 'This link doesn’t open a notebook' })).toBeVisible();
     await expect(visitor.getByRole('textbox', { name: 'Outline' })).toHaveCount(0);
     // Its Sign in returns to the link too, which then explains itself to whoever signed in.
     await visitor.locator('.link-view-dead').getByRole('link', { name: 'Sign in' }).click();
     await visitor.waitForURL(/\/accounts\/login\//u);
     expect(await visitor.evaluate((key) => sessionStorage.getItem(key), `remdo-link-key:${id}`)).toBe(new URL(link).hash.slice('#key='.length));
-    await expect(stranger.getByRole('heading', { name: 'This link doesn\'t open a notebook' })).toBeVisible();
+    await expect(stranger.getByRole('heading', { name: 'This link doesn’t open a notebook' })).toBeVisible();
     await stranger.getByRole('link', { name: 'Go to Home' }).click();
     await expect(stranger.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
     detach();

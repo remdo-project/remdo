@@ -1,6 +1,7 @@
-import { Alert, Button } from '@mantine/core';
+import { Notice } from '#client/ui/Notice';
+import { Button } from '@mantine/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useLocation, useRevalidator } from 'react-router-dom';
+import { useLocation, useNavigationType, useRevalidator } from 'react-router-dom';
 import CenteredCardPage from '#client/ui/CenteredCardPage';
 import { createSignInPath } from './post-auth-path';
 import { LOGGED_OUT_STATE_KEY } from './useLogout';
@@ -69,21 +70,24 @@ export default function LoginRoute() {
     if (signedOut) titleRef.current?.focus();
   }, [signedOut]);
 
+  const navigationType = useNavigationType();
+  const [showReceipt, setShowReceipt] = useState(() => pending || (signedOut && navigationType !== 'POP'));
+  const notice = pending ? (
+    <Notice tone="warning" role="status" title="Sign-out incomplete">
+      {online
+        ? revokeFailed
+          ? 'RemDo couldn’t be reached. Try signing in again.'
+          : 'Local data cleared. Signing in finishes signing out first.'
+        : 'Local data cleared. Connect to finish signing out.'}
+    </Notice>
+  ) : showReceipt && hasConfirmedSignOut() && (
+    <Notice tone="info" role="status" title="You’re signed out" onDismiss={() => { setShowReceipt(false); titleRef.current?.focus(); }}>
+      This device’s local data was cleared.
+    </Notice>
+  );
+
   return (
-    <CenteredCardPage description="Sign in to access your documents." title="Sign in" titleRef={signedOut ? titleRef : undefined}>
-      {pending ? (
-        <Alert color="yellow" role="status" title="Sign-out incomplete">
-          {online
-            ? revokeFailed
-              ? 'The server could not be reached. Try signing in again.'
-              : 'Local data cleared. Signing in finishes signing out first.'
-            : 'Local data cleared. Connect to finish signing out.'}
-        </Alert>
-      ) : (signedOut || hasConfirmedSignOut()) && (
-        <Alert color="blue" role="status" title="You're signed out">
-          This device's local data was cleared.
-        </Alert>
-      )}
+    <CenteredCardPage description="Sign in to access your documents." notice={notice} title="Sign in" titleRef={titleRef}>
       {pending ? (
         <Button
           className="remdo-account-button"

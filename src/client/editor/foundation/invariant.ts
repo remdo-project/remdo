@@ -1,6 +1,4 @@
 import { useSyncExternalStore } from 'react';
-import { IconAlertTriangle } from '@tabler/icons-react';
-import type { StatusDescriptor } from './status-descriptor';
 
 interface InvariantPayload {
   message: string;
@@ -47,17 +45,6 @@ export function reportInvariant(payload: InvariantPayload): void {
   }
 }
 
-const WARNING_COLOR = 'var(--mantine-color-yellow-6)';
-
-export function useInvariantIndicator(): StatusDescriptor {
-  const { hasWarning } = useInvariantStatus();
-
-  return {
-    key: 'invariant',
-    visible: hasWarning,
-    icon: IconAlertTriangle,
-    color: WARNING_COLOR,
-    ariaLabel: 'Invariant warning',
-    text: 'Invariant',
-  };
+export function useInvariantWarning(): boolean {
+  return useInvariantStatus().hasWarning;
 }

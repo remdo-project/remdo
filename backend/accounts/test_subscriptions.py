@@ -129,9 +129,8 @@ class ProductUpdateSubscriptionTests(TestCase):
             self.assertEqual(
                 self.client.post("/keep-me-posted/", {"email": email}).status_code, 302
             )
-        self.assertEqual(
-            self.client.post("/keep-me-posted/", {"email": "third@example.test"}).status_code, 429
-        )
+        limited = self.client.post("/keep-me-posted/", {"email": "third@example.test"})
+        self.assertContains(limited, "Wait before submitting again.", status_code=429)
         self.assertFalse(
             ProductUpdateSubscription.objects.filter(email="third@example.test").exists()
         )

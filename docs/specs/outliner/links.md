@@ -67,7 +67,7 @@ link as the [text format](../../format.md) spells it, resolved as
    titles in the current result set.
 5. If results are still visually identical after full ancestor context, they
    remain untied and are shown in [document order](./note-model.md#definitions).
-6. No-match state is a single non-selectable `No results...` row.
+6. No-match state is a single non-selectable `No matching notes` row.
 7. Creating new notes from the picker is out of scope.
 
 ## Picker interaction
@@ -79,7 +79,7 @@ Navigation, confirmation, and dismissal are the shared lifecycle; note-link spec
 1. The initial active option is the first result in document order.
 2. `Enter` or a primary-button click commits the active option; `Tab` does not
    commit — it closes the picker and falls through to indent.
-3. On the no-match state (the `No results...` row, with no active option),
+3. On the no-match state (the `No matching notes` row, with no active option),
    `Enter` closes the picker and leaves the typed `@query` as ordinary text — it
    neither inserts a link nor a newline.
 4. Confirming inserts a note-link node (`docId` + `noteId`) whose display text is

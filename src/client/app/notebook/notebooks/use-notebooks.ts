@@ -58,7 +58,7 @@ export class NoAccountError extends Error {
   constructor() { super('No account uses this address.'); }
 }
 
-const ADD_FAILED = 'Could not add access. Try again.';
+const ADD_FAILED = 'Couldn’t add access. Try again.';
 
 interface Account {
   client: QueryClient;
@@ -144,7 +144,7 @@ async function share(account: Account, notebookId: string, email: string, role: 
   return result.data;
 }
 
-const REMOVE_FAILED = 'Could not remove access. Try again.';
+const REMOVE_FAILED = 'Couldn’t remove access. Try again.';
 
 async function removeMember(account: Account, notebookId: string, memberUserId: string): Promise<void> {
   const result = await sharingRequest(account, api.DELETE('/api/notebooks/{notebook_id}/members/{member_user_id}', {
@@ -154,7 +154,7 @@ async function removeMember(account: Account, notebookId: string, memberUserId: 
   await confirm(account, SHARING_QUERY, readSharing);
 }
 
-const LINK_FAILED = 'Could not change the link. Try again.';
+const LINK_FAILED = 'Couldn’t change the link. Try again.';
 
 async function changeLink(account: Account, notebookId: string, role: LinkRole | 'reset'): Promise<NotebookLink> {
   const path = { params: { path: { notebook_id: notebookId } }, signal: account.lifetime };
@@ -273,10 +273,10 @@ export function useNotebooks() {
     // When the account's list last finished a read, with the list or an error.
     readAt: Math.max(query.dataUpdatedAt, query.errorUpdatedAt),
     loading: query.isPending || sharing.isPending,
-    // Unlike error, ignores sharing.
     listUnavailable: query.error !== null,
-    // Offline with nothing stored, only reconnecting can load the list.
-    error: (query.error instanceof NothingStoredError ? null : query.error) ?? sharing.error,
+    problem: query.error instanceof NothingStoredError ? 'offline' as const
+      : query.error ? (query.data ? 'refresh' as const : 'load' as const)
+        : sharing.error ? 'sharing' as const : null,
     retry: () => {
       void query.refetch();
       void sharing.refetch();

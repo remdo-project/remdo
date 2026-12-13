@@ -8,7 +8,12 @@ test.describe('Document accessibility', () => {
     await editor.load('basic');
 
     await expect(page.getByRole('textbox', { name: 'Outline' })).toBeVisible();
-    await expect(page.getByRole('img', { name: /Saved to server/u })).toBeVisible();
+    const status = page.getByRole('button', { name: 'Notebook status. Saved' });
+    await status.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog', { name: 'Notebook status' })).toContainText('All changes are saved.');
+    await page.keyboard.press('Escape');
+    await expect(status).toBeFocused();
   });
 
   test('shows keyboard navigation and whole-note selection in forced colors', async ({ page, editor }) => {

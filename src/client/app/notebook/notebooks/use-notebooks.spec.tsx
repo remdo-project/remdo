@@ -214,7 +214,7 @@ it.each([
   expect(localStorage.getItem('remdo-notebook-list')).toBeNull();
 });
 
-it('reports no error offline when no list is stored', async () => {
+it('distinguishes a missing offline list from a failed online load', async () => {
   localStorage.setItem('remdo-authenticated-session', '1');
   vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
   onlineManager.setOnline(false);
@@ -227,7 +227,7 @@ it('reports no error offline when no list is stored', async () => {
   const { result } = renderHook(useNotebooks, { wrapper });
 
   await waitFor(() => expect(result.current.listUnavailable).toBe(true));
-  expect(result.current.error).toBeNull();
+  expect(result.current.problem).toBe('offline');
 });
 
 it('reports an unreachable server while online, with no list stored', async () => {
@@ -241,5 +241,5 @@ it('reports an unreachable server while online, with no list stored', async () =
 
   const { result } = renderHook(useNotebooks, { wrapper });
 
-  await waitFor(() => expect(result.current.error).toBeInstanceOf(TypeError));
+  await waitFor(() => expect(result.current.problem).toBe('load'));
 });

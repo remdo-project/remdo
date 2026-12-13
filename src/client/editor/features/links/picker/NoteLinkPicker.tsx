@@ -24,7 +24,7 @@ export function NoteLinkPicker({ picker, handlers }: NoteLinkPickerProps) {
       {picker.options.length === 0
         ? (
             <div className="note-link-picker__empty" data-note-link-picker-empty="true">
-              No results...
+              No matching notes
             </div>
           )
         : picker.options.map((option, index) => (

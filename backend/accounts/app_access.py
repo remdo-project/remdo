@@ -71,7 +71,7 @@ def reach(user, listed=None):
         f"{verb} {_count(number)}" for verb, number in (("edit", edit), ("view", view)) if number
     ]
     if not parts:
-        return "can't reach any of your notebooks"
+        return "can’t reach any of your notebooks"
     return f"can {' and '.join(parts)}, and no other notebook, including new ones"
 
 

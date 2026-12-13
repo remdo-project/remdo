@@ -38,13 +38,15 @@
     <p class="remdo-description">A token lets Git clone and pull, as you, every notebook you can open or just one. It can't change anything.</p>
   </div>
   {% if created %}
-    <div class="remdo-account-form remdo-stack" role="status">
-      <p>
-        <label for="created-token">Your new token</label>
-        <input id="created-token" readonly value="{{ created }}" autocomplete="off">
-        <span class="helptext">Copy it now: RemDo won't show it again. Paste it when Git asks for a password.</span>
-      </p>
+    <div class="remdo-account-form remdo-stack">
+      <label for="created-token">Your new token</label>
+      <input id="created-token" readonly value="{{ created }}" autocomplete="off" aria-describedby="token-help token-use">
+      <button id="copy-token" class="remdo-account-button remdo-copy-button" type="button" hidden>Copy</button>
+      <p id="token-help" class="remdo-copy-warning">⚠ Copy your token before leaving. RemDo shows this token only once.</p>
+      <span id="token-use" class="helptext">Paste it when Git asks for a password.</span>
+      <span id="token-result" class="remdo-sr-only" role="status"></span>
     </div>
+    <script defer src="/site-assets/copy-token.js"></script>
   {% endif %}
   {% for token in tokens %}
     {% element form method="post" %}
@@ -55,7 +57,7 @@
           <span class="helptext">
             {% if not token.notebook %}All notebooks · {{ token.get_role_display }}
             {% elif token.notebook_id in reachable %}Only “{{ token.notebook.name }}” · {{ token.get_role_display }}
-            {% else %}A notebook you can't open · No access{% endif %}
+            {% else %}A notebook you can’t open · No access{% endif %}
             · Created {{ token.created_at|date:"j M Y" }}
             · {% if token.last_used_at %}Last used {{ token.last_used_at|date:"j M Y" }}{% else %}Never used{% endif %}
           </span>

@@ -1,0 +1,6 @@
+{% for message in messages %}
+  <div class="remdo-notice" data-tone="{{ message.level_tag }}" role="status">
+    <span aria-hidden="true">{% if message.level_tag == 'warning' %}⚠{% elif message.level_tag == 'error' %}⊗{% elif message.level_tag == 'success' %}✓{% else %}ⓘ{% endif %}</span>
+    <p>{{ message }}</p>
+  </div>
+{% endfor %}

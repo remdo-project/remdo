@@ -52,12 +52,13 @@ describe('shared with you bell', () => {
     serveNotebooks([
       { id: 'mine', text: 'Private plan', sharedBy: null, members: [] },
       { id: 'mineShared', text: 'My shared plan', sharedBy: null, members: [BOB] },
-      { id: 'received', text: 'Team notes', sharedBy: OLGA, members: [] },
+      { id: 'received', text: 'Team notes', sharedBy: OLGA, role: 'view', members: [] },
     ]);
     renderButton();
 
     const panel = await openPanel();
     const link = await within(panel).findByRole('link', { name: /Team notes/u });
+    expect(link).toHaveTextContent('Can view');
     expect(within(panel).queryByText('Private plan')).toBeNull();
     expect(within(panel).queryByText('My shared plan')).toBeNull();
     fireEvent.click(link);
@@ -89,7 +90,7 @@ describe('shared with you bell', () => {
 
     await act(() => client.invalidateQueries({ queryKey: NOTES_QUERY_KEY }));
 
-    expect(await within(panel).findByRole('alert')).toHaveTextContent('Could not load notebooks.');
+    expect(await within(panel).findByRole('status')).toHaveTextContent('Couldn’t refresh shared notebooks');
     expect(within(panel).getByRole('link', { name: /Cached shared notes/u })).toBeInTheDocument();
     expect(within(panel).queryByText('Nothing shared with you yet.')).toBeNull();
     failing.mockClear();

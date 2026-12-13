@@ -1,0 +1,74 @@
+:root {
+  --notice-info: #bddaff;
+  --notice-warning: #f4d18c;
+  --notice-error: #ffbcb9;
+  --notice-success: #ade4be;
+}
+
+[data-tone='info'] { --notice-color: var(--notice-info); }
+[data-tone='warning'] { --notice-color: var(--notice-warning); }
+[data-tone='error'] { --notice-color: var(--notice-error); }
+[data-tone='success'] { --notice-color: var(--notice-success); }
+
+.remdo-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6em;
+  padding: 0.7rem 0.875rem;
+  color: var(--notice-color, var(--notice-info));
+  background: color-mix(in srgb, currentColor 9%, var(--remdo-surface));
+  border-inline-start: 3px solid currentColor;
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.remdo-notice .remdo-notice-icon {
+  flex: none;
+  width: 1.1em;
+  height: 1lh;
+}
+
+.remdo-notice-body {
+  color: var(--chrome-text);
+}
+
+.remdo-notice-dismiss {
+  margin-inline-start: auto;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.document-route-container .remdo-notice {
+  margin: 0.75rem var(--remdo-body-inset);
+}
+
+.remdo-copy-warning { color: var(--notice-warning); }
+.remdo-copy-button[data-copied='true'] { color: var(--notice-success); }
+
+.remdo-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.remdo-copy-warning,
+.remdo-copy-help {
+  font-size: 0.875rem;
+  margin: 0;
+}
+
+.remdo-notice > p {
+  margin: 0;
+  font-weight: 600;
+}
+
+button.remdo-copy-button[hidden] { display: none; }

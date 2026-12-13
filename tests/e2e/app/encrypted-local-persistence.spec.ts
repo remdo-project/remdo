@@ -285,8 +285,15 @@ for (const failure of ['malformed-key', 'write-quota'] as const) {
     await page.keyboard.type(' and remains editable');
     await waitForSynced(page);
     await expect(editor).toContainText('Server content survives and remains editable');
-    await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Saved to server.*Local persistence error.*Server connected/u);
-    await expect(page.getByText('Offline copy unavailable', { exact: true })).toBeVisible();
+    const status = page.getByRole('button', { name: 'Notebook status. Not available offline' });
+    await expect(status).toHaveAttribute('data-tone', 'warning');
+    await expect(status).toHaveText('');
+    await expect(page.locator('.remdo-notice')).toHaveCount(0);
+    await status.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog', { name: 'Notebook status' })).toHaveText('Not available offlineChanges are saved. This notebook won’t open offline on this device.');
+    await page.keyboard.press('Escape');
+    await expect(status).toBeFocused();
   });
 }
 

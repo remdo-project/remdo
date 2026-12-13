@@ -556,7 +556,7 @@ describe('note links (docs/specs/outliner/links.md)', () => {
     expect(document.querySelector('[data-note-link-picker-item]')).toBeNull();
     const emptyRow = document.querySelector('[data-note-link-picker-empty="true"]');
     expect(emptyRow).not.toBeNull();
-    expect(emptyRow!.textContent.trim()).toBe('No results...');
+    expect(emptyRow!.textContent.trim()).toBe('No matching notes');
 
     await pressKey(remdo, { key: 'Enter' });
     expect(remdo).toMatchOutline(`
@@ -593,7 +593,7 @@ describe('note links (docs/specs/outliner/links.md)', () => {
     expect(listbox!.getAttribute('aria-activedescendant')).toBeNull();
     const emptyRow = document.querySelector('[data-note-link-picker-empty="true"]');
     expect(emptyRow).not.toBeNull();
-    expect(emptyRow!.textContent.trim()).toBe('No results...');
+    expect(emptyRow!.textContent.trim()).toBe('No matching notes');
   });
 
   it('closes link mode on Enter when there are no results and keeps typed text', meta({ fixture: 'flat' }), async ({ remdo }) => {

@@ -166,7 +166,7 @@ describe('home notebook creation', () => {
     await waitFor(() => expect(server.inserts()).toBe(1));
 
     act(() => rejectCreation());
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Server unavailable. Try again.');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Couldn’t create the notebook. Try again.');
     expect(input).not.toHaveAttribute('readonly');
     expect(input).toHaveFocus();
     expect(input).toHaveValue('Retry this name');

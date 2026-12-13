@@ -27,11 +27,11 @@ def _list_notebook(request):
     notebook = Workspace.objects.accessible_by_id(request.user, request.POST["app_notebook"])
     role = request.POST.get("app_role", "")
     if notebook is None:
-        messages.error(request, "Nothing was added: you can't open that notebook.")
+        messages.error(request, "Nothing was added: you can’t open that notebook.")
     elif request.user.apps_edit_all:
         messages.error(request, "Nothing was added: apps can already edit all notebooks.")
     elif role not in app_access.roles_above_base(request.user, notebook.role):
-        messages.error(request, f"Apps can't get more access to “{notebook.name}” than you have.")
+        messages.error(request, f"Apps can’t get more access to “{notebook.name}” than you have.")
     else:
         app_access.set_notebook_role(request.user, notebook, role)
 
@@ -66,7 +66,7 @@ def apps_and_tokens(request):
         ):
             # At the limit the page itself says so.
             if tokens.count() < LIMIT:
-                messages.error(request, "No token was created: you can't open that notebook.")
+                messages.error(request, "No token was created: you can’t open that notebook.")
         else:
             response.set_signed_cookie(
                 CREATED_COOKIE,

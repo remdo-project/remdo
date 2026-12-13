@@ -19,7 +19,7 @@
       {% slot body %}
         {% csrf_token %}
         <p>
-          {% if entry.notebook_name %}{{ entry.notebook_name }}{% else %}A notebook you can't open{% endif %}
+          {% if entry.notebook_name %}{{ entry.notebook_name }}{% else %}A notebook you can’t open{% endif %}
           <span class="helptext">
             {{ entry.capped_label }}
             · Added {{ entry.created_at|date:"j M Y" }}

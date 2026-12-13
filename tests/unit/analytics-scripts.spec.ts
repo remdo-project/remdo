@@ -111,7 +111,7 @@ describe('usage statistics panel', () => {
 
     page.settings.click();
 
-    expect(page.state()).toBe("Your browser's Do Not Track setting is on, so nothing is sent.");
+    expect(page.state()).toBe("Your browser’s Do Not Track setting is on, so nothing is sent.");
   });
 
   it.each([

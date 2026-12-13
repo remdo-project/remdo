@@ -50,8 +50,8 @@ export function notebookRiskLabel({ openElsewhere }: NotebookRisk, attempt: Save
   if (openElsewhere) return 'Not saved yet by another open tab';
   if (isSaving(attempt)) return 'Saving…';
   if (attempt === 'offline') return 'Not saved · this device is offline';
-  if (attempt === 'unavailable') return 'Not saved · it can\'t be opened';
-  if (attempt === 'failed') return 'Not saved · the server couldn\'t save it';
+  if (attempt === 'unavailable') return 'Not saved · it can’t be opened';
+  if (attempt === 'failed') return 'Not saved · RemDo couldn’t save it';
   return saveRefusalLabel(attempt.refused);
 }
 

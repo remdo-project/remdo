@@ -42,8 +42,8 @@ export function DocumentCreateDialog({
     try {
       await onCreate(title);
       onClose();
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Could not create the notebook. Try again.');
+    } catch {
+      setError('Couldn’t create the notebook. Try again.');
       pendingRef.current = false;
       setPending(false);
     }

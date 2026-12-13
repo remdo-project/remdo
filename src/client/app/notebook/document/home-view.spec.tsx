@@ -563,7 +563,7 @@ describe('home view', () => {
     fireEvent.change(input, { target: { value: '   ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Enter a document name.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter a notebook name.');
     expect(rename).not.toHaveBeenCalled();
   });
 
@@ -576,7 +576,7 @@ describe('home view', () => {
     fireEvent.change(input, { target: { value: 'Renamed' } });
     fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Document is no longer available.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t rename the notebook. Try again.');
     expect(screen.getByLabelText('Document name')).toHaveValue('Renamed');
   });
 
@@ -685,7 +685,7 @@ describe('home view', () => {
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete…' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not delete the document. Please retry.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t delete the notebook. Try again.');
     expect(screen.getByRole('button', { name: 'Delete' })).toBeEnabled();
   });
 

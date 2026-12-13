@@ -106,7 +106,7 @@ describe('sign-out confirmation', () => {
     const ui = renderPage();
 
     const status = await ui.findByRole('status');
-    await waitFor(() => expect(status).toHaveTextContent('Travel notes · Not saved · too large for its file'));
+    await waitFor(() => expect(status).toHaveTextContent('Travel notes · Not saved · too large to save'));
     expect(within(status).getByRole('link', { name: 'Travel notes' })).toHaveAttribute('href', '/n/Trvl000001');
     expect(ui.queryByRole('button', { name: 'Sign out' })).toBeNull();
     fireEvent.click(ui.getByRole('button', { name: 'Discard changes and sign out' }));

@@ -108,7 +108,7 @@ the server reports the wait instead of offering an action that cannot succeed.
 Reconnecting or reopening the app does not retry revocation automatically or
 resume the old session. The pending state
 survives closing the app; Django-rendered pages may still recognize the session
-until revocation or expiry. Show “You're signed out” only after confirmation.
+until revocation or expiry. Show “You’re signed out” only after confirmation.
 Confirmation is shared across tabs. Signing in again supersedes an unfinished
 logout: the app must not send or retry its stale revocation action.
 Responses to session requests already in flight follow Django's normal cookie
@@ -386,6 +386,11 @@ at most 50 tokens. The section lists each token's name, notebooks, role,
 creation and last use, and revokes each one, ending it at once. A token whose
 notebook its user can no longer open is listed with **No access**, without
 that notebook's name.
+
+Both this page and Clone show the new token in a labeled field with a warning to
+copy it before leaving. A confirmed clipboard write shows **Copied** on the
+control; failure selects the value for manual copying. Keep the Git password
+instruction on this page and the token’s scope in Clone throughout.
 
 ## Apps and tokens
 
