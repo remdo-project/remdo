@@ -50,7 +50,8 @@ function $readNotes(list: ListNode): TreeNote[] {
 
 
 /** A checked note without a checkbox writes its text struck through. */
-export function $readNote(item: ListItemNode, { children = true, afterNumber = false, boxed = $hasNoteCheckbox(item) } = {}): TreeNote {
+export function $readNote(item: ListItemNode, { children = true, afterNumber = false } = {}): TreeNote {
+  const boxed = $hasNoteCheckbox(item);
   const cacheId = $getNoteId(item);
   const marker = $getState(item, markerState);
   if (marker === 'block') return { kind: 'body', blocks: $bodyBlocks(item.getChildren()), cacheId };
@@ -101,7 +102,7 @@ function $nameAndRuns(nodes: readonly LexicalNode[]): { name: string | null; run
  * A body's blocks from its content: its paragraphs, which blank lines and source lines divide, a
  * paragraph's line breaks being hard breaks, and the source between them as written.
  */
-export function $bodyBlocks(nodes: readonly LexicalNode[]): Run[][] {
+function $bodyBlocks(nodes: readonly LexicalNode[]): Run[][] {
   const lines = linesOf(nodes);
   const isSource = sourceLines(lines);
   const blocks: Run[][] = [];
