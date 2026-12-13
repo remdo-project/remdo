@@ -1,6 +1,7 @@
 import { $getNoteByText, getNoteElement, getNoteKey, meta, placeCaretAtNote, readFolded, readOutline } from '#tests';
 import { fireEvent, waitFor } from '@testing-library/react';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import type { NoteRead } from '#note-sdk';
 
 import { $setState } from 'lexical';
 import { OPEN_NOTE_MENU_COMMAND } from '#client/editor/foundation/commands';
@@ -117,6 +118,44 @@ describe('quick action menu (docs/specs/outliner/menu.md)', () => {
     await waitFor(() => expect(document.querySelector('[data-note-menu]')).toBeNull());
     await vi.waitFor(async () => expect(await readFolded(remdo, 'note2')).toBe(true));
     expect(await readFolded(remdo, 'note1')).toBe(false);
+  });
+
+  it('ignores its shortcuts until it shows', meta({ fixture: 'tree' }), async ({ remdo }) => {
+    const { editorSession } = remdo;
+    const note = editorSession.note.bind(editorSession);
+    // A read that never settles holds the menu before it shows.
+    const read = vi.fn(() => new Promise<never>(() => {}));
+    vi.spyOn(editorSession, 'note').mockImplementation((noteId) => ({ ...note(noteId), read }));
+    await placeCaretAtNote(remdo, 'note2');
+
+    await remdo.dispatchCommand(OPEN_NOTE_MENU_COMMAND, undefined);
+    await vi.waitFor(() => expect(read).toHaveBeenCalled());
+    fireEvent.keyDown(remdo.editor.getRootElement()!, { key: 'z' });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(getNoteElement(remdo, 'note2')).not.toHaveAttribute('data-zoom-root');
+  });
+
+  it('shows the latest check when an earlier one finishes after it', meta({ fixture: 'tree' }), async ({ remdo }) => {
+    const { editorSession } = remdo;
+    const note = editorSession.note.bind(editorSession);
+    const pending: Array<(folded: boolean) => void> = [];
+    const read = vi.fn((noteId: string) => new Promise<NoteRead>((resolve) => {
+      pending.push((folded) => void note(noteId).read({ depth: 1 }).then((real) => resolve(real.kind === 'outlineNote' ? { ...real, folded } : real)));
+    }));
+    vi.spyOn(editorSession, 'note').mockImplementation((noteId) => ({ ...note(noteId), read: () => read(noteId) }));
+    await placeCaretAtNote(remdo, 'note2');
+    await remdo.dispatchCommand(OPEN_NOTE_MENU_COMMAND, undefined);
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+
+    await remdo.mutate(() => $getNoteByText('note1').remove());
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+    pending[1]!(true);
+    await waitFor(() => expect(document.querySelector('[data-note-menu-item="fold"]')).toHaveTextContent('Unfold'));
+    pending[0]!(false);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(document.querySelector('[data-note-menu-item="fold"]')).toHaveTextContent('Unfold');
   });
 
   it('closes when its addressed note disappears', meta({ fixture: 'flat' }), async ({ remdo }) => {

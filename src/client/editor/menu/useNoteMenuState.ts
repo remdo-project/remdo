@@ -21,6 +21,7 @@ export function useNoteMenuState(session: EditorSession, noteId: NoteId): NoteMe
 
   useEffect(() => {
     let current = true;
+    let latest = 0;
     const note = session.note(noteId);
     // A dry run says whether an operation would change the note.
     const changes = (dryRun: Promise<HandleResult>) => dryRun.then(
@@ -31,7 +32,9 @@ export function useNoteMenuState(session: EditorSession, noteId: NoteId): NoteMe
       },
     );
     const check = async () => {
+      const run = ++latest;
       let state: NoteMenuState | null;
+      let failure: unknown = null;
       try {
         const [read, ...outcomes] = await Promise.all([
           note.read({ depth: 1 }),
@@ -42,11 +45,16 @@ export function useNoteMenuState(session: EditorSession, noteId: NoteId): NoteMe
           hasOutlineChildren: read.children?.some((child) => child.kind === 'outlineNote') ?? false,
           childListTypeChanges: LIST_TYPES.filter((_, index) => outcomes[index]),
         };
-      } catch {
+      } catch (error) {
         state = null;
+        if (!(error instanceof NoteRefusal)) failure = error;
       }
-      // Keeping the previous view while nothing in it changed spares the menu a render per edit.
-      if (current) setKnown((known) => (known?.noteId === noteId && sameState(known.state, state) ? known : { noteId, state }));
+      // A check that started earlier may finish later, with a view an edit since has outdated.
+      if (current && run === latest) {
+        // Keeping the previous view while nothing in it changed spares the menu a render per edit.
+        setKnown((known) => (known?.noteId === noteId && sameState(known.state, state) ? known : { noteId, state }));
+      }
+      if (failure !== null) throw failure;
     };
     void check();
     const unsubscribe = session.subscribe(() => void check());

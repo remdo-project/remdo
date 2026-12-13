@@ -78,6 +78,7 @@ export function NoteMenu({ noteId, session, editorRoot, closeMenu, focusRoot, ed
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (!state) return;
       const active = document.activeElement;
       if (active instanceof Node && editorRoot?.contains(active)) {
         handleNoteMenuShortcut(event, actions);
