@@ -1037,6 +1037,20 @@ describe('lexical editor session', () => {
     expect(dispatch).toHaveBeenCalledWith(ZOOM_TO_NOTE_COMMAND, { noteId: 'note2' });
   });
 
+  it('notifies document subscribers when zooming changes what a note offers', meta({ fixture: 'tree' }), async ({ remdo }) => {
+    const { editorSession } = remdo;
+    const document = vi.fn();
+    onTestFinished(editorSession.subscribe(document));
+    await flushObservations();
+    document.mockClear();
+    expect(editorSession.note('note2').canToggleFold()).toBe(true);
+
+    await editorSession.note('note2').zoom();
+
+    await vi.waitFor(() => expect(editorSession.note('note2').canToggleFold()).toBe(false));
+    await waitFor(() => expect(document).toHaveBeenCalled());
+  });
+
   it('notifies capability and document subscribers when editability changes', meta({ fixture: 'tree' }), async ({ remdo }) => {
     const runtime = createLexicalEditorSessionRuntime({
       editor: remdo.editor,

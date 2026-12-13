@@ -155,12 +155,8 @@ class Call {
     if (/[\r\n]/.test(operation.text!)) this.refuse('text: it holds one note\'s text, on one line; give notes as markdown.');
     // The note lands empty first, so it takes its marker and checkbox as any inserted note does.
     const [tree, [ref]] = this.inserted(parentRef, '-\n', 'text', operation);
-    const note = noteAt(tree, pathTo(tree.children, ref!)!);
-    const read = readText(operation.text!);
-    if (note.kind === 'outline' && note.checkbox === null && isStruck(read.runs)) {
-      this.refuse('text: all of it struck through would insert the note checked; insert it, then use Set checked.');
-    }
-    Object.assign(note, read);
+    const note = noteAt(tree, pathTo(tree.children, ref!)!) as OutlineNote;
+    Object.assign(note, this.outlineText(note, operation.text!, 'text: all of it struck through would insert the note checked; insert it, then use Set checked.'));
     this.change(tree, `text: ${CANT_HOLD}`);
     return { ref };
   }
@@ -247,22 +243,25 @@ class Call {
       if (lines.join('\n') !== text) this.refuse('text: it wouldn\'t read back as given.');
       node.blocks = bodyBlocks(lines);
     } else {
-      const read = readText(text);
-      // Strikethrough over all of an unboxed note's text is its checked state, not text.
-      if (node.checkbox === null) {
-        const checked = isChecked(node);
-        if (checked) read.runs = asRead(withStrike(read.runs, true));
-        if (isStruck(read.runs) !== checked) {
-          this.refuse(checked
-            ? 'text: with no text to strike through, it would uncheck the note; use Set checked.'
-            : 'text: all of it struck through would check the note; use Set checked.');
-        }
-      }
-      Object.assign(node, read);
+      Object.assign(node, this.outlineText(node, text, 'text: all of it struck through would check the note; use Set checked.'));
     }
     if (sameJson(node, before)) return { ref: note.cacheId };
     this.change(tree, `text: ${CHANGES_OTHERS}`);
     return { ref: note.cacheId };
+  }
+
+  /** Outline note `node`'s name and runs for `text`, refused with `wouldCheck` when its strikethrough would check the note. */
+  outlineText(node: OutlineNote, text: string, wouldCheck: string) {
+    const read = readText(text);
+    // Strikethrough over all of an unboxed note's text is its checked state, not text.
+    if (node.checkbox === null) {
+      const checked = isChecked(node);
+      if (checked) read.runs = asRead(withStrike(read.runs, true));
+      if (isStruck(read.runs) !== checked) {
+        this.refuse(checked ? 'text: with no text to strike through, it would uncheck the note; use Set checked.' : wouldCheck);
+      }
+    }
+    return read;
   }
 
   replaced(value: string, operation: Extract<NoteOperation, { op: 'setText' }>): string {

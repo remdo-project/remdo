@@ -19,7 +19,6 @@ export function useNoteMenuState(session: EditorSession, noteId: NoteId): NoteMe
   const [known, setKnown] = useState<{ noteId: NoteId; state: NoteMenuState | null } | null>(null);
 
   useEffect(() => {
-    let current = true;
     let latest = 0;
     const note = session.note(noteId);
     // A dry run says whether an operation would change the note.
@@ -49,18 +48,18 @@ export function useNoteMenuState(session: EditorSession, noteId: NoteId): NoteMe
         if (!(error instanceof NoteRefusal)) failure = error;
       }
       // A check that started earlier may finish later, with a view an edit since has outdated.
-      if (current && run === latest) {
+      if (run === latest) {
         // Keeping the previous view while nothing in it changed spares the menu a render per edit.
         setKnown((known) => (known?.noteId === noteId && sameState(known.state, state) ? known : { noteId, state }));
       }
       if (failure !== null) throw failure;
     };
     void check();
-    // Editability and the zoom root change the fold offer without changing the notes.
-    const unsubscribes = [session.subscribe(() => void check()), session.subscribeCapabilities(() => void check())];
+    const unsubscribe = session.subscribe(() => void check());
     return () => {
-      current = false;
-      for (const unsubscribe of unsubscribes) unsubscribe();
+      // No run in flight matches once the menu stops watching.
+      latest += 1;
+      unsubscribe();
     };
   }, [session, noteId]);
 

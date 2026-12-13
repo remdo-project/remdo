@@ -72,13 +72,13 @@ export function readNotes(tree: Document, notebookId: string, cacheId: string | 
   return note ? reader.note(note, options.depth) : null;
 }
 
-/** The reference to notebook `notebookId`'s note by `x`, its ID or else its cache ID. */
-export const noteRef = (notebookId: string, x: string): string => `${notebookId}_${x}`;
+/** The reference to notebook `notebookId`'s note by its ID, or else its cache ID. */
+export const noteRef = (notebookId: string, localId: string): string => `${notebookId}_${localId}`;
 
 /** The reference to notebook `notebookId`'s document by its path. */
 export const documentPath = (notebookId: string): string => `${notebookId}/${README}`;
 
-/** What `ref` names in notebook `notebookId`: null for its document by path, `x` for its note, undefined for neither. */
+/** What `ref` names in notebook `notebookId`: null for its document by path, a note's local ID, or undefined for neither. */
 export function withinNotebook(notebookId: string, ref: string): string | null | undefined {
   if (ref === documentPath(notebookId)) return null;
   return ref.startsWith(`${notebookId}_`) ? ref.slice(notebookId.length + 1) : undefined;

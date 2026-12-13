@@ -84,7 +84,7 @@ export interface EditorSession {
   readonly document: NoteHandle;
   /** The open document's note `noteId`. */
   readonly note: (noteId: NoteId) => EditorNoteHandle;
-  /** Notifies when the document's notes may have changed. */
+  /** Notifies when the document's notes, or what the view lets them offer, may have changed. */
   readonly subscribe: (listener: () => void) => () => void;
   /** Notifies when action eligibility, source availability, or read failures may have changed. */
   readonly subscribeCapabilities: (listener: () => void) => () => void;

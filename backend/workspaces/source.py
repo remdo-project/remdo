@@ -89,6 +89,25 @@ def _note_at(tree, path):
     return note
 
 
+def _outline_text(call, node, text, would_check):
+    """Outline note `node`'s name and runs for `text`, refused with `would_check` when its
+    strikethrough would check the note."""
+    read = text_format.read_text(text)
+    # Strikethrough over all of an unboxed note's text is its checked state, not text.
+    if node["checkbox"] is None:
+        checked = text_format.is_checked(node)
+        if checked:
+            read["runs"] = text_format.with_strike(read["runs"], True)
+        if text_format.is_struck(read["runs"]) != checked:
+            call.refuse(
+                "INVALID_ARGUMENT",
+                "text: with no text to strike through, it would uncheck the note; use Set checked."
+                if checked
+                else would_check,
+            )
+    return read
+
+
 def _edited(tree, cache_id=None):
     """A copy of `tree` to change, sharing all but the path to its note holding `cache_id`, and
     that note's own copy; the document's when no cache ID is given."""
@@ -820,11 +839,11 @@ class Document(File):
                     "INVALID_ARGUMENT", f"{field}: notes in a document take theirs from their text."
                 )
         if "markdown" in operation:
-            tree, nodes, bodies = self.inserted(
+            tree, new_ids, bodies = self.inserted(
                 cache_id, operation["markdown"], "markdown", operation
             )
             self.change(tree, "INVALID_ARGUMENT", f"markdown: {CANT_HOLD}", bodies)
-            return {"refs": [self.cache_ref(node["cacheId"]) for node in nodes]}
+            return {"refs": [self.cache_ref(new_id) for new_id in new_ids]}
         text = operation["text"]
         if any(brk in text for brk in "\r\n"):
             self.call.refuse(
@@ -833,27 +852,24 @@ class Document(File):
             )
         self.call.encoded(text, "text")
         # The note lands empty first, so it takes its marker and checkbox as any inserted note does.
-        tree, [new], _ = self.inserted(cache_id, "-\n", "text", operation)
-        node = next(
-            each
-            for each in outline_tree.in_order(tree["children"])
-            if each["cacheId"] == new["cacheId"]
-        )
-        read = text_format.read_text(text)
-        if node["checkbox"] is None and text_format.is_struck(read["runs"]):
-            self.call.refuse(
-                "INVALID_ARGUMENT",
+        tree, [new_id], _ = self.inserted(cache_id, "-\n", "text", operation)
+        node = _note_at(tree, _path(tree["children"], new_id))
+        node.update(
+            _outline_text(
+                self.call,
+                node,
+                text,
                 "text: all of it struck through would insert the note checked; insert it, then "
                 "use Set checked.",
             )
-        node.update(read)
+        )
         self.change(tree, "INVALID_ARGUMENT", f"text: {CANT_HOLD}")
-        return {"ref": self.cache_ref(node["cacheId"])}
+        return {"ref": self.cache_ref(new_id)}
 
     def inserted(self, cache_id, markdown, field, operation):
         """The tree with the notes of `markdown` under the note holding `cache_id`, or the
-        document when it is None, as `operation` places them; those notes in order; and their
-        bodies with the lines they keep."""
+        document when it is None, as `operation` places them; those notes' cache IDs in order; and
+        their bodies with the lines they keep."""
         self.call.encoded(markdown, field)
         fragment = text_format.read(markdown)
         if not fragment.children:
@@ -874,7 +890,7 @@ class Document(File):
             for note, node in _pairs(fragment.children, nodes)
             if note.kind == "body"
         ]
-        return tree, list(outline_tree.in_order(nodes)), bodies
+        return tree, [node["cacheId"] for node in outline_tree.in_order(nodes)], bodies
 
     def placed(self, parent, nodes, operation, landing=True):
         """`parent`'s children with `nodes` at the operation's position among them, landing
@@ -1136,21 +1152,14 @@ class TextNote(Note):
                 self.call.refuse("INVALID_ARGUMENT", "text: it wouldn't read back as given.")
             node["blocks"] = text_format.blocks_json(lines)
         else:
-            new = text_format.read_text(text)
-            # Strikethrough over all of an unboxed note's text is its checked state, not text.
-            if node["checkbox"] is None:
-                checked = text_format.is_checked(node)
-                if checked:
-                    new["runs"] = text_format.with_strike(new["runs"], True)
-                if text_format.is_struck(new["runs"]) != checked:
-                    self.call.refuse(
-                        "INVALID_ARGUMENT",
-                        "text: with no text to strike through, it would uncheck the note; use Set "
-                        "checked."
-                        if checked
-                        else "text: all of it struck through would check the note; use Set checked.",
-                    )
-            node.update(new)
+            node.update(
+                _outline_text(
+                    self.call,
+                    node,
+                    text,
+                    "text: all of it struck through would check the note; use Set checked.",
+                )
+            )
         if node == before:
             return {"ref": ref}
         self.document.change(

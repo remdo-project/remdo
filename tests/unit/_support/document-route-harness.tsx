@@ -14,6 +14,7 @@ import type {
   SearchResult,
 } from '#note-sdk';
 import { createNotes, NoteRefusal } from '#note-sdk';
+import { documentPath, noteRef } from '../../../src/headless/outline-tree/read-notes';
 import type { NotePathItem } from '#client/editor/view/app-surface';
 import {
   useEditorViewActions,
@@ -84,8 +85,8 @@ function MockEditor({ docId }: MockEditorProps) {
     return {
       documentId: docId,
       notes,
-      document: notes.note(`${docId}/README.md`),
-      note: (noteId) => ({ ...notes.note(`${docId}_${noteId}`), canToggleFold: () => false, setFolded: refused, toggleChecked: refused, zoom: refused }),
+      document: notes.note(documentPath(docId)),
+      note: (noteId) => ({ ...notes.note(noteRef(docId, noteId)), canToggleFold: () => false, setFolded: refused, toggleChecked: refused, zoom: refused }),
       subscribe: () => noOp,
       search: mockDocumentSearch(docId),
       subscribeCapabilities: () => noOp,

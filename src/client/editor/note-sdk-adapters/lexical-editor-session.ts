@@ -154,8 +154,8 @@ export function createLexicalEditorSessionRuntime({
 
   /** The note `ref` names in the tree: its cache ID, null for the document, or undefined for none. */
   const localOf = (tree: Document, ref: NoteRef): string | null | undefined => {
-    const x = withinNotebook(docId, ref);
-    return typeof x === 'string' ? cacheIdOf(tree, x) : x;
+    const localId = withinNotebook(docId, ref);
+    return typeof localId === 'string' ? cacheIdOf(tree, localId) : localId;
   };
 
   const readTree = <T>(read: (tree: Document) => T): T => editor.getEditorState().read(() => read($readTree()), { editor });
@@ -192,13 +192,11 @@ export function createLexicalEditorSessionRuntime({
 
   const writable = () => available() && editor.isEditable();
 
-  const readCanToggleFold = () => {
-    if (!available()) return false;
-    return editor.getEditorState().read(() => {
-      const note = $resolveFocusedNote();
-      return note ? $canOfferFold(editor, note) : false;
-    }, { editor });
-  };
+  const readCanFold = ($note: () => ListItemNode | null) => available() && editor.getEditorState().read(() => {
+    const note = $note();
+    return note !== null && $canOfferFold(editor, note);
+  }, { editor });
+  const readCanToggleFold = () => readCanFold($resolveFocusedNote);
 
   const readCanDelete = () => {
     if (!writable()) return false;
@@ -280,13 +278,12 @@ export function createLexicalEditorSessionRuntime({
     }
   };
   // The open document's own checks hold here too, and its edits are saved before the server sees the file.
-  const savedFile = async () => {
+  const saveFile = async () => {
     try {
       await persist();
     } catch {
       throw new NoteRefusal('UNAVAILABLE', 'The document could not be saved, so its file is behind it.');
     }
-    return server;
   };
 
   const openDocument: NotesRoute = {
@@ -294,7 +291,8 @@ export function createLexicalEditorSessionRuntime({
       requireAvailable();
       if (options.content || options.query !== undefined) {
         requireInDocument(ref, 'ref');
-        return (await savedFile()).read(ref, options);
+        await saveFile();
+        return server.read(ref, options);
       }
       const read = readTree((tree) => {
         const cacheId = localOf(tree, ref);
@@ -313,7 +311,8 @@ export function createLexicalEditorSessionRuntime({
         operations.forEach((operation, index) => {
           for (const field of REF_FIELDS) if (operation[field] !== undefined) requireInDocument(operation[field], field, index);
         });
-        return (await savedFile()).call(operations, options);
+        await saveFile();
+        return server.call(operations, options);
       }
       if (options.expected !== undefined) {
         throw new NoteRefusal('INVALID_ARGUMENT', 'expected: the open document applies calls to its notes as they show, with no version to check.');
@@ -466,10 +465,7 @@ export function createLexicalEditorSessionRuntime({
     const ref = noteRef(docId, noteId);
     return {
       ...notes.note(ref),
-      canToggleFold: () => available() && editor.getEditorState().read(() => {
-        const note = $findNoteById(noteId);
-        return note !== null && $canOfferFold(editor, note);
-      }, { editor }),
+      canToggleFold: () => readCanFold(() => $findNoteById(noteId)),
       setFolded: async (folded) => {
         const noteId = editableNoteOf(ref);
         await updateDocument(() => {
@@ -600,13 +596,12 @@ export function createLexicalEditorSessionRuntime({
           schedule();
         }
       }),
+      // The zoom root and editability gate what a note offers without changing the document.
       subscribeViewRoot(editor, () => {
-        if (capabilityListeners.size > 0) {
-          capabilitiesDirty = true;
-          schedule();
-        }
+        capabilitiesDirty = capabilityListeners.size > 0;
+        documentDirty = documentListeners.size > 0;
+        schedule();
       }),
-      // Editability gates what can change without changing the document, so the values compared stay equal.
       editor.registerEditableListener(() => {
         capabilityValues = undefined;
         capabilitiesDirty = capabilityListeners.size > 0;

@@ -148,7 +148,7 @@ describe('quick action menu (docs/specs/outliner/menu.md)', () => {
     await remdo.dispatchCommand(OPEN_NOTE_MENU_COMMAND, undefined);
     await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
 
-    // An edit may also change other capabilities, each change starting a check of its own.
+    // Under collaboration an edit may notify more than once, each notice starting a check.
     await remdo.mutate(() => $getNoteByText('note1').remove());
     await vi.waitFor(() => expect(read.mock.calls.length).toBeGreaterThan(1));
     await new Promise((resolve) => setTimeout(resolve, 50));
