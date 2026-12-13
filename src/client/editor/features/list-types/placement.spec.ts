@@ -32,10 +32,10 @@ describe('list types per note', () => {
   it('checks and unchecks a note with bulleted children, leaving them bullets', meta({ document: '- a\n    - x\n    - y\n- b' }), async ({ remdo }) => {
     await placeCaretAtNote(remdo, 'a');
     await pressKey(remdo, { key: 'Enter', ctrlOrMeta: true });
-    expect(remdo).toMatchDocument('- ~~a~~\n    - ~~x~~\n    - ~~y~~\n- b');
+    expect(remdo).toMatchDocument('- ~~a~~\n    - folded:: true\n    - ~~x~~\n    - ~~y~~\n- b');
 
     await pressKey(remdo, { key: 'Enter', ctrlOrMeta: true });
-    expect(remdo).toMatchDocument('- a\n    - x\n    - y\n- b');
+    expect(remdo).toMatchDocument('- a\n    - folded:: true\n    - x\n    - y\n- b');
   });
 
   it('leaves an open checkbox when a note in a check list is unchecked', meta({ document: '- [ ] a\n- [x] b' }), async ({ remdo }) => {

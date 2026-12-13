@@ -45,6 +45,18 @@ const MockResizeObserver = class MockResizeObserver {
 (globalThis as typeof globalThis & { ResizeObserver: typeof ResizeObserver }).ResizeObserver =
   MockResizeObserver;
 
+// jsdom has no layout, so like the ResizeObserver stub this never reports an intersection.
+const MockIntersectionObserver = class MockIntersectionObserver {
+  constructor(_callback: IntersectionObserverCallback) {}
+
+  disconnect = vi.fn();
+  observe = vi.fn();
+  unobserve = vi.fn();
+  takeRecords = vi.fn(() => []);
+};
+(globalThis as typeof globalThis & { IntersectionObserver: typeof IntersectionObserver }).IntersectionObserver =
+  MockIntersectionObserver as unknown as typeof IntersectionObserver;
+
 // TODO: jsdom omits `Element.scrollIntoView`, which keyboard highlight movement
 // calls. Obsolete when jsdom implements it: delete this block and run
 // `pnpm run test:unit`.

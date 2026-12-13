@@ -183,7 +183,7 @@ it('reports the notebook list with Retry when it doesn\'t load', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 500 })));
   renderRoute('/n/other');
 
-  expect(await screen.findByText('Could not load notebooks')).toBeInTheDocument();
+  expect(await screen.findByText('Couldn’t load your notebooks')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
 });
 
@@ -219,7 +219,7 @@ it('reports the notebook list unavailable offline when no list was read', async 
   goOffline();
   renderRoute('/n/trip');
 
-  expect(await screen.findByText('Could not load notebooks')).toBeInTheDocument();
+  expect(await screen.findByText('Your notebook list isn’t available offline yet')).toBeInTheDocument();
 });
 
 it('reports the notebook list unavailable offline when another account read the list', async () => {
@@ -228,7 +228,7 @@ it('reports the notebook list unavailable offline when another account read the 
   goOffline();
   renderRoute('/n/trip');
 
-  expect(await screen.findByText('Could not load notebooks')).toBeInTheDocument();
+  expect(await screen.findByText('Your notebook list isn’t available offline yet')).toBeInTheDocument();
 });
 
 it('reports the notebook list unavailable when the server refuses it, whatever was read before', async () => {
@@ -236,7 +236,7 @@ it('reports the notebook list unavailable when the server refuses it, whatever w
   vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 401 })));
   renderRoute('/n/trip');
 
-  expect(await screen.findByText('Could not load notebooks')).toBeInTheDocument();
+  expect(await screen.findByText('Couldn’t load your notebooks')).toBeInTheDocument();
 });
 
 it('opens a notebook created since the list was last read', async () => {

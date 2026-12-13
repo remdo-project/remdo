@@ -5,8 +5,8 @@ cross-cutting temporary state.
 
 Record code-local work in [tracked comments](../CONTRIBUTING.md#code-comments), long-horizon work in the owning
 specification's [`Future`](documentation.md#future) section, and near-term work here or in a temporary
-migration ledger linked from here. These locations and unresolved entries in
-the [legacy backlog](legacy-backlog.md) form the tracking record. Record each item once.
+migration ledger linked from here. These locations form the tracking record.
+Record each item once.
 
 Run `pnpm run todo:list` when selecting maintenance work or auditing follow-up;
 inspect its candidate `TODO` and `FIXME` comments under the tracked-comment
@@ -156,8 +156,8 @@ Steps, in order:
    `insert_note`'s `text` to `markdown`, and rewrite the MCP instructions for
    notebooks.
 3. **Tracking cleanup.** Fold into their owners or remove what this migration
-   made obsolete in this record, the [legacy backlog](legacy-backlog.md) and the format's
-   Follow-up, then delete this section.
+   made obsolete in this record and the format's Follow-up, then delete this
+   section.
 
 Gaps:
 
@@ -262,15 +262,6 @@ Later:
   server ran four threads. This also serializes the collaboration host's
   authorization and storage callbacks; MCP database calls run on separate
   threads and are exempt.
-
-### Operations
-
-- **Durable collaboration acknowledgements.** [Synced](architecture.md#hydration-vs-sync) currently acknowledges
-  receipt in the collaboration server before SQL persistence. The accepted crash
-  window can lose acknowledged edits and grows during database outages. Design
-  durable-save acknowledgements and their browser/logout semantics when stronger
-  guarantees are required; headless hosts already report writes complete only
-  after a committed persistence barrier.
 
 ### Claude MCP: save a conversation to RemDo
 
@@ -434,8 +425,7 @@ removal; an accepted interface change must still keep ChatGPT's published contra
   package name, plugin contribution framework, or second-adapter implementation.
 
   At the start and close of each slice, locate related entries across
-  the [tracking record](#remdo-todo), the
-  [legacy backlog](legacy-backlog.md), and relevant Git history. Treat them as
+  the [tracking record](#remdo-todo) and relevant Git history. Treat them as
   informative evidence rather than requirements or a predetermined API, then
   migrate, rewrite, or remove them according to current owners and what remains
   useful.
@@ -446,7 +436,7 @@ removal; an accepted interface change must still keep ChatGPT's published contra
   stay on a member's device when their role
   [drops to Can view](specs/access/access-control.md#notebook-sharing), and on
   a removed member's device too. Each reload shows a demoted member those edits
-  as not saved, and the logout warning counts them for both, with no way to
+  as not saved, and the sign-out confirmation lists them for both, with no way to
   discard them; a removed member can't even open the notebook to see them.
   Decide how they end: an action that discards them, or dropping the device's
   copy when access ends.
@@ -476,11 +466,10 @@ removal; an accepted interface change must still keep ChatGPT's published contra
   view's hrefs into its notebook carry its key, so new tabs and copied
   addresses keep it.
 
-- **Touch and menu entry for note bodies.** [Body](specs/outliner/body.md#core-behavior)
-  creation is reachable only through `Shift+Enter`, so touch devices cannot add
-  a body at all, and iOS hardware keyboards can report `Enter` as
-  `Shift+Enter` when auto-capitalization fires. Add an add/focus-body action to
-  the [note menu](specs/outliner/menu.md) and the
+- **Touch and menu entry for note bodies.** Tapping opens an existing
+  [body](specs/outliner/body.md#core-behavior), but adding one takes
+  `Shift+Enter`, which a touch keyboard offers at most as Shift then Return on
+  iOS. Add an add-body action to the [note menu](specs/outliner/menu.md) and the
   [mobile toolbar](specs/outliner/mobile-toolbar.md#actions) with the same
   add-or-focus semantics as the key gesture, and cover both surfaces.
 

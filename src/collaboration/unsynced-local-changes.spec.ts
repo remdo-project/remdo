@@ -1,70 +1,77 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearUnsyncedLocalChanges,
-  hasUnsyncedLocalChanges,
+  currentTab,
+  forgetSavedRoom,
+  isDocumentUnsynced,
+  liveTabs,
   markDocumentSynced,
   markDocumentUnsynced,
+  readLocalRisk,
+  recordSaveRefusal,
 } from '#collaboration/unsynced-local-changes';
 
-describe('unsynced local changes ledger', () => {
+describe('local risk record', () => {
   beforeEach(() => {
     clearUnsyncedLocalChanges();
-    sessionStorage.clear();
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it('is empty until a document is marked unsynced', () => {
-    expect(hasUnsyncedLocalChanges()).toBe(false);
+  it('records each account\'s unacknowledged rooms for this tab until it acknowledges them', () => {
+    markDocumentUnsynced('owner', 'notebook:a');
+    markDocumentUnsynced('owner', 'notebook:b');
 
-    markDocumentUnsynced('doc-a');
+    markDocumentSynced('owner', 'notebook:a');
 
-    expect(hasUnsyncedLocalChanges()).toBe(true);
-  });
-
-  it('clears only the acknowledged document', () => {
-    markDocumentUnsynced('doc-a');
-    markDocumentUnsynced('doc-b');
-
-    markDocumentSynced('doc-a');
-
-    expect(hasUnsyncedLocalChanges()).toBe(true);
-
-    markDocumentSynced('doc-b');
-
-    expect(hasUnsyncedLocalChanges()).toBe(false);
+    expect(readLocalRisk()).toEqual([{ kind: 'unsynced', account: 'owner', room: 'notebook:b', tab: currentTab() }]);
+    expect(isDocumentUnsynced('owner', 'notebook:b')).toBe(true);
+    expect(isDocumentUnsynced('other', 'notebook:b')).toBe(false);
   });
 
   it('does not let one tab\'s acknowledgement drop another tab\'s mark', () => {
-    sessionStorage.setItem('remdo-unsynced-tab-id', 'tab-a');
-    markDocumentUnsynced('doc-a');
-    sessionStorage.setItem('remdo-unsynced-tab-id', 'tab-b');
-    markDocumentUnsynced('doc-a');
+    localStorage.setItem('remdo-unsynced:owner:notebook%3Aa:other-tab', '1');
+    markDocumentUnsynced('owner', 'notebook:a');
 
-    sessionStorage.setItem('remdo-unsynced-tab-id', 'tab-a');
-    markDocumentSynced('doc-a');
+    markDocumentSynced('owner', 'notebook:a');
 
-    expect(hasUnsyncedLocalChanges()).toBe(true);
-    expect(localStorage.getItem('remdo-unsynced:doc-a:tab-b')).toBe('1');
+    expect(isDocumentUnsynced('owner', 'notebook:a')).toBe(true);
   });
 
-  it('tracks changes when crypto.randomUUID is unavailable', () => {
-    vi.stubGlobal('crypto', {});
+  it('counts a mark it can\'t read as another account\'s', () => {
+    localStorage.setItem('remdo-unsynced:notebook%3Aa:old-tab', '1');
 
-    markDocumentUnsynced('doc-a');
-
-    expect(hasUnsyncedLocalChanges()).toBe(true);
-
-    markDocumentSynced('doc-a');
-
-    expect(hasUnsyncedLocalChanges()).toBe(false);
+    expect(readLocalRisk()).toEqual([expect.objectContaining({ kind: 'unsynced', account: null })]);
   });
 
-  it('does not treat an unrelated storage value as unsynced work', () => {
-    localStorage.setItem('remdo-unsynced-documents', '["doc-a"]');
+  it('forgets a saved room\'s marks from this tab and closed tabs, keeping open tabs\' and the refusal\'s', () => {
+    markDocumentUnsynced('owner', 'notebook:a');
+    localStorage.setItem('remdo-unsynced:owner:notebook%3Aa:closed', '1');
+    localStorage.setItem('remdo-unsynced:owner:notebook%3Aa:open', '1');
+    localStorage.setItem('remdo-unsynced:other:notebook%3Aa:closed', '1');
+    recordSaveRefusal('owner', 'notebook:a', 'TOO_LARGE');
 
-    expect(hasUnsyncedLocalChanges()).toBe(false);
+    forgetSavedRoom('owner', 'notebook:a', tab => tab === 'closed');
+
+    expect(readLocalRisk()).toEqual([
+      { kind: 'unsynced', account: 'other', room: 'notebook:a', tab: 'closed' },
+      { kind: 'unsynced', account: 'owner', room: 'notebook:a', tab: 'open' },
+    ]);
+  });
+
+  it('can\'t tell which tabs are open without Web Locks', async () => {
+    const { locks: _locks, ...insecure } = navigator;
+    vi.stubGlobal('navigator', insecure);
+
+    expect(await liveTabs()).toBeNull();
+  });
+
+  it('reports the tabs holding their lock', async () => {
+    const query = vi.fn(async () => ({ held: [{ name: 'remdo-tab:a' }, { name: 'other-lock' }] }));
+    vi.stubGlobal('navigator', { ...navigator, locks: { query } });
+
+    expect(await liveTabs()).toEqual(new Set(['a']));
   });
 });

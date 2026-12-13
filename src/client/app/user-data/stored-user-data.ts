@@ -16,12 +16,12 @@ const MAX_REOPEN_DELAY_MS = 60_000;
 export class NothingStoredError extends Error {}
 
 /**
- * The notebook list `accept` takes from storage, standing in for a read that `error` failed, as the
+ * The cached notebook list, standing in for a read that `error` failed, as the
  * bootstrap's offline fallback does; otherwise throws.
  */
-export function storedNotebookList<T>(userId: string, error: unknown, accept: (stored: unknown) => T | null): T {
+export function storedNotebookList(userId: string, error: unknown) {
   if (!isLikelyFetchUnavailableError(error) || !hasRememberedSession()) throw error;
-  const stored = accept(readStoredNotebookList(userId));
+  const stored = readStoredNotebookList(userId);
   if (stored === null) throw navigator.onLine ? error : new NothingStoredError('No notebook list is stored for offline use.', { cause: error });
   return stored;
 }

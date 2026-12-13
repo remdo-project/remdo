@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
-import type { MouseEvent as ReactMouseEvent } from 'react';
+import type { CSSProperties, MouseEvent as ReactMouseEvent } from 'react';
 import type { ChildPreview as SearchChildPreview, EditorNoteSnapshot, SearchResult } from '#note-sdk';
-import { noteMarkerAttributes } from '#client/editor/view/app-surface';
+import { noteMarkerAttributes, numberColumnWidth } from '#client/editor/view/app-surface';
 import { bodySnippet } from '#client/search/body-snippet';
 import { queryMatchRanges } from '#client/search/query-match';
 import { UNTITLED_LABEL, formatNavigationLabel, normalizeNavigationLabel } from '#client/ui/navigation-label';
@@ -227,9 +227,12 @@ function BodySnippet({ body, query }: { body: string | null; query: string }) {
 function ChildPreview({ preview }: { preview: SearchChildPreview }) {
   const { notes, markers, totalCount } = preview;
   const remaining = totalCount - notes.length;
+  const listStyle: CSSProperties & { '--number-column-width': string } = {
+    '--number-column-width': numberColumnWidth(markers),
+  };
   return (
     <div className="document-search-result-children remdo-outline">
-      <ul className="list-ul">
+      <ul className="list-ul" style={listStyle}>
         {notes.map((child, index) => {
           const marker = markers[index]!;
           return (

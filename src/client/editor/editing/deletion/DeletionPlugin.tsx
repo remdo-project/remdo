@@ -8,13 +8,14 @@ import {
   $getSelection,
   $isRangeSelection,
   $isTextNode,
+  $setSelection,
   COMMAND_PRIORITY_CRITICAL,
   COMMAND_PRIORITY_LOW,
   KEY_BACKSPACE_COMMAND,
   KEY_DELETE_COMMAND,
 } from 'lexical';
 import type { LexicalNode, TextNode } from 'lexical';
-import { DELETE_SELECTED_NOTES_COMMAND } from '#client/editor/foundation/commands';
+import { DELETE_SELECTED_NOTES_COMMAND, FOCUS_DOCUMENT_TITLE_COMMAND } from '#client/editor/foundation/commands';
 import { useEffect, useState } from 'react';
 import {
   $getOrCreateChildList,
@@ -173,6 +174,17 @@ function $noteBodyIsEmpty(item: ListItemNode): boolean {
   return getNoteBodies(item).every(isNoteBodyEmpty);
 }
 
+// A note owning a non-empty body isn't removable: removing its subtree would lose the body's
+// text, so it merges instead, which carries the body over.
+function $isRemovableEmptyLeaf(item: ListItemNode): boolean {
+  return !noteHasChildren(item) && hasNoContentText(item) && $noteBodyIsEmpty(item);
+}
+
+// The first note goes only while another note remains, so the document keeps one.
+function $isRemovableFirstNote(item: ListItemNode): boolean {
+  return $isRemovableEmptyLeaf(item) && getNextNoteInDocumentOrder(item) !== null;
+}
+
 function getChildContentItems(item: ListItemNode): ListItemNode[] {
   const nested = getNestedList(item);
   if (!nested) {
@@ -298,7 +310,7 @@ export function DeletionPlugin() {
 
         const parentList = contentItem.getParent();
         const parentNote = $isListNode(parentList) ? getParentNote(parentList) : null;
-        return parentNote === null;
+        return parentNote === null && !$isRemovableFirstNote(contentItem);
       });
 
       if (!shouldBlock) {
@@ -329,6 +341,11 @@ export function DeletionPlugin() {
     const $mergeAtStartOfNote = (selection: ReturnType<typeof $getSelection>, current: ListItemNode): boolean => {
       const target = getPreviousNoteInDocumentOrder(current);
       if (!target) {
+        // The title comes before the first note, so an empty first note goes as it would before any other note.
+        if ($isRemovableFirstNote(current) && editor.dispatchCommand(FOCUS_DOCUMENT_TITLE_COMMAND, undefined)) {
+          removeNoteSubtree(current);
+          $setSelection(null);
+        }
         return true;
       }
 
@@ -421,14 +438,7 @@ export function DeletionPlugin() {
           viewRoot !== null && nextNote !== null && !isContentDescendantOf(nextNote, viewRoot);
 
         const currentHasChildren = noteHasChildren(contentItem);
-        // A note that owns a non-empty body is not a removable empty leaf: the
-        // Delete fast path removes the whole subtree
-        // without carrying the body, so treating it as empty would lose the body
-        // text. Fall through to the merge path, which carries the body over.
-        const currentIsEmptyLeaf =
-          !currentHasChildren && hasNoContentText(contentItem) && $noteBodyIsEmpty(contentItem);
-
-        if (currentIsEmptyLeaf) {
+        if ($isRemovableEmptyLeaf(contentItem)) {
           if (viewRoot && contentItem.getKey() === viewRoot.getKey() && (!nextNote || nextNoteOutsideViewRoot)) {
             return true;
           }

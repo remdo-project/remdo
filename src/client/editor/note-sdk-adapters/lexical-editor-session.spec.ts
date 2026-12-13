@@ -676,8 +676,11 @@ describe('lexical editor session', () => {
     await editorSession.note('note7').setChecked(false);
     await editorSession.note('note6').toggleChecked();
     expect(await checkedOf(editorSession, ['note6', 'note7'])).toEqual([true, true]);
+    // Completing a note's subtree folds it, as the checkbox does; unchecking keeps the fold.
+    await expect(editorSession.note('note6').read({ depth: 0 })).resolves.toMatchObject({ folded: true });
     await editorSession.note('note6').toggleChecked();
     expect(await checkedOf(editorSession, ['note2', 'note6', 'note7'])).toEqual([true, false, false]);
+    await expect(editorSession.note('note6').read({ depth: 0 })).resolves.toMatchObject({ folded: true });
     expect(remdo).toMatchSelection({ state: 'structural', notes: ['note2', 'note3', 'note4'] });
   });
 

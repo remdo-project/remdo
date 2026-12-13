@@ -31,7 +31,7 @@ import {
   ZOOM_TO_NOTE_COMMAND,
 } from '#client/editor/foundation/commands';
 import { $canOfferFold } from '#client/editor/features/folding/fold-offer';
-import { $setNotesChecked } from '#client/editor/features/list-types/checked-operations';
+import { $checkNotes } from '#client/editor/features/list-types/checked-operations';
 import { $isNoteFolded, $setNoteFolded } from '#client/editor/outline/fold-state';
 import { isContentItem } from '#client/editor/outline/list-structure';
 import { $resolveFocusNoteKey } from '#client/editor/outline/note-context';
@@ -485,7 +485,7 @@ export function createLexicalEditorSessionRuntime({
         await updateDocument(() => {
           const note = $requireNote(noteId);
           try {
-            $setNotesChecked([note], 'toggle');
+            $checkNotes(editor, [note], 'toggle');
           } catch (error) {
             throw refused(error);
           }

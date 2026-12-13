@@ -34,7 +34,7 @@ const theme = EditorView.theme({
     border: 'none',
   },
   '.cm-activeLine': { backgroundColor: 'rgb(255 255 255 / 0.03)' },
-  '&.cm-focused .cm-selectionBackground, .cm-selectionBackground': { backgroundColor: 'rgb(97 140 255 / 0.35)' },
+  '&.cm-focused .cm-selectionBackground, .cm-selectionBackground': { backgroundColor: 'var(--remdo-selection-color)' },
 }, { dark: true });
 
 const highlighting = HighlightStyle.define([

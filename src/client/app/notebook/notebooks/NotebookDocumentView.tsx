@@ -1,5 +1,5 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { MouseEvent } from 'react';
+import type { ReactNode } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useUserDataRuntime } from '#client/app/user-data/user-data';
 import { IconMarkdown, IconShare } from '@tabler/icons-react';
@@ -9,6 +9,7 @@ import { Icon } from '#client/ui/Icon';
 import { useDocumentSearchModel } from '#client/app/notebook/useDocumentSearchModel';
 import { useDocumentSearchShortcut } from '#client/app/notebook/useDocumentSearchShortcut';
 import Editor from '#client/editor/shell/Editor';
+import type { EnterOutline } from '#client/editor/view/app-surface';
 import { KeyboardReference } from '#client/editor/shell/KeyboardReference';
 import { EditorViewProvider, useEditorViewActions, useEditorSession, useZoomPath } from '#client/editor/view/EditorViewProvider';
 import { formatNavigationLabel } from '#client/ui/navigation-label';
@@ -24,12 +25,11 @@ import { NotebookNameField } from './NotebookNameField';
 import { accountNotes, serverNotes } from './notes-api';
 import type { NotebookEntry } from './use-notebooks';
 
-function titleCaret(event: MouseEvent<HTMLButtonElement>, name: string) {
-  // Native keyboard and assistive-technology activation has no pointer position.
-  if (event.detail === 0) return;
-  const button = event.currentTarget;
-  const caret = button.ownerDocument.caretPositionFromPoint(event.clientX, event.clientY);
-  const offset = caret?.offsetNode === button.firstChild ? caret.offset : name.length;
+function titleCaret(button: HTMLButtonElement, x: number, y: number, name: string) {
+  const caret = button.ownerDocument.caretPositionFromPoint(x, y);
+  const rect = button.getBoundingClientRect();
+  const outsideOffset = x < rect.left || y < rect.top ? 0 : name.length;
+  const offset = caret?.offsetNode.nodeType === Node.TEXT_NODE && button.contains(caret.offsetNode) ? caret.offset : outsideOffset;
   // A single-line input drops line breaks from stored names.
   return name.slice(0, offset).replaceAll(/[\r\n]/gu, '').length;
 }
@@ -37,6 +37,7 @@ function titleCaret(event: MouseEvent<HTMLButtonElement>, name: string) {
 /** A notebook's document in the editor, joined to the notebook's room, whose hub saves it to the file. */
 export function NotebookDocumentView({
   notebook,
+  listNotice,
   notebooks,
   zoomNoteId,
   zoomRequestId,
@@ -47,6 +48,7 @@ export function NotebookDocumentView({
   onOpenRef,
 }: {
   notebook: NotebookEntry;
+  listNotice?: ReactNode;
   /** The account's notebooks, which search lists by name. */
   notebooks: readonly NotebookEntry[];
   zoomNoteId: string | null;
@@ -64,6 +66,7 @@ export function NotebookDocumentView({
         onClose={onClose}
         onDeleted={onDeleted}
         onOpenRef={onOpenRef}
+        listNotice={listNotice}
         notebook={notebook}
         notebooks={notebooks}
         zoomed={zoomNoteId !== null}
@@ -72,8 +75,9 @@ export function NotebookDocumentView({
   );
 }
 
-function NotebookDocument({ notebook, notebooks, zoomed, onAccessDenied, onClose, onDeleted, onOpenRef }: {
+function NotebookDocument({ notebook, listNotice, notebooks, zoomed, onAccessDenied, onClose, onDeleted, onOpenRef }: {
   notebook: NotebookEntry;
+  listNotice?: ReactNode;
   notebooks: readonly NotebookEntry[];
   zoomed: boolean;
   onAccessDenied: () => void;
@@ -83,10 +87,14 @@ function NotebookDocument({ notebook, notebooks, zoomed, onAccessDenied, onClose
 }) {
   const shellRef = useRef<HTMLDivElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
-  const [renameOpening, setRenameOpening] = useState<{ name: string; caret?: number } | null>(null);
+  const [renameOpening, setRenameOpening] = useState<{ name: string; selection?: [number, number] } | null>(null);
   const renameTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const titleButtonRef = useRef<HTMLButtonElement | null>(null);
+  const pointerAnchorRef = useRef(0);
+  const enterOutlineRef = useRef<EnterOutline>(null);
   const shareTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [menuTarget, setMenuTarget] = useState<'header' | 'note'>('header');
+  const [noticeHost, setNoticeHost] = useState<HTMLDivElement | null>(null);
   const [statusHost, setStatusHost] = useState<HTMLDivElement | null>(null);
   const [editingToolbarHost, setEditingToolbarHost] = useState<HTMLDivElement | null>(null);
   const [sourceHost, setSourceHost] = useState<HTMLDivElement | null>(null);
@@ -110,10 +118,11 @@ function NotebookDocument({ notebook, notebooks, zoomed, onAccessDenied, onClose
   const sourceShown = sourceOpen && !zoomed;
   const name = notebook.getText();
   const headingName = formatNavigationLabel(name, Number.POSITIVE_INFINITY);
-  const openRename = (event: MouseEvent<HTMLButtonElement>) => {
-    renameTriggerRef.current = event.currentTarget;
-    setRenameOpening({ name, caret: titleCaret(event, name) });
-  };
+  const focusTitle = useCallback(() => {
+    renameTriggerRef.current = titleButtonRef.current;
+    // An already open field keeps its draft, which can be longer than the saved name.
+    setRenameOpening({ name, selection: [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY] });
+  }, [name]);
   const closeRename = (restoreFocus: boolean) => {
     if (!restoreFocus) renameTriggerRef.current = null;
     setRenameOpening(null);
@@ -157,12 +166,14 @@ function NotebookDocument({ notebook, notebooks, zoomed, onAccessDenied, onClose
   if (search.searchModeActive) paneLayout = 'document-editor-pane--hidden';
   else if (sourceShown) paneLayout = 'notebook-document-split';
 
+  const editableTitleAndOutline = !zoomed && !search.searchModeActive && notebook.canRename() && notebook.canEdit();
   const targetHeader = () => {
     if (!shellRef.current?.querySelector('[data-note-menu]')) setMenuTarget('header');
   };
 
   return (
     <div className="document-editor-shell" data-menu-target={activeMenuTarget} ref={shellRef}>
+      <div ref={setNoticeHost} />
       <DocumentToolbar
         documentLabel={label}
         keyboardReference={<KeyboardReference onClose={focusEditorInput} />}
@@ -204,18 +215,28 @@ function NotebookDocument({ notebook, notebooks, zoomed, onAccessDenied, onClose
                 <button
                   aria-label={`Rename notebook: ${headingName}`}
                   hidden={Boolean(renameOpening)}
-                  onClick={openRename}
+                  ref={titleButtonRef}
+                  onPointerDown={(event) => {
+                    pointerAnchorRef.current = titleCaret(event.currentTarget, event.clientX, event.clientY, name);
+                    if (event.pointerType === 'mouse') event.currentTarget.setPointerCapture(event.pointerId);
+                  }}
+                  onClick={(event) => {
+                    renameTriggerRef.current = event.currentTarget;
+                    const end = titleCaret(event.currentTarget, event.clientX, event.clientY, name);
+                    setRenameOpening({ name, selection: event.detail === 0 ? undefined : [pointerAnchorRef.current, end] });
+                  }}
                   type="button"
                 >
                   {/* CSS collapses these spaces visually while DOM caret offsets still index the stored name. */}
-                  {name.trim() ? name.replaceAll(/\s/gu, ' ') : headingName}
+                  <span>{name.trim() ? name.replaceAll(/\s/gu, ' ') : headingName}</span>
                 </button>
               ) : headingName}
             </h1>
             {renameOpening && (
               <NotebookNameField
                 onClose={closeRename}
-                openingCaret={renameOpening.caret}
+                enterOutline={editorSession && editableTitleAndOutline ? action => enterOutlineRef.current?.(action) : undefined}
+                openingSelection={renameOpening.selection}
                 openingName={renameOpening.name}
                 rename={notebook.rename}
               />
@@ -252,9 +273,12 @@ function NotebookDocument({ notebook, notebooks, zoomed, onAccessDenied, onClose
             accountId={userId}
             onAccessDenied={onAccessDenied}
             onSelectHome={onClose}
+            notices={{ host: noticeHost, additional: listNotice }}
             statusPortalRoot={statusHost}
             editingToolbarPortalRoot={editingToolbarHost}
             markdownSource={sourceShown ? { loadSource: readReadme, portalRoot: sourceHost } : null}
+            documentTitle={editableTitleAndOutline
+              ? { enterOutlineRef, focusTitle } : undefined}
             readOnly={!notebook.canEdit()}
             notesServer={serverNotes}
           />

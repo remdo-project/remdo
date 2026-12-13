@@ -55,6 +55,22 @@ test.describe('Note menu', () => {
     await expect(menu.item('list-bullet')).toHaveCount(0);
   });
 
+  test('keeps a nested note menu on screen and its last action reachable in a narrow window', async ({ page, editor }) => {
+    await page.setViewportSize({ width: 320, height: 480 });
+    await editor.load('tree-complex');
+    await noteRow(page, 'note2').getByText('note2', { exact: true }).click();
+    const menu = await openNoteMenu(page, 'note2', { openMethod: 'shortcut' });
+    const box = (await menu.menu.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(320);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(480);
+    await page.keyboard.press('End');
+    const lastAction = menu.item('view-fold-to-level');
+    await expect(lastAction).toBeFocused();
+    await expect(lastAction).toBeInViewport({ ratio: 1 });
+  });
+
   test.describe('double-shift placement on a caret without a rect', () => {
     // An empty note's caret has no client rect; the menu must still open beside the note.
     const viewportWidth = (page: Page) => page.viewportSize()!.width;

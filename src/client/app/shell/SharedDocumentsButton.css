@@ -38,7 +38,7 @@
   border-radius: 4px;
   background: var(--mantine-color-dark-7);
   color: var(--chrome-text);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 30%);
+  box-shadow: var(--remdo-popover-shadow);
 }
 
 .shared-documents-dialog {
@@ -53,8 +53,7 @@
 }
 
 .shared-documents-description,
-.shared-documents-empty,
-.shared-documents-error {
+.shared-documents-empty {
   color: var(--chrome-muted);
   font-size: 0.875rem;
 }
@@ -105,7 +104,7 @@
   font-size: 0.75rem;
 }
 
-.shared-documents-error button {
+.shared-documents-dialog .remdo-notice button {
   padding: 0.375rem 0.75rem;
   border: 1px solid var(--chrome-line);
   border-radius: 3px;

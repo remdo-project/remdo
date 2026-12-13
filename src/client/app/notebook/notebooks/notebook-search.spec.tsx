@@ -230,7 +230,7 @@ it('says other notebooks could not be searched when the server refuses', async (
   const { search } = renderTrip(notebooks, () => new Response(null, { status: 500 }));
   await query(search, 'zzz');
 
-  expect(await screen.findByText('Could not search other notebooks')).toBeInTheDocument();
+  expect(await screen.findByText('Couldn’t search other notebooks')).toBeInTheDocument();
   expect(screen.queryByText('No matches')).toBeNull();
 });
 

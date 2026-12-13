@@ -3,8 +3,8 @@
   "vite": true,
   "vitest": true,
   "playwright": true,
-  // Python and uv are system-installed toolchains, not npm dependencies.
-  "ignoreBinaries": ["python3", "uv"],
+  // System-installed tools, not npm dependencies; the demo recorder drives Codex.
+  "ignoreBinaries": ["codex", "python3", "uv"],
   "ignoreUnresolved": [
     // Shell scripts invoked at runtime via spawnSync/execFileSync from specs, not module imports.
     "./tools/env.sh",
@@ -44,7 +44,7 @@
     "config/{index.ts,env/**/*.ts}!",
     "tests/**/*.{ts,tsx,mts}",
     "config/{_internal,eslint,playwright,vite}/**/*.{ts,tsx,mts}",
-    "tools/lib/**/*.{ts,tsx,mts}",
+    "tools/{demo,lib}/**/*.{ts,tsx,mts}",
     ".agents/skills/**/*.{ts,tsx,mts}",
     "*.{ts,mts}"
   ]

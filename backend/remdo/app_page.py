@@ -30,7 +30,7 @@ def home_page(request):
     return public_home(request)
 
 
-def public_home(request, *, subscription_form=None, subscription_saved=False):
+def public_home(request, *, subscription_form=None, subscription_saved=False, limited=False):
     return render(
         request,
         "pages/home.html",
@@ -40,17 +40,19 @@ def public_home(request, *, subscription_form=None, subscription_saved=False):
             "video": _home_video(settings.HOME_VIDEO_URL),
             "subscription_form": subscription_form or ProductUpdateSubscriptionForm(),
             "subscription_saved": subscription_saved,
+            "subscription_limited": limited,
         },
+        status=429 if limited else 200,
     )
 
 
 @never_cache
 @require_http_methods(["GET", "HEAD", "POST"])
 def keep_me_posted(request):
-    if request.method == "POST":
-        limited = ratelimit.consume_or_429(request, action="product_update_subscription")
-        if limited:
-            return limited
+    if request.method == "POST" and not ratelimit.consume(
+        request, action="product_update_subscription"
+    ):
+        return public_home(request, limited=True)
     form = ProductUpdateSubscriptionForm(request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
         ProductUpdateSubscription.objects.get_or_create(email=form.cleaned_data["email"])

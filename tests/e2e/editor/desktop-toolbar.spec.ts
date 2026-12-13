@@ -69,7 +69,7 @@ for (const width of [1280, 390]) {
   });
 }
 
-test('aligns the zoom root menu button with its bullet while the toolbar stretches the row', async ({ page, editor }) => {
+test('aligns the zoom root menu button with its bullet while the toolbar stretches the enlarged heading row', async ({ page, editor }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await editor.load('tree');
   await page.goto(createEditorDocumentPath(editor.docId, 'note2'));
@@ -84,11 +84,16 @@ test('aligns the zoom root menu button with its bullet while the toolbar stretch
     const bullet = getComputedStyle(row, '::before');
     const bulletCenter = rowRect.top + Number.parseFloat(bullet.top) + Number.parseFloat(bullet.height) / 2;
     const menu = document.querySelector('.note-controls__button--menu')!.getBoundingClientRect();
+    const textSize = (element: Element) => Number.parseFloat(getComputedStyle(element.querySelector('[data-lexical-text="true"]')!).fontSize);
+    const child = Array.from(document.querySelectorAll('li.list-item:not(.list-nested-item)'))
+      .find(item => item.textContent === 'note3')!;
     return {
+      enlarged: textSize(row) > textSize(child),
       stretched: rowRect.height > [lineHeight, paddingTop, paddingBottom].reduce((sum, value) => sum + Number.parseFloat(value), 0),
       offset: Math.abs(menu.top + menu.height / 2 - bulletCenter),
     };
   });
+  expect(geometry.enlarged).toBe(true);
   expect(geometry.stretched).toBe(true);
   expect(geometry.offset).toBeLessThan(1);
 });

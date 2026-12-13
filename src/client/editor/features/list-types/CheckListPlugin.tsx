@@ -5,12 +5,11 @@ import type { LexicalEditor } from 'lexical';
 import { $getNearestNodeFromDOMNode, $getNodeByKey, $getSelection, $isRangeSelection, COMMAND_PRIORITY_LOW, mergeRegister } from 'lexical';
 import { useEffect } from 'react';
 
-import { $setNotesChecked } from './checked-operations';
+import { $checkNotes } from './checked-operations';
 import { applies } from '../../../../headless/outline-tree/operations';
-import { SET_NOTE_CHECKED_COMMAND, ZOOM_TO_NOTE_COMMAND } from '#client/editor/foundation/commands';
+import { SET_NOTE_CHECKED_COMMAND } from '#client/editor/foundation/commands';
 import type { SetNoteCheckedPayload } from '#client/editor/foundation/commands';
 import { isBulletHit, isCheckboxHit } from '#client/editor/outline/bullet-hit-test';
-import { $resolveNoteIdFromDOMNode } from '#client/editor/outline/note-context';
 import { $getSelectionBody, $resolveNoteForSelectionPoint } from '#client/editor/outline/selection/body-region';
 import { $resolveStructuralItemsFromRange } from '#client/editor/outline/selection/range';
 import { requireContentItemFromNode, resolveContentItemFromNode } from '#client/editor/outline/schema';
@@ -83,23 +82,17 @@ const $resolveToggleTargets = (
   return [contentItem];
 };
 
-const registerChecklistBulletZoomGuard = (editor: LexicalEditor) => {
+function $checkTargets(editor: LexicalEditor, targets: ListItemNode[], state: SetNoteCheckedPayload['state']) {
+  applies(() => $checkNotes(editor, targets, state));
+}
+
+const registerChecklistPointerInteractions = (editor: LexicalEditor) => {
   const handleChecklistPointerDown = (event: PointerEvent | MouseEvent) => {
     if (!(event.target instanceof Element)) {
       return;
     }
     const listItem = event.target.closest<HTMLElement>('li.list-item');
     if (!listItem || !isChecklistItem(listItem)) {
-      return;
-    }
-    if (isBulletHit(listItem, event as PointerEvent)) {
-      const noteId = editor.read(() => $resolveNoteIdFromDOMNode(listItem));
-      if (!noteId) {
-        return;
-      }
-      event.preventDefault();
-      event.stopPropagation();
-      editor.dispatchCommand(ZOOM_TO_NOTE_COMMAND, { noteId });
       return;
     }
     if (isCheckboxHit(listItem, event as PointerEvent)) {
@@ -153,7 +146,7 @@ const registerChecklistBulletZoomGuard = (editor: LexicalEditor) => {
         root.focus({ preventScroll: true });
       }
       // A toggle the text format can't hold, such as checking a note with no text to strike through, does nothing.
-      applies(() => $setNotesChecked(targets, 'toggle'));
+      $checkTargets(editor, targets, 'toggle');
     });
   };
 
@@ -176,7 +169,7 @@ export function CheckListPlugin() {
     installOutlineSelectionHelpers(editor);
 
     return mergeRegister(
-      registerChecklistBulletZoomGuard(editor),
+      registerChecklistPointerInteractions(editor),
       editor.registerCommand(
         SET_NOTE_CHECKED_COMMAND,
         (payload) => {
@@ -185,7 +178,7 @@ export function CheckListPlugin() {
             return false;
           }
           // A change the text format can't hold, such as checking a note with no text to strike through, does nothing.
-          applies(() => $setNotesChecked(targets, payload.state));
+          $checkTargets(editor, targets, payload.state);
           return true;
         },
         COMMAND_PRIORITY_LOW

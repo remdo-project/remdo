@@ -23,7 +23,7 @@ presentation.
      - [move up and down](./reordering.md)
      - [toggle checked](./list-types.md#keyboard-command)
      - [find in document](./search.md#behavior), which also shows `Cmd/Ctrl+K`
-     - [add or open body](./body.md#core-behavior)
+     - [add, open or leave body](./body.md#core-behavior)
      - [link a note](./links.md)
      - [insert a date](./dates.md)
    - **Editing:** undo, redo, bold, italic, underline, copy, cut, and paste, using

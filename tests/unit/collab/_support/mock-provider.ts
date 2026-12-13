@@ -1,6 +1,7 @@
 import type * as Y from 'yjs';
 import type {
   CollaborationSessionProvider,
+  LocalPersistenceStatus,
   MinimalProviderEvents,
   ProviderFactory,
   ProviderFactoryResult,
@@ -12,6 +13,7 @@ export interface MockProvider extends MinimalProviderEvents {
   synced: boolean;
   hasLocalChanges: boolean;
   status: CollaborationSessionProvider['status'];
+  localPersistenceStatus?: LocalPersistenceStatus;
   emit: (event: string, payload?: unknown) => void;
   destroy: () => void;
 }

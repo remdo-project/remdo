@@ -24,7 +24,7 @@
 }
 
 .keyboard-reference-toggle[data-focus-visible] {
-  outline: 2px solid var(--indicator-highlight-color);
+  outline: 2px solid var(--remdo-accent);
   outline-offset: 2px;
 }
 
@@ -37,7 +37,7 @@
   border: 1px solid var(--mantine-color-dark-4);
   border-radius: 3px;
   background: var(--mantine-color-dark-7);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 30%);
+  box-shadow: var(--remdo-popover-shadow);
   overflow: hidden;
 }
 

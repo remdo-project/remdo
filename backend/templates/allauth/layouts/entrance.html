@@ -2,11 +2,7 @@
 {% block layout %}
   <main class="remdo-card-page">
     <div class="remdo-stack">
-      {% if messages %}
-        <div role="status">
-          {% for message in messages %}<p>{{ message }}</p>{% endfor %}
-        </div>
-      {% endif %}
+      {% include "account_messages.html" %}
       {% block content %}{% endblock %}
     </div>
   </main>

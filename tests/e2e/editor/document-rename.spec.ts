@@ -1,8 +1,9 @@
 import { expect, isolatedTest as test } from '#editor/fixtures';
-import { editorLocator, homeView, homeZoomBreadcrumb, noteRow } from '#editor/locators';
+import { editorLocator, homeView, homeZoomBreadcrumb, noteRow, setCaretAtText } from '#editor/locators';
 import { setExpectedConsoleIssues } from '#e2e/fixtures';
 import { callNotes } from '../_support/documents';
 import { waitForSynced } from './_support/bridge';
+import { editorState, note, text } from '#tests-common/editor-states';
 
 test.describe('Document rename', () => {
   test.describe('pointing at the title', () => {
@@ -16,7 +17,7 @@ test.describe('Document rename', () => {
         const title = page.getByRole('button', { name: /Rename notebook: Summer plans/u });
         await title.scrollIntoViewIfNeeded();
         const point = await title.evaluate((button) => {
-          const text = button.firstChild!;
+          const text = button.querySelector('span')!.firstChild!;
           const start = text.textContent!.indexOf('trip');
           const range = document.createRange();
           range.setStart(text, start);
@@ -32,6 +33,199 @@ test.describe('Document rename', () => {
         await expect(field).toHaveValue(original.replace('trip', 'rail trip'));
       });
     }
+  });
+
+  test('continues from the blank space after the title into a new first note', async ({ page, editor }) => {
+    await editor.load('basic');
+    const title = page.getByRole('button', { name: /^Rename notebook:/u });
+    const original = await title.innerText();
+    const point = await title.evaluate(button => {
+      const range = document.createRange();
+      range.selectNodeContents(button);
+      const rect = range.getBoundingClientRect();
+      return { x: rect.right + 20, y: rect.top + rect.height / 2 };
+    });
+    await page.mouse.click(point.x, point.y);
+    const name = page.getByRole('textbox', { name: 'Notebook name' });
+    await expect(name).toBeFocused();
+    await page.keyboard.insertText(' updated');
+    await expect(name).toHaveValue(`${original} updated`);
+    await name.press('Enter');
+    await expect(editorLocator(page).getByRole('textbox', { name: 'Outline' })).toBeFocused();
+    await page.keyboard.type('First idea');
+    await expect(page.getByRole('heading', { name: `${original} updated` })).toBeVisible();
+    await expect(editor).toMatchOutline(`
+      - First idea
+      - note1
+          - note2
+      - note3
+    `);
+  });
+
+  test('selects the dragged title text before entering rename and navigates to the first note and back', async ({ page, editor }) => {
+    await editor.load('basic');
+    await callNotes(page, [{ op: 'setText', target: editor.docId, text: 'Weekend plans' }]);
+    const title = page.getByRole('button', { name: 'Rename notebook: Weekend plans' });
+    const bounds = await title.evaluate(button => {
+      const range = document.createRange();
+      range.setStart(button.querySelector('span')!.firstChild!, 8);
+      range.setEnd(button.querySelector('span')!.firstChild!, 13);
+      const rect = range.getBoundingClientRect();
+      return { left: rect.left, right: rect.right - 1, y: rect.top + rect.height / 2 };
+    });
+    await page.mouse.move(bounds.right, bounds.y);
+    await page.mouse.down();
+    await page.mouse.move(bounds.left, bounds.y, { steps: 6 });
+    expect(await page.evaluate(() => getSelection()?.toString())).toBe('plans');
+    await page.mouse.up();
+    const name = page.getByRole('textbox', { name: 'Notebook name' });
+    await expect(name).toBeFocused();
+    await page.keyboard.insertText('ideas');
+    await expect(name).toHaveValue('Weekend ideas');
+    await name.press('ArrowDown');
+    await expect(editorLocator(page).getByRole('textbox', { name: 'Outline' })).toBeFocused();
+    await page.keyboard.insertText('First ');
+    await expect(noteRow(page, 'First note1')).toBeVisible();
+    await page.keyboard.press('ArrowUp');
+    await expect(name).toBeFocused();
+    await page.keyboard.insertText('!');
+    await expect(name).toHaveValue('Weekend ideas!');
+  });
+
+  test('creates the first note only after a failed title save is retried successfully', async ({ page, editor }) => {
+    await editor.load('basic');
+    const before = await editor.getEditorState();
+    await page.getByRole('button', { name: 'Rename notebook' }).click();
+    const name = page.getByRole('textbox', { name: 'Notebook name' });
+    await name.fill('Weekend');
+    await page.route('**/api/notes', route => route.abort(), { times: 1 });
+    setExpectedConsoleIssues(page, ['net::ERR_FAILED'], { mode: 'contains' });
+    await name.press('Enter');
+    await expect(page.getByRole('alert')).toHaveText('Name wasn’t saved.');
+    await expect(name).toHaveValue('Weekend');
+    expect(await editor.getEditorState()).toEqual(before);
+    await page.getByRole('button', { name: 'Retry' }).click();
+    await expect(editorLocator(page).getByRole('textbox', { name: 'Outline' })).toBeFocused();
+    await page.keyboard.type('Recovered');
+    await expect(editor).toMatchOutline(`
+      - Recovered
+      - note1
+          - note2
+      - note3
+    `);
+  });
+
+  test('saves from the middle of the title without inserting', async ({ page, editor }) => {
+    await editor.load('basic');
+    const before = await editor.getEditorState();
+    const title = page.getByRole('button', { name: /^Rename notebook:/u });
+    await title.click();
+    const name = page.getByRole('textbox', { name: 'Notebook name' });
+    await name.fill('Weekend');
+    await name.press('ArrowLeft');
+    await name.press('Enter');
+    await expect(title).toBeFocused();
+    expect(await editor.getEditorState()).toEqual(before);
+  });
+
+  test('saves and adds a first note when Down finds no note to move to', async ({ page, editor }) => {
+    await editor.load(editorState(note('intro', 1, [text('intro')], { marker: 'block' })));
+    await page.getByRole('button', { name: /^Rename notebook:/u }).click();
+    const name = page.getByRole('textbox', { name: 'Notebook name' });
+    await name.fill('Intro only');
+    await name.press('ArrowDown');
+    await expect(page.getByRole('button', { name: 'Rename notebook: Intro only' })).toBeVisible();
+    await page.keyboard.type('first');
+    await expect(editor).toMatchOutline(`
+      - first
+    `);
+  });
+
+  test('adds the document body above the first note with Shift+Enter', async ({ page, editor }) => {
+    await editor.load('flat');
+    await page.getByRole('button', { name: /^Rename notebook:/u }).click();
+    await page.getByRole('textbox', { name: 'Notebook name' }).press('Shift+Enter');
+    await page.keyboard.type('intro');
+
+    await expect(editorLocator(page).locator('.note-body')).toHaveText('intro');
+    expect(await editorLocator(page).locator('li').first().evaluate(item => item.matches('.note-body'))).toBe(true);
+    await expect(editor).toMatchOutline(`
+      - note1
+      - note2
+      - note3
+    `);
+  });
+
+  test('returns to the end of the document body with Shift+Enter after Escape leaves it', async ({ page, editor }) => {
+    await editor.load('flat');
+    const name = page.getByRole('textbox', { name: 'Notebook name' });
+    await page.getByRole('button', { name: /^Rename notebook:/u }).click();
+    await name.press('Shift+Enter');
+    await page.keyboard.type('intro');
+    await page.keyboard.press('Escape');
+    await expect(name).toBeFocused();
+    await name.press('Shift+Enter');
+    await page.keyboard.type(' more');
+
+    await expect(editorLocator(page).locator('.note-body')).toHaveText(['intro more']);
+  });
+
+  test('deletes an empty first note with Backspace and returns to the end of the title', async ({ page, editor }) => {
+    await editor.load(editorState(
+      note('intro', 1, [text('intro')], { marker: 'block' }),
+      note('empty', 2, []),
+      note('example', 3, [text('example')]),
+    ));
+    await setCaretAtText(page, 'example', 0);
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('Backspace');
+
+    const name = page.getByRole('textbox', { name: 'Notebook name' });
+    await expect(name).toBeFocused();
+    expect(await name.evaluate((input: HTMLInputElement) => input.selectionStart === input.value.length)).toBe(true);
+    await expect(editor).toMatchOutline(`
+      - example
+    `);
+    await expect(editorLocator(page).locator('.note-body')).toHaveText(['intro']);
+  });
+
+  test('keeps a document\'s only note on Backspace', async ({ page, editor }) => {
+    await editor.load(editorState(note('empty', 1, [])));
+    await editorLocator(page).getByRole('textbox', { name: 'Outline' }).click();
+    await page.keyboard.press('Backspace');
+
+    await expect(editorLocator(page).getByRole('textbox', { name: 'Outline' })).toBeFocused();
+    await expect(editor).toMatchOutline(`
+      -
+    `);
+  });
+
+  test('moves Up from the first note to the end of a failed draft longer than the saved name', async ({ page, editor }) => {
+    await editor.load('basic');
+    await page.getByRole('button', { name: 'Rename notebook' }).click();
+    const name = page.getByRole('textbox', { name: 'Notebook name' });
+    const draft = 'A notebook name much longer than the one already saved';
+    await name.fill(draft);
+    await page.route('**/api/notes', route => route.abort(), { times: 1 });
+    setExpectedConsoleIssues(page, ['net::ERR_FAILED'], { mode: 'contains' });
+    await name.press('Enter');
+    await expect(page.getByRole('alert')).toHaveText('Name wasn’t saved.');
+    await noteRow(page, 'note1').getByText('note1', { exact: true }).click();
+    await page.keyboard.press('ArrowUp');
+    await expect(name).toBeFocused();
+    await page.keyboard.insertText('!');
+    await expect(name).toHaveValue(`${draft}!`);
+  });
+
+  test('keeps Up inside a wrapped first note until the caret reaches its first line', async ({ page, editor }) => {
+    await editor.load('basic');
+    const row = noteRow(page, 'note1');
+    await row.getByText('note1', { exact: true }).click();
+    await page.keyboard.press('End');
+    await page.keyboard.insertText(' wrapped'.repeat(100));
+    await page.keyboard.press('ArrowUp');
+    await expect(editorLocator(page).getByRole('textbox', { name: 'Outline' })).toBeFocused();
+    await expect(page.getByRole('textbox', { name: 'Notebook name' })).toHaveCount(0);
   });
 
   test('underlines the title for keyboard focus and uses a bare caret field for editing', async ({ page, editor }) => {
@@ -140,7 +334,7 @@ test.describe('Document rename', () => {
     const name = page.getByRole('textbox', { name: 'Notebook name' });
     await name.fill('Local draft');
     await callNotes(page, [{ op: 'setText', target: editor.docId, text: 'Renamed elsewhere' }]);
-    await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText('Renamed elsewhere');
+    await expect(page).toHaveTitle(/Renamed elsewhere/u);
     await expect(name).toHaveValue('Local draft');
     await name.press('Escape');
     await expect(trigger).toBeFocused();
@@ -212,7 +406,7 @@ test.describe('Document rename', () => {
     const input = page.getByRole('textbox', { name: 'Document name' });
     await input.fill('   ');
     await input.press('Enter');
-    await expect(page.getByRole('alert')).toHaveText('Enter a document name.');
+    await expect(page.getByRole('alert')).toHaveText('Enter a notebook name.');
 
     await input.fill('Second attempt');
     await input.press('Enter');

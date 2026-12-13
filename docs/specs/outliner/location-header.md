@@ -6,8 +6,8 @@ present on [Home](./home.md) and in every document view, separately from ancesto
 
 ## Content
 
-The header presents the current location as the page heading. Its content and
-editing depend on the location:
+The header presents the current location as the page heading, set larger than
+editor-note text. Its content and editing depend on the location:
 
 - Home displays the read-only heading **Home**.
 - A [document root](./note-model.md#definitions) displays its own text as the document name and offers
@@ -43,15 +43,27 @@ with editing access. The location heading carries no sharing badge.
 
 Rename follows [Sources](../access/access-control.md#sources) and changes only the document name.
 
-- **In the document.** A click or tap places the caret at that point in the
-  single-line title. Keyboard activation selects the whole name.
+- **In the document.** The first click or tap places the caret at the pointed
+  position in the single-line title, or at the end when past the text. Dragging
+  selects text on first contact. Keyboard activation selects the whole name.
   Hover shows a text cursor, keyboard focus underlines the title, and editing
-  uses the ordinary text caret and selection without a field outline in
-  standard colors.
-  Clicking away or pressing `Tab` saves and preserves the chosen focus and
-  caret. `Enter` saves and `Escape` discards the draft, returning focus to the
-  invoking control. During input-method composition, these keys belong to the
-  input method. An invalid or failed inline edit also offers **Discard**.
+  shows the ordinary caret and selection without a field outline in standard
+  colors.
+  - Clicking away or pressing `Tab` saves and preserves the destination focus
+    and caret. `Escape` discards and refocuses the title. Invalid or failed
+    edits also offer **Discard**.
+  - With the caret at the end and an editable outline visible, `Enter` creates
+    and focuses an empty first top-level note after saving succeeds. Otherwise
+    `Enter` saves and refocuses the title.
+  - With an editable outline visible, `Shift+Enter` saves and then adds or
+    focuses the document's [owned body](#editor-note-editing), placed after any
+    front matter.
+  - Plain `ArrowDown` saves and moves to the start of the first outline note if
+    available, adding an empty one when an editable outline has none. Plain
+    `ArrowUp` from a caret on its first visual line moves to the end of the
+    editable title.
+
+  During input-method composition, the input method handles these keys.
 - **On Home.** **Rename…** opens a dialog with the current name selected.
   **Rename** or `Enter` submits. **Cancel**, `Escape`, or dismissal discards the
   draft unless submission is pending. Closing follows the
@@ -83,4 +95,6 @@ In a zoomed editor note's editable heading, `Enter` creates an empty first child
 and moves the caret into it. `Backspace` at the start is a no-op.
 
 An owned [body](./body.md) appears between the header and its children and follows the
-body contract for creation, focus, and navigation.
+body contract for creation, focus, and navigation. A document's bodies before
+its first note are its own, so `Esc` or `Shift+Enter` in one returns to its
+title.

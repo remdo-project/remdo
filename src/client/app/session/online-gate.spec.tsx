@@ -49,7 +49,7 @@ async function renderUnavailableGate(failuresBeforeRecovery: number) {
     </TestMantineProvider>,
   );
 
-  expect(screen.getByRole('heading', { name: 'Connection unavailable' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Can’t reach RemDo' })).toBeInTheDocument();
   expect(loaderCalls.count).toBe(1);
 
   return { loaderCalls };
@@ -85,7 +85,7 @@ async function expectNoFurtherLoads(loaderCalls: { count: number }) {
 async function expectRecoveredGate() {
   await vi.waitFor(() => {
     expect(screen.getByText('signed-in-shell')).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Connection unavailable' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Can’t reach RemDo' })).toBeNull();
   });
 }
 
@@ -152,7 +152,7 @@ describe('online gate reconnect revalidation', () => {
     const { loaderCalls } = await renderUnavailableGate(Number.POSITIVE_INFINITY);
 
     await expectNoFurtherLoads(loaderCalls);
-    expect(screen.getByRole('heading', { name: 'Connection unavailable' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Can’t reach RemDo' })).toBeInTheDocument();
   });
 
   it('bounds the reconnect retry budget when the server stays unavailable', async () => {
@@ -169,7 +169,7 @@ describe('online gate reconnect revalidation', () => {
     // Budget spent: no more revalidations fire — the contract is boundedness,
     // not the exact ladder length.
     await expectNoFurtherLoads(loaderCalls);
-    expect(screen.getByRole('heading', { name: 'Connection unavailable' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Can’t reach RemDo' })).toBeInTheDocument();
 
     // A fresh reconnect signal re-arms the sequence for another bounded round.
     await fireReconnectAndDrainLadder();

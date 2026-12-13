@@ -44,14 +44,14 @@ export default function NoteRoute({ linkKey = null }: { linkKey?: string | null 
   if (missing || denied) return <Navigate replace state={NOTEBOOK_UNAVAILABLE_STATE} to="/" />;
   if (!notebook) {
     return notebooks.listUnavailable && !notebooks.listed
-      ? <Container className="document-route-container" component="main" fluid><NotebooksError onRetry={notebooks.retry} /></Container>
+      ? <Container className="document-route-container" component="main" fluid><NotebooksError onRetry={notebooks.retry} problem={notebooks.problem ?? 'load'} /></Container>
       : null;
   }
   return (
     <Container className="document-route-container" component="main" fluid>
-      {notebooks.error && <NotebooksError onRetry={notebooks.retry} />}
       <NotebookDocumentView
         key={docId}
+        listNotice={notebooks.problem && <NotebooksError onRetry={notebooks.retry} problem={notebooks.problem} />}
         onAccessDenied={() => { setDeniedAt((current) => current ?? Date.now()); }}
         onClose={navigateHome}
         onDeleted={() => {

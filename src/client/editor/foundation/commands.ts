@@ -5,6 +5,8 @@ export const REORDER_NOTES_DOWN_COMMAND = createCommand<undefined>('remdo:reorde
 export const INDENT_NOTES_COMMAND = createCommand<undefined>('remdo:indent-notes');
 export const OUTDENT_NOTES_COMMAND = createCommand<undefined>('remdo:outdent-notes');
 export const DELETE_SELECTED_NOTES_COMMAND = createCommand<undefined>('remdo:delete-selected-notes');
+/** Moves the caret to the end of the document's title, handled only where the title is editable. */
+export const FOCUS_DOCUMENT_TITLE_COMMAND = createCommand<undefined>('remdo:focus-document-title');
 export interface ToggleInlineFormatPayload {
   format: 'bold' | 'italic' | 'underline' | 'code';
   fingerprint?: string;

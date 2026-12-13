@@ -8,6 +8,8 @@ import type { Page } from '@playwright/test';
 // Colors follow each surface's palette, so only typography and control
 // geometry are compared between the Django sign-in and the app's signed-out screen.
 async function sharedSignIn(page: Page) {
+  // The preceding submit can leave the pointer over a different control after navigation.
+  await page.mouse.move(0, 0);
   // The stylesheet must apply before the page is read, or unstyled defaults pass.
   await expect(page.locator('body')).toHaveCSS('margin', '0px');
   await expect(page.getByText('Sign in to access your documents.')).toBeVisible();
@@ -61,14 +63,14 @@ for (const width of [1280, 390]) {
     await page.waitForURL(new RegExp(`/n/${id}$`, 'u'));
     // Signing in leaves the login page, so the editor follows a cold SPA load.
     await expect(page.locator('.editor-input')).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Saved to server.*Server connected/u);
+    await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', 'Notebook status. Saved');
 
-    // Model edits left by a closed tab to exercise explicit discard on logout.
-    await page.evaluate(() => localStorage.setItem('remdo-unsynced:document:closed-tab', '1'));
+    // Model another account's unsaved edits to exercise explicit discard on logout.
+    await page.evaluate(() => localStorage.setItem('remdo-unsynced:previous-account:notebook%3Aold:closed-tab', '1'));
     allowUnauthorizedNetwork(page);
-    await signOutFromHeader(page);
-    await page.getByRole('button', { name: 'Sign out and discard', exact: true }).click();
-    await expect(page.getByRole('status')).toContainText("You're signed out");
+    await page.getByRole('link', { name: 'Logout', exact: true }).click();
+    await page.getByRole('button', { name: 'Discard changes and sign out', exact: true }).click();
+    await expect(page.getByRole('status')).toContainText('You’re signed out');
     expect(await sharedSignIn(page)).toEqual(loginShared);
     await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Sign in', exact: true }).click();
     await page.getByLabel('Email:', { exact: true }).fill(bob.email);
@@ -89,6 +91,38 @@ for (const width of [1280, 390]) {
     await expect(page.getByRole('navigation', { name: 'Primary' }).getByRole('link').filter({ visible: true })).toHaveText(width < 768 ? ['Blog', 'Logout'] : ['Blog', 'About', 'Logout']);
   });
 }
+
+test('a one-time token can be copied or selected manually without announcing its value', async ({ browser, contextOptions }) => {
+  const context = await createAuthenticatedContext(browser, contextOptions);
+  try {
+    const page = await context.newPage();
+    await page.goto('/accounts/apps-and-tokens/');
+    await page.getByRole('button', { name: 'Create token' }).click();
+    const field = page.getByRole('textbox', { name: 'Your new token' });
+    await expect(field).toHaveAccessibleDescription(/Paste it when Git asks for a password/u);
+    expect(await field.evaluate(node => Boolean(node.closest('[aria-live], [role="status"], [role="alert"]')))).toBe(false);
+
+    for (const available of [false, true]) {
+      await page.evaluate(enabled => Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText: async () => { if (!enabled) throw new DOMException('Unavailable', 'NotAllowedError'); } },
+      }), available);
+      await page.getByRole('button', { name: 'Copy', exact: true }).click();
+      if (available) {
+        await expect(page.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
+        await expect(page.locator('#token-result')).toHaveText('Copied to clipboard.');
+      } else {
+        await expect(page.locator('#token-result')).toContainText('Copy command');
+        await expect(field).toBeFocused();
+        expect(await field.evaluate((node: HTMLInputElement) => node.selectionEnd! - node.selectionStart! === node.value.length)).toBe(true);
+      }
+    }
+    await page.reload();
+    await expect(field).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});
 
 test('native sign-in accepts an existing admin session from another tab', async ({ page, context }) => {
   const account = createTestAuthAccount();

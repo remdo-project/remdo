@@ -110,6 +110,18 @@ const measureGlyphWidth = (style: CSSStyleDeclaration): GlyphMetrics | null => {
   };
 };
 
+// The first child of a leaf has no rendered row to measure. Its wrapper indents by
+// the parent's marker and gap, then the nested list adds its own padding.
+export function bulletColumn(element: HTMLElement, child: boolean): number {
+  const marker = getComputedStyle(element, '::before');
+  const left = element.getBoundingClientRect().left + Number.parseFloat(marker.left);
+  const width = Number.parseFloat(marker.width);
+  if (!child) return left + width / 2;
+  const style = getComputedStyle(element);
+  const length = (name: string) => resolveLengthPx(style.getPropertyValue(name), style, element)!;
+  return left + width + length('--bullet-gap') + length('--remdo-nested-indent') + length('--bullet-width') / 2;
+}
+
 export const isBulletHit = (element: HTMLElement, event: PointerEvent) => {
   let pseudoStyle: CSSStyleDeclaration | null = null;
   const baseStyle = globalThis.getComputedStyle(element);
@@ -125,13 +137,7 @@ export const isBulletHit = (element: HTMLElement, event: PointerEvent) => {
     }
   }
   if (isNumbered) {
-    let width = bulletWidth;
-    if (width === null && pseudoStyle) {
-      const fallbackWidth = Number.parseFloat(pseudoStyle.width);
-      if (Number.isFinite(fallbackWidth) && fallbackWidth > 0) {
-        width = fallbackWidth;
-      }
-    }
+    const width = pseudoStyle ? Number.parseFloat(pseudoStyle.width) : bulletWidth;
     if (width !== null && Number.isFinite(width) && width > 0) {
       const start = liRect.left + (bulletLeft !== null && Number.isFinite(bulletLeft) ? bulletLeft : 0);
       const end = start + width;
@@ -181,6 +187,7 @@ export const isBulletHit = (element: HTMLElement, event: PointerEvent) => {
 };
 
 export const isCheckboxHit = (element: HTMLElement, event: PointerEvent) => {
+  if (!element.hasAttribute('data-checkbox')) return false;
   let pseudoStyle: CSSStyleDeclaration | null = null;
   const baseStyle = globalThis.getComputedStyle(element);
   if (!config.isTest) {
@@ -225,9 +232,7 @@ export const isCheckboxHit = (element: HTMLElement, event: PointerEvent) => {
   if (Number.isFinite(width) && width > 0) {
     const start = liRect.left + (Number.isFinite(left) ? left : 0);
     const end = start + width;
-    if (event.clientX >= start && event.clientX <= end) {
-      return true;
-    }
+    return event.clientX >= start && event.clientX <= end;
   }
 
   const bounds = getCheckboxBounds();

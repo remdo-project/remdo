@@ -63,7 +63,9 @@ describe('notebook clone dialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create access token' }));
 
     expect(await screen.findByRole('textbox', { name: 'Your new access token' })).toHaveValue('remdo_pat_new');
-    expect(screen.getByText(/won't show it again/u)).toBeInTheDocument();
+    const token = screen.getByRole('textbox', { name: 'Your new access token' });
+    expect(token.closest('[role="status"], [role="alert"], [aria-live]')).toBeNull();
+    expect(token).toHaveAccessibleDescription(/RemDo shows this token only once.*reads every notebook/u);
     expect(screen.queryByRole('button', { name: 'Create access token' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Apps and tokens' })).toHaveAttribute('href', '/accounts/apps-and-tokens/');
     expect(fetch.mock.calls.filter(([request]) => new URL(request.url).pathname === '/api/tokens')).toHaveLength(1);

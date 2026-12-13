@@ -32,7 +32,7 @@ test.describe('Fold toggle icons', () => {
     await expect(foldButton).toBeVisible();
 
     const after = await foldButton.evaluate((element) => {
-      const iconStyle = globalThis.getComputedStyle(element);
+      const iconStyle = globalThis.getComputedStyle(element, '::before');
       const maskImage = iconStyle.maskImage;
       const webkitMaskImage = iconStyle.getPropertyValue('-webkit-mask-image');
       return maskImage && maskImage !== 'none' ? maskImage : webkitMaskImage;
@@ -54,7 +54,7 @@ test.describe('Fold toggle icons', () => {
     await expect(menuButton).toBeVisible();
 
     const mask = await menuButton.evaluate((element) => {
-      const iconStyle = globalThis.getComputedStyle(element);
+      const iconStyle = globalThis.getComputedStyle(element, '::before');
       const maskImage = iconStyle.maskImage;
       const webkitMaskImage = iconStyle.getPropertyValue('-webkit-mask-image');
       return maskImage && maskImage !== 'none' ? maskImage : webkitMaskImage;

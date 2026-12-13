@@ -215,7 +215,7 @@ class DelegatedAccessTests(TestCase):
         page = self.client.get(
             f"/identity/o/authorize?{self.authorize_query(client_id='registered')}"
         )
-        self.assertContains(page, "didn't identify itself", status_code=400)
+        self.assertContains(page, "doesn’t identify itself", status_code=400)
         device = self.client.post("/identity/o/api/device/code", {"client_id": CLIENT_ID})
         self.assertEqual(device.status_code, 404)
         self.assertEqual(self.client.get("/identity/o/logout").status_code, 404)
@@ -230,7 +230,7 @@ class DelegatedAccessTests(TestCase):
         )
         for query in queries:
             response = self.client.get(f"/identity/o/authorize?{query}")
-            self.assertContains(response, "doesn't support", status_code=400)
+            self.assertContains(response, "doesn’t support", status_code=400)
 
     def test_consent_names_the_metadata_host_and_refuses_staff_on_submission(self):
         self.client.force_login(self.user)

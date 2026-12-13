@@ -23,8 +23,8 @@ export function DocumentDeleteDialog({
       await note.delete();
       onClose();
       onDeleted?.();
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Could not delete the document.');
+    } catch {
+      setError('Couldn’t delete the notebook. Try again.');
       setPending(false);
     }
   };
@@ -32,7 +32,7 @@ export function DocumentDeleteDialog({
   return (
     <RemdoDialog isDismissable={!pending} onClose={onClose} title={`Delete “${name}”?`}>
       <Stack gap="md">
-        <Text>The notebook's document and its history are deleted. This cannot be undone.</Text>
+        <Text>The notebook and its history are deleted. This can’t be undone.</Text>
         {error && <Alert color="red" role="alert" variant="light">{error}</Alert>}
         {pending && <span role="status">Deleting…</span>}
         <Group gap={8} justify="flex-end">

@@ -7,6 +7,8 @@
   --chrome-surface: var(--remdo-surface);
   --chrome-hover: var(--mantine-color-dark-6);
   --chrome-error: #f2a59d;
+  --chrome-danger: var(--mantine-color-red-8);
+  --chrome-danger-hover: var(--mantine-color-red-9);
 }
 
 .site-container {
@@ -93,7 +95,10 @@
 }
 
 .remdo-footer-mismatch {
-  color: var(--mantine-color-yellow-4);
+  padding: 0.375rem 0.625rem;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  color: var(--notice-warning);
 }
 
 .remdo-tooltip {

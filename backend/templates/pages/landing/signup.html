@@ -12,6 +12,9 @@
     {% if subscription_form.email.errors %}
       <p id="landing-signup-error" role="alert">{{ subscription_form.email.errors|join:' ' }}</p>
     {% endif %}
+    {% if subscription_limited %}
+      <p class="remdo-copy-warning" role="status">Too many requests. Wait before submitting again.</p>
+    {% endif %}
     {% if subscription_saved %}
       <p role="status">Thanks for your interest. Your request has been saved.</p>
     {% endif %}

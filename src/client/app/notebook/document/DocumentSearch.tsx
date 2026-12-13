@@ -51,7 +51,7 @@ function ResultNotice({ text }: { text: string }) {
 const NOTEBOOK_NOTES_STATUS: Record<NonNullable<NotebookNotesStatus>, string> = {
   pending: 'Searching other notebooks…',
   offline: 'Other notebooks need a connection',
-  failed: 'Could not search other notebooks',
+  failed: 'Couldn’t search other notebooks',
 };
 
 function ResultGroup({ label, children }: { label: string | null; children: ReactNode }) {
@@ -135,6 +135,11 @@ export function DocumentSearchResults({ model }: { model: DocumentSearchModel })
       data-testid="document-search-results"
       ref={model.searchResultsRef}
     >
+      <span className="remdo-sr-only" role="status">
+        {!model.searchResultsPending && model.notebookNotesStatus !== 'pending' && (
+          [`${model.results.length} ${model.results.length === 1 ? 'result' : 'results'} shown`, model.notebookNotesStatus && NOTEBOOK_NOTES_STATUS[model.notebookNotesStatus]].filter(Boolean).join('. ')
+        )}
+      </span>
       <ol
         aria-label="Search results"
         className="document-search-results-list"

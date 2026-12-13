@@ -5,6 +5,7 @@ import { ContentEditable } from '@lexical/react/LexicalContentEditable';
 import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary';
 import { ListPlugin } from '@lexical/react/LexicalListPlugin';
 import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
+import type { ReactNode } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { editorExtension } from '#client/editor/runtime/config';
 import { CollaborationPlugin, useCollaborationStatus, useDocumentUnavailable } from '#client/editor/runtime/collaboration';
@@ -41,6 +42,8 @@ import { MarkdownSourcePlugin } from '#client/editor/features/markdown-source/Ma
 import type { MarkdownSourcePane } from '#client/editor/features/markdown-source/MarkdownSourcePlugin';
 import { useLexicalEditorSession } from '#client/editor/note-sdk-adapters';
 import { useRegisterEditorSession } from '#client/editor/view/EditorViewProvider';
+import { DocumentTitlePlugin } from '#client/editor/features/zoom/DocumentTitlePlugin';
+import type { DocumentTitleBindings } from '#client/editor/features/zoom/DocumentTitlePlugin';
 import './Editor.css';
 
 interface EditorProps {
@@ -53,10 +56,12 @@ interface EditorProps {
   onAccessDenied: () => void;
   onSelectHome: () => void;
   statusPortalRoot: HTMLElement | null;
+  notices?: { host: HTMLElement | null; additional?: ReactNode };
   editingToolbarPortalRoot?: HTMLElement | null;
   editingToolbar?: boolean;
   /** Shows the document's Markdown beside the outline, kept in step both ways. */
   markdownSource?: MarkdownSourcePane | null;
+  documentTitle?: DocumentTitleBindings;
   readOnly?: boolean;
   /** Where the editor's notes API sends what this document can't apply itself. */
   notesServer?: NotesRoute;
@@ -69,10 +74,12 @@ export default function Editor({
   linkKey,
   onAccessDenied,
   statusPortalRoot,
+  notices,
   editingToolbarPortalRoot,
   editingToolbar = true,
   onSelectHome,
   markdownSource,
+  documentTitle,
   readOnly = false,
   notesServer,
 }: EditorProps) {
@@ -85,9 +92,11 @@ export default function Editor({
             docId={docId}
             onAccessDenied={onAccessDenied}
             statusPortalRoot={statusPortalRoot}
+            notices={notices}
             editingToolbarPortalRoot={editingToolbarPortalRoot}
             editingToolbar={editingToolbar}
             onSelectHome={onSelectHome}
+            documentTitle={documentTitle}
             markdownSource={markdownSource}
             readOnly={readOnly}
             notesServer={notesServer}
@@ -99,28 +108,30 @@ export default function Editor({
 }
 
 const UNAVAILABLE: Record<Exclude<DocumentUnavailable, 'access'>, { title: string; lines: string[] }> = {
-  'load-refused': { title: 'Can\'t open this document', lines: ['RemDo can\'t load its file.'] },
+  'load-refused': { title: 'Can’t open this notebook', lines: ['RemDo can’t load its file.'] },
   'state-refused': {
-    title: 'Can\'t open this document',
-    lines: ['It was last saved in a form this version of RemDo can\'t read.'],
+    title: 'Can’t open this notebook',
+    lines: ['This version of RemDo can’t read it.'],
   },
   'sync-failed': {
-    title: 'Can\'t show this document',
-    lines: ['This tab couldn\'t read a change to it, so it stopped syncing.', 'Reload the page to open it again.'],
+    title: 'This tab stopped updating',
+    lines: ['Reload the page to continue.'],
   },
   offline: {
-    title: 'Connection unavailable',
-    lines: ['This document isn\'t available offline yet.', 'It will load once the RemDo server can be reached.'],
+    title: 'This document isn’t available offline yet.',
+    lines: ['It will open here when RemDo reconnects.'],
   },
 };
 
 function EditorRuntime({
   docId,
   statusPortalRoot,
+  notices,
   editingToolbarPortalRoot = null,
   editingToolbar,
   onSelectHome,
   markdownSource,
+  documentTitle,
   readOnly,
   onAccessDenied,
   notesServer,
@@ -154,7 +165,7 @@ function EditorRuntime({
 
   return (
     <>
-      <StatusIndicators portalRoot={statusPortalRoot} />
+      <StatusIndicators blocked={unavailable !== null} notices={notices} portalRoot={statusPortalRoot} />
       {unavailable ? (
         <section className="editor-offline-empty-state" role="status" aria-live="polite">
           <h2>{UNAVAILABLE[unavailable].title}</h2>
@@ -185,6 +196,7 @@ function EditorRuntime({
               <InlineFormattingPlugin />
               <IndentationPlugin />
               <ReorderingPlugin />
+              {documentTitle && <DocumentTitlePlugin {...documentTitle} />}
               <NoteBodyPlugin />
               <SelectionPlugin />
               <LinksPlugin />

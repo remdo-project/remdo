@@ -1,5 +1,4 @@
 import type { ListItemNode } from '@lexical/list';
-import { $createListItemNode } from '@lexical/list';
 import { $createLineBreakNode, $getSelection, $isLineBreakNode, $isRangeSelection, $isTextNode } from 'lexical';
 import type { LexicalEditor, LexicalNode } from 'lexical';
 import { trim } from '../../../../headless/outline-tree/runs';
@@ -20,8 +19,7 @@ import {
   isWithinBoundary,
   removeNoteSubtree,
 } from '#client/editor/outline/selection/tree';
-import { $setNoteMarker } from '#client/editor/outline/note-state';
-import { getNoteBody, $getNoteForBody } from '#client/editor/outline/selection/body-region';
+import { $createBody, getNoteBody, $getNoteForBody } from '#client/editor/outline/selection/body-region';
 
 /**
  * The content note directly below `note` in document order, ignoring any body:
@@ -140,8 +138,7 @@ export function $addNoteBody(note: ListItemNode): ListItemNode {
     existing.selectEnd();
     return existing;
   }
-  const body = $createListItemNode();
-  $setNoteMarker(body, 'block');
+  const body = $createBody();
   $prependChildItems(note, [body]);
   body.select(0, 0);
   return body;

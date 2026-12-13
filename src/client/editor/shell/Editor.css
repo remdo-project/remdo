@@ -3,7 +3,7 @@
   margin: 0 auto;
   box-sizing: border-box;
   position: relative;
-  padding: var(--mantine-spacing-lg) var(--remdo-body-inset);
+  padding: 0 var(--remdo-body-inset) var(--mantine-spacing-lg);
   --note-control-size: var(--menu-icon-size);
   --note-control-gap: 0.35rem;
   --note-controls-strip-width: calc(var(--note-control-size) * 2 + var(--note-control-gap));
@@ -11,53 +11,21 @@
   --note-controls-track-width: calc(var(--note-controls-strip-width) + var(--note-controls-track-gap));
 }
 
-/* Mantine's Text owns `text-wrap`, so the component sets `wrap="nowrap"` rather
-   than a `white-space` shorthand here, which that longhand would override. */
-.status-icon-text {
-  margin-left: 0;
-  max-width: 0;
-  opacity: 0;
-  overflow: hidden;
-  transition: opacity 150ms ease, max-width 150ms ease, margin-left 150ms ease;
-}
-
-.collab-status--interrupted .status-icon-text {
-  margin-left: var(--mantine-spacing-xs);
-  max-width: 18rem;
-  opacity: 1;
-}
-
-.status-icon:hover .status-icon-text,
-.status-icon:focus-within .status-icon-text {
-  margin-left: var(--mantine-spacing-xs);
-  max-width: 8rem;
-  opacity: 1;
-}
-
-.collab-status--healthy {
-  color: var(--mantine-color-gray-5);
-}
-
-.collab-status--degraded {
-  color: var(--mantine-color-yellow-6);
+.editor-root[data-note-drag-source],
+.editor-root[data-note-drag-source] * {
+  cursor: grabbing;
+  user-select: none;
 }
 
 /* Shared outline rendering scope: the list/marker rules below target
    `.remdo-outline` so any surface (the editor, the search result preview) renders
    notes identically. `.editor-root` carries this class plus editor-only chrome. */
 .remdo-outline {
-  --remdo-indent: var(--mantine-spacing-xs);
   --remdo-nested-indent: 0.875rem;
   --bullet-width: 0.4em;
   --bullet-gap: 0.6em;
   --checkbox-width: 0.85em;
   --checkbox-gap: 0.35em;
-  /* Horizontal space a note's text sits past its bullet (bullet width + gap).
-     Shared so other surfaces can anchor text to the same column. */
-  --remdo-bullet-allowance: calc(var(--bullet-width) + var(--bullet-gap));
-  --remdo-checklist-allowance: calc(
-    var(--bullet-width) + var(--checkbox-gap) + var(--checkbox-width) + var(--bullet-gap)
-  );
 }
 
 .editor-root {
@@ -88,7 +56,6 @@
 
 .editor-input {
   --remdo-structural-highlight-inset: var(--mantine-spacing-sm);
-  --remdo-selection-color: rgba(97, 140, 255, 0.35);
   outline: none;
   white-space: pre-wrap;
   word-break: normal;
@@ -140,6 +107,15 @@
   text-decoration-thickness: 2px;
 }
 
+.text-strikethrough {
+  text-decoration-line: line-through;
+}
+
+.text-underline-strikethrough {
+  text-decoration-line: underline line-through;
+  text-decoration-thickness: 2px;
+}
+
 .text-code {
   font-family: var(--mantine-font-family-monospace);
   background: var(--mantine-color-dark-5);
@@ -166,6 +142,9 @@
 }
 
 .remdo-outline li.list-item {
+  --marker-width: var(--bullet-width);
+  --remdo-bullet-allowance: calc(var(--marker-width) + var(--bullet-gap));
+  --remdo-checklist-allowance: calc(var(--remdo-bullet-allowance) + var(--checkbox-gap) + var(--checkbox-width));
   --row-line-height: 1.75rem;
   --list-line-height: var(--row-line-height);
   --indicator-color: var(--mantine-color-dark-2);
@@ -175,6 +154,11 @@
   --bullet-mask-size: var(--bullet-width) var(--bullet-width);
   --bullet-mask-position: center;
   --bullet-mask-repeat: no-repeat;
+  --indicator-layer-mask: radial-gradient(
+    circle closest-side,
+    rgb(0 0 0 / var(--indicator-layer-opacity)) calc(100% - 0.5px),
+    transparent 100%
+  );
   list-style-type: none;
   position: relative;
   padding: var(--remdo-row-padding) 0 var(--remdo-row-padding) var(--remdo-bullet-allowance);
@@ -185,11 +169,15 @@
 /* A folded note hides its children but keeps its own bodies, unless it is the
    zoom root or its children are flattened into the zoomed view. */
 .editor-root
-  li.list-item[data-folded='true']:not([data-zoom-root='true'])
-  + li.list-nested-item:not([data-zoom-flatten='true'])
-  > :is(ul, ol)
-  > li:not(.note-body) {
-  display: none;
+  li.list-item[data-folded='true']:not([data-zoom-root='true'], [data-drag-revealed])
+  + li.list-nested-item:not([data-zoom-flatten='true']) {
+  /* The repeated folded test rejects unfolded lists before :has scans every
+     child, which otherwise makes restyling a long child list quadratic. */
+  &:not(:has(> :is(ul, ol) > .note-body)),
+  > :is(ul, ol):is(li[data-folded='true'] + li > *):has(> .note-body) > li:not(.note-body) {
+    display: none;
+    interactivity: inert;
+  }
 }
 
 .editor-root li.list-item[data-folded='true'] {
@@ -205,7 +193,7 @@
   position: absolute;
   left: var(--bullet-left);
   top: calc(var(--remdo-row-padding) + (var(--list-line-height) - var(--bullet-width)) / 2);
-  width: var(--bullet-width);
+  width: var(--marker-width);
   height: var(--bullet-width);
   background-color: var(--indicator-color);
   mask-image: var(--bullet-mask-image);
@@ -272,6 +260,24 @@
   font-size: calc(var(--heading-scale, 1) * 1em);
 }
 
+/* The zoom root heads its view, so it takes the location title's size over any heading level.
+   Top alignment keeps the larger text from growing the row past its line height. */
+.editor-root li.list-item[data-zoom-root='true'] {
+  --list-line-height: calc(var(--remdo-location-title-size) * var(--remdo-location-title-line-height));
+  font-weight: 700;
+  line-height: var(--list-line-height);
+}
+
+.editor-root li.list-item[data-zoom-root='true'] > * {
+  font-size: var(--remdo-location-title-size);
+  vertical-align: top;
+}
+
+.remdo-outline li.list-item[data-number],
+.remdo-outline li.list-item[data-number] + li.list-nested-item {
+  --marker-width: var(--number-column-width);
+}
+
 .remdo-outline li.list-item[data-number]::before {
   content: attr(data-number) '.';
   background-color: transparent;
@@ -290,7 +296,7 @@
 }
 
 .remdo-outline li.list-item[data-checkbox] {
-  --checkbox-left: calc(var(--bullet-left) + var(--bullet-width) + var(--checkbox-gap));
+  --checkbox-left: calc(var(--bullet-left) + var(--marker-width) + var(--checkbox-gap));
   --checkbox-mask-image: url('/icons/checkbox-unchecked.svg');
   --checkbox-mask-size: var(--checkbox-width) var(--checkbox-width);
   --checkbox-mask-position: center;
@@ -337,14 +343,8 @@
    so the dim step stops at dark-2, which still clears the 4.5:1 contrast floor. */
 .remdo-outline
   li.list-nested-item[data-note-under-checked='true']
-  li.list-item:not([data-note-checked='true']) {
+  li.list-item:not(.list-nested-item, .note-body, [data-note-checked='true']) {
   color: var(--mantine-color-dark-2);
-}
-
-/* A top-level note's subtree is set off from the next top-level note; a folded
-   note has no subtree to set off. */
-.remdo-outline > :is(ul, ol) > li.list-item:not([data-folded='true'], .list-nested-item) + li.list-nested-item:has(> :is(ul, ol) > li:not(.note-body)) + li.list-item:not(.list-nested-item) {
-  margin-top: 0.75rem;
 }
 
 .note-controls-layer {
@@ -375,40 +375,57 @@
   height: var(--note-control-size);
   padding: 0;
   border: none;
-  background-color: var(--mantine-color-dark-2);
-  mask-repeat: no-repeat;
-  mask-position: center;
-  mask-size: contain;
-  -webkit-mask-repeat: no-repeat;
-  -webkit-mask-position: center;
-  -webkit-mask-size: contain;
+  border-radius: 50%;
+  position: relative;
+  background-color: transparent;
   cursor: pointer;
-  transition: background-color 120ms ease;
+  transition: background-color 120ms ease, box-shadow 120ms ease;
   user-select: none;
   pointer-events: auto;
 }
 
+/* The icon is a masked fill on its own layer so the button's background and
+   shadow stay free for the hover layer, which a mask would clip. */
+.note-controls__button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-color: var(--mantine-color-dark-2);
+  mask-image: var(--note-control-icon);
+  mask-repeat: no-repeat;
+  mask-position: center;
+  mask-size: contain;
+  -webkit-mask-image: var(--note-control-icon);
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  -webkit-mask-size: contain;
+  transition: background-color 120ms ease;
+}
+
 .note-controls__button:hover,
 .note-controls__button:focus-visible {
+  background-color: var(--indicator-highlight-layer);
+  box-shadow: 0 0 0 var(--indicator-layer-reach) var(--indicator-highlight-layer);
+}
+
+.note-controls__button:hover::before,
+.note-controls__button:focus-visible::before {
   background-color: var(--indicator-highlight-color);
 }
 
 .note-controls__button--menu {
   grid-column: 2;
-  mask-image: url('/icons/menu-2.svg');
-  -webkit-mask-image: url('/icons/menu-2.svg');
+  --note-control-icon: url('/icons/menu-2.svg');
 }
 
 .note-controls__button--expanded {
   grid-column: 1;
-  mask-image: url('/icons/minus.svg');
-  -webkit-mask-image: url('/icons/minus.svg');
+  --note-control-icon: url('/icons/minus.svg');
 }
 
 .note-controls__button--folded {
   grid-column: 1;
-  mask-image: url('/icons/plus.svg');
-  -webkit-mask-image: url('/icons/plus.svg');
+  --note-control-icon: url('/icons/plus.svg');
 }
 
 .note-menu-shortcut {
@@ -424,13 +441,22 @@
   width: max-content;
 }
 
+.note-menu-overlay > div,
+.note-menu-overlay .remdo-menu {
+  max-height: inherit;
+}
+
+.note-menu-overlay .remdo-menu {
+  overflow-y: auto;
+}
+
 .note-link-picker {
   min-width: 16rem;
   max-width: min(24rem, calc(100vw - 1.5rem));
   border: 1px solid var(--mantine-color-dark-4);
   border-radius: var(--mantine-radius-sm);
   background: var(--mantine-color-dark-7);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 30%);
+  box-shadow: var(--remdo-popover-shadow);
   padding: 0.25rem;
 }
 
@@ -496,14 +522,55 @@
   --indicator-color: var(--indicator-highlight-color);
 }
 
+.editor-root[contenteditable='true'] li.list-item[data-zoom-bullet-hover='true'] {
+  cursor: grab;
+}
+
+/* The bullet is a masked pseudo-element, so its hover layer is a second mask
+   layer through which the bullet's fill shows translucently, sized to match the
+   note controls' layer. It gets room from content-box padding, which leaves the
+   computed width and left that the hit test measures unchanged; a scale
+   transform instead blurs and offsets the small bullet. */
+.editor-root li.list-item[data-zoom-bullet-hover='true']:not([data-number])::before {
+  --halo: calc((var(--note-control-size) + 2 * var(--indicator-layer-reach) - var(--bullet-width)) / 2);
+  box-sizing: content-box;
+  padding: var(--halo);
+  margin: calc(-1 * var(--halo));
+  mask-image: var(--bullet-mask-image), var(--indicator-layer-mask);
+  mask-size: var(--bullet-mask-size), 100% 100%;
+  -webkit-mask-image: var(--bullet-mask-image), var(--indicator-layer-mask);
+  -webkit-mask-size: var(--bullet-mask-size), 100% 100%;
+}
+
 .editor-root li.list-item[data-zoom-checkbox-hover='true'] {
   cursor: pointer;
   --indicator-color: var(--mantine-color-dark-2);
   --checkbox-color: var(--indicator-highlight-color);
+  --checkbox-ghost-image: url('/icons/checkbox-ghost-check.svg');
 }
 
-.editor-root li.list-item[data-zoom-bullet-hover='true']::before {
-  background-color: var(--indicator-color);
+/* Hover previews the click on the note's own completion: an open note shows a
+   ghost check, and a checked note fades its glyph. */
+.editor-root li.list-item[data-zoom-checkbox-hover='true']::after {
+  mask-image: url('/icons/checkbox-unchecked.svg'), var(--checkbox-ghost-image);
+  -webkit-mask-image: url('/icons/checkbox-unchecked.svg'), var(--checkbox-ghost-image);
+}
+
+.editor-root li.list-item[data-zoom-checkbox-hover='true'][data-note-checked='true'][data-note-subtree='mixed'] {
+  --checkbox-ghost-image: url('/icons/checkbox-ghost-dash.svg');
+}
+
+@media (forced-colors: active) {
+  .editor-input.editor-input--structural::before {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .remdo-outline li.list-item:not([data-number])::before,
+  .remdo-outline li.list-item[data-checkbox]::after {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
 }
 
 .editor-root li.list-item.zoom-hidden {
@@ -644,4 +711,54 @@
 
 .mobile-action-toolbar__button:active:not([aria-disabled="true"]) {
   background-color: var(--mantine-color-dark-5);
+}
+
+.editor-root [data-drag-head],
+.editor-root [data-drag-head] + .list-nested-item {
+  opacity: 0.4;
+}
+
+.editor-container:has([data-note-drag-source]) .note-controls__button {
+  pointer-events: none;
+}
+
+.note-drop-line,
+.note-drag-preview {
+  position: fixed;
+  z-index: 300;
+  pointer-events: none;
+  background: var(--remdo-accent);
+}
+
+.note-drop-line {
+  height: 2px;
+}
+
+.note-drop-line::before {
+  content: '';
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: inherit;
+  transform: translate(-50%, -2px);
+}
+
+.note-drag-preview {
+  max-width: min(24rem, 75vw);
+  overflow: hidden;
+  padding: 3px 8px;
+  border-radius: 4px;
+  color: var(--remdo-surface);
+  font-size: 0.85rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.note-drag-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }

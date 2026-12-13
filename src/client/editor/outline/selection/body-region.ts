@@ -1,8 +1,12 @@
-import type { ListItemNode } from '@lexical/list';
+import type { ListItemNode, ListNode } from '@lexical/list';
+import { $createListItemNode } from '@lexical/list';
+import { $isRootNode } from 'lexical';
 import type { LexicalNode, RangeSelection } from 'lexical';
 
 import { findNearestListItem, isBodyItem } from '#client/editor/outline/list-structure';
+import { $setNoteMarker } from '#client/editor/outline/note-state';
 import { resolveContentItemFromNode } from '#client/editor/outline/schema';
+import { $insertFirstNotes } from '#client/editor/outline/selection/split-content-item';
 import { getNestedList, getParentContentItem } from '#client/editor/outline/selection/tree';
 
 export function getNoteBodies(note: ListItemNode): ListItemNode[] {
@@ -55,4 +59,28 @@ export function $isSelectionWithinOneBody(selection: RangeSelection): boolean {
  * (content to its own body) — hence separate from the multi-note checks. */
 export function $selectionCrossesRegionBoundary(selection: RangeSelection): boolean {
   return $getNoteBodyFromNode(selection.anchor.getNode()) !== $getNoteBodyFromNode(selection.focus.getNode());
+}
+
+/** Moves the caret to the end of the document's own body, after any front matter, adding one above the first note when it has none. */
+export function $focusDocumentBody(list: ListNode): void {
+  let child = list.getFirstChild();
+  if (isBodyItem(child) && $isFrontMatter(child)) child = child.getNextSibling();
+  if (isBodyItem(child)) {
+    child.selectEnd();
+    return;
+  }
+  const body = $createBody();
+  $insertFirstNotes(list, [body]);
+  body.select(0, 0);
+}
+
+export function $createBody(): ListItemNode {
+  const body = $createListItemNode();
+  $setNoteMarker(body, 'block');
+  return body;
+}
+
+export function $isFrontMatter(body: ListItemNode): boolean {
+  const lines = body.getTextContent().split('\n');
+  return $isRootNode(body.getParent()?.getParent()) && body.getPreviousSibling() === null && lines.length > 1 && lines[0] === '---' && lines.at(-1) === '---';
 }

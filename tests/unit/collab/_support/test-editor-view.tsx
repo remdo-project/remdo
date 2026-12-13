@@ -13,19 +13,20 @@ export function TestEditorView({
   viewProps?: EditorViewBindings;
 }) {
   const controlledZoomNoteId = viewProps.zoomNoteId;
-  const [requestedZoomNoteId, setRequestedZoomNoteId] = useState<string | null>(null);
-  const zoomNoteId = controlledZoomNoteId === undefined ? requestedZoomNoteId : controlledZoomNoteId;
-  const handleZoomNoteIdChange = useCallback((nextZoomNoteId: string | null) => {
-    if (controlledZoomNoteId === undefined) {
-      setRequestedZoomNoteId(nextZoomNoteId);
+  const [requestedZoom, setRequestedZoom] = useState<{ noteId: string | null; requestId?: number }>({ noteId: null });
+  const controlled = controlledZoomNoteId !== undefined;
+  const handleZoomNoteIdChange = useCallback((noteId: string | null, requestId: number) => {
+    if (!controlled) {
+      setRequestedZoom({ noteId, requestId });
     }
-  }, [controlledZoomNoteId]);
+  }, [controlled]);
 
   return (
     <EditorViewProvider
       docId={docId}
       onZoomNoteIdChange={handleZoomNoteIdChange}
-      zoomNoteId={zoomNoteId}
+      zoomNoteId={controlled ? controlledZoomNoteId : requestedZoom.noteId}
+      zoomRequestId={controlled ? undefined : requestedZoom.requestId}
     >
       <Editor docId={docId} room={room} accountId={undefined} onAccessDenied={() => {}} onSelectHome={() => {}} statusPortalRoot={null} />
     </EditorViewProvider>

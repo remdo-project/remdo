@@ -16,19 +16,36 @@ test.describe('Document layout', () => {
     expect(note3.x - note2.x).toBeCloseTo(32, 0);
   });
 
-  for (const fixture of ['tree', 'tree-ordered-root']) {
-    test(`sets a top-level subtree 12px apart from the next top-level note in ${fixture}`, async ({ page, editor }) => {
-      await page.setViewportSize({ width: 1440, height: 900 });
-      await editor.load(fixture);
-      await setCaretAtText(page, 'note3', Number.POSITIVE_INFINITY);
-      await page.keyboard.press('Enter');
-      await page.keyboard.press('Shift+Tab');
-      await page.keyboard.type('appended');
-      const top = async (label: string) => (await row(page, label).boundingBox())!.y;
+  test('starts the breadcrumb, the location heading, and note bullets on one edge', async ({ page, editor }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await editor.load('flat');
 
-      await expect.poll(async () => (await top('appended')) - (await top('note3'))).toBeCloseTo(44, 0);
+    const edges = await page.evaluate(() => {
+      const left = (selector: string) => document.querySelector(selector)!.getBoundingClientRect().left;
+      const note = document.querySelector('.editor-root li.list-item')!;
+      return {
+        breadcrumb: left('[data-zoom-crumb="home"]'),
+        heading: left('.location-header-title'),
+        bullet: note.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(note, '::before').left),
+      };
     });
-  }
+    expect(edges.breadcrumb).toBeCloseTo(edges.bullet, 0);
+    expect(edges.heading).toBeCloseTo(edges.bullet, 0);
+  });
+
+  test('keeps the following note in place when indenting a single-line note', async ({ page, editor }) => {
+    await editor.load('flat');
+    await setCaretAtText(page, 'note2');
+    const note2 = row(page, 'note2');
+    const note3 = row(page, 'note3');
+    const initialLeft = (await note2.boundingBox())!.x;
+    const initialTop = (await note3.boundingBox())!.y;
+
+    await page.keyboard.press('Tab');
+
+    await expect.poll(async () => (await note2.boundingBox())!.x).toBeGreaterThan(initialLeft);
+    expect((await note3.boundingBox())!.y).toBe(initialTop);
+  });
 
   test('sets the note menu in a 280px panel with 36px items', async ({ page, editor }) => {
     await editor.load('tree');
@@ -64,15 +81,19 @@ test.describe('Document layout', () => {
     await editorLocator(page).locator('.editor-input').first().waitFor();
 
     const crumb = zoomBreadcrumbs(page).locator('[data-zoom-crumb="document"]');
+    const title = page.getByRole('heading', { level: 1 });
     await expect(crumb).toBeVisible();
+    await expect(title).toBeVisible();
     const overflow = await page.evaluate(() => ({
       header: window.document.querySelector<HTMLElement>('.document-header')!.scrollWidth -
         window.document.querySelector<HTMLElement>('.document-header')!.clientWidth,
       page: window.document.documentElement.scrollWidth - window.document.documentElement.clientWidth,
     }));
     expect(overflow).toEqual({ header: 0, page: 0 });
-    const box = (await crumb.boundingBox())!;
-    expect(box.x + box.width).toBeLessThanOrEqual(375);
+    for (const element of [crumb, title]) {
+      const box = (await element.boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(375);
+    }
   });
 
   test('stacks the breadcrumb and search controls without horizontal overflow on narrow screens', async ({ page, editor }) => {

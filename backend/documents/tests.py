@@ -228,16 +228,6 @@ class DocumentFlowTests(TestCase):
         flows = self.client.get("/api/auth/browser/v1/auth/session").json()["data"]["flows"]
         self.assertNotIn({"id": "signup"}, flows)
 
-    def test_fixture_reset_preserves_unrelated_accounts(self):
-        workspace = Workspace.objects.create(owner=self.owner, name="Replace")
-        unrelated = Workspace.objects.create(owner=self.other, name="Keep")
-        self.sign_in()
-        call_command("reset_fixture_users", "--email", self.owner.email)
-        self.assertFalse(User.objects.filter(pk=self.owner.pk).exists())
-        self.assertFalse(Workspace.objects.filter(pk=workspace.pk).exists())
-        self.assertTrue(Workspace.objects.filter(pk=unrelated.pk, owner=self.other).exists())
-        self.assertEqual(self.client.get("/api/current-user").status_code, 403)
-
     def test_provisioned_account_uses_allauth_identity_and_keeps_existing_credentials(self):
         call_command(
             "provision_user",

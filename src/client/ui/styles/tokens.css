@@ -14,9 +14,18 @@
   --remdo-gutter: clamp(24px, 5.5556vw, 80px);
   --remdo-row-padding: 0.125rem;
   --remdo-body-inset: min(var(--mantine-spacing-xl), var(--remdo-gutter));
+  --remdo-indent: var(--mantine-spacing-xs);
+  /* Shared by the document title and a zoomed note's heading, which head the same place. */
+  --remdo-location-title-size: 1.75rem;
+  --remdo-location-title-line-height: 1.2;
   --remdo-glass-blur: 16px;
   /* Active-affordance fill, shared by surfaces outside the editor container. */
-  --indicator-highlight-color: var(--mantine-color-blue-3);
+  --indicator-highlight-color: var(--mantine-color-dark-0);
+  --indicator-layer-opacity: 15%;
+  --indicator-layer-reach: 3px;
+  --indicator-highlight-layer: color-mix(in srgb, var(--indicator-highlight-color) var(--indicator-layer-opacity), transparent);
+  --remdo-selection-color: rgb(97 140 255 / 35%);
+  --remdo-popover-shadow: 0 8px 24px rgb(0 0 0 / 30%);
   --menu-icon-size: 0.875rem;
 }
 

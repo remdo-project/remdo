@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TextNode } from 'lexical';
-import { $getNoteByText, meta, placeCaretAtNote, placeCaretAtNoteTextNode, selectNoteRange, selectStructuralNotes } from '#tests';
+import { $getNoteByText, meta, placeCaretAtNote, placeCaretAtNoteTextNode, selectNoteRange, selectStructuralNotes, typeText } from '#tests';
 import { formatDateNodeLabel } from '#client/editor/features/date/date-label';
 
 const document = `
@@ -18,6 +18,13 @@ const document = `
 `;
 
 describe('toMatchDocument', () => {
+  it('keeps a loaded bold note bold when typing at its end', meta({ document: '- **a**' }), async ({ remdo }) => {
+    expect(remdo).toMatchDocument('- **a**');
+    await placeCaretAtNote(remdo, 'a', 1);
+    await typeText(remdo, 'X');
+    expect(remdo).toMatchDocument('- **aX**');
+  });
+
   it('matches a document as it started', meta({ document }), async ({ remdo }) => {
     expect(remdo).toMatchDocument(document);
   });

@@ -30,10 +30,10 @@ async function warmDocument(page: Page, title: string) {
   await waitForEditableEditor(page);
   await page.locator('.editor-input').click();
   await page.keyboard.type(title);
-  await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Saved to server.*Server connected/u);
+  await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', 'Notebook status. Saved');
   await waitForServiceWorkerControl(page);
   await expect(page.locator('.editor-input')).toContainText(title);
-  await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Saved to server.*Server connected/u);
+  await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', 'Notebook status. Saved');
   return notebook;
 }
 
@@ -64,7 +64,7 @@ test('reopens persisted content offline and delivers offline edits after reconne
     await offline.goto(`/n/${docId}`);
     await waitForEditableEditor(offline);
     await expect(offline.locator('.editor-input')).toContainText('Offline persisted document');
-    const unsaved = offline.getByText('Unsaved · syncs when reconnected');
+    const unsaved = offline.getByRole('region', { name: 'Not saved yet' });
     await expect(unsaved).toHaveCount(0);
     await offline.locator('.editor-input').click();
     await offline.keyboard.press('ControlOrMeta+End');
@@ -76,7 +76,7 @@ test('reopens persisted content offline and delivers offline edits after reconne
       await localReader.goto(`/n/${docId}`);
       await expect(localReader.locator('.editor-input')).toContainText('with offline edits');
       // Another tab's edits reach this tab only through the shared cache.
-      await expect(localReader.getByText('Unsaved · syncs when reconnected')).toBeVisible();
+      await expect(localReader.getByRole('region', { name: 'Not saved yet' })).toBeVisible();
       await localReader.close();
     }, testInfo);
     await offline.reload();
@@ -84,7 +84,7 @@ test('reopens persisted content offline and delivers offline edits after reconne
     // Otherwise reconnecting reports the edits saved before the handshake sends them.
     await expect(unsaved).toBeVisible();
     await context.setOffline(false);
-    await expect(offline.locator('.collab-status')).toHaveAttribute('aria-label', /Saved to server.*Server connected/u);
+    await expect(offline.locator('.collab-status')).toHaveAttribute('aria-label', 'Notebook status. Saved');
     await expect(unsaved).toHaveCount(0);
   });
 
@@ -107,7 +107,7 @@ test('reopens a notebook offline at its URL and saves offline edits after reconn
   await page.goto(`/n/${notebook}`);
   await waitForEditableEditor(page);
   await expect(page.locator('.editor-input')).toContainText('Packing list');
-  await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Saved to server.*Server connected/u);
+  await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', 'Notebook status. Saved');
   await waitForServiceWorkerControl(page);
   allowOfflineDisconnectedConsoleIssue(page);
   await page.close();
@@ -120,9 +120,9 @@ test('reopens a notebook offline at its URL and saves offline edits after reconn
     await offline.locator('.editor-input').click();
     await offline.keyboard.press('ControlOrMeta+End');
     await offline.keyboard.type(' packed offline');
-    await expect(offline.getByText('Unsaved · syncs when reconnected')).toBeVisible();
+    await expect(offline.getByRole('region', { name: 'Not saved yet' })).toBeVisible();
     await context.setOffline(false);
-    await expect(offline.locator('.collab-status')).toHaveAttribute('aria-label', /Saved to server.*Server connected/u);
+    await expect(offline.locator('.collab-status')).toHaveAttribute('aria-label', 'Notebook status. Saved');
   });
   await expect.poll(async () => {
     const read = await context.request.get(`/api/notes/${encodeURIComponent(`${notebook}/README.md`)}?content=true`);
@@ -147,14 +147,14 @@ test('offline logout discards edits across tabs and isolates the next account', 
       await waitForEditableEditor(page);
       await page.locator('.editor-input').click();
       await page.keyboard.type(' discard this edit');
-      await expect(page.getByText('Unsaved · syncs when reconnected')).toBeVisible();
-      await signOutFromHeader(page);
-      await expect(page.getByRole('dialog')).toBeVisible();
-      await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await expect(page.getByRole('region', { name: 'Not saved yet' })).toBeVisible();
+      const logout = page.getByRole('link', { name: 'Logout', exact: true });
+      await logout.click();
+      await expect(page.getByRole('status')).toContainText('Not saved · this device is offline');
       await page.goBack();
       await expect(page.locator('.editor-input')).toContainText('discard this edit');
-      await signOutFromHeader(page);
-      await page.getByRole('button', { name: 'Sign out and discard', exact: true }).click();
+      await logout.click();
+      await page.getByRole('button', { name: 'Discard changes and sign out', exact: true }).click();
       await expect(page.getByText('Sign-out incomplete', { exact: true })).toBeVisible();
       await expect(peer.getByText('Sign-out incomplete', { exact: true })).toBeVisible();
       await page.reload();
@@ -171,7 +171,7 @@ test('offline logout discards edits across tabs and isolates the next account', 
     // Signing in revokes first, so the peer observes confirmation and the server
     // rejects the old cookie before any credential form is reached.
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-    await expect(peer.getByText("You're signed out", { exact: true })).toBeVisible();
+    await expect(peer.getByText('You’re signed out', { exact: true })).toBeVisible();
     await expect.poll(async () => (await context.request.get('/api/auth/browser/v1/auth/session')).status()).toBe(401);
     // That click navigates to the credential form; let it land before the next
     // sign-in issues its own navigation to the same route.
@@ -201,7 +201,7 @@ test('confirmed logout removes the offline entry so the root serves the public h
   await signIn(page);
   await waitForServiceWorkerControl(page);
   await signOutFromHeader(page);
-  await expect(page.getByRole('status')).toContainText("You're signed out");
+  await expect(page.getByRole('status')).toContainText('You’re signed out');
   await expect.poll(() => page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
   const response = await page.goto('/');
   expect(response!.fromServiceWorker()).toBe(false);
@@ -235,24 +235,21 @@ test('native admin logout clears cached content and peer editors before another 
   await withPageGuards(peer, async () => {
     await peer.goto(`/n/${docId}`);
     await expect(peer.locator('.editor-input')).toContainText(title);
-    await expect(peer.locator('.collab-status')).toHaveAttribute('aria-label', /Saved to server.*Server connected/u);
+    await expect(peer.locator('.collab-status')).toHaveAttribute('aria-label', 'Notebook status. Saved');
     await page.goto('/admin/');
     await page.getByRole('button', { name: 'Log out', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Sign out of RemDo?' })).toBeVisible();
     expect((await context.request.get('/api/auth/browser/v1/auth/session')).status()).toBe(200);
 
-    // A closed dirty tab's mark must be honored even from native administration.
-    await page.evaluate(() => localStorage.setItem('remdo-unsynced:document:closed-tab', '1'));
-    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
-    await expect(page.getByRole('dialog')).toBeVisible();
-    await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
+    // Unsaved work recorded after the page showed must appear before sign-out can discard it.
+    await page.evaluate(() => localStorage.setItem('remdo-unsynced:previous-account:notebook%3Aold:closed-tab', '1'));
+    await expect(page.getByRole('status')).toContainText('Unsaved changes from another account on this device');
     await expect(peer.locator('.editor-input')).toContainText(title);
     expect((await context.request.get('/api/auth/browser/v1/auth/session')).status()).toBe(200);
 
-    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
-    await page.getByRole('button', { name: 'Sign out and discard', exact: true }).click();
-    await expect(page.getByText("You're signed out", { exact: true })).toBeVisible();
-    await expect(peer.getByText("You're signed out", { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Discard changes and sign out', exact: true }).click();
+    await expect(page.getByText('You’re signed out', { exact: true })).toBeVisible();
+    await expect(peer.getByText('You’re signed out', { exact: true })).toBeVisible();
     await expect(peer.locator('.editor-input')).toHaveCount(0);
     expect((await context.request.get('/api/auth/browser/v1/auth/session')).status()).toBe(401);
   }, testInfo);
@@ -287,7 +284,7 @@ test('keeps an uncached document non-editable offline and loads its content on r
     await withOfflinePage(fresh, async (offline) => {
       await offline.goto(`/n/${docId}`);
       await expect(offline).toHaveURL(new RegExp(`/n/${docId}$`, 'u'));
-      await expect(offline.getByText("This document isn't available offline yet.")).toBeVisible();
+      await expect(offline.getByText('This document isn’t available offline yet.')).toBeVisible();
       await expect(offline.locator('.editor-input')).toHaveCount(0);
       await fresh.setOffline(false);
       await expect(offline.locator('.editor-input')).toContainText('Content to recover');

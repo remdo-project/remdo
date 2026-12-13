@@ -209,7 +209,7 @@ export function getFirstDescendantListItem(node: LexicalNode | null): ListItemNo
     return null;
   }
 
-  for (const child of node.getChildren()) {
+  for (let child = node.getFirstChild(); child; child = child.getNextSibling()) {
     if (isContentItem(child)) {
       return child;
     }

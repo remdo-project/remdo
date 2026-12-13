@@ -115,7 +115,7 @@ class AccessTokensPageTests(TestCase):
         page = self.client.post(PAGE, {"name": "Sneaky", "notebook": theirs.pk}, follow=True)
 
         self.assertContains(
-            page, "<p>No token was created: you can't open that notebook.</p>", html=True
+            page, "<p>No token was created: you can’t open that notebook.</p>", html=True
         )
         self.assertIsNone(access_tokens.issue(self.user, "Sneaky", theirs.pk))
         self.assertFalse(self.user.access_tokens.exists())
@@ -129,7 +129,7 @@ class AccessTokensPageTests(TestCase):
 
         page = self.client.get(PAGE)
 
-        self.assertContains(page, "A notebook you can't open · No access")
+        self.assertContains(page, "A notebook you can’t open · No access")
         self.assertNotContains(page, "Shared plans")
 
     def test_deleting_a_notebook_deletes_the_tokens_limited_to_it(self):

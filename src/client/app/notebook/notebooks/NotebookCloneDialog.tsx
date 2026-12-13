@@ -67,18 +67,13 @@ export function NotebookCloneDialog({ note, onClose }: { note: NotebookEntry; on
           )}
           {hasTokens && !created && (
             <Text c="dimmed" size="sm">
-              If Git on this computer saved one of them, you&apos;re set. RemDo can&apos;t show a token again,
+              If Git on this computer saved one of them, you’re set. RemDo can’t show a token again,
               so otherwise create a new one.
             </Text>
           )}
           {created
             ? (
-                <Stack gap={4} role="status">
-                  <CopyField label="Your new access token" value={tokenState.token} />
-                  <Text c="dimmed" size="sm">
-                    Copy it now: RemDo won&apos;t show it again. It reads every notebook you can open.
-                  </Text>
-                </Stack>
+                <CopyField label="Your new access token" tokenHint="It reads every notebook you can open." value={tokenState.token} />
               )
             : (
                 <div>
@@ -87,7 +82,7 @@ export function NotebookCloneDialog({ note, onClose }: { note: NotebookEntry; on
                   </Button>
                 </div>
               )}
-          {tokenState.status === 'failed' && <Text c="red" role="alert" size="sm">Could not create a token. Try again.</Text>}
+          {tokenState.status === 'failed' && <Text c="red" role="alert" size="sm">Couldn’t create a token. Try again.</Text>}
           {tokenState.status === 'full' && (
             <Text c="red" role="alert" size="sm">
               You already have the most access tokens allowed.

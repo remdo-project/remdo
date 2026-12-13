@@ -22,7 +22,7 @@ test('the app remains recoverable when a remembered session has no offline boots
   await page.route('**/api/**', (route) => route.abort());
   await page.goto('/');
   await expect(page).toHaveURL('/');
-  await expect(page.getByRole('heading', { name: 'Connection unavailable' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Can’t reach RemDo' })).toBeVisible();
   await page.unroute('**/api/**');
   await page.getByRole('button', { name: 'Retry', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
@@ -79,7 +79,7 @@ test.describe('Routing', () => {
     // An explicit post-login document target must not collapse into Home.
     await page.goto(`/?next=${encodeURIComponent(documentPath)}`);
     await expectPath(page, documentPath);
-    await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', /Server connected/i);
+    await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', 'Notebook status. Saved');
     await page.reload();
     await expectPath(page, documentPath);
     await expect(page.locator('.document-editor-shell')).toBeVisible();

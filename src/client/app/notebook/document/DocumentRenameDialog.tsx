@@ -20,7 +20,7 @@ export function DocumentRenameDialog({
   const submit = async () => {
     const title = draft.trim();
     if (!title) {
-      setError('Enter a document name.');
+      setError('Enter a notebook name.');
       return;
     }
     // Stored names keep their edge whitespace, so compare what a resubmission
@@ -34,8 +34,8 @@ export function DocumentRenameDialog({
     try {
       await note.rename(title);
       onClose();
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Could not rename the document.');
+    } catch {
+      setError('Couldn’t rename the notebook. Try again.');
       setPending(false);
     }
   };

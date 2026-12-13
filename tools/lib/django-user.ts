@@ -10,8 +10,3 @@ export async function provisionDjangoUser(account: { email: string; password: st
     ...(account.admin ? ['--admin'] : []),
   ]);
 }
-
-/** Development fixture reset is available only with development and test settings. */
-export async function resetDevelopmentUsers(): Promise<void> {
-  await execFileAsync('./tools/django.sh', ['setup_development_users', '--reset']);
-}

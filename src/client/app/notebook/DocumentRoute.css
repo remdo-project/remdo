@@ -9,33 +9,20 @@
   padding-block: 0 var(--mantine-spacing-md);
 }
 
-/* The document label / search / actions read as a quiet strip. A hairline
-   inset by `--remdo-body-inset` separates it from the outline, which shares that
-   inset with the editor pane and search results, keeping the label row
-   column-aligned with the notes. */
 .document-header {
-  position: relative;
-  padding: 1.5rem var(--remdo-body-inset) calc(1.5rem + 1px);
-  margin-bottom: 1.5rem;
+  padding: 0.875rem var(--remdo-body-inset);
+  margin-bottom: 0.625rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--mantine-spacing-md);
 }
 
-.document-header::after {
-  content: '';
-  position: absolute;
-  left: var(--remdo-body-inset);
-  right: var(--remdo-body-inset);
-  bottom: 0;
-  height: 1px;
-  background: var(--chrome-line);
-}
-
+/* Starts on the note bullets' edge, in line with the location heading. */
 .document-header-breadcrumbs {
   flex: 1;
   min-width: 0;
+  padding-inline-start: var(--remdo-indent);
 }
 
 .document-header-actions {
@@ -92,10 +79,6 @@
   min-height: 1.2rem;
 }
 
-.document-header-status .editor-header {
-  color: var(--mantine-color-dark-2);
-}
-
 .document-share-button {
   display: inline-flex;
   align-items: center;
@@ -136,7 +119,7 @@
   margin-top: 0.25rem;
   font-size: 0.875rem;
   line-height: 1.25rem;
-  color: var(--mantine-color-red-2);
+  color: var(--chrome-error);
 }
 
 .remdo-dialog .document-share-email .mantine-Input-input {
@@ -240,10 +223,7 @@
   background: var(--button-hover);
 }
 
-/* One menu button shows at a time: the document header's or the note strip's,
-   whichever the pointer or caret last moved to. The strip's fold toggle keeps
-   following its own rule. */
-.document-editor-shell[data-menu-target='header'] .note-controls__button--menu {
+.document-editor-shell[data-menu-target='header'] .note-controls {
   visibility: hidden;
 }
 
@@ -256,19 +236,17 @@
    - Horizontal: the body inset matches the editor pane, and each result's
      text is indented by the note-text indent (list indent + bullet allowance) via
      the shared `.remdo-outline` variables.
-   - Vertical: the editor pane offsets its first note by `lg` (its padding-top).
-     Each result card adds its own padding-top (`--result-card-padding`) on top of
-     this section, so the section's padding-top is `lg` minus that, keeping the
-     first result's text on the editor's note-text row. */
+   - Vertical: the editor pane has no padding-top, so its first note sits one
+     row padding below the header. Each result card adds its own padding-top
+     (`--result-card-padding`), so the section pulls up by the difference,
+     keeping the first result's text on the editor's note-text row. */
 .document-search-results {
-  --remdo-indent: var(--mantine-spacing-xs);
   --remdo-bullet-allowance: calc(0.4em + 0.6em);
   /* Internal card padding (half of spacing-xs); shared with the vertical-anchor
      formula below so the two stay in sync. */
   --result-card-padding: calc(var(--mantine-spacing-xs) / 2);
-  padding: calc(var(--mantine-spacing-lg) + var(--remdo-row-padding) - var(--result-card-padding))
-    var(--remdo-body-inset)
-    var(--mantine-spacing-md);
+  margin-top: calc(var(--remdo-row-padding) - var(--result-card-padding));
+  padding: 0 var(--remdo-body-inset) var(--mantine-spacing-md);
   font-size: 1.125rem;
   line-height: 1.75rem;
 }
@@ -303,7 +281,7 @@
 .document-search-results-item[data-search-result-active='true'] {
   --interaction-radius: var(--mantine-radius-sm);
   border-radius: var(--interaction-radius);
-  box-shadow: var(--focus-ring, 0 0 0 1px rgb(111 138 255 / 0.42), 0 0 0 3px rgb(111 138 255 / 0.11), 0 0 22px 5px rgb(111 138 255 / 0.12));
+  box-shadow: var(--focus-ring);
 }
 
 /* Primary line: the matched note's text. No list marker — text formatting only.
@@ -317,7 +295,7 @@
 }
 
 .document-search-result-mark {
-  background: var(--mantine-color-yellow-light, rgb(255 224 102 / 0.28));
+  background: var(--mantine-color-yellow-light);
   color: inherit;
   border-radius: var(--mantine-radius-xs);
   padding: 0 0.05rem;
@@ -475,15 +453,16 @@
   letter-spacing: -0.025rem;
 }
 
-/* The heading sits on the note column. The menu button, styled with the other
-   document menu buttons below, takes the gutter to its left through a negative
-   margin, so revealing it shifts nothing. */
+/* The heading starts on the note bullets' edge, where a zoomed note's heading
+   draws its bullet. The menu button, styled with the other document menu buttons
+   below, takes the gutter to its left through a negative margin, so revealing it
+   shifts nothing. */
 .location-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 1rem;
-  padding: var(--mantine-spacing-xs) var(--remdo-body-inset) 0;
+  padding: 0 var(--remdo-body-inset) 0 calc(var(--remdo-body-inset) + var(--remdo-indent));
 }
 
 .location-header-heading {
@@ -498,7 +477,8 @@
   margin: 0;
   overflow-wrap: anywhere;
   color: var(--mantine-color-dark-0);
-  font-size: var(--mantine-font-size-xl);
+  font-size: var(--remdo-location-title-size);
+  line-height: var(--remdo-location-title-line-height);
 }
 
 .location-header-title button,
@@ -512,8 +492,18 @@
   text-align: start;
 }
 
+.location-header-title:has(button:not([hidden])) {
+  flex: 1;
+}
+
 .location-header-title button {
+  width: 100%;
   cursor: text;
+}
+
+/* The label inside the button shows the native selection during the opening drag. */
+.location-header-title button span {
+  user-select: text;
 }
 
 .notebook-name-field {
@@ -522,10 +512,11 @@
 }
 
 .notebook-name-field input {
-  field-sizing: content;
+  width: 100%;
   min-width: 1ch;
-  font-size: var(--mantine-font-size-xl);
+  font-size: var(--remdo-location-title-size);
   font-weight: bold;
+  line-height: var(--remdo-location-title-line-height);
   outline: none;
 }
 
@@ -546,6 +537,11 @@
 }
 
 @media (forced-colors: active) {
+  .document-search-results-item[data-search-result-active='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
   .location-header-title button:focus-visible,
   .notebook-name-field input:focus-visible {
     outline: 2px solid Highlight;
@@ -663,14 +659,28 @@
   background: rgb(var(--remdo-accent-rgb) / 0.2);
 }
 
-/* The More icon is painted by background-color through a mask, so the fill must
-   stay opaque in every state or the icon disappears. */
 .document-menu-button {
+  position: relative;
   flex: none;
   width: var(--menu-icon-size);
   height: var(--menu-icon-size);
   padding: 0;
   border: none;
+  border-radius: 50%;
+  background-color: transparent;
+  cursor: pointer;
+  /* Reserved gutter space keeps the row from shifting as the button appears.
+     Opacity rather than visibility keeps the button focusable while hidden. */
+  opacity: 0;
+  transition: background-color 120ms ease, box-shadow 120ms ease;
+}
+
+/* The icon is a masked fill on its own layer so the button's background and
+   shadow stay free for the hover layer, which a mask would clip. */
+.document-menu-button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
   background-color: var(--mantine-color-dark-2);
   mask-image: url('/icons/menu-2.svg');
   mask-repeat: no-repeat;
@@ -680,10 +690,6 @@
   -webkit-mask-repeat: no-repeat;
   -webkit-mask-position: center;
   -webkit-mask-size: contain;
-  cursor: pointer;
-  /* Reserved gutter space keeps the row from shifting as the button appears.
-     Opacity rather than visibility keeps the button focusable while hidden. */
-  opacity: 0;
   transition: background-color 120ms ease;
 }
 
@@ -691,8 +697,17 @@
   margin-inline: calc(-1 * var(--menu-icon-size) - 0.375rem) 0.375rem;
 }
 
-.document-menu-button:hover,
+.document-menu-button:hover {
+  background-color: var(--indicator-highlight-layer);
+  box-shadow: 0 0 0 var(--indicator-layer-reach) var(--indicator-highlight-layer);
+}
+
 .document-menu-button:focus-visible {
+  outline: 2px solid var(--remdo-accent);
+  outline-offset: var(--indicator-layer-reach);
+}
+
+.document-menu-button:is(:hover, :focus-visible)::before {
   background-color: var(--indicator-highlight-color);
 }
 
@@ -724,12 +739,23 @@
   }
 
   .document-header-actions {
+    position: relative;
     width: 100%;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+  }
+
+  .document-header-actions .keyboard-reference {
+    position: static;
+  }
+
+  .keyboard-reference-panel {
+    max-width: 100%;
   }
 
   .document-header-search {
-    flex: 1;
-    min-width: 0;
+    flex: 1 1 7rem;
+    min-width: min(7rem, 100%);
     width: auto;
     max-width: none;
   }
@@ -791,18 +817,7 @@
   text-align: start;
 }
 
-.link-view-banner {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--mantine-spacing-xs);
-  margin: var(--mantine-spacing-sm) var(--remdo-body-inset) 0;
-  padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
-  border: 1px solid var(--mantine-color-dark-4);
-  border-radius: var(--mantine-radius-sm);
-  color: var(--mantine-color-dark-2);
-  font-size: var(--mantine-font-size-sm);
-}
+
 
 .link-view-banner a {
   color: var(--mantine-color-dark-0);
@@ -834,4 +849,40 @@
 .link-view-dead p {
   margin: 0 0 var(--mantine-spacing-md);
   color: var(--mantine-color-dark-2);
+}
+
+.document-header:has(.collab-status) {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--remdo-surface);
+}
+
+.collab-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  min-width: 2.5rem;
+  justify-content: center;
+  min-height: 2.5rem;
+  max-width: 10rem;
+  padding: 0 0.375rem;
+  border: 0;
+  background: transparent;
+  color: var(--notice-color);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.collab-status svg { flex: none; }
+
+.notebook-status-popover {
+  max-width: min(21rem, calc(100vw - 2rem));
+  padding: 1rem;
+  border: 1px solid var(--chrome-line);
+  border-radius: 4px;
+  background: var(--mantine-color-dark-7);
+  color: var(--chrome-text);
+  box-shadow: var(--remdo-popover-shadow);
 }

@@ -22,7 +22,7 @@ const MEMBER_ROLES: MemberRole[] = ['view', 'edit'];
 
 const LINK_ROLES: LinkRole[] = ['none', 'view'];
 
-const CAN: Record<AppRole, string> = { none: "can't open", view: 'can view', edit: 'can edit' };
+const CAN: Record<AppRole, string> = { none: 'can’t open', view: 'can view', edit: 'can edit' };
 
 const REMOVE = 'remove';
 
@@ -84,7 +84,7 @@ function LinkSection({ notebook, link }: { notebook: NotebookEntry; link: Notebo
       const changed = await apply();
       setState({ status: 'success', message: changed.role === 'view' ? done : 'The link no longer opens this notebook.' });
     } catch (failure) {
-      setState({ status: 'error', message: failure instanceof Error ? failure.message : 'Could not change the link.' });
+      setState({ status: 'error', message: failure instanceof Error ? failure.message : 'Couldn’t change the link.' });
     }
   };
 
@@ -216,7 +216,7 @@ export function NotebookShareDialog({ notebookId, onClose }: { notebookId: strin
         setState({ status: 'no-account', address: recipient });
         return;
       }
-      const message = failure instanceof Error ? failure.message : 'Could not add access.';
+      const message = failure instanceof Error ? failure.message : 'Couldn’t add access.';
       setState({ status: 'error', message: `${recipient}: ${message}` });
     }
   };
@@ -236,14 +236,14 @@ export function NotebookShareDialog({ notebookId, onClose }: { notebookId: strin
   const changeRole = (member: NotebookMember, next: MemberRole) => changeMember(member, async (entry) => {
     const changed = await entry.shareWith(member.email, next);
     return `${changed.email} ${CAN[changed.role]} this notebook.`;
-  }, 'Could not change access.');
+  }, 'Couldn’t change access.');
 
   const removeMember = (member: NotebookMember) => changeMember(member, async (entry) => {
     await entry.removeMember(member.memberUserId);
     // Their row, the select that had focus included, is gone.
     emailInputRef.current?.focus();
     return `${member.email} no longer has access.`;
-  }, 'Could not remove access.');
+  }, 'Couldn’t remove access.');
 
   return (
     <RemdoDialog onClose={onClose} title={`Share “${name}”`}>
@@ -391,7 +391,7 @@ function YourAppsAndTokens({ notebookId }: { notebookId: string }) {
       const changed = await setRole(next);
       setChange({ status: 'success', message: `Your apps ${CAN[changed.role]} this notebook.` });
     } catch {
-      setChange({ status: 'error', message: 'Could not change what your apps can do.' });
+      setChange({ status: 'error', message: 'Couldn’t change what your apps can do.' });
     }
   };
 

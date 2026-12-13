@@ -62,7 +62,7 @@ Commands run from outline children use their capability's boundary rules:
 1. [Insertion](./insertion.md) owns `Enter`.
 2. [Deletion](./deletion.md) owns `Backspace` and `Delete`.
 3. [Indentation](./indentation.md) owns indent and outdent.
-4. [Reordering](./reordering.md) owns directional movement.
+4. [Reordering](./reordering.md) owns directional movement and pointer placement.
 
 Commands from the [location header](./location-header.md) use its rules. A command may
 show brief non-modal feedback at a boundary, but its owning specification

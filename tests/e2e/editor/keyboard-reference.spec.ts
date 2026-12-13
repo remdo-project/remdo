@@ -27,6 +27,7 @@ async function shownChord(page: Page, action: string): Promise<string> {
 
 test.describe('Keyboard reference', () => {
   test('sits in the document header and opens below it without covering the header controls', async ({ page, editor }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
     await editor.load('flat');
 
     const header = documentShell(page).locator('.document-header');
@@ -37,6 +38,8 @@ test.describe('Keyboard reference', () => {
     const controlBox = (await toggle(page).boundingBox())!;
     const panelBox = (await reference(page).boundingBox())!;
     const searchBox = (await header.getByRole('combobox', { name: 'Search document' }).boundingBox())!;
+    expect(panelBox.x).toBeGreaterThanOrEqual(0);
+    expect(panelBox.x + panelBox.width).toBeLessThanOrEqual(320);
     expect(panelBox.y).toBeGreaterThanOrEqual(controlBox.y + controlBox.height);
     expect(panelBox.y).toBeGreaterThanOrEqual(searchBox.y + searchBox.height);
   });

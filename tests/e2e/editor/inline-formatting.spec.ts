@@ -81,6 +81,15 @@ async function richLabel(page: Page) {
   });
 }
 
+test('shows inline strikethrough on its own and combined with underline', async ({ page, editor }) => {
+  await editor.load('editor-showcase');
+  const struck = input(page).getByText('strike', { exact: true });
+  await expect(struck).toHaveCSS('text-decoration-line', 'line-through');
+  await selectInlineRange(page, 'strike', 0, 6);
+  await page.keyboard.press('ControlOrMeta+u');
+  await expect(struck).toHaveCSS('text-decoration-line', 'underline line-through');
+});
+
 test('formats only the selected phrase, retains the range for repeated actions, and isolates undo steps', async ({ page, editor }) => {
   await editor.load('flat');
   await label(page, 'before selected after');

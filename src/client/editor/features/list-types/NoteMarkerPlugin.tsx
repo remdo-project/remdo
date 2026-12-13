@@ -4,7 +4,7 @@ import { $getNodeByKey, mergeRegister } from 'lexical';
 import { useEffect } from 'react';
 
 import { $getListItemByKey, getContentSiblings } from '#client/editor/outline/list-structure';
-import { noteMarkerAttributes } from '#client/editor/outline/note-marker-attributes';
+import { noteMarkerAttributes, numberColumnWidth } from '#client/editor/outline/note-marker-attributes';
 import { $noteMarkerViews, setAttributes } from './note-marker';
 
 /** Numbers notes, which depends on their siblings; each note's other marker attributes are written as
@@ -24,7 +24,9 @@ export function NoteMarkerPlugin() {
         }
         for (const list of lists.values()) {
           const notes = getContentSiblings(list);
-          $noteMarkerViews(notes).forEach((view, index) => {
+          const views = $noteMarkerViews(notes);
+          editor.getElementByKey(list.getKey())?.style.setProperty('--number-column-width', numberColumnWidth(views));
+          views.forEach((view, index) => {
             const element = editor.getElementByKey(notes[index]!.getKey());
             if (element instanceof HTMLElement) setAttributes(element, { 'data-number': noteMarkerAttributes(view)['data-number'] });
           });

@@ -82,10 +82,10 @@ export const editorBoundaries = {
     { from: { element: { type: 'keymap' } },
       allow: { to: { element: { type: ['foundation'] } } } },
     { from: { element: { type: 'triggers' } },
-      allow: { to: { element: { type: ['outline', 'runtime'] } } } },
+      allow: { to: { element: { type: ['foundation', 'outline', 'runtime'] } } } },
     // The app surface re-exports editor APIs for the app.
     { from: { element: { type: 'view' } },
-      allow: { to: { element: { type: ['outline', 'features-zoom', 'runtime'] } } } },
+      allow: { to: { element: { type: ['foundation', 'outline', 'features-zoom', 'runtime'] } } } },
     { from: { element: { type: 'menu' } },
       allow: { to: { element: { type: ['foundation', 'outline', 'runtime', 'triggers', 'view', 'features-list-types', 'features-folding'] } } } },
     { from: { element: { type: 'mobile-toolbar' } },
