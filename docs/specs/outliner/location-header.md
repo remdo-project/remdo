@@ -6,10 +6,8 @@ present on [Home](./home.md) and in every document view, separately from ancesto
 
 ## Content
 
-The header presents the current location as the page heading, below the
-[breadcrumb](./zoom.md#breadcrumbs) and set larger than editor-note text. Its
-owned body sits closer to the heading than to the child outline. Its content and
-editing depend on the location:
+The header presents the current location as the page heading, set larger than
+editor-note text. Its content and editing depend on the location:
 
 - Home displays the read-only heading **Home**.
 - A [document root](./note-model.md#definitions) displays its own text as the document name and offers

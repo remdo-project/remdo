@@ -1,5 +1,5 @@
 import { expect, isolatedTest as test } from '#editor/fixtures';
-import { editorLocator, homeZoomBreadcrumb, homeView, noteRow as row, setCaretAtText } from '#editor/locators';
+import { editorLocator, homeZoomBreadcrumb, homeView, noteRow as row, setCaretAtText, zoomBreadcrumbs } from '#editor/locators';
 import { createUserNotebook } from '../_support/documents';
 import { openNoteMenu } from './_support/menu';
 import { createEditorDocumentPath } from './_support/routes';
@@ -14,6 +14,23 @@ test.describe('Document layout', () => {
     expect(note2.y - note1.y).toBeCloseTo(32, 0);
     expect(note3.y - note2.y).toBeCloseTo(32, 0);
     expect(note3.x - note2.x).toBeCloseTo(32, 0);
+  });
+
+  test('starts the breadcrumb, the location heading, and note bullets on one edge', async ({ page, editor }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await editor.load('flat');
+
+    const edges = await page.evaluate(() => {
+      const left = (selector: string) => document.querySelector(selector)!.getBoundingClientRect().left;
+      const note = document.querySelector('.editor-root li.list-item')!;
+      return {
+        breadcrumb: left('[data-zoom-crumb="home"]'),
+        heading: left('.location-header-title'),
+        bullet: note.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(note, '::before').left),
+      };
+    });
+    expect(edges.breadcrumb).toBeCloseTo(edges.bullet, 0);
+    expect(edges.heading).toBeCloseTo(edges.bullet, 0);
   });
 
   test('keeps the following note in place when indenting a single-line note', async ({ page, editor }) => {
@@ -63,7 +80,9 @@ test.describe('Document layout', () => {
     await page.goto(createEditorDocumentPath(notebook));
     await editorLocator(page).locator('.editor-input').first().waitFor();
 
+    const crumb = zoomBreadcrumbs(page).locator('[data-zoom-crumb="document"]');
     const title = page.getByRole('heading', { level: 1 });
+    await expect(crumb).toBeVisible();
     await expect(title).toBeVisible();
     const overflow = await page.evaluate(() => ({
       header: window.document.querySelector<HTMLElement>('.document-header')!.scrollWidth -
@@ -71,29 +90,31 @@ test.describe('Document layout', () => {
       page: window.document.documentElement.scrollWidth - window.document.documentElement.clientWidth,
     }));
     expect(overflow).toEqual({ header: 0, page: 0 });
-    const box = (await title.boundingBox())!;
-    expect(box.x + box.width).toBeLessThanOrEqual(375);
+    for (const element of [crumb, title]) {
+      const box = (await element.boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(375);
+    }
   });
 
-  test('stacks the editing toolbar and search controls without horizontal overflow on narrow screens', async ({ page, editor }) => {
+  test('stacks the breadcrumb and search controls without horizontal overflow on narrow screens', async ({ page, editor }) => {
     await editor.load('basic');
     await page.setViewportSize({ width: 375, height: 812 });
     await editorLocator(page).locator('.editor-input').first().waitFor();
 
     const shell = editorLocator(page)
       .locator('xpath=ancestor-or-self::*[contains(@class,"document-editor-shell")]');
-    const editing = shell.getByRole('toolbar', { name: 'Document editing' });
+    const breadcrumbs = shell.locator('.document-header-breadcrumbs');
     const actions = shell.locator('.document-header-actions');
-    await expect(editing).toBeVisible();
+    await expect(breadcrumbs).toBeVisible();
     await expect(actions).toBeVisible();
 
-    const [editingBox, actionsBox] = await Promise.all([
-      editing.boundingBox(),
+    const [breadcrumbsBox, actionsBox] = await Promise.all([
+      breadcrumbs.boundingBox(),
       actions.boundingBox(),
     ]);
-    expect(editingBox).not.toBeNull();
+    expect(breadcrumbsBox).not.toBeNull();
     expect(actionsBox).not.toBeNull();
-    expect(actionsBox!.y).toBeGreaterThanOrEqual(editingBox!.y + editingBox!.height);
+    expect(actionsBox!.y).toBeGreaterThanOrEqual(breadcrumbsBox!.y + breadcrumbsBox!.height);
 
     const overflow = await page.evaluate(() => ({
       header: document.querySelector<HTMLElement>('.document-header')!.scrollWidth -
