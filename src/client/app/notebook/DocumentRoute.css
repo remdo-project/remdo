@@ -18,13 +18,11 @@
   gap: var(--mantine-spacing-md);
 }
 
-.document-header-editing {
+/* Starts on the note bullets' edge, in line with the location heading. */
+.document-header-breadcrumbs {
   flex: 1;
   min-width: 0;
-}
-
-.document-header-editing:empty {
-  display: none;
+  padding-inline-start: var(--remdo-indent);
 }
 
 .document-header-actions {
@@ -34,7 +32,6 @@
   gap: 1.5rem;
   min-height: 2.5rem;
   flex-shrink: 0;
-  margin-inline-start: auto;
 }
 
 .document-header-search {
@@ -460,27 +457,16 @@
   letter-spacing: -0.025rem;
 }
 
-/* The breadcrumbs and heading start on the note bullets' edge, where a zoomed
-   note's heading draws its bullet. The menu button, styled with the other document
-   menu buttons below, takes the gutter to its left through a negative margin, so
-   revealing it shifts nothing. */
-.location-breadcrumbs,
-.location-header {
-  --location-edge: calc(var(--remdo-body-inset) + var(--remdo-indent));
-}
-
-.location-breadcrumbs {
-  padding: 0 var(--remdo-body-inset) 0.25rem var(--location-edge);
-  color: var(--mantine-color-dark-2);
-  font-size: var(--mantine-font-size-sm);
-}
-
+/* The heading starts on the note bullets' edge, where a zoomed note's heading
+   draws its bullet. The menu button, styled with the other document menu buttons
+   below, takes the gutter to its left through a negative margin, so revealing it
+   shifts nothing. */
 .location-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 1rem;
-  padding: 0 var(--remdo-body-inset) 0 var(--location-edge);
+  padding: 0 var(--remdo-body-inset) 0 calc(var(--remdo-body-inset) + var(--remdo-indent));
 }
 
 .location-header-heading {
@@ -565,6 +551,16 @@
     outline: 2px solid Highlight;
     outline-offset: 2px;
   }
+}
+
+.location-header-toolbar {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.location-header-toolbar:empty {
+  display: none;
 }
 
 .home-search-empty {

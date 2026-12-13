@@ -8,27 +8,30 @@ const toolbar = (page: Page) => page.getByRole('toolbar', { name: 'Document edit
 const input = (page: Page) => editorLocator(page).locator('.editor-input');
 
 for (const width of [1280, 390]) {
-  test(`leads the document toolbar above both location titles at ${width}px`, async ({ page, editor }) => {
+  test(`places the toolbar beside or below both location titles at ${width}px`, async ({ page, editor }) => {
     await page.setViewportSize({ width, height: 900 });
     await editor.load('tree-complex');
 
     const checkLayout = async (firstChild: string) => {
       await expect(toolbar(page)).toBeVisible();
       await expect(toolbar(page)).toHaveCount(1);
-      await expect.poll(() => toolbar(page).evaluate((element, { firstChild }) => {
+      await expect.poll(() => toolbar(page).evaluate((element, { firstChild, width }) => {
         const title = document.querySelector('.location-header-title, [data-zoom-root]')!;
-        const search = document.querySelector('.document-header-search')!.getBoundingClientRect();
+        const text = document.createRange();
+        text.selectNodeContents(title);
+        const titleRect = text.getBoundingClientRect();
         const bar = element.getBoundingClientRect();
         const child = Array.from(document.querySelectorAll('li.list-item:not(.list-nested-item)'))
           .find(row => row.textContent === firstChild)!.getBoundingClientRect();
+        const correctPlacement = width === 1280
+          ? titleRect.right < bar.left && titleRect.top < bar.bottom && bar.top < titleRect.bottom
+          : titleRect.bottom <= bar.top;
         return {
-          inDocumentToolbar: element.closest('.document-header') !== null,
-          beforeSearch: bar.right <= search.left || bar.bottom <= search.top,
-          aboveTitle: bar.bottom <= title.getBoundingClientRect().top,
+          correctPlacement,
           aboveChild: child.height > 0 && bar.bottom <= child.top,
           pageWidth: document.documentElement.scrollWidth,
         };
-      }, { firstChild })).toEqual({ inDocumentToolbar: true, beforeSearch: true, aboveTitle: true, aboveChild: true, pageWidth: width });
+      }, { firstChild, width })).toEqual({ correctPlacement: true, aboveChild: true, pageWidth: width });
     };
     const checkControls = async () => {
       await expect.poll(() => page.evaluate(() => {
@@ -46,12 +49,19 @@ for (const width of [1280, 390]) {
     await checkLayout('note3');
     await setCaretAtText(page, 'note3');
 
-    // A wrapping rich title must keep the note controls on its children's rows.
-    const longTitle = 'A title that stays editable while it wraps under the toolbar. '.repeat(4);
+    // Editing a wrapping rich title must keep the controls clear of its text
+    // and children; shrinking it and leaving zoom must release the space.
+    const longTitle = 'A title that stays editable while the toolbar sits beside it. '.repeat(4);
     await page.evaluate(async text => {
       await globalThis.__remdoTestBridges!.list()[0]!.updateNoteText('note2', text);
     }, longTitle);
     await expect(input(page).locator('[data-zoom-root]')).toHaveText(longTitle);
+    await checkLayout('note3');
+    await checkControls();
+    await page.evaluate(async () => {
+      await globalThis.__remdoTestBridges!.list()[0]!.updateNoteText('note2', 'note2');
+    });
+    await expect(input(page).locator('[data-zoom-root]')).toHaveText('note2');
     await checkLayout('note3');
     await checkControls();
     await clearZoom(page);
@@ -59,7 +69,7 @@ for (const width of [1280, 390]) {
   });
 }
 
-test('aligns the zoom root menu button with its bullet on the enlarged heading row', async ({ page, editor }) => {
+test('aligns the zoom root menu button with its bullet while the toolbar stretches the enlarged heading row', async ({ page, editor }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await editor.load('tree');
   await page.goto(createEditorDocumentPath(editor.docId, 'note2'));
@@ -70,17 +80,21 @@ test('aligns the zoom root menu button with its bullet on the enlarged heading r
   const geometry = await page.evaluate(() => {
     const row = document.querySelector<HTMLElement>('[data-zoom-root]')!;
     const rowRect = row.getBoundingClientRect();
-    const noteRect = Array.from(document.querySelectorAll('li.list-item:not(.list-nested-item)'))
-      .find(item => item.textContent === 'note3')!.getBoundingClientRect();
+    const { lineHeight, paddingTop, paddingBottom } = getComputedStyle(row);
     const bullet = getComputedStyle(row, '::before');
     const bulletCenter = rowRect.top + Number.parseFloat(bullet.top) + Number.parseFloat(bullet.height) / 2;
     const menu = document.querySelector('.note-controls__button--menu')!.getBoundingClientRect();
+    const textSize = (element: Element) => Number.parseFloat(getComputedStyle(element.querySelector('[data-lexical-text="true"]')!).fontSize);
+    const child = Array.from(document.querySelectorAll('li.list-item:not(.list-nested-item)'))
+      .find(item => item.textContent === 'note3')!;
     return {
-      enlarged: rowRect.height > noteRect.height,
+      enlarged: textSize(row) > textSize(child),
+      stretched: rowRect.height > [lineHeight, paddingTop, paddingBottom].reduce((sum, value) => sum + Number.parseFloat(value), 0),
       offset: Math.abs(menu.top + menu.height / 2 - bulletCenter),
     };
   });
   expect(geometry.enlarged).toBe(true);
+  expect(geometry.stretched).toBe(true);
   expect(geometry.offset).toBeLessThan(1);
 });
 

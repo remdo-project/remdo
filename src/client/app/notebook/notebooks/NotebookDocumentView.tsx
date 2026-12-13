@@ -8,7 +8,6 @@ import { Icon } from '#client/ui/Icon';
 import { useDocumentSearchModel } from '#client/app/notebook/useDocumentSearchModel';
 import { useDocumentSearchShortcut } from '#client/app/notebook/useDocumentSearchShortcut';
 import Editor from '#client/editor/shell/Editor';
-import { ZoomBreadcrumbs } from '#client/editor/view/app-surface';
 import type { EnterOutline } from '#client/editor/view/app-surface';
 import { KeyboardReference } from '#client/editor/shell/KeyboardReference';
 import { EditorViewProvider, useEditorViewActions, useEditorSession, useZoomPath } from '#client/editor/view/EditorViewProvider';
@@ -169,10 +168,12 @@ function NotebookDocument({ notebook, notebooks, zoomed, onAccessDenied, onClose
   return (
     <div className="document-editor-shell" data-menu-target={activeMenuTarget} ref={shellRef}>
       <DocumentToolbar
-        editingToolbarHidden={search.searchModeActive}
+        documentLabel={label}
         keyboardReference={<KeyboardReference onClose={focusEditorInput} />}
-        onEditingToolbarHostChange={setEditingToolbarHost}
+        onSelectHome={onClose}
+        onSelectNoteId={requestZoomNoteId}
         onStatusHostChange={setStatusHost}
+        path={zoomPath}
         searchControl={<DocumentSearchInput model={search} />}
         shareControl={sharing && (
           <TooltipTrigger>
@@ -191,7 +192,6 @@ function NotebookDocument({ notebook, notebooks, zoomed, onAccessDenied, onClose
           </TooltipTrigger>
         )}
       />
-      <ZoomBreadcrumbs className="location-breadcrumbs" docLabel={label} path={zoomPath} onSelectHome={onClose} onSelectNoteId={requestZoomNoteId} showCurrent={search.searchModeActive} zoomed={zoomed} />
       {!zoomed && (
         <div className="location-header" onFocus={targetHeader} onPointerMove={targetHeader}>
           <div className="location-header-heading">
@@ -235,6 +235,11 @@ function NotebookDocument({ notebook, notebooks, zoomed, onAccessDenied, onClose
               />
             )}
           </div>
+          <div
+            className="location-header-toolbar"
+            ref={setEditingToolbarHost}
+            style={{ visibility: search.searchModeActive ? 'hidden' : undefined }}
+          />
           <ActionTooltip label="Markdown source">
             <ToggleButton
               aria-label="Markdown source"
