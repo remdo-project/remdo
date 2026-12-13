@@ -243,6 +243,12 @@ Later:
   remains tracked at that implementation; distinguish loaded lookup from cold
   document acquisition.
 
+- **Note menu checks.** While the [menu](specs/outliner/menu.md) is open, each
+  edit rereads its note and dry-runs each list type, each over the whole
+  document. Measure it on large documents with a collaborator editing; if it
+  shows, give the editor session one read answering all of them, rather than
+  repeating the list-type rules in the menu.
+
 - **Server capacity under load.** Measure a production image under a burst of
   concurrent [MCP](specs/integrations/mcp.md) saves alongside simulated editors:
   peak memory per process, CPU, and save latency across document sizes. Use the
