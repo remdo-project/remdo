@@ -72,28 +72,23 @@ The comparison does not monitor subsequent deployments.
 ### User feedback
 
 Home and document views place page-wide notices below the site header, before
-the document toolbar. Independent notices stack in order of urgency and clear
-individually. Related consequences share one notice. A field, dialog, search
-group or pane owns feedback specific to its task. An unavailable destination
-explains recovery in place.
+the document toolbar. Notices stack by urgency and clear individually; related
+consequences share one notice. A field, dialog, search group, or pane shows
+feedback about its own task.
 
-Status uses words and symbols with color: blue for information, green for
-confirmed success, amber for degraded protection or an action needed before
-leaving, and red for failure or imminent loss. A changing notice preserves
-editing focus and selection. Its announcement contains the outcome or
-instruction and excludes token values.
+Status pairs words and symbols with color: blue for information, green for
+success, amber for reduced protection or an action needed before leaving, and
+red for failure or imminent loss. A changing notice keeps editing focus and
+selection.
 
-The notebook status control exposes save and connection details by keyboard and
-touch. An unavailable offline copy alone shows an amber icon. Its details
-explain the limitation and indicate when the server has acknowledged the edits.
-Diagnostics appear in these details alongside the save state. Waiting
-offline edits announce the interruption once and retain their warning through
-reconnect until acknowledged. A [file refusal](#notebook-document-state)
-supersedes a transport acknowledgement. When pending edits have neither a server
-acknowledgement nor an available offline copy during interruption, the
-banner says **Keep this tab open**. While its notice is visible, the toolbar
-uses the status symbol alone. When the notice scrolls away, the control shows
-its short consequence or action.
+The notebook status control in the document toolbar opens its details:
+
+- With no offline copy and nothing at risk, it shows only an amber icon.
+- Offline edits keep their warning after reconnecting until the server has
+  them; a [refused save](#notebook-document-state) outranks a connection.
+- Unsaved edits with no offline copy show **Keep this tab open**.
+- While a notice is visible the control shows only its icon, and its label
+  once the notice scrolls away.
 
 ### Public Pages
 
