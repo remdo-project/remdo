@@ -77,6 +77,13 @@ const REF_FIELDS = ['target', 'parent', 'sibling', 'through'] as const;
 /** Operations the server applies to the saved file: Ensure ID needs the notebook's other IDs, Set content its file. */
 const FILE_OPERATIONS = new Set<NoteOperation['op']>(['ensureId', 'setContent']);
 
+/**
+ * Whether the operation needs the saved file even to dry-run: the document as the editor shows it
+ * answers the rest, but replacements match the file's own spelling.
+ */
+const needsFile = (operation: NoteOperation, dryRun: boolean) =>
+  FILE_OPERATIONS.has(operation.op) && (!dryRun || operation.replacements !== undefined || operation.contentEncoding === 'base64');
+
 const NO_SERVER: NotesRoute = {
   read: () => Promise.reject(new NoteRefusal('UNAVAILABLE', 'No server reads notes here.')),
   call: () => Promise.reject(new NoteRefusal('UNAVAILABLE', 'No server applies calls here.')),
@@ -307,7 +314,7 @@ export function createLexicalEditorSessionRuntime({
     call: async (operations, options): Promise<CallResult> => {
       requireAvailable();
       requireEditable();
-      if (operations.some((operation) => FILE_OPERATIONS.has(operation.op))) {
+      if (operations.some((operation) => needsFile(operation, options.dryRun === true))) {
         operations.forEach((operation, index) => {
           for (const field of REF_FIELDS) if (operation[field] !== undefined) requireInDocument(operation[field], field, index);
         });

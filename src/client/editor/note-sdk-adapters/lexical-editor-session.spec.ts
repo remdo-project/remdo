@@ -138,6 +138,34 @@ describe('lexical editor session', () => {
     expect(remdo).toMatchDocument('- note1\n- note2\n- note3');
   });
 
+  it('dry-runs Ensure ID and Set content on the document as it shows, saving nothing, unless replacements need the file', meta({ fixture: 'flat' }), async ({ remdo }) => {
+    const log: string[] = [];
+    const server: NotesRoute = {
+      read: async () => Promise.reject(new Error('unexpected read')),
+      call: async (operations, options) => {
+        log.push(`server call ${operations.map(({ op }) => op).join(',')}`);
+        return { results: [{ ref: operations[0]!.target! }], changes: [], revision: null, dryRun: options.dryRun === true };
+      },
+    };
+    const persist = async () => {
+      log.push('persist');
+    };
+    const runtime = createLexicalEditorSessionRuntime({ editor: remdo.editor, docId: remdo.getCollabDocId(), server, persist });
+    onTestFinished(runtime.dispose);
+    runtime.start();
+    runtime.setSourceReady(true);
+    const { document, note } = runtime.editorSession;
+
+    await expect(note('note2').ensureId({ dryRun: true })).resolves.toMatchObject({ changed: true });
+    await expect(document.setContent({ content: '- note1\n- note2\n- note3\n' }, { dryRun: true })).resolves.toEqual({ changed: false });
+    await expect(document.setContent({ content: '- note1\n' }, { dryRun: true })).resolves.toEqual({ changed: true });
+    expect(log).toEqual([]);
+    expect(remdo).toMatchDocument('- note1\n- note2\n- note3');
+
+    await document.setContent({ replacements: [{ old: 'note3', new: 'x' }] }, { dryRun: true });
+    expect(log).toEqual(['persist', 'server call setContent']);
+  });
+
   it('refuses notes of other notebooks, and saves before the server serves what needs the file', meta({ fixture: 'flat' }), async ({ remdo }) => {
     const log: string[] = [];
     const server: NotesRoute = {

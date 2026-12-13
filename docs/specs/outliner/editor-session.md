@@ -28,7 +28,9 @@ An editor session reads and changes the open document's notes through the
   Ensure ID, need the notebook's file. The host saves the open document's
   edits, then the server's notes API serves them; when it can't save them, such
   as while collaboration is disconnected, they're refused as unavailable at
-  once. **Deterministic.** Their changes reach the editor through
+  once. A dry run of Ensure ID, or of Set content given content, applies to the
+  document as the editor shows it and saves nothing; only replacements need the
+  file's own spelling. **Deterministic.** Their changes reach the editor through
   collaboration, so a reference Ensure ID gives may be refused as not found
   until then.
 
