@@ -82,10 +82,8 @@ describe('browser error reporting', () => {
     });
     expect(request.body).not.toContain('private-');
 
-    // The browser's global error hook, called directly: a dispatched error event
-    // would also reach the test runner's own unhandled-error listener.
     // Without an error object, the report's only frame is named by the page URL.
-    window.onerror!('uncaught failure', location.href, 1, 1);
+    window.dispatchEvent(new ErrorEvent('error', { message: 'uncaught failure', filename: location.href }));
 
     await vi.waitFor(() => expect(sent).toHaveLength(2));
     expect(reportedEvent(sent[1]!)).toMatchObject({

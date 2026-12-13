@@ -79,6 +79,12 @@
       "enabled": false,
     },
     {
+      // TODO(deps): retry react-aria past 3.53.1 with react-aria-components past 1.22.1 once a ComboBox input keeps Home and End for its caret while suggestions are open and Home keeps an overflowing menu's first header in view; 3.54.0 takes Home and End for option focus and scrolls that header out.
+      // Probe: remove this rule and the exact react-aria catalog pin, then run the note-menu and sharing-suggestions E2E specs on the update, press Home and End in the share dialog's email field with suggestions open, and press Home in a note menu that overflows a 320x480 window.
+      "matchPackageNames": ["react-aria", "react-aria-components"],
+      "enabled": false,
+    },
+    {
       // TODO(deps): retry TypeScript 7 once typescript-eslint accepts it; its peer range stops below 6.1 (typescript-eslint#10940).
       // Probe: remove this rule, then run typecheck and lint:code on the update.
       "matchPackageNames": ["typescript"],
