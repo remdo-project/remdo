@@ -305,6 +305,14 @@ class DelegatedAccessTests(TestCase):
         self.assertEqual(self.account(renewed.json()["access_token"]).status_code, 200)
         self.assertEqual(self.refresh(tokens["refresh_token"]).status_code, 400)
 
+    def test_a_password_change_leaves_a_grant_connected(self):
+        tokens = self.grant()
+        self.user.set_password("pw-changed-987654321")
+        self.user.save()
+        self.assertEqual(self.account(tokens["access_token"]).status_code, 200)
+        renewed = self.refresh(tokens["refresh_token"])
+        self.assertEqual(renewed.status_code, 200, renewed.content[:500])
+
     def test_connected_apps_lists_and_revokes_a_grant(self):
         tokens = self.grant()
         self.client.force_login(self.user)
