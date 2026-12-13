@@ -12,6 +12,10 @@ const listTypeOptions = [
   { type: 'bullet' as const, label: 'Bulleted list', id: 'list-bullet' },
 ];
 
+const ignore = () => {};
+// Until the menu shows, its shortcut keys still stop there, or they would type into the note.
+const PENDING_ACTIONS = { foldViewToLevel: ignore, toggleFold: ignore, zoom: ignore, zoomOut: ignore };
+
 const renderShortcutLabel = (label: string, shortcut: string) => {
   const lowerLabel = label.toLowerCase();
   const lowerShortcut = shortcut.toLowerCase();
@@ -75,10 +79,10 @@ export function NoteMenu({ noteId, session, editorRoot, closeMenu, focusRoot, ed
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (!state) return;
+      if (state === null) return;
       const active = document.activeElement;
       if (active instanceof Node && editorRoot?.contains(active)) {
-        handleNoteMenuShortcut(event, actions);
+        handleNoteMenuShortcut(event, state ? actions : PENDING_ACTIONS);
       }
     };
     document.addEventListener('keydown', handleKeyDown);

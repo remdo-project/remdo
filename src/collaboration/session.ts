@@ -123,8 +123,8 @@ export class CollabSession {
    * rejects at once while disconnected, when the hub can't hear the request.
    */
   persist(): Promise<void> {
-    if (!this.provider) return Promise.resolve();
-    if (this.state.connectionStatus !== 'connected') return Promise.reject(new Error('Collaboration is not connected.'));
+    if (!this.enabled) return Promise.resolve();
+    if (!this.provider || this.state.connectionStatus !== 'connected') return Promise.reject(new Error('Collaboration is not connected.'));
     return requestPersistence(this.provider);
   }
 

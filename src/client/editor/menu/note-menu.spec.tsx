@@ -130,7 +130,8 @@ describe('quick action menu (docs/specs/outliner/menu.md)', () => {
 
     await remdo.dispatchCommand(OPEN_NOTE_MENU_COMMAND, undefined);
     await vi.waitFor(() => expect(read).toHaveBeenCalled());
-    fireEvent.keyDown(remdo.editor.getRootElement()!, { key: 'z' });
+    // A shortcut key it held back must not type into the note either.
+    expect(fireEvent.keyDown(remdo.editor.getRootElement()!, { key: 'z' })).toBe(false);
     await new Promise((resolve) => setTimeout(resolve, 50));
 
     expect(getNoteElement(remdo, 'note2')).not.toHaveAttribute('data-zoom-root');

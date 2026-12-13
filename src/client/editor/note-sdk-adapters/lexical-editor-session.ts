@@ -301,7 +301,7 @@ export function createLexicalEditorSessionRuntime({
         const $foldedOf = (id: NoteId) => (folded ??= $foldedNotes()).get(id);
         return readNotes(tree, docId, cacheId, { depth: options.depth ?? 1, runs: options.runs, viewing: !editor.isEditable(), folded: $foldedOf });
       });
-      if (read === null) throw new NoteRefusal('NOT_FOUND', `ref: no note is ${ref}.`);
+      if (read === null) throw new NoteRefusal('NOT_FOUND', `ref: no note of the open document is ${ref}.`);
       return read;
     },
     call: async (operations, options): Promise<CallResult> => {
@@ -323,7 +323,7 @@ export function createLexicalEditorSessionRuntime({
           const ref = operation[field];
           if (ref === undefined) continue;
           const cacheId = localOf(tree, ref);
-          if (cacheId === undefined) throw new NoteRefusal('NOT_FOUND', `${field}: no note is ${ref}.`, index);
+          if (cacheId === undefined) throw new NoteRefusal('NOT_FOUND', `${field}: no note of the open document is ${ref}.`, index);
           mapped[field] = cacheId;
         }
         return mapped as unknown as TreeOperation;
