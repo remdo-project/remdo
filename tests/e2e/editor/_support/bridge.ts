@@ -33,19 +33,20 @@ function resolveExpectedDocId(page: Page): string | null {
 
 async function runWithRemdoTest(page: Page, action: RemdoTestAction): Promise<unknown> {
   const expectedDocId = resolveExpectedDocId(page);
-  // The editor publishes its bridge only after collaboration syncs, which a
-  // stalled API on a loaded CI runner has delayed by several seconds.
-  await page.waitForFunction((expectedDocId) => {
-    const bridges = globalThis.__remdoTestBridges?.list() ?? [];
-    return expectedDocId ? bridges.some((b) => b.getCollabDocId() === expectedDocId) : bridges.length > 0;
-  }, expectedDocId);
   return page.evaluate(async ({ action, expectedDocId, testDocumentModule }) => {
-    const bridges = globalThis.__remdoTestBridges?.list() ?? [];
-    const api = expectedDocId
-      ? bridges.find((b) => b.getCollabDocId() === expectedDocId)
-      : bridges[0];
-    if (!api) {
-      throw new Error(`remdo bridge is not available for doc ${expectedDocId ?? '<any>'}`);
+    const findApi = () => {
+      const bridges = globalThis.__remdoTestBridges?.list() ?? [];
+      return expectedDocId ? bridges.find((b) => b.getCollabDocId() === expectedDocId) : bridges[0];
+    };
+    // The editor publishes its bridge only after collaboration syncs, which a
+    // stalled API on a loaded CI runner has delayed by several seconds, so only
+    // the test timeout bounds this wait.
+    let api = findApi();
+    while (!api) {
+      await new Promise((resolve) => {
+        globalThis.setTimeout(resolve, 20);
+      });
+      api = findApi();
     }
 
     if (action.kind === 'getEditorState') {

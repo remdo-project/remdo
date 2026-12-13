@@ -35,7 +35,6 @@ let linkKey: string | undefined;
 let holdAuthorize: Promise<void> | undefined;
 let sessionHeaders: Array<Record<string, string | string[] | undefined>>;
 let holdSession: Promise<void> | undefined;
-let resetReusedConnections: boolean;
 const servedConnections = new WeakSet<Socket>();
 const runtimeCleanup: Array<() => void> = [];
 let stores: Uint8Array[];
@@ -55,7 +54,7 @@ const backend = createServer((request, response) => {
   void (async () => {
     // Uvicorn closes a connection idle for its keep-alive timeout; a request
     // sent on it at that moment is answered with a reset.
-    if (resetReusedConnections && servedConnections.has(request.socket)) {
+    if (servedConnections.has(request.socket)) {
       request.socket.resetAndDestroy();
       return;
     }
@@ -125,7 +124,6 @@ beforeEach(async () => {
   authorizeStatus = 200;
   authorizeBody = undefined;
   sessionStatus = 200;
-  resetReusedConnections = false;
   storeStatus = 200;
   failedDocument = undefined;
   refusedDocument = undefined;
@@ -1056,7 +1054,6 @@ it.each([
 });
 
 it('opens document-list sockets after Django closes the connection an earlier session check used', async () => {
-  resetReusedConnections = true;
   for (let attempt = 0; attempt < 2; attempt++) {
     const { socket, status } = await openDocumentListSocket({ Cookie: 'user=alice', Origin: 'http://remdo.test' });
     expect(status).toBe(101);
