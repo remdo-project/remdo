@@ -265,6 +265,13 @@ Later:
 
 ### Operations
 
+- **Refused saves before the server.** The
+  [editor session](specs/outliner/editor-session.md#notes) refuses what needs
+  the saved file as unavailable whenever saving fails, so a caller can't tell a
+  save the hub refused, which retrying won't fix, from a lost connection. Give
+  the persistence request typed failures and refuse a refused save with its own
+  code.
+
 - **Durable collaboration acknowledgements.** [Synced](architecture.md#hydration-vs-sync) currently acknowledges
   receipt in the collaboration server before SQL persistence. The accepted crash
   window can lose acknowledged edits and grows during database outages. Design

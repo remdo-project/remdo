@@ -288,8 +288,8 @@ export function createLexicalEditorSessionRuntime({
   const saveFile = async () => {
     try {
       await persist();
-    } catch {
-      throw new NoteRefusal('UNAVAILABLE', 'The document could not be saved, so its file is behind it.');
+    } catch (error) {
+      throw new NoteRefusal('UNAVAILABLE', 'The document could not be saved, so its file is behind it.', null, {}, { cause: error });
     }
   };
 

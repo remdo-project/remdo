@@ -122,7 +122,8 @@ describe('lexical editor session', () => {
     runtime.start();
     runtime.setSourceReady(true);
 
-    await expect(runtime.editorSession.note('note1').ensureId()).rejects.toMatchObject({ code: 'UNAVAILABLE' });
+    await expect(runtime.editorSession.note('note1').ensureId())
+      .rejects.toMatchObject({ code: 'UNAVAILABLE', cause: expect.objectContaining({ message: 'Collaboration is not connected.' }) });
     expect([server.read, server.call].map((spy) => spy.mock.calls.length)).toEqual([0, 0]);
   });
 

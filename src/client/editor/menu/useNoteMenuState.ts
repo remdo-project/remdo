@@ -34,24 +34,26 @@ export function useNoteMenuState(session: EditorSession, noteId: NoteId): NoteMe
       let state: NoteMenuState | null;
       let failure: unknown = null;
       try {
+        // Read with the rest at the check's start, so one state describes one moment.
+        const canToggleFold = note.canToggleFold();
         const [read, ...outcomes] = await Promise.all([
           note.read({ depth: 1 }),
           ...LIST_TYPES.map((listType) => changes(note.setListType(listType, { dryRun: true }))),
         ]);
         state = {
           folded: read.kind === 'outlineNote' && (read.folded ?? false),
-          canToggleFold: note.canToggleFold(),
+          canToggleFold,
           childListTypeChanges: LIST_TYPES.filter((_, index) => outcomes[index]),
         };
       } catch (error) {
         state = null;
         if (!(error instanceof NoteRefusal)) failure = error;
       }
-      // A check that started earlier may finish later, with a view an edit since has outdated.
-      if (run === latest) {
-        // Keeping the previous view while nothing in it changed spares the menu a render per edit.
-        setKnown((known) => (known?.noteId === noteId && sameState(known.state, state) ? known : { noteId, state }));
-      }
+      // A check that started earlier may finish later, with a view or failure an edit since has
+      // outdated; a lasting failure fails the latest check too.
+      if (run !== latest) return;
+      // Keeping the previous view while nothing in it changed spares the menu a render per edit.
+      setKnown((known) => (known?.noteId === noteId && sameState(known.state, state) ? known : { noteId, state }));
       if (failure !== null) throw failure;
     };
     void check();

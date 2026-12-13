@@ -138,8 +138,9 @@ export class NoteRefusal extends Error {
     message: string,
     readonly index: number | null = null,
     readonly versions: Readonly<Record<NoteRef, string | null>> = {},
+    options?: ErrorOptions,
   ) {
-    super(message);
+    super(message, options);
     this.name = 'NoteRefusal';
   }
 }
