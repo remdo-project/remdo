@@ -1,12 +1,9 @@
 import { Buffer } from 'node:buffer';
 import { request as httpRequest } from 'node:http';
-import type { Socket } from 'node:net';
 
 export const DJANGO_REQUEST_TIMEOUT_MS = 10_000;
 // An in-flight save, the final save, and cleanup.
 export const COLLABORATION_SHUTDOWN_DEADLINE_MS = 2 * DJANGO_REQUEST_TIMEOUT_MS + 5000;
-
-const guardedSockets = new WeakSet<Socket>();
 
 // Node fetch ignores a caller-supplied Host. The internal loopback connection
 // must preserve Django's canonical public host without widening ALLOWED_HOSTS.
@@ -17,7 +14,9 @@ export function requestDjango(url: URL, options: {
   signal: AbortSignal;
 }): Promise<{ ok: boolean; status: number; body: Buffer }> {
   return new Promise((resolve, reject) => {
-    const request = httpRequest(url, options, (response) => {
+    // Node's default agent and Uvicorn both drop idle keep-alive connections
+    // after five seconds, so a pooled socket can be reset just as a request reuses it.
+    const request = httpRequest(url, { ...options, agent: false }, (response) => {
       void (async () => {
         const chunks: Buffer[] = [];
         for await (const chunk of response) chunks.push(Buffer.from(chunk));
@@ -26,8 +25,6 @@ export function requestDjango(url: URL, options: {
     });
     request.once('error', reject);
     request.on('socket', (socket) => {
-      if (guardedSockets.has(socket)) return;
-      guardedSockets.add(socket);
       // Django may answer and close before reading the whole body; Node then
       // reports the unfinished upload on the detached socket, which would
       // otherwise crash the process after the response has settled.
