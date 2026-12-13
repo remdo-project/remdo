@@ -83,12 +83,11 @@ selection.
 
 The notebook status control in the document toolbar opens its details:
 
-- With no offline copy and nothing at risk, it shows only an amber icon.
 - Offline edits keep their warning after reconnecting until the server has
   them; a [refused save](#notebook-document-state) outranks a connection.
 - Unsaved edits with no offline copy show **Keep this tab open**.
-- While a notice is visible the control shows only its icon, and its label
-  once the notice scrolls away.
+- The control shows its icon, adding its label while its notice is scrolled
+  out of view.
 
 ### Public Pages
 

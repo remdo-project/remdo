@@ -25,7 +25,10 @@ export function StatusIndicators({ portalRoot, notices, blocked }: {
       if (entry) setOutside(!entry.isIntersecting);
     });
     observer.observe(banner);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      setOutside(false);
+    };
   }, [host, title, portalRoot]);
 
   if (!portalRoot) return null;
@@ -35,11 +38,11 @@ export function StatusIndicators({ portalRoot, notices, blocked }: {
         <DialogTrigger>
           <Button aria-label={state.ariaLabel} className="collab-status" data-tone={state.tone}>
             <Icon icon={state.icon} />
-            {!state.iconOnly && (!title || !host || outside) && <span>{state.label}</span>}
+            {title && outside && <span>{state.label}</span>}
           </Button>
           <Popover className="notebook-status-popover" placement="bottom end">
             <Dialog aria-label="Notebook status">
-              {!state.iconOnly && <strong>{title ?? state.label}</strong>}
+              <strong>{title ?? state.label}</strong>
               <p>{state.detail}</p>
               {diagnostic && <p>RemDo found an internal problem. Reload the page if the outline looks wrong.</p>}
             </Dialog>

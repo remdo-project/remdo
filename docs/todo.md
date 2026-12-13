@@ -484,18 +484,6 @@ removal; an accepted interface change must still keep ChatGPT's published contra
   bindings and the other owners' keys, with checks that press what the
   reference shows.
 
-### User-facing messages
-
-- **Quiet status for routine states.** Proposal: the notebook status control
-  stops labeling routine states, “Saved”, “Saving…”, and “Connecting…” or
-  “Offline” with no edits waiting, either by showing only its icon or by
-  reserving the label's width. The label changing with every edit is read from
-  the code and not yet checked in a browser.
-
-- **Undo or confirmation.** Proposal: serious or irreversible actions offer undo
-  or confirmation, though [Access control](specs/access/access-control.md) accepts
-  that Reset link, Remove access, Disconnect, and Revoke act at once.
-
 ### UX direction
 
 These proposals guide the next UX slices; unresolved choices remain proposals

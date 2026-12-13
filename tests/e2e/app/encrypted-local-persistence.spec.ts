@@ -291,7 +291,7 @@ for (const failure of ['malformed-key', 'write-quota'] as const) {
     await expect(page.locator('.remdo-notice')).toHaveCount(0);
     await status.focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('dialog', { name: 'Notebook status' })).toHaveText('Changes are saved. This notebook won’t open offline on this device.');
+    await expect(page.getByRole('dialog', { name: 'Notebook status' })).toHaveText('Not available offlineChanges are saved. This notebook won’t open offline on this device.');
     await page.keyboard.press('Escape');
     await expect(status).toBeFocused();
   });

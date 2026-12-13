@@ -20,13 +20,13 @@ describe('notebook save feedback', () => {
   it.each(['disabled', 'error'] as const)('calls out a sole copy when local persistence is %s', (localPersistenceStatus) => {
     const offline = { ...saved, localPersistenceStatus, connectionStatus: 'disconnected' as const };
     const acknowledged = buildCollaborationIndicator({ ...saved, localPersistenceStatus });
-    expect(acknowledged).toMatchObject({ tone: 'warning', iconOnly: true });
+    expect(acknowledged).toMatchObject({ tone: 'warning' });
     expect(acknowledged.notice).toBeUndefined();
     expect(acknowledged.detail).toContain('Changes are saved.');
     const sending = buildCollaborationIndicator({ ...saved, localPersistenceStatus, synced: false, hasLocalChanges: true });
     expect(sending.detail).not.toContain('Changes are saved.');
     expect(sending.notice).toBeUndefined();
-    expect(buildCollaborationIndicator(offline)).toMatchObject({ tone: 'warning', iconOnly: true });
+    expect(buildCollaborationIndicator(offline)).toMatchObject({ tone: 'warning' });
     expect(buildCollaborationIndicator(offline).notice).toBeUndefined();
     expect(buildCollaborationIndicator({ ...offline, hasLocalChanges: true })).toMatchObject({
       label: 'Keep this tab open', urgent: true, tone: 'error',

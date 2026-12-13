@@ -12,7 +12,6 @@ interface SaveState {
   detail: string;
   notice?: string;
   urgent?: boolean;
-  iconOnly?: boolean;
 }
 
 const SAVE_REFUSALS: Partial<Record<string, { label: string; detail: string }>> = {
@@ -56,7 +55,7 @@ function describeState(snapshot: Snapshot, interrupted: boolean): SaveState {
   if (unavailableCache) {
     const offlineDetail = 'This notebook won’t open offline on this device.';
     return {
-      tone: 'warning', label: 'Not available offline', iconOnly: true,
+      tone: 'warning', label: 'Not available offline',
       detail: connected && snapshot.synced && !hasLocalChanges
         ? `Changes are saved. ${offlineDetail}`
         : offlineDetail,
