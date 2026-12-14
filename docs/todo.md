@@ -119,28 +119,26 @@ checked against the viewer's own access, as in Notion and Confluence, cannot.
 
 Goal: every user's notes are documents in the [RemDo text format](format.md), kept in
 [notebooks](specs/notebooks/store.md) with their history. People edit them live in the editor, and agents
-and integrations change them as text through [note operations](specs/outliner/note-operations.md). Moving existing
-editor documents loses no note, and afterwards nothing reads editor documents.
+and integrations change them as text through [note operations](specs/outliner/note-operations.md).
 
 A behavior-preserving step changes only tests or only production code.
 Mechanical changes, scripted with the command in the pull request, stay apart
 from logic changes.
 
-Last step:
+Remaining step:
 
 - **Plugin submissions.** Last, so no later change sends a plugin back for
-  review. OpenAI approved the
-  [OpenAI plugin](specs/integrations/openai-plugin.md)'s 0.2.0 package, and
-  Claude.ai the earlier submission with the document tools, as the developer
-  reported on 2026-12-11. Both stay as approved until this step. Then submit
-  one new version to both, after uploading its walkthrough to the manifest's
+  review. The approved [OpenAI plugin](specs/integrations/openai-plugin.md)
+  and Claude.ai submissions stay until this step. Then submit one new version
+  to both, after uploading its walkthrough to the manifest's
   review URL: the note tools alone, with `insert_note` taking a fragment as
   `markdown` and one note's text as `text`, as
   [Insert](specs/outliner/note-operations.md#operations) does. Once both
   accept it, remove the superseded tools, `published.py`, their compatibility
   guards, `list_children`'s `headings` and the MCP server's mapping of
   `insert_note`'s `text` to `markdown`, rewrite the MCP instructions for
-  notebooks, and delete this section.
+  notebooks, move the Gaps and Later items below to their topics, drop the
+  [format](format.md#follow-up)'s pointer here, and delete this section.
 
 Gaps:
 
@@ -520,11 +518,11 @@ concrete unmet need.
   import, drop the editor's headless import exception in
   `eslint.config.mts` and the shell re-export, and put `noteText` and
   `bodyText` in a module without Lexical.
-- **Change-detector test cleanup.** After the
-  [text format migration](#text-format-migration), audit the tests against the
+- **Change-detector test cleanup.** Audit the tests against the
   [coverage policy](dev/testing.md#coverage) and drop or simplify
-  change-detector, duplicate, and setup-revalidating tests. Waiting avoids
-  conflicts with that branch.
+  change-detector, duplicate, and setup-revalidating tests, leaving the MCP
+  tests until [plugin submissions](#text-format-migration) remove their
+  compatibility guards.
 - **Upstream ast-grep project-config validation.** Contribute upstream support
   for rejecting unknown project-config keys or shipping version-matched schemas
   with `@ast-grep/cli`, then replace the repository-owned config validator with
