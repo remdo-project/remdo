@@ -45,7 +45,7 @@ redesign's vocabulary when the redesign lands.
   including documents on connected servers. Settle query coverage, freshness,
   access changes, and unavailable sources before choosing direct document
   loading or a derived search index. Coordinate the UI, [note-link picker](specs/outliner/links.md#future), and
-  [MCP](#claude-mcp-save-a-conversation-to-remdo) through shared SDK operations. Notebooks
+  [MCP](specs/integrations/mcp.md#tools) through shared SDK operations. Notebooks
   come first: Home and a notebook's document view list other notebooks' notes
   through [Read with a query](specs/outliner/note-operations.md#read-with-a-query). A notebook's view lists other
   notebooks' names and notes only with its own note results, so they stay
@@ -171,87 +171,6 @@ checked against the viewer's own access, as in Notion and Confluence, cannot.
   whole document on the main thread after each pause in typing: about 180 ms
   for 10,000 notes and 750 ms for 50,000. Choose how to keep typing responsive,
   such as reading off the main thread, under the Client performance contract.
-
-### Claude MCP: save a conversation to RemDo
-
-Goal: a Claude web custom connector that saves a conversation outline into a
-RemDo document, minimal but useful for real work.
-
-- **ChatGPT's published contract.** The ChatGPT plugin's 0.3.0 package,
-  submitted 2026-12-14 with the note tools alone, is published, as the
-  developer reported on 2026-12-14. Keep its MCP endpoint and authentication, its
-  tools' names, schemas, descriptions and annotations, and their result and
-  error behavior working.
-  Under OpenAI's [continuous review](https://developers.openai.com/plugins/deploy/app-review), a
-  new or changed tool waits for checks while the published definition stays
-  live, and server-only changes that keep the published contract need no
-  review. Retiring a submitted tool needs a new package version whose review
-  test cases no longer name it.
-  [Production deploys from `main` after CI](guides/production-deployment.md#deploy-on-render), so check the contract before
-  merging affected changes.
-- **Claude's submission.** Claude.ai's connector carries the same note tools;
-  keep them working as ChatGPT's contract does.
-- **Submission baseline.** Obtain ChatGPT's saved submission-time tool
-  definitions and detailed OAuth configuration where available, so a later
-  change is compared with what was submitted rather than with the repository's
-  [compatibility reference](#temporary-mcp-compatibility-guards). Assistant
-  tool-selection cases remain live client checks.
-
-- Expose [cross-document search](#cross-source-discovery) once server-side search spans a user's documents;
-  searching a single document adds little over reading it whole.
-- **Oversized upload regression coverage.** Django closing the connection before
-  reading an over-limit body used to crash the Node writer. The fix in
-  `src/platform/net/django-request.ts` was confirmed only against gunicorn;
-  add deterministic coverage against the current ASGI service. Fakes and the
-  Docker E2E path did not reproduce the original crash deterministically.
-
-#### Temporary MCP compatibility guards
-
-Under [ChatGPT's published contract](#claude-mcp-save-a-conversation-to-remdo), run the package and endpoint checks before
-changing the MCP implementation:
-
-```sh
-pnpm run test:unit plugins/openai/package.spec.ts
-./tools/django.sh test mcp_server notebooks.test_mcp
-```
-
-The [package baseline](../plugins/openai/submitted-package-baseline.json) freezes the published OpenAI 0.3.0 payload by
-file name and content hash, including the shared icon; the approved 0.2.0
-payload's sources are at `b4271deaa`, and the published 0.1.1 payload's at
-`5f83455f8`, whose submitted ZIP's SHA-256 is
-`5eafeba8de7a9a845598a258e51e3fb3cc0f7df94f83c5e33e28e47f187bdfb7`. Tests
-build temporary copies and compare their extracted contents; they neither
-retain nor require the submitted ZIP, and ZIP compression and member order do
-not affect the comparison.
-
-The [runtime reference](../tests/fixtures/mcp/compatibility.json) records the complete `initialize` result and the note
-tools' `tools/list` descriptors as submitted with 0.3.0. It is not an exported
-submission-time scan. The [MCP server checks](../backend/mcp_server/test_server.py) compare raw responses, normalizing
-only the fixture origin, so extension fields that client SDK parsing could
-omit stay covered.
-
-Former Node MCP token-probe route `/api/mcp/current-user` remains public; only
-[delegated access tests](../backend/accounts/test_delegated.py) call it, and Python MCP resolves credentials
-in-process. Decide whether to remove it and retarget those tests.
-
-Expected baselines are reviewed data, independent of the implementation being
-tested. A failure requires assessing the public change against ChatGPT's
-published contract; regenerating expectations does not establish
-compatibility. The [live client walkthrough](specs/integrations/openai-plugin.md#review-walkthrough) separately checks assistant tool selection.
-
-These guards are marked `Temporary compatibility freeze` at their assertions.
-An accepted interface change must still keep ChatGPT's published contract.
-
-- **Submitted package.** The [package hash assertion](../plugins/openai/package.spec.ts) and
-  [baseline](../plugins/openai/submitted-package-baseline.json) pin the published 0.3.0 payload; replace them
-  together with the next package. Keep general package-builder coverage.
-- **MCP interface.** The descriptor snapshot, error wording and
-  stateless-transport assertions in the [MCP server checks](../backend/mcp_server/test_server.py) pin what 0.3.0
-  publishes; update them with their [runtime reference](../tests/fixtures/mcp/compatibility.json) for the next package.
-- **Cleanup.** Remove retired assertions' imports, fixture-only setup and local
-  markers, and remove this section when no temporary guards remain. Keep
-  semantic regression coverage; preserve provenance in Git history.
-
 
 ### SDK
 
@@ -463,6 +382,11 @@ concrete unmet need.
 
 ### Tooling
 
+- **Oversized upload regression coverage.** Django closing the connection before
+  reading an over-limit body used to crash the Node writer. The fix in
+  `src/platform/net/django-request.ts` was confirmed only against gunicorn;
+  add deterministic coverage against the current ASGI service. Fakes and the
+  Docker E2E path did not reproduce the original crash deterministically.
 - **Outline tree owner.** `src/headless/outline-tree` is production code the
   collaboration server, the editor and, through
   `src/client/editor/shell/outline-text.ts`, the app use, and the editor also
@@ -473,8 +397,8 @@ concrete unmet need.
   `bodyText` in a module without Lexical.
 - **Change-detector test cleanup.** Audit the tests against the
   [coverage policy](dev/testing.md#coverage) and drop or simplify
-  change-detector, duplicate, and setup-revalidating tests, leaving the MCP
-  tests under the [compatibility guards](#temporary-mcp-compatibility-guards).
+  change-detector, duplicate, and setup-revalidating tests, keeping the MCP
+  tests that pin the [published tools](specs/integrations/mcp.md#tools).
 - **Upstream ast-grep project-config validation.** Contribute upstream support
   for rejecting unknown project-config keys or shipping version-matched schemas
   with `@ast-grep/cli`, then replace the repository-owned config validator with
