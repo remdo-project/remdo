@@ -40,8 +40,8 @@ class NotebookMcpTests(McpClient, TransactionTestCase):
         self.assertFalse(result.get("isError"), result)
         return json.loads(result["content"][0]["text"])
 
-    async def test_every_user_sees_the_note_tools(self):
-        self.assertLessEqual(NOTE_TOOLS, await self.tool_names())
+    async def test_every_user_sees_the_note_tools_alone(self):
+        self.assertEqual(NOTE_TOOLS, await self.tool_names())
 
     async def test_listed_tools_have_distinct_titles(self):
         response = await self.request({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})

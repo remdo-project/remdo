@@ -2,19 +2,7 @@ import json
 
 from mcp import types
 
-DOCUMENT_NOT_FOUND = (
-    "The document is not available. Check list_documents for the documents the user can access."
-)
 UNCONFIRMED = (
-    "RemDo did not confirm whether the request took effect. "
-    "Check with list_documents before retrying."
-)
-
-DOCUMENT_UNCONFIRMED = (
-    "Document changes are unconfirmed and may still be saved. Check the document before retrying "
-    "to avoid duplicate changes."
-)
-NOTEBOOK_UNCONFIRMED = (
     "RemDo did not confirm whether the change took effect. Read the notes again before retrying."
 )
 

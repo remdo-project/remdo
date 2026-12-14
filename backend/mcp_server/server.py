@@ -2,7 +2,6 @@
 
 import asyncio
 import json
-import math
 import re
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
@@ -23,26 +22,12 @@ from starlette.requests import Request
 from starlette.responses import Response
 from starlette.routing import Route
 
-from . import published
-from .definitions import INSTRUCTIONS, NOTE_TOOLS, TOOLS
-from .errors import (
-    DOCUMENT_UNCONFIRMED,
-    NOTEBOOK_UNCONFIRMED,
-    UNCONFIRMED,
-    OperationError,
-    failure,
-    result,
-)
+from .definitions import INSTRUCTIONS, NOTE_TOOLS
+from .errors import UNCONFIRMED, OperationError, failure, result
 
 DATABASE_TIMEOUT_SECONDS = 10
 # Failures RemDo caused, as opposed to calls the client can correct.
 REPORTED_FAILURES = {"UNAVAILABLE", "OUTCOME_UNCONFIRMED"}
-# Match String.trim() in the SDK's document/note address normalization.
-ADDRESS_WHITESPACE = (
-    "\t\n\v\f\r \u00a0\u1680"
-    "\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a"
-    "\u2028\u2029\u202f\u205f\u3000\ufeff"
-)
 
 
 def decode_request(body):
@@ -62,14 +47,6 @@ def database_call(function, *args):
     finally:
         # These executor threads have no Django request-finished signal.
         connections.close_all()
-
-
-def document_ref(value, message):
-    # Same ASCII identity grammar as document-routes and domain/notes/ids.
-    parts = [part.strip(ADDRESS_WHITESPACE) for part in value.split("_")]
-    if len(parts) not in (1, 2) or any(not re.fullmatch(r"[A-Za-z0-9]{1,20}", p) for p in parts):
-        raise OperationError("INVALID_ARGUMENT", message)
-    return parts[0], parts[1] if len(parts) == 2 else None
 
 
 NOTE_OPERATIONS = {
@@ -125,38 +102,19 @@ class RemdoServer(Server):
 
 
 def create_app():
-    # TODO: Developer-approved temporary patch for mcp 2.3.0. Its pydantic_core parser
-    # stops near 200 JSON levels (about 100 nested notes), below the nesting the published append
-    # schema allows. Remove this override when
-    # mcp_server.test_server.McpTests.test_accepts_the_full_nested_append_limit_and_validates_nested_fields
-    # passes without it. Replace only the transport's decoder reference, never pydantic_core itself.
+    # TODO: Developer-approved temporary patch for mcp 2.3.0, whose pydantic_core parser accepts
+    # NaN and Infinity and lone UTF-16 surrogates that RemDo refuses. Remove this override when
+    # mcp_server.test_server.McpTests.test_non_json_numeric_constants_are_parse_errors and its
+    # test_invalid_unicode_* tests pass without it. Replace only the transport's decoder reference,
+    # never pydantic_core itself.
     streamable_http.pydantic_core = SimpleNamespace(from_json=decode_request)
     app_origin = settings.APP_ORIGIN
-    note_tool_names = {definition["name"] for definition in NOTE_TOOLS}
-    tools = [types.Tool(**definition) for definition in [*TOOLS, *NOTE_TOOLS]]
+    tools = [types.Tool(**definition) for definition in NOTE_TOOLS]
     validators = {tool.name: Draft7Validator(tool.input_schema) for tool in tools}
-    append_schema = validators["append_children"].schema
-    validators["append_children"] = Draft7Validator(
-        {
-            **append_schema,
-            "properties": {**append_schema["properties"], "notes": {"type": "array"}},
-        }
-    )
-    note_schema = append_schema["definitions"]["__schema0"]
-    note_validator = Draft7Validator(
-        {
-            **note_schema,
-            "properties": {**note_schema["properties"], "children": {"type": "array"}},
-        }
-    )
-
-    def document_url(document_id, note_id=None):
-        address = f"{document_id}_{note_id}" if note_id else document_id
-        return f"{app_origin}/n/{address}"
 
     def note_url(ref):
         notebook_id, path, _ = parse_ref(ref)
-        return document_url(ref) if notebook_id and not path else None
+        return f"{app_origin}/n/{ref}" if notebook_id and not path else None
 
     def with_urls(note):
         if "ref" in note and (url := note_url(note["ref"])):
@@ -166,21 +124,14 @@ def create_app():
         for child in [*note.get("children", []), *note.get("results", [])]:
             with_urls(child)
 
-    def document_result(document):
-        return {
-            "documentId": document["id"],
-            "title": document["title"],
-            "url": document_url(document["id"]),
-        }
-
-    async def run_database(function, *args, writes=False, unconfirmed=UNCONFIRMED):
+    async def run_database(function, *args, writes=False):
         try:
             return await asyncio.wait_for(database_call(function, *args), DATABASE_TIMEOUT_SECONDS)
         except (DatabaseError, TimeoutError) as error:
             # Cancellation cannot stop the ORM worker or roll back a commit.
             raise OperationError(
                 "OUTCOME_UNCONFIRMED" if writes else "UNAVAILABLE",
-                unconfirmed if writes else UNAVAILABLE,
+                UNCONFIRMED if writes else UNAVAILABLE,
             ) from error
 
     async def list_tools(ctx, params):
@@ -198,117 +149,16 @@ def create_app():
                 raise OperationError(
                     "INVALID_ARGUMENT", f"Input validation error: {path}: {validation.message}"
                 )
-            request = ctx.request
-            if name in note_tool_names:
-                value = await run_database(
-                    note_tool_call,
-                    name,
-                    arguments,
-                    request.state.mcp_user,
-                    writes=name != "read_note" and not arguments.get("dryRun", False),
-                    unconfirmed=NOTEBOOK_UNCONFIRMED,
-                )
-                if name != "delete_note" and not value.get("dryRun"):
-                    with_urls(value)
-                return result(value)
-            user = request.state.mcp_user
-            if name == "list_documents":
-                value = await run_database(published.list_documents, user)
-                return result([document_result(document) for document in value])
-            if name == "create_document":
-                value = await run_database(
-                    published.create_document, user, arguments["title"], writes=True
-                )
-                return result(document_result(value))
-            if name == "rename_document":
-                doc_id, note_id = document_ref(
-                    arguments["documentId"], "The documentId is not valid."
-                )
-                if note_id:
-                    raise OperationError("INVALID_ARGUMENT", "The documentId is not valid.")
-                value = await run_database(
-                    published.rename_document, user, doc_id, arguments["title"], writes=True
-                )
-                return result(document_result(value))
-            if name == "read_document":
-                doc_id, note_id = document_ref(
-                    arguments["target"], "The target is not a documentId or a noteAddress."
-                )
-                outline = await run_database(
-                    published.read_document,
-                    user,
-                    doc_id,
-                    note_id,
-                    arguments.get("depth", math.inf),
-                    lambda id: document_url(doc_id, id),
-                )
-                return result(f"Document: {document_url(doc_id)}\n\n{outline}")
-            if name == "append_children":
-                pending = [
-                    (note, f"notes.{index}") for index, note in enumerate(arguments["notes"])
-                ]
-                pending.reverse()
-                count = 0
-                while pending:
-                    note, location = pending.pop()
-                    validation = next(note_validator.iter_errors(note), None)
-                    if validation:
-                        path = ".".join(
-                            [location, *(str(part) for part in validation.absolute_path)]
-                        )
-                        raise OperationError(
-                            "INVALID_ARGUMENT",
-                            f"Input validation error: {path}: {validation.message}",
-                        )
-                    pending.extend(
-                        (child, f"{location}.children.{index}")
-                        for index, child in reversed(list(enumerate(note.get("children", []))))
-                    )
-                    count += 1
-                    if count > 1000:
-                        raise OperationError(
-                            "INVALID_ARGUMENT",
-                            "Append at most 1000 notes per call, counting nested children; split the outline across calls.",
-                        )
-                doc_id, note_id = document_ref(
-                    arguments["parent"], "The parent is not a documentId or a noteAddress."
-                )
-                ids = await run_database(
-                    published.append_children,
-                    user,
-                    doc_id,
-                    note_id,
-                    arguments["notes"],
-                    writes=True,
-                    unconfirmed=DOCUMENT_UNCONFIRMED,
-                )
-                return result(
-                    [
-                        {"noteAddress": f"{doc_id}_{id}", "url": document_url(doc_id, id)}
-                        for id in ids
-                    ]
-                )
-            doc_id, note_id = document_ref(
-                arguments["noteAddress"], "The noteAddress is not valid."
+            value = await run_database(
+                note_tool_call,
+                name,
+                arguments,
+                ctx.request.state.mcp_user,
+                writes=name != "read_note" and not arguments.get("dryRun", False),
             )
-            if not note_id:
-                raise OperationError("INVALID_ARGUMENT", "The noteAddress is not valid.")
-            await run_database(
-                published.set_child_list_type,
-                user,
-                doc_id,
-                note_id,
-                arguments["listType"],
-                writes=True,
-                unconfirmed=DOCUMENT_UNCONFIRMED,
-            )
-            return result(
-                {
-                    "noteAddress": arguments["noteAddress"],
-                    "listType": arguments["listType"],
-                    "url": document_url(doc_id, note_id),
-                }
-            )
+            if name != "delete_note" and not value.get("dryRun"):
+                with_urls(value)
+            return result(value)
         except OperationError as error:
             if error.code in REPORTED_FAILURES:
                 report(error)

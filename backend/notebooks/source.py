@@ -979,9 +979,9 @@ class Document(File):
         self.list_children(cache_id, list_type)
         return {"ref": ref}
 
-    def list_children(self, cache_id, list_type, headings=True):
+    def list_children(self, cache_id, list_type):
         """Whether listing the outline children of the note with `cache_id`, or of the document,
-        as `list_type` changed any; headings stay unless `headings`, for set_child_list_type."""
+        as `list_type` changed any."""
         tree, parent = _edited(self.outline, cache_id)
         level = _child_level(parent)
         held = (
@@ -990,9 +990,7 @@ class Document(File):
             else self.call.outline(self.path).pair(self.parsed).notes[cache_id]
         )
         children = [
-            _listed(child, list_type, level)
-            if child["kind"] == "outline" and (headings or not _is_heading(child))
-            else child
+            _listed(child, list_type, level) if child["kind"] == "outline" else child
             for child in parent["children"]
         ]
         if children == parent["children"]:

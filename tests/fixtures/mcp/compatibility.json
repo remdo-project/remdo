@@ -3,7 +3,7 @@
     "sourceCommit": "5f83455f8e105d974e4a6abde8e8ddb33dfbc013",
     "capturedOn": "2026-10-17",
     "kind": "repository-runtime-reference",
-    "note": "Captured over local HTTP from this revision with synthetic authorization. This is not an exported OpenAI or Claude submission-time tool scan. The tools are the note tools submitted with OpenAI 0.3.0, as declared at fc9fc16c4, plus the securitySchemes copy the server adds; they are not OpenAI's scan."
+    "note": "Captured over local HTTP from this revision with synthetic authorization. The instructions are as rewritten for notebooks after the 0.3.0 submission. This is not an exported OpenAI or Claude submission-time tool scan. The tools are the note tools submitted with OpenAI 0.3.0, as declared at fc9fc16c4, plus the securitySchemes copy the server adds; they are not OpenAI's scan."
   },
   "appOrigin": "https://remdo.example",
   "results": {
@@ -36,7 +36,7 @@
           }
         ]
       },
-      "instructions": "RemDo is an outliner: each document is a tree of single-line notes. Save content as an outline, not prose: a few short topic titles at the top level, with supporting details nested under the note they support, so each parent summarizes its children and the outline reads well when folded. Give each topic or conversation its own descriptively titled document, and read a document before adding to it or relying on it."
+      "instructions": "RemDo is an outliner: each notebook holds a document, a tree of single-line notes. Save content as an outline, not prose: a few short topic titles at the top level, with supporting details nested under the note they support, so each parent summarizes its children and the outline reads well when folded. Give each topic or conversation its own descriptively named notebook, and read a notebook's document before adding to it or relying on it."
     },
     "tools/list": {
       "tools": [

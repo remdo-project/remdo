@@ -117,7 +117,7 @@ export async function script({ main, ben, chat, chapter, closingCard, split, uns
   await chat.open();
   await split(chat);
   await chat.ask('What\'s in my demo video plan in RemDo?');
-  chat.expectUsed('read_document');
+  chat.expectUsed('read_note');
   await pause('long');
   await chat.ask('Add anything that\'s still missing before we publish.');
   await ben.expectMoreNotesThan(notesBefore);
