@@ -40,8 +40,6 @@ function runPython(...args: string[]) {
   });
 }
 
-// Temporary compatibility freeze: this entire test pins the published OpenAI package version.
-// Retirement: docs/todo.md#temporary-mcp-compatibility-guards.
 it('preserves the submitted OpenAI package contents', () => {
   const { root, script, output } = fixture({ preserveManifest: true });
   runPython(script);

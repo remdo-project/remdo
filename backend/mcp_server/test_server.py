@@ -123,12 +123,10 @@ class McpTests(McpClient, TransactionTestCase):
             {"jsonrpc": "2.0", "id": 7, "method": method, "params": params or {}}
         )
         self.assertEqual(response.status_code, 200, response.text)
-        # Temporary compatibility freeze (stateless transport). Retirement: docs/todo.md#temporary-mcp-compatibility-guards.
         self.assertIsNone(response.headers.get("mcp-session-id"))
         return response.json()["result"]
 
     async def test_published_initialization_and_tool_descriptors_stay_as_recorded(self):
-        # Temporary compatibility freeze (descriptors). Retirement: docs/todo.md#temporary-mcp-compatibility-guards.
         # Compares raw JSON, keeping extension fields such as securitySchemes that SDK parsing omits.
         expected = json.loads(
             json.dumps(REFERENCE["results"]).replace(REFERENCE["appOrigin"], settings.APP_ORIGIN)
@@ -234,7 +232,6 @@ class McpTests(McpClient, TransactionTestCase):
     async def test_invalid_arguments_keep_the_published_error_envelope(self):
         result = await self.call("read_note", {"depth": -1})
 
-        # Temporary compatibility freeze (error wording). Retirement: docs/todo.md#temporary-mcp-compatibility-guards.
         self.assertEqual(
             result,
             {
