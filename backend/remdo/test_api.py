@@ -8,7 +8,7 @@ from allauth.account.models import EmailAddress
 from django.conf import settings
 from django.core.management import call_command
 from django.test import Client, TestCase, override_settings
-from notebooks.models import Workspace
+from notebooks.models import Notebook
 
 
 @override_settings(ALLOWED_HOSTS=["testserver"], CSRF_TRUSTED_ORIGINS=["http://testserver"])
@@ -36,9 +36,9 @@ class AppFlowTests(TestCase):
     def post(self, path, body=None, **headers):
         return self.send("post", path, body, **headers)
 
-    def authorize(self, workspace_id):
+    def authorize(self, notebook_id):
         return self.client.get(
-            f"/internal/collaboration/notebooks/{workspace_id}/authorize",
+            f"/internal/collaboration/notebooks/{notebook_id}/authorize",
             HTTP_X_REMDO_COLLABORATION_SECRET=settings.COLLAB_INTERNAL_SECRET,
             HTTP_ORIGIN="http://testserver",
         )
@@ -76,17 +76,17 @@ class AppFlowTests(TestCase):
         self.assertIn("Research", listed)
 
     def test_another_account_cannot_open_a_notebook_room(self):
-        workspace = Workspace.objects.create(owner=self.owner, name="Private")
+        notebook = Notebook.objects.create(owner=self.owner, name="Private")
         self.sign_in("other@example.test", "Other-password-123")
-        self.assertEqual(self.authorize(workspace.pk).status_code, 403)
+        self.assertEqual(self.authorize(notebook.pk).status_code, 403)
         self.assertEqual(self.authorize("unknown").status_code, 404)
 
     def test_signed_out_requests_do_not_reach_collaboration(self):
-        workspace = Workspace.objects.create(owner=self.owner, name="Private")
+        notebook = Notebook.objects.create(owner=self.owner, name="Private")
         self.assertEqual(self.client.get("/api/current-user").status_code, 403)
         self.assertEqual(self.client.get("/api/notes/me").status_code, 403)
         self.assertEqual(self.insert("No").status_code, 403)
-        self.assertEqual(self.authorize(workspace.pk).status_code, 403)
+        self.assertEqual(self.authorize(notebook.pk).status_code, 403)
 
     def test_logout_revokes_session_and_does_not_expose_other_user(self):
         self.sign_in()
@@ -131,7 +131,7 @@ class AppFlowTests(TestCase):
             403,
         )
         self.assertEqual(self.insert("Bad", HTTP_ORIGIN="https://untrusted.test").status_code, 403)
-        self.assertFalse(Workspace.objects.filter(name__in=["Tokenless", "Bad"]).exists())
+        self.assertFalse(Notebook.objects.filter(name__in=["Tokenless", "Bad"]).exists())
         self.assertEqual(self.insert("Good", HTTP_ORIGIN="http://testserver").status_code, 200)
 
     def test_invalid_password_and_operations_do_not_mutate_state(self):
@@ -142,7 +142,7 @@ class AppFlowTests(TestCase):
             400,
         )
         self.sign_in()
-        before = Workspace.objects.count()
+        before = Notebook.objects.count()
         self.assertEqual(self.post("/api/notes", {"operations": "x"}).status_code, 400)
         token = self.client.get("/api/config").json()["csrfToken"]
         for body, content_type, expected in [
@@ -155,7 +155,7 @@ class AppFlowTests(TestCase):
                     "/api/notes", body, content_type=content_type, HTTP_X_CSRFTOKEN=token
                 )
                 self.assertEqual(response.status_code, expected)
-        self.assertEqual(Workspace.objects.count(), before)
+        self.assertEqual(Notebook.objects.count(), before)
 
     def test_admin_requires_staff_and_exposes_django_models(self):
         self.sign_in()
@@ -173,7 +173,7 @@ class AppFlowTests(TestCase):
         self.assertTrue(
             self.client.get("/api/auth/browser/v1/auth/session").json()["data"]["user"]["is_staff"]
         )
-        other_notebook = Workspace.objects.create(owner=self.other, name="Other")
+        other_notebook = Notebook.objects.create(owner=self.other, name="Other")
         self.assertEqual(self.authorize(other_notebook.pk).status_code, 403)
         self.assertEqual(self.client.get("/admin/accounts/user/add/").status_code, 200)
         token = self.client.get("/api/config").json()["csrfToken"]

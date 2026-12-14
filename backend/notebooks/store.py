@@ -12,7 +12,7 @@ from dulwich.index import commit_tree
 from dulwich.object_store import BaseObjectStore, MemoryObjectStore
 from dulwich.objects import Blob, Commit, ShaFile, Tree, sha_to_hex
 
-from .models import FILE_MAX_BYTES, PATH_MAX_LENGTH, GitObject, Workspace
+from .models import FILE_MAX_BYTES, PATH_MAX_LENGTH, GitObject, Notebook
 
 # A notebook's one document, until multi-file notebooks return.
 README = "README.md"
@@ -130,26 +130,26 @@ def _blob(content):
     return Blob.from_string(content)
 
 
-def version(workspace, path):
+def version(notebook, path):
     """The blob ID a file reads as, without its content; None when it doesn't exist."""
-    return _head_files(workspace).get(normalize_path(path))
+    return _head_files(notebook).get(normalize_path(path))
 
 
 @transaction.atomic
-def read(workspace, path):
+def read(notebook, path):
     path = normalize_path(path)
-    blob = _head_files(workspace).get(path)
+    blob = _head_files(notebook).get(path)
     if blob is None:
         return File(path, None, None)
-    return File(path, contents(workspace, [blob])[blob], blob)
+    return File(path, contents(notebook, [blob])[blob], blob)
 
 
-def contents(workspace, hashes):
+def contents(notebook, hashes):
     """The content of each blob ID that is still kept; content no file or revision holds goes."""
     return {
         oid: bytes(data)
         for oid, data in GitObject.objects.filter(
-            workspace=workspace, oid__in=set(hashes), type=Blob.type_num
+            notebook=notebook, oid__in=set(hashes), type=Blob.type_num
         ).values_list("oid", "data")
     }
 
@@ -180,12 +180,12 @@ def listing_version(files):
     return hashlib.sha256(lines.encode()).hexdigest()
 
 
-def list_paths(workspace, folder=""):
-    files = _files_under(_head_files(workspace), normalize_folder(folder))
+def list_paths(notebook, folder=""):
+    files = _files_under(_head_files(notebook), normalize_folder(folder))
     return Listing(files, listing_version(files))
 
 
-def commit(workspace, author, message, changes, folders=None, continuing=False):
+def commit(notebook, author, message, changes, folders=None, continuing=False):
     """Apply `changes` as one new revision on top of the head, or, for a continuing commit such
     as a live document's save, add them to the open head (docs/specs/notebooks/store.md).
 
@@ -202,14 +202,14 @@ def commit(workspace, author, message, changes, folders=None, continuing=False):
             raise InvalidPath(f"Path {path!r} appears twice.")
         prepared[path] = (expected, None if content is None else _blob(content))
     folders = {normalize_folder(folder): version for folder, version in (folders or {}).items()}
-    return _apply(workspace, author, message, prepared, folders, continuing)
+    return _apply(notebook, author, message, prepared, folders, continuing)
 
 
 @transaction.atomic
-def _apply(workspace, author, message, prepared, folders, continuing):
+def _apply(notebook, author, message, prepared, folders, continuing):
     # Serializes commits per notebook: a row lock on PostgreSQL, and SQLite's IMMEDIATE
     # transactions already allow one writer at a time.
-    locked = Workspace.objects.select_for_update().get(pk=workspace.pk)
+    locked = Notebook.objects.select_for_update().get(pk=notebook.pk)
     files = _blobs_at(locked, locked.head) if locked.head else {}
     for folder, expected in folders.items():
         current = listing_version(_files_under(files, folder))
@@ -266,12 +266,12 @@ def _apply(workspace, author, message, prepared, folders, continuing):
 
     written = {oid.decode() for oid in staged}
     stored = set(
-        GitObject.objects.filter(workspace=locked, oid__in=written).values_list("oid", flat=True)
+        GitObject.objects.filter(notebook=locked, oid__in=written).values_list("oid", flat=True)
     )
     GitObject.objects.bulk_create(
         [
             GitObject(
-                workspace=locked,
+                notebook=locked,
                 oid=oid,
                 type=staged[oid.encode()].type_num,
                 data=staged[oid.encode()].as_raw_string(),
@@ -283,29 +283,29 @@ def _apply(workspace, author, message, prepared, folders, continuing):
     if amending:
         # What the open head wrote that this save no longer holds, including its replaced commit.
         kept = {*files.values(), *written}
-        GitObject.objects.filter(workspace=locked, provisional=True).exclude(oid__in=kept).delete()
+        GitObject.objects.filter(notebook=locked, provisional=True).exclude(oid__in=kept).delete()
 
-    locked.head = workspace.head = revision.id.decode()
-    locked.head_open = workspace.head_open = continuing
+    locked.head = notebook.head = revision.id.decode()
+    locked.head_open = notebook.head_open = continuing
     locked.save(update_fields=["head", "head_open"])
     return locked.head
 
 
-def seal(workspace):
+def seal(notebook):
     """Seal the open head, so no commit can change it, and return the head's commit ID. A
     notebook without commits first gets an empty revision, as Git can't learn the branch of a
     repository without one."""
-    if workspace.head and not workspace.head_open:
+    if notebook.head and not notebook.head_open:
         # A sealed head never changes, so returning it needs no lock.
-        return workspace.head
+        return notebook.head
     with transaction.atomic():
-        locked = Workspace.objects.select_for_update().get(pk=workspace.pk)
+        locked = Notebook.objects.select_for_update().get(pk=notebook.pk)
         if locked.head is None:
             _start(locked)
         elif locked.head_open:
             _seal(locked)
         locked.save(update_fields=["head", "head_open"])
-    workspace.head, workspace.head_open = locked.head, False
+    notebook.head, notebook.head_open = locked.head, False
     return locked.head
 
 
@@ -320,7 +320,7 @@ def _start(locked):
     GitObject.objects.bulk_create(
         [
             GitObject(
-                workspace=locked, oid=obj.id.decode(), type=obj.type_num, data=obj.as_raw_string()
+                notebook=locked, oid=obj.id.decode(), type=obj.type_num, data=obj.as_raw_string()
             )
             for obj in (tree, revision)
         ]
@@ -331,7 +331,7 @@ def _start(locked):
 def _seal(locked):
     # Sealing keeps what the open head wrote: later saves can no longer replace it.
     if locked.head_open:
-        GitObject.objects.filter(workspace=locked, provisional=True).update(provisional=False)
+        GitObject.objects.filter(notebook=locked, provisional=True).update(provisional=False)
         locked.head_open = False
 
 
@@ -339,9 +339,9 @@ class SealedObjects(BaseObjectStore):
     """A notebook's sealed objects, served to Git. An open head's rows are left out: its next
     save can drop them, and a fetch never offers it."""
 
-    def __init__(self, workspace, preload=False):
+    def __init__(self, notebook, preload=False):
         super().__init__()
-        self.rows = GitObject.objects.filter(workspace=workspace, provisional=False)
+        self.rows = GitObject.objects.filter(notebook=notebook, provisional=False)
         # Negotiation walks every commit and a clone reads every tree; they are small, so one
         # query reads them all.
         self.preloaded = (
@@ -400,15 +400,15 @@ def _takes_more(head, author, now):
     )
 
 
-def _object(workspace, oid):
-    return _objects(workspace, [oid])[oid]
+def _object(notebook, oid):
+    return _objects(notebook, [oid])[oid]
 
 
-def _objects(workspace, oids):
+def _objects(notebook, oids):
     return {
         oid: ShaFile.from_raw_string(type_, bytes(data), sha=oid.encode())
         for oid, type_, data in GitObject.objects.filter(
-            workspace=workspace, oid__in=set(oids)
+            notebook=notebook, oid__in=set(oids)
         ).values_list("oid", "type", "data")
     }
 
@@ -498,38 +498,38 @@ def _check_namespace(files, added):
 
 
 @transaction.atomic
-def files_at(workspace, revision):
+def files_at(notebook, revision):
     """Rebuild the files of the revision whose commit ID is `revision`."""
-    _lock(workspace)
-    blobs = _blobs_at(workspace, revision)
-    stored = contents(workspace, blobs.values())
+    _lock(notebook)
+    blobs = _blobs_at(notebook, revision)
+    stored = contents(notebook, blobs.values())
     return {path: stored[blob] for path, blob in blobs.items()}
 
 
 @transaction.atomic
-def _head_files(workspace):
+def _head_files(notebook):
     """The head's files mapped to their blob IDs."""
-    head = _lock(workspace)
-    return _blobs_at(workspace, head) if head else {}
+    head = _lock(notebook)
+    return _blobs_at(notebook, head) if head else {}
 
 
-def _lock(workspace):
+def _lock(notebook):
     """Lock the notebook row and return its head, so a continuing commit can't drop the open
     head's trees while the caller reads them."""
     return (
-        Workspace.objects.select_for_update()
-        .filter(pk=workspace.pk)
+        Notebook.objects.select_for_update()
+        .filter(pk=notebook.pk)
         .values_list("head", flat=True)
         .first()
     )
 
 
-def _blobs_at(workspace, revision):
+def _blobs_at(notebook, revision):
     """The files of the revision whose commit ID is `revision`, mapped to their blob IDs."""
     blobs = {}
-    level = {"": _object(workspace, revision).tree.decode()}
+    level = {"": _object(notebook, revision).tree.decode()}
     while level:
-        trees = _objects(workspace, level.values())
+        trees = _objects(notebook, level.values())
         below = {}
         for prefix, oid in level.items():
             for entry in trees[oid].items():
@@ -552,12 +552,12 @@ class Revision:
     open: bool
 
 
-def history(workspace):
+def history(notebook):
     """The notebook's revisions, newest first. Reading doesn't seal the open head."""
-    oid, head_open = Workspace.objects.values_list("head", "head_open").get(pk=workspace.pk)
+    oid, head_open = Notebook.objects.values_list("head", "head_open").get(pk=notebook.pk)
     revisions = []
     while oid:
-        commit = _object(workspace, oid)
+        commit = _object(notebook, oid)
         revisions.append(Revision(oid, commit.author, not revisions and head_open))
         oid = commit.parents[0].decode() if commit.parents else None
     return revisions

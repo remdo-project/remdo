@@ -9,7 +9,7 @@ from django.test import TransactionTestCase, override_settings
 from mcp_server.test_server import McpClient
 
 from . import store
-from .models import Workspace
+from .models import Notebook
 
 NOTE_TOOLS = {
     "read_note",
@@ -47,10 +47,10 @@ class NotebookMcpTests(McpClient, TransactionTestCase):
         inserted = await self.call_json(
             "insert_note", {"kind": "notebook", "text": "Plan", "content": "- a\n"}
         )
-        [workspace] = inserted["results"]
+        [notebook] = inserted["results"]
         account = await self.call_json("read_note", {"depth": 2})
         self.assertEqual(account["ref"], "me")
-        [listed] = [child for child in account["children"] if child["ref"] == workspace["ref"]]
+        [listed] = [child for child in account["children"] if child["ref"] == notebook["ref"]]
         [readme] = listed["children"]
         document = await self.call_json("read_note", {"ref": readme["ref"], "content": True})
         self.assertEqual((document["kind"], document["content"]), ("document", "- a\n"))
@@ -63,7 +63,7 @@ class NotebookMcpTests(McpClient, TransactionTestCase):
         await self.call_json("set_note_content", edit)
         stale = self.error_text(await self.call("set_note_content", edit))
 
-        current = (await sync_to_async(self.read)(workspace["ref"], "README.md")).blob_hash
+        current = (await sync_to_async(self.read)(notebook["ref"], "README.md")).blob_hash
         self.assertEqual(
             stale,
             "FAILED_PRECONDITION: 'README.md' changed since it was read. "
@@ -89,12 +89,12 @@ class NotebookMcpTests(McpClient, TransactionTestCase):
                 self.assertIn("Input validation error", self.error_text(refused))
 
     async def test_an_agent_sets_a_list_type_and_checks_notes(self):
-        [workspace] = (
+        [notebook] = (
             await self.call_json(
                 "insert_note", {"kind": "notebook", "text": "Plan", "content": "- a\n    - b\n"}
             )
         )["results"]
-        readme = f"{workspace['ref']}/README.md"
+        readme = f"{notebook['ref']}/README.md"
         [a] = (await self.call_json("read_note", {"ref": readme}))["children"]
 
         dry_run = await self.call_json(
@@ -102,11 +102,11 @@ class NotebookMcpTests(McpClient, TransactionTestCase):
         )
         await self.call_json("set_note_list_type", {"target": readme, "listType": "number"})
         await self.call_json("set_note_checked", {"target": a["ref"], "checked": True})
-        checked = (await sync_to_async(self.read)(workspace["ref"], "README.md")).content
+        checked = (await sync_to_async(self.read)(notebook["ref"], "README.md")).content
         await self.call_json("set_note_checked", {"target": a["ref"], "checked": False})
 
         self.assertEqual(dry_run["results"], [{"ref": a["ref"]}])
-        unchecked = (await sync_to_async(self.read)(workspace["ref"], "README.md")).content
+        unchecked = (await sync_to_async(self.read)(notebook["ref"], "README.md")).content
         self.assertEqual(checked, b"1. ~~a~~\n    - ~~b~~\n")
         self.assertEqual(unchecked, b"1. a\n    - b\n")
 
@@ -114,9 +114,9 @@ class NotebookMcpTests(McpClient, TransactionTestCase):
         inserted = await self.call_json(
             "insert_note", {"kind": "notebook", "text": "Plan", "content": "- a\n- b\n"}
         )
-        [workspace] = inserted["results"]
+        [notebook] = inserted["results"]
         document = await self.call_json(
-            "read_note", {"ref": f"{workspace['ref']}/README.md", "runs": True}
+            "read_note", {"ref": f"{notebook['ref']}/README.md", "runs": True}
         )
         [first, _] = document["children"]
         self.assertEqual(first["runs"], [{"kind": "text", "text": "a", "marks": []}])
@@ -125,29 +125,29 @@ class NotebookMcpTests(McpClient, TransactionTestCase):
         [result] = ensured["results"]
         await self.call_json("set_note_text", {"target": result["ref"], "text": "a, linked"})
 
-        content = (await sync_to_async(self.read)(workspace["ref"], "README.md")).content
+        content = (await sync_to_async(self.read)(notebook["ref"], "README.md")).content
         self.assertEqual(content.decode(), f"- a, linked\n    - id:: {result['id']}\n- b\n")
-        self.assertEqual(result["ref"], f"{workspace['ref']}_{result['id']}")
+        self.assertEqual(result["ref"], f"{notebook['ref']}_{result['id']}")
 
     async def test_an_agent_inserts_moves_and_deletes_notes(self):
         inserted = await self.call_json(
             "insert_note", {"kind": "notebook", "text": "Plan", "content": "- a\n"}
         )
-        [workspace] = inserted["results"]
-        readme = f"{workspace['ref']}/README.md"
+        [notebook] = inserted["results"]
+        readme = f"{notebook['ref']}/README.md"
 
         notes = await self.call_json("insert_note", {"parent": readme, "text": "- b\n- c\n"})
         [b, c] = notes["results"][0]["refs"]
         await self.call_json("move_note", {"target": c, "parent": readme, "position": "first"})
         await self.call_json("delete_note", {"target": b})
 
-        content = (await sync_to_async(self.read)(workspace["ref"], "README.md")).content
+        content = (await sync_to_async(self.read)(notebook["ref"], "README.md")).content
         self.assertEqual(content.decode(), "- c\n- a\n")
 
     async def test_a_refused_fragment_names_the_text_insert_note_takes(self):
         inserted = await self.call_json("insert_note", {"kind": "notebook", "text": "Plan"})
-        [workspace] = inserted["results"]
-        readme = f"{workspace['ref']}/README.md"
+        [notebook] = inserted["results"]
+        readme = f"{notebook['ref']}/README.md"
 
         refused = await self.call("insert_note", {"parent": readme, "text": ""})
 
@@ -155,16 +155,16 @@ class NotebookMcpTests(McpClient, TransactionTestCase):
 
     async def test_results_link_notebooks_and_their_notes(self):
         inserted = await self.call_json("insert_note", {"kind": "notebook", "text": "Plan"})
-        [workspace] = inserted["results"]
+        [notebook] = inserted["results"]
 
         def url(ref):
             return f"{settings.APP_ORIGIN}/n/{ref}"
 
-        readme = f"{workspace['ref']}/README.md"
+        readme = f"{notebook['ref']}/README.md"
         notes = await self.call_json("insert_note", {"parent": readme, "text": "- a\n- b\n"})
         [added] = notes["results"]
         account = await self.call_json("read_note", {"depth": 3})
-        [listed] = [child for child in account["children"] if child["ref"] == workspace["ref"]]
+        [listed] = [child for child in account["children"] if child["ref"] == notebook["ref"]]
         [document] = listed["children"]
         dry_run = await self.call_json(
             "insert_note", {"parent": readme, "text": "- c\n", "dryRun": True}
@@ -172,10 +172,10 @@ class NotebookMcpTests(McpClient, TransactionTestCase):
         deleted = await self.call_json("delete_note", {"target": added["refs"][0]})
 
         added_urls = [url(ref) for ref in added["refs"]]
-        self.assertEqual(workspace["url"], url(workspace["ref"]))
+        self.assertEqual(notebook["url"], url(notebook["ref"]))
         self.assertEqual(added["urls"], added_urls)
         self.assertNotIn("url", account)
-        self.assertEqual(listed["url"], url(workspace["ref"]))
+        self.assertEqual(listed["url"], url(notebook["ref"]))
         self.assertNotIn("url", document)
         self.assertEqual([child["url"] for child in document["children"]], added_urls)
         self.assertNotIn("urls", dry_run["results"][0])
@@ -217,9 +217,9 @@ class NotebookMcpTests(McpClient, TransactionTestCase):
 
     async def test_other_users_notebooks_are_not_found(self):
         other = await sync_to_async(User.objects.create_user)("other@example.test")
-        workspace = await sync_to_async(Workspace.objects.create)(name="Theirs", owner=other)
+        notebook = await sync_to_async(Notebook.objects.create)(name="Theirs", owner=other)
 
-        result = await self.call("read_note", {"ref": workspace.pk})
+        result = await self.call("read_note", {"ref": notebook.pk})
 
         self.assertTrue(self.error_text(result).startswith("NOT_FOUND: "))
 
@@ -237,8 +237,8 @@ class NotebookMcpTests(McpClient, TransactionTestCase):
         self.assertIsInstance(reported.__cause__, DatabaseError)
 
     async def test_a_write_that_fails_before_committing_is_unavailable_not_unconfirmed(self):
-        workspace = await sync_to_async(Workspace.objects.create)(name="Trip", owner=self.user)
-        readme = f"{workspace.pk}/README.md"
+        notebook = await sync_to_async(Notebook.objects.create)(name="Trip", owner=self.user)
+        readme = f"{notebook.pk}/README.md"
 
         with patch("notebooks.store.commit", side_effect=DatabaseError):
             result = await self.call(
@@ -250,5 +250,5 @@ class NotebookMcpTests(McpClient, TransactionTestCase):
         document = await self.call_json("read_note", {"ref": readme, "content": True})
         self.assertEqual(document["content"], "")
 
-    def read(self, workspace_id, path):
-        return store.read(Workspace.objects.get(pk=workspace_id), path)
+    def read(self, notebook_id, path):
+        return store.read(Notebook.objects.get(pk=notebook_id), path)

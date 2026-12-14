@@ -44,15 +44,15 @@ def parse_ref(ref):
         raise ValueError("a reference is a non-empty string.")
     if ref == ACCOUNT_ROOT:
         return None, "", None
-    workspace, slash, path = ref.partition("/")
+    notebook, slash, path = ref.partition("/")
     if slash:
-        if not workspace or not path:
+        if not notebook or not path:
             raise ValueError(f"{ref!r} isn't a reference.")
-        return workspace, path, None
-    workspace, underscore, note_id = ref.partition("_")
-    if not workspace or (underscore and not note_id):
+        return notebook, path, None
+    notebook, underscore, note_id = ref.partition("_")
+    if not notebook or (underscore and not note_id):
         raise ValueError(f"{ref!r} isn't a reference.")
-    return workspace, "", note_id or None
+    return notebook, "", note_id or None
 
 
 def _a(kind):

@@ -6,7 +6,7 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
-from notebooks.models import CAN_VIEW, NO_ACCESS, Workspace
+from notebooks.models import CAN_VIEW, NO_ACCESS, Notebook
 
 from . import app_access
 from .access_tokens import LIMIT, issue
@@ -24,7 +24,7 @@ def _created_salt(user):
 
 
 def _list_notebook(request):
-    notebook = Workspace.objects.accessible_by_id(request.user, request.POST["app_notebook"])
+    notebook = Notebook.objects.accessible_by_id(request.user, request.POST["app_notebook"])
     role = request.POST.get("app_role", "")
     if notebook is None:
         messages.error(request, "Nothing was added: you can’t open that notebook.")
@@ -79,7 +79,7 @@ def apps_and_tokens(request):
                 samesite="Strict",
             )
         return response
-    notebooks = list(Workspace.objects.accessible_to(request.user).order_by("name", "pk"))
+    notebooks = list(Notebook.objects.accessible_to(request.user).order_by("name", "pk"))
     limited = not request.user.apps_edit_all
     app_notebooks = app_access.listed_notebooks(request.user) if limited else []
     listed = {entry.notebook_id for entry in app_notebooks}

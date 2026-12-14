@@ -4,7 +4,7 @@ from accounts.models import User
 from django.core.cache import cache
 from django.test import TestCase, override_settings
 
-from .models import Workspace, WorkspaceMember
+from .models import Notebook, NotebookMember
 
 
 class NotebookSharingTests(TestCase):
@@ -15,8 +15,8 @@ class NotebookSharingTests(TestCase):
         cls.other = User.objects.create_user("other@example.test")
 
     def setUp(self):
-        self.workspace = Workspace.objects.create(name="Team", owner=self.owner)
-        self.access = f"/api/notebooks/{self.workspace.pk}/access"
+        self.notebook = Notebook.objects.create(name="Team", owner=self.owner)
+        self.access = f"/api/notebooks/{self.notebook.pk}/access"
 
     def share(self, user, email, **role):
         self.client.force_login(user)
@@ -28,11 +28,11 @@ class NotebookSharingTests(TestCase):
         self.client.force_login(user)
         response = self.client.get("/api/notebooks")
         self.assertEqual(response.status_code, 200)
-        return [entry for entry in response.json() if entry["id"] == self.workspace.pk]
+        return [entry for entry in response.json() if entry["id"] == self.notebook.pk]
 
     def test_the_owner_adds_a_member_by_email_once(self):
         added = {
-            "notebookId": self.workspace.pk,
+            "notebookId": self.notebook.pk,
             "memberUserId": str(self.member.pk),
             "email": "member@example.test",
             "name": "Mia",
@@ -48,7 +48,7 @@ class NotebookSharingTests(TestCase):
             self.listing(self.owner),
             [
                 {
-                    "id": self.workspace.pk,
+                    "id": self.notebook.pk,
                     "sharedBy": None,
                     "role": "owner",
                     "members": [added],
@@ -61,7 +61,7 @@ class NotebookSharingTests(TestCase):
             self.listing(self.member),
             [
                 {
-                    "id": self.workspace.pk,
+                    "id": self.notebook.pk,
                     "sharedBy": owner,
                     "role": "edit",
                     "members": [],
@@ -85,13 +85,13 @@ class NotebookSharingTests(TestCase):
             [added.json()["role"], again.json()["role"], promoted.json()["role"]],
             ["view", "view", "edit"],
         )
-        access_changed.assert_called_once_with(self.workspace.pk, self.member.pk)
+        access_changed.assert_called_once_with(self.notebook.pk, self.member.pk)
         self.assertEqual(list_changed.call_count, 2)
         self.assertEqual(self.listing(self.member)[0]["role"], "edit")
 
     def test_the_owner_removes_a_member_closing_their_connections(self):
-        WorkspaceMember.objects.create(workspace=self.workspace, user=self.member)
-        removal = f"/api/notebooks/{self.workspace.pk}/members/{self.member.pk}"
+        NotebookMember.objects.create(notebook=self.notebook, user=self.member)
+        removal = f"/api/notebooks/{self.notebook.pk}/members/{self.member.pk}"
         self.client.force_login(self.owner)
 
         with (
@@ -102,23 +102,23 @@ class NotebookSharingTests(TestCase):
             again = self.client.delete(removal)
 
         self.assertEqual([removed.status_code, again.status_code], [204, 204])
-        access_changed.assert_called_once_with(self.workspace.pk, self.member.pk)
+        access_changed.assert_called_once_with(self.notebook.pk, self.member.pk)
         list_changed.assert_called_once_with({self.owner.pk, self.member.pk})
         self.assertEqual(self.listing(self.owner)[0]["members"], [])
         self.assertEqual(self.listing(self.member), [])
 
     def test_only_the_owner_removes_members(self):
-        WorkspaceMember.objects.create(workspace=self.workspace, user=self.member, role="edit")
-        removal = f"/api/notebooks/{self.workspace.pk}/members/{self.member.pk}"
+        NotebookMember.objects.create(notebook=self.notebook, user=self.member, role="edit")
+        removal = f"/api/notebooks/{self.notebook.pk}/members/{self.member.pk}"
 
         for user, status in ((self.member, 403), (self.other, 404)):
             with self.subTest(user=user.email):
                 self.client.force_login(user)
                 self.assertEqual(self.client.delete(removal).status_code, status)
-        self.assertTrue(self.workspace.members.filter(user=self.member).exists())
+        self.assertTrue(self.notebook.members.filter(user=self.member).exists())
 
     def test_only_the_owner_adds_members_and_only_existing_accounts(self):
-        WorkspaceMember.objects.create(workspace=self.workspace, user=self.member)
+        NotebookMember.objects.create(notebook=self.notebook, user=self.member)
 
         for user, email, status, body in (
             (self.member, "other@example.test", 403, None),
@@ -137,7 +137,7 @@ class NotebookSharingTests(TestCase):
                 if body:
                     self.assertEqual(response.json(), body)
         self.assertEqual(
-            list(self.workspace.members.values_list("user", flat=True)), [self.member.pk]
+            list(self.notebook.members.values_list("user", flat=True)), [self.member.pk]
         )
 
     @override_settings(ACCOUNT_RATE_LIMITS={"share_lookup": "2/h/user"})
@@ -149,7 +149,7 @@ class NotebookSharingTests(TestCase):
         limited = self.share(self.owner, "member@example.test")
 
         self.assertEqual(limited.status_code, 429)
-        self.assertFalse(self.workspace.members.exists())
+        self.assertFalse(self.notebook.members.exists())
 
     @override_settings(ACCOUNT_RATE_LIMITS={"share_lookup": "1/h/user"})
     def test_changing_a_members_role_looks_up_no_account(self):
@@ -160,5 +160,5 @@ class NotebookSharingTests(TestCase):
         changed = self.share(self.owner, "MEMBER@example.test", role="view")
 
         self.assertEqual(changed.status_code, 200)
-        self.assertEqual(self.workspace.members.get().role, "view")
+        self.assertEqual(self.notebook.members.get().role, "view")
         self.assertEqual(self.share(self.owner, "nobody@example.test").status_code, 429)

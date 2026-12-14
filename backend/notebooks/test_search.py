@@ -7,13 +7,13 @@ from django.test import TestCase
 from notes import service as notes
 
 from . import search, source, store, text_format
-from .models import Workspace, WorkspaceMember
+from .models import Notebook, NotebookMember
 
 CASES = Path(__file__).resolve().parents[2] / "tests/fixtures/note-search/cases.yaml"
 
 
-def workspace(owner, name, files):
-    created = Workspace.objects.create(name=name, owner=owner)
+def notebook(owner, name, files):
+    created = Notebook.objects.create(name=name, owner=owner)
     store.commit(created, owner, "", {path: (None, text.encode()) for path, text in files.items()})
     return created
 
@@ -34,8 +34,8 @@ class SearchTests(TestCase):
         cls.owner = User.objects.create_user("owner@example.test")
         cls.other = User.objects.create_user("other@example.test")
 
-    def workspace(self, name, files, owner=None):
-        return workspace(owner or self.owner, name, files)
+    def notebook(self, name, files, owner=None):
+        return notebook(owner or self.owner, name, files)
 
     def found(self, query, ref="me", **options):
         return notes.read(self.owner, ref, query=query, **options)
@@ -55,14 +55,14 @@ class SearchTests(TestCase):
     def test_shared_cases(self):
         for case in yaml.safe_load(CASES.read_text()):
             with self.subTest(case["name"]):
-                workspace = self.workspace("Cases", {"README.md": case["document"]})
+                notebook = self.notebook("Cases", {"README.md": case["document"]})
                 wanted = [m if isinstance(m, dict) else {"text": m} for m in case["matches"]]
                 hits = [self.shown(node) for node in matched(self.found(case["query"]))]
                 self.assertEqual(
                     [{key: hit[key] for key in match} for hit, match in zip(hits, wanted)], wanted
                 )
                 self.assertEqual(len(hits), len(wanted))
-                workspace.delete()
+                notebook.delete()
 
     def test_documents_whose_text_spells_a_match_differently_are_still_searched(self):
         # Each token appears in the note's text but not as one run of the file's characters.
@@ -74,7 +74,7 @@ class SearchTests(TestCase):
             "- x[soon](date:2026-01-05)\n"
             "- `<u>code` and &amp without a semicolon\n"
         )
-        self.workspace("Spelled", {"README.md": document})
+        self.notebook("Spelled", {"README.md": document})
         for query, text in [
             ("boldword", "a boldword"),
             ("x*y", "x*y and <tag>"),
@@ -96,9 +96,9 @@ class SearchTests(TestCase):
             "- due [t][d]\n\n[d]: date:2026-01-05\n",
         ):
             with self.subTest(document):
-                workspace = self.workspace("Dated", {"README.md": document})
+                notebook = self.notebook("Dated", {"README.md": document})
                 self.assertEqual(self.texts("jan"), ["due 5 Jan 2026"])
-                workspace.delete()
+                notebook.delete()
 
     def test_a_query_across_a_link_matches_the_link_as_shown(self):
         for document, query in (
@@ -108,13 +108,13 @@ class SearchTests(TestCase):
             ("- foo[b [a] r](https://example.com)baz\n", "rbaz"),
         ):
             with self.subTest(document):
-                workspace = self.workspace("Linked", {"README.md": document})
+                notebook = self.notebook("Linked", {"README.md": document})
                 self.assertEqual(len(matched(self.found(query))), 1)
-                workspace.delete()
+                notebook.delete()
 
     def test_a_note_kept_as_written_matches_its_source(self):
         # Test documents can't hold an autolink, so the shared cases leave it out.
-        self.workspace("Personal", {"README.md": "- see <https://example.com/page>\n"})
+        self.notebook("Personal", {"README.md": "- see <https://example.com/page>\n"})
 
         self.assertEqual(self.texts("example.com/page"), ["see <https://example.com/page>"])
 
@@ -130,17 +130,17 @@ class SearchTests(TestCase):
             "        - three\n"
             "    - other\n"
         )
-        workspace = self.workspace("Personal", {"README.md": document})
+        notebook = self.notebook("Personal", {"README.md": document})
 
         root = self.found("step")
 
         [listed] = root["children"]
-        self.assertEqual((listed["ref"], listed["text"]), (workspace.pk, "Personal"))
+        self.assertEqual((listed["ref"], listed["text"]), (notebook.pk, "Personal"))
         self.assertNotIn("outlineChildCount", listed)
         [readme] = listed["children"]
         self.assertEqual(readme["outlineChildCount"], 1)
         [plan] = readme["children"]
-        self.assertEqual((plan["ref"], plan["outlineChildCount"]), (f"{workspace.pk}_k3x9", 2))
+        self.assertEqual((plan["ref"], plan["outlineChildCount"]), (f"{notebook.pk}_k3x9", 2))
         self.assertNotIn("matched", plan)
         [step] = plan["children"]
         self.assertTrue(step["matched"])
@@ -158,14 +158,14 @@ class SearchTests(TestCase):
         self.assertFalse(root["moreMatches"])
 
     def test_a_match_shows_as_many_first_children_as_asked(self):
-        self.workspace("Personal", {"README.md": "- match\n    - a\n    - b\n    - c\n"})
+        self.notebook("Personal", {"README.md": "- match\n    - a\n    - b\n    - c\n"})
 
         [hit] = matched(self.found("match", childLimit=0))
 
         self.assertEqual((hit["children"], hit["outlineChildCount"]), ([], 3))
 
     def test_a_match_previews_its_first_children_whether_or_not_they_lead_to_matches(self):
-        self.workspace("Personal", {"README.md": "- top\n    - inner top\n    - b\n    - c\n"})
+        self.notebook("Personal", {"README.md": "- top\n    - inner top\n    - b\n    - c\n"})
 
         [outer, inner] = matched(self.found("top"))
 
@@ -173,8 +173,8 @@ class SearchTests(TestCase):
         self.assertIs(outer["children"][0], inner)
 
     def test_a_notebook_refused_after_its_first_match_leaves_the_limit_to_the_others(self):
-        self.workspace("A", {"README.md": "- match a1\n- match a2\n"})
-        self.workspace("B", {"README.md": "- match b\n"})
+        self.notebook("A", {"README.md": "- match a1\n- match a2\n"})
+        self.notebook("B", {"README.md": "- match b\n"})
         real = source.TextNote.read
 
         def refuse_a1(note, depth, content=False):
@@ -189,22 +189,22 @@ class SearchTests(TestCase):
         self.assertFalse(root["moreMatches"])
 
     def test_a_note_without_an_id_is_named_by_the_cache_id_its_url_uses(self):
-        workspace = self.workspace("Personal", {"README.md": "- alpha\n- beta\n"})
+        notebook = self.notebook("Personal", {"README.md": "- alpha\n- beta\n"})
 
         [hit] = matched(self.found("beta"))
 
-        document = source.open_call(self.owner, workspace.pk).note_at("README.md")
+        document = source.open_call(self.owner, notebook.pk).note_at("README.md")
         [_, beta] = document.parsed.children
-        self.assertEqual(hit["ref"], f"{workspace.pk}_{document.node_of(beta)['cacheId']}")
+        self.assertEqual(hit["ref"], f"{notebook.pk}_{document.node_of(beta)['cacheId']}")
 
     def test_matches_follow_the_account_lists_order_then_document_order(self):
-        self.workspace("Beta", {"README.md": "- match b1\n- match b2\n"})
-        self.workspace("Alpha", {"README.md": "- match a1\n"})
+        self.notebook("Beta", {"README.md": "- match b1\n- match b2\n"})
+        self.notebook("Alpha", {"README.md": "- match a1\n"})
 
         self.assertEqual(self.texts("match"), ["match a1", "match b1", "match b2"])
 
     def test_a_match_under_a_match_shows_beneath_it_and_counts(self):
-        self.workspace("Personal", {"README.md": "- match a\n    - match b\n- match c\n"})
+        self.notebook("Personal", {"README.md": "- match a\n    - match b\n- match c\n"})
 
         root = self.found("match", limit=2)
 
@@ -216,8 +216,8 @@ class SearchTests(TestCase):
         self.assertTrue(root["moreMatches"])
 
     def test_at_most_the_limit_and_whether_more_match(self):
-        self.workspace("A", {"README.md": "".join(f"- match {n}\n" for n in range(3))})
-        self.workspace("B", {"README.md": "".join(f"- match {n}\n" for n in range(3, 6))})
+        self.notebook("A", {"README.md": "".join(f"- match {n}\n" for n in range(3))})
+        self.notebook("B", {"README.md": "".join(f"- match {n}\n" for n in range(3, 6))})
 
         root = self.found("match")
 
@@ -229,16 +229,16 @@ class SearchTests(TestCase):
         self.assertEqual(len(matched(self.found("match", limit=2))), 2)
 
     def test_only_notebooks_the_user_can_access_but_the_excluded_one(self):
-        shared = self.workspace("Shared", {"README.md": "- match shared\n"}, owner=self.other)
-        WorkspaceMember.objects.create(workspace=shared, user=self.owner)
-        self.workspace("Private", {"README.md": "- match private\n"}, owner=self.other)
-        open_one = self.workspace("Open", {"README.md": "- match open\n"})
+        shared = self.notebook("Shared", {"README.md": "- match shared\n"}, owner=self.other)
+        NotebookMember.objects.create(notebook=shared, user=self.owner)
+        self.notebook("Private", {"README.md": "- match private\n"}, owner=self.other)
+        open_one = self.notebook("Open", {"README.md": "- match open\n"})
 
         self.assertEqual(self.texts("match"), ["match open", "match shared"])
         self.assertEqual(self.texts("match", exclude=open_one.pk), ["match shared"])
 
     def test_the_excluded_notebook_is_left_out_from_any_start(self):
-        open_one = self.workspace("Open", {"README.md": "- match\n"})
+        open_one = self.notebook("Open", {"README.md": "- match\n"})
 
         for start in (open_one.pk, f"{open_one.pk}/README.md"):
             with self.subTest(start):
@@ -246,17 +246,17 @@ class SearchTests(TestCase):
                 self.assertEqual((root["children"], root["moreMatches"]), ([], False))
 
     def test_a_query_without_tokens_matches_nothing(self):
-        self.workspace("Personal", {"README.md": "- alpha\n"})
+        self.notebook("Personal", {"README.md": "- alpha\n"})
 
         root = self.found("  ")
 
         self.assertEqual((root["ref"], root["children"], root["moreMatches"]), ("me", [], False))
 
     def test_a_read_with_a_query_starts_at_a_notebook_or_document_but_not_a_note(self):
-        workspace = self.workspace("Personal", {"README.md": "- match\n"})
+        notebook = self.notebook("Personal", {"README.md": "- match\n"})
 
-        self.assertEqual(len(matched(self.found("match", workspace.pk))), 1)
-        self.assertEqual(len(matched(self.found("match", f"{workspace.pk}/README.md"))), 1)
+        self.assertEqual(len(matched(self.found("match", notebook.pk))), 1)
+        self.assertEqual(len(matched(self.found("match", f"{notebook.pk}/README.md"))), 1)
         [hit] = matched(self.found("match"))
         with self.assertRaises(notes.Refusal) as refusal:
             self.found("match", hit["ref"])
@@ -265,10 +265,10 @@ class SearchTests(TestCase):
     def test_options_only_a_query_takes_are_refused_without_one_and_depth_and_content_with_one(
         self,
     ):
-        workspace = self.workspace("Personal", {"README.md": "- match\n"})
-        readme = f"{workspace.pk}/README.md"
+        notebook = self.notebook("Personal", {"README.md": "- match\n"})
+        readme = f"{notebook.pk}/README.md"
 
-        for options in ({"exclude": workspace.pk}, {"limit": 3}, {"childLimit": 1}):
+        for options in ({"exclude": notebook.pk}, {"limit": 3}, {"childLimit": 1}):
             with self.subTest(options), self.assertRaises(notes.Refusal) as refusal:
                 notes.read(self.owner, readme, **options)
             self.assertEqual(refusal.exception.code, "INVALID_ARGUMENT")
@@ -278,15 +278,15 @@ class SearchTests(TestCase):
             self.assertEqual(refusal.exception.code, "INVALID_ARGUMENT")
 
     def test_a_start_leading_to_no_match_gives_no_count(self):
-        workspace = self.workspace("Personal", {"README.md": "- alpha\n"})
+        notebook = self.notebook("Personal", {"README.md": "- alpha\n"})
 
-        root = self.found("beta", f"{workspace.pk}/README.md")
+        root = self.found("beta", f"{notebook.pk}/README.md")
 
         self.assertEqual(root["children"], [])
         self.assertNotIn("outlineChildCount", root)
 
     def test_a_document_that_cant_match_is_not_read(self):
-        self.workspace("Personal", {"README.md": "- alpha\n"})
+        self.notebook("Personal", {"README.md": "- alpha\n"})
 
         with mock.patch.object(source.Tree, "reading") as reading:
             root = self.found("beta")
@@ -295,12 +295,12 @@ class SearchTests(TestCase):
         self.assertEqual(root["children"], [])
 
     def test_a_notebook_whose_file_goes_while_read_leaves_the_others(self):
-        self.workspace("A", {"README.md": "- match a\n"})
-        self.workspace("B", {"README.md": "- match b\n"})
+        self.notebook("A", {"README.md": "- match a\n"})
+        self.notebook("B", {"README.md": "- match b\n"})
         real = store.contents
 
-        def first_vanishes(workspace, hashes):
-            return {} if workspace.name == "A" else real(workspace, hashes)
+        def first_vanishes(notebook, hashes):
+            return {} if notebook.name == "A" else real(notebook, hashes)
 
         with mock.patch.object(store, "contents", first_vanishes):
             self.assertEqual(self.texts("match"), ["match b"])
@@ -320,7 +320,7 @@ class MultiFileSearchTests(TestCase):
             "a.md": "- match in a\n",
             "match.txt": "- match in a plain file\n",
         }
-        workspace(self.owner, "Personal", files)
+        notebook(self.owner, "Personal", files)
 
         [listed] = notes.read(self.owner, "me", query="match")["children"]
 
@@ -330,7 +330,7 @@ class MultiFileSearchTests(TestCase):
         self.assertEqual(len(matched(listed)), 2)
 
     def test_the_excluded_notebook_is_left_out_from_its_folders(self):
-        personal = workspace(self.owner, "Personal", {"notes/b.md": "- match in b\n"})
+        personal = notebook(self.owner, "Personal", {"notes/b.md": "- match in b\n"})
 
         root = notes.read(self.owner, f"{personal.pk}/notes", query="match", exclude=personal.pk)
 
@@ -340,7 +340,7 @@ class MultiFileSearchTests(TestCase):
 class SearchApiTests(TestCase):
     def test_signed_in_users_read_their_notebooks_matches_over_http(self):
         owner = User.objects.create_user("owner@example.test")
-        personal = workspace(owner, "Personal", {"README.md": "- match\n"})
+        personal = notebook(owner, "Personal", {"README.md": "- match\n"})
         url = "/api/notes/me"
 
         self.assertEqual(self.client.get(url, {"query": "match"}).status_code, 403)

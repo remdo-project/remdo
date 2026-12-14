@@ -42,35 +42,35 @@ def current(tree, reading):
     return tree if same(tree, reading) else match(track(tree, reading), tree)
 
 
-def kept(workspace, reading, version):
-    """The current tree of `workspace`'s document, whose file at `version` reads as `reading`,
+def kept(notebook, reading, version):
+    """The current tree of `notebook`'s document, whose file at `version` reads as `reading`,
     which its cache row then holds while that version is still the file's."""
     with transaction.atomic():
-        rows = _locked(workspace)
+        rows = _locked(notebook)
         tree = rows.values_list("tree", flat=True).first()
         result = current(tree, reading)
-        if result is not tree and store.version(workspace, store.README) == version:
-            _store(workspace, rows, result)
+        if result is not tree and store.version(notebook, store.README) == version:
+            _store(notebook, rows, result)
     return result
 
 
-def keep(workspace, tree):
-    """Keep `tree` on `workspace`'s cache row, leaving the row's state and the version it builds on
+def keep(notebook, tree):
+    """Keep `tree` on `notebook`'s cache row, leaving the row's state and the version it builds on
     to the room."""
     with transaction.atomic():
-        _store(workspace, _locked(workspace), tree)
+        _store(notebook, _locked(notebook), tree)
 
 
-def _locked(workspace):
+def _locked(notebook):
     # The room's saves write the row under the same lock.
-    if models.Workspace.objects.select_for_update().filter(pk=workspace.pk).first() is None:
-        raise models.Workspace.DoesNotExist
-    return models.DocumentState.objects.filter(workspace=workspace)
+    if models.Notebook.objects.select_for_update().filter(pk=notebook.pk).first() is None:
+        raise models.Notebook.DoesNotExist
+    return models.DocumentState.objects.filter(notebook=notebook)
 
 
-def _store(workspace, rows, tree):
+def _store(notebook, rows, tree):
     if not rows.update(tree=tree):
-        models.DocumentState.objects.create(workspace=workspace, state=b"", tree=tree)
+        models.DocumentState.objects.create(notebook=notebook, state=b"", tree=tree)
 
 
 def match(tree, base=None):
@@ -110,7 +110,7 @@ class _Matching:
 
     def fresh(self):
         while True:
-            cache_id = models.workspace_id()
+            cache_id = models.notebook_id()
             if cache_id not in self.live:
                 return cache_id
 

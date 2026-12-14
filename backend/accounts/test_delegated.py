@@ -11,7 +11,7 @@ from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.core.cache import cache
 from django.test import RequestFactory, TestCase, override_settings
-from notebooks.models import Workspace
+from notebooks.models import Notebook
 
 from .delegated import OIDCAdapter, mcp_resource, signing_key_pem
 from .models import SigningKey, User
@@ -104,9 +104,9 @@ class DelegatedAccessTests(TestCase):
     def account(self, token):
         return self.client.get("/api/notes/me", headers=self.bearer(token))
 
-    def authorize_collaboration(self, token, workspace):
+    def authorize_collaboration(self, token, notebook):
         return self.client.get(
-            f"/internal/collaboration/notebooks/{workspace.pk}/authorize",
+            f"/internal/collaboration/notebooks/{notebook.pk}/authorize",
             headers={
                 "X-Remdo-Collaboration-Secret": settings.COLLAB_INTERNAL_SECRET,
                 **self.bearer(token),
@@ -171,7 +171,7 @@ class DelegatedAccessTests(TestCase):
         tokens = self.grant()
         response = self.account(tokens["access_token"])
         self.assertEqual(response.status_code, 200)
-        own = Workspace.objects.create(owner=self.user, name="Own")
+        own = Notebook.objects.create(owner=self.user, name="Own")
         response = self.account(tokens["access_token"])
         self.assertIn(own.pk, [child["ref"] for child in response.json()["children"]])
         self.assertEqual(self.authorize_collaboration(tokens["access_token"], own).status_code, 403)

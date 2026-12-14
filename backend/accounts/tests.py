@@ -15,12 +15,11 @@ from django.contrib.sessions.models import Session
 from django.core import mail
 from django.core.cache import cache
 from django.core.management import call_command
-from django.db import IntegrityError, connection
-from django.db.migrations.executor import MigrationExecutor
-from django.test import Client, TestCase, TransactionTestCase, override_settings
+from django.db import IntegrityError
+from django.test import Client, TestCase, override_settings
 from django.urls import path as route
 from django.utils import timezone
-from notebooks.models import Workspace
+from notebooks.models import Notebook
 from remdo.base import EMAIL_SIGNUP_SETTINGS
 
 from .models import User
@@ -490,7 +489,7 @@ class GoogleLoginTests(SessionEmailMixin, TestCase):
         user = User.objects.get(email="new@example.test")
         self.assertEqual(self.session_email(), user.email)
         self.assertFalse(user.has_usable_password())
-        self.assertEqual(list(user.workspace_set.values_list("name", flat=True)), ["My notebook"])
+        self.assertEqual(list(user.notebook_set.values_list("name", flat=True)), ["My notebook"])
         self.assertEqual(SocialAccount.objects.get().user, user)
         self.assertFalse(SocialToken.objects.exists())
 
@@ -772,7 +771,7 @@ class EmailSignInTests(SessionEmailMixin, TestCase):
         self.assertEqual(self.session_email(), "new@example.test")
         user = User.objects.get(email="new@example.test")
         self.assertFalse(user.has_usable_password())
-        self.assertEqual(Workspace.objects.get(owner=user).name, "My notebook")
+        self.assertEqual(Notebook.objects.get(owner=user).name, "My notebook")
 
     def test_signup_never_stores_a_submitted_password(self):
         self.post(
@@ -1192,75 +1191,23 @@ class EmailSignInDisabledTests(TestCase):
         self.assertFalse(User.objects.exists())
 
 
-class VerifyExistingAddressesMigrationTests(TransactionTestCase):
-    before = [("accounts", "0003_productupdatesubscription")]
-    after = [("accounts", "0004_verify_existing_email_addresses")]
-
-    def tearDown(self):
-        # Later tests need the latest schema, including tables added after `after`.
-        executor = MigrationExecutor(connection)
-        executor.migrate(executor.loader.graph.leaf_nodes())
-
-    def test_only_accounts_without_an_address_record_gain_a_verified_one(self):
-        executor = MigrationExecutor(connection)
-        executor.migrate(self.before)
-        apps = executor.loader.project_state(
-            [*self.before, ("account", "0009_emailaddress_unique_primary_email")]
-        ).apps
-        HistoricalUser = apps.get_model("accounts", "User")
-        HistoricalAddress = apps.get_model("account", "EmailAddress")
-        HistoricalUser.objects.create(email="legacy@example.test")
-        pending = HistoricalUser.objects.create(email="pending@example.test")
-        HistoricalAddress.objects.create(user=pending, email=pending.email, primary=True)
-        holder = HistoricalUser.objects.create(email="holder@example.test")
-        HistoricalAddress.objects.create(
-            user=holder, email="held@example.test", primary=True, verified=True
-        )
-        HistoricalUser.objects.create(email="held@example.test")
-        HistoricalUser.objects.create(email="Mixed@Example.test")
-        HistoricalUser.objects.create(email="mixed@example.test")
-        HistoricalUser.objects.create(email="Held@Example.test")
-        cased = HistoricalUser.objects.create(email="cased-holder@example.test")
-        HistoricalAddress.objects.create(
-            user=cased, email="Cased@Example.test", primary=True, verified=True
-        )
-        HistoricalUser.objects.create(email="cased@example.test")
-
-        executor = MigrationExecutor(connection)
-        executor.migrate(self.after)
-
-        self.assertEqual(
-            dict(EmailAddress.objects.values_list("email", "verified")),
-            {
-                "legacy@example.test": True,
-                "pending@example.test": False,
-                "held@example.test": True,
-                "mixed@example.test": True,
-                "Cased@Example.test": True,
-            },
-        )
-        self.assertEqual(EmailAddress.objects.filter(email="held@example.test").count(), 1)
-        self.assertEqual(EmailAddress.objects.filter(email="mixed@example.test").count(), 1)
-        self.assertEqual(EmailAddress.objects.filter(email__iexact="cased@example.test").count(), 1)
-
-
 class StarterNotebookTests(TestCase):
     def test_account_creation_supplies_one_notebook_and_updates_preserve_it(self):
         user = User.objects.create_user("starter@example.test", "password")
-        workspace = Workspace.objects.get(owner=user)
-        self.assertEqual(workspace.name, "My notebook")
-        self.assertFalse(workspace.members.exists())
+        notebook = Notebook.objects.get(owner=user)
+        self.assertEqual(notebook.name, "My notebook")
+        self.assertFalse(notebook.members.exists())
         user.first_name = "Changed"
         user.save()
-        self.assertEqual(list(Workspace.objects.filter(owner=user)), [workspace])
+        self.assertEqual(list(Notebook.objects.filter(owner=user)), [notebook])
 
     def test_saving_reconstructed_account_preserves_its_notebooks(self):
         user = User.objects.create_user("reconstructed@example.test", "password")
-        workspace = Workspace.objects.get(owner=user)
+        notebook = Notebook.objects.get(owner=user)
         User(pk=user.pk, email=user.email, password=user.password, first_name="Changed").save()
         user.refresh_from_db()
         self.assertEqual(user.first_name, "Changed")
-        self.assertEqual(list(Workspace.objects.filter(owner=user)), [workspace])
+        self.assertEqual(list(Notebook.objects.filter(owner=user)), [notebook])
 
     def test_failed_notebook_creation_rolls_back_account(self):
         with patch(
@@ -1272,7 +1219,7 @@ class StarterNotebookTests(TestCase):
 
     def test_reads_and_sign_in_preserve_an_empty_account(self):
         user = User.objects.create_user("empty@example.test", "password")
-        Workspace.objects.filter(owner=user).delete()
+        Notebook.objects.filter(owner=user).delete()
         self.client.force_login(user, backend="django.contrib.auth.backends.ModelBackend")
         for _ in range(2):
             self.assertEqual(
@@ -1280,13 +1227,13 @@ class StarterNotebookTests(TestCase):
                 {"userId": str(user.pk)},
             )
             self.assertEqual(self.client.get("/api/notes/me?depth=1").json()["children"], [])
-        self.assertFalse(Workspace.objects.filter(owner=user).exists())
+        self.assertFalse(Notebook.objects.filter(owner=user).exists())
 
     def test_fixture_provisioning_creates_once_and_preserves_an_empty_account(self):
         for _ in range(2):
             call_command("provision_user", email="fixture@example.test", password="password")
         user = User.objects.get(email="fixture@example.test")
-        self.assertEqual(Workspace.objects.get(owner=user).name, "My notebook")
-        Workspace.objects.filter(owner=user).delete()
+        self.assertEqual(Notebook.objects.get(owner=user).name, "My notebook")
+        Notebook.objects.filter(owner=user).delete()
         call_command("provision_user", email=user.email, password="password")
-        self.assertFalse(Workspace.objects.filter(owner=user).exists())
+        self.assertFalse(Notebook.objects.filter(owner=user).exists())

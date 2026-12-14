@@ -3,7 +3,7 @@ from unittest.mock import patch
 from accounts.models import User
 from django.test import TestCase
 
-from .models import LINK_KEY_HEADER, Workspace, WorkspaceMember
+from .models import LINK_KEY_HEADER, Notebook, NotebookMember
 from .views import NotebookLinkView
 
 
@@ -15,9 +15,9 @@ class NotebookLinkTests(TestCase):
         cls.other = User.objects.create_user("other@example.test")
 
     def setUp(self):
-        self.workspace = Workspace.objects.create(name="Trip plan", owner=self.owner)
-        WorkspaceMember.objects.create(workspace=self.workspace, user=self.member, role="view")
-        self.link = f"/api/notebooks/{self.workspace.pk}/link"
+        self.notebook = Notebook.objects.create(name="Trip plan", owner=self.owner)
+        NotebookMember.objects.create(notebook=self.notebook, user=self.member, role="view")
+        self.link = f"/api/notebooks/{self.notebook.pk}/link"
         patcher = patch("notebooks.views.notify_link_changed")
         self.link_changed = patcher.start()
         self.addCleanup(patcher.stop)
@@ -35,14 +35,14 @@ class NotebookLinkTests(TestCase):
 
     def open_link(self, key, notebook_id=None):
         return self.client.get(
-            f"/api/linked-notebooks/{notebook_id or self.workspace.pk}",
+            f"/api/linked-notebooks/{notebook_id or self.notebook.pk}",
             headers={LINK_KEY_HEADER: key} if key is not None else {},
         )
 
     def sharing_link(self, user):
         self.client.force_login(user)
         listed = self.client.get("/api/notebooks").json()
-        return next(entry["link"] for entry in listed if entry["id"] == self.workspace.pk)
+        return next(entry["link"] for entry in listed if entry["id"] == self.notebook.pk)
 
     def test_turning_the_link_on_opens_the_notebook_to_anyone_holding_it(self):
         link = self.set_link("view").json()
@@ -52,7 +52,7 @@ class NotebookLinkTests(TestCase):
         self.assertEqual(len(link["key"]), 22)
         self.assertEqual(
             self.open_link(link["key"]).json(),
-            {"id": self.workspace.pk, "name": "Trip plan", "sharedBy": "Olga"},
+            {"id": self.notebook.pk, "name": "Trip plan", "sharedBy": "Olga"},
         )
         self.client.force_login(self.other)
         self.assertEqual(self.open_link(link["key"]).status_code, 200)
@@ -61,7 +61,7 @@ class NotebookLinkTests(TestCase):
 
     def test_a_link_that_opens_nothing_is_refused_like_a_missing_notebook(self):
         key = self.set_link("view").json()["key"]
-        other = Workspace.objects.create(name="Other", owner=self.owner)
+        other = Notebook.objects.create(name="Other", owner=self.owner)
         self.client.logout()
 
         refusals = [
@@ -101,7 +101,7 @@ class NotebookLinkTests(TestCase):
         concurrent = "c" * 22
 
         def issue_after_another_request():
-            Workspace.objects.filter(pk=self.workspace.pk).update(link_key=concurrent)
+            Notebook.objects.filter(pk=self.notebook.pk).update(link_key=concurrent)
             return "n" * 22
 
         with patch("notebooks.views.link_key", issue_after_another_request):
@@ -115,9 +115,9 @@ class NotebookLinkTests(TestCase):
         stored_since = iter("st")
 
         def read_then_reset_elsewhere(view, refusal):
-            workspace = read(view, refusal)
-            Workspace.objects.filter(pk=workspace.pk).update(link_key=next(stored_since) * 22)
-            return workspace
+            notebook = read(view, refusal)
+            Notebook.objects.filter(pk=notebook.pk).update(link_key=next(stored_since) * 22)
+            return notebook
 
         self.set_link("view")
         with patch.object(NotebookLinkView, "owned", read_then_reset_elsewhere):
@@ -135,9 +135,9 @@ class NotebookLinkTests(TestCase):
         read = NotebookLinkView.owned
 
         def read_then_delete_elsewhere(view, refusal):
-            workspace = read(view, refusal)
-            Workspace.objects.filter(pk=workspace.pk).delete()
-            return workspace
+            notebook = read(view, refusal)
+            Notebook.objects.filter(pk=notebook.pk).delete()
+            return notebook
 
         with patch.object(NotebookLinkView, "owned", read_then_delete_elsewhere):
             self.assertEqual(self.set_link("view").status_code, 404)
@@ -149,15 +149,13 @@ class NotebookLinkTests(TestCase):
             with self.subTest(user=user.email):
                 self.assertEqual(self.set_link("view", user).status_code, status)
                 self.assertEqual(self.reset_link(user).status_code, status)
-        self.workspace.refresh_from_db()
-        self.assertEqual(self.workspace.link_key, "")
+        self.notebook.refresh_from_db()
+        self.assertEqual(self.notebook.link_key, "")
 
     def test_the_key_authenticates_no_note_operation(self):
         key = self.set_link("view").json()["key"]
         self.client.logout()
 
-        response = self.client.get(
-            f"/api/notes/{self.workspace.pk}", headers={LINK_KEY_HEADER: key}
-        )
+        response = self.client.get(f"/api/notes/{self.notebook.pk}", headers={LINK_KEY_HEADER: key})
 
         self.assertIn(response.status_code, (401, 403))

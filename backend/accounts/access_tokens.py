@@ -10,7 +10,7 @@ from django.utils.dateformat import format as format_date
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from drf_spectacular.utils import OpenApiResponse, extend_schema
-from notebooks.models import Workspace
+from notebooks.models import Notebook
 from notebooks.views import NotebooksView
 from rest_framework import serializers, status
 from rest_framework.authentication import SessionAuthentication
@@ -39,7 +39,7 @@ def issue(user, name, notebook_id=None):
         return None
     notebook = None
     if notebook_id is not None:
-        notebook = Workspace.objects.accessible_by_id(user, notebook_id)
+        notebook = Notebook.objects.accessible_by_id(user, notebook_id)
         if notebook is None:
             return None
     token = PREFIX + secrets.token_urlsafe(32)
@@ -85,7 +85,7 @@ def reaching(user, notebook):
 
 def notebooks(access_token):
     """The notebooks `access_token` reaches: those in its scope that its user can open now."""
-    reachable = Workspace.objects.accessible_to(access_token.user)
+    reachable = Notebook.objects.accessible_to(access_token.user)
     if access_token.notebook_id is not None:
         reachable = reachable.filter(pk=access_token.notebook_id)
     return reachable

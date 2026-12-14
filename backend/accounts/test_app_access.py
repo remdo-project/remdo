@@ -4,7 +4,7 @@ from allauth.idp.oidc.models import Client, Token
 from django.test import TestCase
 from mcp_server import published
 from mcp_server.errors import OperationError
-from notebooks.models import Workspace, WorkspaceMember
+from notebooks.models import Notebook, NotebookMember
 from notebooks.source import APPS_CAN_VIEW, APPS_CANT_CREATE
 from notes import service as notes
 from notes.core import Refusal
@@ -27,11 +27,11 @@ class AppAccessTests(TestCase):
         self.user = User.objects.create_user(email="owner@example.test", password="pw-123456789")
         self.other = User.objects.create_user(email="other@example.test")
         self.value = bearer_value(self.user)
-        self.own = Workspace.objects.create(owner=self.user, name="Own")
-        self.edited = Workspace.objects.create(owner=self.other, name="Edited")
-        self.viewed = Workspace.objects.create(owner=self.other, name="Viewed")
-        WorkspaceMember.objects.create(workspace=self.edited, user=self.user, role="edit")
-        WorkspaceMember.objects.create(workspace=self.viewed, user=self.user, role="view")
+        self.own = Notebook.objects.create(owner=self.user, name="Own")
+        self.edited = Notebook.objects.create(owner=self.other, name="Edited")
+        self.viewed = Notebook.objects.create(owner=self.other, name="Viewed")
+        NotebookMember.objects.create(notebook=self.edited, user=self.user, role="edit")
+        NotebookMember.objects.create(notebook=self.viewed, user=self.user, role="view")
 
     def bearer(self):
         return {"Authorization": f"Bearer {self.value}"}
@@ -86,7 +86,7 @@ class AppAccessTests(TestCase):
         self.assertEqual(str(refused), "You can view this notebook, not change it.")
 
     def test_an_app_that_can_view_its_users_notebook_cant_delete_share_or_list_members(self):
-        WorkspaceMember.objects.create(workspace=self.own, user=self.other, role="edit")
+        NotebookMember.objects.create(notebook=self.own, user=self.other, role="edit")
         self.own.link_key = "k" * 22
         self.own.save(update_fields=["link_key"])
         self.limit(own="view")
@@ -111,11 +111,11 @@ class AppAccessTests(TestCase):
         )
         listed = self.client.get("/api/notebooks", headers=self.bearer()).json()
 
-        self.assertTrue(Workspace.objects.filter(pk=self.own.pk).exists())
+        self.assertTrue(Notebook.objects.filter(pk=self.own.pk).exists())
         self.assertEqual((refused.code, str(refused)), ("PERMISSION_DENIED", APPS_CAN_VIEW))
         self.assertEqual((shared.status_code, shared.json()["detail"]), (403, APPS_CAN_VIEW))
         self.assertEqual((removed.status_code, removed.json()["detail"]), (403, APPS_CAN_VIEW))
-        self.assertEqual(WorkspaceMember.objects.get(workspace=self.own).role, "edit")
+        self.assertEqual(NotebookMember.objects.get(notebook=self.own).role, "edit")
         self.assertEqual(
             [(response.status_code, response.json()["detail"]) for response in linked],
             [(403, APPS_CAN_VIEW)] * 2,
@@ -134,7 +134,7 @@ class AppAccessTests(TestCase):
 
         self.assertEqual(notes.read(self.app(), depth=0)["operations"], ["read"])
         self.assertEqual((refused.code, str(refused)), ("PERMISSION_DENIED", APPS_CANT_CREATE))
-        self.assertFalse(Workspace.objects.filter(name="New").exists())
+        self.assertFalse(Notebook.objects.filter(name="New").exists())
 
     def test_the_api_reaches_only_what_apps_can(self):
         self.limit(own="edit")
@@ -161,9 +161,9 @@ class AppsAndTokensPageTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(email="owner@example.test")
         self.other = User.objects.create_user(email="other@example.test")
-        self.own = Workspace.objects.create(owner=self.user, name="Own")
-        self.viewed = Workspace.objects.create(owner=self.other, name="Viewed")
-        WorkspaceMember.objects.create(workspace=self.viewed, user=self.user, role="view")
+        self.own = Notebook.objects.create(owner=self.user, name="Own")
+        self.viewed = Notebook.objects.create(owner=self.other, name="Viewed")
+        NotebookMember.objects.create(notebook=self.viewed, user=self.user, role="view")
         self.client.force_login(self.user)
 
     def post(self, **data):
@@ -196,7 +196,7 @@ class AppsAndTokensPageTests(TestCase):
 
     def test_apps_get_no_more_than_the_user_nor_a_notebook_the_user_cant_open(self):
         self.post(apps_edit_all="off")
-        hidden = Workspace.objects.create(owner=self.other, name="Hidden")
+        hidden = Notebook.objects.create(owner=self.other, name="Hidden")
 
         higher = self.post(app_notebook=self.viewed.pk, app_role="edit")
         unopened = self.post(app_notebook=hidden.pk, app_role="view")
@@ -220,7 +220,7 @@ class AppsAndTokensPageTests(TestCase):
     def test_a_listed_notebook_shows_what_apps_can_do_now(self):
         User.objects.filter(pk=self.user.pk).update(apps_edit_all=False)
         AppNotebook.objects.create(user=self.user, notebook=self.viewed, role="view")
-        WorkspaceMember.objects.filter(user=self.user).delete()
+        NotebookMember.objects.filter(user=self.user).delete()
 
         page = self.client.get("/accounts/apps-and-tokens/")
 
@@ -251,9 +251,9 @@ class NotebookAppAccessApiTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(email="owner@example.test")
         self.other = User.objects.create_user(email="other@example.test")
-        self.own = Workspace.objects.create(owner=self.user, name="Own")
-        self.viewed = Workspace.objects.create(owner=self.other, name="Viewed")
-        WorkspaceMember.objects.create(workspace=self.viewed, user=self.user, role="view")
+        self.own = Notebook.objects.create(owner=self.user, name="Own")
+        self.viewed = Notebook.objects.create(owner=self.other, name="Viewed")
+        NotebookMember.objects.create(notebook=self.viewed, user=self.user, role="view")
         self.client.force_login(self.user)
 
     def url(self, notebook):

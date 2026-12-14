@@ -18,12 +18,12 @@ NOTEBOOK_ID_LENGTH = 10
 LINK_KEY_LENGTH = 22
 
 
-def workspace_id(length=NOTEBOOK_ID_LENGTH):
+def notebook_id(length=NOTEBOOK_ID_LENGTH):
     return "".join(secrets.choice(NOTEBOOK_ID_ALPHABET) for _ in range(length))
 
 
 def link_key():
-    return workspace_id(LINK_KEY_LENGTH)
+    return notebook_id(LINK_KEY_LENGTH)
 
 
 OWNER = "owner"
@@ -37,15 +37,15 @@ APP_BASE_ROLES = [(NO_ACCESS, "No access"), (CAN_VIEW, "Can view")]
 APP_ROLES = [*APP_BASE_ROLES, (CAN_EDIT, "Can edit")]
 
 
-class WorkspaceQuerySet(models.QuerySet):
+class NotebookQuerySet(models.QuerySet):
     def accessible_to(self, user):
         """The notebooks the user owns or is a member of, each with the user's `role`.
 
         Through a limited connected app, the user's app access caps them: a notebook apps can't
         reach is left out, and one they can view has the role Can view, its `own_role` the user's.
         """
-        member_role = WorkspaceMember.objects.filter(
-            workspace=models.OuterRef("pk"), user=user
+        member_role = NotebookMember.objects.filter(
+            notebook=models.OuterRef("pk"), user=user
         ).values("role")
         own_role = models.Case(
             models.When(owner=user, then=models.Value(OWNER)),
@@ -53,7 +53,7 @@ class WorkspaceQuerySet(models.QuerySet):
         )
         notebooks = self.filter(
             models.Q(owner=user)
-            | models.Q(pk__in=WorkspaceMember.objects.filter(user=user).values("workspace"))
+            | models.Q(pk__in=NotebookMember.objects.filter(user=user).values("notebook"))
         )
         if not user.apps_limited:
             return notebooks.annotate(role=own_role)
@@ -76,18 +76,18 @@ class WorkspaceQuerySet(models.QuerySet):
             )
         )
 
-    def accessible_by_id(self, user, workspace_id):
+    def accessible_by_id(self, user, notebook_id):
         """The notebook with this ID that `accessible_to` gives the user, or None."""
         # PostgreSQL text can't hold NUL, so no notebook ID does.
-        if "\0" in workspace_id:
+        if "\0" in notebook_id:
             return None
-        return self.accessible_to(user).filter(pk=workspace_id).first()
+        return self.accessible_to(user).filter(pk=notebook_id).first()
 
 
-class Workspace(models.Model):
-    objects = WorkspaceQuerySet.as_manager()
+class Notebook(models.Model):
+    objects = NotebookQuerySet.as_manager()
 
-    id = models.CharField(primary_key=True, max_length=20, default=workspace_id, editable=False)
+    id = models.CharField(primary_key=True, max_length=20, default=notebook_id, editable=False)
     name = models.CharField(max_length=NOTEBOOK_NAME_MAX_LENGTH)
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -112,19 +112,19 @@ class Workspace(models.Model):
 LINK_KEY_HEADER = "X-Remdo-Link-Key"
 
 
-def link_opens(workspace, key):
-    return bool(workspace.link_key) and constant_time_compare(workspace.link_key, key)
+def link_opens(notebook, key):
+    return bool(notebook.link_key) and constant_time_compare(notebook.link_key, key)
 
 
-def opened_by_link(workspace_id, key):
+def opened_by_link(notebook_id, key):
     """The notebook whose link `key` opens it, or None alike for a wrong key, a link with No
     access, and a missing notebook."""
-    workspace = Workspace.objects.select_related("owner").filter(pk=workspace_id).first()
-    return workspace if workspace and link_opens(workspace, key) else None
+    notebook = Notebook.objects.select_related("owner").filter(pk=notebook_id).first()
+    return notebook if notebook and link_opens(notebook, key) else None
 
 
-class WorkspaceMember(models.Model):
-    workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE, related_name="members")
+class NotebookMember(models.Model):
+    notebook = models.ForeignKey(Notebook, on_delete=models.CASCADE, related_name="members")
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     role = models.CharField(max_length=4, choices=MEMBER_ROLES, default=CAN_EDIT)
 
@@ -132,14 +132,14 @@ class WorkspaceMember(models.Model):
         ordering = ["id"]
         default_permissions = ()
         constraints = [
-            models.UniqueConstraint(fields=["workspace", "user"], name="one_member_per_workspace")
+            models.UniqueConstraint(fields=["notebook", "user"], name="one_member_per_notebook")
         ]
 
 
 class GitObject(models.Model):
     """A blob, tree or commit of a notebook's Git repository, keyed by its object ID."""
 
-    workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE, related_name="+")
+    notebook = models.ForeignKey(Notebook, on_delete=models.CASCADE, related_name="+")
     oid = models.CharField(max_length=40)
     type = models.PositiveSmallIntegerField()
     data = models.BinaryField()
@@ -149,14 +149,12 @@ class GitObject(models.Model):
     class Meta:
         default_permissions = ()
         constraints = [
-            models.UniqueConstraint(
-                fields=["workspace", "oid"], name="one_object_per_workspace_oid"
-            )
+            models.UniqueConstraint(fields=["notebook", "oid"], name="one_object_per_notebook_oid")
         ]
         # Every save looks these up, and they are the open head's few rows among all of history.
         indexes = [
             models.Index(
-                fields=["workspace"],
+                fields=["notebook"],
                 condition=models.Q(provisional=True),
                 name="provisional_objects",
             )
@@ -166,8 +164,8 @@ class GitObject(models.Model):
 class DocumentState(models.Model):
     """A notebook document's Yjs state, cached beside the file it was saved as."""
 
-    workspace = models.OneToOneField(
-        Workspace, primary_key=True, on_delete=models.CASCADE, related_name="+"
+    notebook = models.OneToOneField(
+        Notebook, primary_key=True, on_delete=models.CASCADE, related_name="+"
     )
     state = models.BinaryField()
     # The blob ID of the README version the state builds on; null when it builds on a missing

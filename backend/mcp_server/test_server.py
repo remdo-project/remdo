@@ -10,7 +10,7 @@ from django.conf import settings
 from django.db import DatabaseError
 from django.test import SimpleTestCase, TransactionTestCase
 from django.utils import timezone
-from notebooks.models import Workspace
+from notebooks.models import Notebook
 from notes import service as note_service
 
 from mcp_server.errors import OperationError
@@ -190,7 +190,7 @@ class McpTests(McpClient, TransactionTestCase):
         result = await self.call("create_document", {"title": "  Notes  "})
         created = json.loads(result["content"][0]["text"])
         self.assertEqual(created["title"], "  Notes  ")
-        self.assertEqual((await Workspace.objects.aget(pk=created["documentId"])).name, "  Notes  ")
+        self.assertEqual((await Notebook.objects.aget(pk=created["documentId"])).name, "  Notes  ")
 
     async def test_accepts_the_full_nested_append_limit_and_validates_nested_fields(self):
         note = {"text": "Leaf"}
@@ -267,7 +267,7 @@ class McpTests(McpClient, TransactionTestCase):
                         self.assertIn(response.json()["error"]["code"], {-32700, -32600})
 
     async def test_oversize_request_is_refused_before_mutation(self):
-        before = await Workspace.objects.acount()
+        before = await Notebook.objects.acount()
         response = await self.request(
             {
                 "jsonrpc": "2.0",
@@ -277,7 +277,7 @@ class McpTests(McpClient, TransactionTestCase):
             }
         )
         self.assertEqual(response.status_code, 413)
-        self.assertEqual(await Workspace.objects.acount(), before)
+        self.assertEqual(await Notebook.objects.acount(), before)
 
     async def test_authentication_failure_distinguishes_unavailable_database(self):
         for error in (DatabaseError(), TimeoutError()):
@@ -294,7 +294,7 @@ class McpTests(McpClient, TransactionTestCase):
             result = await self.call("create_document", {"title": "Title"})
         self.assertTrue(self.error_text(result).startswith("OUTCOME_UNCONFIRMED: "))
         with patch(
-            "mcp_server.published.Workspace.objects.accessible_to", side_effect=DatabaseError()
+            "mcp_server.published.Notebook.objects.accessible_to", side_effect=DatabaseError()
         ):
             result = await self.call("list_documents", {})
         self.assertEqual(
@@ -308,8 +308,8 @@ class McpTests(McpClient, TransactionTestCase):
         )
 
     async def test_invalid_unicode_titles_do_not_commit_or_poison_the_inventory(self):
-        document = await Workspace.objects.acreate(name="Title", owner=self.user)
-        before = await Workspace.objects.acount()
+        document = await Notebook.objects.acreate(name="Title", owner=self.user)
+        before = await Notebook.objects.acount()
         for name, arguments in (
             ("create_document", {"title": "a\ud800b"}),
             ("rename_document", {"documentId": document.pk, "title": "a\ud800b"}),
@@ -317,7 +317,7 @@ class McpTests(McpClient, TransactionTestCase):
             with self.subTest(name=name):
                 result = await self.call(name, arguments)
                 self.assertTrue(self.error_text(result).startswith("INVALID_ARGUMENT: "))
-                self.assertEqual(await Workspace.objects.acount(), before)
+                self.assertEqual(await Notebook.objects.acount(), before)
                 await document.arefresh_from_db()
                 self.assertNotIn("\ud800", document.name)
                 self.assertFalse((await self.call("list_documents", {})).get("isError", False))

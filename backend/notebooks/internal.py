@@ -16,7 +16,7 @@ from .models import (
     FILE_MAX_BYTES,
     LINK_KEY_HEADER,
     DocumentState,
-    Workspace,
+    Notebook,
     link_opens,
 )
 from .source import README
@@ -25,30 +25,30 @@ SAVE_MESSAGE = "Edit in the editor"
 
 
 @require_GET
-def authorize(request, workspace_id):
+def authorize(request, notebook_id):
     """Owners' and members' browser sessions open the room, read-only to viewers, and so does the
     notebook's link, read-only, for anyone holding it; integrations use note operations."""
-    workspace = get_object_or_404(Workspace, pk=workspace_id)
+    notebook = get_object_or_404(Notebook, pk=notebook_id)
     if request.headers.get("Origin") not in settings.CSRF_TRUSTED_ORIGINS:
         return HttpResponse(status=403)
     user = request.user
     if user.is_authenticated:
-        accessible = Workspace.objects.accessible_to(user).filter(pk=workspace.pk)
+        accessible = Notebook.objects.accessible_to(user).filter(pk=notebook.pk)
         role = accessible.values_list("role", flat=True).first()
         if role is not None:
             return JsonResponse({"userId": str(user.pk), "canEdit": role != CAN_VIEW})
-    if link_opens(workspace, request.headers.get(LINK_KEY_HEADER, "")):
+    if link_opens(notebook, request.headers.get(LINK_KEY_HEADER, "")):
         return JsonResponse({"canEdit": False, "viaLink": True})
     return HttpResponse(status=403)
 
 
 @require_http_methods(["GET", "PUT"])
-def content(request, workspace_id):
-    workspace = get_object_or_404(Workspace, pk=workspace_id)
+def content(request, notebook_id):
+    notebook = get_object_or_404(Notebook, pk=notebook_id)
     if request.method == "PUT" and request.content_type != "application/json":
         return HttpResponse(status=415)
     try:
-        return _load(workspace) if request.method == "GET" else _save(request, workspace)
+        return _load(notebook) if request.method == "GET" else _save(request, notebook)
     except UnicodeDecodeError:
         return _refuse("UNREADABLE")
 
@@ -63,18 +63,18 @@ READINGS_KEPT = 16
 _readings = {}
 
 
-def _reading(workspace, blob_hash):
-    if (workspace.pk, blob_hash) not in _readings:
-        _remember(workspace, blob_hash, tree_of(_file(workspace, blob_hash)))
-    return _readings[workspace.pk, blob_hash]
+def _reading(notebook, blob_hash):
+    if (notebook.pk, blob_hash) not in _readings:
+        _remember(notebook, blob_hash, tree_of(_file(notebook, blob_hash)))
+    return _readings[notebook.pk, blob_hash]
 
 
-def _file(workspace, blob_hash):
-    return store.contents(workspace, [blob_hash])[blob_hash] if blob_hash else b""
+def _file(notebook, blob_hash):
+    return store.contents(notebook, [blob_hash])[blob_hash] if blob_hash else b""
 
 
-def _remember(workspace, blob_hash, reading):
-    _readings[workspace.pk, blob_hash] = reading
+def _remember(notebook, blob_hash, reading):
+    _readings[notebook.pk, blob_hash] = reading
     while len(_readings) > READINGS_KEPT:
         del _readings[next(iter(_readings))]
 
@@ -93,11 +93,11 @@ def _refuse(reason):
 
 
 @transaction.atomic
-def _load(workspace):
+def _load(notebook):
     """The room's state, with the file's tree when the state doesn't hold the current file."""
-    locked = Workspace.objects.select_for_update().get(pk=workspace.pk)
+    locked = Notebook.objects.select_for_update().get(pk=notebook.pk)
     version = store.version(locked, README)
-    row = DocumentState.objects.filter(workspace=locked).first()
+    row = DocumentState.objects.filter(notebook=locked).first()
     body = {
         "version": version,
         "state": base64.b64encode(bytes(row.state)).decode() if row else None,
@@ -107,7 +107,7 @@ def _load(workspace):
     return JsonResponse(body)
 
 
-def _save(request, workspace):
+def _save(request, notebook):
     """Write the room's text as an edit of its file, and its state to its row, together."""
     try:
         data = json.loads(request.read())
@@ -122,21 +122,21 @@ def _save(request, workspace):
     if len(canonical.encode()) > FILE_MAX_BYTES:
         return _refuse("TOO_LARGE")
     loading = data.get("load") is True
-    return _write(workspace, base, state, data["tree"], canonical, loading, author)
+    return _write(notebook, base, state, data["tree"], canonical, loading, author)
 
 
 @transaction.atomic
-def _write(workspace, base, state, tree, canonical, loading, author):
+def _write(notebook, base, state, tree, canonical, loading, author):
     """Save the room's `tree`, whose text is `canonical`, as an edit by the user ID `author`."""
     # A save that reads as the file leaves it alone, and opening a room writes no file even when
     # applying the file doesn't read back the same.
-    known = _readings.get((workspace.pk, base))
+    known = _readings.get((notebook.pk, base))
     reads_as_base = known is not None and outline_tree.same(tree, known)
     keeps_file = loading or reads_as_base
     if not keeps_file:
         document = text_format.read(canonical)
         reading = text_format.to_json(document)
-    locked = Workspace.objects.select_for_update().get(pk=workspace.pk)
+    locked = Notebook.objects.select_for_update().get(pk=notebook.pk)
     version = store.version(locked, README)
     # A save whose reply was lost is stale on its retry, and the room's merge of its own state
     # changes nothing.
@@ -171,6 +171,6 @@ def _write(workspace, base, state, tree, canonical, loading, author):
         "version": version if loading or current is tree else "",
         "tree": current,
     }
-    if not DocumentState.objects.filter(workspace=locked).update(**fields):
-        DocumentState.objects.create(workspace=locked, **fields)
+    if not DocumentState.objects.filter(notebook=locked).update(**fields):
+        DocumentState.objects.create(notebook=locked, **fields)
     return JsonResponse({"version": version})

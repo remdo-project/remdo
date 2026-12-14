@@ -9,8 +9,8 @@ from .models import (
     MEMBER_ROLES,
     NOTEBOOK_ROLES,
     OWNER,
-    Workspace,
-    WorkspaceMember,
+    Notebook,
+    NotebookMember,
 )
 
 NO_ACCOUNT = "no_account"
@@ -30,13 +30,13 @@ class NotebookContactSerializer(serializers.Serializer):
 
 
 class NotebookMemberSerializer(serializers.ModelSerializer):
-    notebookId = serializers.CharField(source="workspace_id", read_only=True)
+    notebookId = serializers.CharField(source="notebook_id", read_only=True)
     memberUserId = serializers.CharField(source="user_id", read_only=True)
     email = serializers.EmailField(source="user.email", read_only=True)
     name = serializers.CharField(source="user.get_full_name", read_only=True)
 
     class Meta:
-        model = WorkspaceMember
+        model = NotebookMember
         fields = ["notebookId", "memberUserId", "email", "name", "role"]
         read_only_fields = ["role"]
 
@@ -45,8 +45,8 @@ class NotebookLinkSerializer(serializers.Serializer):
     role = serializers.ChoiceField(LINK_ROLES, source="link_role", read_only=True)
     key = serializers.SerializerMethodField()
 
-    def get_key(self, workspace) -> str | None:
-        return workspace.link_key or None
+    def get_key(self, notebook) -> str | None:
+        return notebook.link_key or None
 
 
 class SetNotebookLinkSerializer(serializers.Serializer):
@@ -59,7 +59,7 @@ class LinkedNotebookSerializer(serializers.ModelSerializer):
     )
 
     class Meta:
-        model = Workspace
+        model = Notebook
         fields = ["id", "name", "sharedBy"]
 
 
@@ -70,25 +70,25 @@ class NotebookSharingSerializer(serializers.ModelSerializer):
     link = serializers.SerializerMethodField()
 
     @extend_schema_field(NotebookContactSerializer(allow_null=True))
-    def get_shared_by(self, workspace):
-        if workspace.owner_id == self.context["request"].user.pk:
+    def get_shared_by(self, notebook):
+        if notebook.owner_id == self.context["request"].user.pk:
             return None
-        return NotebookContactSerializer(workspace.owner).data
+        return NotebookContactSerializer(notebook.owner).data
 
     @extend_schema_field(NotebookMemberSerializer(many=True))
-    def get_members(self, workspace):
-        if workspace.role != OWNER:
+    def get_members(self, notebook):
+        if notebook.role != OWNER:
             return []
-        return NotebookMemberSerializer(workspace.members.all(), many=True).data
+        return NotebookMemberSerializer(notebook.members.all(), many=True).data
 
     @extend_schema_field(NotebookLinkSerializer(allow_null=True))
-    def get_link(self, workspace):
-        if workspace.role != OWNER:
+    def get_link(self, notebook):
+        if notebook.role != OWNER:
             return None
-        return NotebookLinkSerializer(workspace).data
+        return NotebookLinkSerializer(notebook).data
 
     class Meta:
-        model = Workspace
+        model = Notebook
         fields = ["id", "sharedBy", "role", "members", "link"]
 
 
@@ -98,7 +98,7 @@ class ShareNotebookSerializer(serializers.Serializer):
 
     def validate_email(self, value):
         member = (
-            self.context["workspace"]
+            self.context["notebook"]
             .members.filter(user__email=value.lower())
             .select_related("user")
             .first()

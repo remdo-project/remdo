@@ -7,7 +7,7 @@ from django.core import mail
 from django.core.cache import cache
 from django.core.management import call_command
 from django.test import Client, TestCase, override_settings
-from notebooks.models import Workspace
+from notebooks.models import Notebook
 
 from .models import ProductUpdateSubscription, User
 
@@ -24,7 +24,7 @@ class ProductUpdateSubscriptionTests(TestCase):
         self.assertIsNone(subscription.withdrawn_at)
         self.assertFalse(User.objects.exists())
         self.assertFalse(EmailAddress.objects.exists())
-        self.assertFalse(Workspace.objects.exists())
+        self.assertFalse(Notebook.objects.exists())
         self.assertNotIn("_auth_user_id", self.client.session)
         self.assertEqual(mail.outbox, [])
         self.assertContains(
@@ -65,7 +65,7 @@ class ProductUpdateSubscriptionTests(TestCase):
                 EmailAddress.objects.create(
                     user=user, email=user.email, primary=True, verified=True
                 )
-                notebooks = list(Workspace.objects.values())
+                notebooks = list(Notebook.objects.values())
                 self.client.force_login(user)
                 before = User.objects.values().get()
 
@@ -73,7 +73,7 @@ class ProductUpdateSubscriptionTests(TestCase):
 
                 self.assertEqual(response.url, "/keep-me-posted/?saved=1#landing-signup")
                 self.assertEqual(User.objects.values().get(), before)
-                self.assertEqual(list(Workspace.objects.values()), notebooks)
+                self.assertEqual(list(Notebook.objects.values()), notebooks)
                 self.assertIsNone(ProductUpdateSubscription.objects.get().confirmed_at)
                 self.assertEqual(mail.outbox, [])
                 self.assertContains(self.client.get(response.url), "Your request has been saved.")
@@ -85,7 +85,7 @@ class ProductUpdateSubscriptionTests(TestCase):
 
         user = User.objects.get(email="visitor@example.test")
         self.assertTrue(user.check_password("new-password-1234"))
-        self.assertEqual(user.workspace_set.count(), 1)
+        self.assertEqual(user.notebook_set.count(), 1)
         self.assertEqual(ProductUpdateSubscription.objects.get().email, user.email)
         self.assertIsNone(ProductUpdateSubscription.objects.get().confirmed_at)
 

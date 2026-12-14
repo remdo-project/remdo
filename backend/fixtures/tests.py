@@ -13,7 +13,7 @@ from django.core.management import call_command
 from django.db import IntegrityError
 from django.test import SimpleTestCase, TestCase, TransactionTestCase
 from notebooks import store
-from notebooks.models import Workspace, WorkspaceMember
+from notebooks.models import Notebook, NotebookMember
 
 
 class DevelopmentUsersTests(TestCase):
@@ -26,7 +26,7 @@ class DevelopmentUsersTests(TestCase):
         self.assertTrue(admin.check_password("admin-password-1234"))
         self.assertTrue(user.check_password("user-password-1234"))
         self.assertTrue(EmailAddress.objects.filter(user=admin, verified=True).exists())
-        workspace = Workspace.objects.create(owner=admin, name="Keep")
+        notebook = Notebook.objects.create(owner=admin, name="Keep")
         admin.set_password("changed-password")
         admin.is_staff = admin.is_superuser = False
         admin.save()
@@ -36,7 +36,7 @@ class DevelopmentUsersTests(TestCase):
         admin.refresh_from_db()
         self.assertTrue(admin.check_password("changed-password"))
         self.assertFalse(admin.is_staff or admin.is_superuser)
-        self.assertTrue(Workspace.objects.filter(pk=workspace.pk, owner=admin).exists())
+        self.assertTrue(Notebook.objects.filter(pk=notebook.pk, owner=admin).exists())
         self.assertEqual(User.objects.count(), 3)
 
 
@@ -46,9 +46,9 @@ class DevelopmentResetTests(TransactionTestCase):
         admin = User.objects.get(email="admin@example.test")
         admin.is_staff = admin.is_superuser = False
         admin.save()
-        workspace = Workspace.objects.create(owner=admin, name="Replace")
+        notebook = Notebook.objects.create(owner=admin, name="Replace")
         other = User.objects.create_user("other@example.test", "other-password")
-        preserved = Workspace.objects.create(owner=other, name="Keep")
+        preserved = Notebook.objects.create(owner=other, name="Keep")
 
         self.client.force_login(admin)
         call_command("reset_development_data", stdout=io.StringIO())
@@ -56,8 +56,8 @@ class DevelopmentResetTests(TransactionTestCase):
         replacement = User.objects.get(email="admin@example.test")
         self.assertNotEqual(replacement.pk, admin.pk)
         self.assertTrue(replacement.is_staff and replacement.is_superuser)
-        self.assertFalse(Workspace.objects.filter(pk=workspace.pk).exists())
-        self.assertTrue(Workspace.objects.filter(pk=preserved.pk, owner=other).exists())
+        self.assertFalse(Notebook.objects.filter(pk=notebook.pk).exists())
+        self.assertTrue(Notebook.objects.filter(pk=preserved.pk, owner=other).exists())
 
         self.assertEqual(self.client.get("/api/current-user").status_code, 403)
         fixtures = Path(__file__).resolve().parents[2] / "tests/fixtures"
@@ -67,15 +67,15 @@ class DevelopmentResetTests(TransactionTestCase):
             for p in directory.glob("*.md")
         }
         for name in ("Admin", "User", "Guest"):
-            notebooks = Workspace.objects.filter(
+            notebooks = Notebook.objects.filter(
                 owner__first_name=name, name__startswith="fixture: "
             )
             self.assertEqual(
                 {n.name: store.read(n, store.README).content for n in notebooks}, expected
             )
         self.assertCountEqual(
-            WorkspaceMember.objects.values_list(
-                "workspace__name", "workspace__owner__first_name", "user__first_name", "role"
+            NotebookMember.objects.values_list(
+                "notebook__name", "notebook__owner__first_name", "user__first_name", "role"
             ),
             [
                 ("shared: user can edit, guest can view", "Admin", "User", "edit"),
@@ -125,14 +125,14 @@ class OfflineResetTests(SimpleTestCase):
         self.assertEqual(rebuilt.returncode, 0, rebuilt.stderr)
         with closing(sqlite3.connect(self.database)) as db:
             (count,) = db.execute(
-                "SELECT COUNT(*) FROM workspaces_workspace WHERE name = 'fixture: tree'"
+                "SELECT COUNT(*) FROM notebooks_notebook WHERE name = 'fixture: tree'"
             ).fetchone()
             self.assertEqual(count, 3)
 
     def test_suggests_a_full_reset_when_migrated_data_no_longer_fits_the_schema(self):
         self.assertEqual(self.reset().returncode, 0)
         with closing(sqlite3.connect(self.database, autocommit=True)) as db:
-            db.execute("ALTER TABLE workspaces_workspace RENAME COLUMN name TO title")
+            db.execute("ALTER TABLE notebooks_notebook RENAME COLUMN name TO title")
 
         result = self.reset()
         self.assertNotEqual(result.returncode, 0)
@@ -148,7 +148,7 @@ class OfflineResetTests(SimpleTestCase):
 class FixtureNotebooksTests(TestCase):
     def test_failed_batch_does_not_leave_partial_notebooks(self):
         owner = User.objects.create_user("fixtures@example.test", "test-password")
-        existing = Workspace.objects.create(owner=owner, id="existing", name="Keep")
+        existing = Notebook.objects.create(owner=owner, id="existing", name="Keep")
         with self.assertRaises(IntegrityError):
             call_command(
                 "create_fixture_notebooks",
@@ -166,7 +166,7 @@ class FixtureNotebooksTests(TestCase):
                     )
                 ),
             )
-        self.assertFalse(Workspace.objects.filter(pk="fresh").exists())
+        self.assertFalse(Notebook.objects.filter(pk="fresh").exists())
         existing.refresh_from_db()
         self.assertEqual(existing.name, "Keep")
 
@@ -190,7 +190,7 @@ class FixtureNotebooksTests(TestCase):
             ),
         )
 
-        flat, shared = (Workspace.objects.get(name=name) for name in ("fixture: flat", "Shared"))
+        flat, shared = (Notebook.objects.get(name=name) for name in ("fixture: flat", "Shared"))
         self.assertEqual(flat.owner, owner)
         self.assertEqual(store.read(flat, store.README).content, b"- note1\n")
         self.assertEqual(list(shared.members.values_list("user", "role")), [(member.pk, "view")])

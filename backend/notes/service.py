@@ -99,11 +99,11 @@ def read(
     else:
         _refuse_given({"depth": depth, "content": content or None}, "a query doesn't take it.")
     account = AccountCall(user, read_runs=runs or query is not None)
-    workspace_id = account.parsed(ref, "ref")[0]
-    if workspace_id is None:
+    notebook_id = account.parsed(ref, "ref")[0]
+    if notebook_id is None:
         note = account.root
     else:
-        call = source.open_call(user, workspace_id, read_runs=account.read_runs)
+        call = source.open_call(user, notebook_id, read_runs=account.read_runs)
         note = call.note(ref, "ref")
     if query is None:
         if content and not isinstance(note, source.File):

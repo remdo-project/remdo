@@ -3,7 +3,7 @@ from urllib.parse import quote
 from accounts.models import User
 from django.test import TestCase
 from notebooks import store
-from notebooks.models import Workspace, WorkspaceMember
+from notebooks.models import Notebook, NotebookMember
 from notebooks.source import NOTE_KINDS
 
 from .serializers import NOTE_SHAPES
@@ -30,9 +30,9 @@ class NotesApiTests(TestCase):
 
     def test_each_note_read_returns_has_its_kinds_published_shape(self):
         self.assertEqual(set(NOTE_SHAPES), {AccountRoot.kind, *NOTE_KINDS})
-        workspace = Workspace.objects.create(name="Plan", owner=self.user)
+        notebook = Notebook.objects.create(name="Plan", owner=self.user)
         content = b"- [x] a\n\n    > body\n1. b\n"
-        store.commit(workspace, self.user, "", {"README.md": (None, content)})
+        store.commit(notebook, self.user, "", {"README.md": (None, content)})
 
         def walk(note):
             yield note
@@ -41,7 +41,7 @@ class NotesApiTests(TestCase):
 
         notes = [
             *walk(self.read("me", depth=5, runs=True).json()),
-            self.read(f"{workspace.pk}/README.md", content=True).json(),
+            self.read(f"{notebook.pk}/README.md", content=True).json(),
         ]
 
         notes += walk(self.read("me", query="a", runs=True).json())
@@ -69,9 +69,9 @@ class NotesApiTests(TestCase):
         readme = f"{result['ref']}/README.md"
 
         root = self.read("me", depth=2).json()
-        [workspace] = [child for child in root["children"] if child["ref"] == result["ref"]]
-        self.assertEqual(workspace["text"], "Trip")
-        [document] = workspace["children"]
+        [notebook] = [child for child in root["children"] if child["ref"] == result["ref"]]
+        self.assertEqual(notebook["text"], "Trip")
+        [document] = notebook["children"]
         self.assertEqual((document["ref"], document["version"]), (readme, None))
 
         saved = self.call(
@@ -82,26 +82,26 @@ class NotesApiTests(TestCase):
 
         deleted = self.call([{"op": "delete", "target": result["ref"], "withChildren": True}])
         self.assertEqual(deleted.status_code, 200, deleted.json())
-        self.assertFalse(Workspace.objects.filter(pk=result["ref"]).exists())
+        self.assertFalse(Notebook.objects.filter(pk=result["ref"]).exists())
 
     def test_a_documents_notes_read_through_their_references(self):
-        workspace = Workspace.objects.create(name="Trip", owner=self.user)
+        notebook = Notebook.objects.create(name="Trip", owner=self.user)
         content = b"- pack\n    - id:: k3x9\n    - socks\n"
-        store.commit(workspace, self.user, "", {"README.md": (None, content)})
+        store.commit(notebook, self.user, "", {"README.md": (None, content)})
 
-        listed = self.read(f"{workspace.pk}/README.md", depth=2).json()
+        listed = self.read(f"{notebook.pk}/README.md", depth=2).json()
         [pack] = listed["children"]
         [socks] = pack["children"]
 
-        self.assertEqual((pack["ref"], pack["kind"]), (f"{workspace.pk}_k3x9", "outlineNote"))
+        self.assertEqual((pack["ref"], pack["kind"]), (f"{notebook.pk}_k3x9", "outlineNote"))
         for ref, text in ((pack["ref"], "pack"), (socks["ref"], "socks")):
             with self.subTest(ref=ref):
                 self.assertEqual(self.read(ref, depth=0).json()["text"], text)
 
     def test_list_type_and_checked_state_change_through_their_operations(self):
-        workspace = Workspace.objects.create(name="Trip", owner=self.user)
-        store.commit(workspace, self.user, "", {"README.md": (None, b"- pack\n")})
-        readme = f"{workspace.pk}/README.md"
+        notebook = Notebook.objects.create(name="Trip", owner=self.user)
+        store.commit(notebook, self.user, "", {"README.md": (None, b"- pack\n")})
+        readme = f"{notebook.pk}/README.md"
         [pack] = self.read(readme).json()["children"]
 
         listed = self.call([{"op": "setListType", "target": readme, "listType": "check"}])
@@ -113,20 +113,20 @@ class NotesApiTests(TestCase):
         self.assertEqual((unchecked.status_code, unchecked.json()["changes"]), (200, []))
         self.assertEqual(checked.status_code, 200, checked.json())
         self.assertEqual(unknown.status_code, 400)
-        self.assertEqual(store.read(workspace, "README.md").content, b"- [x] pack\n")
+        self.assertEqual(store.read(notebook, "README.md").content, b"- [x] pack\n")
 
     def test_refusals_carry_their_code_operation_and_current_versions(self):
-        workspace = Workspace.objects.create(name="Trip", owner=self.user)
-        store.commit(workspace, self.user, "", {"README.md": (None, b"- theirs\n")})
-        readme = f"{workspace.pk}/README.md"
+        notebook = Notebook.objects.create(name="Trip", owner=self.user)
+        store.commit(notebook, self.user, "", {"README.md": (None, b"- theirs\n")})
+        readme = f"{notebook.pk}/README.md"
 
         stale = self.call(
             [{"op": "setContent", "target": readme, "content": "- mine\n"}], {readme: None}
         )
-        missing = self.read(f"{workspace.pk}/missing.md")
+        missing = self.read(f"{notebook.pk}/missing.md")
         malformed = self.call([{"op": "setContent"}])
 
-        current = store.read(workspace, "README.md").blob_hash
+        current = store.read(notebook, "README.md").blob_hash
         self.assertEqual(stale.status_code, 409)
         self.assertEqual(
             {key: stale.json()[key] for key in ("code", "index", "versions")},
@@ -137,16 +137,16 @@ class NotesApiTests(TestCase):
 
     def test_a_viewer_reads_a_notebook_and_every_change_is_refused(self):
         owner = User.objects.create_user("sharer@example.test")
-        workspace = Workspace.objects.create(name="Shared", owner=owner)
-        store.commit(workspace, owner, "", {"README.md": (None, b"- a\n")})
-        WorkspaceMember.objects.create(workspace=workspace, user=self.user, role="view")
-        readme = f"{workspace.pk}/README.md"
-        version = store.read(workspace, "README.md").blob_hash
+        notebook = Notebook.objects.create(name="Shared", owner=owner)
+        store.commit(notebook, owner, "", {"README.md": (None, b"- a\n")})
+        NotebookMember.objects.create(notebook=notebook, user=self.user, role="view")
+        readme = f"{notebook.pk}/README.md"
+        version = store.read(notebook, "README.md").blob_hash
 
-        read = self.read(workspace.pk, depth=3)
+        read = self.read(notebook.pk, depth=3)
         note = read.json()["children"][0]["children"][0]["ref"]
         changes = [
-            {"op": "setText", "target": workspace.pk, "text": "Mine"},
+            {"op": "setText", "target": notebook.pk, "text": "Mine"},
             {"op": "setContent", "target": readme, "content": "- b\n"},
             {"op": "ensureId", "target": readme},
             {"op": "insert", "parent": note, "position": "last", "text": "b"},
@@ -166,5 +166,5 @@ class NotesApiTests(TestCase):
             with self.subTest(change["op"]):
                 self.assertEqual(response.status_code, 403)
                 self.assertEqual(response.json()["code"], "PERMISSION_DENIED")
-        self.assertEqual(Workspace.objects.get(pk=workspace.pk).name, "Shared")
-        self.assertEqual(store.read(workspace, "README.md").blob_hash, version)
+        self.assertEqual(Notebook.objects.get(pk=notebook.pk).name, "Shared")
+        self.assertEqual(store.read(notebook, "README.md").blob_hash, version)

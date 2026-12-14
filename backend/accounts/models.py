@@ -69,9 +69,9 @@ def record_verified_address(user):
 @receiver(post_save, sender=User)
 def create_starter_notebook(sender, instance, created, raw, **kwargs):
     if created and not raw:
-        from notebooks.models import Workspace
+        from notebooks.models import Notebook
 
-        Workspace.objects.create(owner=instance, name="My notebook")
+        Notebook.objects.create(owner=instance, name="My notebook")
 
 
 # Pruning on each sign-in keeps the session table bounded without a scheduled job.
@@ -107,7 +107,7 @@ class AccessToken(models.Model):
     # None reaches every notebook the user can open. Deleting the notebook deletes the token,
     # which would otherwise reach every notebook.
     notebook = models.ForeignKey(
-        "workspaces.Workspace", null=True, blank=True, on_delete=models.CASCADE, related_name="+"
+        "notebooks.Notebook", null=True, blank=True, on_delete=models.CASCADE, related_name="+"
     )
     role = models.CharField(max_length=10, choices=Role.choices, default=Role.VIEW, editable=False)
     # The token's SHA-256: the token itself is shown once and never stored.
@@ -124,7 +124,7 @@ class AppNotebook(models.Model):
     """A notebook connected apps reach at a higher role than the user's other notebooks."""
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="app_notebooks")
-    notebook = models.ForeignKey("workspaces.Workspace", on_delete=models.CASCADE, related_name="+")
+    notebook = models.ForeignKey("notebooks.Notebook", on_delete=models.CASCADE, related_name="+")
     role = models.CharField(max_length=4, choices=MEMBER_ROLES)
     created_at = models.DateTimeField(auto_now_add=True)
 
