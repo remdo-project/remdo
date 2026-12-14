@@ -177,9 +177,9 @@ checked against the viewer's own access, as in Notion and Confluence, cannot.
 Goal: a Claude web custom connector that saves a conversation outline into a
 RemDo document, minimal but useful for real work.
 
-- **ChatGPT's published contract.** The ChatGPT plugin (submitted 2026-10-12)
-  is published, and its 0.3.0 package, submitted 2026-12-14 with the note
-  tools alone, is approved. Keep its MCP endpoint and authentication, its
+- **ChatGPT's published contract.** The ChatGPT plugin's 0.3.0 package,
+  submitted 2026-12-14 with the note tools alone, is published, as the
+  developer reported on 2026-12-14. Keep its MCP endpoint and authentication, its
   tools' names, schemas, descriptions and annotations, and their result and
   error behavior working.
   Under OpenAI's [continuous review](https://developers.openai.com/plugins/deploy/app-review), a
@@ -189,8 +189,8 @@ RemDo document, minimal but useful for real work.
   test cases no longer name it.
   [Production deploys from `main` after CI](guides/production-deployment.md#deploy-on-render), so check the contract before
   merging affected changes.
-- **Claude's accepted submission.** Claude.ai's connector carries the same
-  note tools; keep them working as ChatGPT's contract does.
+- **Claude's submission.** Claude.ai's connector carries the same note tools;
+  keep them working as ChatGPT's contract does.
 - **Submission baseline.** Obtain ChatGPT's saved submission-time tool
   definitions and detailed OAuth configuration where available, so a later
   change is compared with what was submitted rather than with the repository's
@@ -212,7 +212,7 @@ changing the MCP implementation:
 
 ```sh
 pnpm run test:unit plugins/openai/package.spec.ts
-pnpm run test:collab tests/unit/collab/mcp-contract.collab.spec.ts tests/unit/collab/mcp.collab.spec.ts
+./tools/django.sh test mcp_server notebooks.test_mcp
 ```
 
 The [package baseline](../plugins/openai/submitted-package-baseline.json) freezes the published OpenAI 0.3.0 payload by
@@ -225,39 +225,29 @@ retain nor require the submitted ZIP, and ZIP compression and member order do
 not affect the comparison.
 
 The [runtime reference](../tests/fixtures/mcp/compatibility.json) records the complete `initialize` result and the note
-tools' `tools/list` descriptors as submitted with 0.3.0; the checks require
-those descriptors among the listed tools. It is not an exported submission-time
-scan. HTTP assertions normalize only the fixture origin and preserve extension
-fields that client SDK parsing could omit. The
-[collaboration harness](specs/testing/test-harness.md#collaboration-tests) starts the current implementation. MCP assertions use
-HTTP; account, persisted-state,
-and concurrent-peer fixtures still use Django and Yjs.
+tools' `tools/list` descriptors as submitted with 0.3.0. It is not an exported
+submission-time scan. The [MCP server checks](../backend/mcp_server/test_server.py) compare raw responses, normalizing
+only the fixture origin, so extension fields that client SDK parsing could
+omit stay covered.
 
-After the compatibility freeze, remove the former Node MCP token-probe route
-`/api/mcp/current-user` and retarget its tests. Python MCP resolves credentials
-in-process; retain the existing public route until then.
+Former Node MCP token-probe route `/api/mcp/current-user` remains public; only
+[delegated access tests](../backend/accounts/test_delegated.py) call it, and Python MCP resolves credentials
+in-process. Decide whether to remove it and retarget those tests.
 
 Expected baselines are reviewed data, independent of the implementation being
 tested. A failure requires assessing the public change against ChatGPT's
 published contract; regenerating expectations does not establish
 compatibility. The [live client walkthrough](specs/integrations/openai-plugin.md#review-walkthrough) separately checks assistant tool selection.
 
-These cross-file guards are marked `Temporary compatibility freeze` at their
-assertions. Review and migration completion trigger reassessment, not automatic
-removal; an accepted interface change must still keep ChatGPT's published contract.
+These guards are marked `Temporary compatibility freeze` at their assertions.
+An accepted interface change must still keep ChatGPT's published contract.
 
 - **Submitted package.** The [package hash assertion](../plugins/openai/package.spec.ts) and
   [baseline](../plugins/openai/submitted-package-baseline.json) pin the published 0.3.0 payload; replace them
   together with the next package. Keep general package-builder coverage.
-- **MCP interface.** After the backend migration, reassess
-  the published descriptor snapshot, error wording and stateless-transport
-  assertions in the [HTTP checks](../tests/unit/collab/mcp-contract.collab.spec.ts). Retire obsolete literal comparisons and their
-  [runtime reference](../tests/fixtures/mcp/compatibility.json) together, or update expectations for an accepted interface
-  change; keep semantic protocol, authorization, access and persistence coverage.
-- **Workflow accounts.** When the workflow checks are no longer frozen, replace
-  their fixed-address accounts with the
-  isolated [account fixture](../tests/_support/account-fixture.ts) owner, recipient, and private document in the
-  unshared-document check.
+- **MCP interface.** The descriptor snapshot, error wording and
+  stateless-transport assertions in the [MCP server checks](../backend/mcp_server/test_server.py) pin what 0.3.0
+  publishes; update them with their [runtime reference](../tests/fixtures/mcp/compatibility.json) for the next package.
 - **Cleanup.** Remove retired assertions' imports, fixture-only setup and local
   markers, and remove this section when no temporary guards remain. Keep
   semantic regression coverage; preserve provenance in Git history.
