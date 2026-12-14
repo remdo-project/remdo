@@ -59,15 +59,14 @@ async function insert(client: Client, parent: string, markdown: string): Promise
   return results[0]!.refs;
 }
 
-async function outline(client: Client, ref: string, depth = 100): Promise<unknown> {
+async function outline(client: Client, notebookId: string): Promise<unknown> {
   const strip = ({ text, children }: NoteRead): unknown => ({ text, ...(children?.length ? { children: children.map(strip) } : {}) });
-  return (await value<NoteRead>(client, 'read_note', { ref: `${ref}/README.md`, depth })).children?.map(strip) ?? [];
+  return (await value<NoteRead>(client, 'read_note', { ref: `${notebookId}/README.md`, depth: 100 })).children?.map(strip) ?? [];
 }
 
 // The notebook's file, read as the note tools read it.
 async function storedText(client: Client, notebookId: string): Promise<string> {
-  const { value } = await call(client, 'read_note', { ref: `${notebookId}/README.md`, depth: 0, content: true });
-  return (value as { content?: string }).content ?? '';
+  return (await value<{ content?: string }>(client, 'read_note', { ref: `${notebookId}/README.md`, depth: 0, content: true })).content ?? '';
 }
 
 // Joins the notebook room as another session of the signed-in account whose
