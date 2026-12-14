@@ -1,3 +1,4 @@
+import type { Buffer } from 'node:buffer';
 import { expect, isolatedTest as test } from '#editor/fixtures';
 import { editorLocator, homeView, homeZoomBreadcrumb, noteRow, setCaretAtText } from '#editor/locators';
 import { setExpectedConsoleIssues } from '#e2e/fixtures';
@@ -371,6 +372,58 @@ test.describe('Document rename', () => {
     await row.locator('[data-home-document-ref]').click();
     await waitForSynced(page);
     expect(await editor.getEditorState()).toEqual(originalOutline);
+  });
+
+  test('returns focus to the Home row button when the list reorders before the rename settles', async ({ page, editor }) => {
+    await editor.load('basic');
+    // The rename's change notice waits until its own reread is pending, so the list
+    // reorders first and the dialog's close is the last update, as on a slow connection.
+    let renaming = false;
+    let renamed = false;
+    let reread = false;
+    const notices: (string | Buffer)[] = [];
+    let deliver = (_notice: string | Buffer) => {};
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    await page.routeWebSocket((url) => url.searchParams.has('document-list'), (socket) => {
+      const server = socket.connectToServer();
+      socket.onMessage((message) => server.send(message));
+      server.onMessage((message) => {
+        if (renaming && !reread) notices.push(message);
+        else socket.send(message);
+      });
+      deliver = (notice) => socket.send(notice);
+    });
+    await page.route(/\/api\/notes\/me\b/u, async (route) => {
+      if (renamed && !reread) {
+        reread = true;
+        notices.splice(0).forEach(deliver);
+        await held;
+      }
+      await route.continue();
+    });
+    await page.route('**/api/notes', async (route) => {
+      renaming = true;
+      const response = await route.fetch();
+      renamed = true;
+      await route.fulfill({ response });
+    }, { times: 1 });
+    await homeZoomBreadcrumb(page).click();
+    const rows = homeView(page).getByRole('listitem');
+    const trigger = homeView(page).locator(`[data-home-document-ref="${editor.docId}"]`).locator('..')
+      .getByRole('button', { name: /^Actions for/u });
+
+    await trigger.focus();
+    await trigger.press('Enter');
+    await page.getByRole('menuitem', { name: 'Rename…' }).click();
+    await page.getByRole('textbox', { name: 'Document name' }).fill('Zebra');
+    await page.getByRole('button', { name: 'Rename', exact: true }).click();
+    await expect(rows.last()).toContainText('Zebra');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    release();
+
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(trigger).toBeFocused();
   });
 
   test('discards the draft on Escape and restores focus to the invoking button', async ({ page, editor }) => {
