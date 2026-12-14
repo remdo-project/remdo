@@ -47,8 +47,7 @@ uncommitted changes only, pass `--changed --passWithNoTests` to the unsuffixed
 command. Pass a file or filter to the unsuffixed command for tests selected
 explicitly; without one, it runs the complete group used by CI.
 
-- `./tools/django.sh test` — run Django authentication, CSRF, document
-  ownership, administration and configuration tests.
+- `./tools/django.sh test` — run every backend package's Django tests.
 - `./tools/check-backend.sh` — check Python formatting, Django configuration, and
   migration consistency.
 - `pnpm run api:check` — check generated browser types against the application

@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 
 from . import base
 from .base import *  # noqa: F403
@@ -35,16 +36,8 @@ LOGGING = {
         # to Django's last-resort handler and its unformatted output. Scoped to
         # this project's packages so framework loggers keep their own levels.
         **{
-            package: {"handlers": ["stderr"], "level": "WARNING", "propagate": False}
-            for package in (
-                "accounts",
-                "documents",
-                "fixtures",
-                "mcp_server",
-                "notes",
-                "remdo",
-                "workspaces",
-            )
+            package.parent.name: {"handlers": ["stderr"], "level": "WARNING", "propagate": False}
+            for package in Path(__file__).resolve().parents[1].glob("*/__init__.py")
         },
     },
 }

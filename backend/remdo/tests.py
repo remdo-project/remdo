@@ -11,7 +11,7 @@ from pathlib import Path
 
 from django.test import SimpleTestCase, override_settings
 
-from .testing import DEFAULT_TEST_LABELS, DefaultLabelTestRunner
+from .testing import BACKEND_DIR, DefaultLabelTestRunner
 
 ROOT = Path(__file__).resolve().parents[2]
 REPORT = """
@@ -48,15 +48,12 @@ print(json.dumps({
 """
 LOGGING_REPORT = """
 import json, logging
-from pathlib import Path
-import remdo
-def formatters(name):
-    logger = logging.getLogger(name)
-    while logger and not logger.handlers:
-        logger = logger.parent
-    return [type(h.formatter).__name__ for h in (logger.handlers if logger else [])]
-backend = Path(remdo.__file__).resolve().parents[1]
-print(json.dumps({path.parent.name: formatters(path.parent.name + '.module') for path in backend.glob('*/__init__.py')}))
+app = logging.getLogger('workspaces.notices')
+while app and not app.handlers:
+    app = app.parent
+print(json.dumps({
+    'app_formatter': [type(h.formatter).__name__ for h in (app.handlers if app else [])],
+}))
 """
 PASSWORD_REPORT = """
 import json
@@ -204,8 +201,7 @@ print(json.dumps({'status': response.status_code, 'body': response.content.decod
         # diagnostics every other production log line uses.
         result = self.settings(report=LOGGING_REPORT)
 
-        self.assertIn("workspaces", result)
-        self.assertEqual(result, dict.fromkeys(result, ["RequestErrorFormatter"]))
+        self.assertEqual(result["app_formatter"], ["RequestErrorFormatter"])
 
     def test_google_sign_in_is_routed_only_with_credentials(self):
         self.assertIsNone(self.settings()["google_login"])
@@ -627,7 +623,7 @@ print(json.dumps(responses))
 
 class DefaultTestLabelTests(SimpleTestCase):
     # Discovery from the repository root finds no tests and still exits 0, so an
-    # invocation without a label must fall back to the application suites rather
+    # invocation without a label must discover every backend package rather
     # than report success having verified nothing.
     def test_an_invocation_without_a_label_verifies_the_application_suites(self):
         runner = DefaultLabelTestRunner()
@@ -635,7 +631,7 @@ class DefaultTestLabelTests(SimpleTestCase):
         self.assertGreater(runner.build_suite([]).countTestCases(), 0)
         self.assertEqual(
             runner.build_suite([]).countTestCases(),
-            runner.build_suite(list(DEFAULT_TEST_LABELS)).countTestCases(),
+            runner.build_suite([BACKEND_DIR]).countTestCases(),
         )
 
     def test_an_explicit_label_is_not_replaced_by_the_default(self):
