@@ -135,9 +135,17 @@ While these steps last:
 
 Steps, in order:
 
-1. **Final names.** Settle the backend's final names before any of the
-   following is written; only the MCP tools' published names wait for the
-   last step.
+1. **Final names,** settled before any of the following is written. The
+   `workspaces` app becomes `notebooks`, `Workspace` `Notebook` and
+   `WorkspaceMember` `NotebookMember`; `GitObject` and `DocumentState` keep
+   their names, and every `workspace` field, constraint, constant, function,
+   view and URL argument takes `notebook` instead. The API components
+   `ShareDocumentError` and `DocumentContact` become `ShareNotebookError` and
+   `NotebookContact`; the `document` note kind stays. A document stays the
+   text-format file a notebook holds, so the editor's and the frontend's
+   document names stay, though `docId` and the routes carry a notebook ID
+   until notebooks hold more than one document. Only the MCP tools' published
+   names wait for the last step.
 2. **Documents modules.** Move the `documents` app's modules other than its
    models to the apps that use them. Its models stay until the schema step,
    since dropping them first would leave their tables' foreign keys to users
