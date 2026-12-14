@@ -11,7 +11,7 @@ from pathlib import Path
 
 from django.test import SimpleTestCase, override_settings
 
-from .testing import DEFAULT_TEST_LABELS, DefaultLabelTestRunner
+from .testing import BACKEND_DIR, DefaultLabelTestRunner
 
 ROOT = Path(__file__).resolve().parents[2]
 REPORT = """
@@ -48,7 +48,7 @@ print(json.dumps({
 """
 LOGGING_REPORT = """
 import json, logging
-app = logging.getLogger('documents.views')
+app = logging.getLogger('workspaces.notices')
 while app and not app.handlers:
     app = app.parent
 print(json.dumps({
@@ -505,6 +505,14 @@ print(json.dumps({'status': response.status_code, 'body': response.content.decod
             },
         )
 
+    def test_public_configuration_identifies_running_build(self):
+        for revision in ("0123456789abcdef0123456789abcdef01234567", ""):
+            with self.subTest(revision=revision), override_settings(BUILD_REVISION=revision):
+                response = self.client.get("/api/config")
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()["buildRevision"], revision)
+                self.assertIn("no-store", response.headers["Cache-Control"])
+
     def test_public_configuration_exposes_the_reporting_project(self):
         dsn = "https://publickey@ingest.example/7"
         for configured in ("", dsn):
@@ -615,7 +623,7 @@ print(json.dumps(responses))
 
 class DefaultTestLabelTests(SimpleTestCase):
     # Discovery from the repository root finds no tests and still exits 0, so an
-    # invocation without a label must fall back to the application suites rather
+    # invocation without a label must discover every backend package rather
     # than report success having verified nothing.
     def test_an_invocation_without_a_label_verifies_the_application_suites(self):
         runner = DefaultLabelTestRunner()
@@ -623,7 +631,7 @@ class DefaultTestLabelTests(SimpleTestCase):
         self.assertGreater(runner.build_suite([]).countTestCases(), 0)
         self.assertEqual(
             runner.build_suite([]).countTestCases(),
-            runner.build_suite(list(DEFAULT_TEST_LABELS)).countTestCases(),
+            runner.build_suite([BACKEND_DIR]).countTestCases(),
         )
 
     def test_an_explicit_label_is_not_replaced_by_the_default(self):

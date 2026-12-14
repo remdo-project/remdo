@@ -63,6 +63,7 @@ INSTALLED_APPS = [
     "drf_spectacular",
     "accounts",
     "documents",
+    "remdo",
     "workspaces",
 ]
 MIDDLEWARE = [

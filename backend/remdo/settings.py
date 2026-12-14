@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 
 from . import base
 from .base import *  # noqa: F403
@@ -34,6 +35,9 @@ LOGGING = {
         # Application diagnostics share the formatter rather than falling through
         # to Django's last-resort handler and its unformatted output. Scoped to
         # this project's packages so framework loggers keep their own levels.
-        "documents": {"handlers": ["stderr"], "level": "WARNING", "propagate": False},
+        **{
+            package.parent.name: {"handlers": ["stderr"], "level": "WARNING", "propagate": False}
+            for package in Path(__file__).resolve().parents[1].glob("*/__init__.py")
+        },
     },
 }

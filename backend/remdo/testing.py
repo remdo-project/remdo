@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 
 # Fixture credentials enable Google sign-in; tests stub Google's endpoints.
 os.environ["GOOGLE_CLIENT_ID"] = "test-google-client-id"
@@ -21,16 +22,16 @@ HOME_VIDEO_URL = base.HOME_VIDEO_URL
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 
 # manage.py runs from the repository root, where Django's discovery finds no
-# tests and reports success. Default to the application labels so an invocation
-# without one cannot silently verify nothing; Django's own parser decides what
-# counts as a label, so option values are not mistaken for one.
+# tests and reports success. An invocation without a label discovers every
+# backend package instead, so it cannot silently verify nothing; Django's own
+# parser decides what counts as a label, so option values are not mistaken for one.
 TEST_RUNNER = "remdo.testing.DefaultLabelTestRunner"
 
 from django.test.runner import DiscoverRunner  # noqa: E402
 
-DEFAULT_TEST_LABELS = ("accounts", "documents", "fixtures", "notes", "remdo", "workspaces")
+BACKEND_DIR = str(Path(__file__).resolve().parents[1])
 
 
 class DefaultLabelTestRunner(DiscoverRunner):
     def build_suite(self, test_labels=None, **kwargs):
-        return super().build_suite(tuple(test_labels or DEFAULT_TEST_LABELS), **kwargs)
+        return super().build_suite(test_labels or [BACKEND_DIR], **kwargs)

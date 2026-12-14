@@ -10,11 +10,11 @@ import base64
 import difflib
 import re
 
-from documents.notices import relay
 from notes.core import Call, Refusal, with_children
 
 from . import models, outline_tree, store, text_format
 from .models import WORKSPACE_NAME_MAX_LENGTH
+from .notices import relay
 
 DOCUMENT_SUFFIX = ".md"
 README = store.README

@@ -10,11 +10,11 @@ from django.conf import settings
 from django.db import DatabaseError
 from django.test import SimpleTestCase, TransactionTestCase
 from django.utils import timezone
-from mcp_server.server import create_app, document_ref
 from notes import service as note_service
 from workspaces.models import Workspace
 
-from documents.errors import OperationError
+from mcp_server.errors import OperationError
+from mcp_server.server import create_app, document_ref
 
 
 class McpClient:

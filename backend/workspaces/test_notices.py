@@ -5,7 +5,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from accounts.models import User
 from django.conf import settings
 from django.test import TestCase, override_settings
-from workspaces.models import Workspace, WorkspaceMember
+
+from .models import Workspace, WorkspaceMember
 
 
 class HubRecorder(BaseHTTPRequestHandler):
@@ -62,11 +63,11 @@ class DocumentListNoticeTests(TestCase):
     def test_unreachable_hub_does_not_fail_the_committed_change(self):
         self.hub.shutdown()
         self.hub.server_close()
-        with self.assertLogs("documents.notices", "WARNING") as logs:
+        with self.assertLogs("workspaces.notices", "WARNING") as logs:
             self.share()
         self.assertEqual(
             logs.output,
-            ["WARNING:documents.notices:hub notice failed: /internal/document-list-changed"],
+            ["WARNING:workspaces.notices:hub notice failed: /internal/document-list-changed"],
         )
         self.assertTrue(
             WorkspaceMember.objects.filter(workspace=self.workspace, user=self.member).exists()

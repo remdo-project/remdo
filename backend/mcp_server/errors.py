@@ -19,6 +19,14 @@ WORKSPACE_UNCONFIRMED = (
 )
 
 
+class OperationError(Exception):
+    """A failure that survives MCP operation boundaries."""
+
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+
+
 def result(value):
     text = (
         value

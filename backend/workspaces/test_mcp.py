@@ -6,7 +6,7 @@ from asgiref.sync import sync_to_async
 from django.conf import settings
 from django.db import DatabaseError
 from django.test import TransactionTestCase, override_settings
-from documents.test_mcp import McpClient
+from mcp_server.test_server import McpClient
 
 from . import store
 from .models import Workspace

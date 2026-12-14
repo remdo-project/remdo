@@ -1,12 +1,12 @@
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
-from documents.errors import UNAVAILABLE
 from drf_spectacular.utils import extend_schema
 from rest_framework import permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from . import service
+from .core import UNAVAILABLE
 from .serializers import (
     CallResultSerializer,
     CallSerializer,
