@@ -185,6 +185,12 @@ class McpTests(McpClient, TransactionTestCase):
         for name in ("wrong_resource", "missing_scope", "expired", "revoked", "refresh"):
             authorization = await sync_to_async(issue)(name)
             with self.subTest(name=name):
+                if name in ("wrong_resource", "missing_scope"):
+                    # Valid delegated API credentials, so only the MCP binding can refuse them.
+                    account = await self.async_client.get(
+                        "/api/notes/me", headers={"Authorization": authorization}
+                    )
+                    self.assertEqual(account.status_code, 200, account.content)
                 response = await self.request(
                     {"jsonrpc": "2.0", "id": 7, "method": "tools/list"},
                     headers={**self.headers, "Authorization": authorization},

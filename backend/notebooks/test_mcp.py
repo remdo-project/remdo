@@ -7,6 +7,7 @@ from django.conf import settings
 from django.db import DatabaseError
 from django.test import TransactionTestCase, override_settings
 from mcp_server.test_server import McpClient
+from notes import service as note_service
 
 from . import store
 from .models import Notebook
@@ -229,6 +230,9 @@ class NotebookMcpTests(McpClient, TransactionTestCase):
         other = await sync_to_async(User.objects.create_user)("other@example.test")
         theirs = await sync_to_async(Notebook.objects.create)(name="Theirs", owner=other)
         await sync_to_async(store.commit)(theirs, other, "", {store.README: (None, b"- Private\n")})
+        [private] = (await sync_to_async(note_service.read)(other, f"{theirs.pk}/README.md"))[
+            "children"
+        ]
 
         async def outcomes(notebook_id, note_ref):
             return [
@@ -243,7 +247,7 @@ class NotebookMcpTests(McpClient, TransactionTestCase):
         missing = await outcomes("missingdoc", "missingdoc_note")
         for result in missing:
             self.assertTrue(self.error_text(result).startswith("NOT_FOUND: "), result)
-        self.assertEqual(await outcomes(theirs.pk, f"{theirs.pk}_note"), missing)
+        self.assertEqual(await outcomes(theirs.pk, private["ref"]), missing)
         stored = await sync_to_async(self.read)(theirs.pk, "README.md")
         self.assertEqual(stored.content, b"- Private\n")
         account = await self.call_json("read_note", {})
