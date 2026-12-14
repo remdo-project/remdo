@@ -6,6 +6,7 @@ renamed in place, in one transaction; any other is refused before a migration ap
 applying the fresh migrations to it would leave a schema nothing can move.
 """
 
+from django.apps import apps
 from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
 from django.core.management.base import CommandError
@@ -149,8 +150,15 @@ class Command(migrate.Command):
         for app, name in NEW:
             recorder.record_applied(app, name)
         # Cascades to the editor documents' permissions and grants; admin log entries keep
-        # their rows without a type.
+        # their rows without a type. Types of models the workspaces app deleted long ago go
+        # too, as a fresh database never had them.
+        current = {
+            model._meta.model_name for model in apps.get_app_config("notebooks").get_models()
+        }
         ContentType.objects.filter(app_label="documents").delete()
+        ContentType.objects.filter(app_label="workspaces").exclude(
+            model__in=[*RENAMED_MODELS, *current]
+        ).delete()
         ContentType.objects.filter(app_label="workspaces").update(app_label="notebooks")
         for old, new in RENAMED_MODELS.items():
             ContentType.objects.filter(app_label="notebooks", model=old).update(model=new)
