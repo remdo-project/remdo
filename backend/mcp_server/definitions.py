@@ -290,7 +290,8 @@ NOTE_TOOLS = [
                 "word, case ignored: each match is marked `matched`, with its bodies and first "
                 "children, and the note read says whether more match. Starts at `me`, a "
                 "notebook, a folder or a document; notes come with their runs, and depth and "
-                "content are refused.",
+                "content are refused. Query a note's text to read it and its first children "
+                "without the rest of its document.",
             },
             "exclude": {
                 "type": "string",
