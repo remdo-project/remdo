@@ -7,7 +7,7 @@ from django.test import TestCase, override_settings
 from .models import Workspace, WorkspaceMember
 
 
-class WorkspaceSharingTests(TestCase):
+class NotebookSharingTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.owner = User.objects.create_user("owner@example.test", first_name="Olga")

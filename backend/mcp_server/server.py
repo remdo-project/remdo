@@ -27,8 +27,8 @@ from . import published
 from .definitions import INSTRUCTIONS, NOTE_TOOLS, TOOLS
 from .errors import (
     DOCUMENT_UNCONFIRMED,
+    NOTEBOOK_UNCONFIRMED,
     UNCONFIRMED,
-    WORKSPACE_UNCONFIRMED,
     OperationError,
     failure,
     result,
@@ -213,7 +213,7 @@ def create_app():
                     arguments,
                     request.state.mcp_user,
                     writes=name != "read_note" and not arguments.get("dryRun", False),
-                    unconfirmed=WORKSPACE_UNCONFIRMED,
+                    unconfirmed=NOTEBOOK_UNCONFIRMED,
                 )
                 if name != "delete_note" and not value.get("dryRun"):
                     with_urls(value)

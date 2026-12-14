@@ -5,7 +5,7 @@ from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from drf_spectacular.utils import extend_schema
 from notebooks.models import APP_ROLES, CAN_EDIT, CAN_VIEW, NO_ACCESS, OWNER, Workspace
-from notebooks.views import WorkspacesView
+from notebooks.views import NotebooksView
 from rest_framework import exceptions, serializers
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.response import Response
@@ -132,7 +132,7 @@ def _state(user, notebook):
 
 
 @method_decorator(never_cache, name="dispatch")
-class NotebookAppAccessView(WorkspacesView):
+class NotebookAppAccessView(NotebooksView):
     """What the user's apps can do in a notebook, which a connected app can't change."""
 
     authentication_classes = [SessionAuthentication]

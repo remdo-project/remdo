@@ -67,7 +67,7 @@ def record_verified_address(user):
 
 
 @receiver(post_save, sender=User)
-def create_starter_workspace(sender, instance, created, raw, **kwargs):
+def create_starter_notebook(sender, instance, created, raw, **kwargs):
     if created and not raw:
         from notebooks.models import Workspace
 

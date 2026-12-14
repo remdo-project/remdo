@@ -14,7 +14,7 @@ DOCUMENT_UNCONFIRMED = (
     "Document changes are unconfirmed and may still be saved. Check the document before retrying "
     "to avoid duplicate changes."
 )
-WORKSPACE_UNCONFIRMED = (
+NOTEBOOK_UNCONFIRMED = (
     "RemDo did not confirm whether the change took effect. Read the notes again before retrying."
 )
 

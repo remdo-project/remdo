@@ -36,7 +36,7 @@ class Refusal(Exception):
 
 
 def parse_ref(ref):
-    """Split a reference into its workspace ID, path and note ID; the account root has none.
+    """Split a reference into its notebook ID, path and note ID; the account root has none.
 
     Raises ValueError for a string that isn't a reference.
     """

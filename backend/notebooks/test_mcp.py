@@ -24,7 +24,7 @@ NOTE_TOOLS = {
 }
 
 
-class WorkspaceMcpTests(McpClient, TransactionTestCase):
+class NotebookMcpTests(McpClient, TransactionTestCase):
     def setUp(self):
         super().setUp()
         # These tests commit for real, and the notice would reach whatever hub the
@@ -209,13 +209,13 @@ class WorkspaceMcpTests(McpClient, TransactionTestCase):
 
         self.assertTrue(self.error_text(refused).startswith("INVALID_ARGUMENT: expected: "))
 
-    async def test_an_agent_creates_a_workspace(self):
+    async def test_an_agent_creates_a_notebook(self):
         await self.call_json("insert_note", {"kind": "notebook", "text": "Team"})
 
         account = await self.call_json("read_note", {})
         self.assertEqual([child["text"] for child in account["children"]], ["My notebook", "Team"])
 
-    async def test_other_users_workspaces_are_not_found(self):
+    async def test_other_users_notebooks_are_not_found(self):
         other = await sync_to_async(User.objects.create_user)("other@example.test")
         workspace = await sync_to_async(Workspace.objects.create)(name="Theirs", owner=other)
 

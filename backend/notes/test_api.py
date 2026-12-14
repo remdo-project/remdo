@@ -62,7 +62,7 @@ class NotesApiTests(TestCase):
             self.call([{"op": "insert", "kind": "notebook", "text": "x"}]).status_code, 403
         )
 
-    def test_the_app_creates_reads_saves_and_deletes_a_workspace(self):
+    def test_the_app_creates_reads_saves_and_deletes_a_notebook(self):
         created = self.call([{"op": "insert", "parent": "me", "kind": "notebook", "text": "Trip"}])
         self.assertEqual(created.status_code, 200, created.json())
         [result] = created.json()["results"]

@@ -1,4 +1,4 @@
-"""ChatGPT's published document tools, acting on workspaces: a document is a workspace's README."""
+"""ChatGPT's published document tools, acting on notebooks: a document is a notebook's README."""
 
 import re
 from contextlib import contextmanager
@@ -48,7 +48,7 @@ def refusals(argument):
     try:
         yield
     except notes.Refusal as error:
-        # A workspace deleted since it was opened.
+        # A notebook deleted since it was opened.
         message = DOCUMENT_NOT_FOUND if error.code == "NOT_FOUND" else str(error)
         for field in ("text: ", "markdown: "):
             if message.startswith(field):
@@ -64,8 +64,8 @@ def changed(user, operations, argument):
 
 
 def list_documents(user):
-    workspaces = Workspace.objects.accessible_to(user).order_by("created_at", "id")
-    return [{"id": id, "title": name} for id, name in workspaces.values_list("id", "name")]
+    notebooks = Workspace.objects.accessible_to(user).order_by("created_at", "id")
+    return [{"id": id, "title": name} for id, name in notebooks.values_list("id", "name")]
 
 
 def create_document(user, title):

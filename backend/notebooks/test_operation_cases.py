@@ -13,7 +13,7 @@ NEW = "<new>"
 
 
 class SeededCases:
-    """Shared cases run on a workspace seeded with each case's document."""
+    """Shared cases run on a notebook seeded with each case's document."""
 
     @classmethod
     def setUpTestData(cls):
@@ -31,14 +31,14 @@ class SeededCases:
         return refs, document["version"]
 
     def seeded(self, text):
-        """A workspace whose document holds `text`, its notes' references by text, and its version."""
+        """A notebook whose document holds `text`, its notes' references by text, and its version."""
         workspace = Workspace.objects.create(name="Cases", owner=self.owner)
         store.commit(workspace, self.owner, "", {"README.md": (None, text.encode())})
         return workspace, *self.refs(workspace)
 
 
 class OperationCaseTests(SeededCases, TestCase):
-    """The shared operation cases, run on the workspace source's note operations."""
+    """The shared operation cases, run on the notebook source's note operations."""
 
     def run_case(self, case):
         workspace, refs, version = self.seeded(case["before"])

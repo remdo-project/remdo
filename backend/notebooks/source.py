@@ -1,6 +1,6 @@
-"""The workspace source: its document, folders and plain files as notes, one class per kind.
+"""The notebook source: its document, folders and plain files as notes, one class per kind.
 
-A workspace holds one document, README.md, until multi-file workspaces return. A document's
+A notebook holds one document, README.md, until multi-file notebooks return. A document's
 outline notes and bodies are read in the text format, with the cache IDs of its current tree
 (docs/architecture.md, under Notebook document state), and an operation on them changes that
 tree, written as an edit of the file.
@@ -13,12 +13,12 @@ import re
 from notes.core import Call, Refusal, with_children
 
 from . import models, outline_tree, store, text_format
-from .models import WORKSPACE_NAME_MAX_LENGTH
+from .models import NOTEBOOK_NAME_MAX_LENGTH
 from .notices import relay
 
 DOCUMENT_SUFFIX = ".md"
 README = store.README
-MISSING_WORKSPACE = "The notebook is not available. Read the account root for them."
+MISSING_NOTEBOOK = "The notebook is not available. Read the account root for them."
 PATH_CACHE_REF = re.compile(rf"(.+{re.escape(DOCUMENT_SUFFIX)})/({text_format.NOTE_ID.pattern})")
 
 
@@ -323,7 +323,7 @@ def _parent(path):
 
 
 class Tree:
-    """A workspace's files as a call changes them, before anything is committed."""
+    """A notebook's files as a call changes them, before anything is committed."""
 
     def __init__(self, workspace):
         self.workspace = workspace
@@ -503,7 +503,7 @@ class Expectations:
 
 
 class Note:
-    """A note of a workspace: its reference, kind, text, children and operations."""
+    """A note of a notebook: its reference, kind, text, children and operations."""
 
     kind = None
     operations = ("read",)
@@ -541,7 +541,7 @@ class Note:
 
 
 class Container(Note):
-    """A workspace or folder: it holds the files under its path, listed by name."""
+    """A notebook or folder: it holds the files under its path, listed by name."""
 
     held = ("document", "file")
 
@@ -595,10 +595,10 @@ class Workspace(Container):
         call.encoded(text, "text")
         if "\x00" in text:
             call.refuse("INVALID_ARGUMENT", "text: a notebook name can't hold a NUL character.")
-        if not text.strip() or len(text) > WORKSPACE_NAME_MAX_LENGTH:
+        if not text.strip() or len(text) > NOTEBOOK_NAME_MAX_LENGTH:
             call.refuse(
                 "INVALID_ARGUMENT",
-                f"text: a notebook name has 1 to {WORKSPACE_NAME_MAX_LENGTH} characters.",
+                f"text: a notebook name has 1 to {NOTEBOOK_NAME_MAX_LENGTH} characters.",
             )
         return text
 
@@ -799,7 +799,7 @@ class Document(File):
 
     def read_ref(self, depth, content):
         # At the depth limit it says nothing about children, and keeps its path reference, so
-        # listing workspaces doesn't parse their documents.
+        # listing notebooks doesn't parse their documents.
         return self.ref() if depth > 0 or content else Note.ref(self)
 
     @property
@@ -1065,7 +1065,7 @@ class Document(File):
 
 
 class Readme(Document):
-    """A workspace's one document, which reads as empty until its first save creates it."""
+    """A notebook's one document, which reads as empty until its first save creates it."""
 
     @property
     def content(self):
@@ -1284,28 +1284,28 @@ APPS_CANT_CREATE = (
 )
 
 
-def workspace_notes(user, read_runs=False):
-    """The workspaces the user owns or is a member of, as notes by name, for the account root."""
-    workspaces = models.Workspace.objects.accessible_to(user).order_by("name", "id")
+def notebook_notes(user, read_runs=False):
+    """The notebooks the user owns or is a member of, as notes by name, for the account root."""
+    notebooks = models.Workspace.objects.accessible_to(user).order_by("name", "id")
     return [
-        WorkspaceCall(user, workspace, read_runs=read_runs).note_at("") for workspace in workspaces
+        NotebookCall(user, workspace, read_runs=read_runs).note_at("") for workspace in notebooks
     ]
 
 
-def has_workspaces(user):
+def has_notebooks(user):
     return models.Workspace.objects.accessible_to(user).exists()
 
 
 def open_call(user, workspace_id, expected=None, read_runs=False):
-    """A call on a workspace the user owns or is a member of; others are refused as missing."""
+    """A call on a notebook the user owns or is a member of; others are refused as missing."""
     workspace = models.Workspace.objects.accessible_to(user).filter(pk=workspace_id).first()
     if workspace is None:
-        raise Refusal("NOT_FOUND", MISSING_WORKSPACE)
-    return WorkspaceCall(user, workspace, expected, read_runs)
+        raise Refusal("NOT_FOUND", MISSING_NOTEBOOK)
+    return NotebookCall(user, workspace, expected, read_runs)
 
 
-def create_workspace(call, name, content):
-    """Create a workspace for the call's user, with a call on it that writes any README content.
+def create_notebook(call, name, content):
+    """Create a notebook for the call's user, with a call on it that writes any README content.
 
     The caller commits that call with its own, so the README's revision is part of its result.
     """
@@ -1315,17 +1315,17 @@ def create_workspace(call, name, content):
     workspace.role = models.OWNER
     if not content:
         return workspace.pk, None
-    files = WorkspaceCall(call.user, workspace)
+    files = NotebookCall(call.user, workspace)
     files.index = call.index
     Document.check_new(files, content)
     files.put(README, content)
     return workspace.pk, files
 
 
-class WorkspaceCall(Call):
-    """A call on the notes of one workspace, applied to a tree of its files."""
+class NotebookCall(Call):
+    """A call on the notes of one notebook, applied to a tree of its files."""
 
-    # Multi-file workspaces are future work (docs/specs/outliner/note-model.md); until then their
+    # Multi-file notebooks are future work (docs/specs/outliner/note-model.md); until then their
     # tests turn this off to keep the folder and plain-file kinds working.
     single_file = True
 
@@ -1409,14 +1409,14 @@ class WorkspaceCall(Call):
                 try:
                     tree = outline_tree.kept(self.workspace, reading, version)
                 except models.Workspace.DoesNotExist as error:
-                    raise Refusal("NOT_FOUND", MISSING_WORKSPACE) from error
+                    raise Refusal("NOT_FOUND", MISSING_NOTEBOOK) from error
             else:
                 tree = outline_tree.match(reading)
             outline = self.outlines[path] = _Outline(version, tree)
         return outline
 
     def holders(self, note_id):
-        """The notes of the workspace that carry an ID, the documents themselves included."""
+        """The notes of the notebook that carry an ID, the documents themselves included."""
         if self.single_file:
             documents = [README]
         else:
@@ -1482,14 +1482,14 @@ class WorkspaceCall(Call):
                 models.Workspace.objects.select_for_update().filter(pk=self.workspace.pk).first()
             )
             if locked is not None:
-                # Taken first: deleting the workspace deletes its members.
+                # Taken first: deleting the notebook deletes its members.
                 self.deleted_audience = locked.audience()
                 locked.delete()
             return [{"ref": self.ref(""), "change": "deleted"}], None
         described = []
         if self.name != self.workspace.name:
             if not models.Workspace.objects.filter(pk=self.workspace.pk).update(name=self.name):
-                raise Refusal("NOT_FOUND", MISSING_WORKSPACE)
+                raise Refusal("NOT_FOUND", MISSING_NOTEBOOK)
             described.append({"ref": self.ref(""), "change": "renamed", "text": self.name})
         changes = self.tree.changes()
         if self.is_readme(README) and README in changes and self.tree.files.get(README) is not None:
@@ -1508,7 +1508,7 @@ class WorkspaceCall(Call):
                 raise self.expectations.stale(error) from error
             # Deleted by a concurrent call since this one opened it.
             except models.Workspace.DoesNotExist as error:
-                raise Refusal("NOT_FOUND", MISSING_WORKSPACE) from error
+                raise Refusal("NOT_FOUND", MISSING_NOTEBOOK) from error
             # Every path was checked against the tree, so a conflict here is a concurrent change.
             except store.PathTaken as error:
                 raise Refusal(

@@ -6,20 +6,20 @@ from django.db import models
 from django.db.models.functions import Coalesce
 from django.utils.crypto import constant_time_compare
 
-WORKSPACE_NAME_MAX_LENGTH = 200
+NOTEBOOK_NAME_MAX_LENGTH = 200
 PATH_MAX_LENGTH = 200
 FILE_MAX_BYTES = 10 * 1024 * 1024
 # Mirrors createUniqueNoteId in src/domain/notes/ids.ts.
-WORKSPACE_ID_ALPHABET = "".join(
+NOTEBOOK_ID_ALPHABET = "".join(
     char for char in string.ascii_letters + string.digits if char not in "0OIl"
 )
-WORKSPACE_ID_LENGTH = 10
+NOTEBOOK_ID_LENGTH = 10
 # 128 bits, so guessing a link is as hopeless as guessing a session.
 LINK_KEY_LENGTH = 22
 
 
-def workspace_id(length=WORKSPACE_ID_LENGTH):
-    return "".join(secrets.choice(WORKSPACE_ID_ALPHABET) for _ in range(length))
+def workspace_id(length=NOTEBOOK_ID_LENGTH):
+    return "".join(secrets.choice(NOTEBOOK_ID_ALPHABET) for _ in range(length))
 
 
 def link_key():
@@ -39,9 +39,9 @@ APP_ROLES = [*APP_BASE_ROLES, (CAN_EDIT, "Can edit")]
 
 class WorkspaceQuerySet(models.QuerySet):
     def accessible_to(self, user):
-        """The workspaces the user owns or is a member of, each with the user's `role`.
+        """The notebooks the user owns or is a member of, each with the user's `role`.
 
-        Through a limited connected app, the user's app access caps them: a workspace apps can't
+        Through a limited connected app, the user's app access caps them: a notebook apps can't
         reach is left out, and one they can view has the role Can view, its `own_role` the user's.
         """
         member_role = WorkspaceMember.objects.filter(
@@ -51,17 +51,17 @@ class WorkspaceQuerySet(models.QuerySet):
             models.When(owner=user, then=models.Value(OWNER)),
             default=models.Subquery(member_role),
         )
-        workspaces = self.filter(
+        notebooks = self.filter(
             models.Q(owner=user)
             | models.Q(pk__in=WorkspaceMember.objects.filter(user=user).values("workspace"))
         )
         if not user.apps_limited:
-            return workspaces.annotate(role=own_role)
+            return notebooks.annotate(role=own_role)
         from accounts.models import AppNotebook
 
         listed = AppNotebook.objects.filter(user=user, notebook=models.OuterRef("pk")).order_by()
         return (
-            workspaces.alias(
+            notebooks.alias(
                 app_role=Coalesce(
                     models.Subquery(listed.values("role")), models.Value(user.apps_other_role)
                 )
@@ -77,8 +77,8 @@ class WorkspaceQuerySet(models.QuerySet):
         )
 
     def accessible_by_id(self, user, workspace_id):
-        """The workspace with this ID that `accessible_to` gives the user, or None."""
-        # PostgreSQL text can't hold NUL, so no workspace ID does.
+        """The notebook with this ID that `accessible_to` gives the user, or None."""
+        # PostgreSQL text can't hold NUL, so no notebook ID does.
         if "\0" in workspace_id:
             return None
         return self.accessible_to(user).filter(pk=workspace_id).first()
@@ -88,10 +88,10 @@ class Workspace(models.Model):
     objects = WorkspaceQuerySet.as_manager()
 
     id = models.CharField(primary_key=True, max_length=20, default=workspace_id, editable=False)
-    name = models.CharField(max_length=WORKSPACE_NAME_MAX_LENGTH)
+    name = models.CharField(max_length=NOTEBOOK_NAME_MAX_LENGTH)
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     created_at = models.DateTimeField(auto_now_add=True)
-    # The commit ID of the latest revision: the workspace repository's only branch.
+    # The commit ID of the latest revision: the notebook repository's only branch.
     head = models.CharField(max_length=40, null=True, blank=True)
     # Only the head can be open, taking a live document's further saves until it is sealed.
     head_open = models.BooleanField(default=False)
@@ -117,8 +117,8 @@ def link_opens(workspace, key):
 
 
 def opened_by_link(workspace_id, key):
-    """The workspace whose link `key` opens it, or None alike for a wrong key, a link with No
-    access, and a missing workspace."""
+    """The notebook whose link `key` opens it, or None alike for a wrong key, a link with No
+    access, and a missing notebook."""
     workspace = Workspace.objects.select_related("owner").filter(pk=workspace_id).first()
     return workspace if workspace and link_opens(workspace, key) else None
 
@@ -137,7 +137,7 @@ class WorkspaceMember(models.Model):
 
 
 class GitObject(models.Model):
-    """A blob, tree or commit of a workspace's Git repository, keyed by its object ID."""
+    """A blob, tree or commit of a notebook's Git repository, keyed by its object ID."""
 
     workspace = models.ForeignKey(Workspace, on_delete=models.CASCADE, related_name="+")
     oid = models.CharField(max_length=40)
@@ -164,7 +164,7 @@ class GitObject(models.Model):
 
 
 class DocumentState(models.Model):
-    """A workspace document's Yjs state, cached beside the file it was saved as."""
+    """A notebook document's Yjs state, cached beside the file it was saved as."""
 
     workspace = models.OneToOneField(
         Workspace, primary_key=True, on_delete=models.CASCADE, related_name="+"

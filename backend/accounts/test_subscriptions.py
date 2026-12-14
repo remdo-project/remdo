@@ -65,7 +65,7 @@ class ProductUpdateSubscriptionTests(TestCase):
                 EmailAddress.objects.create(
                     user=user, email=user.email, primary=True, verified=True
                 )
-                workspaces = list(Workspace.objects.values())
+                notebooks = list(Workspace.objects.values())
                 self.client.force_login(user)
                 before = User.objects.values().get()
 
@@ -73,7 +73,7 @@ class ProductUpdateSubscriptionTests(TestCase):
 
                 self.assertEqual(response.url, "/keep-me-posted/?saved=1#landing-signup")
                 self.assertEqual(User.objects.values().get(), before)
-                self.assertEqual(list(Workspace.objects.values()), workspaces)
+                self.assertEqual(list(Workspace.objects.values()), notebooks)
                 self.assertIsNone(ProductUpdateSubscription.objects.get().confirmed_at)
                 self.assertEqual(mail.outbox, [])
                 self.assertContains(self.client.get(response.url), "Your request has been saved.")

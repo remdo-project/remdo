@@ -42,7 +42,7 @@ class SearchTests(TestCase):
 
     def note(self, ref):
         """The parsed note a read node's reference names."""
-        return notes.workspaces.open_call(self.owner, ref.split("_", 1)[0]).note(ref, "ref").note
+        return notes.notebooks.open_call(self.owner, ref.split("_", 1)[0]).note(ref, "ref").note
 
     def shown(self, node):
         """The text and bodies' text the editor shows for a matched node."""
@@ -172,7 +172,7 @@ class SearchTests(TestCase):
         self.assertEqual(len(outer["children"]), 2)
         self.assertIs(outer["children"][0], inner)
 
-    def test_a_workspace_refused_after_its_first_match_leaves_the_limit_to_the_others(self):
+    def test_a_notebook_refused_after_its_first_match_leaves_the_limit_to_the_others(self):
         self.workspace("A", {"README.md": "- match a1\n- match a2\n"})
         self.workspace("B", {"README.md": "- match b\n"})
         real = source.TextNote.read
@@ -228,7 +228,7 @@ class SearchTests(TestCase):
         self.assertFalse(self.found("match 5")["moreMatches"])
         self.assertEqual(len(matched(self.found("match", limit=2))), 2)
 
-    def test_only_workspaces_the_user_can_access_but_the_excluded_one(self):
+    def test_only_notebooks_the_user_can_access_but_the_excluded_one(self):
         shared = self.workspace("Shared", {"README.md": "- match shared\n"}, owner=self.other)
         WorkspaceMember.objects.create(workspace=shared, user=self.owner)
         self.workspace("Private", {"README.md": "- match private\n"}, owner=self.other)
@@ -237,7 +237,7 @@ class SearchTests(TestCase):
         self.assertEqual(self.texts("match"), ["match open", "match shared"])
         self.assertEqual(self.texts("match", exclude=open_one.pk), ["match shared"])
 
-    def test_the_excluded_workspace_is_left_out_from_any_start(self):
+    def test_the_excluded_notebook_is_left_out_from_any_start(self):
         open_one = self.workspace("Open", {"README.md": "- match\n"})
 
         for start in (open_one.pk, f"{open_one.pk}/README.md"):
@@ -252,7 +252,7 @@ class SearchTests(TestCase):
 
         self.assertEqual((root["ref"], root["children"], root["moreMatches"]), ("me", [], False))
 
-    def test_a_read_with_a_query_starts_at_a_workspace_or_document_but_not_a_note(self):
+    def test_a_read_with_a_query_starts_at_a_notebook_or_document_but_not_a_note(self):
         workspace = self.workspace("Personal", {"README.md": "- match\n"})
 
         self.assertEqual(len(matched(self.found("match", workspace.pk))), 1)
@@ -294,7 +294,7 @@ class SearchTests(TestCase):
         reading.assert_not_called()
         self.assertEqual(root["children"], [])
 
-    def test_a_workspace_whose_file_goes_while_read_leaves_the_others(self):
+    def test_a_notebook_whose_file_goes_while_read_leaves_the_others(self):
         self.workspace("A", {"README.md": "- match a\n"})
         self.workspace("B", {"README.md": "- match b\n"})
         real = store.contents
@@ -312,7 +312,7 @@ class MultiFileSearchTests(TestCase):
         cls.owner = User.objects.create_user("owner@example.test")
 
     def setUp(self):
-        self.enterContext(mock.patch.object(source.WorkspaceCall, "single_file", False))
+        self.enterContext(mock.patch.object(source.NotebookCall, "single_file", False))
 
     def test_every_document_by_path_and_no_plain_file(self):
         files = {
@@ -329,7 +329,7 @@ class MultiFileSearchTests(TestCase):
         self.assertEqual([child["text"] for child in folder["children"]], ["b"])
         self.assertEqual(len(matched(listed)), 2)
 
-    def test_the_excluded_workspace_is_left_out_from_its_folders(self):
+    def test_the_excluded_notebook_is_left_out_from_its_folders(self):
         personal = workspace(self.owner, "Personal", {"notes/b.md": "- match in b\n"})
 
         root = notes.read(self.owner, f"{personal.pk}/notes", query="match", exclude=personal.pk)
@@ -338,7 +338,7 @@ class MultiFileSearchTests(TestCase):
 
 
 class SearchApiTests(TestCase):
-    def test_signed_in_users_read_their_workspaces_matches_over_http(self):
+    def test_signed_in_users_read_their_notebooks_matches_over_http(self):
         owner = User.objects.create_user("owner@example.test")
         personal = workspace(owner, "Personal", {"README.md": "- match\n"})
         url = "/api/notes/me"

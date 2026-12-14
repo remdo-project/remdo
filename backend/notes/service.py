@@ -2,7 +2,7 @@
 
 from django.db import DatabaseError
 from notebooks import search
-from notebooks import source as workspaces
+from notebooks import source as notebooks
 from notebooks.notices import notify_document_list_changed
 
 from .core import (
@@ -24,7 +24,7 @@ class AccountRoot:
 
     kind = "account"
     operations = ("read", "insert")
-    holds = {"notebook": workspaces.Workspace}
+    holds = {"notebook": notebooks.Workspace}
 
     def __init__(self, call):
         self.call = call
@@ -38,26 +38,26 @@ class AccountRoot:
             "operations": ["read"] if self.user.apps_limited else list(self.operations),
         }
         if depth == 0:
-            # Opening every workspace only to say whether there is one would cost a search a
+            # Opening every notebook only to say whether there is one would cost a search a
             # second pass over them all.
-            node["hasChildren"] = workspaces.has_workspaces(self.user)
+            node["hasChildren"] = notebooks.has_notebooks(self.user)
             return node
         return with_children(node, self.children(), depth)
 
     def children(self):
-        return workspaces.workspace_notes(self.user, self.call.read_runs)
+        return notebooks.notebook_notes(self.user, self.call.read_runs)
 
     def insert(self, operation):
         new = self.call.new_kind(self, operation.get("kind"))
         self.call.unordered(self, operation)
         name = new.name_for(self.call, self.call.name_of(operation))
-        ref, files = workspaces.create_workspace(self.call, name, self.call.content(operation))
+        ref, files = notebooks.create_notebook(self.call, name, self.call.content(operation))
         self.call.created.append((ref, files))
         return {"ref": ref, "kind": new.kind}
 
 
 class AccountCall(Call):
-    """A call on the account root itself, such as creating a workspace."""
+    """A call on the account root itself, such as creating a notebook."""
 
     def __init__(self, user, read_runs=False):
         super().__init__(user, read_runs)
@@ -104,10 +104,10 @@ def read(
     if workspace_id is None:
         note = account.root
     else:
-        call = workspaces.open_call(user, workspace_id, read_runs=account.read_runs)
+        call = notebooks.open_call(user, workspace_id, read_runs=account.read_runs)
         note = call.note(ref, "ref")
     if query is None:
-        if content and not isinstance(note, workspaces.File):
+        if content and not isinstance(note, notebooks.File):
             raise Refusal("INVALID_ARGUMENT", f"content: {_a(note.kind)} has none.")
         return note.read(1 if depth is None else depth, content)
     return search.read(
@@ -151,7 +151,7 @@ def call(user, operations, expected=None, dry_run=False):
         raise Refusal("INVALID_ARGUMENT", "A call changes the notes of one source.")
     [scope] = scopes
     try:
-        target = AccountCall(user) if scope is None else workspaces.open_call(user, scope, expected)
+        target = AccountCall(user) if scope is None else notebooks.open_call(user, scope, expected)
     except DatabaseError as error:
         raise NothingWritten from error
     result = target.run(operations, dry_run)
@@ -161,5 +161,5 @@ def call(user, operations, expected=None, dry_run=False):
 
 
 def changes_a_list(ref):
-    # Lists show workspaces, not what they hold, so a change within one notifies nobody.
+    # Lists show notebooks, not what they hold, so a change within one notifies nobody.
     return parse_ref(ref)[1:] == ("", None)

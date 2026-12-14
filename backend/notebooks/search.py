@@ -30,7 +30,7 @@ def matches(path, body, tokens):
 
 def read(root, query, exclude, limit, child_limit):
     """`root`'s read node with its children pruned to those leading to its first `limit` matches,
-    leaving out the workspace `exclude`, and whether more match."""
+    leaving out the notebook `exclude`, and whether more match."""
     if root.kind not in STARTS:
         raise Refusal(
             "INVALID_ARGUMENT",

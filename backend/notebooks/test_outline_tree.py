@@ -121,7 +121,7 @@ class CurrentTreeTests(SimpleTestCase):
 
 
 class KeptTreeTests(TestCase):
-    def test_a_workspace_deleted_meanwhile_keeps_no_tree(self):
+    def test_a_notebook_deleted_meanwhile_keeps_no_tree(self):
         workspace = models.Workspace.objects.create(
             name="Gone", owner=User.objects.create_user("owner@example.test")
         )

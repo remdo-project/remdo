@@ -13,7 +13,7 @@ DOC = "# Plan\n\n- step\n    - id:: k3x9\n"
 OTHER = "- other\n  - id:: p7q2\n"
 
 # Each case: files before, what the caller read, operations, then files after or the refusal.
-# A read entry ending in "/" is a folder; "" names the whole workspace.
+# A read entry ending in "/" is a folder; "" names the whole notebook.
 CASES = {
     "insert a document with content": dict(
         before={"notes/a.md": "a\n"},
@@ -175,7 +175,7 @@ CASES = {
         ops=[{"op": "delete", "target": "a", "withChildren": True}],
         refused=("FAILED_PRECONDITION", 0),
     ),
-    "the workspace's version covers every file": dict(
+    "the notebook's version covers every file": dict(
         before={"a/x.md": "- x\n", "b.txt": "b\n"},
         read=[""],
         ops=[{"op": "delete", "target": "a", "withChildren": True}],
@@ -257,7 +257,7 @@ class MultiFileNoteOperationTests(TestCase):
         cls.owner = User.objects.create_user("owner@example.test", "Owner-password-123")
 
     def setUp(self):
-        self.enterContext(mock.patch.object(source.WorkspaceCall, "single_file", False))
+        self.enterContext(mock.patch.object(source.NotebookCall, "single_file", False))
         self.workspace = Workspace.objects.create(name="Personal", owner=self.owner)
 
     def write(self, files):
@@ -273,7 +273,7 @@ class MultiFileNoteOperationTests(TestCase):
             )
 
     def change(self, operations, expected=None, dry_run=False):
-        """Run a call on this workspace; cases name notes by their path in it."""
+        """Run a call on this notebook; cases name notes by their path in it."""
         scoped = [
             {
                 **operation,
@@ -387,7 +387,7 @@ class MultiFileNoteOperationTests(TestCase):
         self.assertEqual(result["changes"], [])
         self.assertEqual(Workspace.objects.get(pk=self.workspace.pk).head, head)
 
-    def test_renaming_the_workspace_changes_no_files(self):
+    def test_renaming_the_notebook_changes_no_files(self):
         rename = [{"op": "setText", "target": "", "text": "Work"}]
         ref = self.ref()
         renamed = [{"ref": ref, "change": "renamed", "text": "Work"}]
@@ -540,7 +540,7 @@ class MultiFileNoteOperationTests(TestCase):
         return f"{self.workspace.pk}/{path}" if path else self.workspace.pk
 
 
-class SingleFileWorkspaceTests(TestCase):
+class SingleFileNotebookTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.owner = User.objects.create_user("owner@example.test", "Owner-password-123")
@@ -701,7 +701,7 @@ class SingleFileWorkspaceTests(TestCase):
 
         self.assertIn(notice, [call.args[0].full_url for call in urlopen.call_args_list])
 
-    def test_listing_workspaces_reads_no_document(self):
+    def test_listing_notebooks_reads_no_document(self):
         store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- id:: doc\n")})
 
         with mock.patch.object(source.text_format, "read", wraps=source.text_format.read) as read:
@@ -710,7 +710,7 @@ class SingleFileWorkspaceTests(TestCase):
         self.assertEqual(read.call_count, 0)
         self.assertEqual(workspace["children"][0]["ref"], self.readme)
 
-    def test_a_dry_run_and_listing_workspaces_keep_no_tree(self):
+    def test_a_dry_run_and_listing_notebooks_keep_no_tree(self):
         store.commit(self.workspace, self.owner, "", {"README.md": (None, b"- a\n")})
 
         notes.read(self.owner, "me", depth=2)
@@ -943,7 +943,7 @@ class SingleFileWorkspaceTests(TestCase):
         [edited] = notes.read(self.owner, self.readme, depth=1)["children"]
         self.assertEqual(edited["ref"], child["ref"])
 
-    def test_a_workspace_holds_its_readme_which_reads_empty_until_saved(self):
+    def test_a_notebook_holds_its_readme_which_reads_empty_until_saved(self):
         node = notes.read(self.owner, self.workspace.pk, depth=1)
 
         self.assertEqual(node["operations"], ["read", "delete", "setText"])
@@ -969,7 +969,7 @@ class SingleFileWorkspaceTests(TestCase):
             ("FAILED_PRECONDITION", {self.readme: current}),
         )
 
-    def test_a_save_after_a_concurrent_deletion_finds_the_workspace_missing(self):
+    def test_a_save_after_a_concurrent_deletion_finds_the_notebook_missing(self):
         changes = source.Tree.changes
 
         def deleted_meanwhile(tree):
@@ -983,7 +983,7 @@ class SingleFileWorkspaceTests(TestCase):
             self.set_content("- a\n", None)
         self.assertEqual(refusal.exception.code, "NOT_FOUND")
 
-    def test_a_rename_after_a_concurrent_deletion_finds_the_workspace_missing(self):
+    def test_a_rename_after_a_concurrent_deletion_finds_the_notebook_missing(self):
         call = source.open_call(self.owner, self.workspace.pk)
         Workspace.objects.filter(pk=self.workspace.pk).delete()
 
@@ -1174,7 +1174,7 @@ class SingleFileWorkspaceTests(TestCase):
             )
         self.assertFalse(Workspace.objects.filter(name="Bytes").exists())
 
-    def test_a_workspace_adds_and_renames_no_files(self):
+    def test_a_notebook_adds_and_renames_no_files(self):
         self.set_content("- a\n", None)
 
         for operation in (
@@ -1186,7 +1186,7 @@ class SingleFileWorkspaceTests(TestCase):
                 notes.call(self.owner, [operation])
             self.assertEqual(refusal.exception.code, "INVALID_ARGUMENT")
 
-    def test_deleting_a_workspace_deletes_its_history(self):
+    def test_deleting_a_notebook_deletes_its_history(self):
         store.commit(
             self.workspace, self.owner, "", {"README.md": (None, b"- a\n    - id:: k3x9\n")}
         )
