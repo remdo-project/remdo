@@ -33,5 +33,10 @@ BACKEND_DIR = str(Path(__file__).resolve().parents[1])
 
 
 class DefaultLabelTestRunner(DiscoverRunner):
+    # The test database is disposable, so one an interrupted run left behind is
+    # replaced rather than stopping the next run at Django's confirmation prompt.
+    def __init__(self, **kwargs):
+        super().__init__(**{**kwargs, "interactive": False})
+
     def build_suite(self, test_labels=None, **kwargs):
         return super().build_suite(test_labels or [BACKEND_DIR], **kwargs)
