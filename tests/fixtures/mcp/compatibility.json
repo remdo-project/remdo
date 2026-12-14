@@ -733,7 +733,7 @@
         },
         {
           "name": "set_note_list_type",
-          "title": "Set list type",
+          "title": "Set note list type",
           "description": "List the outline children of a notebook document or outline note as bullets, numbers, a check list or headings; a heading's level follows its depth. Deeper notes keep theirs, and checked state stays.",
           "inputSchema": {
             "$schema": "http://json-schema.org/draft-07/schema#",
@@ -768,7 +768,7 @@
             "readOnlyHint": false,
             "destructiveHint": true,
             "openWorldHint": false,
-            "title": "Set list type"
+            "title": "Set note list type"
           },
           "execution": {
             "taskSupport": "forbidden"

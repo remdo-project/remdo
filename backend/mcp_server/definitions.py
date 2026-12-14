@@ -405,7 +405,7 @@ NOTE_TOOLS = [
     ),
     declare_note_tool(
         "set_note_list_type",
-        "Set list type",
+        "Set note list type",
         "List the outline children of a notebook document or outline note as bullets, "
         "numbers, a check list or headings; a heading's level follows its depth. Deeper notes "
         "keep theirs, and checked state stays.",

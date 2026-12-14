@@ -43,6 +43,12 @@ class NotebookMcpTests(McpClient, TransactionTestCase):
     async def test_every_user_sees_the_note_tools(self):
         self.assertLessEqual(NOTE_TOOLS, await self.tool_names())
 
+    async def test_listed_tools_have_distinct_titles(self):
+        response = await self.request({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+        titles = [tool["title"] for tool in response.json()["result"]["tools"]]
+
+        self.assertCountEqual(titles, set(titles))
+
     async def test_an_agent_creates_reads_and_changes_a_document(self):
         inserted = await self.call_json(
             "insert_note", {"kind": "notebook", "text": "Plan", "content": "- a\n"}
