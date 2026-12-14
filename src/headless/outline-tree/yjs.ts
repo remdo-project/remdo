@@ -5,7 +5,7 @@ import {
   syncYjsStateToLexicalV2__EXPERIMENTAL,
 } from '@lexical/yjs';
 import { createEditor } from 'lexical';
-import type { Klass, LexicalEditor, LexicalNode } from 'lexical';
+import type { LexicalEditor } from 'lexical';
 import { encodeStateAsUpdate } from 'yjs';
 import type { Doc } from 'yjs';
 import { editorConfig } from '#client/editor/runtime/config';
@@ -38,21 +38,12 @@ function rethrow(error: Error): never {
 function withEditor<T>(
   doc: Doc,
   run: (editor: LexicalEditor, binding: ReturnType<typeof createBindingV2__EXPERIMENTAL>) => T,
-  nodes: Klass<LexicalNode>[] = [],
 ): T {
-  const editor = createEditor({ ...editorConfig, nodes: [...editorConfig.nodes ?? [], ...nodes], onError: rethrow });
+  const editor = createEditor({ ...editorConfig, onError: rethrow });
   const binding = createBindingV2__EXPERIMENTAL(editor, 'outline-tree', doc, new Map([['outline-tree', doc]]));
   syncYjsStateToLexicalV2__EXPERIMENTAL(binding, noPeers);
   editor.update(() => {}, { discrete: true });
   return run(editor, binding);
-}
-
-/**
- * What `read` returns from a document's current Yjs state, read as the editor holds it, with any
- * further `nodes` it holds.
- */
-export function readDoc<T>(doc: Doc, read: () => T, nodes: Klass<LexicalNode>[] = []): T {
-  return withEditor(doc, (editor) => editor.getEditorState().read(read), nodes);
 }
 
 /** The tree of a document's current Yjs state. Like every conversion here, a state that doesn't load whole throws. */
@@ -67,11 +58,6 @@ export function saveTree(doc: Doc): { tree: Document; state: Uint8Array } {
 
 /** Change a document's Yjs state to hold `tree`. */
 export function applyTree(doc: Doc, tree: Document): void {
-  updateDoc(doc, () => $applyTree(tree));
-}
-
-/** Change a document's Yjs state by `update`, run as an update of the editor holding it. */
-export function updateDoc(doc: Doc, update: () => void): void {
   withEditor(doc, (editor, binding) => {
     const unregister = editor.registerUpdateListener(({ prevEditorState, editorState, dirtyElements, dirtyLeaves, normalizedNodes, tags }) => {
       syncLexicalUpdateToYjsV2__EXPERIMENTAL(
@@ -79,7 +65,7 @@ export function updateDoc(doc: Doc, update: () => void): void {
       );
     });
     try {
-      editor.update(update, { discrete: true });
+      editor.update(() => $applyTree(tree), { discrete: true });
     } finally {
       unregister();
     }

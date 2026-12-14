@@ -411,6 +411,16 @@ describe('applying to an editor', () => {
     }));
   });
 
+  it('reads a line break in a note\'s text as a space', () => {
+    const editor = editorWith({ id: null, children: [note('placeholder')] });
+    const cacheId = editor.getEditorState().read($readTree).children[0]!.cacheId!;
+    editor.update(() => {
+      $item(cacheId).clear().append($createTextNode('a'), $createLineBreakNode(), $createTextNode('b'));
+    }, { discrete: true });
+
+    expect(withoutCacheIds(editor.getEditorState().read($readTree))).toEqual(withoutCacheIds({ id: null, children: [note('a b')] }));
+  });
+
   it('reads a body paragraph\'s line breaks as the hard breaks its written text reads back as', () => {
     const editor = editorWith({ id: null, children: [{ kind: 'body', blocks: [[text('placeholder')]], cacheId: null }] });
     const cacheId = editor.getEditorState().read($readTree).children[0]!.cacheId!;

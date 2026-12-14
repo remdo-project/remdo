@@ -125,8 +125,7 @@ editor documents loses no note, and afterwards nothing reads editor documents.
 While these steps last:
 
 - Each step deletes the editor-document code, tests and specification wording
-  it replaces, except what the exporter (`src/headless/editor-export.ts`)
-  imports, which moves beside it while its [stored cases](../tests/fixtures/editor-export/cases.json) keep passing.
+  it replaces.
 - A local copy of production data may be handled only by people cleared to see
   users' notes, kept where Git can't track it and deleted afterwards; nothing
   from it lands in the repository or its tracking.
@@ -136,14 +135,28 @@ While these steps last:
 
 Steps, in order:
 
-1. **Migration removal.** The next release deletes the migration, the
-   exporter and what it imports, editor documents' tables, and their admin,
-   kept until then to check the cutover. Then rename the
-   Django `workspaces` app, its models, tables and Python names to notebooks,
-   and the Sentry event for refused room loads and saves, accepting that its
-   issues regroup; the migration runs the live models, so they keep the old
-   name until then.
-2. **Plugin submissions.** OpenAI approved the
+1. **Notebooks schema.** One release, built on the
+   [integration branch](../CONTRIBUTING.md#integration-branch)
+   `feat/notebooks-schema`, gives the backend its final names and migrations:
+   the Django `workspaces` app, its models, tables and Python names become
+   notebooks, the `documents` app goes, and fresh initial migrations replace
+   every `accounts`, `documents` and `workspaces` migration. Names stay as
+   chosen before the first migration is written; only the MCP tools'
+   published names wait for the last step. The Sentry event for refused room
+   loads and saves is renamed too, accepting that its issues regroup. A
+   one-time transition runs before `migrate`: it accepts only the state both
+   instances share, `accounts` 0006, `documents` 0003 and `workspaces` 0013,
+   refuses any other, and in one transaction drops editor documents' tables,
+   renames the notebook tables and columns, and rewrites their migration
+   records and content types. It is rehearsed on copies of both instances'
+   databases before the merge.
+2. **Transition removal.** Once both instances have run the transition,
+   delete it.
+3. **Tracking cleanup.** Fold into their owners or remove what this migration
+   made obsolete in this record and the format's Follow-up, leaving only the
+   last step.
+4. **Plugin submissions.** Last, so no later change sends a plugin back for
+   review. OpenAI approved the
    [OpenAI plugin](specs/integrations/openai-plugin.md)'s 0.2.0 package, and
    Claude.ai the earlier submission with the document tools, as the developer
    reported on 2026-12-11. Both stay as approved until this step. Then submit
@@ -153,11 +166,8 @@ Steps, in order:
    [Insert](specs/outliner/note-operations.md#operations) does. Once both
    accept it, remove the superseded tools, `published.py`, their compatibility
    guards, `list_children`'s `headings` and the MCP server's mapping of
-   `insert_note`'s `text` to `markdown`, and rewrite the MCP instructions for
-   notebooks.
-3. **Tracking cleanup.** Fold into their owners or remove what this migration
-   made obsolete in this record and the format's Follow-up, then delete this
-   section.
+   `insert_note`'s `text` to `markdown`, rewrite the MCP instructions for
+   notebooks, and delete this section.
 
 Gaps:
 

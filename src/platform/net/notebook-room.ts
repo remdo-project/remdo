@@ -1,4 +1,3 @@
-// Notebook rooms are named apart from editor documents, whose IDs share their alphabet.
 const NOTEBOOK_ROOM_PREFIX = 'notebook:';
 
 export const notebookRoom = (notebookId: string) => `${NOTEBOOK_ROOM_PREFIX}${notebookId}`;
