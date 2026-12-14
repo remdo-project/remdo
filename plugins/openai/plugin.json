@@ -98,7 +98,7 @@
         }
       },
       "publication": {
-        "release_notes": "insert_note takes a notebook's name or one note's text as text and a Markdown fragment of notes as markdown. The superseded document tools are retired."
+        "release_notes": "insert_note takes a notebook's name or one note's text as text and a Markdown fragment of notes as markdown. The superseded document tools are removed once this version is approved."
       }
     }
   }

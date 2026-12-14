@@ -3,7 +3,7 @@
     "sourceCommit": "5f83455f8e105d974e4a6abde8e8ddb33dfbc013",
     "capturedOn": "2026-10-17",
     "kind": "repository-runtime-reference",
-    "note": "Captured over local HTTP from this revision with synthetic authorization. This is not an exported OpenAI or Claude submission-time tool scan. The published tools' descriptions since carry the 'Superseded by' prefixes added for OpenAI 0.2.0. The note tools, published with OpenAI 0.2.0 (approved 2026-12-11), are as declared at a3fae85b9, their last change on main before approval, plus the securitySchemes copy the server adds, except insert_note's description and input schema, which the developer approved changing for OpenAI 0.3.0 on 2026-12-14; they are not OpenAI's scan."
+    "note": "Captured over local HTTP from this revision with synthetic authorization. This is not an exported OpenAI or Claude submission-time tool scan. The published tools' descriptions since carry the 'Superseded by' prefixes added for OpenAI 0.2.0. The note tools, published with OpenAI 0.2.0 (approved 2026-12-11), are as declared at a3fae85b9, their last change on main before approval, plus the securitySchemes copy the server adds, and insert_note's 0.3.0 description and input schema; they are not OpenAI's scan."
   },
   "appOrigin": "https://remdo.example",
   "results": {
@@ -459,7 +459,7 @@
                 "enum": [
                   "notebook"
                 ],
-                "description": "Needed for a notebook; notes in a document take theirs from text."
+                "description": "Needed for a notebook."
               },
               "text": {
                 "type": "string",

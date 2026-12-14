@@ -84,6 +84,9 @@ NOTE_OPERATIONS = {
 }
 
 
+FRAGMENT_TEXT = re.compile(r"(?s:.*\n)|\s*(?:[-*+]|\d+[.)]|#{1,6})(?:\s|$)")
+
+
 def note_tool_call(name, arguments, user):
     if name == "set_note_content" and {"replacements", "expected"} <= arguments.keys():
         raise OperationError(
@@ -91,12 +94,12 @@ def note_tool_call(name, arguments, user):
             "expected: replacements apply to the document as it is; give content to check "
             "its version.",
         )
-    # ChatGPT's published insert_note gives a document's notes as a fragment in text.
+    # ChatGPT's published insert_note gives a document's notes as a fragment in text, which
+    # holds a line break or starts with a list or heading marker; one note's text does neither.
     fragment = (
         name == "insert_note"
-        and "kind" not in arguments
-        and "text" in arguments
-        and "markdown" not in arguments
+        and not {"kind", "markdown"} & arguments.keys()
+        and FRAGMENT_TEXT.match(arguments.get("text", ""))
     )
     if fragment:
         arguments = {**arguments, "markdown": arguments["text"]}

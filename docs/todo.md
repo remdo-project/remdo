@@ -284,6 +284,9 @@ RemDo document, minimal but useful for real work.
   0.2.0 refused it; callers needn't guard against no-ops.
   On 2026-12-06 the developer approved prefixing each description with the
   note tool that supersedes it, so 0.2.0's reviewers reach the note tools.
+  On 2026-12-14 the developer approved changing `insert_note`'s description and
+  schema for 0.3.0, giving a fragment as `markdown`; until both new submissions
+  are accepted, the server still reads a `text` shaped as a fragment as one.
   Under OpenAI's [continuous review](https://developers.openai.com/plugins/deploy/app-review), a
   new or changed tool waits for checks while the published definition stays
   live, and server-only changes that keep the published contract need no

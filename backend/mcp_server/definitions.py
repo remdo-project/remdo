@@ -319,8 +319,9 @@ NOTE_TOOLS = [
         "Create a notebook under the account root (`me`, the default parent), named by text and "
         "optionally with its document's Markdown content; or, under a notebook document or one "
         "of its outline notes, insert one outline note given its text, or outline notes and "
-        "bodies written as a Markdown fragment. Each call creates new notes, including retries. Inserted outline notes take the marker and checkbox "
-        "of a sibling, or the heading level of their place. Returns the new notes' references.",
+        "bodies written as a Markdown fragment. Each call creates new notes, including retries. "
+        "Inserted outline notes take the marker and checkbox of a sibling, or the heading level "
+        "of their place. Returns the new notes' references.",
         {
             "parent": {
                 **REF,
@@ -329,7 +330,7 @@ NOTE_TOOLS = [
             "kind": {
                 "type": "string",
                 "enum": ["notebook"],
-                "description": "Needed for a notebook; notes in a document take theirs from text.",
+                "description": "Needed for a notebook.",
             },
             "text": {
                 "type": "string",
