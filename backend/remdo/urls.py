@@ -3,7 +3,6 @@ from accounts.app_access import NotebookAppAccessView
 from accounts.apps_and_tokens import apps_and_tokens
 from accounts.delegated import (
     authorize,
-    mcp_user,
     protected_resource_metadata,
     revoke,
     token,
@@ -89,7 +88,6 @@ urlpatterns = [
     path("api/health", views.HealthView.as_view()),
     path("api/config", views.ConfigView.as_view()),
     path("api/current-user", views.CurrentUserView.as_view()),
-    path("api/mcp/current-user", mcp_user),
     path("api/notebooks", NotebookSharingListView.as_view()),
     re_path(rf"^api/notebooks/{NOTEBOOK_ID}/access$", NotebookShareView.as_view()),
     re_path(
