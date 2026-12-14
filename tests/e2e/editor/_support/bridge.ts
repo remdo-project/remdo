@@ -34,52 +34,48 @@ function resolveExpectedDocId(page: Page): string | null {
 async function runWithRemdoTest(page: Page, action: RemdoTestAction): Promise<unknown> {
   const expectedDocId = resolveExpectedDocId(page);
   return page.evaluate(async ({ action, expectedDocId, testDocumentModule }) => {
-    const deadline = Date.now() + 4000;
-
-    const wait = () => new Promise((resolve) => {
-      globalThis.setTimeout(resolve, 20);
-    });
-
-    while (Date.now() < deadline) {
+    const findApi = () => {
       const bridges = globalThis.__remdoTestBridges?.list() ?? [];
-      const api = expectedDocId
-        ? bridges.find((b) => b.getCollabDocId() === expectedDocId) ?? null
-        : bridges[0] ?? null;
-      if (!api) {
-        await wait();
-        continue;
-      }
+      return expectedDocId ? bridges.find((b) => b.getCollabDocId() === expectedDocId) : bridges[0];
+    };
+    // The editor publishes its bridge only after collaboration syncs, which a
+    // stalled API on a loaded CI runner has delayed by several seconds, so only
+    // the test timeout bounds this wait.
+    let api = findApi();
+    while (!api) {
+      await new Promise((resolve) => {
+        globalThis.setTimeout(resolve, 20);
+      });
+      api = findApi();
+    }
 
-      if (action.kind === 'getEditorState') {
-        return api.getEditorState();
-      }
+    if (action.kind === 'getEditorState') {
+      return api.getEditorState();
+    }
 
-      if (action.kind === 'waitForSynced') {
-        await api.waitForSynced();
-        return null;
-      }
-
-      const bridge = api._bridge;
-
-      if (action.kind === 'ensure') {
-        await bridge.waitForCollaborationReady();
-        if (action.clear) {
-          await bridge.clear();
-        }
-        return null;
-      }
-
-      if (action.kind === 'start') {
-        const { $startTestDocument } = await import(testDocumentModule) as typeof import('#tests-common/test-document');
-        await api.mutate(() => $startTestDocument(action.source));
-        return null;
-      }
-
-      await bridge.applySerializedState(action.stateJson);
+    if (action.kind === 'waitForSynced') {
+      await api.waitForSynced();
       return null;
     }
 
-    throw new Error(`remdo bridge is not available for doc ${expectedDocId ?? '<any>'}`);
+    const bridge = api._bridge;
+
+    if (action.kind === 'ensure') {
+      await bridge.waitForCollaborationReady();
+      if (action.clear) {
+        await bridge.clear();
+      }
+      return null;
+    }
+
+    if (action.kind === 'start') {
+      const { $startTestDocument } = await import(testDocumentModule) as typeof import('#tests-common/test-document');
+      await api.mutate(() => $startTestDocument(action.source));
+      return null;
+    }
+
+    await bridge.applySerializedState(action.stateJson);
+    return null;
   }, { action, expectedDocId, testDocumentModule: TEST_DOCUMENT_MODULE });
 }
 

@@ -130,10 +130,12 @@ test.describe('Zoom visibility', () => {
     const menu = await openNoteMenu(page, 'note1');
     await menu.item('fold').click();
     await menu.expectClosed();
+    await expect(note2Text).toBeHidden();
 
     let metrics = await getBulletMetrics(note1);
     await page.mouse.click(metrics.x, metrics.y);
 
+    await expect(page).toHaveURL(createEditorDocumentPathRegExp(editor.docId, 'note1'));
     await expect(note2Text).toBeVisible();
     metrics = await getBulletMetrics(note2Text);
     await page.mouse.click(metrics.x, metrics.y);

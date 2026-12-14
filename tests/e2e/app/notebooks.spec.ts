@@ -307,6 +307,7 @@ test('sign-out names a notebook the server keeps refusing and links to it', asyn
 
   refusing = false;
   await warning.getByRole('link', { name }).click();
+  await expect(page.locator('.collab-status')).toHaveAttribute('aria-label', 'Notebook status. Saved');
   await expect(page.getByRole('region', { name: 'Changes aren’t saved' }).getByText('This notebook is too large to save. Remove some notes.')).toBeHidden();
   allowUnauthorizedNetwork(page);
   await signOutFromHeader(page);

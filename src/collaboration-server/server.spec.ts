@@ -2,7 +2,7 @@ import { Buffer } from 'node:buffer';
 import { createServer } from 'node:http';
 import { connect as connectSocket } from 'node:net';
 import { once } from 'node:events';
-import type { AddressInfo } from 'node:net';
+import type { AddressInfo, Socket } from 'node:net';
 import { HocuspocusProvider, HocuspocusProviderWebsocket } from '@hocuspocus/provider';
 import WebSocket from 'ws';
 import * as Y from 'yjs';
@@ -35,6 +35,7 @@ let linkKey: string | undefined;
 let holdAuthorize: Promise<void> | undefined;
 let sessionHeaders: Array<Record<string, string | string[] | undefined>>;
 let holdSession: Promise<void> | undefined;
+const servedConnections = new WeakSet<Socket>();
 const runtimeCleanup: Array<() => void> = [];
 let stores: Uint8Array[];
 let persisted: Uint8Array;
@@ -51,6 +52,13 @@ const clients: HocuspocusProvider[] = [];
 let runtime: ReturnType<typeof createCollaborationServer>;
 const backend = createServer((request, response) => {
   void (async () => {
+    // Uvicorn closes a connection idle for its keep-alive timeout; a request
+    // sent on it at that moment is answered with a reset.
+    if (servedConnections.has(request.socket)) {
+      request.socket.resetAndDestroy();
+      return;
+    }
+    servedConnections.add(request.socket);
     expect(request.headers.host).toBe('remdo.test');
 
     expect(request.headers[INTERNAL_SECRET_HEADER.toLowerCase()]).toBe(secret);
@@ -1043,6 +1051,14 @@ it.each([
   const { status } = await openDocumentListSocket({ Cookie: 'user=alice', Origin: 'http://remdo.test' });
   expect(status).toBe(503);
   expectDiagnostics([diagnostic]);
+});
+
+it('opens document-list sockets after Django closes the connection an earlier session check used', async () => {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const { socket, status } = await openDocumentListSocket({ Cookie: 'user=alice', Origin: 'http://remdo.test' });
+    expect(status).toBe(101);
+    socket.terminate();
+  }
 });
 
 const documentListUpgrade = `GET ${DOCUMENT_LIST_PATH} HTTP/1.1\r\nHost: remdo.test\r\nConnection: Upgrade\r\n`
