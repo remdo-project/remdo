@@ -144,6 +144,19 @@ class NotebookMcpTests(McpClient, TransactionTestCase):
         content = (await sync_to_async(self.read)(notebook["ref"], "README.md")).content
         self.assertEqual(content.decode(), "- c\n- a\n")
 
+    async def test_an_agent_inserts_a_fragment_given_as_markdown(self):
+        inserted = await self.call_json(
+            "insert_note", {"kind": "notebook", "text": "Plan", "content": "- a\n"}
+        )
+        [notebook] = inserted["results"]
+
+        await self.call_json(
+            "insert_note", {"parent": f"{notebook['ref']}/README.md", "markdown": "- b\n    - c\n"}
+        )
+
+        content = (await sync_to_async(self.read)(notebook["ref"], "README.md")).content
+        self.assertEqual(content.decode(), "- a\n- b\n    - c\n")
+
     async def test_a_refused_fragment_names_the_text_insert_note_takes(self):
         inserted = await self.call_json("insert_note", {"kind": "notebook", "text": "Plan"})
         [notebook] = inserted["results"]

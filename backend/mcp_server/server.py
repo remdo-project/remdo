@@ -92,7 +92,12 @@ def note_tool_call(name, arguments, user):
             "its version.",
         )
     # ChatGPT's published insert_note gives a document's notes as a fragment in text.
-    fragment = name == "insert_note" and "kind" not in arguments and "text" in arguments
+    fragment = (
+        name == "insert_note"
+        and "kind" not in arguments
+        and "text" in arguments
+        and "markdown" not in arguments
+    )
     if fragment:
         arguments = {**arguments, "markdown": arguments["text"]}
         del arguments["text"]
