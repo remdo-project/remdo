@@ -4,7 +4,7 @@ ARG BUILD_REVISION=${RENDER_GIT_COMMIT}
 ###############################
 # Builder: compile SPA assets #
 ###############################
-FROM node:24.23-alpine AS builder
+FROM node:24.24-alpine AS builder
 
 WORKDIR /app
 
@@ -47,7 +47,7 @@ RUN BUILD_REVISION="${BUILD_REVISION}" NODE_ENV=production ./tools/env.sh --prod
 # Python dependencies      #
 ############################
 FROM python:3.15-alpine AS backend
-COPY --from=ghcr.io/astral-sh/uv:0.13.10 /uv /bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.13.15 /uv /bin/uv
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev --no-install-project --compile-bytecode
