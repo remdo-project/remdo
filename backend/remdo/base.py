@@ -98,6 +98,7 @@ DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": DATA_DIR / "django.sqlite3",
+        "TEST": {"NAME": DATA_DIR / "test.sqlite3"},
         "OPTIONS": {"timeout": 20, "transaction_mode": "IMMEDIATE"},
     }
 }
