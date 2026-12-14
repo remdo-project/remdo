@@ -55,14 +55,14 @@ catalog:
   '@hocuspocus/provider': 4.10.0
   '@hocuspocus/server': 4.10.0
   '@internationalized/date': ^3.12.4
-  '@lexical/clipboard': 0.53.0
-  '@lexical/eslint-plugin': 0.53.0
-  '@lexical/extension': 0.53.0
-  '@lexical/link': 0.53.0
-  '@lexical/list': 0.53.0
-  '@lexical/react': 0.53.0
-  '@lexical/rich-text': 0.53.0
-  '@lexical/yjs': 0.53.0
+  '@lexical/clipboard': 0.54.0
+  '@lexical/eslint-plugin': 0.54.0
+  '@lexical/extension': 0.54.0
+  '@lexical/link': 0.54.0
+  '@lexical/list': 0.54.0
+  '@lexical/react': 0.54.0
+  '@lexical/rich-text': 0.54.0
+  '@lexical/yjs': 0.54.0
   '@lezer/highlight': ^1.2.5
   '@lezer/markdown': ^1.8.2
   '@mantine/core': ^9.6.2
@@ -99,7 +99,7 @@ catalog:
   jscpd: ^5.3.2
   jsdom: ^31.0.0
   knip: ^6.38.0
-  lexical: 0.53.0
+  lexical: 0.54.0
   linkify-it: ^6.1.0
   markdown-it: ^15.0.2
   markdownlint: ^0.42.0
