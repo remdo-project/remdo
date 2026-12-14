@@ -119,52 +119,26 @@ checked against the viewer's own access, as in Notion and Confluence, cannot.
 
 Goal: every user's notes are documents in the [RemDo text format](format.md), kept in
 [notebooks](specs/notebooks/store.md) with their history. People edit them live in the editor, and agents
-and integrations change them as text through [note operations](specs/outliner/note-operations.md). Moving existing
-editor documents loses no note, and afterwards nothing reads editor documents.
+and integrations change them as text through [note operations](specs/outliner/note-operations.md).
 
-While these steps last:
+A behavior-preserving step changes only tests or only production code.
+Mechanical changes, scripted with the command in the pull request, stay apart
+from logic changes.
 
-- Each step deletes the editor-document code, tests and specification wording
-  it replaces.
-- A local copy of production data may be handled only by people cleared to see
-  users' notes, kept where Git can't track it and deleted afterwards; nothing
-  from it lands in the repository or its tracking.
-- Final names, settled before the steps that use them: the `workspaces` app
-  becomes `notebooks`, `Workspace` `Notebook` and `WorkspaceMember`
-  `NotebookMember`; `GitObject` and `DocumentState` keep their names, and every
-  `workspace` field, constraint, constant, function, view and URL argument takes
-  `notebook` instead. The API components `ShareDocumentError` and
-  `DocumentContact` become `ShareNotebookError` and `NotebookContact`; the
-  `document` note kind stays. A document stays the text-format file a notebook
-  holds, so the editor's and the frontend's document names stay, though `docId`
-  and the routes carry a notebook ID until notebooks hold more than one
-  document. Only the MCP tools' published names wait for the last step.
-- A behavior-preserving step changes only tests or only production code.
-  Mechanical changes, scripted with the command in the pull request, stay apart
-  from logic changes.
+Remaining step:
 
-Steps, in order:
-
-1. **Transition removal.** Once neither instance's `django_migrations` holds a
-   `workspaces` row, delete `backend/notebooks/management/`, whose `migrate`
-   override moves a database to the notebooks schema, and
-   `backend/notebooks/test_transition.py`.
-2. **Tracking cleanup.** Fold into their owners or remove what this migration
-   made obsolete in this record and the format's Follow-up, leaving only the
-   last step.
-3. **Plugin submissions.** Last, so no later change sends a plugin back for
-   review. OpenAI approved the
-   [OpenAI plugin](specs/integrations/openai-plugin.md)'s 0.2.0 package, and
-   Claude.ai the earlier submission with the document tools, as the developer
-   reported on 2026-12-11. Both stay as approved until this step. Then submit
-   one new version to both, after uploading its walkthrough to the manifest's
-   review URL: the note tools alone, with `insert_note` taking a fragment as
-   `markdown` and one note's text as `text`, as
-   [Insert](specs/outliner/note-operations.md#operations) does. Once both
-   accept it, remove the superseded tools, `published.py`, their compatibility
-   guards, `list_children`'s `headings` and the MCP server's mapping of
-   `insert_note`'s `text` to `markdown`, rewrite the MCP instructions for
-   notebooks, and delete this section.
+- **Plugin submissions.** Last, so no later change sends a plugin back for
+  review. The approved [OpenAI plugin](specs/integrations/openai-plugin.md)
+  and Claude.ai submissions stay until this step. Then submit one new version
+  to both, after uploading its walkthrough to the manifest's
+  review URL: the note tools alone, with `insert_note` taking a fragment as
+  `markdown` and one note's text as `text`, as
+  [Insert](specs/outliner/note-operations.md#operations) does. Once both
+  accept it, remove the superseded tools, `published.py`, their compatibility
+  guards, `list_children`'s `headings` and the MCP server's mapping of
+  `insert_note`'s `text` to `markdown`, rewrite the MCP instructions for
+  notebooks, move the Gaps and Later items below to their topics, drop the
+  [format](format.md#follow-up)'s pointer here, and delete this section.
 
 Gaps:
 
@@ -200,11 +174,10 @@ Gaps:
 Later:
 
 - **Note layer.** `resolve(uri)` for `note:` across the account's notebooks.
-  Until then an
-  `@` note link in a notebook's document, typed or imported from an editor
-  document, saves as an editor-document route
-  rather than a `note:` link, and a link target without a scheme opens as
-  `https://` plus the target rather than resolving against its document's file.
+  Until then a typed `@` note link in a notebook's document saves as an
+  editor-document route rather than a `note:` link, and a link target without
+  a scheme opens as `https://` plus the target rather than resolving against
+  its document's file.
   Such a route names its target's cache ID, written nowhere in the file, so
   writing `note:` links then also gives each linked note an ID and converts
   the routes saved meanwhile.
@@ -545,11 +518,11 @@ concrete unmet need.
   import, drop the editor's headless import exception in
   `eslint.config.mts` and the shell re-export, and put `noteText` and
   `bodyText` in a module without Lexical.
-- **Change-detector test cleanup.** After the
-  [text format migration](#text-format-migration), audit the tests against the
+- **Change-detector test cleanup.** Audit the tests against the
   [coverage policy](dev/testing.md#coverage) and drop or simplify
-  change-detector, duplicate, and setup-revalidating tests. Waiting avoids
-  conflicts with that branch.
+  change-detector, duplicate, and setup-revalidating tests, leaving the MCP
+  tests until [plugin submissions](#text-format-migration) remove their
+  compatibility guards.
 - **Upstream ast-grep project-config validation.** Contribute upstream support
   for rejecting unknown project-config keys or shipping version-matched schemas
   with `@ast-grep/cli`, then replace the repository-owned config validator with
