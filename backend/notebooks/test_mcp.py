@@ -225,13 +225,62 @@ class NotebookMcpTests(McpClient, TransactionTestCase):
         account = await self.call_json("read_note", {})
         self.assertEqual([child["text"] for child in account["children"]], ["My notebook", "Team"])
 
-    async def test_other_users_notebooks_are_not_found(self):
+    async def test_other_users_notebooks_read_and_change_as_missing_ones(self):
         other = await sync_to_async(User.objects.create_user)("other@example.test")
-        notebook = await sync_to_async(Notebook.objects.create)(name="Theirs", owner=other)
+        theirs = await sync_to_async(Notebook.objects.create)(name="Theirs", owner=other)
+        await sync_to_async(store.commit)(theirs, other, "", {store.README: (None, b"- Private\n")})
 
-        result = await self.call("read_note", {"ref": notebook.pk})
+        async def outcomes(notebook_id, note_ref):
+            return [
+                await self.call("read_note", {"ref": notebook_id}),
+                await self.call(
+                    "insert_note", {"parent": f"{notebook_id}/README.md", "text": "Lost"}
+                ),
+                await self.call("set_note_text", {"target": note_ref, "text": "Lost"}),
+                await self.call("set_note_text", {"target": notebook_id, "text": "Lost"}),
+            ]
 
-        self.assertTrue(self.error_text(result).startswith("NOT_FOUND: "))
+        missing = await outcomes("missingdoc", "missingdoc_note")
+        for result in missing:
+            self.assertTrue(self.error_text(result).startswith("NOT_FOUND: "), result)
+        self.assertEqual(await outcomes(theirs.pk, f"{theirs.pk}_note"), missing)
+        stored = await sync_to_async(self.read)(theirs.pk, "README.md")
+        self.assertEqual(stored.content, b"- Private\n")
+        account = await self.call_json("read_note", {})
+        self.assertNotIn(theirs.pk, [child["ref"] for child in account["children"]])
+
+    async def test_a_new_notebook_reads_as_empty_without_storing_its_document(self):
+        [notebook] = (await self.call_json("insert_note", {"kind": "notebook", "text": "New"}))[
+            "results"
+        ]
+        readme = f"{notebook['ref']}/README.md"
+
+        self.assertEqual((await self.call_json("read_note", {"ref": readme}))["children"], [])
+        missing = self.error_text(
+            await self.call("insert_note", {"parent": f"{notebook['ref']}_missing", "text": "x"})
+        )
+
+        self.assertTrue(missing.startswith("NOT_FOUND: "), missing)
+        self.assertIsNone((await sync_to_async(self.read)(notebook["ref"], "README.md")).content)
+
+    async def test_deeply_nested_notes_are_stored_and_read(self):
+        markdown = "".join(
+            f"{'  ' * depth}- {'Leaf' if depth == 189 else 'Parent'}\n" for depth in range(190)
+        )
+        [notebook] = (
+            await self.call_json(
+                "insert_note", {"kind": "notebook", "text": "Deep", "content": markdown}
+            )
+        )["results"]
+
+        document = await self.call_json(
+            "read_note", {"ref": f"{notebook['ref']}/README.md", "depth": 1}
+        )
+
+        [top] = document["children"]
+        self.assertEqual((top["text"], top["hasChildren"]), ("Parent", True))
+        stored = await sync_to_async(self.read)(notebook["ref"], "README.md")
+        self.assertEqual(stored.content.decode(), markdown)
 
     @override_settings(SENTRY_DSN="https://public@errors.example.test/1")
     async def test_failures_remdo_caused_are_reported_and_client_errors_are_not(self):
