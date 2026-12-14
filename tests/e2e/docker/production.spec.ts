@@ -18,7 +18,6 @@ import WebSocket from 'ws';
 import { requestPersistence } from '#collaboration/persistence-barrier';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import mcpReference from '../../fixtures/mcp/compatibility.json' with { type: 'json' };
 import { notebookRoom } from '#platform/net/notebook-room';
 
 const container = process.env.DOCKER_TEST_CONTAINER!;
@@ -475,23 +474,6 @@ test('MCP saves an outline through the gateway with a delegated token', async ()
   const unauthorized = await gatewayFetch(new URL('/mcp', base), { method: 'POST' });
   expect(unauthorized.status).toBe(401);
   expect(unauthorized.headers.get('www-authenticate')).toBe('Bearer resource_metadata="https://remdo.onrender.com/.well-known/oauth-protected-resource/mcp"');
-  // Temporary compatibility freeze through the production gateway. Retirement: docs/todo.md#temporary-mcp-compatibility-guards.
-  const expected = JSON.parse(JSON.stringify(mcpReference.results).replaceAll(mcpReference.appOrigin, 'https://remdo.onrender.com')) as typeof mcpReference.results;
-  async function rpc(method: string, params: unknown) {
-    const response = await gatewayFetch(new URL('/mcp', base), {
-      method: 'POST', headers: { Authorization: `Bearer ${token}`, Accept: 'application/json, text/event-stream', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 7, method, params }),
-    });
-    expect(response.status).toBe(200);
-    expect(response.headers.get('mcp-session-id')).toBeNull();
-    const text = await response.text();
-    return JSON.parse(response.headers.get('content-type')!.startsWith('application/json')
-      ? text : text.split('\n').find(line => line.startsWith('data: '))!.slice(6)) as unknown;
-  }
-  expect(await rpc('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'gateway-contract', version: '1' } }))
-    .toEqual({ jsonrpc: '2.0', id: 7, result: expected.initialize });
-  expect(await rpc('tools/list', {})).toEqual({ jsonrpc: '2.0', id: 7, result: { tools: expect.arrayContaining(expected['tools/list'].tools) } });
-
   const client = new Client({ name: 'docker-test', version: '1' });
   await client.connect(new StreamableHTTPClientTransport(new URL('/mcp', base), {
     requestInit: { headers: { Authorization: `Bearer ${token}` } },
