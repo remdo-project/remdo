@@ -725,7 +725,7 @@ class SingleFileNotebookTests(TestCase):
 
     def test_a_document_with_an_id_reads_by_it_and_its_versions_accept_it(self):
         store.commit(self.notebook, self.owner, "", {"README.md": (None, b"- id:: doc\n\n- a\n")})
-        ws = self.notebook.pk
+        notebook_id = self.notebook.pk
 
         document = notes.read(self.owner, self.readme, depth=1)
         notes.call(
@@ -734,9 +734,9 @@ class SingleFileNotebookTests(TestCase):
             {document["ref"]: document["version"]},
         )
 
-        self.assertEqual(document["ref"], f"{ws}_doc")
+        self.assertEqual(document["ref"], f"{notebook_id}_doc")
         self.assertEqual(
-            notes.read(self.owner, self.readme, depth=0, content=True)["ref"], f"{ws}_doc"
+            notes.read(self.owner, self.readme, depth=0, content=True)["ref"], f"{notebook_id}_doc"
         )
         self.assertEqual(store.read(self.notebook, "README.md").content, b"- id:: doc\n\n- a2\n")
 
@@ -1021,9 +1021,9 @@ class SingleFileNotebookTests(TestCase):
     def test_read_lists_a_documents_outline_notes_and_bodies(self):
         content = "- id:: doc\n\n# Trip\n\nIntro\n\n- [x] pack:: bags\n    > a body\n    - id:: k3x9\n    - socks\n"
         store.commit(self.notebook, self.owner, "", {"README.md": (None, content.encode())})
-        ws = self.notebook.pk
+        notebook_id = self.notebook.pk
 
-        by_cache_id = re.compile(rf"{ws}_(?!doc$|k3x9$)[A-Za-z0-9]+")
+        by_cache_id = re.compile(rf"{notebook_id}_(?!doc$|k3x9$)[A-Za-z0-9]+")
         refs = {}
 
         def shape(node):
@@ -1037,7 +1037,7 @@ class SingleFileNotebookTests(TestCase):
         self.assertEqual(
             shape(notes.read(self.owner, self.readme, depth=4)),
             (
-                f"{ws}_doc",
+                f"{notebook_id}_doc",
                 "document",
                 "README",
                 [
@@ -1048,7 +1048,7 @@ class SingleFileNotebookTests(TestCase):
                         [
                             ("<cache ID>", "body", "Intro", []),
                             (
-                                f"{ws}_k3x9",
+                                f"{notebook_id}_k3x9",
                                 "outlineNote",
                                 "pack:: bags",
                                 [
@@ -1064,7 +1064,7 @@ class SingleFileNotebookTests(TestCase):
         self.assertEqual(len(set(refs.values())), 4)
         for ref, text in (
             (refs["socks"], "socks"),
-            (f"{ws}_k3x9", "pack:: bags"),
+            (f"{notebook_id}_k3x9", "pack:: bags"),
         ):
             with self.subTest(ref=ref):
                 node = notes.read(self.owner, ref, depth=0)
@@ -1125,8 +1125,12 @@ class SingleFileNotebookTests(TestCase):
     def test_a_reference_no_note_holds_is_not_found(self):
         content = b"- a\n    - id:: twin\n- b\n"
         store.commit(self.notebook, self.owner, "", {"README.md": (None, content)})
-        ws = self.notebook.pk
-        for ref in (f"{ws}/README.md/k3x9", f"{ws}/README.md/0/0", f"{ws}_k3x9"):
+        notebook_id = self.notebook.pk
+        for ref in (
+            f"{notebook_id}/README.md/k3x9",
+            f"{notebook_id}/README.md/0/0",
+            f"{notebook_id}_k3x9",
+        ):
             with self.subTest(ref=ref), self.assertRaises(notes.Refusal) as refusal:
                 notes.read(self.owner, ref)
             self.assertEqual(refusal.exception.code, "NOT_FOUND")
@@ -1139,13 +1143,13 @@ class SingleFileNotebookTests(TestCase):
     def test_notes_sharing_an_id_are_listed_by_cache_id_and_the_id_names_the_first(self):
         content = b"- a\n    - id:: twin\n- b\n    - id:: twin\n"
         store.commit(self.notebook, self.owner, "", {"README.md": (None, content)})
-        ws = self.notebook.pk
+        notebook_id = self.notebook.pk
 
         children = notes.read(self.owner, self.readme, depth=1)["children"]
 
         [first, second] = [child["ref"] for child in children]
-        self.assertEqual(first, f"{ws}_twin")
-        self.assertRegex(second, rf"^{ws}_(?!twin$)[A-Za-z0-9]+$")
+        self.assertEqual(first, f"{notebook_id}_twin")
+        self.assertRegex(second, rf"^{notebook_id}_(?!twin$)[A-Za-z0-9]+$")
         self.assertEqual(notes.read(self.owner, first)["text"], "a")
         self.assertEqual(notes.read(self.owner, second)["text"], "b")
 

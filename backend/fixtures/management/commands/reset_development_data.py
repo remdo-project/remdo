@@ -35,7 +35,6 @@ class Command(BaseCommand):
                 db.execute("VACUUM")
 
         try:
-            call_command("transition_notebooks", verbosity=0)
             call_command("migrate", interactive=False, verbosity=0)
             with transaction.atomic():
                 emails = [user["email"] for user in DEVELOPMENT_USERS.values()]

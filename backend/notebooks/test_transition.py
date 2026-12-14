@@ -11,7 +11,7 @@ class NotebooksTransitionTests(TestCase):
     def test_a_database_at_the_notebooks_schema_is_left_alone(self):
         before = self.records()
 
-        call_command("transition_notebooks")
+        call_command("migrate", verbosity=0)
 
         self.assertEqual(self.records(), before)
 
@@ -20,6 +20,6 @@ class NotebooksTransitionTests(TestCase):
         before = self.records()
 
         with self.assertRaisesMessage(CommandError, "neither the workspaces schema"):
-            call_command("transition_notebooks")
+            call_command("migrate", verbosity=0)
 
         self.assertEqual(self.records(), before)

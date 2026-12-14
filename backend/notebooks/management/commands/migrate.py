@@ -1,18 +1,17 @@
-"""Move a database from the workspaces schema to the notebooks schema, once, before `migrate`.
+"""`migrate`, first moving a database from the workspaces schema to the notebooks schema.
 
-Fresh initial migrations replaced every accounts, documents and workspaces migration
-(docs/todo.md, Notebooks schema). A database those migrations built needs nothing; one
-still at the state both running instances share is renamed in place, in one transaction;
-any other is refused, so `migrate` never runs on a schema it can't account for.
+Fresh initial migrations replaced every accounts, documents and workspaces migration. A
+database they built needs nothing; one still at the state both running instances share is
+renamed in place, in one transaction; any other is refused before a migration applies, since
+applying the fresh migrations to it would leave a schema nothing can move.
 """
 
-from django.contrib.admin.models import LogEntry
 from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
-from django.core.management.base import BaseCommand, CommandError
+from django.core.management.base import CommandError
+from django.core.management.commands import migrate
 from django.db import connection, transaction
 from django.db.migrations.recorder import MigrationRecorder
-from django.utils import timezone
 
 OLD = {
     "accounts": {
@@ -60,28 +59,28 @@ NAMED_CONSTRAINTS = {
 RENAMED_MODELS = {"workspace": "notebook", "workspacemember": "notebookmember"}
 
 
-class Command(BaseCommand):
-    help = "Move a database at the workspaces schema to the notebooks schema before migrating."
+class Command(migrate.Command):
+    def handle(self, *args, **options):
+        self.move_to_notebooks()
+        super().handle(*args, **options)
 
-    def handle(self, **options):
-        if MigrationRecorder.Migration._meta.db_table not in connection.introspection.table_names():
+    def move_to_notebooks(self):
+        recorder = MigrationRecorder(connection)
+        if not recorder.has_table():
             return
-        applied = set(
-            MigrationRecorder.Migration.objects.filter(app__in=[*OLD, "notebooks"]).values_list(
-                "app", "name"
-            )
-        )
+        applied = {key for key in recorder.applied_migrations() if key[0] in [*OLD, "notebooks"]}
         if not any(app in ("documents", "workspaces") for app, _ in applied):
             return
         expected = {(app, name) for app, names in OLD.items() for name in names}
         if applied - OLD_OPTIONAL != expected:
             raise CommandError(
-                "The database is at neither the workspaces schema this transition accepts nor"
-                f" the notebooks schema: {sorted(applied)}"
+                "The database is at neither the workspaces schema this version moves nor the"
+                " notebooks schema; start this instance on an empty database."
+                f" Applied: {sorted(applied)}"
             )
         with transaction.atomic():
             self.rename_schema()
-            self.rename_records()
+            self.rename_records(recorder)
         self.stdout.write("Moved the database to the notebooks schema.")
 
     def rename_schema(self):
@@ -96,9 +95,9 @@ class Command(BaseCommand):
                     f"ALTER TABLE {quote(table)} RENAME COLUMN"
                     f" {quote('workspace_id')} TO {quote('notebook_id')}"
                 )
-            # Django finds some of these by the name it would give them, so a name left over
-            # from the workspaces tables would leave later migrations on this database
-            # diverging from a fresh one.
+            # Django looks some of these up by the name it would give them, so an old name
+            # would leave later migrations here diverging from a fresh database. SQLite keeps
+            # unique constraints inside the table, rebuilt whenever one changes.
             for table, old, new, constraint in self.renamed_names(cursor):
                 if connection.vendor == "sqlite":
                     if constraint["index"] and not constraint["unique"]:
@@ -144,16 +143,13 @@ class Command(BaseCommand):
         suffix = "_like" if old.endswith("_like") else ""
         return editor._create_index_name(table, columns, suffix=suffix)
 
-    def rename_records(self):
-        MigrationRecorder.Migration.objects.filter(app__in=OLD).delete()
-        now = timezone.now()
-        MigrationRecorder.Migration.objects.bulk_create(
-            MigrationRecorder.Migration(app=app, name=name, applied=now) for app, name in NEW
-        )
-        editor = ContentType.objects.filter(app_label="documents")
-        LogEntry.objects.filter(content_type__in=editor).update(content_type=None)
-        Permission.objects.filter(content_type__in=editor).delete()
-        editor.delete()
+    def rename_records(self, recorder):
+        recorder.migration_qs.filter(app__in=OLD).delete()
+        for app, name in NEW:
+            recorder.record_applied(app, name)
+        # Cascades to the editor documents' permissions and grants; admin log entries keep
+        # their rows without a type.
+        ContentType.objects.filter(app_label="documents").delete()
         ContentType.objects.filter(app_label="workspaces").update(app_label="notebooks")
         for old, new in RENAMED_MODELS.items():
             ContentType.objects.filter(app_label="notebooks", model=old).update(model=new)

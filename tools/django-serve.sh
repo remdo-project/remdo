@@ -1,7 +1,6 @@
 #!/usr/bin/env sh
 set -eu
 cd "$(dirname "$0")/.."
-./tools/django.sh transition_notebooks
 ./tools/django.sh migrate --noinput
 ./tools/django.sh setup_development_users
 export PYTHONPATH="$PWD/backend"

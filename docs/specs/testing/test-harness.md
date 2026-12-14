@@ -12,10 +12,10 @@ automated test-level selection, and verification lifecycle.
 Verification ignores operator-supplied database URLs. Default backend and
 application tests use SQLite; PostgreSQL verification owns a disposable service
 per invocation and removes it on exit. Concurrent working directories do not
-share databases. Django owns creation and removal of its test database; under
-SQLite, it and each parallel worker's copy live in `DATA_DIR`, which one backend
-test invocation uses at a time, and a run replaces one an interrupted run left
-behind.
+share databases. Django owns creation and removal of its test database. Under
+SQLite, the database and each parallel worker's copy live in `DATA_DIR`, so one
+backend test invocation uses a `DATA_DIR` at a time. A run replaces a test
+database an interrupted run left behind.
 CI verifies backend behavior against both supported database engines.
 
 ## Unit Tests

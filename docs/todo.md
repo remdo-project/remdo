@@ -145,10 +145,10 @@ While these steps last:
 
 Steps, in order:
 
-1. **Transition removal.** Once both instances have run the transition to the
-   notebooks schema, delete `transition_notebooks` and its calls in
-   `docker/entrypoint.sh`, `tools/django-serve.sh` and
-   `reset_development_data`.
+1. **Transition removal.** Once neither instance's `django_migrations` holds a
+   `workspaces` row, delete `backend/notebooks/management/`, whose `migrate`
+   override moves a database to the notebooks schema, and
+   `backend/notebooks/test_transition.py`.
 2. **Tracking cleanup.** Fold into their owners or remove what this migration
    made obsolete in this record and the format's Follow-up, leaving only the
    last step.
