@@ -527,3 +527,7 @@ concrete unmet need.
   for rejecting unknown project-config keys or shipping version-matched schemas
   with `@ast-grep/cli`, then replace the repository-owned config validator with
   that upstream mechanism.
+- **Upstream Lexical remote-cursor fix.** Report upstream, with a fix, that
+  `@lexical/yjs` maps a V2 remote cursor to text nodes deleted from the editor,
+  which the repository patches in `pnpm-workspace.yaml`. Once a release carries
+  the fix, follow the patch's tracked comment in `renovate.json5`.
