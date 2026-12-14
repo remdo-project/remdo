@@ -135,27 +135,32 @@ While these steps last:
 
 Steps, in order:
 
-1. **Notebooks schema.** One release, built on the
-   [integration branch](../CONTRIBUTING.md#integration-branch)
-   `feat/notebooks-schema`, gives the backend its final names and migrations:
-   the Django `workspaces` app, its models, tables and Python names become
-   notebooks, the `documents` app goes, and fresh initial migrations replace
-   every `accounts`, `documents` and `workspaces` migration. Names stay as
-   chosen before the first migration is written; only the MCP tools'
-   published names wait for the last step. The Sentry event for refused room
-   loads and saves is renamed too, accepting that its issues regroup. A
-   one-time transition runs before `migrate`: it accepts only the state both
-   instances share, `accounts` 0006, `documents` 0003 and `workspaces` 0013,
-   refuses any other, and in one transaction drops editor documents' tables,
-   renames the notebook tables and columns, and rewrites their migration
-   records and content types. It is rehearsed on copies of both instances'
-   databases before the merge.
-2. **Transition removal.** Once both instances have run the transition,
+1. **Final names.** Settle the backend's final names before any of the
+   following is written; only the MCP tools' published names wait for the
+   last step.
+2. **Documents modules.** Move the `documents` app's modules other than its
+   models to the apps that use them. Its models stay until the schema step,
+   since dropping them first would leave their tables' foreign keys to users
+   without the cascade that deletes them.
+3. **Code renames.** Rename what doesn't touch models or app labels: Python
+   constants, functions, views and serializers, with the API components they
+   name, TypeScript's document modules, comments, and the Sentry event for
+   refused room loads and saves, accepting that its issues regroup.
+4. **Notebooks schema.** One pull request, rehearsed on copies of both
+   instances' databases before the merge: the Django `workspaces` app, its
+   models, fields and tables become notebooks, the `documents` app goes, and
+   fresh initial migrations replace every `accounts`, `documents` and
+   `workspaces` migration. A one-time transition runs before `migrate`: it
+   accepts only the state both instances share, `accounts` 0006, `documents`
+   0003 and `workspaces` 0013, refuses any other, and in one transaction drops
+   editor documents' tables, renames the notebook tables and columns, and
+   rewrites their migration records and content types.
+5. **Transition removal.** Once both instances have run the transition,
    delete it.
-3. **Tracking cleanup.** Fold into their owners or remove what this migration
+6. **Tracking cleanup.** Fold into their owners or remove what this migration
    made obsolete in this record and the format's Follow-up, leaving only the
    last step.
-4. **Plugin submissions.** Last, so no later change sends a plugin back for
+7. **Plugin submissions.** Last, so no later change sends a plugin back for
    review. OpenAI approved the
    [OpenAI plugin](specs/integrations/openai-plugin.md)'s 0.2.0 package, and
    Claude.ai the earlier submission with the document tools, as the developer
