@@ -102,6 +102,32 @@ class AccountRootAndReferenceTests(TestCase):
 
         self.assertEqual(str(refusal.exception), "target: an account doesn't offer delete.")
 
+    def test_a_refusal_on_a_notebook_names_the_document_that_offers_the_operation(self):
+        [created] = notes.call(self.owner, [{"op": "insert", "kind": "notebook", "text": "Trip"}])[
+            "results"
+        ]
+
+        with self.assertRaises(notes.Refusal) as refusal:
+            notes.call(self.owner, [{"op": "insert", "parent": created["ref"], "markdown": "- a"}])
+
+        self.assertEqual(
+            str(refusal.exception),
+            f"parent: a notebook doesn't offer insert; its document, {created['ref']}/README.md, "
+            "does.",
+        )
+
+    def test_a_new_notebook_given_markdown_is_pointed_to_content(self):
+        with self.assertRaises(notes.Refusal) as refusal:
+            notes.call(
+                self.owner,
+                [{"op": "insert", "kind": "notebook", "text": "Trip", "markdown": "- a\n"}],
+            )
+
+        self.assertEqual(
+            str(refusal.exception),
+            "markdown: a new notebook takes its document's Markdown as content.",
+        )
+
     def test_the_account_root_holds_only_notebooks(self):
         for operation, code in (
             ({"op": "insert", "kind": "document", "text": "Plan"}, "INVALID_ARGUMENT"),

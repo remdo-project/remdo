@@ -257,6 +257,10 @@ RemDo document, minimal but useful for real work.
   0.2.0 refused it; callers needn't guard against no-ops.
   On 2026-12-06 the developer approved prefixing each description with the
   note tool that supersedes it, so 0.2.0's reviewers reach the note tools.
+  On 2026-12-14 the developer approved changing `insert_note`'s description and
+  schema for 0.3.0, giving a fragment as `markdown` and one note's text as
+  `text`, and accepted that 0.2.0's fragments given as `text` fail or save as
+  one note's text until 0.3.0's approval.
   Under OpenAI's [continuous review](https://developers.openai.com/plugins/deploy/app-review), a
   new or changed tool waits for checks while the published definition stays
   live, and server-only changes that keep the published contract need no
@@ -302,9 +306,10 @@ pnpm run test:unit plugins/openai/package.spec.ts
 pnpm run test:collab tests/unit/collab/mcp-contract.collab.spec.ts tests/unit/collab/mcp.collab.spec.ts
 ```
 
-The [package baseline](../plugins/openai/submitted-package-baseline.json) freezes the OpenAI 0.2.0 payload prepared for submission by
-file name and content hash, including the shared icon; the published 0.1.1
-payload's sources are at `5f83455f8`, and its submitted ZIP's SHA-256 is
+The [package baseline](../plugins/openai/submitted-package-baseline.json) freezes the OpenAI 0.3.0 payload prepared for submission by
+file name and content hash, including the shared icon; the approved 0.2.0
+payload's sources are at `b4271deaa`, and the published 0.1.1 payload's at
+`5f83455f8`, whose submitted ZIP's SHA-256 is
 `5eafeba8de7a9a845598a258e51e3fb3cc0f7df94f83c5e33e28e47f187bdfb7`. Tests
 build temporary copies and compare their extracted contents; they neither
 retain nor require the submitted ZIP, and ZIP compression and member order do
@@ -335,7 +340,7 @@ assertions. Review and migration completion trigger reassessment, not automatic
 removal; an accepted interface change must still keep ChatGPT's published contract.
 
 - **Submitted package.** The [package hash assertion](../plugins/openai/package.spec.ts) and
-  [baseline](../plugins/openai/submitted-package-baseline.json) pin the approved 0.2.0 payload; replace them
+  [baseline](../plugins/openai/submitted-package-baseline.json) pin the 0.3.0 payload prepared for submission; replace them
   together with the next package. Keep general package-builder coverage.
 - **MCP interface.** After the backend migration, reassess
   the published descriptor snapshot, error wording and stateless-transport

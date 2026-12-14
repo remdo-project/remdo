@@ -125,6 +125,11 @@ class Call:
                 self.refuse("INVALID_ARGUMENT", f"{field}: {op} doesn't take it.")
         if "contentEncoding" in operation and "content" not in operation:
             self.refuse("INVALID_ARGUMENT", "contentEncoding: only content takes it.")
+        if op == "insert" and operation.get("kind") == "notebook" and "markdown" in operation:
+            self.refuse(
+                "INVALID_ARGUMENT",
+                "markdown: a new notebook takes its document's Markdown as content.",
+            )
         if op == "insert" and ("text" in operation) == ("markdown" in operation):
             given = "not both" if "text" in operation else "one of them"
             self.refuse("INVALID_ARGUMENT", f"Give text or markdown, {given}.")
@@ -135,7 +140,11 @@ class Call:
         field = "parent" if op == "insert" else "target"
         note = self.note(operation.get(field), field)
         if op not in note.operations:
-            self.refuse("INVALID_ARGUMENT", f"{field}: {_a(note.kind)} doesn't offer {op}.")
+            message = f"{field}: {_a(note.kind)} doesn't offer {op}"
+            offering = [child for child in note.children() if op in child.operations]
+            if len(offering) == 1:
+                message += f"; its {offering[0].kind}, {offering[0].ref()}, does"
+            self.refuse("INVALID_ARGUMENT", f"{message}.")
         return getattr(note, method)(operation)
 
     def refuse(self, code, message, versions=None):

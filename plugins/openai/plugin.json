@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "remdo",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Use RemDo notebooks and notes in ChatGPT and Codex.",
   "author": {
     "name": "Piotr Lewalski",
@@ -43,7 +43,7 @@
         ]
       },
       "review": {
-        "demo_recording_url": "https://share.remdo.com/openai-plugin-0.2.0.mp4",
+        "demo_recording_url": "https://share.remdo.com/openai-plugin-0.3.0.mp4",
         "test_cases": {
           "positive": [
             {
@@ -98,7 +98,7 @@
         }
       },
       "publication": {
-        "release_notes": "Moves to RemDo notebooks: the review cases use the note tools, which can also delete notes and notebooks, and results link to notebooks and notes. The earlier document tools are superseded."
+        "release_notes": "insert_note takes a notebook's name or one note's text as text and a Markdown fragment of notes as markdown. The superseded document tools are removed once this version is approved."
       }
     }
   }

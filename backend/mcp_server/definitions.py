@@ -290,7 +290,8 @@ NOTE_TOOLS = [
                 "word, case ignored: each match is marked `matched`, with its bodies and first "
                 "children, and the note read says whether more match. Starts at `me`, a "
                 "notebook, a folder or a document; notes come with their runs, and depth and "
-                "content are refused.",
+                "content are refused. Query a note's text to read it and its first children "
+                "without the rest of its document.",
             },
             "exclude": {
                 "type": "string",
@@ -316,11 +317,12 @@ NOTE_TOOLS = [
     declare_note_tool(
         "insert_note",
         "Insert note",
-        "Create a notebook under the account root (`me`, the default parent), optionally with "
-        "its document's Markdown content; or insert outline notes and bodies, written as a "
-        "Markdown fragment, under a notebook document or one of its outline notes. Each call "
-        "creates new notes, including retries. Inserted outline notes take the marker and checkbox "
-        "of a sibling, or the heading level of their place. Returns the new notes' references.",
+        "Create a notebook under the account root (`me`, the default parent), named by `text`, "
+        "optionally with its document's Markdown as `content`; or, under a notebook document or "
+        "one of its outline notes, insert one outline note given as `text`, or outline notes and "
+        "bodies given as `markdown`, a Markdown fragment. Each call creates new notes, including retries. "
+        "Inserted outline notes take the marker and checkbox of a sibling, or the heading level "
+        "of their place. Returns the new notes' references.",
         {
             "parent": {
                 **REF,
@@ -329,18 +331,24 @@ NOTE_TOOLS = [
             "kind": {
                 "type": "string",
                 "enum": ["notebook"],
-                "description": "Needed for a notebook; notes in a document take theirs from text.",
+                "description": "Needed for a notebook.",
             },
             "text": {
                 "type": "string",
-                "description": "A notebook's name, or the notes' Markdown, without IDs.",
+                "description": "A notebook's name, or one outline note's text on one line.",
             },
-            "content": {"type": "string", "description": "The notebook document's content."},
+            "markdown": {
+                "type": "string",
+                "description": "Outline notes and bodies as a Markdown fragment, without IDs, "
+                "under a notebook document or outline note; not with text. A new notebook takes "
+                "its Markdown as content.",
+            },
+            "content": {"type": "string", "description": "A new notebook's document, as Markdown."},
             "contentEncoding": CONTENT_ENCODING,
             **POSITION,
             "dryRun": DRY_RUN,
         },
-        ["text"],
+        [],
         destructive=False,
     ),
     declare_note_tool(
@@ -398,7 +406,7 @@ NOTE_TOOLS = [
     ),
     declare_note_tool(
         "set_note_list_type",
-        "Set list type",
+        "Set note list type",
         "List the outline children of a notebook document or outline note as bullets, "
         "numbers, a check list or headings; a heading's level follows its depth. Deeper notes "
         "keep theirs, and checked state stays.",

@@ -3,7 +3,7 @@
     "sourceCommit": "5f83455f8e105d974e4a6abde8e8ddb33dfbc013",
     "capturedOn": "2026-10-17",
     "kind": "repository-runtime-reference",
-    "note": "Captured over local HTTP from this revision with synthetic authorization. This is not an exported OpenAI or Claude submission-time tool scan. The published tools' descriptions since carry the 'Superseded by' prefixes added for OpenAI 0.2.0. The note tools, published with OpenAI 0.2.0 (approved 2026-12-11), are as declared at a3fae85b9, their last change on main before approval, plus the securitySchemes copy the server adds; they are not OpenAI's scan."
+    "note": "Captured over local HTTP from this revision with synthetic authorization. This is not an exported OpenAI or Claude submission-time tool scan. The published tools' descriptions since carry the 'Superseded by' prefixes added for OpenAI 0.2.0. The note tools, published with OpenAI 0.2.0 (approved 2026-12-11), are as declared at a3fae85b9, their last change on main before approval, plus the securitySchemes copy the server adds, and insert_note's 0.3.0 description and input schema; they are not OpenAI's scan."
   },
   "appOrigin": "https://remdo.example",
   "results": {
@@ -392,7 +392,7 @@
               },
               "query": {
                 "type": "string",
-                "description": "Return only the notes leading to outline notes matching every word, case ignored: each match is marked `matched`, with its bodies and first children, and the note read says whether more match. Starts at `me`, a notebook, a folder or a document; notes come with their runs, and depth and content are refused."
+                "description": "Return only the notes leading to outline notes matching every word, case ignored: each match is marked `matched`, with its bodies and first children, and the note read says whether more match. Starts at `me`, a notebook, a folder or a document; notes come with their runs, and depth and content are refused. Query a note's text to read it and its first children without the rest of its document."
               },
               "exclude": {
                 "type": "string",
@@ -445,7 +445,7 @@
         {
           "name": "insert_note",
           "title": "Insert note",
-          "description": "Create a notebook under the account root (`me`, the default parent), optionally with its document's Markdown content; or insert outline notes and bodies, written as a Markdown fragment, under a notebook document or one of its outline notes. Each call creates new notes, including retries. Inserted outline notes take the marker and checkbox of a sibling, or the heading level of their place. Returns the new notes' references.",
+          "description": "Create a notebook under the account root (`me`, the default parent), named by `text`, optionally with its document's Markdown as `content`; or, under a notebook document or one of its outline notes, insert one outline note given as `text`, or outline notes and bodies given as `markdown`, a Markdown fragment. Each call creates new notes, including retries. Inserted outline notes take the marker and checkbox of a sibling, or the heading level of their place. Returns the new notes' references.",
           "inputSchema": {
             "$schema": "http://json-schema.org/draft-07/schema#",
             "type": "object",
@@ -459,15 +459,19 @@
                 "enum": [
                   "notebook"
                 ],
-                "description": "Needed for a notebook; notes in a document take theirs from text."
+                "description": "Needed for a notebook."
               },
               "text": {
                 "type": "string",
-                "description": "A notebook's name, or the notes' Markdown, without IDs."
+                "description": "A notebook's name, or one outline note's text on one line."
+              },
+              "markdown": {
+                "type": "string",
+                "description": "Outline notes and bodies as a Markdown fragment, without IDs, under a notebook document or outline note; not with text. A new notebook takes its Markdown as content."
               },
               "content": {
                 "type": "string",
-                "description": "The notebook document's content."
+                "description": "A new notebook's document, as Markdown."
               },
               "contentEncoding": {
                 "type": "string",
@@ -496,9 +500,7 @@
                 "description": "Describe the change, with diffs, without making it."
               }
             },
-            "required": [
-              "text"
-            ],
+            "required": [],
             "additionalProperties": false
           },
           "annotations": {
@@ -731,7 +733,7 @@
         },
         {
           "name": "set_note_list_type",
-          "title": "Set list type",
+          "title": "Set note list type",
           "description": "List the outline children of a notebook document or outline note as bullets, numbers, a check list or headings; a heading's level follows its depth. Deeper notes keep theirs, and checked state stays.",
           "inputSchema": {
             "$schema": "http://json-schema.org/draft-07/schema#",
@@ -766,7 +768,7 @@
             "readOnlyHint": false,
             "destructiveHint": true,
             "openWorldHint": false,
-            "title": "Set list type"
+            "title": "Set note list type"
           },
           "execution": {
             "taskSupport": "forbidden"

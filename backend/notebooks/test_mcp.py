@@ -43,6 +43,12 @@ class NotebookMcpTests(McpClient, TransactionTestCase):
     async def test_every_user_sees_the_note_tools(self):
         self.assertLessEqual(NOTE_TOOLS, await self.tool_names())
 
+    async def test_listed_tools_have_distinct_titles(self):
+        response = await self.request({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+        titles = [tool["title"] for tool in response.json()["result"]["tools"]]
+
+        self.assertCountEqual(titles, set(titles))
+
     async def test_an_agent_creates_reads_and_changes_a_document(self):
         inserted = await self.call_json(
             "insert_note", {"kind": "notebook", "text": "Plan", "content": "- a\n"}
@@ -136,7 +142,7 @@ class NotebookMcpTests(McpClient, TransactionTestCase):
         [notebook] = inserted["results"]
         readme = f"{notebook['ref']}/README.md"
 
-        notes = await self.call_json("insert_note", {"parent": readme, "text": "- b\n- c\n"})
+        notes = await self.call_json("insert_note", {"parent": readme, "markdown": "- b\n- c\n"})
         [b, c] = notes["results"][0]["refs"]
         await self.call_json("move_note", {"target": c, "parent": readme, "position": "first"})
         await self.call_json("delete_note", {"target": b})
@@ -144,14 +150,18 @@ class NotebookMcpTests(McpClient, TransactionTestCase):
         content = (await sync_to_async(self.read)(notebook["ref"], "README.md")).content
         self.assertEqual(content.decode(), "- c\n- a\n")
 
-    async def test_a_refused_fragment_names_the_text_insert_note_takes(self):
-        inserted = await self.call_json("insert_note", {"kind": "notebook", "text": "Plan"})
+    async def test_an_agent_inserts_one_note_given_its_text(self):
+        inserted = await self.call_json(
+            "insert_note", {"kind": "notebook", "text": "Plan", "content": "- a\n"}
+        )
         [notebook] = inserted["results"]
-        readme = f"{notebook['ref']}/README.md"
 
-        refused = await self.call("insert_note", {"parent": readme, "text": ""})
+        await self.call_json(
+            "insert_note", {"parent": f"{notebook['ref']}/README.md", "text": "Scope"}
+        )
 
-        self.assertTrue(self.error_text(refused).startswith("INVALID_ARGUMENT: text: "), refused)
+        content = (await sync_to_async(self.read)(notebook["ref"], "README.md")).content
+        self.assertEqual(content.decode(), "- a\n- Scope\n")
 
     async def test_results_link_notebooks_and_their_notes(self):
         inserted = await self.call_json("insert_note", {"kind": "notebook", "text": "Plan"})
@@ -161,13 +171,13 @@ class NotebookMcpTests(McpClient, TransactionTestCase):
             return f"{settings.APP_ORIGIN}/n/{ref}"
 
         readme = f"{notebook['ref']}/README.md"
-        notes = await self.call_json("insert_note", {"parent": readme, "text": "- a\n- b\n"})
+        notes = await self.call_json("insert_note", {"parent": readme, "markdown": "- a\n- b\n"})
         [added] = notes["results"]
         account = await self.call_json("read_note", {"depth": 3})
         [listed] = [child for child in account["children"] if child["ref"] == notebook["ref"]]
         [document] = listed["children"]
         dry_run = await self.call_json(
-            "insert_note", {"parent": readme, "text": "- c\n", "dryRun": True}
+            "insert_note", {"parent": readme, "markdown": "- c\n", "dryRun": True}
         )
         deleted = await self.call_json("delete_note", {"target": added["refs"][0]})
 
