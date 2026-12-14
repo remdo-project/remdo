@@ -147,7 +147,7 @@ Steps, in order:
 
 1. **Notebooks schema.** One pull request, rehearsed on copies of both
    instances' databases before the merge: the Django `workspaces` app label, its
-   models, fields and tables become notebooks, with every `workspace` name left
+   models, fields and tables become notebooks, with every `workspace` name still
    in the code, the `documents` app goes, and fresh initial migrations replace
    every `accounts`, `documents` and `workspaces` migration. A one-time
    transition runs before `migrate`: it accepts only the state both instances

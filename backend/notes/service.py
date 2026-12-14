@@ -1,8 +1,7 @@
 """The note service: references resolve from the account root to the source holding the note."""
 
 from django.db import DatabaseError
-from notebooks import search
-from notebooks import source as notebooks
+from notebooks import search, source
 from notebooks.notices import notify_document_list_changed
 
 from .core import (
@@ -24,7 +23,7 @@ class AccountRoot:
 
     kind = "account"
     operations = ("read", "insert")
-    holds = {"notebook": notebooks.Workspace}
+    holds = {"notebook": source.Notebook}
 
     def __init__(self, call):
         self.call = call
@@ -40,18 +39,18 @@ class AccountRoot:
         if depth == 0:
             # Opening every notebook only to say whether there is one would cost a search a
             # second pass over them all.
-            node["hasChildren"] = notebooks.has_notebooks(self.user)
+            node["hasChildren"] = source.has_notebooks(self.user)
             return node
         return with_children(node, self.children(), depth)
 
     def children(self):
-        return notebooks.notebook_notes(self.user, self.call.read_runs)
+        return source.notebook_notes(self.user, self.call.read_runs)
 
     def insert(self, operation):
         new = self.call.new_kind(self, operation.get("kind"))
         self.call.unordered(self, operation)
         name = new.name_for(self.call, self.call.name_of(operation))
-        ref, files = notebooks.create_notebook(self.call, name, self.call.content(operation))
+        ref, files = source.create_notebook(self.call, name, self.call.content(operation))
         self.call.created.append((ref, files))
         return {"ref": ref, "kind": new.kind}
 
@@ -104,10 +103,10 @@ def read(
     if workspace_id is None:
         note = account.root
     else:
-        call = notebooks.open_call(user, workspace_id, read_runs=account.read_runs)
+        call = source.open_call(user, workspace_id, read_runs=account.read_runs)
         note = call.note(ref, "ref")
     if query is None:
-        if content and not isinstance(note, notebooks.File):
+        if content and not isinstance(note, source.File):
             raise Refusal("INVALID_ARGUMENT", f"content: {_a(note.kind)} has none.")
         return note.read(1 if depth is None else depth, content)
     return search.read(
@@ -151,7 +150,7 @@ def call(user, operations, expected=None, dry_run=False):
         raise Refusal("INVALID_ARGUMENT", "A call changes the notes of one source.")
     [scope] = scopes
     try:
-        target = AccountCall(user) if scope is None else notebooks.open_call(user, scope, expected)
+        target = AccountCall(user) if scope is None else source.open_call(user, scope, expected)
     except DatabaseError as error:
         raise NothingWritten from error
     result = target.run(operations, dry_run)

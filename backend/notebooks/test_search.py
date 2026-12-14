@@ -42,7 +42,7 @@ class SearchTests(TestCase):
 
     def note(self, ref):
         """The parsed note a read node's reference names."""
-        return notes.notebooks.open_call(self.owner, ref.split("_", 1)[0]).note(ref, "ref").note
+        return source.open_call(self.owner, ref.split("_", 1)[0]).note(ref, "ref").note
 
     def shown(self, node):
         """The text and bodies' text the editor shows for a matched node."""

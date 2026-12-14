@@ -32,7 +32,13 @@ from django.views.decorators.http import require_safe
 from drf_spectacular.views import SpectacularAPIView
 from notebooks import git_http, text_format_api
 from notebooks import internal as notebook_rooms
-from notebooks import views as notebooks
+from notebooks.views import (
+    LinkedNotebookView,
+    NotebookLinkView,
+    NotebookMemberView,
+    NotebookShareView,
+    NotebookSharingListView,
+)
 from notes import views as notes
 
 from . import internal, views
@@ -84,14 +90,14 @@ urlpatterns = [
     path("api/config", views.ConfigView.as_view()),
     path("api/current-user", views.CurrentUserView.as_view()),
     path("api/mcp/current-user", mcp_user),
-    path("api/notebooks", notebooks.NotebookSharingListView.as_view()),
-    re_path(rf"^api/notebooks/{NOTEBOOK_ID}/access$", notebooks.NotebookShareView.as_view()),
+    path("api/notebooks", NotebookSharingListView.as_view()),
+    re_path(rf"^api/notebooks/{NOTEBOOK_ID}/access$", NotebookShareView.as_view()),
     re_path(
         rf"^api/notebooks/{NOTEBOOK_ID}/members/(?P<member_user_id>[0-9]+)$",
-        notebooks.NotebookMemberView.as_view(),
+        NotebookMemberView.as_view(),
     ),
-    re_path(rf"^api/notebooks/{NOTEBOOK_ID}/link$", notebooks.NotebookLinkView.as_view()),
-    re_path(rf"^api/linked-notebooks/{NOTEBOOK_ID}$", notebooks.LinkedNotebookView.as_view()),
+    re_path(rf"^api/notebooks/{NOTEBOOK_ID}/link$", NotebookLinkView.as_view()),
+    re_path(rf"^api/linked-notebooks/{NOTEBOOK_ID}$", LinkedNotebookView.as_view()),
     re_path(rf"^api/notebooks/{NOTEBOOK_ID}/tokens$", NotebookAccessTokenListView.as_view()),
     re_path(rf"^api/notebooks/{NOTEBOOK_ID}/apps$", NotebookAppAccessView.as_view()),
     path("api/notes", notes.CallView.as_view()),

@@ -576,7 +576,7 @@ class Container(Note):
         return {"ref": self.call.ref(path), "kind": new.kind}
 
 
-class Workspace(Container):
+class Notebook(Container):
     kind = "notebook"
 
     @property
