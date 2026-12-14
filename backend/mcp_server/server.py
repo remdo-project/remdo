@@ -102,11 +102,13 @@ class RemdoServer(Server):
 
 
 def create_app():
-    # TODO: Developer-approved temporary patch for mcp 2.3.0, whose pydantic_core parser accepts
-    # NaN and Infinity and lone UTF-16 surrogates that RemDo refuses. Remove this override when
+    # TODO: Developer-approved temporary patch for mcp 2.3.0. Its pydantic_core parser accepts
+    # NaN and Infinity, which this decoder refuses as parse errors, and refuses lone UTF-16
+    # surrogate escapes, which this decoder lets reach the tools as coded INVALID_ARGUMENT errors.
+    # Remove it with an accepted change to those responses, covered by
     # mcp_server.test_server.McpTests.test_non_json_numeric_constants_are_parse_errors and its
-    # test_invalid_unicode_* tests pass without it. Replace only the transport's decoder reference,
-    # never pydantic_core itself.
+    # test_invalid_unicode_* tests. Replace only the transport's decoder reference, never
+    # pydantic_core itself.
     streamable_http.pydantic_core = SimpleNamespace(from_json=decode_request)
     app_origin = settings.APP_ORIGIN
     tools = [types.Tool(**definition) for definition in NOTE_TOOLS]
