@@ -61,7 +61,8 @@ RENAMED_MODELS = {"workspace": "notebook", "workspacemember": "notebookmember"}
 
 class Command(migrate.Command):
     def handle(self, *args, **options):
-        self.move_to_notebooks()
+        if not (options["plan"] or options["check_unapplied"]):
+            self.move_to_notebooks()
         super().handle(*args, **options)
 
     def move_to_notebooks(self):

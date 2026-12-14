@@ -1,3 +1,5 @@
+import io
+
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db.migrations.recorder import MigrationRecorder
@@ -21,5 +23,14 @@ class NotebooksTransitionTests(TestCase):
 
         with self.assertRaisesMessage(CommandError, "neither the workspaces schema"):
             call_command("migrate", verbosity=0)
+
+        self.assertEqual(self.records(), before)
+
+    def test_previewing_migrations_leaves_a_workspaces_database_alone(self):
+        MigrationRecorder.Migration.objects.create(app="workspaces", name="0012_member_role")
+        before = self.records()
+
+        call_command("migrate", plan=True, stdout=io.StringIO())
+        call_command("migrate", check_unapplied=True, verbosity=0)
 
         self.assertEqual(self.records(), before)
