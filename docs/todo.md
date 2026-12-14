@@ -329,9 +329,10 @@ pnpm run test:unit plugins/openai/package.spec.ts
 pnpm run test:collab tests/unit/collab/mcp-contract.collab.spec.ts tests/unit/collab/mcp.collab.spec.ts
 ```
 
-The [package baseline](../plugins/openai/submitted-package-baseline.json) freezes the OpenAI 0.2.0 payload prepared for submission by
-file name and content hash, including the shared icon; the published 0.1.1
-payload's sources are at `5f83455f8`, and its submitted ZIP's SHA-256 is
+The [package baseline](../plugins/openai/submitted-package-baseline.json) freezes the OpenAI 0.3.0 payload prepared for submission by
+file name and content hash, including the shared icon; the approved 0.2.0
+payload's sources are at `b4271deaa`, and the published 0.1.1 payload's at
+`5f83455f8`, whose submitted ZIP's SHA-256 is
 `5eafeba8de7a9a845598a258e51e3fb3cc0f7df94f83c5e33e28e47f187bdfb7`. Tests
 build temporary copies and compare their extracted contents; they neither
 retain nor require the submitted ZIP, and ZIP compression and member order do
@@ -362,7 +363,7 @@ assertions. Review and migration completion trigger reassessment, not automatic
 removal; an accepted interface change must still keep ChatGPT's published contract.
 
 - **Submitted package.** The [package hash assertion](../plugins/openai/package.spec.ts) and
-  [baseline](../plugins/openai/submitted-package-baseline.json) pin the approved 0.2.0 payload; replace them
+  [baseline](../plugins/openai/submitted-package-baseline.json) pin the 0.3.0 payload prepared for submission; replace them
   together with the next package. Keep general package-builder coverage.
 - **MCP interface.** After the backend migration, reassess
   the published descriptor snapshot, error wording and stateless-transport
