@@ -503,15 +503,15 @@ test('MCP saves an outline through the gateway with a delegated token', async ()
       expect(response.isError, JSON.stringify(response.content)).not.toBe(true);
       return JSON.parse((response.content as Array<{ text: string }>)[0]!.text) as unknown;
     };
-    const { documentId } = await call('create_document', { title: 'From Claude' }) as { documentId: string };
-    const [saved] = await call('append_children', { parent: documentId, notes: [{ text: 'Summary', children: [{ text: 'Detail' }] }] }) as Array<{ noteAddress: string; url: string }>;
-    expect(saved!.url).toMatch(new RegExp(`/n/${documentId}_`));
-    expect(await call('rename_document', { documentId, title: 'Saved outline' })).toEqual({ documentId, title: 'Saved outline', url: `https://remdo.onrender.com/n/${documentId}` });
-    expect(await call('list_documents', {})).toContainEqual({ documentId, title: 'Saved outline', url: `https://remdo.onrender.com/n/${documentId}` });
-    expect(await call('set_child_list_type', { noteAddress: saved!.noteAddress, listType: 'check' })).toMatchObject({ listType: 'check' });
-    const read = await client.callTool({ name: 'read_document', arguments: { target: documentId } });
-    expect(read.isError).not.toBe(true);
-    expect((read.content as Array<{ text: string }>)[0]!.text).toContain('- [ ] Detail');
+    const [notebook] = (await call('insert_note', { kind: 'notebook', text: 'From Claude' }) as { results: Array<{ ref: string }> }).results;
+    const documentId = notebook!.ref;
+    const readme = `${documentId}/README.md`;
+    const [saved] = (await call('insert_note', { parent: readme, markdown: '- Summary\n  - Detail' }) as { results: Array<{ refs: string[]; urls: string[] }> }).results;
+    expect(saved!.urls[0]).toMatch(new RegExp(`/n/${documentId}_`));
+    expect(await call('set_note_text', { target: documentId, text: 'Saved outline' })).toMatchObject({ results: [{ ref: documentId, url: `https://remdo.onrender.com/n/${documentId}` }] });
+    expect((await call('read_note', {}) as { children: unknown[] }).children).toContainEqual(expect.objectContaining({ ref: documentId, text: 'Saved outline', url: `https://remdo.onrender.com/n/${documentId}` }));
+    await call('set_note_list_type', { target: saved!.refs[0], listType: 'check' });
+    expect((await call('read_note', { ref: readme, content: true }) as { content: string }).content).toContain('- [ ] Detail');
     const persisted = docker('exec', hosted, 'python', 'manage.py', 'shell', '-c', `from notebooks import store; from notebooks.models import Notebook; print(b"Detail" in store.read(Notebook.objects.get(pk="${documentId}"), store.README).content)`).split('\n').at(-1);
     expect(persisted).toBe('True');
   }
@@ -640,11 +640,11 @@ test('drains an accepted MCP write before stopping Node and Django', async () =>
   const token = createMcpToken(hosted);
   const created = await api.post('/mcp', {
     headers: { Authorization: `Bearer ${token}`, Accept: 'application/json, text/event-stream' },
-    data: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'create_document', arguments: { title: 'Shutdown drain' } } },
+    data: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'insert_note', arguments: { kind: 'notebook', text: 'Shutdown drain' } } },
   });
-  const documentId = JSON.parse((await created.json()).result.content[0].text).documentId as string;
+  const documentId = JSON.parse((await created.json()).result.content[0].text).results[0].ref as string;
   const body = JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: {
-    name: 'append_children', arguments: { parent: documentId, notes: [{ text: 'Committed during gateway drain' }] },
+    name: 'insert_note', arguments: { parent: `${documentId}/README.md`, text: 'Committed during gateway drain' },
   } });
   const outgoing = httpRequest(new URL('/mcp', base), {
     method: 'POST', headers: {
@@ -702,7 +702,7 @@ test('drains an accepted MCP write before stopping Node and Django', async () =>
     await waitForHealth(api);
     const read = await api.post('/mcp', {
       headers: { Authorization: `Bearer ${token}`, Accept: 'application/json, text/event-stream' },
-      data: { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'read_document', arguments: { target: documentId } } },
+      data: { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'read_note', arguments: { ref: `${documentId}/README.md`, content: true } } },
     });
     expect((await read.json()).result.content[0].text).toContain('Committed during gateway drain');
   } finally {

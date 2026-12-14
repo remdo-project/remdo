@@ -105,15 +105,15 @@ describe('mcp compatibility over HTTP', { timeout: COLLAB_LONG_TIMEOUT_MS }, () 
     },
   );
 
-  it('preserves the public tool-error envelope for malformed document addresses', async () => {
+  it('preserves the public tool-error envelope for invalid arguments', async () => {
     expect(await rpc('tools/call', {
-      name: 'rename_document', arguments: { documentId: 'bad/id', title: 'Unchanged' },
+      name: 'read_note', arguments: { depth: -1 },
     })).toEqual({
       jsonrpc: '2.0', id: 7,
       result: {
         isError: true,
         // Temporary compatibility freeze (error wording). Retirement: docs/todo.md#temporary-mcp-compatibility-guards.
-        content: [{ type: 'text', text: 'INVALID_ARGUMENT: The documentId is not valid.' }],
+        content: [{ type: 'text', text: 'INVALID_ARGUMENT: Input validation error: depth: -1 is less than the minimum of 0' }],
       },
     });
   });

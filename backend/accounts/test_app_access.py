@@ -2,8 +2,6 @@ import secrets
 
 from allauth.idp.oidc.models import Client, Token
 from django.test import TestCase
-from mcp_server import published
-from mcp_server.errors import OperationError
 from notebooks.models import Notebook, NotebookMember
 from notebooks.source import APPS_CAN_VIEW, APPS_CANT_CREATE
 from notes import service as notes
@@ -45,13 +43,16 @@ class AppAccessTests(TestCase):
             AppNotebook.objects.create(user=self.user, notebook=getattr(self, notebook), role=role)
 
     def reached(self):
-        return {document["title"] for document in published.list_documents(self.app())}
+        return {notebook["text"] for notebook in notes.read(self.app())["children"]}
 
     def append(self, notebook, actor=None):
-        published.append_children(actor or self.app(), notebook.pk, None, [{"text": "x"}])
+        notes.call(
+            actor or self.app(),
+            [{"op": "insert", "parent": f"{notebook.pk}/README.md", "text": "x"}],
+        )
 
     def refusal(self, change):
-        with self.assertRaises((OperationError, Refusal)) as refused:
+        with self.assertRaises(Refusal) as refused:
             change()
         return refused.exception
 
@@ -130,7 +131,9 @@ class AppAccessTests(TestCase):
     def test_limited_apps_create_no_notebook(self):
         self.limit(other="view")
 
-        refused = self.refusal(lambda: published.create_document(self.app(), "New"))
+        refused = self.refusal(
+            lambda: notes.call(self.app(), [{"op": "insert", "kind": "notebook", "text": "New"}])
+        )
 
         self.assertEqual(notes.read(self.app(), depth=0)["operations"], ["read"])
         self.assertEqual((refused.code, str(refused)), ("PERMISSION_DENIED", APPS_CANT_CREATE))

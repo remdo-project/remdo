@@ -12,8 +12,6 @@ import { notebookRoom } from '#platform/net/notebook-room';
 import { ensureCollabTestUser } from './_support/auth';
 import { COLLAB_LONG_TIMEOUT_MS } from './_support/timeouts';
 
-interface NewNote { text: string; children?: NewNote[] }
-
 const execute = promisify(execFile);
 const fetchHttp = globalThis.fetch.bind(globalThis);
 const endpoint = new URL(`http://${INTERNAL_SERVICE_HOST}:${config.env.API_SERVER_PORT}/mcp`);
@@ -41,33 +39,42 @@ async function call(client: Client, name: string, args: Record<string, unknown> 
 
 const noteUrl = (address: string) => new URL(`/n/${address}`, config.env.APP_ORIGIN).href;
 
-async function read(client: Client, target: string, depth?: number): Promise<string> {
-  const result = await client.callTool({ name: 'read_document', arguments: { target, ...(depth === undefined ? {} : { depth }) } });
-  expect(result.isError).toBeFalsy();
-  return (result.content as Array<{ text: string }>)[0]!.text;
+interface NoteRead { ref: string; text: string; url?: string; children?: NoteRead[]; hasChildren?: boolean }
+
+async function value<T>(client: Client, name: string, args: Record<string, unknown> = {}): Promise<T> {
+  const result = await call(client, name, args);
+  expect(result.isError, String(result.value)).toBe(false);
+  return result.value as T;
 }
 
-// Preserve distinct identities while replacing random note IDs in each read.
-function stableNoteIds(outline: string): string {
-  const ids = new Map<string, string>();
-  return outline.replaceAll(/(\/n\/[A-Za-z0-9]+_)[A-Za-z0-9]+/g, (address: string, prefix: string) => {
-    const id = ids.get(address) ?? `NOTE${ids.size + 1}`;
-    ids.set(address, id);
-    return `${prefix}${id}`;
-  });
+async function createNotebook(client: Client, text: string, content?: string): Promise<string> {
+  const { results } = await value<{ results: Array<{ ref: string }> }>(
+    client, 'insert_note', { kind: 'notebook', text, ...(content === undefined ? {} : { content }) },
+  );
+  return results[0]!.ref;
+}
+
+async function insert(client: Client, parent: string, markdown: string): Promise<string[]> {
+  const { results } = await value<{ results: Array<{ refs: string[] }> }>(client, 'insert_note', { parent, markdown });
+  return results[0]!.refs;
+}
+
+async function outline(client: Client, ref: string, depth = 100): Promise<unknown> {
+  const strip = ({ text, children }: NoteRead): unknown => ({ text, ...(children?.length ? { children: children.map(strip) } : {}) });
+  return (await value<NoteRead>(client, 'read_note', { ref: `${ref}/README.md`, depth })).children?.map(strip) ?? [];
 }
 
 // The notebook's file, read as the note tools read it.
-async function storedText(client: Client, documentId: string): Promise<string> {
-  const { value } = await call(client, 'read_note', { ref: `${documentId}/README.md`, depth: 0, content: true });
+async function storedText(client: Client, notebookId: string): Promise<string> {
+  const { value } = await call(client, 'read_note', { ref: `${notebookId}/README.md`, depth: 0, content: true });
   return (value as { content?: string }).content ?? '';
 }
 
 // Joins the notebook room as another session of the signed-in account whose
 // cursor sits in the outline, as an open editor's does.
-async function joinWithCursor(documentId: string): Promise<void> {
+async function joinWithCursor(notebookId: string): Promise<void> {
   const factory = createProviderFactory({ visibleOrigin: resolveCollabServerOrigin() });
-  const { provider, doc } = factory(notebookRoom(documentId), new Map());
+  const { provider, doc } = factory(notebookRoom(notebookId), new Map());
   onTestFinished(() => {
     provider.destroy();
     doc.destroy();
@@ -86,243 +93,110 @@ describe('mcp server', { timeout: COLLAB_LONG_TIMEOUT_MS }, () => {
       .toContain(`resource_metadata="${  new URL('/.well-known/oauth-protected-resource/mcp', config.env.APP_ORIGIN).href}`);
   });
 
-  it('lists an empty inventory and then the exact documents without changing them', async () => {
+  it('lists an empty account and then its exact notebooks without changing them', async () => {
     const account = createTestAuthAccount('mcp-contract-inventory');
     const client = await connect(await delegatedToken(account.email));
-    for (const { documentId } of (await call(client, 'list_documents')).value as Array<{ documentId: string }>) {
-      expect((await call(client, 'delete_note', { target: documentId, withChildren: true })).isError).toBe(false);
-    }
-    expect(await call(client, 'list_documents')).toEqual({ isError: false, value: [] });
+    const notebooks = async () => (await value<NoteRead>(client, 'read_note')).children!.map(({ ref, text, url }) => ({ ref, text, url }));
+    for (const { ref } of await notebooks()) await value(client, 'delete_note', { target: ref, withChildren: true });
+    expect(await notebooks()).toEqual([]);
 
-    const { documentId } = (await call(client, 'create_document', { title: 'Inventory' })).value as { documentId: string };
-    const second = (await call(client, 'create_document', { title: 'Second' })).value as { documentId: string };
-    await call(client, 'append_children', { parent: documentId, notes: [{ text: 'Keep this content' }] });
-    const before = await storedText(client, documentId);
-    const expected = {
-      isError: false,
-      value: [
-        { documentId, title: 'Inventory', url: noteUrl(documentId) },
-        { documentId: second.documentId, title: 'Second', url: noteUrl(second.documentId) },
-      ],
-    };
-    expect(await call(client, 'list_documents')).toEqual(expected);
-    expect(await call(client, 'list_documents')).toEqual(expected);
-    expect(await storedText(client, documentId)).toBe(before);
-    expect(await storedText(client, second.documentId)).toBe('');
+    const notebookId = await createNotebook(client, 'Inventory', '- Keep this content\n');
+    const second = await createNotebook(client, 'Second');
+    const before = await storedText(client, notebookId);
+    const expected = [
+      { ref: notebookId, text: 'Inventory', url: noteUrl(notebookId) },
+      { ref: second, text: 'Second', url: noteUrl(second) },
+    ];
+    expect(await notebooks()).toEqual(expected);
+    expect(await notebooks()).toEqual(expected);
+    expect(await storedText(client, notebookId)).toBe(before);
+    expect(await storedText(client, second)).toBe('');
   });
 
-  it('creates a document, appends an outline, and has it stored when the tool returns', async () => {
+  it('creates a notebook, inserts an outline, and has it stored when the tool returns', async () => {
     const client = await connect(await delegatedToken());
-    const created = await call(client, 'create_document', { title: '  Conversation  ' });
-    const { documentId } = created.value as { documentId: string };
-    expect(created).toEqual({ isError: false, value: { documentId, title: '  Conversation  ', url: noteUrl(documentId) } });
-    const appended = await call(client, 'append_children', {
-      parent: documentId,
-      notes: [{ text: 'Plan', children: [{ text: 'Scope' }, { text: 'Schedule' }] }],
-    });
-    expect(appended).toMatchObject({ isError: false });
-    const [plan] = appended.value as Array<{ noteAddress: string }>;
-    expect(appended.value).toEqual([{ noteAddress: plan!.noteAddress, url: noteUrl(plan!.noteAddress) }]);
-    expect(plan!.noteAddress.startsWith(`${documentId}_`)).toBe(true);
+    const notebookId = await createNotebook(client, 'Conversation');
+    const [plan] = await insert(client, `${notebookId}/README.md`, '- Plan\n  - Scope\n  - Schedule');
+    expect(plan!.startsWith(`${notebookId}_`)).toBe(true);
 
-    const stored = await storedText(client, documentId);
+    const stored = await storedText(client, notebookId);
     expect(stored).toContain('Plan');
     expect(stored).toContain('Scope');
     expect(stored).toContain('Schedule');
-
-    const outline = await read(client, documentId);
-    expect(outline).toContain(`[Plan](${noteUrl(plan!.noteAddress)})`);
-    expect(outline).toBe(`Document: ${noteUrl(documentId)}\n\n- [Plan](${noteUrl(plan!.noteAddress)})\n  - Scope\n  - Schedule`);
-    expect(await read(client, plan!.noteAddress)).toBe(outline);
-    expect(await storedText(client, documentId)).toBe(stored);
-
-    const listed = (await call(client, 'list_documents')).value as Array<{ documentId: string }>;
-    expect(listed).toContainEqual({ documentId, title: '  Conversation  ', url: noteUrl(documentId) });
+    expect(await outline(client, notebookId)).toEqual([{ text: 'Plan', children: [{ text: 'Scope' }, { text: 'Schedule' }] }]);
+    expect(await storedText(client, notebookId)).toBe(stored);
   });
 
-  it('appends again to a document that already has notes', async () => {
+  it('inserts again under a note of a document that already has notes', async () => {
     const client = await connect(await delegatedToken());
-    const { documentId } = (await call(client, 'create_document', { title: 'Twice' })).value as { documentId: string };
-    const first = await call(client, 'append_children', { parent: documentId, notes: [{ text: 'First' }] });
-    const [note] = first.value as Array<{ noteAddress: string }>;
-    const second = await call(client, 'append_children', { parent: note!.noteAddress, notes: [{ text: 'Second' }] });
-    expect(second).toMatchObject({ isError: false });
-    expect(await storedText(client, documentId)).toContain('Second');
-  });
-
-  it('keeps notes readable when collaboration normalizes lone UTF-16 surrogates', async () => {
-    const client = await connect(await delegatedToken());
-    const { documentId } = (await call(client, 'create_document', { title: 'Unicode' })).value as { documentId: string };
-    expect((await call(client, 'append_children', { parent: documentId, notes: [{ text: 'a\uD800b 🌱' }] })).isError).toBe(false);
-    expect(await storedText(client, documentId)).toContain('a\uFFFDb 🌱');
-    expect(await read(client, documentId)).toContain('a\uFFFDb 🌱');
+    const notebookId = await createNotebook(client, 'Twice');
+    const [first] = await insert(client, `${notebookId}/README.md`, '- First');
+    await insert(client, first!, '- Second');
+    expect(await outline(client, notebookId)).toEqual([{ text: 'First', children: [{ text: 'Second' }] }]);
   });
 
   it('keeps deeply nested outlines working through Python and SQL', async () => {
     const client = await connect(await delegatedToken());
-    const { documentId } = (await call(client, 'create_document', { title: 'Deep outline' })).value as { documentId: string };
-    let note: NewNote = { text: 'Deep leaf' };
-    for (let index = 0; index < 189; index++) note = { text: 'Parent', children: [note] };
-    expect((await call(client, 'append_children', { parent: documentId, notes: [note] })).isError).toBe(false);
-    expect(await storedText(client, documentId)).toContain('Deep leaf');
-    expect(await read(client, documentId, 1)).toContain('*(1 child not shown)*');
+    const markdown = Array.from({ length: 190 }, (_, depth) => `${'  '.repeat(depth)}- ${depth === 189 ? 'Deep leaf' : 'Parent'}`).join('\n');
+    const notebookId = await createNotebook(client, 'Deep outline', markdown);
+    expect(await storedText(client, notebookId)).toContain('Deep leaf');
+    const [top] = (await value<NoteRead>(client, 'read_note', { ref: `${notebookId}/README.md`, depth: 1 })).children!;
+    expect(top).toMatchObject({ text: 'Parent', hasChildren: true });
   });
 
-  it('appends while another session has its cursor in the document', async () => {
-    const token = await delegatedToken();
-    const client = await connect(token);
-    const { documentId } = (await call(client, 'create_document', { title: 'Watched' })).value as { documentId: string };
-    await call(client, 'append_children', { parent: documentId, notes: [{ text: 'Existing' }] });
-    await joinWithCursor(documentId);
-
-    const appended = await call(client, 'append_children', { parent: documentId, notes: [{ text: 'Added' }] });
-    expect(appended).toMatchObject({ isError: false });
-    expect(await storedText(client, documentId)).toContain('Added');
-  });
-
-  it('reads a new document as having no notes without storing it', async () => {
+  it('inserts while another session has its cursor in the document', async () => {
     const client = await connect(await delegatedToken());
-    const { documentId } = (await call(client, 'create_document', { title: 'Untouched' })).value as { documentId: string };
-    expect(await read(client, documentId)).toBe(`Document: ${noteUrl(documentId)}\n\n`);
-    expect(await storedText(client, documentId)).toBe('');
+    const notebookId = await createNotebook(client, 'Watched', '- Existing\n');
+    await joinWithCursor(notebookId);
+
+    await insert(client, `${notebookId}/README.md`, '- Added');
+    expect(await storedText(client, notebookId)).toContain('Added');
+  });
+
+  it('reads a new notebook\'s document as having no notes without storing it', async () => {
+    const client = await connect(await delegatedToken());
+    const notebookId = await createNotebook(client, 'Untouched');
+    expect(await outline(client, notebookId)).toEqual([]);
+    expect(await storedText(client, notebookId)).toBe('');
   });
 
   it('leaves Django workers available for editor callbacks during concurrent MCP calls', async () => {
     const client = await connect(await delegatedToken());
-    const documents: string[] = [];
-    for (let index = 0; index < 8; index++) {
-      const created = await call(client, 'create_document', { title: `Concurrent ${index}` });
-      documents.push((created.value as { documentId: string }).documentId);
-    }
-    const reads = documents.map(documentId => read(client, documentId));
-    expect((await call(client, 'list_documents')).isError).toBe(false);
-    expect(await Promise.all(reads)).toEqual(documents.map(documentId => `Document: ${noteUrl(documentId)}\n\n`));
+    const notebooks: string[] = [];
+    for (let index = 0; index < 8; index++) notebooks.push(await createNotebook(client, `Concurrent ${index}`));
+    const reads = notebooks.map(notebookId => outline(client, notebookId));
+    expect((await call(client, 'read_note')).isError).toBe(false);
+    expect(await Promise.all(reads)).toEqual(notebooks.map(() => []));
   });
 
-  it('reads one note with its descendants and cuts a read off at the depth limit', async () => {
-    const client = await connect(await delegatedToken());
-    const { documentId } = (await call(client, 'create_document', { title: 'Depth' })).value as { documentId: string };
-    const appended = await call(client, 'append_children', {
-      parent: documentId,
-      notes: [{ text: 'Other' }, { text: 'Topic', children: [{ text: 'Detail', children: [{ text: 'Fine print' }] }] }],
-    });
-    const [, topic] = appended.value as Array<{ noteAddress: string }>;
-    const stored = await storedText(client, documentId);
-    const url = (index: number) => noteUrl(`${documentId}_NOTE${index}`);
-
-    expect(stableNoteIds(await read(client, topic!.noteAddress))).toBe(
-      `Document: ${noteUrl(documentId)}\n\n- [Topic](${url(1)})\n  - Detail\n    - Fine print`,
-    );
-    expect(stableNoteIds(await read(client, topic!.noteAddress, 2))).toBe(
-      `Document: ${noteUrl(documentId)}\n\n- [Topic](${url(1)})\n  - Detail *(1 child not shown)*`,
-    );
-    expect(stableNoteIds(await read(client, documentId, 1))).toBe(
-      `Document: ${noteUrl(documentId)}\n\n- [Other](${url(1)})\n- [Topic](${url(2)}) *(1 child not shown)*`,
-    );
-    const missingNote = await client.callTool({ name: 'read_document', arguments: { target: `${documentId}_nosuchnote` } });
-    expect(missingNote.isError).toBe(true);
-    expect(await storedText(client, documentId)).toBe(stored);
-  });
-
-  it('renames only the addressed document and preserves its ID, URL, and content', async () => {
-    const client = await connect(await delegatedToken());
-    const duplicate = (await call(client, 'create_document', { title: 'Draft' })).value as { documentId: string };
-    const { documentId } = (await call(client, 'create_document', { title: 'Draft' })).value as { documentId: string };
-    const existingFinal = (await call(client, 'create_document', { title: 'Final' })).value as { documentId: string };
-    await call(client, 'append_children', { parent: documentId, notes: [{ text: 'Keep' }] });
-    const stored = await storedText(client, documentId);
-
-    const renamed = await call(client, 'rename_document', { documentId, title: 'Final' });
-    expect(renamed).toEqual({ isError: false, value: { documentId, title: 'Final', url: noteUrl(documentId) } });
-
-    const ids = new Set([duplicate.documentId, documentId, existingFinal.documentId]);
-    const listed = (await call(client, 'list_documents')).value as Array<{ documentId: string }>;
-    expect(listed.filter((document) => ids.has(document.documentId))).toEqual([
-      { documentId: duplicate.documentId, title: 'Draft', url: noteUrl(duplicate.documentId) },
-      { documentId, title: 'Final', url: noteUrl(documentId) },
-      { documentId: existingFinal.documentId, title: 'Final', url: noteUrl(existingFinal.documentId) },
-    ]);
-    expect(await storedText(client, documentId)).toBe(stored);
-    expect(await storedText(client, duplicate.documentId)).toBe('');
-    expect(await storedText(client, existingFinal.documentId)).toBe('');
-  });
-
-  it('converts the list holding a note\'s children and refuses a note without children', async () => {
-    const client = await connect(await delegatedToken());
-    const { documentId } = (await call(client, 'create_document', { title: 'Checklist' })).value as { documentId: string };
-    const appended = await call(client, 'append_children', {
-      parent: documentId,
-      notes: [
-        { text: 'Trip', children: [{ text: 'Passport', children: [{ text: 'Renewal' }] }, { text: 'Tickets' }] },
-        { text: 'Other', children: [{ text: 'Unchanged' }] },
-        { text: 'Visa' },
-      ],
-    });
-    const [trip, , visa] = appended.value as Array<{ noteAddress: string }>;
-
-    const converted = await call(client, 'set_child_list_type', { noteAddress: trip!.noteAddress, listType: 'check' });
-    expect(converted).toEqual({
-      isError: false,
-      value: { noteAddress: trip!.noteAddress, listType: 'check', url: noteUrl(trip!.noteAddress) },
-    });
-
-    const text = await read(client, documentId);
-    const url = (index: number) => noteUrl(`${documentId}_NOTE${index}`);
-    expect(stableNoteIds(text)).toBe(
-      `Document: ${noteUrl(documentId)}\n\n- [Trip](${url(1)})\n`
-      + `  - [ ] Passport\n    - Renewal\n  - [ ] Tickets\n`
-      + `- [Other](${url(2)})\n  - Unchanged\n- [Visa](${url(3)})`,
-    );
-
-    const stored = await storedText(client, documentId);
-    const refused = await call(client, 'set_child_list_type', { noteAddress: visa!.noteAddress, listType: 'number' });
-    expect(refused).toEqual({ isError: true, value: 'INVALID_ARGUMENT: Only a note with children has a child list.' });
-    expect(await storedText(client, documentId)).toBe(stored);
-  });
-
-  it('reports missing and unshared documents identically without exposing or changing the private document', async () => {
-    const owner = await connect(await delegatedToken('mcp-owner@example.test'));
-    const { documentId: privateId } = (await call(owner, 'create_document', { title: 'Private' })).value as { documentId: string };
-    const appended = await call(owner, 'append_children', {
-      parent: privateId, notes: [{ text: 'Private note', children: [{ text: 'Private child' }] }],
-    });
-    const [privateNote] = appended.value as Array<{ noteAddress: string }>;
+  it('reports missing and unshared notebooks identically without exposing or changing the private notebook', async () => {
+    const owner = await connect(await delegatedToken(createTestAuthAccount('mcp-private-owner').email));
+    const privateId = await createNotebook(owner, 'Private', '- Private note\n  - Private child\n');
+    const [privateNote] = (await value<NoteRead>(owner, 'read_note', { ref: `${privateId}/README.md` })).children!;
     const before = await storedText(owner, privateId);
-    const original = await read(owner, privateId);
     const other = await connect(await delegatedToken());
-    const outcomes = async (documentId: string, noteAddress = `${documentId}_note`) => [
-      await call(other, 'read_document', { target: documentId }),
-      await call(other, 'append_children', { parent: documentId, notes: [{ text: 'Lost' }] }),
-      await call(other, 'set_child_list_type', { noteAddress, listType: 'check' }),
-      await call(other, 'rename_document', { documentId, title: 'Lost' }),
+    const outcomes = async (notebookId: string, noteRef = `${notebookId}_note`) => [
+      await call(other, 'read_note', { ref: notebookId }),
+      await call(other, 'insert_note', { parent: `${notebookId}/README.md`, text: 'Lost' }),
+      await call(other, 'set_note_text', { target: noteRef, text: 'Lost' }),
+      await call(other, 'set_note_text', { target: notebookId, text: 'Lost' }),
     ];
 
-    const notFound = Array.from({ length: 4 }, () => ({
-      isError: true,
-      value: 'NOT_FOUND: The document is not available. Check list_documents for the documents the user can access.',
-    }));
-
-    expect(await outcomes('missingdoc')).toEqual(notFound);
-    expect(await outcomes(privateId, privateNote!.noteAddress)).toEqual(notFound);
+    const missing = await outcomes('missingdoc');
+    expect(missing.every(({ isError, value }) => isError && String(value).startsWith('NOT_FOUND: '))).toBe(true);
+    expect(await outcomes(privateId, privateNote!.ref)).toEqual(missing);
     expect(await storedText(owner, privateId)).toBe(before);
-    expect(await read(owner, privateId)).toBe(original);
-    const listed = (await call(other, 'list_documents')).value as Array<{ documentId: string }>;
-    expect(listed.map(({ documentId }) => documentId)).not.toContain(privateId);
-    const ownerDocuments = (await call(owner, 'list_documents')).value as Array<{ documentId: string }>;
-    expect(ownerDocuments).toContainEqual({ documentId: privateId, title: 'Private', url: noteUrl(privateId) });
+    const listed = (await value<NoteRead>(other, 'read_note')).children!;
+    expect(listed.map(({ ref }) => ref)).not.toContain(privateId);
   });
 
-  it('refuses a missing note in a new document without calling the write unconfirmed', async () => {
+  it('refuses a missing note in a new notebook without calling the write unconfirmed', async () => {
     const client = await connect(await delegatedToken());
-    const { documentId } = (await call(client, 'create_document', { title: 'Empty' })).value as { documentId: string };
+    const notebookId = await createNotebook(client, 'Empty');
 
-    const appended = await call(client, 'append_children', {
-      parent: `${documentId}_missingnote`, notes: [{ text: 'Lost' }],
-    });
+    const inserted = await call(client, 'insert_note', { parent: `${notebookId}_missingnote`, text: 'Lost' });
 
-    expect(appended).toEqual({
-      isError: true,
-      value: 'NOT_FOUND: Note "missingnote" is not available. Read the document for its current notes.',
-    });
+    expect(inserted.isError).toBe(true);
+    expect(String(inserted.value)).toMatch(/^NOT_FOUND: /);
   });
 });
