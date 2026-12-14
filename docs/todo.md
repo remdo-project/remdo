@@ -135,13 +135,27 @@ While these steps last:
 
 Steps, in order:
 
-1. **Notebooks rename.** Rename the Django `workspaces` app, its models,
-   tables and Python names to notebooks, and the Sentry event for refused room
-   loads and saves, accepting that its issues regroup.
-2. **Tracking cleanup.** Fold into their owners or remove what this migration
+1. **Notebooks schema.** One release, built on the
+   [integration branch](../CONTRIBUTING.md#integration-branch)
+   `feat/notebooks-schema`, gives the backend its final names and migrations:
+   the Django `workspaces` app, its models, tables and Python names become
+   notebooks, the `documents` app goes, and fresh initial migrations replace
+   every `accounts`, `documents` and `workspaces` migration. Names stay as
+   chosen before the first migration is written; only the MCP tools'
+   published names wait for the last step. The Sentry event for refused room
+   loads and saves is renamed too, accepting that its issues regroup. A
+   one-time transition runs before `migrate`: it accepts only the state both
+   instances share, `accounts` 0006, `documents` 0003 and `workspaces` 0013,
+   refuses any other, and in one transaction drops editor documents' tables,
+   renames the notebook tables and columns, and rewrites their migration
+   records and content types. It is rehearsed on copies of both instances'
+   databases before the merge.
+2. **Transition removal.** Once both instances have run the transition,
+   delete it.
+3. **Tracking cleanup.** Fold into their owners or remove what this migration
    made obsolete in this record and the format's Follow-up, leaving only the
    last step.
-3. **Plugin submissions.** Last, so no later change sends a plugin back for
+4. **Plugin submissions.** Last, so no later change sends a plugin back for
    review. OpenAI approved the
    [OpenAI plugin](specs/integrations/openai-plugin.md)'s 0.2.0 package, and
    Claude.ai the earlier submission with the document tools, as the developer
