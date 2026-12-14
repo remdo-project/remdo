@@ -84,9 +84,6 @@ NOTE_OPERATIONS = {
 }
 
 
-FRAGMENT_TEXT = re.compile(r"(?s:.*\n)|\s*(?:[-*+]|\d+[.)]|#{1,6})(?:\s|$)")
-
-
 def note_tool_call(name, arguments, user):
     if name == "set_note_content" and {"replacements", "expected"} <= arguments.keys():
         raise OperationError(
@@ -94,16 +91,6 @@ def note_tool_call(name, arguments, user):
             "expected: replacements apply to the document as it is; give content to check "
             "its version.",
         )
-    # ChatGPT's published insert_note gives a document's notes as a fragment in text, which
-    # holds a line break or starts with a list or heading marker; one note's text does neither.
-    fragment = (
-        name == "insert_note"
-        and not {"kind", "markdown"} & arguments.keys()
-        and FRAGMENT_TEXT.match(arguments.get("text", ""))
-    )
-    if fragment:
-        arguments = {**arguments, "markdown": arguments["text"]}
-        del arguments["text"]
     try:
         if name == "read_note":
             return notes.read(user, **arguments)
@@ -116,8 +103,6 @@ def note_tool_call(name, arguments, user):
         )
     except notes.Refusal as error:
         message = str(error)
-        if fragment and message.startswith("markdown: "):
-            message = f"text: {message.removeprefix('markdown: ')}"
         if error.versions:
             message += f" Current versions: {json.dumps(error.versions, ensure_ascii=False)}"
         raise OperationError(error.code, message) from error

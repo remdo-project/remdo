@@ -157,28 +157,6 @@ class NotebookMcpTests(McpClient, TransactionTestCase):
         content = (await sync_to_async(self.read)(notebook["ref"], "README.md")).content
         self.assertEqual(content.decode(), "- a\n- Scope\n")
 
-    async def test_chatgpts_published_insert_note_gives_a_fragment_as_text(self):
-        inserted = await self.call_json(
-            "insert_note", {"kind": "notebook", "text": "Plan", "content": "- a\n"}
-        )
-        [notebook] = inserted["results"]
-
-        await self.call_json(
-            "insert_note", {"parent": f"{notebook['ref']}/README.md", "text": "- b\n    - c\n"}
-        )
-
-        content = (await sync_to_async(self.read)(notebook["ref"], "README.md")).content
-        self.assertEqual(content.decode(), "- a\n- b\n    - c\n")
-
-    async def test_a_refused_fragment_names_the_text_insert_note_takes(self):
-        inserted = await self.call_json("insert_note", {"kind": "notebook", "text": "Plan"})
-        [notebook] = inserted["results"]
-        readme = f"{notebook['ref']}/README.md"
-
-        refused = await self.call("insert_note", {"parent": readme, "text": "\n"})
-
-        self.assertTrue(self.error_text(refused).startswith("INVALID_ARGUMENT: text: "), refused)
-
     async def test_results_link_notebooks_and_their_notes(self):
         inserted = await self.call_json("insert_note", {"kind": "notebook", "text": "Plan"})
         [notebook] = inserted["results"]
