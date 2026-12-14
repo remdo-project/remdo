@@ -2,9 +2,9 @@ from urllib.parse import quote
 
 from accounts.models import User
 from django.test import TestCase
-from workspaces import store
-from workspaces.models import Workspace, WorkspaceMember
-from workspaces.source import NOTE_KINDS
+from notebooks import store
+from notebooks.models import Workspace, WorkspaceMember
+from notebooks.source import NOTE_KINDS
 
 from .serializers import NOTE_SHAPES
 from .service import AccountRoot
@@ -62,7 +62,7 @@ class NotesApiTests(TestCase):
             self.call([{"op": "insert", "kind": "notebook", "text": "x"}]).status_code, 403
         )
 
-    def test_the_app_creates_reads_saves_and_deletes_a_workspace(self):
+    def test_the_app_creates_reads_saves_and_deletes_a_notebook(self):
         created = self.call([{"op": "insert", "parent": "me", "kind": "notebook", "text": "Trip"}])
         self.assertEqual(created.status_code, 200, created.json())
         [result] = created.json()["results"]

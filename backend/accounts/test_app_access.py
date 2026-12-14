@@ -4,10 +4,10 @@ from allauth.idp.oidc.models import Client, Token
 from django.test import TestCase
 from mcp_server import published
 from mcp_server.errors import OperationError
+from notebooks.models import Workspace, WorkspaceMember
+from notebooks.source import APPS_CAN_VIEW, APPS_CANT_CREATE
 from notes import service as notes
 from notes.core import Refusal
-from workspaces.models import Workspace, WorkspaceMember
-from workspaces.source import APPS_CAN_VIEW, APPS_CANT_CREATE
 
 from .app_access import reach
 from .delegated import delegated_user

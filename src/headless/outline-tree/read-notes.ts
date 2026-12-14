@@ -1,5 +1,5 @@
 // Read (docs/specs/outliner/note-operations.md) of a document's notes from its outline tree, as
-// backend/workspaces/source.py reads them from its file. tests/fixtures/note-read/cases.yaml
+// backend/notebooks/source.py reads them from its file. tests/fixtures/note-read/cases.yaml
 // pins the two.
 
 import { textOf } from '../text-format/write';

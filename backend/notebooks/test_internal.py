@@ -26,8 +26,8 @@ UNLINKED = {
 
 
 @override_settings(CSRF_TRUSTED_ORIGINS=["https://app.example"])
-class WorkspaceRoomTests(TestCase):
-    """The hub's loads and saves of a workspace's document, through the internal endpoints."""
+class NotebookRoomTests(TestCase):
+    """The hub's loads and saves of a notebook's document, through the internal endpoints."""
 
     @classmethod
     def setUpTestData(cls):
@@ -142,7 +142,7 @@ class WorkspaceRoomTests(TestCase):
 
         self.assertEqual([bearer.status_code, operator.status_code], [403, 403])
 
-    def test_an_empty_workspace_loads_and_saves_without_writing_a_file(self):
+    def test_an_empty_notebook_loads_and_saves_without_writing_a_file(self):
         self.assertEqual(self.load(), {"version": None, "state": None, "tree": EMPTY})
 
         self.assertEqual(self.save(EMPTY, None).json(), {"version": None})
@@ -265,7 +265,7 @@ class WorkspaceRoomTests(TestCase):
         store.commit(self.workspace, self.owner, "agent", {"README.md": (None, b"*   a\n*   b\n")})
         version = self.load()["version"]
 
-        with patch("workspaces.internal.FILE_MAX_BYTES", 10):
+        with patch("notebooks.internal.FILE_MAX_BYTES", 10):
             response = self.save(tree_of("- a2\n- b\n"), version)
 
         self.assertEqual(response.status_code, 200)
@@ -319,7 +319,7 @@ class WorkspaceRoomTests(TestCase):
         self.assertEqual(first["tree"], second["tree"])
         self.assertEqual(DocumentState.objects.get(workspace=self.workspace).tree, first["tree"])
 
-    def test_the_state_goes_with_its_workspace(self):
+    def test_the_state_goes_with_its_notebook(self):
         version = self.save(tree_of("- one\n"), None).json()["version"]
 
         self.workspace.delete()
@@ -333,7 +333,7 @@ class WorkspaceRoomTests(TestCase):
         with (
             override_settings(SENTRY_DSN="https://public@example.invalid/1"),
             patch("sentry_sdk.capture_message") as report,
-            patch("workspaces.internal.FILE_MAX_BYTES", 8),
+            patch("notebooks.internal.FILE_MAX_BYTES", 8),
         ):
             too_large = self.save(tree_of("- longer than eight bytes\n"), version)
             malformed = self.save({"id": None}, version)
@@ -352,7 +352,7 @@ class WorkspaceRoomTests(TestCase):
         )
         self.assertEqual(
             [call.kwargs["tags"] for call in report.call_args_list],
-            [{"workspace.refusal": code} for code in codes],
+            [{"notebook.refusal": code} for code in codes],
         )
         self.assertEqual(len(store.history(self.workspace)), 2)
         self.assertFalse(DocumentState.objects.exists())

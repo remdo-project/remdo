@@ -11,12 +11,12 @@ import { accountNotes } from './notes-api';
 const ACCOUNT_QUERY = [...NOTES_QUERY_KEY, 'me'] as const;
 // Under the notes key, so the account's change notice rereads it with the list.
 const SHARING_QUERY = [...NOTES_QUERY_KEY, 'sharing'] as const;
-/** Mirrors WORKSPACE_NAME_MAX_LENGTH in backend/workspaces/models.py. */
+/** Mirrors NOTEBOOK_NAME_MAX_LENGTH in backend/notebooks/models.py. */
 export const NOTEBOOK_NAME_MAX_LENGTH = 200;
 
 type NotebookSharing = components['schemas']['NotebookSharing'];
 export type NotebookMember = components['schemas']['NotebookMember'];
-export type NotebookContact = components['schemas']['DocumentContact'];
+export type NotebookContact = components['schemas']['NotebookContact'];
 export type NotebookSharingStatus = 'private' | 'shared-by-you' | 'shared-with-you';
 export type MemberRole = components['schemas']['MemberRoleEnum'];
 export type NotebookLink = components['schemas']['NotebookLink'];

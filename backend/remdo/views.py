@@ -3,10 +3,10 @@ from django.middleware.csrf import get_token
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from drf_spectacular.utils import extend_schema
+from notebooks.models import Workspace
 from rest_framework import generics, permissions
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from workspaces.models import Workspace
 
 from .serializers import ConfigSerializer, CurrentUserSerializer, HealthSerializer
 

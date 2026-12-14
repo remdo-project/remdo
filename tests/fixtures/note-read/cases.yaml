@@ -1,7 +1,7 @@
 # Each case: a notebook document's text, the note to read named by its text (or README.md for the
 # document), Read's depth and whether it gives runs, and what it reads. A reference reads as
 # README.md for the document's path, as the ID it ends in when that's an ID the text writes, and as
-# cache otherwise. Python (backend/workspaces/test_read_cases.py) reads the file through the notes
+# cache otherwise. Python (backend/notebooks/test_read_cases.py) reads the file through the notes
 # API, the browser (src/headless/outline-tree/read-notes.spec.ts) its outline tree.
 
 - name: a document gives its notes' markers, numbers counted on past a body, and checked states

@@ -30,10 +30,16 @@ from django.contrib import admin
 from django.urls import include, path, re_path
 from django.views.decorators.http import require_safe
 from drf_spectacular.views import SpectacularAPIView
+from notebooks import git_http, text_format_api
+from notebooks import internal as notebook_rooms
+from notebooks.views import (
+    LinkedNotebookView,
+    NotebookLinkView,
+    NotebookMemberView,
+    NotebookShareView,
+    NotebookSharingListView,
+)
 from notes import views as notes
-from workspaces import git_http, text_format_api
-from workspaces import internal as workspace_rooms
-from workspaces import views as workspaces
 
 from . import internal, views
 from .app_page import app_page, home_page, keep_me_posted
@@ -84,14 +90,14 @@ urlpatterns = [
     path("api/config", views.ConfigView.as_view()),
     path("api/current-user", views.CurrentUserView.as_view()),
     path("api/mcp/current-user", mcp_user),
-    path("api/notebooks", workspaces.WorkspaceSharingListView.as_view()),
-    re_path(rf"^api/notebooks/{NOTEBOOK_ID}/access$", workspaces.WorkspaceShareView.as_view()),
+    path("api/notebooks", NotebookSharingListView.as_view()),
+    re_path(rf"^api/notebooks/{NOTEBOOK_ID}/access$", NotebookShareView.as_view()),
     re_path(
         rf"^api/notebooks/{NOTEBOOK_ID}/members/(?P<member_user_id>[0-9]+)$",
-        workspaces.WorkspaceMemberView.as_view(),
+        NotebookMemberView.as_view(),
     ),
-    re_path(rf"^api/notebooks/{NOTEBOOK_ID}/link$", workspaces.WorkspaceLinkView.as_view()),
-    re_path(rf"^api/linked-notebooks/{NOTEBOOK_ID}$", workspaces.LinkedNotebookView.as_view()),
+    re_path(rf"^api/notebooks/{NOTEBOOK_ID}/link$", NotebookLinkView.as_view()),
+    re_path(rf"^api/linked-notebooks/{NOTEBOOK_ID}$", LinkedNotebookView.as_view()),
     re_path(rf"^api/notebooks/{NOTEBOOK_ID}/tokens$", NotebookAccessTokenListView.as_view()),
     re_path(rf"^api/notebooks/{NOTEBOOK_ID}/apps$", NotebookAppAccessView.as_view()),
     path("api/notes", notes.CallView.as_view()),
@@ -100,11 +106,11 @@ urlpatterns = [
     path("internal/collaboration/session", internal.session_user),
     path(
         "internal/collaboration/notebooks/<str:workspace_id>/authorize",
-        internal.internal_only(workspace_rooms.authorize),
+        internal.internal_only(notebook_rooms.authorize),
     ),
     path(
         "internal/collaboration/notebooks/<str:workspace_id>/content",
-        internal.internal_only(workspace_rooms.content),
+        internal.internal_only(notebook_rooms.content),
     ),
     path("api/schema", SpectacularAPIView.as_view()),
     # A clone URL may end its notebook ID with any name, which names the folder Git clones into.

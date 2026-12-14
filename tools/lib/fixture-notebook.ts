@@ -13,7 +13,7 @@ export interface FixtureNotebook {
 /** Create notebooks holding fixture READMEs in one Django process. */
 export async function createFixtureNotebooks(notebooks: FixtureNotebook[]): Promise<void> {
   if (notebooks.length === 0) return;
-  const creating = execute('./tools/django.sh', ['create_fixture_workspaces']);
+  const creating = execute('./tools/django.sh', ['create_fixture_notebooks']);
   const stdin = creating.child.stdin!;
   // Django failing before it reads would otherwise crash this process with EPIPE; its
   // rejected exit carries the reason instead.

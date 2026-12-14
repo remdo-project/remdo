@@ -16,14 +16,14 @@ from .models import (
 NO_ACCOUNT = "no_account"
 
 
-class ShareDocumentErrorSerializer(serializers.Serializer):
+class ShareNotebookErrorSerializer(serializers.Serializer):
     email = serializers.ListField(child=serializers.CharField(), required=False)
     noAccount = serializers.BooleanField(
         required=False, help_text="Whether the rejection is that no account uses the address."
     )
 
 
-class DocumentContactSerializer(serializers.Serializer):
+class NotebookContactSerializer(serializers.Serializer):
     userId = serializers.CharField(source="pk", read_only=True)
     email = serializers.EmailField(read_only=True)
     name = serializers.CharField(source="get_full_name", read_only=True)
@@ -69,11 +69,11 @@ class NotebookSharingSerializer(serializers.ModelSerializer):
     members = serializers.SerializerMethodField()
     link = serializers.SerializerMethodField()
 
-    @extend_schema_field(DocumentContactSerializer(allow_null=True))
+    @extend_schema_field(NotebookContactSerializer(allow_null=True))
     def get_shared_by(self, workspace):
         if workspace.owner_id == self.context["request"].user.pk:
             return None
-        return DocumentContactSerializer(workspace.owner).data
+        return NotebookContactSerializer(workspace.owner).data
 
     @extend_schema_field(NotebookMemberSerializer(many=True))
     def get_members(self, workspace):

@@ -247,7 +247,7 @@ class UploadPackRequestTests(TestCase):
         self.assertEqual(response.status_code, 400)
 
     def test_a_request_expanding_past_the_limit_is_refused(self):
-        with patch("workspaces.git_http.MAX_REQUEST_BYTES", 64 * 1024):
+        with patch("notebooks.git_http.MAX_REQUEST_BYTES", 64 * 1024):
             response = self.upload_pack(self.head, encoding="gzip", haves=2000)
 
         self.assertEqual(response.status_code, 413)

@@ -10,12 +10,12 @@ from django.utils.dateformat import format as format_date
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from drf_spectacular.utils import OpenApiResponse, extend_schema
+from notebooks.models import Workspace
+from notebooks.views import NotebooksView
 from rest_framework import serializers, status
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from workspaces.models import Workspace
-from workspaces.views import WorkspacesView
 
 from .models import AccessToken, User
 
@@ -124,7 +124,7 @@ class AccessTokenCreateView(APIView):
 
 
 @method_decorator(never_cache, name="dispatch")
-class NotebookAccessTokenListView(WorkspacesView):
+class NotebookAccessTokenListView(NotebooksView):
     """The user's tokens that reach a notebook, for a client that can't show a token again."""
 
     authentication_classes = [SessionAuthentication]

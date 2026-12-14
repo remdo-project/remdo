@@ -1,5 +1,5 @@
 # Each case reads a Markdown source and gives the text of each of its notes in document order, as
-# Python's text_of (backend/workspaces/test_text_format.py) and TypeScript's textOf
+# Python's text_of (backend/notebooks/test_text_format.py) and TypeScript's textOf
 # (src/headless/text-format/text-format.spec.ts) write it: in canonical spelling, without marker or
 # checkbox, and without the strikethrough that checks a note with no checkbox.
 

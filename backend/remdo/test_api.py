@@ -8,7 +8,7 @@ from allauth.account.models import EmailAddress
 from django.conf import settings
 from django.core.management import call_command
 from django.test import Client, TestCase, override_settings
-from workspaces.models import Workspace
+from notebooks.models import Workspace
 
 
 @override_settings(ALLOWED_HOSTS=["testserver"], CSRF_TRUSTED_ORIGINS=["http://testserver"])
@@ -75,7 +75,7 @@ class AppFlowTests(TestCase):
         listed = [child["text"] for child in reopened.get("/api/notes/me").json()["children"]]
         self.assertIn("Research", listed)
 
-    def test_another_account_cannot_open_a_workspace_room(self):
+    def test_another_account_cannot_open_a_notebook_room(self):
         workspace = Workspace.objects.create(owner=self.owner, name="Private")
         self.sign_in("other@example.test", "Other-password-123")
         self.assertEqual(self.authorize(workspace.pk).status_code, 403)
@@ -173,8 +173,8 @@ class AppFlowTests(TestCase):
         self.assertTrue(
             self.client.get("/api/auth/browser/v1/auth/session").json()["data"]["user"]["is_staff"]
         )
-        other_workspace = Workspace.objects.create(owner=self.other, name="Other")
-        self.assertEqual(self.authorize(other_workspace.pk).status_code, 403)
+        other_notebook = Workspace.objects.create(owner=self.other, name="Other")
+        self.assertEqual(self.authorize(other_notebook.pk).status_code, 403)
         self.assertEqual(self.client.get("/admin/accounts/user/add/").status_code, 200)
         token = self.client.get("/api/config").json()["csrfToken"]
         response = self.client.post(

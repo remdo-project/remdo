@@ -41,7 +41,7 @@ function shown(node: unknown, ids: Set<string>): unknown {
   };
 }
 
-// Python reads the same cases from notebook files (backend/workspaces/test_read_cases.py).
+// Python reads the same cases from notebook files (backend/notebooks/test_read_cases.py).
 describe('read', () => {
   const cases = parse(readFileSync('tests/fixtures/note-read/cases.yaml', 'utf8')) as Case[];
 

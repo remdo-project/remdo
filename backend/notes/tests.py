@@ -2,8 +2,8 @@ from unittest.mock import patch
 
 from accounts.models import User
 from django.test import TestCase
-from workspaces import store
-from workspaces.models import Workspace, WorkspaceMember
+from notebooks import store
+from notebooks.models import Workspace, WorkspaceMember
 
 from . import service as notes
 
@@ -27,7 +27,7 @@ class AccountRootAndReferenceTests(TestCase):
     def ref(self, path=""):
         return f"{self.workspace.pk}/{path}" if path else self.workspace.pk
 
-    def test_references_name_the_account_root_workspaces_and_paths(self):
+    def test_references_name_the_account_root_notebooks_and_paths(self):
         self.write({"notes/a.md": "a\n"})
 
         for ref, kind in (
@@ -51,7 +51,7 @@ class AccountRootAndReferenceTests(TestCase):
             notes.read(self.owner, f"{self.workspace.pk}_k3x9")
         self.assertEqual(refusal.exception.code, "NOT_FOUND")
 
-    def test_the_account_root_lists_workspaces_by_name(self):
+    def test_the_account_root_lists_notebooks_by_name(self):
         user = User.objects.create_user("new@example.test", "New-password-123")
         self.assertEqual(
             [child["text"] for child in notes.read(user, depth=1)["children"]], ["My notebook"]
@@ -67,7 +67,7 @@ class AccountRootAndReferenceTests(TestCase):
             [child["text"] for child in root["children"]], ["Home", "My notebook", "Team"]
         )
 
-    def test_inserting_under_the_account_root_creates_a_workspace(self):
+    def test_inserting_under_the_account_root_creates_a_notebook(self):
         insert = {"op": "insert", "kind": "notebook", "text": "Team"}
 
         preview = notes.call(self.owner, [insert], dry_run=True)
@@ -82,7 +82,7 @@ class AccountRootAndReferenceTests(TestCase):
             ["My notebook", "Personal", "Team"],
         )
 
-    def test_a_new_workspace_may_come_with_its_document(self):
+    def test_a_new_notebook_may_come_with_its_document(self):
         result = notes.call(
             self.owner, [{"op": "insert", "kind": "notebook", "text": "Trip", "content": "- a\n"}]
         )
@@ -102,7 +102,7 @@ class AccountRootAndReferenceTests(TestCase):
 
         self.assertEqual(str(refusal.exception), "target: an account doesn't offer delete.")
 
-    def test_the_account_root_holds_only_workspaces(self):
+    def test_the_account_root_holds_only_notebooks(self):
         for operation, code in (
             ({"op": "insert", "kind": "document", "text": "Plan"}, "INVALID_ARGUMENT"),
             ({"op": "insert", "kind": "notebook", "markdown": "- Plan\n"}, "INVALID_ARGUMENT"),
@@ -112,7 +112,7 @@ class AccountRootAndReferenceTests(TestCase):
                 notes.call(self.owner, [operation])
             self.assertEqual((refusal.exception.code, refusal.exception.index), (code, 0))
 
-    def test_a_call_stays_within_one_workspace(self):
+    def test_a_call_stays_within_one_notebook(self):
         other = Workspace.objects.create(name="Other", owner=self.owner)
         self.write({"a.md": "a\n"})
 
@@ -127,7 +127,7 @@ class AccountRootAndReferenceTests(TestCase):
                 notes.call(self.owner, operations)
             self.assertEqual(refusal.exception.code, "INVALID_ARGUMENT")
 
-    def test_other_users_workspaces_are_not_found(self):
+    def test_other_users_notebooks_are_not_found(self):
         other = User.objects.create_user("other@example.test", "Other-password-123")
 
         for attempt in (
@@ -151,7 +151,7 @@ class AccountRootAndReferenceTests(TestCase):
         notify.assert_called_once_with({self.owner.pk})
 
 
-class WorkspaceMemberTests(TestCase):
+class NotebookMemberTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.owner = User.objects.create_user("owner@example.test", "Owner-password-123")
@@ -163,7 +163,7 @@ class WorkspaceMemberTests(TestCase):
         for user in (self.member, self.other):
             WorkspaceMember.objects.create(workspace=self.workspace, user=user)
 
-    def test_members_see_the_workspace_listed_once_beside_their_own(self):
+    def test_members_see_the_notebook_listed_once_beside_their_own(self):
         Workspace.objects.create(name="Home", owner=self.member)
 
         for user, names in (
@@ -174,14 +174,14 @@ class WorkspaceMemberTests(TestCase):
                 children = notes.read(user, depth=1)["children"]
                 self.assertEqual([child["text"] for child in children], names)
 
-    def test_a_change_within_the_workspace_notifies_nobody(self):
+    def test_a_change_within_the_notebook_notifies_nobody(self):
         readme = f"{self.workspace.pk}/README.md"
         edit = {"op": "setContent", "target": readme, "content": "- b\n"}
         with patch("notes.service.notify_document_list_changed") as notify:
             notes.call(self.member, [edit], {readme: None})
         notify.assert_not_called()
 
-    def test_a_member_changes_the_workspace_but_only_its_owner_deletes_it(self):
+    def test_a_member_changes_the_notebook_but_only_its_owner_deletes_it(self):
         rename = {"op": "setText", "target": self.workspace.pk, "text": "Crew"}
         delete = {"op": "delete", "target": self.workspace.pk, "withChildren": True}
 

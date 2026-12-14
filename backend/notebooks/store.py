@@ -1,4 +1,4 @@
-"""Workspace files and history: the only module that writes workspace files."""
+"""Notebook files and history: the only module that writes notebook files."""
 
 import hashlib
 import stat
@@ -14,7 +14,7 @@ from dulwich.objects import Blob, Commit, ShaFile, Tree, sha_to_hex
 
 from .models import FILE_MAX_BYTES, PATH_MAX_LENGTH, GitObject, Workspace
 
-# A workspace's one document, until multi-file workspaces return.
+# A notebook's one document, until multi-file notebooks return.
 README = "README.md"
 START_MESSAGE = "Start the notebook"
 CONTINUE_WITHIN = timedelta(minutes=2)
@@ -91,7 +91,7 @@ def normalize_path(path):
     if any(unicodedata.category(char) == "Cs" for char in path):
         raise InvalidPath("Path must be valid Unicode text.")
     # Windows measures paths in UTF-16 units; the limit leaves room within its default
-    # 260-unit maximum for the folder a workspace is cloned into.
+    # 260-unit maximum for the folder a notebook is cloned into.
     if not path or len(path.encode("utf-16-le")) // 2 > PATH_MAX_LENGTH:
         raise InvalidPath(f"Path must have 1 to {PATH_MAX_LENGTH} characters.")
     if any(unicodedata.category(char) == "Cc" or char in WINDOWS_FORBIDDEN_CHARS for char in path):
@@ -113,7 +113,7 @@ def normalize_path(path):
 
 
 def normalize_folder(path):
-    """Normalize a folder path, where "" is the whole workspace."""
+    """Normalize a folder path, where "" is the whole notebook."""
     return normalize_path(path) if path else ""
 
 
@@ -166,7 +166,7 @@ class Listing:
 
 
 def under(path, folder):
-    """Whether `path` is inside `folder`, where "" is the whole workspace."""
+    """Whether `path` is inside `folder`, where "" is the whole notebook."""
     return not folder or path.startswith(f"{folder}/")
 
 
@@ -207,7 +207,7 @@ def commit(workspace, author, message, changes, folders=None, continuing=False):
 
 @transaction.atomic
 def _apply(workspace, author, message, prepared, folders, continuing):
-    # Serializes commits per workspace: a row lock on PostgreSQL, and SQLite's IMMEDIATE
+    # Serializes commits per notebook: a row lock on PostgreSQL, and SQLite's IMMEDIATE
     # transactions already allow one writer at a time.
     locked = Workspace.objects.select_for_update().get(pk=workspace.pk)
     files = _blobs_at(locked, locked.head) if locked.head else {}
@@ -514,7 +514,7 @@ def _head_files(workspace):
 
 
 def _lock(workspace):
-    """Lock the workspace row and return its head, so a continuing commit can't drop the open
+    """Lock the notebook row and return its head, so a continuing commit can't drop the open
     head's trees while the caller reads them."""
     return (
         Workspace.objects.select_for_update()
@@ -553,7 +553,7 @@ class Revision:
 
 
 def history(workspace):
-    """The workspace's revisions, newest first. Reading doesn't seal the open head."""
+    """The notebook's revisions, newest first. Reading doesn't seal the open head."""
     oid, head_open = Workspace.objects.values_list("head", "head_open").get(pk=workspace.pk)
     revisions = []
     while oid:

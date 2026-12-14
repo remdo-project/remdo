@@ -20,8 +20,8 @@ from django.db.migrations.executor import MigrationExecutor
 from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.urls import path as route
 from django.utils import timezone
+from notebooks.models import Workspace
 from remdo.base import EMAIL_SIGNUP_SETTINGS
-from workspaces.models import Workspace
 
 from .models import User
 from .views import LoginView
@@ -1244,8 +1244,8 @@ class VerifyExistingAddressesMigrationTests(TransactionTestCase):
         self.assertEqual(EmailAddress.objects.filter(email__iexact="cased@example.test").count(), 1)
 
 
-class StarterWorkspaceTests(TestCase):
-    def test_account_creation_supplies_one_workspace_and_updates_preserve_it(self):
+class StarterNotebookTests(TestCase):
+    def test_account_creation_supplies_one_notebook_and_updates_preserve_it(self):
         user = User.objects.create_user("starter@example.test", "password")
         workspace = Workspace.objects.get(owner=user)
         self.assertEqual(workspace.name, "My notebook")
@@ -1254,7 +1254,7 @@ class StarterWorkspaceTests(TestCase):
         user.save()
         self.assertEqual(list(Workspace.objects.filter(owner=user)), [workspace])
 
-    def test_saving_reconstructed_account_preserves_its_workspaces(self):
+    def test_saving_reconstructed_account_preserves_its_notebooks(self):
         user = User.objects.create_user("reconstructed@example.test", "password")
         workspace = Workspace.objects.get(owner=user)
         User(pk=user.pk, email=user.email, password=user.password, first_name="Changed").save()
@@ -1262,7 +1262,7 @@ class StarterWorkspaceTests(TestCase):
         self.assertEqual(user.first_name, "Changed")
         self.assertEqual(list(Workspace.objects.filter(owner=user)), [workspace])
 
-    def test_failed_workspace_creation_rolls_back_account(self):
+    def test_failed_notebook_creation_rolls_back_account(self):
         with patch(
             "django.db.models.query.QuerySet.create", side_effect=RuntimeError("unavailable")
         ):

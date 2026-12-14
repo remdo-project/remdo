@@ -6,7 +6,7 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
-from workspaces.models import CAN_VIEW, NO_ACCESS, Workspace
+from notebooks.models import CAN_VIEW, NO_ACCESS, Workspace
 
 from . import app_access
 from .access_tokens import LIMIT, issue

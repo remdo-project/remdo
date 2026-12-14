@@ -22,16 +22,16 @@ from .serializers import (
     NotebookMemberSerializer,
     NotebookSharingSerializer,
     SetNotebookLinkSerializer,
-    ShareDocumentErrorSerializer,
+    ShareNotebookErrorSerializer,
     ShareNotebookSerializer,
 )
 from .source import APPS_CAN_VIEW
 
 
-class WorkspacesView(generics.GenericAPIView):
+class NotebooksView(generics.GenericAPIView):
     permission_classes = [permissions.IsAuthenticated]
 
-    # Other users' workspaces are missing, as note operations refuse them.
+    # Other users' notebooks are missing, as note operations refuse them.
     def get_queryset(self):
         return Workspace.objects.accessible_to(self.request.user)
 
@@ -45,7 +45,7 @@ class WorkspacesView(generics.GenericAPIView):
 
 
 @method_decorator(never_cache, name="dispatch")
-class WorkspaceSharingListView(generics.ListAPIView, WorkspacesView):
+class NotebookSharingListView(generics.ListAPIView, NotebooksView):
     serializer_class = NotebookSharingSerializer
 
     def get_queryset(self):
@@ -53,14 +53,14 @@ class WorkspaceSharingListView(generics.ListAPIView, WorkspacesView):
 
 
 @method_decorator(never_cache, name="dispatch")
-class WorkspaceShareView(WorkspacesView):
+class NotebookShareView(NotebooksView):
     lookup_url_kwarg = "notebook_id"
     serializer_class = ShareNotebookSerializer
 
     @extend_schema(
         responses={
             200: NotebookMemberSerializer,
-            400: ShareDocumentErrorSerializer,
+            400: ShareNotebookErrorSerializer,
             429: OpenApiResponse(description="Too many lookups; try again later."),
         }
     )
@@ -91,7 +91,7 @@ class WorkspaceShareView(WorkspacesView):
 
 
 @method_decorator(never_cache, name="dispatch")
-class WorkspaceMemberView(WorkspacesView):
+class NotebookMemberView(NotebooksView):
     lookup_url_kwarg = "notebook_id"
     serializer_class = None
 
@@ -111,7 +111,7 @@ SETS_LINK = "Only the notebook's owner sets its link."
 
 
 @method_decorator(never_cache, name="dispatch")
-class WorkspaceLinkView(WorkspacesView):
+class NotebookLinkView(NotebooksView):
     lookup_url_kwarg = "notebook_id"
     serializer_class = SetNotebookLinkSerializer
 

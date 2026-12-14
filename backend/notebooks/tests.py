@@ -13,7 +13,7 @@ from . import store
 from .models import FILE_MAX_BYTES, GitObject, Workspace
 
 
-class WorkspaceStoreTests(TestCase):
+class NotebookStoreTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.owner = User.objects.create_user("owner@example.test", "Owner-password-123")
@@ -238,7 +238,7 @@ class WorkspaceStoreTests(TestCase):
             self.assertEqual(git("show", "HEAD~1:notes/a.md"), "a\n")
             self.assertEqual(git("ls-tree", "-r", "--name-only", "HEAD").split(), ["README.md"])
 
-    def test_deleting_a_workspace_deletes_its_history_and_leaves_others(self):
+    def test_deleting_a_notebook_deletes_its_history_and_leaves_others(self):
         other = Workspace.objects.create(name="Other", owner=self.owner)
         store.commit(other, self.owner, "", {"shared.md": (None, b"shared\n")})
         self.commit({"shared.md": b"shared\n", "own.md": b"own\n"})
@@ -249,7 +249,7 @@ class WorkspaceStoreTests(TestCase):
         self.assertFalse(GitObject.objects.exclude(workspace=other).exists())
         self.assertEqual(store.read(other, "shared.md").content, b"shared\n")
 
-    def test_deleting_an_account_deletes_its_workspaces_content(self):
+    def test_deleting_an_account_deletes_its_notebooks_content(self):
         self.commit({"a.md": b"private\n"})
 
         self.owner.delete()

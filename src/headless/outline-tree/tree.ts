@@ -1,4 +1,4 @@
-// The outline tree's JSON, shared with backend/workspaces/text_format.py (`to_json`, `from_json`).
+// The outline tree's JSON, shared with backend/notebooks/text_format.py (`to_json`, `from_json`).
 
 export type Mark = 'bold' | 'code' | 'italic' | 'strike' | 'underline';
 

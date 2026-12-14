@@ -12,8 +12,8 @@ from allauth.account.models import EmailAddress
 from django.core.management import call_command
 from django.db import IntegrityError
 from django.test import SimpleTestCase, TestCase, TransactionTestCase
-from workspaces import store
-from workspaces.models import Workspace, WorkspaceMember
+from notebooks import store
+from notebooks.models import Workspace, WorkspaceMember
 
 
 class DevelopmentUsersTests(TestCase):
@@ -145,13 +145,13 @@ class OfflineResetTests(SimpleTestCase):
         self.assertFalse(self.database.exists())
 
 
-class FixtureWorkspacesTests(TestCase):
-    def test_failed_batch_does_not_leave_partial_workspaces(self):
+class FixtureNotebooksTests(TestCase):
+    def test_failed_batch_does_not_leave_partial_notebooks(self):
         owner = User.objects.create_user("fixtures@example.test", "test-password")
         existing = Workspace.objects.create(owner=owner, id="existing", name="Keep")
         with self.assertRaises(IntegrityError):
             call_command(
-                "create_fixture_workspaces",
+                "create_fixture_notebooks",
                 stdin=io.StringIO(
                     json.dumps(
                         [
@@ -170,11 +170,11 @@ class FixtureWorkspacesTests(TestCase):
         existing.refresh_from_db()
         self.assertEqual(existing.name, "Keep")
 
-    def test_creates_workspaces_holding_their_readme_and_members(self):
+    def test_creates_notebooks_holding_their_readme_and_members(self):
         owner = User.objects.create_user("owner@example.test", "test-password")
         member = User.objects.create_user("member@example.test", "test-password")
         call_command(
-            "create_fixture_workspaces",
+            "create_fixture_notebooks",
             stdin=io.StringIO(
                 json.dumps(
                     [

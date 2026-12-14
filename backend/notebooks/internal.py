@@ -1,4 +1,4 @@
-"""The collaboration hub's loads and saves of a workspace's document (docs/architecture.md)."""
+"""The collaboration hub's loads and saves of a notebook's document (docs/architecture.md)."""
 
 import base64
 import json
@@ -84,10 +84,10 @@ def _refuse(reason):
         import sentry_sdk
 
         sentry_sdk.capture_message(
-            "Workspace room refused",
+            "Notebook room refused",
             level="warning",
-            tags={"workspace.refusal": reason},
-            fingerprint=["workspace-room-refused", reason],
+            tags={"notebook.refusal": reason},
+            fingerprint=["notebook-room-refused", reason],
         )
     return JsonResponse({"code": reason}, status=422)
 

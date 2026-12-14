@@ -447,7 +447,7 @@ test(`${hostedMode ? 'PostgreSQL' : 'SQLite'} document content survives restart 
     expect(docker('exec', hosted, 'python', '-c', `
 import django, sys
 django.setup()
-from workspaces.models import DocumentState
+from notebooks.models import DocumentState
 print(len(DocumentState.objects.get(workspace_id=sys.argv[1]).state) > 0)
 `, docId)).toBe('True');
   } finally {
@@ -512,7 +512,7 @@ test('MCP saves an outline through the gateway with a delegated token', async ()
     const read = await client.callTool({ name: 'read_document', arguments: { target: documentId } });
     expect(read.isError).not.toBe(true);
     expect((read.content as Array<{ text: string }>)[0]!.text).toContain('- [ ] Detail');
-    const persisted = docker('exec', hosted, 'python', 'manage.py', 'shell', '-c', `from workspaces import store; from workspaces.models import Workspace; print(b"Detail" in store.read(Workspace.objects.get(pk="${documentId}"), store.README).content)`).split('\n').at(-1);
+    const persisted = docker('exec', hosted, 'python', 'manage.py', 'shell', '-c', `from notebooks import store; from notebooks.models import Workspace; print(b"Detail" in store.read(Workspace.objects.get(pk="${documentId}"), store.README).content)`).split('\n').at(-1);
     expect(persisted).toBe('True');
   }
   finally {

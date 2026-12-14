@@ -4,7 +4,7 @@ from unittest import mock
 
 from django.test import TestCase
 from django.utils import timezone
-from workspaces.models import Workspace, WorkspaceMember
+from notebooks.models import Workspace, WorkspaceMember
 
 from . import access_tokens
 from .models import AccessToken, User

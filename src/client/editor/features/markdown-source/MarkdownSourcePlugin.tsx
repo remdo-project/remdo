@@ -15,7 +15,7 @@ import { writeTree } from './text-format-api';
 import './markdown-source.css';
 
 const OUTLINE_PAUSE_MS = 250;
-// FILE_MAX_BYTES in backend/workspaces/models.py (docs/specs/notebooks/store.md).
+// FILE_MAX_BYTES in backend/notebooks/models.py (docs/specs/notebooks/store.md).
 const FILE_MAX_BYTES = 10 * 1024 * 1024;
 const SOURCE_PAUSE_MS = 350;
 

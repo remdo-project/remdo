@@ -322,12 +322,6 @@ export interface components {
         CurrentUser: {
             readonly userId: string;
         };
-        DocumentContact: {
-            readonly userId: string;
-            /** Format: email */
-            readonly email: string;
-            readonly name: string;
-        };
         DocumentNote: {
             moreMatches?: boolean;
             ref: string;
@@ -450,6 +444,12 @@ export interface components {
              */
             role: components["schemas"]["AppRoleEnum"];
         };
+        NotebookContact: {
+            readonly userId: string;
+            /** Format: email */
+            readonly email: string;
+            readonly name: string;
+        };
         NotebookLink: {
             readonly role: components["schemas"]["LinkRoleEnum"];
             readonly key: string | null;
@@ -485,7 +485,7 @@ export interface components {
         NotebookRoleEnum: "owner" | "view" | "edit";
         NotebookSharing: {
             readonly id: string;
-            readonly sharedBy: components["schemas"]["DocumentContact"] | null;
+            readonly sharedBy: components["schemas"]["NotebookContact"] | null;
             /**
              * @description The caller's role.
              *
@@ -568,7 +568,7 @@ export interface components {
         SetNotebookLinkRequest: {
             role: components["schemas"]["LinkRoleEnum"];
         };
-        ShareDocumentError: {
+        ShareNotebookError: {
             email?: string[];
             /** @description Whether the rejection is that no account uses the address. */
             noAccount?: boolean;
@@ -731,7 +731,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ShareDocumentError"];
+                    "application/json": components["schemas"]["ShareNotebookError"];
                 };
             };
             /** @description Too many lookups; try again later. */

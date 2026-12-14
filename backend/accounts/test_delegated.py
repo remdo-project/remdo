@@ -11,7 +11,7 @@ from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.core.cache import cache
 from django.test import RequestFactory, TestCase, override_settings
-from workspaces.models import Workspace
+from notebooks.models import Workspace
 
 from .delegated import OIDCAdapter, mcp_resource, signing_key_pem
 from .models import SigningKey, User

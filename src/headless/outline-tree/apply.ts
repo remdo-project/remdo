@@ -336,7 +336,7 @@ function outlineAtoms(name: string | null, noteRuns: readonly Run[]): Atom[] {
 
 /**
  * The text the editor shows for an outline note's name and runs, a date as `dateLabel` writes it;
- * backend/workspaces/text_format.py `editor_text` reads notes the same way for search.
+ * backend/notebooks/text_format.py `editor_text` reads notes the same way for search.
  */
 export function noteText(name: string | null, runs: readonly Run[], dateLabel: (date: string) => string): string {
   return atomText(outlineAtoms(name, runs), dateLabel);

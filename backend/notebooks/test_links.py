@@ -4,7 +4,7 @@ from accounts.models import User
 from django.test import TestCase
 
 from .models import LINK_KEY_HEADER, Workspace, WorkspaceMember
-from .views import WorkspaceLinkView
+from .views import NotebookLinkView
 
 
 class NotebookLinkTests(TestCase):
@@ -18,10 +18,10 @@ class NotebookLinkTests(TestCase):
         self.workspace = Workspace.objects.create(name="Trip plan", owner=self.owner)
         WorkspaceMember.objects.create(workspace=self.workspace, user=self.member, role="view")
         self.link = f"/api/notebooks/{self.workspace.pk}/link"
-        patcher = patch("workspaces.views.notify_link_changed")
+        patcher = patch("notebooks.views.notify_link_changed")
         self.link_changed = patcher.start()
         self.addCleanup(patcher.stop)
-        list_patcher = patch("workspaces.views.notify_document_list_changed")
+        list_patcher = patch("notebooks.views.notify_document_list_changed")
         list_patcher.start()
         self.addCleanup(list_patcher.stop)
 
@@ -104,14 +104,14 @@ class NotebookLinkTests(TestCase):
             Workspace.objects.filter(pk=self.workspace.pk).update(link_key=concurrent)
             return "n" * 22
 
-        with patch("workspaces.views.link_key", issue_after_another_request):
+        with patch("notebooks.views.link_key", issue_after_another_request):
             link = self.set_link("view").json()
 
         self.assertEqual(link, {"role": "view", "key": concurrent})
         self.link_changed.assert_not_called()
 
     def test_no_access_and_reset_end_a_key_stored_after_the_read(self):
-        read = WorkspaceLinkView.owned
+        read = NotebookLinkView.owned
         stored_since = iter("st")
 
         def read_then_reset_elsewhere(view, refusal):
@@ -120,7 +120,7 @@ class NotebookLinkTests(TestCase):
             return workspace
 
         self.set_link("view")
-        with patch.object(WorkspaceLinkView, "owned", read_then_reset_elsewhere):
+        with patch.object(NotebookLinkView, "owned", read_then_reset_elsewhere):
             reset = self.reset_link().json()
             off = self.set_link("none").json()
 
@@ -132,14 +132,14 @@ class NotebookLinkTests(TestCase):
         )
 
     def test_a_notebook_deleted_since_the_read_is_not_found(self):
-        read = WorkspaceLinkView.owned
+        read = NotebookLinkView.owned
 
         def read_then_delete_elsewhere(view, refusal):
             workspace = read(view, refusal)
             Workspace.objects.filter(pk=workspace.pk).delete()
             return workspace
 
-        with patch.object(WorkspaceLinkView, "owned", read_then_delete_elsewhere):
+        with patch.object(NotebookLinkView, "owned", read_then_delete_elsewhere):
             self.assertEqual(self.set_link("view").status_code, 404)
 
     def test_only_the_owner_sets_or_resets_the_link(self):

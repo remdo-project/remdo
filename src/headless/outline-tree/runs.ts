@@ -3,7 +3,7 @@ import type { Mark, OutlineNote, Run } from './tree';
 // Python's reader (text_format.py) reads these rules from Markdown; Node applies them to editor
 // text so a tree read from the editor matches what its written text reads back as.
 
-/** The format's whitespace (docs/format.md), as WHITESPACE in backend/workspaces/text_format.py. */
+/** The format's whitespace (docs/format.md), as WHITESPACE in backend/notebooks/text_format.py. */
 export const WHITESPACE = '\t\n\v\f\r \u00A0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200A\u2028\u2029\u202F\u205F\u3000';
 export const isSpace = (char: string) => char.length === 1 && WHITESPACE.includes(char);
 
@@ -27,7 +27,7 @@ export function trimEnd(text: string): string {
 
 export const trim = (text: string) => (hasBom(text) ? trimEnd(trimStart(text)) : text.trim());
 
-// As NAME and _is_name in backend/workspaces/text_format.py.
+// As NAME and _is_name in backend/notebooks/text_format.py.
 const NAME = /^([\p{L}\p{M}\p{N}]+(?: +[\p{L}\p{M}\p{N}]+)*)::(?: |\n?$)/u;
 const EDGE_MARKS: readonly Mark[] = ['bold', 'italic', 'strike', 'underline'];
 const PROPERTIES = new Set(['id']);

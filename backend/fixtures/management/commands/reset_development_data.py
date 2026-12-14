@@ -8,7 +8,7 @@ from django.db import connection, transaction
 
 from fixtures.development import (
     DEVELOPMENT_USERS,
-    create_fixture_workspaces,
+    create_fixture_notebooks,
     development_notebooks,
 )
 
@@ -40,7 +40,7 @@ class Command(BaseCommand):
                 emails = [user["email"] for user in DEVELOPMENT_USERS.values()]
                 User.objects.filter(email__in=emails).delete()
                 call_command("setup_development_users")
-                create_fixture_workspaces(notebooks)
+                create_fixture_notebooks(notebooks)
         except Exception as exc:
             if force or connection.vendor != "sqlite":
                 raise

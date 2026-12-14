@@ -3,8 +3,8 @@ from pathlib import Path
 
 from accounts.models import User
 from django.db import transaction
-from workspaces import store
-from workspaces.models import Workspace, WorkspaceMember
+from notebooks import store
+from notebooks.models import Workspace, WorkspaceMember
 
 FIXTURE_MESSAGE = "Seed a development fixture"
 
@@ -44,13 +44,11 @@ def development_notebooks():
 
 
 @transaction.atomic
-def create_fixture_workspaces(workspaces):
-    emails = {fixture["email"] for fixture in workspaces}
-    emails.update(
-        member["email"] for fixture in workspaces for member in fixture.get("members", [])
-    )
+def create_fixture_notebooks(notebooks):
+    emails = {fixture["email"] for fixture in notebooks}
+    emails.update(member["email"] for fixture in notebooks for member in fixture.get("members", []))
     users = {user.email: user for user in User.objects.filter(email__in=emails)}
-    for fixture in workspaces:
+    for fixture in notebooks:
         owner = users[fixture["email"]]
         fields = {"id": fixture["id"]} if "id" in fixture else {}
         workspace = Workspace.objects.create(owner=owner, name=fixture["name"], **fields)

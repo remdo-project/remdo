@@ -63,11 +63,11 @@ class DocumentListNoticeTests(TestCase):
     def test_unreachable_hub_does_not_fail_the_committed_change(self):
         self.hub.shutdown()
         self.hub.server_close()
-        with self.assertLogs("workspaces.notices", "WARNING") as logs:
+        with self.assertLogs("notebooks.notices", "WARNING") as logs:
             self.share()
         self.assertEqual(
             logs.output,
-            ["WARNING:workspaces.notices:hub notice failed: /internal/document-list-changed"],
+            ["WARNING:notebooks.notices:hub notice failed: /internal/document-list-changed"],
         )
         self.assertTrue(
             WorkspaceMember.objects.filter(workspace=self.workspace, user=self.member).exists()
