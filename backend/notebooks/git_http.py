@@ -55,8 +55,8 @@ class _UploadPackHandler(UploadPackHandler):
 
 
 class _Backend(Backend):
-    def __init__(self, workspace, refs=None):
-        objects = store.SealedObjects(workspace, preload=refs is None)
+    def __init__(self, notebook, refs=None):
+        objects = store.SealedObjects(notebook, preload=refs is None)
         if refs is None:
             # A save after the client read the refs may have moved the head since, so any
             # sealed revision is a valid want. These refs are never advertised.
@@ -107,16 +107,16 @@ def _readable_notebook(request, notebook_id):
     # another notebook's token can be entered. It depends on the scope alone, revealing nothing.
     if access_token.notebook_id not in (None, notebook_id):
         return None, _challenge("This access token can't read this notebook.")
-    workspace = access_tokens.read(access_token, notebook_id)
-    if workspace is None:
+    notebook = access_tokens.read(access_token, notebook_id)
+    if notebook is None:
         return None, _plain(404, "Repository not found.")
-    return workspace, None
+    return notebook, None
 
 
 @never_cache
 @require_GET
 def info_refs(request, notebook_id):
-    workspace, refusal = _readable_notebook(request, notebook_id)
+    notebook, refusal = _readable_notebook(request, notebook_id)
     if refusal:
         return refusal
     service = request.GET.get("service")
@@ -125,14 +125,14 @@ def info_refs(request, notebook_id):
     if service != UPLOAD_PACK:
         return _plain(403, "RemDo serves Git's smart HTTP protocol only.")
     # The advertised head must never change, or the client's next pull wouldn't fast-forward.
-    head = store.seal(workspace)
+    head = store.seal(notebook)
     refs = {b"HEAD": b"ref: refs/heads/main", b"refs/heads/main": head.encode()}
     output = BytesIO()
     proto = Protocol(BytesIO().read, output.write)
     proto.write_pkt_line(f"# service={UPLOAD_PACK}\n".encode())
     proto.write_pkt_line(None)
     _UploadPackHandler(
-        _Backend(workspace, refs), ["/"], proto, stateless_rpc=True, advertise_refs=True
+        _Backend(notebook, refs), ["/"], proto, stateless_rpc=True, advertise_refs=True
     ).handle()
     return HttpResponse(
         output.getvalue(), content_type=f"application/x-{UPLOAD_PACK}-advertisement"
@@ -143,7 +143,7 @@ def info_refs(request, notebook_id):
 @never_cache
 @require_POST
 def upload_pack(request, notebook_id):
-    workspace, refusal = _readable_notebook(request, notebook_id)
+    notebook, refusal = _readable_notebook(request, notebook_id)
     if refusal:
         return refusal
     if request.content_type != f"application/x-{UPLOAD_PACK}-request":
@@ -156,7 +156,7 @@ def upload_pack(request, notebook_id):
     output = BytesIO()
     try:
         _UploadPackHandler(
-            _Backend(workspace),
+            _Backend(notebook),
             ["/"],
             ReceivableProtocol(_Limited(body).read, output.write),
             stateless_rpc=True,

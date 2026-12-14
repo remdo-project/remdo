@@ -122,12 +122,12 @@ class CurrentTreeTests(SimpleTestCase):
 
 class KeptTreeTests(TestCase):
     def test_a_notebook_deleted_meanwhile_keeps_no_tree(self):
-        workspace = models.Workspace.objects.create(
+        notebook = models.Notebook.objects.create(
             name="Gone", owner=User.objects.create_user("owner@example.test")
         )
-        models.Workspace.objects.filter(pk=workspace.pk).delete()
+        models.Notebook.objects.filter(pk=notebook.pk).delete()
 
-        with self.assertRaises(models.Workspace.DoesNotExist):
-            outline_tree.kept(workspace, tree_of("- a\n"), None)
+        with self.assertRaises(models.Notebook.DoesNotExist):
+            outline_tree.kept(notebook, tree_of("- a\n"), None)
 
         self.assertFalse(models.DocumentState.objects.exists())

@@ -14,7 +14,7 @@ from django.utils import timezone
 from dulwich.protocol import pkt_line
 
 from . import store
-from .models import Workspace, WorkspaceMember
+from .models import Notebook, NotebookMember
 
 
 class GitAccessTests(LiveServerTestCase):
@@ -23,8 +23,8 @@ class GitAccessTests(LiveServerTestCase):
     def setUp(self):
         self.owner = User.objects.create_user("owner@example.test", "Owner-password-123")
         self.member = User.objects.create_user("member@example.test", "Member-password-123")
-        self.workspace = Workspace.objects.create(name="Research notes", owner=self.owner)
-        WorkspaceMember.objects.create(workspace=self.workspace, user=self.member)
+        self.notebook = Notebook.objects.create(name="Research notes", owner=self.owner)
+        NotebookMember.objects.create(notebook=self.notebook, user=self.member)
         self.now = timezone.now()
         home = tempfile.TemporaryDirectory()
         self.addCleanup(home.cleanup)
@@ -42,10 +42,10 @@ class GitAccessTests(LiveServerTestCase):
     def save(self, text):
         """Save README.md as a live document's save does."""
         self.now += timedelta(seconds=10)
-        expected = store.read(self.workspace, store.README).blob_hash
+        expected = store.read(self.notebook, store.README).blob_hash
         with patch("django.utils.timezone.now", return_value=self.now):
             return store.commit(
-                self.workspace,
+                self.notebook,
                 self.owner,
                 "save",
                 {store.README: (expected, text.encode())},
@@ -54,9 +54,7 @@ class GitAccessTests(LiveServerTestCase):
 
     def url(self, token, notebook_id=None):
         host = self.live_server_url.removeprefix("http://")
-        return (
-            f"http://git:{token}@{host}/git/{notebook_id or self.workspace.pk}/research-notes.git"
-        )
+        return f"http://git:{token}@{host}/git/{notebook_id or self.notebook.pk}/research-notes.git"
 
     def git(self, *args, cwd=None):
         return subprocess.run(
@@ -83,7 +81,7 @@ class GitAccessTests(LiveServerTestCase):
         # The clone sealed the revision it fetched, so the next save starts a new one.
         latest = self.save("- one\n- two\n- three\n")
         self.assertEqual(
-            [revision.id for revision in store.history(self.workspace)][1], cloned_revision
+            [revision.id for revision in store.history(self.notebook)][1], cloned_revision
         )
 
         pull = self.git("pull", "--ff-only", cwd=clone)
@@ -156,15 +154,15 @@ class GitAccessTests(LiveServerTestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("remote: Invalid access token.", result.stderr)
             self.assertIn("Authentication failed", result.stderr)
-        for notebook_id in (self.workspace.pk, "missing"):
+        for notebook_id in (self.notebook.pk, "missing"):
             result = self.git("clone", self.url(outsider_token, notebook_id), "refused")
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("remote: Repository not found.", result.stderr)
 
     def test_a_one_notebook_token_reaches_only_that_notebook(self):
         self.save("- one\n")
-        other = Workspace.objects.create(name="Other", owner=self.owner)
-        token = access_tokens.issue(self.owner, "Backup", self.workspace.pk)
+        other = Notebook.objects.create(name="Other", owner=self.owner)
+        token = access_tokens.issue(self.owner, "Backup", self.notebook.pk)
 
         self.clone(token)
         for notebook_id in (other.pk, "missing"):
@@ -174,8 +172,8 @@ class GitAccessTests(LiveServerTestCase):
             self.assertIn("Authentication failed", result.stderr)
 
     def test_a_credential_helper_drops_a_token_refused_for_another_notebook(self):
-        other = Workspace.objects.create(name="Other", owner=self.owner)
-        token = access_tokens.issue(self.owner, "Backup", self.workspace.pk)
+        other = Notebook.objects.create(name="Other", owner=self.owner)
+        token = access_tokens.issue(self.owner, "Backup", self.notebook.pk)
         saved = self.home / "credentials"
         host = self.live_server_url.removeprefix("http://")
         saved.write_text(f"http://git:{token}@{host}\n")
@@ -192,8 +190,8 @@ class GitAccessTests(LiveServerTestCase):
 
     def test_a_token_reaches_nothing_its_user_can_no_longer_open(self):
         self.save("- one\n")
-        token = access_tokens.issue(self.member, "Laptop", self.workspace.pk)
-        WorkspaceMember.objects.filter(user=self.member).delete()
+        token = access_tokens.issue(self.member, "Laptop", self.notebook.pk)
+        NotebookMember.objects.filter(user=self.member).delete()
 
         result = self.git("clone", self.url(token), "refused")
 
@@ -203,8 +201,8 @@ class GitAccessTests(LiveServerTestCase):
 class UploadPackRequestTests(TestCase):
     def setUp(self):
         self.owner = User.objects.create_user("owner@example.test", "Owner-password-123")
-        self.workspace = Workspace.objects.create(name="Notes", owner=self.owner)
-        self.head = store.commit(self.workspace, self.owner, "", {store.README: (None, b"- a\n")})
+        self.notebook = Notebook.objects.create(name="Notes", owner=self.owner)
+        self.head = store.commit(self.notebook, self.owner, "", {store.README: (None, b"- a\n")})
         token = access_tokens.issue(self.owner, "Laptop")
         self.authorization = "Basic " + base64.b64encode(f"git:{token}".encode()).decode()
 
@@ -221,7 +219,7 @@ class UploadPackRequestTests(TestCase):
             request = gzip.compress(request)
             headers["Content-Encoding"] = "gzip"
         return self.client.post(
-            f"/git/{self.workspace.pk}.git/git-upload-pack",
+            f"/git/{self.notebook.pk}.git/git-upload-pack",
             request,
             content_type="application/x-git-upload-pack-request",
             headers=headers,
@@ -236,7 +234,7 @@ class UploadPackRequestTests(TestCase):
 
     def test_a_malformed_request_is_refused(self):
         response = self.client.post(
-            f"/git/{self.workspace.pk}.git/git-upload-pack",
+            f"/git/{self.notebook.pk}.git/git-upload-pack",
             pkt_line(f"want {self.head} side-band-64k thin-pack ofs-delta shallow\n".encode())
             + pkt_line(b"deepen many\n")
             + pkt_line(None),
@@ -254,7 +252,7 @@ class UploadPackRequestTests(TestCase):
 
     def test_a_corrupt_gzip_body_is_refused(self):
         response = self.client.post(
-            f"/git/{self.workspace.pk}.git/git-upload-pack",
+            f"/git/{self.notebook.pk}.git/git-upload-pack",
             b"not gzip",
             content_type="application/x-git-upload-pack-request",
             headers={"Authorization": self.authorization, "Content-Encoding": "gzip"},
@@ -264,10 +262,10 @@ class UploadPackRequestTests(TestCase):
 
     def test_a_save_after_the_refs_were_read_leaves_the_advertised_head_fetchable(self):
         store.commit(
-            self.workspace,
+            self.notebook,
             self.owner,
             "save",
-            {store.README: (store.read(self.workspace, store.README).blob_hash, b"- b\n")},
+            {store.README: (store.read(self.notebook, store.README).blob_hash, b"- b\n")},
             continuing=True,
         )
 

@@ -3,7 +3,7 @@ import math
 from accounts.models import User
 from django.test import TestCase
 from notebooks import store
-from notebooks.models import Workspace, WorkspaceMember
+from notebooks.models import Notebook, NotebookMember
 from notebooks.source import CANT_HOLD, open_call
 from notes import service as notes
 
@@ -15,7 +15,7 @@ class PublishedToolTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(email="published@example.test")
 
-    def workspace(self, content=""):
+    def notebook(self, content=""):
         operation = {"op": "insert", "kind": "notebook", "text": "Doc", "content": content}
         return notes.call(self.user, [operation])["results"][0]["ref"]
 
@@ -28,7 +28,7 @@ class PublishedToolTests(TestCase):
         return open_call(self.user, document_id).note_at("README.md").content.decode()
 
     def test_reads_each_notes_own_marker_and_body_linking_only_notes_with_ids(self):
-        document_id = self.workspace(
+        document_id = self.notebook(
             "- Trip\n  1. Passport\n  2. Tickets\n     - [x] Booked\n\n       Seat *14C*\n"
             "- named:: [Visa] \\\\\n"
         )
@@ -48,11 +48,11 @@ class PublishedToolTests(TestCase):
             "- Trip\n  1. Passport\n  1. Tickets *(1 child not shown)*\n"
             f"- named:: \\[Visa\\] \\\\\n- [Hotel](/n/{hotel})",
         )
-        self.assertEqual(self.read(self.workspace("# Plan\n\n- Scope\n")), "- Plan\n  - Scope")
+        self.assertEqual(self.read(self.notebook("# Plan\n\n- Scope\n")), "- Plan\n  - Scope")
 
     def test_appends_in_the_parents_list_type_and_identifies_only_the_returned_notes(self):
-        document_id = self.workspace("1. First\n")
-        revisions = len(list(store.history(Workspace.objects.get(pk=document_id))))
+        document_id = self.notebook("1. First\n")
+        revisions = len(list(store.history(Notebook.objects.get(pk=document_id))))
         returned = published.append_children(
             self.user,
             document_id,
@@ -69,11 +69,11 @@ class PublishedToolTests(TestCase):
             f"3. ~~Th\ufffdird~~\n    - id:: {returned[1]}\n",
         )
         self.assertEqual(
-            len(list(store.history(Workspace.objects.get(pk=document_id)))), revisions + 1
+            len(list(store.history(Notebook.objects.get(pk=document_id)))), revisions + 1
         )
 
     def test_refuses_notes_nested_deeper_than_the_text_format_holds(self):
-        document_id = self.workspace()
+        document_id = self.notebook()
         for parents in (199, 999):
             note = {"text": "Leaf"}
             for _ in range(parents):
@@ -84,7 +84,7 @@ class PublishedToolTests(TestCase):
         self.assertEqual(self.file(document_id), "")
 
     def test_converts_list_children_only_when_they_change_and_refuses_a_note_without_any(self):
-        document_id = self.workspace()
+        document_id = self.notebook()
         [trip, visa] = published.append_children(
             self.user,
             document_id,
@@ -122,14 +122,14 @@ class PublishedToolTests(TestCase):
             ("1. [ ] a\n2. [ ] b\n", "1. [ ] a\n2. [ ] b\n3. [ ] c\n"),
             ("- [ ] a\n- b\n", "- [ ] a\n- b\n- c\n"),
         ]:
-            document_id = self.workspace(content)
+            document_id = self.notebook(content)
             [note] = published.append_children(self.user, document_id, None, [{"text": "c"}])
             self.assertEqual(
                 self.file(document_id), appended.replace("c\n", f"c\n    - id:: {note}\n")
             )
 
     def test_converting_to_numbers_keeps_each_numbers_start(self):
-        document_id = self.workspace()
+        document_id = self.notebook()
         [trip] = published.append_children(self.user, document_id, None, [{"text": "Trip"}])
         notes.call(
             self.user,
@@ -145,7 +145,7 @@ class PublishedToolTests(TestCase):
         self.assertEqual(self.file(document_id), f"- Trip\n    - id:: {trip}\n    3. a\n    4. b\n")
 
     def test_refuses_notes_the_format_would_read_differently(self):
-        document_id = self.workspace()
+        document_id = self.notebook()
         with self.assertRaises(OperationError) as refused:
             published.append_children(
                 self.user,
@@ -162,11 +162,11 @@ class PublishedToolTests(TestCase):
         self.assertEqual(str(refused.exception), f"notes: {CANT_HOLD}")
 
     def test_a_viewer_reads_a_document_and_every_change_is_refused(self):
-        document_id = self.workspace("- Trip\n  - Visa\n")
+        document_id = self.notebook("- Trip\n  - Visa\n")
         published.append_children(self.user, document_id, None, [{"text": "Hotel"}])
         before = self.file(document_id)
         viewer = User.objects.create_user(email="viewer@example.test")
-        WorkspaceMember.objects.create(workspace_id=document_id, user=viewer, role="view")
+        NotebookMember.objects.create(notebook_id=document_id, user=viewer, role="view")
 
         self.assertIn("Hotel", published.read_document(viewer, document_id, None, 1, str))
         for change in (
@@ -178,4 +178,4 @@ class PublishedToolTests(TestCase):
                 change()
             self.assertEqual(refusal.exception.code, "PERMISSION_DENIED")
         self.assertEqual(self.file(document_id), before)
-        self.assertEqual(Workspace.objects.get(pk=document_id).name, "Doc")
+        self.assertEqual(Notebook.objects.get(pk=document_id).name, "Doc")

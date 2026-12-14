@@ -1,3 +1,4 @@
 backend/accounts/migrations/0001_initial.py linguist-generated=true
-backend/documents/migrations/0001_initial.py linguist-generated=true
+backend/accounts/migrations/0002_initial.py linguist-generated=true
+backend/notebooks/migrations/0001_initial.py linguist-generated=true
 src/platform/http/*-schema.d.ts linguist-generated=true

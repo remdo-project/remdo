@@ -1,9 +1,9 @@
 from django.contrib import admin
 
-from .models import Workspace
+from .models import Notebook
 
 
-@admin.register(Workspace)
+@admin.register(Notebook)
 class NotebookAdmin(admin.ModelAdmin):
     list_display = ("id", "name", "owner")
     list_select_related = ("owner",)

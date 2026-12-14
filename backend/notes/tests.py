@@ -3,7 +3,7 @@ from unittest.mock import patch
 from accounts.models import User
 from django.test import TestCase
 from notebooks import store
-from notebooks.models import Workspace, WorkspaceMember
+from notebooks.models import Notebook, NotebookMember
 
 from . import service as notes
 
@@ -14,18 +14,18 @@ class AccountRootAndReferenceTests(TestCase):
         cls.owner = User.objects.create_user("owner@example.test", "Owner-password-123")
 
     def setUp(self):
-        self.workspace = Workspace.objects.create(name="Personal", owner=self.owner)
+        self.notebook = Notebook.objects.create(name="Personal", owner=self.owner)
 
     def write(self, files):
         store.commit(
-            self.workspace,
+            self.notebook,
             self.owner,
             "",
             {path: (None, content.encode()) for path, content in files.items()},
         )
 
     def ref(self, path=""):
-        return f"{self.workspace.pk}/{path}" if path else self.workspace.pk
+        return f"{self.notebook.pk}/{path}" if path else self.notebook.pk
 
     def test_references_name_the_account_root_notebooks_and_paths(self):
         self.write({"notes/a.md": "a\n"})
@@ -41,14 +41,14 @@ class AccountRootAndReferenceTests(TestCase):
                 self.assertEqual((node["ref"], node["kind"]), (ref, kind))
 
     def test_malformed_references_are_refused(self):
-        for ref in ("", "/a.md", f"{self.workspace.pk}/", f"{self.workspace.pk}_"):
+        for ref in ("", "/a.md", f"{self.notebook.pk}/", f"{self.notebook.pk}_"):
             with self.subTest(ref=ref), self.assertRaises(notes.Refusal) as refusal:
                 notes.read(self.owner, ref)
             self.assertEqual(refusal.exception.code, "INVALID_ARGUMENT")
 
     def test_an_id_no_note_has_is_not_found(self):
         with self.assertRaises(notes.Refusal) as refusal:
-            notes.read(self.owner, f"{self.workspace.pk}_k3x9")
+            notes.read(self.owner, f"{self.notebook.pk}_k3x9")
         self.assertEqual(refusal.exception.code, "NOT_FOUND")
 
     def test_the_account_root_lists_notebooks_by_name(self):
@@ -57,7 +57,7 @@ class AccountRootAndReferenceTests(TestCase):
             [child["text"] for child in notes.read(user, depth=1)["children"]], ["My notebook"]
         )
         for name in ("Team", "Home"):
-            Workspace.objects.create(name=name, owner=user)
+            Notebook.objects.create(name=name, owner=user)
 
         root = notes.read(user, depth=1)
 
@@ -71,10 +71,10 @@ class AccountRootAndReferenceTests(TestCase):
         insert = {"op": "insert", "kind": "notebook", "text": "Team"}
 
         preview = notes.call(self.owner, [insert], dry_run=True)
-        self.assertEqual(Workspace.objects.filter(owner=self.owner).count(), 2)
+        self.assertEqual(Notebook.objects.filter(owner=self.owner).count(), 2)
 
         result = notes.call(self.owner, [insert])
-        [created] = Workspace.objects.filter(owner=self.owner, name="Team")
+        [created] = Notebook.objects.filter(owner=self.owner, name="Team")
         self.assertEqual(result["results"], [{"ref": created.pk, "kind": "notebook"}])
         self.assertTrue(preview["dryRun"])
         self.assertEqual(
@@ -88,12 +88,12 @@ class AccountRootAndReferenceTests(TestCase):
         )
 
         [created] = result["results"]
-        workspace = Workspace.objects.get(pk=created["ref"])
-        self.assertEqual(store.read(workspace, "README.md").content, b"- a\n")
-        self.assertEqual(result["revision"], workspace.head)
+        notebook = Notebook.objects.get(pk=created["ref"])
+        self.assertEqual(store.read(notebook, "README.md").content, b"- a\n")
+        self.assertEqual(result["revision"], notebook.head)
         self.assertEqual(
             [(change["ref"], change["change"]) for change in result["changes"]],
-            [(workspace.pk, "added"), (f"{workspace.pk}/README.md", "added")],
+            [(notebook.pk, "added"), (f"{notebook.pk}/README.md", "added")],
         )
 
     def test_refusals_name_the_account_root_as_an_account(self):
@@ -113,7 +113,7 @@ class AccountRootAndReferenceTests(TestCase):
             self.assertEqual((refusal.exception.code, refusal.exception.index), (code, 0))
 
     def test_a_call_stays_within_one_notebook(self):
-        other = Workspace.objects.create(name="Other", owner=self.owner)
+        other = Notebook.objects.create(name="Other", owner=self.owner)
         self.write({"a.md": "a\n"})
 
         for operations in (
@@ -159,12 +159,12 @@ class NotebookMemberTests(TestCase):
         cls.other = User.objects.create_user("other@example.test", "Other-password-123")
 
     def setUp(self):
-        self.workspace = Workspace.objects.create(name="Team", owner=self.owner)
+        self.notebook = Notebook.objects.create(name="Team", owner=self.owner)
         for user in (self.member, self.other):
-            WorkspaceMember.objects.create(workspace=self.workspace, user=user)
+            NotebookMember.objects.create(notebook=self.notebook, user=user)
 
     def test_members_see_the_notebook_listed_once_beside_their_own(self):
-        Workspace.objects.create(name="Home", owner=self.member)
+        Notebook.objects.create(name="Home", owner=self.member)
 
         for user, names in (
             (self.owner, ["My notebook", "Team"]),
@@ -175,23 +175,23 @@ class NotebookMemberTests(TestCase):
                 self.assertEqual([child["text"] for child in children], names)
 
     def test_a_change_within_the_notebook_notifies_nobody(self):
-        readme = f"{self.workspace.pk}/README.md"
+        readme = f"{self.notebook.pk}/README.md"
         edit = {"op": "setContent", "target": readme, "content": "- b\n"}
         with patch("notes.service.notify_document_list_changed") as notify:
             notes.call(self.member, [edit], {readme: None})
         notify.assert_not_called()
 
     def test_a_member_changes_the_notebook_but_only_its_owner_deletes_it(self):
-        rename = {"op": "setText", "target": self.workspace.pk, "text": "Crew"}
-        delete = {"op": "delete", "target": self.workspace.pk, "withChildren": True}
+        rename = {"op": "setText", "target": self.notebook.pk, "text": "Crew"}
+        delete = {"op": "delete", "target": self.notebook.pk, "withChildren": True}
 
         self.assertEqual(
-            notes.read(self.member, self.workspace.pk, depth=0)["operations"], ["read", "setText"]
+            notes.read(self.member, self.notebook.pk, depth=0)["operations"], ["read", "setText"]
         )
         with patch("notes.service.notify_document_list_changed") as notify:
             notes.call(self.member, [rename])
         notify.assert_called_once_with({self.owner.pk, self.member.pk, self.other.pk})
-        self.assertEqual(Workspace.objects.get(pk=self.workspace.pk).name, "Crew")
+        self.assertEqual(Notebook.objects.get(pk=self.notebook.pk).name, "Crew")
         with self.assertRaises(notes.Refusal) as refusal:
             notes.call(self.member, [delete])
         self.assertEqual(refusal.exception.code, "INVALID_ARGUMENT")
@@ -199,4 +199,4 @@ class NotebookMemberTests(TestCase):
         with patch("notes.service.notify_document_list_changed") as notify:
             notes.call(self.owner, [delete])
         notify.assert_called_once_with({self.owner.pk, self.member.pk, self.other.pk})
-        self.assertFalse(Workspace.objects.filter(pk=self.workspace.pk).exists())
+        self.assertFalse(Notebook.objects.filter(pk=self.notebook.pk).exists())

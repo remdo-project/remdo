@@ -105,11 +105,11 @@ urlpatterns = [
     path("api/text-format/write", text_format_api.WriteView.as_view()),
     path("internal/collaboration/session", internal.session_user),
     path(
-        "internal/collaboration/notebooks/<str:workspace_id>/authorize",
+        "internal/collaboration/notebooks/<str:notebook_id>/authorize",
         internal.internal_only(notebook_rooms.authorize),
     ),
     path(
-        "internal/collaboration/notebooks/<str:workspace_id>/content",
+        "internal/collaboration/notebooks/<str:notebook_id>/content",
         internal.internal_only(notebook_rooms.content),
     ),
     path("api/schema", SpectacularAPIView.as_view()),

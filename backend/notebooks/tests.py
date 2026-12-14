@@ -10,7 +10,7 @@ from dulwich.objects import Blob, ShaFile
 from dulwich.repo import Repo
 
 from . import store
-from .models import FILE_MAX_BYTES, GitObject, Workspace
+from .models import FILE_MAX_BYTES, GitObject, Notebook
 
 
 class NotebookStoreTests(TestCase):
@@ -19,21 +19,21 @@ class NotebookStoreTests(TestCase):
         cls.owner = User.objects.create_user("owner@example.test", "Owner-password-123")
 
     def setUp(self):
-        self.workspace = Workspace.objects.create(name="Personal", owner=self.owner)
+        self.notebook = Notebook.objects.create(name="Personal", owner=self.owner)
 
     def commit(self, changes, expected=None, message=""):
         """Commit, expecting each changed file as it currently is unless told otherwise."""
         if expected is None:
-            expected = {path: store.read(self.workspace, path).blob_hash for path in changes}
+            expected = {path: store.read(self.notebook, path).blob_hash for path in changes}
         return store.commit(
-            self.workspace,
+            self.notebook,
             self.owner,
             message,
             {path: (expected[path], content) for path, content in changes.items()},
         )
 
     def content(self, path):
-        return store.read(self.workspace, path).content
+        return store.read(self.notebook, path).content
 
     def test_content_round_trips_byte_exact(self):
         files = {
@@ -48,14 +48,14 @@ class NotebookStoreTests(TestCase):
         for path, content in files.items():
             with self.subTest(path=path):
                 self.assertEqual(self.content(path), content)
-        self.assertEqual(list(store.list_paths(self.workspace).files), sorted(files))
+        self.assertEqual(list(store.list_paths(self.notebook).files), sorted(files))
 
     def test_identical_content_is_stored_once(self):
         self.commit({"a.md": b"same\n", "b.md": b"same\n"})
         self.commit({"c.md": b"same\n"})
 
         self.assertEqual(
-            GitObject.objects.filter(workspace=self.workspace, type=Blob.type_num).count(), 1
+            GitObject.objects.filter(notebook=self.notebook, type=Blob.type_num).count(), 1
         )
 
     def test_files_over_the_size_limit_are_rejected(self):
@@ -66,9 +66,9 @@ class NotebookStoreTests(TestCase):
 
     def test_changed_file_is_refused_and_nothing_written(self):
         self.commit({"a.md": b"one\n"})
-        read = store.read(self.workspace, "a.md")
+        read = store.read(self.notebook, "a.md")
         self.commit({"a.md": b"two\n"})
-        revisions = store.history(self.workspace)
+        revisions = store.history(self.notebook)
 
         with self.assertRaises(store.StaleFile):
             self.commit(
@@ -78,10 +78,10 @@ class NotebookStoreTests(TestCase):
 
         self.assertEqual(self.content("a.md"), b"two\n")
         self.assertIsNone(self.content("b.md"))
-        self.assertEqual(store.history(self.workspace), revisions)
+        self.assertEqual(store.history(self.notebook), revisions)
 
     def test_file_created_since_read_is_refused(self):
-        missing = store.read(self.workspace, "a.md")
+        missing = store.read(self.notebook, "a.md")
         self.commit({"a.md": b"theirs\n"})
 
         with self.assertRaises(store.StaleFile):
@@ -89,21 +89,21 @@ class NotebookStoreTests(TestCase):
 
     def test_commits_to_other_files_dont_conflict(self):
         self.commit({"a.md": b"one\n"})
-        read = store.read(self.workspace, "a.md")
+        read = store.read(self.notebook, "a.md")
         other = self.commit({"b.md": b"other\n"})
 
         mine = self.commit({"a.md": b"mine\n"}, expected={"a.md": read.blob_hash})
 
-        self.assertEqual([r.id for r in store.history(self.workspace)][:2], [mine, other])
+        self.assertEqual([r.id for r in store.history(self.notebook)][:2], [mine, other])
         self.assertEqual(
-            store.files_at(self.workspace, mine), {"a.md": b"mine\n", "b.md": b"other\n"}
+            store.files_at(self.notebook, mine), {"a.md": b"mine\n", "b.md": b"other\n"}
         )
 
     def test_file_added_or_changed_under_a_listed_folder_is_refused(self):
         self.commit({"notes/a.md": b"a\n", "notesbook.md": b"beside, not under\n"})
-        listed = store.list_paths(self.workspace, "notes")
+        listed = store.list_paths(self.notebook, "notes")
         self.commit({"notesbook.md": b"changed\n"})
-        self.assertEqual(store.list_paths(self.workspace, "notes"), listed)
+        self.assertEqual(store.list_paths(self.notebook, "notes"), listed)
         self.assertEqual(list(listed.files), ["notes/a.md"])
 
         for change in ({"notes/b.md": b"added\n"}, {"notes/a.md": b"changed\n"}):
@@ -111,22 +111,22 @@ class NotebookStoreTests(TestCase):
                 self.commit(change)
                 with self.assertRaises(store.StaleFile):
                     store.commit(
-                        self.workspace,
+                        self.notebook,
                         self.owner,
                         "",
                         {"notes/c.md": (None, b"mine\n")},
                         folders={"notes": listed.version},
                     )
                 self.assertIsNone(self.content("notes/c.md"))
-                listed = store.list_paths(self.workspace, "notes")
+                listed = store.list_paths(self.notebook, "notes")
 
     def test_delete_keeps_history(self):
         first = self.commit({"a.md": b"kept in history\n"})
         second = self.commit({"a.md": None})
 
         self.assertIsNone(self.content("a.md"))
-        self.assertEqual(store.files_at(self.workspace, first), {"a.md": b"kept in history\n"})
-        self.assertEqual(store.files_at(self.workspace, second), {})
+        self.assertEqual(store.files_at(self.notebook, first), {"a.md": b"kept in history\n"})
+        self.assertEqual(store.files_at(self.notebook, second), {})
 
     def test_every_revision_rebuilds_from_history(self):
         steps = [
@@ -147,9 +147,9 @@ class NotebookStoreTests(TestCase):
 
         for revision, files in revisions:
             with self.subTest(revision=revision):
-                self.assertEqual(store.files_at(self.workspace, revision), files)
+                self.assertEqual(store.files_at(self.notebook, revision), files)
         self.assertEqual(
-            {path: self.content(path) for path in list(store.list_paths(self.workspace).files)},
+            {path: self.content(path) for path in list(store.list_paths(self.notebook).files)},
             expected,
         )
 
@@ -199,9 +199,9 @@ class NotebookStoreTests(TestCase):
                 self.commit(changes)
 
         renamed = self.commit({"Notes.md": None, "notes.md": b"a\n"})
-        self.assertEqual(list(store.list_paths(self.workspace).files), ["dir/x.md", "notes.md"])
+        self.assertEqual(list(store.list_paths(self.notebook).files), ["dir/x.md", "notes.md"])
         self.assertEqual(
-            store.files_at(self.workspace, renamed), {"dir/x.md": b"x\n", "notes.md": b"a\n"}
+            store.files_at(self.notebook, renamed), {"dir/x.md": b"x\n", "notes.md": b"a\n"}
         )
 
     def test_longest_portable_path_is_accepted(self):
@@ -211,7 +211,7 @@ class NotebookStoreTests(TestCase):
         decomposed = "café.md"
         self.commit({decomposed: b"x\n"})
 
-        self.assertEqual(list(store.list_paths(self.workspace).files), ["café.md"])
+        self.assertEqual(list(store.list_paths(self.notebook).files), ["café.md"])
         self.assertEqual(self.content(decomposed), b"x\n")
 
     def test_history_is_a_git_repository_that_git_reads(self):
@@ -221,11 +221,11 @@ class NotebookStoreTests(TestCase):
 
         with tempfile.TemporaryDirectory() as path:
             repo = Repo.init_bare(path)
-            for oid, type_, data in GitObject.objects.filter(workspace=self.workspace).values_list(
+            for oid, type_, data in GitObject.objects.filter(notebook=self.notebook).values_list(
                 "oid", "type", "data"
             ):
                 repo.object_store.add_object(ShaFile.from_raw_string(type_, bytes(data)))
-            repo.refs[b"refs/heads/main"] = self.workspace.head.encode()
+            repo.refs[b"refs/heads/main"] = self.notebook.head.encode()
             repo.refs.set_symbolic_ref(b"HEAD", b"refs/heads/main")
 
             def git(*args):
@@ -239,14 +239,14 @@ class NotebookStoreTests(TestCase):
             self.assertEqual(git("ls-tree", "-r", "--name-only", "HEAD").split(), ["README.md"])
 
     def test_deleting_a_notebook_deletes_its_history_and_leaves_others(self):
-        other = Workspace.objects.create(name="Other", owner=self.owner)
+        other = Notebook.objects.create(name="Other", owner=self.owner)
         store.commit(other, self.owner, "", {"shared.md": (None, b"shared\n")})
         self.commit({"shared.md": b"shared\n", "own.md": b"own\n"})
         self.commit({"own.md": b"edited\n"})
 
-        self.workspace.delete()
+        self.notebook.delete()
 
-        self.assertFalse(GitObject.objects.exclude(workspace=other).exists())
+        self.assertFalse(GitObject.objects.exclude(notebook=other).exists())
         self.assertEqual(store.read(other, "shared.md").content, b"shared\n")
 
     def test_deleting_an_account_deletes_its_notebooks_content(self):
@@ -276,15 +276,15 @@ class OpenHeadTests(TestCase):
         cls.agent = User.objects.create_user("agent@example.test", "Agent-password-123")
 
     def setUp(self):
-        self.workspace = Workspace.objects.create(name="Personal", owner=self.owner)
+        self.notebook = Notebook.objects.create(name="Personal", owner=self.owner)
         self.now = timezone.now()
 
     def save(self, content, author=None, after=timedelta(0), continuing=True):
         self.now += after
-        expected = store.read(self.workspace, "a.md").blob_hash
+        expected = store.read(self.notebook, "a.md").blob_hash
         with patch("django.utils.timezone.now", return_value=self.now):
             return store.commit(
-                self.workspace,
+                self.notebook,
                 author or self.owner,
                 "save",
                 {"a.md": (expected, content)},
@@ -295,40 +295,40 @@ class OpenHeadTests(TestCase):
         first = self.save(b"1\n")
         second = self.save(b"2\n", after=timedelta(seconds=90))
 
-        self.assertEqual([revision.id for revision in store.history(self.workspace)], [second])
+        self.assertEqual([revision.id for revision in store.history(self.notebook)], [second])
         self.assertNotEqual(second, first)
-        self.assertEqual(store.files_at(self.workspace, second), {"a.md": b"2\n"})
-        self.assertEqual(store.contents(self.workspace, [store.blob_hash(b"1\n"), first]), {})
-        self.assertFalse(GitObject.objects.filter(workspace=self.workspace, oid=first).exists())
+        self.assertEqual(store.files_at(self.notebook, second), {"a.md": b"2\n"})
+        self.assertEqual(store.contents(self.notebook, [store.blob_hash(b"1\n"), first]), {})
+        self.assertFalse(GitObject.objects.filter(notebook=self.notebook, oid=first).exists())
 
     def test_a_save_to_another_file_keeps_what_the_open_head_wrote_before(self):
         self.save(b"1\n")
         with patch("django.utils.timezone.now", return_value=self.now + timedelta(seconds=10)):
             head = store.commit(
-                self.workspace, self.owner, "save", {"b.md": (None, b"b\n")}, continuing=True
+                self.notebook, self.owner, "save", {"b.md": (None, b"b\n")}, continuing=True
             )
 
-        self.assertEqual(len(store.history(self.workspace)), 1)
-        self.assertEqual(store.files_at(self.workspace, head), {"a.md": b"1\n", "b.md": b"b\n"})
+        self.assertEqual(len(store.history(self.notebook)), 1)
+        self.assertEqual(store.files_at(self.notebook, head), {"a.md": b"1\n", "b.md": b"b\n"})
 
     def test_a_pause_or_another_author_seals_the_head(self):
         for later in ({"after": timedelta(minutes=3)}, {"author": self.agent}):
             with self.subTest(**{key: str(value) for key, value in later.items()}):
-                self.workspace = Workspace.objects.create(name=str(later), owner=self.owner)
+                self.notebook = Notebook.objects.create(name=str(later), owner=self.owner)
                 opened = self.save(b"open\n")
                 sealed_by = self.save(b"next\n", **later)
 
-                history = store.history(self.workspace)
+                history = store.history(self.notebook)
                 self.assertEqual([revision.id for revision in history], [sealed_by, opened])
                 self.assertFalse(history[1].open)
-                self.assertEqual(store.files_at(self.workspace, opened), {"a.md": b"open\n"})
+                self.assertEqual(store.files_at(self.notebook, opened), {"a.md": b"open\n"})
 
     def test_an_author_renamed_between_saves_keeps_their_head_open(self):
         self.save(b"1\n")
         self.owner.first_name = "Renamed"
         head = self.save(b"2\n", after=timedelta(seconds=10))
 
-        [revision] = store.history(self.workspace)
+        [revision] = store.history(self.notebook)
         self.assertEqual((revision.id, revision.author), (head, store.ident(self.owner)))
 
     def test_a_head_open_ten_minutes_seals_even_while_saves_continue(self):
@@ -336,14 +336,14 @@ class OpenHeadTests(TestCase):
         for minute in range(1, 11):
             head = self.save(f"{minute}\n".encode(), after=timedelta(minutes=1))
 
-        self.assertEqual(len(store.history(self.workspace)), 2)
-        self.assertEqual(store.history(self.workspace)[0].id, head)
+        self.assertEqual(len(store.history(self.notebook)), 2)
+        self.assertEqual(store.history(self.notebook)[0].id, head)
 
     def test_a_commit_that_isnt_continuing_adds_a_sealed_revision(self):
         revision = self.save(b"agent\n", continuing=False)
         after = self.save(b"typed\n")
 
-        history = store.history(self.workspace)
+        history = store.history(self.notebook)
         self.assertEqual([revision.id for revision in history], [after, revision])
         self.assertEqual([revision.open for revision in history], [True, False])
 
@@ -354,4 +354,4 @@ class OpenHeadTests(TestCase):
 
         self.save(b"mine\n", after=timedelta(seconds=10))
 
-        self.assertEqual(store.files_at(self.workspace, first), {"a.md": b"kept\n"})
+        self.assertEqual(store.files_at(self.notebook, first), {"a.md": b"kept\n"})

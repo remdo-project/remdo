@@ -8,7 +8,7 @@ from django.db import DatabaseError
 from django.test import Client, TestCase, override_settings
 
 from . import outline_tree, store, text_format
-from .models import LINK_KEY_HEADER, DocumentState, GitObject, Workspace, WorkspaceMember
+from .models import LINK_KEY_HEADER, DocumentState, GitObject, Notebook, NotebookMember
 
 EMPTY = {"id": None, "children": []}
 
@@ -36,11 +36,11 @@ class NotebookRoomTests(TestCase):
         cls.member = User.objects.create_user("member@example.test", first_name="Mia")
 
     def setUp(self):
-        self.workspace = Workspace.objects.create(name="Notes", owner=self.owner)
-        WorkspaceMember.objects.create(workspace=self.workspace, user=self.member)
+        self.notebook = Notebook.objects.create(name="Notes", owner=self.owner)
+        NotebookMember.objects.create(notebook=self.notebook, user=self.member)
         self.client = Client(enforce_csrf_checks=True)
-        self.authorize_url = f"/internal/collaboration/notebooks/{self.workspace.pk}/authorize"
-        self.content = f"/internal/collaboration/notebooks/{self.workspace.pk}/content"
+        self.authorize_url = f"/internal/collaboration/notebooks/{self.notebook.pk}/authorize"
+        self.content = f"/internal/collaboration/notebooks/{self.notebook.pk}/content"
         self.headers = {"HTTP_X_REMDO_COLLABORATION_SECRET": settings.COLLAB_INTERNAL_SECRET}
 
     def load(self):
@@ -72,11 +72,11 @@ class NotebookRoomTests(TestCase):
         return self.client.get(self.authorize_url, HTTP_ORIGIN=origin, headers=link, **self.headers)
 
     def readme(self):
-        return store.read(self.workspace, "README.md")
+        return store.read(self.notebook, "README.md")
 
     def test_only_the_owner_and_members_may_open_the_room_and_only_editors_change_it(self):
         viewer = User.objects.create_user("viewer@example.test")
-        WorkspaceMember.objects.create(workspace=self.workspace, user=viewer, role="view")
+        NotebookMember.objects.create(notebook=self.notebook, user=viewer, role="view")
 
         for user, can_edit in ((self.owner, True), (self.member, True), (viewer, False)):
             self.assertEqual(
@@ -85,8 +85,8 @@ class NotebookRoomTests(TestCase):
         self.assertEqual(self.authorize(self.other).status_code, 403)
 
     def test_the_notebooks_link_opens_the_room_read_only_when_the_session_grants_nothing(self):
-        self.workspace.link_key = "k" * 22
-        self.workspace.save()
+        self.notebook.link_key = "k" * 22
+        self.notebook.save()
 
         via_link = {"canEdit": False, "viaLink": True}
         self.assertEqual(self.authorize(None, "k" * 22).json(), via_link)
@@ -100,8 +100,8 @@ class NotebookRoomTests(TestCase):
             self.authorize(None, ""),
             self.authorize(None, "k" * 22, origin="https://attacker.example"),
         ]
-        self.workspace.link_key = ""
-        self.workspace.save()
+        self.notebook.link_key = ""
+        self.notebook.save()
         refused.append(self.authorize(None, "k" * 22))
         self.assertEqual([response.status_code for response in refused], [403] * 4)
 
@@ -148,7 +148,7 @@ class NotebookRoomTests(TestCase):
         self.assertEqual(self.save(EMPTY, None).json(), {"version": None})
 
         self.assertIsNone(self.readme().blob_hash)
-        self.assertEqual(store.history(self.workspace), [])
+        self.assertEqual(store.history(self.notebook), [])
         self.assertEqual(
             self.load(),
             {
@@ -164,20 +164,20 @@ class NotebookRoomTests(TestCase):
         self.assertEqual(file.content, b"- one\n- two\n")
         self.assertEqual(response.json(), {"version": file.blob_hash})
         self.assertEqual(
-            [revision.author for revision in store.history(self.workspace)],
+            [revision.author for revision in store.history(self.notebook)],
             [store.ident(self.owner)],
         )
-        row = DocumentState.objects.get(workspace=self.workspace)
+        row = DocumentState.objects.get(notebook=self.notebook)
         self.assertEqual((bytes(row.state), row.version), (b"saved", file.blob_hash))
 
     def test_saves_while_typing_gather_in_the_open_head(self):
         version = self.save(tree_of("- one\n"), None).json()["version"]
         self.save(tree_of("- one\n- two\n"), version)
 
-        [revision] = store.history(self.workspace)
+        [revision] = store.history(self.notebook)
         self.assertTrue(revision.open)
         self.assertEqual(
-            store.files_at(self.workspace, revision.id), {"README.md": b"- one\n- two\n"}
+            store.files_at(self.notebook, revision.id), {"README.md": b"- one\n- two\n"}
         )
 
     def test_a_save_is_authored_by_its_editor_if_they_have_access_or_else_by_the_owner(self):
@@ -192,28 +192,26 @@ class NotebookRoomTests(TestCase):
 
         # Newest first: the owner's save seals the member's revision; the stranger's continues it.
         self.assertEqual(
-            [revision.author for revision in store.history(self.workspace)],
+            [revision.author for revision in store.history(self.notebook)],
             [store.ident(self.owner), store.ident(self.member)],
         )
 
     def test_a_loading_rooms_save_writes_no_file_even_when_its_tree_reads_differently(self):
-        changed = store.commit(self.workspace, self.owner, "agent", {"README.md": (None, b"- a\n")})
+        changed = store.commit(self.notebook, self.owner, "agent", {"README.md": (None, b"- a\n")})
 
         response = self.save(tree_of("- a, normalized\n"), self.readme().blob_hash, load=True)
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self.readme().content, b"- a\n")
-        self.assertEqual(Workspace.objects.get(pk=self.workspace.pk).head, changed)
+        self.assertEqual(Notebook.objects.get(pk=self.notebook.pk).head, changed)
 
     def test_a_save_that_changes_no_text_updates_only_the_state(self):
         version = self.save(tree_of("- one\n"), None).json()["version"]
 
         self.save(tree_of("- one\n"), version, b"folded")
 
-        self.assertEqual(len(store.history(self.workspace)), 1)
-        self.assertEqual(
-            bytes(DocumentState.objects.get(workspace=self.workspace).state), b"folded"
-        )
+        self.assertEqual(len(store.history(self.notebook)), 1)
+        self.assertEqual(bytes(DocumentState.objects.get(notebook=self.notebook).state), b"folded")
 
     def test_a_tree_that_doesnt_read_back_as_its_file_takes_the_files_reading_at_the_next_load(
         self,
@@ -231,7 +229,7 @@ class NotebookRoomTests(TestCase):
 
     def test_a_tree_that_doesnt_read_back_takes_a_deleted_file_at_the_next_load(self):
         version = self.save(UNLINKED, None).json()["version"]
-        store.commit(self.workspace, self.owner, "agent", {"README.md": (version, None)})
+        store.commit(self.notebook, self.owner, "agent", {"README.md": (version, None)})
 
         loaded = self.load()
 
@@ -246,23 +244,23 @@ class NotebookRoomTests(TestCase):
         self.assertNotIn("tree", self.load())
 
     def test_a_save_keeps_the_files_spelling_while_it_reads_the_same(self):
-        changed = store.commit(self.workspace, self.owner, "agent", {"README.md": (None, b"* a\n")})
+        changed = store.commit(self.notebook, self.owner, "agent", {"README.md": (None, b"* a\n")})
         loaded = self.load()
 
         self.save(loaded["tree"], loaded["version"])
 
         self.assertEqual(self.readme().content, b"* a\n")
-        self.assertEqual(Workspace.objects.get(pk=self.workspace.pk).head, changed)
+        self.assertEqual(Notebook.objects.get(pk=self.notebook.pk).head, changed)
 
     def test_a_save_keeps_the_lines_of_notes_it_leaves_alone(self):
-        store.commit(self.workspace, self.owner, "agent", {"README.md": (None, b"* a\n* b\n")})
+        store.commit(self.notebook, self.owner, "agent", {"README.md": (None, b"* a\n* b\n")})
 
         self.save(tree_of("- a\n- b, typed\n"), self.load()["version"])
 
         self.assertEqual(self.readme().content, b"* a\n- b, typed\n")
 
     def test_a_save_whose_kept_spelling_would_be_too_large_writes_the_canonical_text(self):
-        store.commit(self.workspace, self.owner, "agent", {"README.md": (None, b"*   a\n*   b\n")})
+        store.commit(self.notebook, self.owner, "agent", {"README.md": (None, b"*   a\n*   b\n")})
         version = self.load()["version"]
 
         with patch("notebooks.internal.FILE_MAX_BYTES", 10):
@@ -274,7 +272,7 @@ class NotebookRoomTests(TestCase):
     def test_a_stale_save_writes_nothing_and_returns_the_current_file(self):
         version = self.save(tree_of("- one\n"), None, b"first").json()["version"]
         changed = store.commit(
-            self.workspace, self.owner, "agent", {"README.md": (version, b"- agent\n")}
+            self.notebook, self.owner, "agent", {"README.md": (version, b"- agent\n")}
         )
 
         response = self.save(tree_of("- typed\n"), version, b"second")
@@ -284,8 +282,8 @@ class NotebookRoomTests(TestCase):
         self.assertEqual(response.json()["version"], current.blob_hash)
         self.assertEqual(outline_tree.stripped(response.json()["tree"]), tree_of("- agent\n"))
         self.assertEqual(current.content, b"- agent\n")
-        self.assertEqual(Workspace.objects.get(pk=self.workspace.pk).head, changed)
-        self.assertEqual(bytes(DocumentState.objects.get(workspace=self.workspace).state), b"first")
+        self.assertEqual(Notebook.objects.get(pk=self.notebook.pk).head, changed)
+        self.assertEqual(bytes(DocumentState.objects.get(notebook=self.notebook).state), b"first")
 
     def test_a_save_retried_after_its_reply_was_lost_is_stale(self):
         version = self.save(tree_of("- one\n"), None).json()["version"]
@@ -302,7 +300,7 @@ class NotebookRoomTests(TestCase):
             note["cacheId"] = cache_id
         version = self.save(saved, None).json()["version"]
         store.commit(
-            self.workspace, self.owner, "agent", {"README.md": (version, b"- one\n- agent\n")}
+            self.notebook, self.owner, "agent", {"README.md": (version, b"- one\n- agent\n")}
         )
 
         loaded = self.load()
@@ -312,23 +310,23 @@ class NotebookRoomTests(TestCase):
         self.assertEqual(loaded["version"], self.readme().blob_hash)
 
     def test_loads_keep_the_cache_ids_they_give(self):
-        store.commit(self.workspace, self.owner, "agent", {"README.md": (None, b"- a\n")})
+        store.commit(self.notebook, self.owner, "agent", {"README.md": (None, b"- a\n")})
 
         first, second = self.load(), self.load()
 
         self.assertEqual(first["tree"], second["tree"])
-        self.assertEqual(DocumentState.objects.get(workspace=self.workspace).tree, first["tree"])
+        self.assertEqual(DocumentState.objects.get(notebook=self.notebook).tree, first["tree"])
 
     def test_the_state_goes_with_its_notebook(self):
         version = self.save(tree_of("- one\n"), None).json()["version"]
 
-        self.workspace.delete()
+        self.notebook.delete()
 
         self.assertFalse(DocumentState.objects.exists())
         self.assertFalse(GitObject.objects.filter(oid=version).exists())
 
     def test_saves_and_loads_that_cant_succeed_are_refused_and_reported(self):
-        store.commit(self.workspace, self.owner, "agent", {"README.md": (None, b"- a\n")})
+        store.commit(self.notebook, self.owner, "agent", {"README.md": (None, b"- a\n")})
         version = self.readme().blob_hash
         with (
             override_settings(SENTRY_DSN="https://public@example.invalid/1"),
@@ -339,7 +337,7 @@ class NotebookRoomTests(TestCase):
             malformed = self.save({"id": None}, version)
             malformed_version = self.save(tree_of("- a\n"), [version])
             malformed_author = self.save(tree_of("- b\n"), version, author=[str(self.owner.pk)])
-            store.commit(self.workspace, self.owner, "agent", {"README.md": (version, b"\xff\n")})
+            store.commit(self.notebook, self.owner, "agent", {"README.md": (version, b"\xff\n")})
             unreadable = self.client.get(self.content, **self.headers)
 
         codes = ("TOO_LARGE", "MALFORMED", "MALFORMED", "MALFORMED", "UNREADABLE")
@@ -354,7 +352,7 @@ class NotebookRoomTests(TestCase):
             [call.kwargs["tags"] for call in report.call_args_list],
             [{"notebook.refusal": code} for code in codes],
         )
-        self.assertEqual(len(store.history(self.workspace)), 2)
+        self.assertEqual(len(store.history(self.notebook)), 2)
         self.assertFalse(DocumentState.objects.exists())
 
     def test_a_failed_state_write_leaves_no_revision(self):
@@ -365,4 +363,4 @@ class NotebookRoomTests(TestCase):
             self.save(tree_of("- one\n"), None)
 
         self.assertIsNone(self.readme().blob_hash)
-        self.assertEqual(store.history(self.workspace), [])
+        self.assertEqual(store.history(self.notebook), [])

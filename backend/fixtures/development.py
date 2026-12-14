@@ -4,7 +4,7 @@ from pathlib import Path
 from accounts.models import User
 from django.db import transaction
 from notebooks import store
-from notebooks.models import Workspace, WorkspaceMember
+from notebooks.models import Notebook, NotebookMember
 
 FIXTURE_MESSAGE = "Seed a development fixture"
 
@@ -51,10 +51,10 @@ def create_fixture_notebooks(notebooks):
     for fixture in notebooks:
         owner = users[fixture["email"]]
         fields = {"id": fixture["id"]} if "id" in fixture else {}
-        workspace = Workspace.objects.create(owner=owner, name=fixture["name"], **fields)
+        notebook = Notebook.objects.create(owner=owner, name=fixture["name"], **fields)
         readme = fixture["readme"].encode()
-        store.commit(workspace, owner, FIXTURE_MESSAGE, {store.README: (None, readme)})
-        WorkspaceMember.objects.bulk_create(
-            WorkspaceMember(workspace=workspace, user=users[member["email"]], role=member["role"])
+        store.commit(notebook, owner, FIXTURE_MESSAGE, {store.README: (None, readme)})
+        NotebookMember.objects.bulk_create(
+            NotebookMember(notebook=notebook, user=users[member["email"]], role=member["role"])
             for member in fixture.get("members", [])
         )

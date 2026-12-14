@@ -2,8 +2,8 @@
 bring a file in."""
 
 from notebooks import store
-from notebooks.models import Workspace
+from notebooks.models import Notebook
 
-notebook = Workspace.objects.get(pk=notebook_id)  # noqa: F821
+notebook = Notebook.objects.get(pk=notebook_id)  # noqa: F821
 version = store.version(notebook, "README.md")
 store.commit(notebook, notebook.owner, "", {"README.md": (version, b"- caf\xe9\n")})

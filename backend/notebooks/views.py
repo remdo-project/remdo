@@ -9,8 +9,8 @@ from .models import (
     CAN_VIEW,
     LINK_KEY_HEADER,
     OWNER,
-    Workspace,
-    WorkspaceMember,
+    Notebook,
+    NotebookMember,
     link_key,
     opened_by_link,
 )
@@ -33,15 +33,15 @@ class NotebooksView(generics.GenericAPIView):
 
     # Other users' notebooks are missing, as note operations refuse them.
     def get_queryset(self):
-        return Workspace.objects.accessible_to(self.request.user)
+        return Notebook.objects.accessible_to(self.request.user)
 
     def owned(self, refusal):
-        workspace = self.get_object()
-        if workspace.owner_id != self.request.user.pk:
+        notebook = self.get_object()
+        if notebook.owner_id != self.request.user.pk:
             raise exceptions.PermissionDenied(refusal)
-        if workspace.role != OWNER:
+        if notebook.role != OWNER:
             raise exceptions.PermissionDenied(APPS_CAN_VIEW)
-        return workspace
+        return notebook
 
 
 @method_decorator(never_cache, name="dispatch")
@@ -65,9 +65,9 @@ class NotebookShareView(NotebooksView):
         }
     )
     def post(self, request, *args, **kwargs):
-        workspace = self.owned("Only the notebook's owner adds members.")
+        notebook = self.owned("Only the notebook's owner adds members.")
         serializer = self.get_serializer(
-            data=request.data, context={**self.get_serializer_context(), "workspace": workspace}
+            data=request.data, context={**self.get_serializer_context(), "notebook": notebook}
         )
         if not serializer.is_valid():
             no_account = any(
@@ -77,16 +77,16 @@ class NotebookShareView(NotebooksView):
                 {**serializer.errors, **({"noAccount": True} if no_account else {})}, 400
             )
         role = serializer.validated_data["role"]
-        member, created = WorkspaceMember.objects.get_or_create(
-            workspace=workspace, user=serializer.validated_data["email"], defaults={"role": role}
+        member, created = NotebookMember.objects.get_or_create(
+            notebook=notebook, user=serializer.validated_data["email"], defaults={"role": role}
         )
         changed = not created and member.role != role
         if changed:
             member.role = role
             member.save(update_fields=["role"])
-            notify_access_changed(workspace.pk, member.user_id)
+            notify_access_changed(notebook.pk, member.user_id)
         if created or changed:
-            notify_document_list_changed({workspace.owner_id, member.user_id})
+            notify_document_list_changed({notebook.owner_id, member.user_id})
         return Response(NotebookMemberSerializer(member).data)
 
 
@@ -98,12 +98,12 @@ class NotebookMemberView(NotebooksView):
     @extend_schema(request=None, responses={204: None})
     def delete(self, request, notebook_id, member_user_id):
         """Remove a member, closing their connections; removing a non-member changes nothing."""
-        workspace = self.owned("Only the notebook's owner removes members.")
+        notebook = self.owned("Only the notebook's owner removes members.")
         user_id = int(member_user_id)
-        removed, _ = WorkspaceMember.objects.filter(workspace=workspace, user_id=user_id).delete()
+        removed, _ = NotebookMember.objects.filter(notebook=notebook, user_id=user_id).delete()
         if removed:
-            notify_access_changed(workspace.pk, user_id)
-            notify_document_list_changed({workspace.owner_id, user_id})
+            notify_access_changed(notebook.pk, user_id)
+            notify_document_list_changed({notebook.owner_id, user_id})
         return Response(status=204)
 
 
@@ -115,34 +115,34 @@ class NotebookLinkView(NotebooksView):
     lookup_url_kwarg = "notebook_id"
     serializer_class = SetNotebookLinkSerializer
 
-    def store_key(self, workspace, key, *, was_on):
+    def store_key(self, notebook, key, *, was_on):
         """Store `key` if the link is still on, or still off, as `was_on` says, whatever key a
         concurrent change stored since the read; report whether it did."""
-        rows = Workspace.objects.filter(pk=workspace.pk)
+        rows = Notebook.objects.filter(pk=notebook.pk)
         rows = rows.exclude(link_key="") if was_on else rows.filter(link_key="")
         stored = rows.update(link_key=key)
         try:
-            workspace.refresh_from_db(fields=["link_key"])
-        except Workspace.DoesNotExist:
+            notebook.refresh_from_db(fields=["link_key"])
+        except Notebook.DoesNotExist:
             raise exceptions.NotFound() from None
         if stored:
             if was_on:
-                notify_link_changed(workspace.pk)
-            notify_document_list_changed({workspace.owner_id})
+                notify_link_changed(notebook.pk)
+            notify_document_list_changed({notebook.owner_id})
         return stored
 
     @extend_schema(responses={200: NotebookLinkSerializer})
     def put(self, request, *args, **kwargs):
         """Set the link's role; turning it on issues a new key."""
-        workspace = self.owned(SETS_LINK)
+        notebook = self.owned(SETS_LINK)
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         if serializer.validated_data["role"] == CAN_VIEW:
             # Only a link still off takes a key, so concurrent requests to turn it on issue one.
-            self.store_key(workspace, link_key(), was_on=False)
+            self.store_key(notebook, link_key(), was_on=False)
         else:
-            self.store_key(workspace, "", was_on=True)
-        return Response(NotebookLinkSerializer(workspace).data)
+            self.store_key(notebook, "", was_on=True)
+        return Response(NotebookLinkSerializer(notebook).data)
 
     @extend_schema(
         request=None,
@@ -153,10 +153,10 @@ class NotebookLinkView(NotebooksView):
     )
     def post(self, request, *args, **kwargs):
         """Reset the link: issue a new key, so the old one opens nothing."""
-        workspace = self.owned(SETS_LINK)
-        if not self.store_key(workspace, link_key(), was_on=True):
+        notebook = self.owned(SETS_LINK)
+        if not self.store_key(notebook, link_key(), was_on=True):
             raise exceptions.ValidationError("The link has No access.")
-        return Response(NotebookLinkSerializer(workspace).data)
+        return Response(NotebookLinkSerializer(notebook).data)
 
 
 @method_decorator(never_cache, name="dispatch")
@@ -174,7 +174,7 @@ class LinkedNotebookView(generics.GenericAPIView):
     )
     def get(self, request, notebook_id):
         """The notebook its link opens, for anyone holding the link."""
-        workspace = opened_by_link(notebook_id, request.headers.get(LINK_KEY_HEADER, ""))
-        if workspace is None:
+        notebook = opened_by_link(notebook_id, request.headers.get(LINK_KEY_HEADER, ""))
+        if notebook is None:
             raise exceptions.NotFound()
-        return Response(self.get_serializer(workspace).data)
+        return Response(self.get_serializer(notebook).data)

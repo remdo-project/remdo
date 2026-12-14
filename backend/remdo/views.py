@@ -3,7 +3,7 @@ from django.middleware.csrf import get_token
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from drf_spectacular.utils import extend_schema
-from notebooks.models import Workspace
+from notebooks.models import Notebook
 from rest_framework import generics, permissions
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -25,7 +25,7 @@ class HealthView(APIView):
     @extend_schema(responses=HealthSerializer)
     def get(self, request):
         # Readiness includes a migrated database.
-        Workspace.objects.exists()
+        Notebook.objects.exists()
         return Response({"ok": True})
 
 

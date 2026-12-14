@@ -4,7 +4,7 @@ from django.db import transaction
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from drf_spectacular.utils import extend_schema
-from notebooks.models import APP_ROLES, CAN_EDIT, CAN_VIEW, NO_ACCESS, OWNER, Workspace
+from notebooks.models import APP_ROLES, CAN_EDIT, CAN_VIEW, NO_ACCESS, OWNER, Notebook
 from notebooks.views import NotebooksView
 from rest_framework import exceptions, serializers
 from rest_framework.authentication import SessionAuthentication
@@ -29,7 +29,7 @@ def _reached(user, notebook_ids):
     # A concrete copy, since copying a lazy request.user would cap the request's own user.
     app = User(pk=user.pk, apps_edit_all=user.apps_edit_all, apps_other_role=user.apps_other_role)
     app.through_app = True
-    reached = Workspace.objects.accessible_to(app).filter(pk__in=notebook_ids)
+    reached = Notebook.objects.accessible_to(app).filter(pk__in=notebook_ids)
     return {
         pk: (name, CAN_EDIT if role == OWNER else role)
         for pk, name, role in reached.values_list("pk", "name", "role")

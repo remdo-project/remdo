@@ -5,7 +5,7 @@ from contextlib import contextmanager
 
 from django.db import transaction
 from notebooks import text_format
-from notebooks.models import Workspace
+from notebooks.models import Notebook
 from notebooks.source import CANT_HOLD, README, Document, open_call
 from notes import service as notes
 from notes.core import UNAVAILABLE
@@ -64,7 +64,7 @@ def changed(user, operations, argument):
 
 
 def list_documents(user):
-    notebooks = Workspace.objects.accessible_to(user).order_by("created_at", "id")
+    notebooks = Notebook.objects.accessible_to(user).order_by("created_at", "id")
     return [{"id": id, "title": name} for id, name in notebooks.values_list("id", "name")]
 
 
@@ -76,10 +76,10 @@ def create_document(user, title):
 
 
 def rename_document(user, document_id, title):
-    workspace = Workspace.objects.accessible_to(user).filter(pk=document_id).first()
-    if workspace is None:
+    notebook = Notebook.objects.accessible_to(user).filter(pk=document_id).first()
+    if notebook is None:
         raise OperationError("NOT_FOUND", DOCUMENT_NOT_FOUND)
-    if workspace.name != title:
+    if notebook.name != title:
         changed(user, [{"op": "setText", "target": document_id, "text": title}], "title")
     return {"id": document_id, "title": title}
 

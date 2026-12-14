@@ -325,9 +325,9 @@ def _parent(path):
 class Tree:
     """A notebook's files as a call changes them, before anything is committed."""
 
-    def __init__(self, workspace):
-        self.workspace = workspace
-        self.initial = store.list_paths(workspace).files
+    def __init__(self, notebook):
+        self.notebook = notebook
+        self.initial = store.list_paths(notebook).files
         self.files = dict(self.initial)
         self.namespace = store.Namespace(self.initial)
         self.contents = {}
@@ -351,7 +351,7 @@ class Tree:
     def load_blobs(self, hashes):
         missing = set(hashes) - self.contents.keys()
         if missing:
-            self.contents.update(store.contents(self.workspace, missing))
+            self.contents.update(store.contents(self.notebook, missing))
         # A live document's save drops the content it replaces, so a version listed before
         # it can be gone by the time its content is read.
         if missing - self.contents.keys():
@@ -586,7 +586,7 @@ class Notebook(Container):
         else:
             operations = ("read", "insert", "delete", "setText")
         # An owner's app that can only view still finds delete, so the commit refuses it as capped.
-        if self.call.user.pk != self.call.workspace.owner_id:
+        if self.call.user.pk != self.call.notebook.owner_id:
             return tuple(op for op in operations if op != "delete")
         return operations
 
@@ -880,7 +880,7 @@ class Document(File):
         tree, parent = _edited(self.outline, cache_id)
         live = {note["cacheId"] for note in outline_tree.in_order(tree["children"])}
         for node in outline_tree.in_order(nodes):
-            while (new := models.workspace_id()) in live:
+            while (new := models.notebook_id()) in live:
                 pass
             live.add(new)
             node["cacheId"] = new
@@ -1286,22 +1286,20 @@ APPS_CANT_CREATE = (
 
 def notebook_notes(user, read_runs=False):
     """The notebooks the user owns or is a member of, as notes by name, for the account root."""
-    notebooks = models.Workspace.objects.accessible_to(user).order_by("name", "id")
-    return [
-        NotebookCall(user, workspace, read_runs=read_runs).note_at("") for workspace in notebooks
-    ]
+    notebooks = models.Notebook.objects.accessible_to(user).order_by("name", "id")
+    return [NotebookCall(user, notebook, read_runs=read_runs).note_at("") for notebook in notebooks]
 
 
 def has_notebooks(user):
-    return models.Workspace.objects.accessible_to(user).exists()
+    return models.Notebook.objects.accessible_to(user).exists()
 
 
-def open_call(user, workspace_id, expected=None, read_runs=False):
+def open_call(user, notebook_id, expected=None, read_runs=False):
     """A call on a notebook the user owns or is a member of; others are refused as missing."""
-    workspace = models.Workspace.objects.accessible_to(user).filter(pk=workspace_id).first()
-    if workspace is None:
+    notebook = models.Notebook.objects.accessible_to(user).filter(pk=notebook_id).first()
+    if notebook is None:
         raise Refusal("NOT_FOUND", MISSING_NOTEBOOK)
-    return NotebookCall(user, workspace, expected, read_runs)
+    return NotebookCall(user, notebook, expected, read_runs)
 
 
 def create_notebook(call, name, content):
@@ -1311,15 +1309,15 @@ def create_notebook(call, name, content):
     """
     if call.user.apps_limited:
         call.refuse("PERMISSION_DENIED", APPS_CANT_CREATE)
-    workspace = models.Workspace.objects.create(name=name, owner=call.user)
-    workspace.role = models.OWNER
+    notebook = models.Notebook.objects.create(name=name, owner=call.user)
+    notebook.role = models.OWNER
     if not content:
-        return workspace.pk, None
-    files = NotebookCall(call.user, workspace)
+        return notebook.pk, None
+    files = NotebookCall(call.user, notebook)
     files.index = call.index
     Document.check_new(files, content)
     files.put(README, content)
-    return workspace.pk, files
+    return notebook.pk, files
 
 
 class NotebookCall(Call):
@@ -1329,12 +1327,12 @@ class NotebookCall(Call):
     # tests turn this off to keep the folder and plain-file kinds working.
     single_file = True
 
-    def __init__(self, user, workspace, expected=None, read_runs=False):
+    def __init__(self, user, notebook, expected=None, read_runs=False):
         super().__init__(user, read_runs)
-        self.workspace = workspace
-        self.viewing = workspace.role == models.CAN_VIEW
-        self.tree = Tree(workspace)
-        self.name = workspace.name
+        self.notebook = notebook
+        self.viewing = notebook.role == models.CAN_VIEW
+        self.tree = Tree(notebook)
+        self.name = notebook.name
         self.deleted = False
         self.deleted_audience = set()
         self._holders = {}
@@ -1354,8 +1352,8 @@ class NotebookCall(Call):
         """The path of each file the caller states a version of, a document perhaps by its ID."""
         paths = {}
         for ref, version in expected.items():
-            workspace_id, path, note_id = self.parsed(ref, "expected")
-            if workspace_id != self.workspace.pk:
+            notebook_id, path, note_id = self.parsed(ref, "expected")
+            if notebook_id != self.notebook.pk:
                 continue
             if not note_id:
                 paths[self.path(path, "expected")] = version
@@ -1407,8 +1405,8 @@ class NotebookCall(Call):
                 tree = outline_tree.current(outline.tree, reading)
             elif self.is_readme(path):
                 try:
-                    tree = outline_tree.kept(self.workspace, reading, version)
-                except models.Workspace.DoesNotExist as error:
+                    tree = outline_tree.kept(self.notebook, reading, version)
+                except models.Notebook.DoesNotExist as error:
                     raise Refusal("NOT_FOUND", MISSING_NOTEBOOK) from error
             else:
                 tree = outline_tree.match(reading)
@@ -1448,13 +1446,13 @@ class NotebookCall(Call):
         return self.note_at(README).note_with_cache_id(cache_id) if self.single_file else None
 
     def id_ref(self, note_id):
-        return f"{self.workspace.pk}_{note_id}"
+        return f"{self.notebook.pk}_{note_id}"
 
     def new_id(self):
         # A written ID claims its value from a cache ID holding it, which would move that note's
         # references to the new one.
         while True:
-            note_id = models.workspace_id()
+            note_id = models.notebook_id()
             if not self.holders(note_id) and self.note_with_cache_id(note_id) is None:
                 return note_id
 
@@ -1469,7 +1467,7 @@ class NotebookCall(Call):
     def commit(self, operations, dry_run):
         # Every change commits here, including those made without applying an operation.
         if self.viewing:
-            own_role = getattr(self.workspace, "own_role", self.workspace.role)
+            own_role = getattr(self.notebook, "own_role", self.notebook.role)
             raise Refusal(
                 "PERMISSION_DENIED",
                 APPS_CAN_VIEW
@@ -1478,27 +1476,25 @@ class NotebookCall(Call):
             )
         if self.deleted:
             # The store's commit lock, so a concurrent save can't add history the deletion misses.
-            locked = (
-                models.Workspace.objects.select_for_update().filter(pk=self.workspace.pk).first()
-            )
+            locked = models.Notebook.objects.select_for_update().filter(pk=self.notebook.pk).first()
             if locked is not None:
                 # Taken first: deleting the notebook deletes its members.
                 self.deleted_audience = locked.audience()
                 locked.delete()
             return [{"ref": self.ref(""), "change": "deleted"}], None
         described = []
-        if self.name != self.workspace.name:
-            if not models.Workspace.objects.filter(pk=self.workspace.pk).update(name=self.name):
+        if self.name != self.notebook.name:
+            if not models.Notebook.objects.filter(pk=self.notebook.pk).update(name=self.name):
                 raise Refusal("NOT_FOUND", MISSING_NOTEBOOK)
             described.append({"ref": self.ref(""), "change": "renamed", "text": self.name})
         changes = self.tree.changes()
         if self.is_readme(README) and README in changes and self.tree.files.get(README) is not None:
-            outline_tree.keep(self.workspace, self.outline(README).tree)
+            outline_tree.keep(self.notebook, self.outline(README).tree)
         revision = None
         if changes:
             try:
                 revision = store.commit(
-                    self.workspace,
+                    self.notebook,
                     self.user,
                     _message(operations),
                     changes,
@@ -1507,7 +1503,7 @@ class NotebookCall(Call):
             except store.StaleFile as error:
                 raise self.expectations.stale(error) from error
             # Deleted by a concurrent call since this one opened it.
-            except models.Workspace.DoesNotExist as error:
+            except models.Notebook.DoesNotExist as error:
                 raise Refusal("NOT_FOUND", MISSING_NOTEBOOK) from error
             # Every path was checked against the tree, so a conflict here is a concurrent change.
             except store.PathTaken as error:
@@ -1518,7 +1514,7 @@ class NotebookCall(Call):
                     {self.ref(path): version for path, version in error.occupants.items()},
                 ) from error
             if README in changes:
-                relay(f"/internal/notebooks/{self.workspace.pk}/changed", {})
+                relay(f"/internal/notebooks/{self.notebook.pk}/changed", {})
         if dry_run:
             self.tree.load_blobs(
                 before for before, content in changes.values() if before and content is not None
@@ -1530,10 +1526,10 @@ class NotebookCall(Call):
         return described, revision
 
     def audience(self):
-        return self.deleted_audience if self.deleted else self.workspace.audience()
+        return self.deleted_audience if self.deleted else self.notebook.audience()
 
     def ref(self, path):
-        return f"{self.workspace.pk}/{path}" if path else self.workspace.pk
+        return f"{self.notebook.pk}/{path}" if path else self.notebook.pk
 
     def check(self, note):
         self.expectations.check(note, self.index)
