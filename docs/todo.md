@@ -145,13 +145,14 @@ While these steps last:
 
 Steps, in order:
 
-1. **Code renames.** Rename what doesn't touch models or app labels: Python
-   constants, functions, views and serializers, with the API components they
-   name, comments, and the Sentry event for
-   refused room loads and saves, accepting that its issues regroup.
+1. **Code renames.** Rename what doesn't touch models or app labels: the
+   `backend/workspaces` package becomes `backend/notebooks`, keeping the
+   `workspaces` app label, and its Python constants, functions, views and
+   serializers, with the API components they name, comments, and the Sentry
+   event for refused room loads and saves, accepting that its issues regroup.
 2. **Notebooks schema.** One pull request, rehearsed on copies of both
-   instances' databases before the merge: the Django `workspaces` app, its
-   models, fields and tables become notebooks, the `documents` app goes, and
+   instances' databases before the merge: the Django `workspaces` app label,
+   its models, fields and tables become notebooks, the `documents` app goes, and
    fresh initial migrations replace every `accounts`, `documents` and
    `workspaces` migration. A one-time transition runs before `migrate`: it
    accepts only the state both instances share, `accounts` 0006, `documents`
