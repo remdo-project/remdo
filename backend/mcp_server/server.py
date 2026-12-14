@@ -11,14 +11,13 @@ from accounts.delegated import mcp_user_from_authorization
 from asgiref.sync import sync_to_async
 from django.conf import settings
 from django.db import DatabaseError, connections
-from documents.errors import UNAVAILABLE, OperationError
 from jsonschema import Draft7Validator
 from mcp import types
 from mcp.server import streamable_http
 from mcp.server.lowlevel import NotificationOptions, Server
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 from notes import service as notes
-from notes.core import parse_ref
+from notes.core import UNAVAILABLE, parse_ref
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import Response
@@ -26,7 +25,14 @@ from starlette.routing import Route
 
 from . import published
 from .definitions import INSTRUCTIONS, NOTE_TOOLS, TOOLS
-from .errors import DOCUMENT_UNCONFIRMED, UNCONFIRMED, WORKSPACE_UNCONFIRMED, failure, result
+from .errors import (
+    DOCUMENT_UNCONFIRMED,
+    UNCONFIRMED,
+    WORKSPACE_UNCONFIRMED,
+    OperationError,
+    failure,
+    result,
+)
 
 DATABASE_TIMEOUT_SECONDS = 10
 # Failures RemDo caused, as opposed to calls the client can correct.
@@ -129,7 +135,7 @@ def create_app():
     # TODO: Developer-approved temporary patch for mcp 2.3.0. Its pydantic_core parser
     # stops near 200 JSON levels (about 100 nested notes), below the nesting the published append
     # schema allows. Remove this override when
-    # documents.test_mcp.McpTests.test_accepts_the_full_nested_append_limit_and_validates_nested_fields
+    # mcp_server.test_server.McpTests.test_accepts_the_full_nested_append_limit_and_validates_nested_fields
     # passes without it. Replace only the transport's decoder reference, never pydantic_core itself.
     streamable_http.pydantic_core = SimpleNamespace(from_json=decode_request)
     app_origin = settings.APP_ORIGIN

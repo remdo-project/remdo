@@ -1,11 +1,5 @@
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
-from documents.notices import (
-    notify_access_changed,
-    notify_document_list_changed,
-    notify_link_changed,
-)
-from documents.serializers import ShareDocumentErrorSerializer
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import exceptions, generics, permissions
@@ -20,6 +14,7 @@ from .models import (
     link_key,
     opened_by_link,
 )
+from .notices import notify_access_changed, notify_document_list_changed, notify_link_changed
 from .serializers import (
     NO_ACCOUNT,
     LinkedNotebookSerializer,
@@ -27,6 +22,7 @@ from .serializers import (
     NotebookMemberSerializer,
     NotebookSharingSerializer,
     SetNotebookLinkSerializer,
+    ShareDocumentErrorSerializer,
     ShareNotebookSerializer,
 )
 from .source import APPS_CAN_VIEW

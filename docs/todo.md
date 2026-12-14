@@ -146,15 +146,11 @@ Steps, in order:
    document names stay, though `docId` and the routes carry a notebook ID
    until notebooks hold more than one document. Only the MCP tools' published
    names wait for the last step.
-2. **Documents modules.** Move the `documents` app's modules other than its
-   models to the apps that use them. Its models stay until the schema step,
-   since dropping them first would leave their tables' foreign keys to users
-   without the cascade that deletes them.
-3. **Code renames.** Rename what doesn't touch models or app labels: Python
+2. **Code renames.** Rename what doesn't touch models or app labels: Python
    constants, functions, views and serializers, with the API components they
    name, TypeScript's document modules, comments, and the Sentry event for
    refused room loads and saves, accepting that its issues regroup.
-4. **Notebooks schema.** One pull request, rehearsed on copies of both
+3. **Notebooks schema.** One pull request, rehearsed on copies of both
    instances' databases before the merge: the Django `workspaces` app, its
    models, fields and tables become notebooks, the `documents` app goes, and
    fresh initial migrations replace every `accounts`, `documents` and
@@ -163,12 +159,12 @@ Steps, in order:
    0003 and `workspaces` 0013, refuses any other, and in one transaction drops
    editor documents' tables, renames the notebook tables and columns, and
    rewrites their migration records and content types.
-5. **Transition removal.** Once both instances have run the transition,
+4. **Transition removal.** Once both instances have run the transition,
    delete it.
-6. **Tracking cleanup.** Fold into their owners or remove what this migration
+5. **Tracking cleanup.** Fold into their owners or remove what this migration
    made obsolete in this record and the format's Follow-up, leaving only the
    last step.
-7. **Plugin submissions.** Last, so no later change sends a plugin back for
+6. **Plugin submissions.** Last, so no later change sends a plugin back for
    review. OpenAI approved the
    [OpenAI plugin](specs/integrations/openai-plugin.md)'s 0.2.0 package, and
    Claude.ai the earlier submission with the document tools, as the developer

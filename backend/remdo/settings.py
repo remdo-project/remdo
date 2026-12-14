@@ -34,6 +34,17 @@ LOGGING = {
         # Application diagnostics share the formatter rather than falling through
         # to Django's last-resort handler and its unformatted output. Scoped to
         # this project's packages so framework loggers keep their own levels.
-        "documents": {"handlers": ["stderr"], "level": "WARNING", "propagate": False},
+        **{
+            package: {"handlers": ["stderr"], "level": "WARNING", "propagate": False}
+            for package in (
+                "accounts",
+                "documents",
+                "fixtures",
+                "mcp_server",
+                "notes",
+                "remdo",
+                "workspaces",
+            )
+        },
     },
 }

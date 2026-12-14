@@ -2,13 +2,13 @@ import math
 
 from accounts.models import User
 from django.test import TestCase
-from documents.errors import OperationError
 from notes import service as notes
 from workspaces import store
 from workspaces.models import Workspace, WorkspaceMember
 from workspaces.source import CANT_HOLD, open_call
 
 from mcp_server import published
+from mcp_server.errors import OperationError
 
 
 class PublishedToolTests(TestCase):

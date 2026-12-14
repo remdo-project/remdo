@@ -48,12 +48,15 @@ print(json.dumps({
 """
 LOGGING_REPORT = """
 import json, logging
-app = logging.getLogger('documents.views')
-while app and not app.handlers:
-    app = app.parent
-print(json.dumps({
-    'app_formatter': [type(h.formatter).__name__ for h in (app.handlers if app else [])],
-}))
+from pathlib import Path
+import remdo
+def formatters(name):
+    logger = logging.getLogger(name)
+    while logger and not logger.handlers:
+        logger = logger.parent
+    return [type(h.formatter).__name__ for h in (logger.handlers if logger else [])]
+backend = Path(remdo.__file__).resolve().parents[1]
+print(json.dumps({path.parent.name: formatters(path.parent.name + '.module') for path in backend.glob('*/__init__.py')}))
 """
 PASSWORD_REPORT = """
 import json
@@ -201,7 +204,8 @@ print(json.dumps({'status': response.status_code, 'body': response.content.decod
         # diagnostics every other production log line uses.
         result = self.settings(report=LOGGING_REPORT)
 
-        self.assertEqual(result["app_formatter"], ["RequestErrorFormatter"])
+        self.assertIn("workspaces", result)
+        self.assertEqual(result, dict.fromkeys(result, ["RequestErrorFormatter"]))
 
     def test_google_sign_in_is_routed_only_with_credentials(self):
         self.assertIsNone(self.settings()["google_login"])
@@ -504,6 +508,14 @@ print(json.dumps({'status': response.status_code, 'body': response.content.decod
                 },
             },
         )
+
+    def test_public_configuration_identifies_running_build(self):
+        for revision in ("0123456789abcdef0123456789abcdef01234567", ""):
+            with self.subTest(revision=revision), override_settings(BUILD_REVISION=revision):
+                response = self.client.get("/api/config")
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()["buildRevision"], revision)
+                self.assertIn("no-store", response.headers["Cache-Control"])
 
     def test_public_configuration_exposes_the_reporting_project(self):
         dsn = "https://publickey@ingest.example/7"

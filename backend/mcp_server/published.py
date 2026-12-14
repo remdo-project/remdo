@@ -4,13 +4,13 @@ import re
 from contextlib import contextmanager
 
 from django.db import transaction
-from documents.errors import UNAVAILABLE, OperationError
 from notes import service as notes
+from notes.core import UNAVAILABLE
 from workspaces import text_format
 from workspaces.models import Workspace
 from workspaces.source import CANT_HOLD, README, Document, open_call
 
-from .errors import DOCUMENT_NOT_FOUND
+from .errors import DOCUMENT_NOT_FOUND, OperationError
 
 NO_CHILD_LIST = "Only a note with children has a child list."
 TOO_DEEP = "notes: RemDo can't hold notes nested this deeply."

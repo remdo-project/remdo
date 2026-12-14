@@ -5,6 +5,7 @@ import base64
 from django.db import DatabaseError, transaction
 
 ACCOUNT_ROOT = "me"
+UNAVAILABLE = "RemDo is unavailable. Try again later."
 LIST_TYPES = ("bullet", "number", "check", "heading")
 OPERATIONS = {
     "insert": (
