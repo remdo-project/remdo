@@ -28,9 +28,11 @@ user's notebooks. Their results give each notebook and note their
 dry runs, and for notes addressed by path. `set_note_content` given
 replacements refuses expected versions, which replacements don't check.
 
-- Tool names, schemas, descriptions and annotations match the published
-  [OpenAI plugin](openai-plugin.md) package; changing them takes a new package
-  version.
+- The [runtime reference](../../../tests/fixtures/mcp/compatibility.json) records the tools as the published
+  [OpenAI plugin](openai-plugin.md) offers them. A new or changed tool waits for
+  OpenAI's [continuous review](https://developers.openai.com/plugins/deploy/app-review) while the published definition
+  stays live; retiring one takes a new package version whose review cases no
+  longer name it.
 - Each tool declares a title of its own, that it requires the user's
   authorization, and whether it only reads or changes the user's data, so
   clients can require confirmation before changes.
