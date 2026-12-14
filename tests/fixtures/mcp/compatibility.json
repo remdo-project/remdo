@@ -445,7 +445,7 @@
         {
           "name": "insert_note",
           "title": "Insert note",
-          "description": "Create a notebook under the account root (`me`, the default parent), named by text and optionally with its document's Markdown content; or, under a notebook document or one of its outline notes, insert one outline note given its text, or outline notes and bodies written as a Markdown fragment. Each call creates new notes, including retries. Inserted outline notes take the marker and checkbox of a sibling, or the heading level of their place. Returns the new notes' references.",
+          "description": "Create a notebook under the account root (`me`, the default parent), named by `text`, optionally with its document's Markdown as `content`; or, under a notebook document or one of its outline notes, insert one outline note given as `text`, or outline notes and bodies given as `markdown`, a Markdown fragment. Each call creates new notes, including retries. Inserted outline notes take the marker and checkbox of a sibling, or the heading level of their place. Returns the new notes' references.",
           "inputSchema": {
             "$schema": "http://json-schema.org/draft-07/schema#",
             "type": "object",
@@ -471,7 +471,7 @@
               },
               "content": {
                 "type": "string",
-                "description": "The notebook document's content."
+                "description": "A new notebook's document, as Markdown."
               },
               "contentEncoding": {
                 "type": "string",

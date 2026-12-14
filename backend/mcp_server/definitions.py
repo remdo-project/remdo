@@ -316,10 +316,10 @@ NOTE_TOOLS = [
     declare_note_tool(
         "insert_note",
         "Insert note",
-        "Create a notebook under the account root (`me`, the default parent), named by text and "
-        "optionally with its document's Markdown content; or, under a notebook document or one "
-        "of its outline notes, insert one outline note given its text, or outline notes and "
-        "bodies written as a Markdown fragment. Each call creates new notes, including retries. "
+        "Create a notebook under the account root (`me`, the default parent), named by `text`, "
+        "optionally with its document's Markdown as `content`; or, under a notebook document or "
+        "one of its outline notes, insert one outline note given as `text`, or outline notes and "
+        "bodies given as `markdown`, a Markdown fragment. Each call creates new notes, including retries. "
         "Inserted outline notes take the marker and checkbox of a sibling, or the heading level "
         "of their place. Returns the new notes' references.",
         {
@@ -342,7 +342,7 @@ NOTE_TOOLS = [
                 "under a notebook document or outline note; not with text. A new notebook takes "
                 "its Markdown as content.",
             },
-            "content": {"type": "string", "description": "The notebook document's content."},
+            "content": {"type": "string", "description": "A new notebook's document, as Markdown."},
             "contentEncoding": CONTENT_ENCODING,
             **POSITION,
             "dryRun": DRY_RUN,
