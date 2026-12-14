@@ -338,8 +338,9 @@ NOTE_TOOLS = [
             },
             "markdown": {
                 "type": "string",
-                "description": "Outline notes and bodies as a Markdown fragment, without IDs; "
-                "not with text.",
+                "description": "Outline notes and bodies as a Markdown fragment, without IDs, "
+                "under a notebook document or outline note; not with text. A new notebook takes "
+                "its Markdown as content.",
             },
             "content": {"type": "string", "description": "The notebook document's content."},
             "contentEncoding": CONTENT_ENCODING,
