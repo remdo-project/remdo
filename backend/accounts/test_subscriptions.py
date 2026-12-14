@@ -7,7 +7,7 @@ from django.core import mail
 from django.core.cache import cache
 from django.core.management import call_command
 from django.test import Client, TestCase, override_settings
-from workspaces.models import Workspace
+from notebooks.models import Workspace
 
 from .models import ProductUpdateSubscription, User
 

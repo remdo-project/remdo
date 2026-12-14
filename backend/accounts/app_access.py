@@ -4,11 +4,11 @@ from django.db import transaction
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from drf_spectacular.utils import extend_schema
+from notebooks.models import APP_ROLES, CAN_EDIT, CAN_VIEW, NO_ACCESS, OWNER, Workspace
+from notebooks.views import WorkspacesView
 from rest_framework import exceptions, serializers
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.response import Response
-from workspaces.models import APP_ROLES, CAN_EDIT, CAN_VIEW, NO_ACCESS, OWNER, Workspace
-from workspaces.views import WorkspacesView
 
 from .delegated import connected_apps
 from .models import AppNotebook, User

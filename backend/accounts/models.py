@@ -4,7 +4,7 @@ from django.db import models, transaction
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 from django.utils import timezone
-from workspaces.models import APP_BASE_ROLES, CAN_VIEW, MEMBER_ROLES, NO_ACCESS
+from notebooks.models import APP_BASE_ROLES, CAN_VIEW, MEMBER_ROLES, NO_ACCESS
 
 
 class UserManager(BaseUserManager):
@@ -69,7 +69,7 @@ def record_verified_address(user):
 @receiver(post_save, sender=User)
 def create_starter_workspace(sender, instance, created, raw, **kwargs):
     if created and not raw:
-        from workspaces.models import Workspace
+        from notebooks.models import Workspace
 
         Workspace.objects.create(owner=instance, name="My notebook")
 

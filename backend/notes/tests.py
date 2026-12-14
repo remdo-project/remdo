@@ -2,8 +2,8 @@ from unittest.mock import patch
 
 from accounts.models import User
 from django.test import TestCase
-from workspaces import store
-from workspaces.models import Workspace, WorkspaceMember
+from notebooks import store
+from notebooks.models import Workspace, WorkspaceMember
 
 from . import service as notes
 

@@ -6,7 +6,7 @@ export const inOrder = (notes: readonly TreeNote[]): TreeNote[] =>
 
 // The changed middle is compared as an old-notes × new-notes table; past this many entries only
 // notes with unchanged content keep their cache IDs. It must equal MAX_DIFF_CELLS in
-// backend/workspaces/outline_tree.py, so both pair the same notes.
+// backend/notebooks/outline_tree.py, so both pair the same notes.
 const MAX_DIFF_CELLS = 4_000_000;
 
 const range = (start: number, end: number) => Array.from({ length: end - start }, (_, k) => start + k);

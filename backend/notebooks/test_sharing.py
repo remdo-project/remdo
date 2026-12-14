@@ -38,7 +38,7 @@ class WorkspaceSharingTests(TestCase):
             "name": "Mia",
             "role": "edit",
         }
-        with patch("workspaces.views.notify_document_list_changed") as notify:
+        with patch("notebooks.views.notify_document_list_changed") as notify:
             first = self.share(self.owner, " MEMBER@example.test ")
             again = self.share(self.owner, "member@example.test")
 
@@ -73,8 +73,8 @@ class WorkspaceSharingTests(TestCase):
 
     def test_adding_a_member_again_sets_their_role_and_closes_their_connections(self):
         with (
-            patch("workspaces.views.notify_document_list_changed") as list_changed,
-            patch("workspaces.views.notify_access_changed") as access_changed,
+            patch("notebooks.views.notify_document_list_changed") as list_changed,
+            patch("notebooks.views.notify_access_changed") as access_changed,
         ):
             added = self.share(self.owner, "member@example.test", role="view")
             again = self.share(self.owner, "member@example.test", role="view")
@@ -95,8 +95,8 @@ class WorkspaceSharingTests(TestCase):
         self.client.force_login(self.owner)
 
         with (
-            patch("workspaces.views.notify_document_list_changed") as list_changed,
-            patch("workspaces.views.notify_access_changed") as access_changed,
+            patch("notebooks.views.notify_document_list_changed") as list_changed,
+            patch("notebooks.views.notify_access_changed") as access_changed,
         ):
             removed = self.client.delete(removal)
             again = self.client.delete(removal)

@@ -64,7 +64,7 @@ INSTALLED_APPS = [
     "accounts",
     "documents",
     "remdo",
-    "workspaces",
+    "notebooks",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -200,10 +200,10 @@ SPECTACULAR_SETTINGS = {
     "COMPONENT_SPLIT_REQUEST": True,
     "ENUM_NAME_OVERRIDES": {
         "NoteMarkerKindEnum": "notes.serializers.MARKER_KINDS",
-        "MemberRoleEnum": "workspaces.models.MEMBER_ROLES",
-        "NotebookRoleEnum": "workspaces.models.NOTEBOOK_ROLES",
-        "LinkRoleEnum": "workspaces.models.LINK_ROLES",
-        "AppRoleEnum": "workspaces.models.APP_ROLES",
+        "MemberRoleEnum": "notebooks.models.MEMBER_ROLES",
+        "NotebookRoleEnum": "notebooks.models.NOTEBOOK_ROLES",
+        "LinkRoleEnum": "notebooks.models.LINK_ROLES",
+        "AppRoleEnum": "notebooks.models.APP_ROLES",
     },
 }
 

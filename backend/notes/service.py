@@ -1,9 +1,9 @@
 """The note service: references resolve from the account root to the source holding the note."""
 
 from django.db import DatabaseError
-from workspaces import search
-from workspaces import source as workspaces
-from workspaces.notices import notify_document_list_changed
+from notebooks import search
+from notebooks import source as workspaces
+from notebooks.notices import notify_document_list_changed
 
 from .core import (
     ACCOUNT_ROOT,

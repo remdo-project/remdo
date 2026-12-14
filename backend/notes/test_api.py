@@ -2,9 +2,9 @@ from urllib.parse import quote
 
 from accounts.models import User
 from django.test import TestCase
-from workspaces import store
-from workspaces.models import Workspace, WorkspaceMember
-from workspaces.source import NOTE_KINDS
+from notebooks import store
+from notebooks.models import Workspace, WorkspaceMember
+from notebooks.source import NOTE_KINDS
 
 from .serializers import NOTE_SHAPES
 from .service import AccountRoot

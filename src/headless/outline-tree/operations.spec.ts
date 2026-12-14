@@ -51,7 +51,7 @@ it('takes an undefined through on an operation other than Move as none, as Pytho
   expect(applyOperations(seeded('- a\n').tree, [insert]).results).toHaveLength(1);
 });
 
-// Python runs the same cases on notebook files (backend/workspaces/test_operation_cases.py).
+// Python runs the same cases on notebook files (backend/notebooks/test_operation_cases.py).
 // Both compare trees here, so cases about the spelling a file keeps pass on their tree alone.
 describe.each(readdirSync(CASES).filter((name) => name.endsWith('.yaml')))('%s', (file) => {
   const cases = parse(readFileSync(`${CASES}/${file}`, 'utf8')) as Case[];

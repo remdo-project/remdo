@@ -4,7 +4,7 @@ import django.db.models.deletion
 from django.conf import settings
 from django.db import migrations, models
 
-import workspaces.models
+import notebooks.models
 
 
 class Migration(migrations.Migration):
@@ -59,7 +59,7 @@ class Migration(migrations.Migration):
                 (
                     "id",
                     models.CharField(
-                        default=workspaces.models.workspace_id,
+                        default=notebooks.models.workspace_id,
                         editable=False,
                         max_length=20,
                         primary_key=True,

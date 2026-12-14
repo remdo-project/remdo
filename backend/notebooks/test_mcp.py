@@ -240,7 +240,7 @@ class WorkspaceMcpTests(McpClient, TransactionTestCase):
         workspace = await sync_to_async(Workspace.objects.create)(name="Trip", owner=self.user)
         readme = f"{workspace.pk}/README.md"
 
-        with patch("workspaces.store.commit", side_effect=DatabaseError):
+        with patch("notebooks.store.commit", side_effect=DatabaseError):
             result = await self.call(
                 "set_note_content",
                 {"target": readme, "content": "- a\n", "expected": {readme: None}},

@@ -48,7 +48,7 @@ print(json.dumps({
 """
 LOGGING_REPORT = """
 import json, logging
-app = logging.getLogger('workspaces.notices')
+app = logging.getLogger('notebooks.notices')
 while app and not app.handlers:
     app = app.parent
 print(json.dumps({

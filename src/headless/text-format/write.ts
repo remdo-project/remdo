@@ -1,5 +1,5 @@
 // The text format's note-line writer (docs/format.md, under Canonical spelling), as `text_of` and
-// `write_runs` in backend/workspaces/text_format.py: a note's text in canonical spelling.
+// `write_runs` in backend/notebooks/text_format.py: a note's text in canonical spelling.
 
 import { isSpace, isStruck, joinName, sharedMarks, trim, trimStart, withStrike } from '../outline-tree/runs';
 import type { Mark, Run, TreeNote } from '../outline-tree/tree';

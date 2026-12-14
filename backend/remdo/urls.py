@@ -30,10 +30,10 @@ from django.contrib import admin
 from django.urls import include, path, re_path
 from django.views.decorators.http import require_safe
 from drf_spectacular.views import SpectacularAPIView
+from notebooks import git_http, text_format_api
+from notebooks import internal as workspace_rooms
+from notebooks import views as workspaces
 from notes import views as notes
-from workspaces import git_http, text_format_api
-from workspaces import internal as workspace_rooms
-from workspaces import views as workspaces
 
 from . import internal, views
 from .app_page import app_page, home_page, keep_me_posted

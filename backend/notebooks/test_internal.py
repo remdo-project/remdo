@@ -265,7 +265,7 @@ class WorkspaceRoomTests(TestCase):
         store.commit(self.workspace, self.owner, "agent", {"README.md": (None, b"*   a\n*   b\n")})
         version = self.load()["version"]
 
-        with patch("workspaces.internal.FILE_MAX_BYTES", 10):
+        with patch("notebooks.internal.FILE_MAX_BYTES", 10):
             response = self.save(tree_of("- a2\n- b\n"), version)
 
         self.assertEqual(response.status_code, 200)
@@ -333,7 +333,7 @@ class WorkspaceRoomTests(TestCase):
         with (
             override_settings(SENTRY_DSN="https://public@example.invalid/1"),
             patch("sentry_sdk.capture_message") as report,
-            patch("workspaces.internal.FILE_MAX_BYTES", 8),
+            patch("notebooks.internal.FILE_MAX_BYTES", 8),
         ):
             too_large = self.save(tree_of("- longer than eight bytes\n"), version)
             malformed = self.save({"id": None}, version)

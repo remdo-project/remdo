@@ -3,8 +3,8 @@ from pathlib import Path
 
 from accounts.models import User
 from django.db import transaction
-from workspaces import store
-from workspaces.models import Workspace, WorkspaceMember
+from notebooks import store
+from notebooks.models import Workspace, WorkspaceMember
 
 FIXTURE_MESSAGE = "Seed a development fixture"
 

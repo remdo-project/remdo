@@ -20,8 +20,8 @@ from django.db.migrations.executor import MigrationExecutor
 from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.urls import path as route
 from django.utils import timezone
+from notebooks.models import Workspace
 from remdo.base import EMAIL_SIGNUP_SETTINGS
-from workspaces.models import Workspace
 
 from .models import User
 from .views import LoginView

@@ -1,5 +1,5 @@
 # Each case reads a Markdown source as the outline tree, as Python's read
-# (backend/workspaces/test_text_format.py) and TypeScript's readDocument
+# (backend/notebooks/test_text_format.py) and TypeScript's readDocument
 # (src/headless/text-format/text-format.spec.ts) do. A case leaves out what most notes hold: a
 # document or note without an ID, an outline note's bullet marker, no checkbox, name, runs or
 # children, a text run without marks, and cache IDs, which reading never gives.

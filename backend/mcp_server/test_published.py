@@ -2,10 +2,10 @@ import math
 
 from accounts.models import User
 from django.test import TestCase
+from notebooks import store
+from notebooks.models import Workspace, WorkspaceMember
+from notebooks.source import CANT_HOLD, open_call
 from notes import service as notes
-from workspaces import store
-from workspaces.models import Workspace, WorkspaceMember
-from workspaces.source import CANT_HOLD, open_call
 
 from mcp_server import published
 from mcp_server.errors import OperationError

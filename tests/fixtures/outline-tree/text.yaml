@@ -1,5 +1,5 @@
 # The text the editor shows for a note of the outline tree, as Python's editor_text
-# (backend/workspaces/test_text_format.py) and TypeScript's noteText and bodyText
+# (backend/notebooks/test_text_format.py) and TypeScript's noteText and bodyText
 # (src/headless/outline-tree/outline-tree.spec.ts) read it. Dates read as `5 Jan 2026`.
 - note: { kind: outline, name: null, runs: [{ kind: text, text: plain, marks: [] }] }
   text: plain

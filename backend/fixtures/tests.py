@@ -12,8 +12,8 @@ from allauth.account.models import EmailAddress
 from django.core.management import call_command
 from django.db import IntegrityError
 from django.test import SimpleTestCase, TestCase, TransactionTestCase
-from workspaces import store
-from workspaces.models import Workspace, WorkspaceMember
+from notebooks import store
+from notebooks.models import Workspace, WorkspaceMember
 
 
 class DevelopmentUsersTests(TestCase):

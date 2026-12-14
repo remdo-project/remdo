@@ -18,10 +18,10 @@ class NotebookLinkTests(TestCase):
         self.workspace = Workspace.objects.create(name="Trip plan", owner=self.owner)
         WorkspaceMember.objects.create(workspace=self.workspace, user=self.member, role="view")
         self.link = f"/api/notebooks/{self.workspace.pk}/link"
-        patcher = patch("workspaces.views.notify_link_changed")
+        patcher = patch("notebooks.views.notify_link_changed")
         self.link_changed = patcher.start()
         self.addCleanup(patcher.stop)
-        list_patcher = patch("workspaces.views.notify_document_list_changed")
+        list_patcher = patch("notebooks.views.notify_document_list_changed")
         list_patcher.start()
         self.addCleanup(list_patcher.stop)
 
@@ -104,7 +104,7 @@ class NotebookLinkTests(TestCase):
             Workspace.objects.filter(pk=self.workspace.pk).update(link_key=concurrent)
             return "n" * 22
 
-        with patch("workspaces.views.link_key", issue_after_another_request):
+        with patch("notebooks.views.link_key", issue_after_another_request):
             link = self.set_link("view").json()
 
         self.assertEqual(link, {"role": "view", "key": concurrent})

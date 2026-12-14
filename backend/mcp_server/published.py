@@ -4,11 +4,11 @@ import re
 from contextlib import contextmanager
 
 from django.db import transaction
+from notebooks import text_format
+from notebooks.models import Workspace
+from notebooks.source import CANT_HOLD, README, Document, open_call
 from notes import service as notes
 from notes.core import UNAVAILABLE
-from workspaces import text_format
-from workspaces.models import Workspace
-from workspaces.source import CANT_HOLD, README, Document, open_call
 
 from .errors import DOCUMENT_NOT_FOUND, OperationError
 

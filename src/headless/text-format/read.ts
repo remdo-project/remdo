@@ -1,5 +1,5 @@
 // The text format's reader (docs/format.md), as `read` and `read_text` in
-// backend/workspaces/text_format.py: Markdown read into the outline tree. The shared cases in
+// backend/notebooks/text_format.py: Markdown read into the outline tree. The shared cases in
 // tests/fixtures/outline-tree pin the two readers to one reading.
 
 import MarkdownIt from 'markdown-it';

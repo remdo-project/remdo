@@ -1,5 +1,5 @@
 // Note operations (docs/specs/outliner/note-operations.md) on a document's outline tree, as
-// backend/workspaces/source.py applies them to its file. tests/fixtures/note-operations pins the two.
+// backend/notebooks/source.py applies them to its file. tests/fixtures/note-operations pins the two.
 
 import { createNoteIdAvoiding, createUniqueNoteId } from '#domain/notes/ids';
 import { asRead, bodyBlocks, linesOf, readDocument, readText } from '../text-format/read';

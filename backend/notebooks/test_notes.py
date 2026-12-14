@@ -691,7 +691,7 @@ class SingleFileWorkspaceTests(TestCase):
         notice = f"{settings.COLLAB_SERVER_ORIGIN}/internal/notebooks/{self.workspace.pk}/changed"
         content = [{"op": "setContent", "target": self.readme, "content": "- b\n"}]
 
-        with mock.patch("workspaces.notices.urlopen") as urlopen:
+        with mock.patch("notebooks.notices.urlopen") as urlopen:
             with self.captureOnCommitCallbacks(execute=True):
                 notes.call(self.owner, content, {self.readme: version}, dry_run=True)
             self.assertEqual(urlopen.call_count, 0)
