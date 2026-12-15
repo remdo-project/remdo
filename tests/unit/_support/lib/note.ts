@@ -70,7 +70,16 @@ function $getNote(note: NoteRef): ListItemNode {
   return matches[0]!;
 }
 
-function placeCaretAtListItem(item: ListItemNode, offset: number) {
+// A programmatic caret keeps the previous selection's format until the DOM
+// selectionchange it causes arrives, later and asynchronously; a user's caret
+// takes its text's format at once, so text typed right after placement does too.
+function $selectCaretInText(textNode: TextNode, offset: number) {
+  const selection = textNode.select(offset, offset);
+  selection.setFormat(textNode.getFormat());
+  selection.setStyle(textNode.getStyle());
+}
+
+function $placeCaretAtListItem(item: ListItemNode, offset: number) {
   const children = item.getChildren();
   const textNode = children.find((child): child is TextNode => child.getType() === 'text');
 
@@ -78,7 +87,7 @@ function placeCaretAtListItem(item: ListItemNode, offset: number) {
     const length = textNode.getTextContentSize();
     const normalized = offset < 0 ? length + offset : offset;
     const clamped = Math.max(0, Math.min(length, normalized));
-    textNode.select(clamped, clamped);
+    $selectCaretInText(textNode, clamped);
     return;
   }
 
@@ -138,7 +147,7 @@ export async function placeCaretAtNote(remdo: RemdoTestApi, note: NoteRef, offse
   await remdo.mutate(() => {
     const item = $getNote(note);
     noteId = $getNoteIdOrThrow(item);
-    placeCaretAtListItem(item, offset);
+    $placeCaretAtListItem(item, offset);
   });
 
   await waitFor(() => {
@@ -170,9 +179,7 @@ export async function placeCaretAtNoteTextNode(
     const normalized = offset < 0 ? length + offset : offset;
     const clamped = Math.max(0, Math.min(length, normalized));
 
-    const selection = $createRangeSelection();
-    selection.setTextNodeRange(target, clamped, target, clamped);
-    $setSelection(selection);
+    $selectCaretInText(target, clamped);
   });
 
   await waitFor(() => {

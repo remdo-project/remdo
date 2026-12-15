@@ -536,3 +536,9 @@ concrete unmet need.
   `@lexical/yjs` maps a V2 remote cursor to text nodes deleted from the editor,
   which the repository patches in `pnpm-workspace.yaml`. Once a release carries
   the fix, follow the patch's tracked comment in `renovate.json5`.
+- **Upstream React Aria modal focus restore.** Report upstream, with a fix, that
+  `useModalOverlay` lifts `inert` from outside content in a passive effect while
+  `FocusScope` restores focus a frame after unmounting, so a modal that closes
+  from async work can restore focus into still-inert content. Once a release
+  carries the fix, drop the `flushSync` workaround in `useDocumentDialogs.tsx`;
+  `document-rename.spec.ts` covers the behavior.
