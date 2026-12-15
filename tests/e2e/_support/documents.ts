@@ -30,6 +30,11 @@ export async function accountNotebooks(page: Requester): Promise<Array<{ ref: st
   return ((await (await page.request.get('/api/notes/me')).json()) as { children: Array<{ ref: string; text: string }> }).children;
 }
 
+export async function readme(page: Requester, notebook: string): Promise<string> {
+  const read = await (await page.request.get(`/api/notes/${encodeURIComponent(`${notebook}/README.md`)}?content=true`)).json() as { content?: string };
+  return read.content ?? '';
+}
+
 export async function createUserNotebook(page: Requester, name: string, content = ''): Promise<string> {
   const { results } = await callNotes(page, [{ op: 'insert', parent: 'me', kind: 'notebook', text: name, content }]);
   return String(results[0]!.ref);
