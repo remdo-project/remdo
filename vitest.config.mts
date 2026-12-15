@@ -27,6 +27,7 @@ const nodeTests = [
   'src/document-routes/document-routes.spec.ts',
   'src/client/search/query-match.spec.ts',
   'src/client/ui/navigation-label.spec.ts',
+  'src/client/editor/features/links/note-link-url.spec.ts',
   'src/client/editor/mobile-toolbar/mobile-toolbar-actions.spec.ts',
   'src/client/editor/mobile-toolbar/mobile-toolbar-layout.spec.ts',
   'src/client/editor/triggers/active-popup.spec.ts',

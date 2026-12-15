@@ -73,6 +73,7 @@ export function resolveNoteLinkTarget(url: string, docId: string): string | null
     const parsed = parseDocumentRef(ref);
     return parsed?.docId === docId ? parsed.noteId : null;
   }
-  const parsed = parseOwnedNoteLinkUrl(url, { currentOrigin: globalThis.location.origin });
+  const currentOrigin = typeof location === 'undefined' ? undefined : location.origin;
+  const parsed = parseOwnedNoteLinkUrl(url, { currentOrigin });
   return parsed?.docId === docId ? parsed.noteId : null;
 }

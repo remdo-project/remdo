@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseNoteLinkUrl, parseOwnedNoteLinkUrl } from '#client/editor/features/links/note-link-url';
+import { parseNoteLinkUrl, parseOwnedNoteLinkUrl, resolveNoteLinkTarget } from '#client/editor/features/links/note-link-url';
 
 describe('note link URL helpers', () => {
   it('parses same-document URL into fully-qualified reference', () => {
@@ -11,8 +11,10 @@ describe('note link URL helpers', () => {
     expect(parseNoteLinkUrl('/n/other_note2', 'main')).toEqual({ docId: 'other', noteId: 'note2' });
   });
 
-  it('parses relative URLs without browser location in node runtime', () => {
-    expect(parseNoteLinkUrl('/n/main_note2', 'main')).toEqual({ docId: 'main', noteId: 'note2' });
+  it('resolves relative backlink targets without a browser and leaves absolute URLs unclaimed', () => {
+    expect(resolveNoteLinkTarget('/n/main_note2', 'main')).toBe('note2');
+    expect(resolveNoteLinkTarget('https://example.com/n/main_note2', 'main')).toBeNull();
+    expect(resolveNoteLinkTarget('//example.com/n/main_note2', 'main')).toBeNull();
   });
 
   it('canonicalizes note-shaped URLs with query strings or fragments', () => {
