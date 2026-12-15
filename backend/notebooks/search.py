@@ -62,16 +62,8 @@ class _Search:
         if note.kind == "notebook":
             if note.ref() == self.exclude:
                 return None
-            named = all(token in note.text.lower() for token in self.tokens)
-            found = self.found
-            node = None
-            if not self.more:
-                try:
-                    node = self.context(note)
-                except Refusal:
-                    # Deleted or saved while being read; the rest still answer.
-                    self.found, self.more = found, False
-            if named:
+            node = None if self.more else self.notebook_context(note)
+            if matches((note.text,), None, self.tokens):
                 node = node or _shown(note)
                 node["matched"] = True
             return node
@@ -93,6 +85,15 @@ class _Search:
             self.more = True
             return None
         return self.matched(note, texts)
+
+    def notebook_context(self, note):
+        found = self.found
+        try:
+            return self.context(note)
+        except Refusal:
+            # Deleted or saved while being read; the rest still answer.
+            self.found, self.more = found, False
+            return None
 
     def context(self, note, texts=()):
         """A note shown only for the matches under it."""
