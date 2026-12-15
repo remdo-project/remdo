@@ -1,4 +1,5 @@
 import { parseDocumentRef } from '#document-routes';
+import { normalizeNoteId } from '#domain/notes/ids';
 
 interface NoteLink {
   noteId: string;
@@ -61,4 +62,17 @@ export function parseOwnedNoteLinkUrl(url: string, options: OwnedNoteLinkUrlOpti
   }
 
   return parseNoteLinkUrl(url, currentDocId);
+}
+
+/** The note of notebook `docId` that a `note:` reference or an owned note-link URL targets. */
+export function resolveNoteLinkTarget(url: string, docId: string): string | null {
+  if (url.startsWith('note:')) {
+    const ref = url.slice(5);
+    const local = normalizeNoteId(ref);
+    if (local) return local;
+    const parsed = parseDocumentRef(ref);
+    return parsed?.docId === docId ? parsed.noteId : null;
+  }
+  const parsed = parseOwnedNoteLinkUrl(url, { currentOrigin: globalThis.location.origin });
+  return parsed?.docId === docId ? parsed.noteId : null;
 }

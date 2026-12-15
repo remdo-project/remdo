@@ -5,7 +5,7 @@ import type { LexicalSubscription } from '@lexical/react/useLexicalSubscription'
 import { $getNodeByKey } from 'lexical';
 import type { EditorState, LexicalEditor, NodeKey } from 'lexical';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { canAnimateFold, FOLD_ANIMATION } from '#client/editor/outline/fold-animation';
+import { canAnimateFold, cancelFoldAnimations, FOLD_ANIMATION } from '#client/editor/outline/fold-animation';
 import { $getListItemByKey } from '#client/editor/outline/list-structure';
 import { $getNoteAncestorPath } from '#client/editor/outline/note-traversal';
 import type { NotePathItem } from '#client/editor/outline/note-traversal';
@@ -16,12 +16,12 @@ import { focusEditorRoot } from '#client/editor/runtime/focus';
 import { useEditorViewActions, useZoomNoteId } from '#client/editor/view/EditorViewProvider';
 import { formatNavigationLabel } from '#client/ui/navigation-label';
 import { $backlinkIndex, $backlinkPassages, $backlinkTarget, $visibleBacklinks } from './backlinks';
-import type { BacklinkCollection, BacklinkPassage } from './backlinks';
+import type { BacklinkCollection, BacklinkIndex, BacklinkPassage } from './backlinks';
 import './backlinks.css';
 
 function backlinkSubscription(editor: LexicalEditor, docId: string): LexicalSubscription<{
   state: EditorState;
-  index: ReturnType<typeof $backlinkIndex>;
+  index: BacklinkIndex;
 }> {
   const read = (state: EditorState) => ({ state, index: state.read(() => $backlinkIndex(docId)) });
   let snapshot = read(editor.getEditorState());
@@ -129,11 +129,7 @@ function Backlinks({ editor, collection, zoomed, expanded, toggle, onClosed, chi
     wasExpandedRef.current = expanded;
     const margin = () => Number.parseFloat(getComputedStyle(anchor).marginBlockEnd);
     const from = animate ? margin() : 0;
-    if (animate) {
-      for (const animation of [...anchor.getAnimations(), ...container.getAnimations()]) {
-        if (animation.id === FOLD_ANIMATION.id) animation.cancel();
-      }
-    }
+    if (animate) cancelFoldAnimations([anchor, container]);
     // On reversal, the in-flight gap is smaller than the rendered passages.
     const expandedMargin = animate && !expanded ? margin() : 0;
     const reserveSpace = () => {
@@ -200,7 +196,8 @@ export function BacklinksPlugin({ docId }: { docId: string }) {
   const { state, index } = useLexicalSubscription(subscription);
   const collections = useMemo(() => state.read(() => $visibleBacklinks(index, zoomId)), [state, index, zoomId]);
 
-  function openPassage(next: Visit) {
+  function openPassage(target: Omit<Visit, 'from'>) {
+    const next = { ...target, from: zoomRouteKey };
     if (!editor.getEditorState().read(() => $resolvePassage(next, docId))) return;
     pendingRef.current = next;
     if (zoomRouteKey) returnsRef.current.set(zoomRouteKey, next);
@@ -267,7 +264,7 @@ export function BacklinksPlugin({ docId }: { docId: string }) {
                 className="backlink-passage"
                 data-backlink-key={linkKey}
                 key={linkKey}
-                onClick={() => openPassage({ ownerId, sourceId, zoomNoteId, linkKey, from: zoomRouteKey })}
+                onClick={() => openPassage({ ownerId, sourceId, zoomNoteId, linkKey })}
                 type="button"
               >
                 {compactTitle && path && <><span className="backlink-path">{path} ›</span>{' '}</>}

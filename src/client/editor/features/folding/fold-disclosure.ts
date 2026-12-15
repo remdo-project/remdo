@@ -1,4 +1,4 @@
-import { canAnimateFold, FOLD_ANIMATION } from '#client/editor/outline/fold-animation';
+import { canAnimateFold, cancelFoldAnimations, FOLD_ANIMATION } from '#client/editor/outline/fold-animation';
 
 // The whole branch normally slides shut as one block. When the parent has
 // bodies interleaved with its children, slide only the rows that disappear.
@@ -16,11 +16,7 @@ export function setFoldDisclosure(note: HTMLElement, folded: boolean, animate: b
   // Read together before changing layout. An interrupted fold starts from its
   // current rendered height, including when the user immediately reverses it.
   const starts = rows.map((row) => row.getBoundingClientRect().height);
-  for (const row of rows) {
-    for (const animation of row.getAnimations()) {
-      if (animation.id === FOLD_ANIMATION.id) animation.cancel();
-    }
-  }
+  cancelFoldAnimations(rows);
   const paddings = rows.map((row) => getComputedStyle(row).paddingBlock);
   if (folded) note.dataset.folded = 'true';
   else delete note.dataset.folded;

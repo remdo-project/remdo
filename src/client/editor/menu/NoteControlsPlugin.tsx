@@ -368,14 +368,13 @@ export function NoteControlsPlugin() {
   }
 
   const { target } = controls;
-  const onMenuPointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    if (typeof target !== 'string') return;
+  const onMenuPointerDown = (event: ReactPointerEvent<HTMLButtonElement>, noteItemKey: string) => {
     event.preventDefault();
     event.stopPropagation();
     // No focusEditorRoot here: NoteMenuPlugin closes the menu when a selection change lands while
     // the editor root holds focus, so focusing before the dispatch would immediately dismiss the
     // menu this click is opening. The menu takes focus itself and restores it on close.
-    editor.dispatchCommand(OPEN_NOTE_MENU_COMMAND, { noteItemKey: target, anchor: 'controls' });
+    editor.dispatchCommand(OPEN_NOTE_MENU_COMMAND, { noteItemKey, anchor: 'controls' });
   };
 
   const onFoldPointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
@@ -399,7 +398,7 @@ export function NoteControlsPlugin() {
           <button
             type="button"
             className="note-controls__button note-controls__button--menu"
-            onPointerDown={onMenuPointerDown}
+            onPointerDown={event => onMenuPointerDown(event, target)}
             aria-label="Open note menu"
             tabIndex={-1}
           />

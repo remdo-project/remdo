@@ -481,7 +481,6 @@ export function createLexicalEditorSessionRuntime({
         read: async ({ depth = 1, runs } = {}) => readOutlineNote(noteId, (tree, owner) => {
           const sources = $backlinkIndex(docId).incoming.get(owner) ?? [];
           if (depth <= 0) return { hasChildren: sources.length > 0 };
-          if (!sources.length) return { children: [] };
           const ids = new Set(sources.map(key => $requireContentItemNoteId($getListItemByKey(key)!)));
           return { children: readOutlineNotes(tree, docId, ids, readOptions(depth - 1, runs)) };
         }),

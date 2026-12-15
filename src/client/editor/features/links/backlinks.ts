@@ -2,32 +2,22 @@ import { $isAutoLinkNode, $isLinkNode, AutoLinkNode, LinkNode } from '@lexical/l
 import type { ListItemNode } from '@lexical/list';
 import { $nodesOfType } from 'lexical';
 import type { LexicalNode, NodeKey } from 'lexical';
-import { parseDocumentRef } from '#document-routes';
-import { normalizeNoteId } from '#domain/notes/ids';
 import { linesOf } from '#client/editor/outline/body-source-node';
 import { $isNoteFolded } from '#client/editor/outline/fold-state';
 import { $getListItemByKey, isBodyItem } from '#client/editor/outline/list-structure';
 import { forEachContentItemWithAncestorsInOutline } from '#client/editor/outline/list-traversal';
 import { $resolveRootContentList } from '#client/editor/outline/schema';
 import { $resolveNoteForSelectionPoint, getNoteBodies } from '#client/editor/outline/selection/body-region';
+import { getNoteOwnText } from '#client/editor/outline/selection/note-body';
 import { getNestedList, getParentContentItem } from '#client/editor/outline/selection/tree';
 import { $getNoteId } from '#client/editor/runtime/note-ids/note-id-state';
 import { $isNoteLinkNode, NoteLinkNode } from './note-link-node';
-import { parseOwnedNoteLinkUrl } from './note-link-url';
+import { resolveNoteLinkTarget } from './note-link-url';
 
 export function $backlinkTarget(node: LexicalNode, docId: string): string | null {
   if (!$isLinkNode(node) || ($isAutoLinkNode(node) && node.getIsUnlinked())) return null;
   if ($isNoteLinkNode(node)) return node.getDocId() === docId ? node.getNoteId() : null;
-  const url = node.getURL();
-  if (url.startsWith('note:')) {
-    const ref = url.slice(5);
-    const local = normalizeNoteId(ref);
-    if (local) return local;
-    const parsed = parseDocumentRef(ref);
-    return parsed?.docId === docId ? parsed.noteId : null;
-  }
-  const parsed = parseOwnedNoteLinkUrl(url, { currentOrigin: globalThis.location.origin });
-  return parsed?.docId === docId ? parsed.noteId : null;
+  return resolveNoteLinkTarget(node.getURL(), docId);
 }
 
 export interface BacklinkCollection {
@@ -76,6 +66,8 @@ export function $backlinkIndex(docId: string) {
   return { incoming, owners, displayKeys };
 }
 
+export type BacklinkIndex = ReturnType<typeof $backlinkIndex>;
+
 // Only folds strictly inside the zoom boundary can hide a collection.
 function $showsChildren(item: ListItemNode, zoomId: string | null) {
   for (let node: ListItemNode | null = item; node; node = getParentContentItem(node)) {
@@ -85,14 +77,14 @@ function $showsChildren(item: ListItemNode, zoomId: string | null) {
   return zoomId === null;
 }
 
-export function $visibleBacklinks(index: ReturnType<typeof $backlinkIndex>, zoomId: string | null): BacklinkCollection[] {
+export function $visibleBacklinks(index: BacklinkIndex, zoomId: string | null): BacklinkCollection[] {
   const collections: BacklinkCollection[] = [];
   for (const { key, id } of index.owners) {
     const item = $getListItemByKey(key)!;
     if (!$showsChildren(item, zoomId)) continue;
     const first = getNestedList(item)?.getFirstChild();
     const anchor = isBodyItem(first) ? first : item;
-    collections.push({ ownerId: id, anchorKey: anchor.getKey(), label: item.getTextContent(), sources: index.incoming.get(id)! });
+    collections.push({ ownerId: id, anchorKey: anchor.getKey(), label: getNoteOwnText(item), sources: index.incoming.get(id)! });
   }
   return collections;
 }
@@ -108,14 +100,9 @@ export function $backlinkPassages(source: ListItemNode, ownerId: string, docId: 
   const passages: BacklinkPassage[] = [];
   for (const field of [source, ...getNoteBodies(source)]) {
     for (const line of linesOf(field.getChildren())) {
-      const link = line.find(node => $backlinkTarget(node, docId) === ownerId);
-      if (link) {
-        passages.push({
-          linkKey: link.getKey(),
-          inTitle: field === source,
-          parts: line.map(node => ({ key: node.getKey(), text: node.getTextContent(), match: $backlinkTarget(node, docId) === ownerId })),
-        });
-      }
+      const parts = line.map(node => ({ key: node.getKey(), text: node.getTextContent(), match: $backlinkTarget(node, docId) === ownerId }));
+      const link = parts.find(part => part.match);
+      if (link) passages.push({ linkKey: link.key, inTitle: field === source, parts });
     }
   }
   return passages;
