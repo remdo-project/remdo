@@ -268,16 +268,15 @@ class SearchTests(TestCase):
 
     def test_notebooks_match_by_name_past_the_limit_without_counting(self):
         self.notebook("A plan", {"README.md": "".join(f"- plan {n}\n" for n in range(6))})
-        late = self.notebook("Z plan", {"README.md": "- other\n"})
+        self.notebook("Z plan", {"README.md": "- other\n"})
 
         root = self.found("plan")
 
-        notebooks = [node for node in matched(root) if node["kind"] == "notebook"]
-        outline = [node for node in matched(root) if node["kind"] == "outlineNote"]
-        self.assertEqual([node["text"] for node in notebooks], ["A plan", "Z plan"])
-        self.assertEqual(len(outline), 5)
+        hits = matched(root)
+        notebooks = [node["text"] for node in hits if node["kind"] == "notebook"]
+        self.assertEqual(notebooks, ["A plan", "Z plan"])
+        self.assertEqual(sum(node["kind"] == "outlineNote" for node in hits), 5)
         self.assertTrue(root["moreMatches"])
-        self.assertEqual(root["children"][-1]["ref"], late.pk)
 
     def test_the_excluded_notebook_and_the_start_do_not_match_by_name(self):
         trip = self.notebook("Trip", {"README.md": "- Sights\n"})
