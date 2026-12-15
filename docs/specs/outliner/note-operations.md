@@ -59,31 +59,31 @@ whitespace included. Replacements apply only to text. **Deterministic.**
 
 ## Read with a query
 
-Read with a query finds outline notes under the account root, a notebook, a
-folder or a document; any other start is refused. Its options, the number of
-matches and of a match's children and the notebook left out, are refused
-without a query.
+A query can start only at the account root, a notebook, a folder or a document.
+A query without tokens matches nothing. Only a query accepts match and child
+limits or a notebook to exclude. A query refuses depth and content. **Deterministic.**
 
-1. It goes through notebooks in the account root's order, a notebook's
-   documents by path and a document's notes in
-   [document order](./note-model.md#definitions), and stops at the requested
-   number of matches, five unless asked and at most fifty. It can leave out one
-   notebook the caller names. A query without tokens matches nothing.
-   **Deterministic.**
-2. An outline note matches by [search](./search.md#behavior)'s query matching,
-   over each note's text and its bodies' text as the editor shows them, a date
-   reading as its label in the form `5 Jan 2026`. A body is never a match.
-   **Deterministic.**
-3. It returns the start with only the notes leading to matches, each as Read
-   gives it with its runs and blocks. A match is marked and gives its bodies,
-   its first outline children, two unless asked and at most ten, and any child
-   leading to a further match, which counts toward the limit. Every other note
-   given lists only children leading to matches. A match, and each outline
-   note or document leading to one, gives how many outline children it has.
-   The start says whether more notes match. Depth and content are refused.
-   **Deterministic.**
-4. A notebook deleted, or whose document changes, while it is read is left
-   out. **Deterministic.**
+- **Outline notes** follow [note search](./search.md#behavior) over the text the
+  editor shows, using [canonical date labels](../../format.md#canonical-spelling).
+  Read returns the first matches (default 5, maximum 50) in account-root
+  notebook order, then by document path, then in [document order](./note-model.md#definitions).
+  It skips a notebook's outline matches if the notebook is deleted or its
+  document changes during the read. **Deterministic.**
+- **Notebook names** match like [document names](./search.md#document-scope).
+  Read returns all matching notebooks independently of the outline limit.
+  **Deterministic.**
+
+The result is a tree rooted at the start. Read keeps the paths to returned
+matches, marks each match and includes runs and blocks as in [Read](#operations).
+**Deterministic.**
+
+- Only matched outline notes show extra children. Each includes its bodies
+  and first outline children (default 2, maximum 10), even when they lead to
+  no match. Children on a path to a returned match appear at any position.
+  **Deterministic.**
+- Each matched outline note and each outline note or document above it reports
+  its total number of direct outline children. **Deterministic.**
+- The root reports whether more outline notes matched beyond the limit. **Deterministic.**
 
 ## Kinds
 

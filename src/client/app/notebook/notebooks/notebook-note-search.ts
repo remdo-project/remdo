@@ -65,9 +65,10 @@ function matchOf(note: OutlineNoteRead, path: readonly EditorNoteSnapshot[]): No
 }
 
 /**
- * The matches a Read with a query returns, in its order. A match's path names its notebook and
- * the outline notes above it; documents and folders are left out, since only a notebook's
- * README opens in the app.
+ * The outline notes' matches a Read with a query returns, in its order; notebooks matching by
+ * name are left to the notebook list, which matches names itself. A match's path names its
+ * notebook and the outline notes above it; documents and folders are left out, since only a
+ * notebook's README opens in the app.
  */
 export function notebookNoteMatches(root: NoteRead): NotebookNoteMatch[] {
   const matches: NotebookNoteMatch[] = [];

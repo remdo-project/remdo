@@ -49,3 +49,12 @@ it('gives each match, a match under a match too, with its notebook, ancestors, b
   expect(three!.result.path.map(({ text }) => text)).toEqual(['Personal', 'plan', stepText, 'step three']);
   expect(three!.result.note.body).toBeNull();
 });
+
+it('leaves out notebooks matching by name, which the notebook list matches itself', () => {
+  const root = {
+    ref: 'me', kind: 'account', text: 'o@example.test', operations: ops, moreMatches: false,
+    children: [{ ref: 'trip', kind: 'notebook', text: 'Trip', operations: ops, version: 'v', matched: true }],
+  } as unknown as NoteRead;
+
+  expect(notebookNoteMatches(root)).toEqual([]);
+});

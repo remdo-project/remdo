@@ -110,22 +110,24 @@ NOTE_TOOLS = [
             },
             "query": {
                 "type": "string",
-                "description": "Return only the notes leading to outline notes matching every "
-                "word, case ignored: each match is marked `matched`, with its bodies and first "
-                "children, and the note read says whether more match. Starts at `me`, a "
+                "description": "Return only notebooks whose name matches every word and the "
+                "notes leading to outline notes matching every word, case ignored: each match is "
+                "marked `matched`, an outline note's with its bodies and first children, and the "
+                "note read says whether more notes match. Starts at `me`, a "
                 "notebook, a folder or a document; notes come with their runs, and depth and "
                 "content are refused. Query a note's text to read it and its first children "
                 "without the rest of its document.",
             },
             "exclude": {
                 "type": "string",
-                "description": "Only with a query: a notebook ID whose notes to leave out.",
+                "description": "Only with a query: a notebook ID to leave out, with its notes.",
             },
             "limit": {
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 50,
-                "description": "Only with a query: how many matches to return. Defaults to 5.",
+                "description": "Only with a query: how many matching outline notes to return. "
+                "Defaults to 5.",
             },
             "childLimit": {
                 "type": "integer",

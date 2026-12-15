@@ -1,6 +1,6 @@
 ---
 title: Connect an AI assistant
-description: Let ChatGPT, Claude, and other AI assistants work with your RemDo documents.
+description: Let ChatGPT, Claude, and other AI assistants work with your RemDo notebooks.
 ---
 
 <!-- markdownlint-disable relative-links -->
@@ -21,7 +21,7 @@ target="_blank" rel="noreferrer">Open RemDo in ChatGPT</a>
 2. Start a new chat, type **@**, and select **RemDo**.
 
 Then ask ChatGPT to, for example, “save this conversation to RemDo” or
-“list my RemDo documents”.
+“list my RemDo notebooks”.
 
 <details markdown="1">
 <summary>Plugin not available in your workspace? Add RemDo as a custom server</summary>

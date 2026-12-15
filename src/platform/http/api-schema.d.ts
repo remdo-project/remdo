@@ -475,6 +475,7 @@ export interface components {
             hasChildren?: boolean;
             children?: components["schemas"]["Note"][];
             version: string | null;
+            matched?: boolean;
         };
         /**
          * @description * `owner` - Owner
