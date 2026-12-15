@@ -25,8 +25,6 @@ const SUBTREE: OutlineNote[] = [
   { text: 'Other topic' },
 ];
 
-const SUPERSEDED_TOOLS = new Set(['list_documents', 'create_document', 'rename_document', 'read_document', 'append_children', 'set_child_list_type']);
-
 interface NoteResult {
   ref: string; url?: string; text?: string; hasChildren?: boolean; outlineChildCount?: number; children?: NoteResult[];
 }
@@ -47,11 +45,6 @@ function only(calls: ToolCall[], tool: string): ToolCall {
   const matching = calls.filter((call) => call.tool === tool);
   if (matching.length !== 1) throw new Error(`Expected one ${tool} call, got ${matching.length}.`);
   return matching[0]!;
-}
-
-function requireNoteTools(calls: ToolCall[]): void {
-  const superseded = calls.filter(({ tool }) => SUPERSEDED_TOOLS.has(tool));
-  if (superseded.length) throw new Error(`Codex used superseded tools: ${superseded.map(({ tool }) => tool).join(', ')}`);
 }
 
 function expectTools(calls: ToolCall[], test: ReviewCase): void {
@@ -104,7 +97,6 @@ export async function prepare(browser: Browser, timing: Timing, origin: string):
   async function positiveCase(index: number, title?: string, expected?: OutlineNote[]): Promise<ToolCall[]> {
     const test = positive[index]!;
     const { calls } = await terminal.ask(test.prompt);
-    requireNoteTools(calls);
     requireSuccessfulTools(calls);
     expectTools(calls, test);
     if (title) await open(title, expected);

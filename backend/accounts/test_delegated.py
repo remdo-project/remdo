@@ -13,7 +13,7 @@ from django.core.cache import cache
 from django.test import RequestFactory, TestCase, override_settings
 from notebooks.models import Notebook
 
-from .delegated import OIDCAdapter, mcp_resource, signing_key_pem
+from .delegated import OIDCAdapter, mcp_resource, mcp_user_from_authorization, signing_key_pem
 from .models import SigningKey, User
 
 CLIENT_ID = "https://claude.example/oauth/mcp-oauth-client-metadata"
@@ -113,27 +113,25 @@ class DelegatedAccessTests(TestCase):
             },
         )
 
-    def authorize_mcp(self, token):
-        return self.client.get("/api/mcp/current-user", headers=self.bearer(token))
+    def mcp_user(self, token):
+        return mcp_user_from_authorization(self.bearer(token)["Authorization"])
 
     def test_the_mcp_server_accepts_only_tokens_issued_for_it(self):
         bound = self.grant(resource=mcp_resource())["access_token"]
-        response = self.authorize_mcp(bound)
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"userId": str(self.user.pk)})
+        self.assertEqual(self.mcp_user(bound), self.user)
         self.assertEqual(self.account(bound).status_code, 200)
 
         unbound = self.grant()["access_token"]
         other = self.grant(resource="https://other.example/api")["access_token"]
         whole_origin = self.grant(resource=f"{settings.APP_ORIGIN}/")["access_token"]
         for token in (unbound, other, whole_origin, "not-a-token"):
-            self.assertEqual(self.authorize_mcp(token).status_code, 401)
+            self.assertIsNone(self.mcp_user(token))
         self.assertEqual(self.account(unbound).status_code, 200)
 
     def test_renewal_keeps_a_token_bound_to_the_mcp_server(self):
         tokens = self.grant(resource=mcp_resource())
         renewed = self.refresh(tokens["refresh_token"]).json()
-        self.assertEqual(self.authorize_mcp(renewed["access_token"]).status_code, 200)
+        self.assertEqual(self.mcp_user(renewed["access_token"]), self.user)
 
     def test_mcp_requires_openid_even_with_the_correct_resource(self):
         value = self.grant(resource=mcp_resource())["access_token"]
@@ -142,7 +140,7 @@ class DelegatedAccessTests(TestCase):
             with self.subTest(scopes=scopes):
                 token.set_scopes(scopes)
                 token.save()
-                self.assertEqual(self.authorize_mcp(value).status_code, 401)
+                self.assertIsNone(self.mcp_user(value))
                 self.assertEqual(self.account(value).status_code, 200)
 
     def test_chatgpt_cimd_code_flow_with_pkce_and_resource_reaches_mcp(self):
@@ -163,9 +161,7 @@ class DelegatedAccessTests(TestCase):
                 redirect_uri=redirect_uri, resource=mcp_resource(), client_id=client_id
             )
         self.assertEqual(tokens["scope"], "openid")
-        response = self.authorize_mcp(tokens["access_token"])
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"userId": str(self.user.pk)})
+        self.assertEqual(self.mcp_user(tokens["access_token"]), self.user)
 
     def test_granted_token_acts_as_the_user_on_the_api_but_opens_no_collaboration_room(self):
         tokens = self.grant()

@@ -976,12 +976,8 @@ class Document(File):
         return self.set_list_type_under(None, self.ref(), operation["listType"])
 
     def set_list_type_under(self, cache_id, ref, list_type):
-        self.list_children(cache_id, list_type)
-        return {"ref": ref}
-
-    def list_children(self, cache_id, list_type, headings=True):
-        """Whether listing the outline children of the note with `cache_id`, or of the document,
-        as `list_type` changed any; headings stay unless `headings`, for set_child_list_type."""
+        """List the outline children of the note with `cache_id`, or of the document, as
+        `list_type`."""
         tree, parent = _edited(self.outline, cache_id)
         level = _child_level(parent)
         held = (
@@ -990,13 +986,11 @@ class Document(File):
             else self.call.outline(self.path).pair(self.parsed).notes[cache_id]
         )
         children = [
-            _listed(child, list_type, level)
-            if child["kind"] == "outline" and (headings or not _is_heading(child))
-            else child
+            _listed(child, list_type, level) if child["kind"] == "outline" else child
             for child in parent["children"]
         ]
         if children == parent["children"]:
-            return False
+            return {"ref": ref}
         if any(map(_drops_check, parent["children"], children)):
             self.call.refuse("INVALID_ARGUMENT", f"listType: {NO_STRIKE}")
         parent["children"] = children
@@ -1008,7 +1002,7 @@ class Document(File):
             if note.kind == "body"
         ]
         self.change(tree, "INVALID_ARGUMENT", f"listType: {CANT_HOLD}", bodies)
-        return True
+        return {"ref": ref}
 
     def check_content(self, current, content):
         self.check_text(self.call, content)
@@ -1024,17 +1018,13 @@ class Document(File):
             self.change(tree, "FAILED_PRECONDITION", NO_ID_PLACE)
         return {"ref": self.call.id_ref(note_id), "id": note_id}
 
-    def identify(self, cache_ids):
-        """Give the notes holding `cache_ids`, none with an ID of its own, IDs in one change."""
-        tree, _ = _edited(self.outline)
-        ids = []
-        for cache_id in cache_ids:
-            tree, node = _edited(tree, cache_id)
-            note_id = cache_id if not self.call.holders(cache_id) else self.call.new_id()
-            node["id"] = node["cacheId"] = note_id
-            ids.append(note_id)
+    def identify(self, cache_id):
+        """Give the note holding `cache_id`, without an ID of its own, an ID."""
+        tree, node = _edited(self.outline, cache_id)
+        note_id = cache_id if not self.call.holders(cache_id) else self.call.new_id()
+        node["id"] = node["cacheId"] = note_id
         self.change(tree, "FAILED_PRECONDITION", NO_ID_PLACE)
-        return ids
+        return note_id
 
     def own_id(self, owner):
         """The ID of the document or one of its notes, unless it has none or shares it."""
@@ -1253,7 +1243,7 @@ class TextNote(Note):
     def ensure_id(self, operation):
         note_id = self.document.own_id(self.note)
         if note_id is None:
-            [note_id] = self.document.identify([self.cache_id])
+            note_id = self.document.identify(self.cache_id)
         return {"ref": self.call.id_ref(note_id), "id": note_id}
 
 

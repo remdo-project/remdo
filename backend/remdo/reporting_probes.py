@@ -203,8 +203,8 @@ async def mcp_failure():
                     "id": 1,
                     "method": "tools/call",
                     "params": {
-                        "name": "create_document",
-                        "arguments": {"title": "private-body-value"},
+                        "name": "insert_note",
+                        "arguments": {"kind": "notebook", "text": "private-body-value"},
                     },
                 },
             )

@@ -45,7 +45,7 @@ redesign's vocabulary when the redesign lands.
   including documents on connected servers. Settle query coverage, freshness,
   access changes, and unavailable sources before choosing direct document
   loading or a derived search index. Coordinate the UI, [note-link picker](specs/outliner/links.md#future), and
-  [MCP](#claude-mcp-save-a-conversation-to-remdo) through shared SDK operations. Notebooks
+  [MCP](specs/integrations/mcp.md#tools) through shared SDK operations. Notebooks
   come first: Home and a notebook's document view list other notebooks' notes
   through [Read with a query](specs/outliner/note-operations.md#read-with-a-query). A notebook's view lists other
   notebooks' names and notes only with its own note results, so they stay
@@ -115,90 +115,6 @@ checked against the viewer's own access, as in Notion and Confluence, cannot.
   through the record rather than the viewer's own access, and
   [public audiences](specs/access/access-control.md#future).
 
-### Text format migration
-
-Goal: every user's notes are documents in the [RemDo text format](format.md), kept in
-[notebooks](specs/notebooks/store.md) with their history. People edit them live in the editor, and agents
-and integrations change them as text through [note operations](specs/outliner/note-operations.md).
-
-A behavior-preserving step changes only tests or only production code.
-Mechanical changes, scripted with the command in the pull request, stay apart
-from logic changes.
-
-Remaining step:
-
-- **Plugin submissions.** Last, so no later change sends a plugin back for
-  review. The approved [OpenAI plugin](specs/integrations/openai-plugin.md)
-  and Claude.ai submissions stay until this step. Then submit one new version
-  to both, after uploading its walkthrough to the manifest's
-  review URL: the note tools alone, with `insert_note` taking a fragment as
-  `markdown` and one note's text as `text`, as
-  [Insert](specs/outliner/note-operations.md#operations) does. Once both
-  accept it, remove the superseded tools, `published.py`, their compatibility
-  guards, `list_children`'s `headings` and the MCP server's mapping of
-  `insert_note`'s `text` to `markdown`, rewrite the MCP instructions for
-  notebooks, move the Gaps and Later items below to their topics, drop the
-  [format](format.md#follow-up)'s pointer here, and delete this section.
-
-Gaps:
-
-- **Shapes a notebook file can't hold.** Pasting, splitting and joining notes
-  by deletion still place notes by the editor's own rules rather than
-  [placement](specs/outliner/list-types.md#placement): a landing heading keeps
-  its kind, a note landing without siblings takes its parent's marker, and a
-  heading can land under a list item, or a note right after a heading at that
-  heading's level. The file then saves the nearest shape it
-  holds, a list item or the heading's child, while the editor keeps showing
-  what was typed and the source pane turns read-only.
-- **A restart left heading a list in the editor.** Deleting `a` from `1. a`
-  followed by `1) b` in the editor leaves `b` its start of 1, which shows and
-  saves as none until a numbered note lands before `b`: Enter at the start of
-  `b` then gives `1. n` and `1) b` where the appliers give `1. n` and `2. b`.
-- **A literal name escape in a note's text.** The editor reads `\::` after a
-  note's leading text as a name's escape and can't escape that backslash, so a
-  note whose text holds `Foo\:: bar`, as a note operation can write, loses its
-  backslash at the editor's next save. `splitName` and `joinName` in
-  `src/headless/outline-tree/runs.ts` need an escape for it.
-- **Slow saves of large documents.** A live save that changes a 10,000-note
-  document's text takes about 2 seconds of Python CPU in the hub's write path,
-  mostly reading three texts: the room's, the file's and the edit's. Django's
-  synchronous views run one at a time, so it holds up other users' requests
-  (see Server capacity under load). Keeping each file version's parsed text, as
-  its reading is kept, would skip the file's read; whether that cache is shared
-  depends on how saves stop blocking each other, threads or processes.
-- **Slow source reads in the browser.** The Markdown source pane reads the
-  whole document on the main thread after each pause in typing: about 180 ms
-  for 10,000 notes and 750 ms for 50,000. Choose how to keep typing responsive,
-  such as reading off the main thread, under the Client performance contract.
-
-Later:
-
-- **Note layer.** `resolve(uri)` for `note:` across the account's notebooks.
-  Until then a typed `@` note link in a notebook's document saves as an
-  editor-document route rather than a `note:` link, and a link target without
-  a scheme opens as `https://` plus the target rather than resolving against
-  its document's file.
-  Such a route names its target's cache ID, written nowhere in the file, so
-  writing `note:` links then also gives each linked note an ID and converts
-  the routes saved meanwhile.
-- **Repair from the tree.** A file can't hold an invalid outline, so invalid
-  shapes arise only when Yjs merges concurrent edits to Lexical nodes. Spike
-  repairing them as `$applyTree($readTree())`, the reader's reading of an odd
-  shape defining the repair, in place of `$normalizeOutlineRoot`'s rules and
-  the editor's load-time note ID repair, with tests on the reader and real
-  concurrent edits. Measure its cost on every update that dirties the root,
-  keep selection and fold state, and invert `$applyTree` normalizing first. The
-  editor keeps at least one note as a view rule: an empty tree shows one empty
-  note, and a lone empty note saves as an empty file.
-- Show same-word and delete-versus-edit conflicts to the user.
-- Move to `@lexical/y`, reseeding documents from text, once `@y/y` is final or
-  its update corruption bug is fixed, `@lexical/y` ships in a Lexical release,
-  reorder preservation lands (unmerged PR 9449), Hocuspocus supports Yjs 14 or a
-  tested alias covers packaging, Redis and auth, and RemDo's collaboration suite
-  and the randomized test pass. Under the V2 binding, an edit concurrent with a
-  move can vanish or land on the wrong note, and a few concurrent test runs left
-  invalid trees that normalization didn't repair; don't build fixes on V2.
-
 ### Documentation
 
 - **Format levels and repository Markdown.** Separate in the
@@ -243,118 +159,18 @@ Later:
   authorization and storage callbacks; MCP database calls run on separate
   threads and are exempt.
 
-### Claude MCP: save a conversation to RemDo
+- **Slow saves of large documents.** A live save that changes a 10,000-note
+  document's text takes about 2 seconds of Python CPU in the hub's write path,
+  mostly reading three texts: the room's, the file's and the edit's. Django's
+  synchronous views run one at a time, so it holds up other users' requests
+  (see Server capacity under load). Keeping each file version's parsed text, as
+  its reading is kept, would skip the file's read; whether that cache is shared
+  depends on how saves stop blocking each other, threads or processes.
 
-Goal: a Claude web custom connector that saves a conversation outline into a
-RemDo document, minimal but useful for real work.
-
-- **ChatGPT's published contract.** The ChatGPT plugin (submitted 2026-10-12)
-  is approved and published, as the developer reported on 2026-11-04, and its
-  0.2.0 package, adding the note tools, on 2026-12-11. Keep its
-  MCP endpoint and authentication, its submitted tools' names, schemas,
-  descriptions and annotations, and their result and error behavior working.
-  A note tool call that changes nothing succeeds since 0.2.0's approval, where
-  0.2.0 refused it; callers needn't guard against no-ops.
-  On 2026-12-06 the developer approved prefixing each description with the
-  note tool that supersedes it, so 0.2.0's reviewers reach the note tools.
-  On 2026-12-14 the developer approved changing `insert_note`'s description and
-  schema for 0.3.0, giving a fragment as `markdown` and one note's text as
-  `text`, and accepted that 0.2.0's fragments given as `text` fail or save as
-  one note's text until 0.3.0's approval.
-  Under OpenAI's [continuous review](https://developers.openai.com/plugins/deploy/app-review), a
-  new or changed tool waits for checks while the published definition stays
-  live, and server-only changes that keep the published contract need no
-  review. Retiring a submitted tool needs a new package version whose review
-  test cases no longer name it. On notebooks their results change as the
-  [MCP server](specs/integrations/mcp.md#tools) describes, and the
-  `read_document` description's promise that opening a document makes its
-  unlinked notes addressable no longer holds; retiring the tool removes it.
-  [Production deploys from `main` after CI](guides/production-deployment.md#deploy-on-render), so check the contract before
-  merging affected changes.
-- **Claude's approved submission.** Claude.ai approved the submission of
-  2026-09-28, with the document tools, as the developer reported on
-  2026-12-11; keep them working until
-  [plugin submissions](#text-format-migration).
-- **Submission baseline.** Obtain ChatGPT's saved submission-time tool
-  definitions and detailed OAuth configuration where available, so a later
-  change is compared with what was submitted rather than with the repository's
-  [compatibility reference](#temporary-mcp-compatibility-guards). Assistant
-  tool-selection cases remain live client checks.
-
-- Expose [cross-document search](#cross-source-discovery) once server-side search spans a user's documents;
-  searching a single document adds little over reading it whole.
-- **Oversized upload regression coverage.** Django closing the connection before
-  reading an over-limit body used to crash the Node writer. The fix in
-  `src/platform/net/django-request.ts` was confirmed only against gunicorn;
-  add deterministic coverage against the current ASGI service. Fakes and the
-  Docker E2E path did not reproduce the original crash deterministically.
-- **Very deep appends.** The published append schema allows 1,000 nested
-  notes, but the [text format](format.md#note-model) holds 199 levels, so a
-  deeper append is refused. The developer approved, on 2026-10-25, a temporary
-  patch of the MCP SDK's JSON decoder in `backend/mcp_server/server.py`, whose
-  parser stops near 100 nested notes; the patch now carries appends from there
-  to the format's limit. Remove it when its focused regression passes without
-  it, for example after an upstream fix.
-
-#### Temporary MCP compatibility guards
-
-Under [ChatGPT's published contract](#claude-mcp-save-a-conversation-to-remdo), run the package and endpoint checks before
-changing the MCP implementation:
-
-```sh
-pnpm run test:unit plugins/openai/package.spec.ts
-pnpm run test:collab tests/unit/collab/mcp-contract.collab.spec.ts tests/unit/collab/mcp.collab.spec.ts
-```
-
-The [package baseline](../plugins/openai/submitted-package-baseline.json) freezes the OpenAI 0.3.0 payload prepared for submission by
-file name and content hash, including the shared icon; the approved 0.2.0
-payload's sources are at `b4271deaa`, and the published 0.1.1 payload's at
-`5f83455f8`, whose submitted ZIP's SHA-256 is
-`5eafeba8de7a9a845598a258e51e3fb3cc0f7df94f83c5e33e28e47f187bdfb7`. Tests
-build temporary copies and compare their extracted contents; they neither
-retain nor require the submitted ZIP, and ZIP compression and member order do
-not affect the comparison.
-
-The [runtime reference](../tests/fixtures/mcp/compatibility.json) records the complete `initialize` result and the published
-tools' `tools/list` descriptors from its identified repository revision, with
-the descriptions' approved `Superseded by` prefixes since; the checks require
-those descriptors among the listed tools. It is not an exported submission-time
-scan. HTTP assertions normalize only the fixture origin and preserve extension
-fields that client SDK parsing could omit. The [workflow checks](../tests/unit/collab/mcp.collab.spec.ts) normalize generated
-note IDs while preserving document identity and result text. The
-[collaboration harness](specs/testing/test-harness.md#collaboration-tests) starts the current implementation. MCP assertions use
-HTTP; account, persisted-state,
-and concurrent-peer fixtures still use Django and Yjs.
-
-After the compatibility freeze, remove the former Node MCP token-probe route
-`/api/mcp/current-user` and retarget its tests. Python MCP resolves credentials
-in-process; retain the existing public route until then.
-
-Expected baselines are reviewed data, independent of the implementation being
-tested. A failure requires assessing the public change against ChatGPT's
-published contract; regenerating expectations does not establish
-compatibility. The [live client walkthrough](specs/integrations/openai-plugin.md#review-walkthrough) separately checks assistant tool selection.
-
-These cross-file guards are marked `Temporary compatibility freeze` at their
-assertions. Review and migration completion trigger reassessment, not automatic
-removal; an accepted interface change must still keep ChatGPT's published contract.
-
-- **Submitted package.** The [package hash assertion](../plugins/openai/package.spec.ts) and
-  [baseline](../plugins/openai/submitted-package-baseline.json) pin the 0.3.0 payload prepared for submission; replace them
-  together with the next package. Keep general package-builder coverage.
-- **MCP interface.** After the backend migration, reassess
-  the published descriptor snapshot, error wording and stateless-transport
-  assertions in the [HTTP checks](../tests/unit/collab/mcp-contract.collab.spec.ts). Retire obsolete literal comparisons and their
-  [runtime reference](../tests/fixtures/mcp/compatibility.json) together, or update expectations for an accepted interface
-  change; keep semantic protocol, authorization, access and persistence coverage.
-- **Workflow accounts.** When the workflow checks are no longer frozen, replace
-  their fixed-address accounts, including `mcp-owner@example.test`, with the
-  isolated [account fixture](../tests/_support/account-fixture.ts) owner, recipient, and private document in the
-  unshared-document check.
-- **Cleanup.** Remove retired assertions' imports, fixture-only setup and local
-  markers, and remove this section when no temporary guards remain. Keep
-  semantic regression coverage; preserve provenance in Git history.
-
+- **Slow source reads in the browser.** The Markdown source pane reads the
+  whole document on the main thread after each pause in typing: about 180 ms
+  for 10,000 notes and 750 ms for 50,000. Choose how to keep typing responsive,
+  such as reading off the main thread, under the Client performance contract.
 
 ### SDK
 
@@ -465,6 +281,57 @@ removal; an accepted interface change must still keep ChatGPT's published contra
   bindings and the other owners' keys, with checks that press what the
   reference shows.
 
+- **Shapes a notebook file can't hold.** Pasting, splitting and joining notes
+  by deletion still place notes by the editor's own rules rather than
+  [placement](specs/outliner/list-types.md#placement): a landing heading keeps
+  its kind, a note landing without siblings takes its parent's marker, and a
+  heading can land under a list item, or a note right after a heading at that
+  heading's level. The file then saves the nearest shape it
+  holds, a list item or the heading's child, while the editor keeps showing
+  what was typed and the source pane turns read-only.
+
+- **A restart left heading a list in the editor.** Deleting `a` from `1. a`
+  followed by `1) b` in the editor leaves `b` its start of 1, which shows and
+  saves as none until a numbered note lands before `b`: Enter at the start of
+  `b` then gives `1. n` and `1) b` where the appliers give `1. n` and `2. b`.
+
+- **A literal name escape in a note's text.** The editor reads `\::` after a
+  note's leading text as a name's escape and can't escape that backslash, so a
+  note whose text holds `Foo\:: bar`, as a note operation can write, loses its
+  backslash at the editor's next save. `splitName` and `joinName` in
+  `src/headless/outline-tree/runs.ts` need an escape for it.
+
+- **Note layer.** `resolve(uri)` for `note:` across the account's notebooks.
+  Until then a typed `@` note link in a notebook's document saves as an
+  editor-document route rather than a `note:` link, and a link target without
+  a scheme opens as `https://` plus the target rather than resolving against
+  its document's file.
+  Such a route names its target's cache ID, written nowhere in the file, so
+  writing `note:` links then also gives each linked note an ID and converts
+  the routes saved meanwhile.
+
+### Collaboration
+
+- **Repair from the tree.** A file can't hold an invalid outline, so invalid
+  shapes arise only when Yjs merges concurrent edits to Lexical nodes. Spike
+  repairing them as `$applyTree($readTree())`, the reader's reading of an odd
+  shape defining the repair, in place of `$normalizeOutlineRoot`'s rules and
+  the editor's load-time note ID repair, with tests on the reader and real
+  concurrent edits. Measure its cost on every update that dirties the root,
+  keep selection and fold state, and invert `$applyTree` normalizing first. The
+  editor keeps at least one note as a view rule: an empty tree shows one empty
+  note, and a lone empty note saves as an empty file.
+
+- Show same-word and delete-versus-edit conflicts to the user.
+
+- Move to `@lexical/y`, reseeding documents from text, once `@y/y` is final or
+  its update corruption bug is fixed, `@lexical/y` ships in a Lexical release,
+  reorder preservation lands (unmerged PR 9449), Hocuspocus supports Yjs 14 or a
+  tested alias covers packaging, Redis and auth, and RemDo's collaboration suite
+  and the randomized test pass. Under the V2 binding, an edit concurrent with a
+  move can vanish or land on the wrong note, and a few concurrent test runs left
+  invalid trees that normalization didn't repair; don't build fixes on V2.
+
 ### UX direction
 
 These proposals guide the next UX slices; unresolved choices remain proposals
@@ -515,6 +382,11 @@ concrete unmet need.
 
 ### Tooling
 
+- **Oversized upload regression coverage.** Django closing the connection before
+  reading an over-limit body used to crash the Node writer. The fix in
+  `src/platform/net/django-request.ts` was confirmed only against gunicorn;
+  add deterministic coverage against the current ASGI service. Fakes and the
+  Docker E2E path did not reproduce the original crash deterministically.
 - **Outline tree owner.** `src/headless/outline-tree` is production code the
   collaboration server, the editor and, through
   `src/client/editor/shell/outline-text.ts`, the app use, and the editor also
@@ -525,9 +397,8 @@ concrete unmet need.
   `bodyText` in a module without Lexical.
 - **Change-detector test cleanup.** Audit the tests against the
   [coverage policy](dev/testing.md#coverage) and drop or simplify
-  change-detector, duplicate, and setup-revalidating tests, leaving the MCP
-  tests until [plugin submissions](#text-format-migration) remove their
-  compatibility guards.
+  change-detector, duplicate, and setup-revalidating tests, keeping the MCP
+  tests that pin the [published tools](specs/integrations/mcp.md#tools).
 - **Upstream ast-grep project-config validation.** Contribute upstream support
   for rejecting unknown project-config keys or shipping version-matched schemas
   with `@ast-grep/cli`, then replace the repository-owned config validator with

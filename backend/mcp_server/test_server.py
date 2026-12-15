@@ -1,20 +1,29 @@
 import asyncio
 import json
+import threading
 from datetime import timedelta
+from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import httpx2
 from accounts.models import User
 from allauth.idp.oidc.models import Token
+from asgiref.sync import sync_to_async
 from django.conf import settings
 from django.db import DatabaseError
-from django.test import SimpleTestCase, TransactionTestCase
+from django.test import TransactionTestCase
 from django.utils import timezone
 from notebooks.models import Notebook
 from notes import service as note_service
 
-from mcp_server.errors import OperationError
-from mcp_server.server import create_app, document_ref
+from mcp_server.server import create_app
+
+REFERENCE = json.loads(
+    (Path(__file__).resolve().parents[2] / "tests/fixtures/mcp/compatibility.json").read_text()
+)
+CHALLENGE = (
+    f'Bearer resource_metadata="{settings.APP_ORIGIN}/.well-known/oauth-protected-resource/mcp"'
+)
 
 
 class McpClient:
@@ -109,103 +118,151 @@ class McpTests(McpClient, TransactionTestCase):
                         self.assertIn("POST", response.headers["allow"])
                         self.assertEqual((await client.request(method, "/mcp")).status_code, 401)
 
-    async def test_append_accepts_unsupported_note_fields(self):
-        body = (
-            '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":'
-            '{"name":"append_children","arguments":{"parent":"doc","notes":'
-            '[{"text":"Parent","extra":[' + "1e5," * 200000 + "1e5],"
-            '"children":[{"text":"Leaf","extra":true}]}]}}}'
+    async def rpc(self, method, params=None):
+        response = await self.request(
+            {"jsonrpc": "2.0", "id": 7, "method": method, "params": params or {}}
         )
-        app = create_app()
-        with patch("mcp_server.published.append_children", return_value=["note"]) as append:
-            async with app.router.lifespan_context(app):
-                async with httpx2.AsyncClient(
-                    transport=httpx2.ASGITransport(app), base_url="http://mcp"
-                ) as client:
-                    response = await client.post(
-                        "/mcp",
-                        headers={**self.headers, "Content-Type": "application/json"},
-                        content=body,
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertIsNone(response.headers.get("mcp-session-id"))
+        return response.json()["result"]
+
+    async def test_published_initialization_and_tool_descriptors_stay_as_recorded(self):
+        # Compares raw JSON, keeping extension fields such as securitySchemes that SDK parsing omits.
+        expected = json.loads(
+            json.dumps(REFERENCE["results"]).replace(REFERENCE["appOrigin"], settings.APP_ORIGIN)
+        )
+        initialized = await self.rpc(
+            "initialize",
+            {
+                "protocolVersion": "2025-11-25",
+                "capabilities": {},
+                "clientInfo": {"name": "compatibility-test", "version": "1"},
+            },
+        )
+
+        self.assertEqual(initialized, expected["initialize"])
+        self.assertEqual(await self.rpc("tools/list"), expected["tools/list"])
+
+    async def test_initialized_notifications_need_no_session(self):
+        response = await self.request({"jsonrpc": "2.0", "method": "notifications/initialized"})
+
+        self.assertEqual((response.status_code, response.text), (202, ""))
+        self.assertIsNone(response.headers.get("mcp-session-id"))
+
+    async def test_requests_without_a_bearer_credential_are_challenged(self):
+        for authorization in (None, "Basic synthetic", "Bearer  synthetic"):
+            headers = {"Accept": self.headers["Accept"]}
+            if authorization:
+                headers["Authorization"] = authorization
+            with self.subTest(authorization=authorization):
+                response = await self.request(
+                    {"jsonrpc": "2.0", "id": 7, "method": "tools/list"}, headers=headers
+                )
+                self.assertEqual(response.status_code, 401)
+                self.assertEqual(response.headers["www-authenticate"], CHALLENGE)
+                self.assertEqual(response.text, "")
+
+    async def test_credentials_not_issued_for_the_mcp_server_are_invalid(self):
+        def issue(name):
+            token = Token(
+                type=Token.Type.REFRESH_TOKEN if name == "refresh" else Token.Type.ACCESS_TOKEN,
+                user=self.user,
+                expires_at=timezone.now() + timedelta(hours=-1 if name == "expired" else 1),
+            )
+            other = name == "wrong_resource"
+            token.set_resources(
+                ["https://other.example/mcp" if other else f"{settings.APP_ORIGIN}/mcp"]
+            )
+            token.set_scopes([] if name == "missing_scope" else ["openid"])
+            token.set_value(f"synthetic-{name}")
+            token.save()
+            if name == "revoked":
+                token.delete()
+            return f"Bearer synthetic-{name}"
+
+        for name in ("wrong_resource", "missing_scope", "expired", "revoked", "refresh"):
+            authorization = await sync_to_async(issue)(name)
+            with self.subTest(name=name):
+                if name in ("wrong_resource", "missing_scope"):
+                    # Valid delegated API credentials, so only the MCP binding can refuse them.
+                    account = await self.async_client.get(
+                        "/api/notes/me", headers={"Authorization": authorization}
                     )
-            self.assertEqual(response.status_code, 200)
-            self.assertFalse(response.json()["result"].get("isError", False), response.text)
-            append.assert_called_once()
+                    self.assertEqual(account.status_code, 200, account.content)
+                response = await self.request(
+                    {"jsonrpc": "2.0", "id": 7, "method": "tools/list"},
+                    headers={**self.headers, "Authorization": authorization},
+                )
+                self.assertEqual(response.status_code, 401)
+                self.assertEqual(
+                    response.headers["www-authenticate"], CHALLENGE + ', error="invalid_token"'
+                )
+                self.assertEqual(response.text, "")
+
+    async def test_a_tool_call_waiting_on_the_database_leaves_django_requests_served(self):
+        # Django runs synchronous views on one thread, which the collaboration host's callbacks
+        # share; a tool call holding it would stall them.
+        from django.core.asgi import get_asgi_application
+
+        application = create_app()
+        application.mount("/", get_asgi_application())
+        reading, release = threading.Event(), threading.Event()
+        read = note_service.read
+
+        def slow_read(*args, **kwargs):
+            reading.set()
+            release.wait(10)
+            return read(*args, **kwargs)
+
+        call = {"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": "read_note"}}
+        async with application.router.lifespan_context(application):
+            async with httpx2.AsyncClient(
+                transport=httpx2.ASGITransport(application), base_url=settings.APP_ORIGIN
+            ) as client:
+                with patch("notes.service.read", side_effect=slow_read):
+                    tool = asyncio.create_task(client.post("/mcp", headers=self.headers, json=call))
+                    self.assertTrue(await asyncio.to_thread(reading.wait, 10))
+                    try:
+                        health = await asyncio.wait_for(client.get("/api/health"), 5)
+                    finally:
+                        release.set()
+                    self.assertEqual(health.status_code, 200)
+                    self.assertFalse((await tool).json()["result"].get("isError", False))
+
+    async def test_invalid_arguments_keep_the_published_error_envelope(self):
+        result = await self.call("read_note", {"depth": -1})
+
+        self.assertEqual(
+            result,
+            {
+                "isError": True,
+                "content": [
+                    {
+                        "type": "text",
+                        "text": "INVALID_ARGUMENT: Input validation error: "
+                        "depth: -1 is less than the minimum of 0",
+                    }
+                ],
+            },
+        )
 
     async def test_validation_and_limits_refuse_writes(self):
         for name, arguments, text in [
-            ("read_document", {"target": "doc", "depth": 0}, "depth"),
-            (
-                "rename_document",
-                {"documentId": "doc_note", "title": "Title"},
-                "The documentId is not valid.",
-            ),
-            (
-                "append_children",
-                {"parent": "bad/id", "notes": []},
-                "The parent is not a documentId or a noteAddress.",
-            ),
-            (
-                "set_child_list_type",
-                {"noteAddress": "doc", "listType": "check"},
-                "The noteAddress is not valid.",
-            ),
-            (
-                "append_children",
-                {"parent": "doc", "notes": [{"text": "Note"}] * 1001},
-                "Append at most 1000 notes per call",
-            ),
-            (
-                "create_document",
-                {"title": "x" * 201},
-                "title: a notebook name has 1 to 200 characters",
-            ),
+            ("read_note", {"depth": 101}, "depth"),
+            ("set_note_list_type", {"target": "doc", "listType": "table"}, "listType"),
+            ("insert_note", {"kind": "notebook", "text": "x" * 201}, "1 to 200 characters"),
         ]:
             with (
                 self.subTest(name=name),
-                patch("mcp_server.published.notes.call", wraps=note_service.call) as call,
+                patch("notes.service.call", wraps=note_service.call) as call,
             ):
                 failure = self.error_text(await self.call(name, arguments))
                 self.assertTrue(failure.startswith("INVALID_ARGUMENT: "), failure)
                 self.assertIn(text, failure)
-                if name != "create_document":
+                if name != "insert_note":
                     call.assert_not_called()
 
-    async def test_nested_validation_reports_the_first_error_in_document_order(self):
-        for notes, location in [
-            ([{"text": 1}, {"text": 2}], "notes.0.text"),
-            (
-                [{"text": "Parent", "children": [{"text": 1}, {"text": 2}]}, {"text": 3}],
-                "notes.0.children.0.text",
-            ),
-        ]:
-            with (
-                self.subTest(location=location),
-                patch("mcp_server.published.append_children") as append,
-            ):
-                result = await self.call("append_children", {"parent": "doc", "notes": notes})
-                self.assertIn(location, self.error_text(result))
-                append.assert_not_called()
-
-    async def test_create_preserves_whitespace_in_the_title(self):
-        result = await self.call("create_document", {"title": "  Notes  "})
-        created = json.loads(result["content"][0]["text"])
-        self.assertEqual(created["title"], "  Notes  ")
-        self.assertEqual((await Notebook.objects.aget(pk=created["documentId"])).name, "  Notes  ")
-
-    async def test_accepts_the_full_nested_append_limit_and_validates_nested_fields(self):
-        note = {"text": "Leaf"}
-        for _ in range(999):
-            note = {"text": "Parent", "children": [note]}
-        with patch("mcp_server.published.append_children", return_value=["note"]):
-            result = await self.call("append_children", {"parent": "doc", "notes": [note]})
-        self.assertFalse(result.get("isError", False), result)
-        invalid = {"text": "Parent", "children": [{"text": "Leaf", "checked": "yes"}]}
-        with patch("mcp_server.published.append_children") as append:
-            result = await self.call("append_children", {"parent": "doc", "notes": [invalid]})
-        self.assertIn("notes.0.children.0.checked", self.error_text(result))
-        append.assert_not_called()
-
-    async def test_excessive_json_nesting_is_a_parse_error_and_header_spacing_is_rejected(self):
+    async def test_excessive_json_nesting_is_a_parse_error(self):
         app = create_app()
         async with app.router.lifespan_context(app):
             async with httpx2.AsyncClient(
@@ -218,12 +275,6 @@ class McpTests(McpClient, TransactionTestCase):
                 )
         self.assertEqual(response.status_code, 400)
         self.assertIn(response.json()["error"]["code"], {-32700, -32600})
-        response = await self.request(
-            {"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
-            headers={**self.headers, "Authorization": "Bearer  synthetic-mcp-token"},
-        )
-        self.assertEqual(response.status_code, 401)
-        self.assertNotIn("invalid_token", response.headers["www-authenticate"])
 
     async def test_non_json_numeric_constants_are_parse_errors(self):
         app = create_app()
@@ -273,7 +324,10 @@ class McpTests(McpClient, TransactionTestCase):
                 "jsonrpc": "2.0",
                 "id": 1,
                 "method": "tools/call",
-                "params": {"name": "create_document", "arguments": {"title": "x" * 1024 * 1024}},
+                "params": {
+                    "name": "insert_note",
+                    "arguments": {"kind": "notebook", "text": "x" * 1024 * 1024},
+                },
             }
         )
         self.assertEqual(response.status_code, 413)
@@ -289,14 +343,12 @@ class McpTests(McpClient, TransactionTestCase):
             self.assertEqual(response.status_code, 503)
             self.assertNotIn("www-authenticate", response.headers)
 
-    async def test_metadata_database_failure_reports_uncertain_write(self):
-        with patch("mcp_server.published.notes.call", side_effect=DatabaseError()):
-            result = await self.call("create_document", {"title": "Title"})
+    async def test_database_failure_reports_an_uncertain_write(self):
+        with patch("notes.service.call", side_effect=DatabaseError()):
+            result = await self.call("insert_note", {"kind": "notebook", "text": "Title"})
         self.assertTrue(self.error_text(result).startswith("OUTCOME_UNCONFIRMED: "))
-        with patch(
-            "mcp_server.published.Notebook.objects.accessible_to", side_effect=DatabaseError()
-        ):
-            result = await self.call("list_documents", {})
+        with patch("notes.service.read", side_effect=DatabaseError()):
+            result = await self.call("read_note", {})
         self.assertEqual(
             self.error_text(result), "UNAVAILABLE: RemDo is unavailable. Try again later."
         )
@@ -307,60 +359,36 @@ class McpTests(McpClient, TransactionTestCase):
             self.error_text(result), r"INVALID_ARGUMENT: Tool unknown-\ud800 not found"
         )
 
-    async def test_invalid_unicode_titles_do_not_commit_or_poison_the_inventory(self):
-        document = await Notebook.objects.acreate(name="Title", owner=self.user)
+    async def test_invalid_unicode_names_do_not_commit_or_poison_the_inventory(self):
+        notebook = await Notebook.objects.acreate(name="Title", owner=self.user)
         before = await Notebook.objects.acount()
         for name, arguments in (
-            ("create_document", {"title": "a\ud800b"}),
-            ("rename_document", {"documentId": document.pk, "title": "a\ud800b"}),
+            ("insert_note", {"kind": "notebook", "text": "a\ud800b"}),
+            ("set_note_text", {"target": notebook.pk, "text": "a\ud800b"}),
         ):
             with self.subTest(name=name):
                 result = await self.call(name, arguments)
                 self.assertTrue(self.error_text(result).startswith("INVALID_ARGUMENT: "))
                 self.assertEqual(await Notebook.objects.acount(), before)
-                await document.arefresh_from_db()
-                self.assertNotIn("\ud800", document.name)
-                self.assertFalse((await self.call("list_documents", {})).get("isError", False))
+                await notebook.arefresh_from_db()
+                self.assertNotIn("\ud800", notebook.name)
+                self.assertFalse((await self.call("read_note", {})).get("isError", False))
 
     async def test_a_write_that_left_nothing_written_is_unavailable(self):
-        with patch("mcp_server.published.notes.call", side_effect=note_service.NothingWritten()):
-            result = await self.call("create_document", {"title": "Title"})
+        with patch("notes.service.call", side_effect=note_service.NothingWritten()):
+            result = await self.call("insert_note", {"kind": "notebook", "text": "Title"})
         self.assertEqual(
             self.error_text(result), "UNAVAILABLE: RemDo is unavailable. Try again later."
         )
 
-    async def test_metadata_deadline_does_not_claim_a_write_was_cancelled(self):
+    async def test_database_deadline_does_not_claim_a_write_was_cancelled(self):
         for name, arguments, code in (
-            ("list_documents", {}, "UNAVAILABLE"),
-            ("create_document", {"title": "Title"}, "OUTCOME_UNCONFIRMED"),
-            ("rename_document", {"documentId": "doc", "title": "Title"}, "OUTCOME_UNCONFIRMED"),
+            ("read_note", {}, "UNAVAILABLE"),
+            ("insert_note", {"kind": "notebook", "text": "Title"}, "OUTCOME_UNCONFIRMED"),
+            ("set_note_text", {"target": "doc", "text": "Title"}, "OUTCOME_UNCONFIRMED"),
         ):
-            # The auth query succeeds; the metadata worker outlives its deadline.
+            # The auth query succeeds; the operation's worker outlives its deadline.
             worker = AsyncMock(side_effect=[self.user, TimeoutError()])
             with self.subTest(name=name), patch("mcp_server.server.database_call", worker):
                 result = await self.call(name, arguments)
             self.assertTrue(self.error_text(result).startswith(f"{code}: "))
-
-
-class DocumentAddressTests(SimpleTestCase):
-    def test_addresses_use_the_sdk_whitespace_rules(self):
-        for whitespace in [" ", "\t\n\r", "\u00a0", "\u2000", "\u2028", "\u3000", "\ufeff"]:
-            with self.subTest(whitespace=repr(whitespace)):
-                self.assertEqual(
-                    document_ref(f"{whitespace}doc{whitespace}", "invalid"), ("doc", None)
-                )
-                self.assertEqual(
-                    document_ref(
-                        f"{whitespace}doc{whitespace}_{whitespace}note{whitespace}", "invalid"
-                    ),
-                    ("doc", "note"),
-                )
-
-    def test_python_only_whitespace_is_rejected(self):
-        for whitespace in ["\x1c", "\x1d", "\x1e", "\x1f", "\x85"]:
-            with (
-                self.subTest(whitespace=repr(whitespace)),
-                self.assertRaises(OperationError) as error,
-            ):
-                document_ref(f"{whitespace}doc", "invalid")
-            self.assertEqual(error.exception.code, "INVALID_ARGUMENT")

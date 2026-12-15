@@ -18,7 +18,6 @@ import WebSocket from 'ws';
 import { requestPersistence } from '#collaboration/persistence-barrier';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import mcpReference from '../../fixtures/mcp/compatibility.json' with { type: 'json' };
 import { notebookRoom } from '#platform/net/notebook-room';
 
 const container = process.env.DOCKER_TEST_CONTAINER!;
@@ -475,23 +474,6 @@ test('MCP saves an outline through the gateway with a delegated token', async ()
   const unauthorized = await gatewayFetch(new URL('/mcp', base), { method: 'POST' });
   expect(unauthorized.status).toBe(401);
   expect(unauthorized.headers.get('www-authenticate')).toBe('Bearer resource_metadata="https://remdo.onrender.com/.well-known/oauth-protected-resource/mcp"');
-  // Temporary compatibility freeze through the production gateway. Retirement: docs/todo.md#temporary-mcp-compatibility-guards.
-  const expected = JSON.parse(JSON.stringify(mcpReference.results).replaceAll(mcpReference.appOrigin, 'https://remdo.onrender.com')) as typeof mcpReference.results;
-  async function rpc(method: string, params: unknown) {
-    const response = await gatewayFetch(new URL('/mcp', base), {
-      method: 'POST', headers: { Authorization: `Bearer ${token}`, Accept: 'application/json, text/event-stream', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 7, method, params }),
-    });
-    expect(response.status).toBe(200);
-    expect(response.headers.get('mcp-session-id')).toBeNull();
-    const text = await response.text();
-    return JSON.parse(response.headers.get('content-type')!.startsWith('application/json')
-      ? text : text.split('\n').find(line => line.startsWith('data: '))!.slice(6)) as unknown;
-  }
-  expect(await rpc('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'gateway-contract', version: '1' } }))
-    .toEqual({ jsonrpc: '2.0', id: 7, result: expected.initialize });
-  expect(await rpc('tools/list', {})).toEqual({ jsonrpc: '2.0', id: 7, result: { tools: expect.arrayContaining(expected['tools/list'].tools) } });
-
   const client = new Client({ name: 'docker-test', version: '1' });
   await client.connect(new StreamableHTTPClientTransport(new URL('/mcp', base), {
     requestInit: { headers: { Authorization: `Bearer ${token}` } },
@@ -503,16 +485,16 @@ test('MCP saves an outline through the gateway with a delegated token', async ()
       expect(response.isError, JSON.stringify(response.content)).not.toBe(true);
       return JSON.parse((response.content as Array<{ text: string }>)[0]!.text) as unknown;
     };
-    const { documentId } = await call('create_document', { title: 'From Claude' }) as { documentId: string };
-    const [saved] = await call('append_children', { parent: documentId, notes: [{ text: 'Summary', children: [{ text: 'Detail' }] }] }) as Array<{ noteAddress: string; url: string }>;
-    expect(saved!.url).toMatch(new RegExp(`/n/${documentId}_`));
-    expect(await call('rename_document', { documentId, title: 'Saved outline' })).toEqual({ documentId, title: 'Saved outline', url: `https://remdo.onrender.com/n/${documentId}` });
-    expect(await call('list_documents', {})).toContainEqual({ documentId, title: 'Saved outline', url: `https://remdo.onrender.com/n/${documentId}` });
-    expect(await call('set_child_list_type', { noteAddress: saved!.noteAddress, listType: 'check' })).toMatchObject({ listType: 'check' });
-    const read = await client.callTool({ name: 'read_document', arguments: { target: documentId } });
-    expect(read.isError).not.toBe(true);
-    expect((read.content as Array<{ text: string }>)[0]!.text).toContain('- [ ] Detail');
-    const persisted = docker('exec', hosted, 'python', 'manage.py', 'shell', '-c', `from notebooks import store; from notebooks.models import Notebook; print(b"Detail" in store.read(Notebook.objects.get(pk="${documentId}"), store.README).content)`).split('\n').at(-1);
+    const [notebook] = (await call('insert_note', { kind: 'notebook', text: 'From Claude' }) as { results: Array<{ ref: string }> }).results;
+    const notebookId = notebook!.ref;
+    const readme = `${notebookId}/README.md`;
+    const [saved] = (await call('insert_note', { parent: readme, markdown: '- Summary\n  - Detail' }) as { results: Array<{ refs: string[]; urls: string[] }> }).results;
+    expect(saved!.urls[0]).toMatch(new RegExp(`/n/${notebookId}_`));
+    expect(await call('set_note_text', { target: notebookId, text: 'Saved outline' })).toMatchObject({ results: [{ ref: notebookId, url: `https://remdo.onrender.com/n/${notebookId}` }] });
+    expect((await call('read_note', {}) as { children: unknown[] }).children).toContainEqual(expect.objectContaining({ ref: notebookId, text: 'Saved outline', url: `https://remdo.onrender.com/n/${notebookId}` }));
+    await call('set_note_list_type', { target: saved!.refs[0], listType: 'check' });
+    expect((await call('read_note', { ref: readme, content: true }) as { content: string }).content).toContain('- [ ] Detail');
+    const persisted = docker('exec', hosted, 'python', 'manage.py', 'shell', '-c', `from notebooks import store; from notebooks.models import Notebook; print(b"Detail" in store.read(Notebook.objects.get(pk="${notebookId}"), store.README).content)`).split('\n').at(-1);
     expect(persisted).toBe('True');
   }
   finally {
@@ -640,11 +622,11 @@ test('drains an accepted MCP write before stopping Node and Django', async () =>
   const token = createMcpToken(hosted);
   const created = await api.post('/mcp', {
     headers: { Authorization: `Bearer ${token}`, Accept: 'application/json, text/event-stream' },
-    data: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'create_document', arguments: { title: 'Shutdown drain' } } },
+    data: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'insert_note', arguments: { kind: 'notebook', text: 'Shutdown drain' } } },
   });
-  const documentId = JSON.parse((await created.json()).result.content[0].text).documentId as string;
+  const notebookId = JSON.parse((await created.json()).result.content[0].text).results[0].ref as string;
   const body = JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: {
-    name: 'append_children', arguments: { parent: documentId, notes: [{ text: 'Committed during gateway drain' }] },
+    name: 'insert_note', arguments: { parent: `${notebookId}/README.md`, text: 'Committed during gateway drain' },
   } });
   const outgoing = httpRequest(new URL('/mcp', base), {
     method: 'POST', headers: {
@@ -702,7 +684,7 @@ test('drains an accepted MCP write before stopping Node and Django', async () =>
     await waitForHealth(api);
     const read = await api.post('/mcp', {
       headers: { Authorization: `Bearer ${token}`, Accept: 'application/json, text/event-stream' },
-      data: { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'read_document', arguments: { target: documentId } } },
+      data: { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'read_note', arguments: { ref: `${notebookId}/README.md`, content: true } } },
     });
     expect((await read.json()).result.content[0].text).toContain('Committed during gateway drain');
   } finally {
