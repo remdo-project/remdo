@@ -244,6 +244,7 @@ checked against the viewer's own access, as in Notion and Confluence, cannot.
 
 ### Outliner
 
+- Implement the [Backlinks collection](specs/outliner/backlinks.md) in the open document.
 - **Emoji replacement corrupts text.** Replacing 😀 with 😁 saves corrupted text
   to Yjs, because `simpleDiffWithCursor` in `@lexical/yjs` splits a surrogate
   pair. It was reproduced headlessly, not yet in a browser.

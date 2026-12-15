@@ -3,7 +3,7 @@
 RemDo-owned note links preserve stable note identity and remain distinct from
 generic external links. In a notebook's document, a note link is a `note:`
 link as the [text format](../../format.md) spells it, resolved as
-[Note IDs](./note-ids.md#ids-in-notebooks) defines.
+[Note IDs](./note-ids.md#ids-in-notebooks) defines. [Backlinks](./backlinks.md) show where a note is referenced.
 
 ## Definitions
 
@@ -87,7 +87,6 @@ Navigation, confirmation, and dismissal are the shared lifecycle; note-link spec
 
 ## Future
 
-- Backlinks as part of the note-link model.
 - Cross-document discovery and insertion in the `@` picker.
 - Fuzzy picker matching and frecency-aware ranking influenced by zoom context.
 - Rename-aware display text, including title mirroring unless customized.
