@@ -2,7 +2,7 @@ import { Notice } from '#client/ui/Notice';
 import { Button, Container } from '@mantine/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MouseEvent } from 'react';
-import { Link, useLoaderData } from 'react-router-dom';
+import { Link, useLoaderData, useLocation } from 'react-router-dom';
 import Editor from '#client/editor/shell/Editor';
 import { EditorViewProvider, useEditorViewActions, useZoomPath } from '#client/editor/view/EditorViewProvider';
 import { formatNavigationLabel } from '#client/ui/navigation-label';
@@ -54,6 +54,7 @@ export function LinkNotebookRoute({ linkKey, signIn }: { linkKey: string; signIn
     );
     return () => controller.abort();
   }, [attempt, docId, linkKey]);
+  const location = useLocation();
   const zoomRequestId = useZoomRequestId();
   const { navigateToZoomNote } = useNoteRouteNavigation(docId);
   const refuse = useCallback(() => setLinked('refused'), []);
@@ -65,7 +66,7 @@ export function LinkNotebookRoute({ linkKey, signIn }: { linkKey: string; signIn
   }
   else if (linked !== 'loading') {
     content = (
-      <EditorViewProvider docId={docId} onZoomNoteIdChange={navigateToZoomNote} zoomNoteId={noteId} zoomRequestId={zoomRequestId}>
+      <EditorViewProvider docId={docId} onZoomNoteIdChange={navigateToZoomNote} zoomNoteId={noteId} zoomRequestId={zoomRequestId} zoomRouteKey={location.key}>
         <LinkNotebookDocument
           linkKey={linkKey}
           notebook={linked}

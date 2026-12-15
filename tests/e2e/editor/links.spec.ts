@@ -1,7 +1,7 @@
 import { expect, test } from '#editor/fixtures';
 import { attachPageGuards } from '#e2e/fixtures';
 import { ensureReady, waitForSynced } from '#editor/bridge';
-import { editorLocator, setCaretAtText } from '#editor/locators';
+import { editorLocator, noteRow, setCaretAtText, zoomRoot } from '#editor/locators';
 import { createUserNotebook } from '../_support/documents';
 import { createEditorDocumentPath } from './_support/routes';
 
@@ -21,6 +21,7 @@ test.describe('note links', () => {
 
     await expect(picker).toHaveCount(0);
     await expect(editorLocator(page).getByRole('link', { name: 'note2' })).toHaveCount(1);
+    await expect(editorLocator(page).getByRole('button', { name: 'Backlinks for note2 (1)' })).toBeVisible();
     await expect(editor).toMatchOutline(`
       - note1 note2&#32;
           - id:: note1
@@ -102,6 +103,97 @@ test.describe('note links', () => {
     await link.click();
 
     await expect(page).toHaveURL(new RegExp(String.raw`/n/${editor.docId}_note2$`));
+  });
+
+  test('backlinks share the link accent and keep visible markers in forced colors', async ({ page, editor }) => {
+    await editor.load('links');
+    const pane = editorLocator(page);
+    const row = pane.getByRole('button', { name: 'Backlinks for note2 (1)' });
+    const accent = await pane.getByRole('link', { name: 'note2', exact: true }).evaluate(link => getComputedStyle(link).color);
+    const marker = (el: Element) => getComputedStyle(el, '::before').backgroundColor;
+    await expect(row).toHaveCSS('color', accent);
+    expect(await row.evaluate(marker)).toBe(accent);
+    await row.click();
+    const entry = pane.locator('.backlink-entry');
+    expect(await entry.evaluate(marker)).toBe(accent);
+
+    await page.emulateMedia({ forcedColors: 'active' });
+    await row.hover();
+    const surface = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    for (const element of [row, entry, pane.locator('.note-controls__button--expanded')]) {
+      expect(await element.evaluate(marker)).not.toBe(surface);
+    }
+  });
+
+  test('the row controls fold backlinks without moving the caret or offering a note menu', async ({ page, editor }) => {
+    await editor.load('links');
+    const pane = editorLocator(page);
+    const row = pane.getByRole('button', { name: 'Backlinks for note2 (1)' });
+    await setCaretAtText(page, 'note7', Number.POSITIVE_INFINITY);
+    await row.hover();
+    const controls = pane.locator('.note-controls');
+    const expand = controls.locator('.note-controls__button--folded');
+    const menu = controls.locator('.note-controls__button--menu');
+    await expect(expand).toBeVisible();
+    await expect(menu).toHaveCount(0);
+    const left = (element: Element) => element.getBoundingClientRect().left;
+    const right = (element: Element) => element.getBoundingClientRect().right;
+    const gap = await row.evaluate(left) - await expand.evaluate(right);
+    await expand.click();
+    await expect(row).toHaveAttribute('aria-expanded', 'true');
+    await controls.locator('.note-controls__button--expanded').click();
+    await expect(row).toHaveAttribute('aria-expanded', 'false');
+    await expect(pane.locator('.editor-input')).toBeFocused();
+    await page.keyboard.type('!');
+    const leaf = noteRow(page, 'note7!');
+    await expect(leaf).toBeVisible();
+    await expect(menu).toBeVisible();
+    await expect(expand).toHaveCount(0);
+    // Whichever single control is available sits directly beside the bullet.
+    expect(gap).toBeCloseTo(await leaf.evaluate(left) - await menu.evaluate(right));
+  });
+
+  test('a backlink labeled with the parent zooms to it and focuses the link-only child', async ({ page, editor }) => {
+    await editor.load('links');
+    const pane = editorLocator(page);
+    const parent = noteRow(page, 'note6');
+    await parent.hover();
+    await pane.locator('.note-controls__button--expanded').click();
+    await expect(noteRow(page, 'note7')).toBeHidden();
+
+    await pane.getByRole('button', { name: 'Backlinks for note1 (3)' }).click();
+    const passage = pane.getByRole('button', { name: 'note6', exact: true });
+    await passage.click();
+    await expect(zoomRoot(page)).toHaveText('note6');
+    await expect(noteRow(page, 'note7')).toBeVisible();
+    const link = pane.getByRole('link', { name: 'note1' });
+    await expect.poll(() => link.evaluate(el => el.contains(getSelection()?.focusNode ?? null))).toBe(true);
+    await page.goBack();
+    await expect(passage).toBeFocused();
+    await expect(noteRow(page, 'note7')).toBeHidden();
+  });
+
+  test('opens a compact backlink in its source body and returns to the source title with Back', async ({ page, editor }) => {
+    await editor.load('links');
+    const toggle = editorLocator(page).getByRole('button', { name: 'Backlinks for note1 (3)' });
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    const passage = editorLocator(page).getByRole('button', { name: 'note3', exact: true });
+    await expect(passage).toBeVisible();
+    const bottom = (element: Element) => element.getBoundingClientRect().bottom;
+    const top = (element: Element) => element.getBoundingClientRect().top;
+    const outline = editorLocator(page).locator('.editor-input');
+    expect(await toggle.evaluate(top)).toBeGreaterThanOrEqual(await outline.getByText('Owner body').evaluate(bottom));
+    const lastEntry = editorLocator(page).getByRole('button', { name: 'note6', exact: true });
+    await expect.poll(() => noteRow(page, 'note2').evaluate(top)).toBeGreaterThanOrEqual(await lastEntry.evaluate(bottom));
+
+    await passage.click();
+    await expect(page).toHaveURL(new RegExp(String.raw`/n/${editor.docId}_note3$`));
+    await expect.poll(() => page.evaluate(() => getSelection()?.focusNode?.parentElement?.closest('.note-body')?.textContent))
+      .toContain('note1');
+    await page.goBack();
+    await expect(passage).toBeFocused();
   });
 
   test('middle-clicking a note link opens it in a new tab', async ({ page, editor }) => {

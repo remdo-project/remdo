@@ -41,6 +41,7 @@ export function NotebookDocumentView({
   notebooks,
   zoomNoteId,
   zoomRequestId,
+  zoomRouteKey,
   onZoomNoteIdChange,
   onAccessDenied,
   onClose,
@@ -53,14 +54,15 @@ export function NotebookDocumentView({
   notebooks: readonly NotebookEntry[];
   zoomNoteId: string | null;
   zoomRequestId?: number;
-  onZoomNoteIdChange: (noteId: string | null, zoomRequestId: number) => void;
+  zoomRouteKey?: string;
+  onZoomNoteIdChange: (noteId: string | null, zoomRequestId: number, history?: 'push') => void;
   onAccessDenied: () => void;
   onClose: () => void;
   onDeleted: () => void;
   onOpenRef: (ref: string) => void;
 }) {
   return (
-    <EditorViewProvider docId={notebook.getId()} onZoomNoteIdChange={onZoomNoteIdChange} zoomNoteId={zoomNoteId} zoomRequestId={zoomRequestId}>
+    <EditorViewProvider docId={notebook.getId()} onZoomNoteIdChange={onZoomNoteIdChange} zoomNoteId={zoomNoteId} zoomRequestId={zoomRequestId} zoomRouteKey={zoomRouteKey}>
       <NotebookDocument
         onAccessDenied={onAccessDenied}
         onClose={onClose}

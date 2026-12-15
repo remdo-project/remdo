@@ -32,6 +32,7 @@ import {
 } from '#client/editor/foundation/commands';
 import { $setNoteFolded } from '#client/editor/outline/fold-state';
 import { $resolveViewRoot, setViewRoot } from '#client/editor/outline/view-root';
+import { getNoteBody } from '#client/editor/outline/selection/body-region';
 import { editorNodes } from '#client/editor/runtime/nodes';
 import { $getNoteId, noteIdState } from '#client/editor/runtime/note-ids/note-id-state';
 import { createLexicalEditorSessionRuntime } from './lexical-editor-session';
@@ -74,6 +75,20 @@ async function checkedOf(editorSession: EditorSession, noteIds: readonly string[
 }
 
 describe('lexical editor session', () => {
+  it('lists incoming references on a leaf without giving it foldable children', meta({ fixture: 'links' }), async ({ remdo }) => {
+    const docId = remdo.getCollabDocId();
+    const runtime = createLexicalEditorSessionRuntime({ editor: remdo.editor, docId });
+    onTestFinished(runtime.dispose);
+    runtime.start();
+    runtime.setSourceReady(true);
+    const leaf = runtime.editorSession.note('note2');
+    expect(await leaf.backlinks.children()).toEqual([`${docId}_note4`]);
+    expect(leaf.canToggleFold()).toBe(false);
+    expect((await leaf.read()).children ?? []).toEqual([]);
+    await remdo.mutate(() => { getNoteBody($getNoteById('note4'))!.remove(); });
+    expect(await leaf.backlinks.children()).toEqual([]);
+  });
+
   it('reads current focus, selection, and history capabilities without subscribing', meta({ fixture: 'tree' }), async ({ remdo }) => {
     const runtime = createLexicalEditorSessionRuntime({ editor: remdo.editor, docId: remdo.getCollabDocId() });
     runtime.start();

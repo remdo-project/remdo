@@ -27,6 +27,13 @@ The collection cannot be a [zoom target](./zoom.md#definitions) and does not mak
 The editing caret and [structural selection](./selection.md#selection-states) skip it and its entries.
 
 Each entry shows the referring note’s [path](./note-model.md#definitions) and the passages that link to
-the owner. Opening a passage goes to the matching text or body in that note.
+the owner. If the only matching passage is a single link labeled with the
+owner’s current title, show one clickable path. Use the referring note’s
+path for a body link and its parent’s path when the link fills the title.
+Keep the passage if the path is empty, ends in an untitled note or, for a
+body link, ends in the owner’s title.
+
+Opening a passage zooms to the referring note. Opening a clickable path
+zooms to its last note. In both cases, focus the original link.
 If the link has gone, refresh the collection. Returning restores the expanded
 collection and focus to the entry if still available.

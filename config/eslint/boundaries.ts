@@ -120,6 +120,7 @@ export const editorBoundaries = {
         'runtime',
         'features-list-types',
         'features-folding',
+        'features-links',
       ] } } } },
 
     // Dev tooling reaches production modules by design; ambient declarations

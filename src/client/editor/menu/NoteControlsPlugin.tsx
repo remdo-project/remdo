@@ -13,7 +13,7 @@ import { focusEditorRoot } from '#client/editor/runtime/focus';
 import { useZoomNoteId } from '#client/editor/view/EditorViewProvider';
 
 interface NoteControlsState {
-  noteKey: string;
+  target: string | HTMLButtonElement;
   isFolded: boolean;
   canFold: boolean;
   left: number;
@@ -25,8 +25,10 @@ interface NoteControlsLayout extends Pick<NoteControlsState, 'left' | 'top' | 'f
 
 type InteractionSource = 'hover' | 'caret';
 
-const resolveTargetByY = (root: HTMLElement, clientY: number): HTMLElement | null => {
-  const items = root.querySelectorAll<HTMLElement>('li.list-item:not(.list-nested-item, .note-body)');
+const ROW = '.editor-input li.list-item:not(.list-nested-item, .note-body), button[data-collection-toggle]';
+
+const resolveTargetByY = (container: HTMLElement, clientY: number): HTMLElement | null => {
+  const items = container.querySelectorAll<HTMLElement>(ROW);
   for (const item of items) {
     const rect = item.getBoundingClientRect();
     if (clientY >= rect.top && clientY <= rect.bottom) {
@@ -54,7 +56,7 @@ export function NoteControlsPlugin() {
     root: HTMLElement,
     anchor: HTMLElement
   ): NoteControlsLayout | null => {
-    if (!root.contains(element)) {
+    if (!anchor.contains(element)) {
       return null;
     }
     const style = globalThis.getComputedStyle(element);
@@ -76,14 +78,18 @@ export function NoteControlsPlugin() {
     const resolveNoteState = (
       element: HTMLElement,
       readMode: EditorReadMode
-    ): { noteKey: string; isFolded: boolean; canFold: boolean } | null => {
+    ): Pick<NoteControlsState, 'target' | 'isFolded' | 'canFold'> | null => {
+      // A collection supplies its own local toggle outside the editable tree.
+      if (element instanceof HTMLButtonElement) {
+        return { target: element, isFolded: element.ariaExpanded !== 'true', canFold: true };
+      }
       return editor.read(readMode, () => {
         const resolved = $resolveNoteStateFromDOMNode(element);
         if (!resolved) {
           return null;
         }
         return {
-          noteKey: resolved.noteKey,
+          target: resolved.noteKey,
           isFolded: resolved.isFolded,
           canFold: $canOfferFold(editor, resolved.contentItem),
         };
@@ -108,18 +114,21 @@ export function NoteControlsPlugin() {
       return element;
     };
 
+    const toggleObserver = new MutationObserver(() => syncActiveControls());
     const resizeObserver = new ResizeObserver(() => syncActiveControls());
     const observedElements = new Set<HTMLElement>();
     const observeLayout = (elements: HTMLElement[]) => {
       const next = new Set(elements);
       for (const element of observedElements) {
         if (!next.has(element)) {
+          if (element instanceof HTMLButtonElement) toggleObserver.disconnect();
           resizeObserver.unobserve(element);
           observedElements.delete(element);
         }
       }
       for (const element of next) {
         if (!observedElements.has(element)) {
+          if (element instanceof HTMLButtonElement) toggleObserver.observe(element, { attributeFilter: ['aria-expanded'] });
           resizeObserver.observe(element);
           observedElements.add(element);
         }
@@ -169,7 +178,7 @@ export function NoteControlsPlugin() {
         interactionSourceRef.current = 'hover';
       }
       const hoverElement = hoverElementRef.current;
-      if (hoverElement && !root.contains(hoverElement)) {
+      if (hoverElement && !anchor.contains(hoverElement)) {
         hoverElementRef.current = null;
       }
 
@@ -209,6 +218,7 @@ export function NoteControlsPlugin() {
         return;
       }
       const container = root.closest<HTMLElement>('.editor-container');
+      if (!container) return;
       const eventTarget = event.target;
       const eventTargetElement = eventTarget instanceof Element ? eventTarget : null;
       const grabbed = root.dataset.noteDragSource;
@@ -216,19 +226,14 @@ export function NoteControlsPlugin() {
         if (hoverElementRef.current !== editor.getElementByKey(grabbed)) syncActiveControls();
         return;
       }
-      if (container?.querySelector('[data-note-menu]')) {
+      if (container.querySelector('[data-note-menu]')) {
         return;
       }
-      const isWithinContainer = !!(eventTargetElement && container?.contains(eventTargetElement));
-      const isWithinNoteControls = !!eventTargetElement?.closest('.note-controls-layer');
-      if (eventTargetElement && !isWithinContainer && !isWithinNoteControls) {
+      if (eventTargetElement && !container.contains(eventTargetElement)) {
         return;
       }
-      const layer = container?.querySelector<HTMLElement>('.note-controls-layer');
-      const trackingRect = layer?.getBoundingClientRect() ?? container?.getBoundingClientRect();
-      if (!trackingRect) {
-        return;
-      }
+      const layer = container.querySelector<HTMLElement>('.note-controls-layer');
+      const trackingRect = (layer ?? container).getBoundingClientRect();
       if (
         event.clientX < trackingRect.left ||
         event.clientX > trackingRect.right ||
@@ -249,11 +254,8 @@ export function NoteControlsPlugin() {
         }
       }
 
-      const candidate =
-        eventTarget instanceof Element
-          ? eventTarget.closest<HTMLElement>('li.list-item:not(.list-nested-item, .note-body)')
-          : null;
-      const nextHover = candidate ?? resolveTargetByY(root, event.clientY);
+      const candidate = eventTargetElement?.closest<HTMLElement>(ROW);
+      const nextHover = candidate ?? resolveTargetByY(container, event.clientY);
 
       if (!nextHover) {
         return;
@@ -268,6 +270,15 @@ export function NoteControlsPlugin() {
       }
 
       hoverElementRef.current = nextHover;
+      syncActiveControls();
+    };
+
+    const handleFocus = (event: FocusEvent) => {
+      const row = event.target;
+      if (!(row instanceof HTMLButtonElement) || !row.matches(ROW)) return;
+      if (!rootRef.current?.closest('.editor-container')?.contains(row)) return;
+      hoverElementRef.current = row;
+      setInteractionSource('hover');
       syncActiveControls();
     };
 
@@ -294,6 +305,7 @@ export function NoteControlsPlugin() {
     }
 
     document.addEventListener('pointermove', handlePointerMove);
+    document.addEventListener('focusin', handleFocus);
 
     const unregisterRootListener = editor.registerRootListener((nextRoot, previousRoot) => {
       if (previousRoot) {
@@ -328,6 +340,7 @@ export function NoteControlsPlugin() {
       resizeObserver.disconnect();
       globalThis.removeEventListener('resize', handleResize);
       document.removeEventListener('pointermove', handlePointerMove);
+      document.removeEventListener('focusin', handleFocus);
       if (currentRoot) {
         currentRoot.removeEventListener('scroll', handleScroll);
         currentRoot.removeEventListener('keydown', handleKeyDown);
@@ -354,20 +367,26 @@ export function NoteControlsPlugin() {
     style.fontSize = controls.fontSize;
   }
 
+  const { target } = controls;
   const onMenuPointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (typeof target !== 'string') return;
     event.preventDefault();
     event.stopPropagation();
     // No focusEditorRoot here: NoteMenuPlugin closes the menu when a selection change lands while
     // the editor root holds focus, so focusing before the dispatch would immediately dismiss the
     // menu this click is opening. The menu takes focus itself and restores it on close.
-    editor.dispatchCommand(OPEN_NOTE_MENU_COMMAND, { noteItemKey: controls.noteKey, anchor: 'controls' });
+    editor.dispatchCommand(OPEN_NOTE_MENU_COMMAND, { noteItemKey: target, anchor: 'controls' });
   };
 
   const onFoldPointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
     event.preventDefault();
     event.stopPropagation();
     focusEditorRoot(editor);
-    editor.dispatchCommand(SET_NOTE_FOLD_COMMAND, { state: 'toggle', noteItemKey: controls.noteKey });
+    if (typeof target === 'string') {
+      editor.dispatchCommand(SET_NOTE_FOLD_COMMAND, { state: 'toggle', noteItemKey: target });
+    } else {
+      target.click();
+    }
   };
 
   return createPortal(
@@ -376,13 +395,15 @@ export function NoteControlsPlugin() {
         className="note-controls"
         style={style}
       >
-        <button
-          type="button"
-          className="note-controls__button note-controls__button--menu"
-          onPointerDown={onMenuPointerDown}
-          aria-label="Open note menu"
-          tabIndex={-1}
-        />
+        {typeof target === 'string' && (
+          <button
+            type="button"
+            className="note-controls__button note-controls__button--menu"
+            onPointerDown={onMenuPointerDown}
+            aria-label="Open note menu"
+            tabIndex={-1}
+          />
+        )}
         {controls.canFold ? (
           <button
             type="button"

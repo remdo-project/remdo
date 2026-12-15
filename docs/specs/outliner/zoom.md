@@ -37,6 +37,7 @@ editing boundary, distinct from the editor's [selection](./selection.md).
 2. When zooming in, if the new zoom root has visible direct children, the caret
    moves to the first one.
 3. When it has none, the caret moves to the [location header](./location-header.md).
+4. Opening a [backlink](./backlinks.md#in-the-outline) uses its own focus destination.
 
 ## Clearing zoom
 
@@ -89,4 +90,5 @@ zoom when the note exists and otherwise opens the document at its canonical root
 URL. On initial load, a target absent from
 [locally cached state](../../architecture.md#offline-application-behavior) retains its requested URL until successful server
 synchronization confirms absence.
-Within a document, zoom navigation replaces the current history entry.
+Within a document, zoom navigation replaces the current history entry
+except when opening a backlink, which adds an entry so Back can return to it.

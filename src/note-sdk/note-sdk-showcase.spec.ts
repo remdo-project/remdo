@@ -37,6 +37,15 @@ describe('note SDK showcase', () => {
       expect(note2.children!.map(({ text }) => text)).toEqual(['note3']);
     });
 
+    it('follows backlinks to list the titles of referring notes', meta({ fixture: 'links' }), async ({ remdo }) => {
+      const { note, notes } = remdo.editorSession;
+      const refs = await note('note2').backlinks.children();
+      const sources = await Promise.all(refs.map(ref => notes.read(ref, { depth: 0 })));
+
+      // note4 links to note2 twice in its body and appears once in the list.
+      expect(sources.map(({ text }) => text)).toEqual(['note4']);
+    });
+
     it('inserts a note, then a child under the reference it gave', meta({ fixture: 'flat' }), async ({ remdo }) => {
       const { document, notes } = remdo.editorSession;
 

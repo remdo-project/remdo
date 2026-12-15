@@ -9,7 +9,7 @@ export function useNoteRouteNavigation(docId: string) {
   // A notebook link keeps its key there, so a zoomed note's address still opens.
   const { hash } = useLocation();
 
-  const navigateToZoomNote = useCallback((noteId: string | null, zoomRequestId: number) => {
+  const navigateToZoomNote = useCallback((noteId: string | null, zoomRequestId: number, history?: 'push') => {
     const nextSearch = searchParams.toString();
     const pathname = createDocumentPath(docId, noteId);
     void navigate(
@@ -18,7 +18,7 @@ export function useNoteRouteNavigation(docId: string) {
         search: nextSearch ? `?${nextSearch}` : '',
         hash,
       },
-      { replace: true, state: { zoomRequestId } }
+      { replace: history !== 'push', state: { zoomRequestId } }
     );
   }, [docId, hash, navigate, searchParams]);
 

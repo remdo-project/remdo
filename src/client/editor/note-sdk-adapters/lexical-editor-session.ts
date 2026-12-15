@@ -30,10 +30,11 @@ import {
   ZOOM_OUT_COMMAND,
   ZOOM_TO_NOTE_COMMAND,
 } from '#client/editor/foundation/commands';
+import { $backlinkIndex } from '#client/editor/features/links/backlinks';
 import { $canOfferFold } from '#client/editor/features/folding/fold-offer';
 import { $checkNotes } from '#client/editor/features/list-types/checked-operations';
 import { $isNoteFolded, $setNoteFolded } from '#client/editor/outline/fold-state';
-import { isContentItem } from '#client/editor/outline/list-structure';
+import { $getListItemByKey, isContentItem } from '#client/editor/outline/list-structure';
 import { $resolveFocusNoteKey } from '#client/editor/outline/note-context';
 import { $canDeleteFocusedOrSelectedNotes } from '#client/editor/outline/selection/delete-selection';
 import { $findNoteById } from '#client/editor/outline/note-traversal';
@@ -472,6 +473,15 @@ export function createLexicalEditorSessionRuntime({
     const ref = noteRef(docId, noteId);
     return {
       ...notes.note(ref),
+      backlinks: {
+        children: async () => {
+          const owner = outlineNoteOf(ref);
+          return editor.getEditorState().read(() => {
+            const sources = $backlinkIndex(docId).incoming.get(owner) ?? [];
+            return sources.map(key => noteRef(docId, $requireContentItemNoteId($getListItemByKey(key)!)));
+          }, { editor });
+        },
+      },
       canToggleFold: () => readCanFold(() => $findNoteById(noteId)),
       setFolded: async (folded) => {
         const noteId = editableNoteOf(ref);
