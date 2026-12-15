@@ -79,20 +79,20 @@ class NotebookMcpTests(McpClient, TransactionTestCase):
 
     async def test_an_agent_reads_the_notes_matching_a_query(self):
         await self.call_json(
-            "insert_note", {"kind": "notebook", "text": "Plan", "content": "- a\n- b\n"}
+            "insert_note", {"kind": "notebook", "text": "Plan", "content": "- a\n- bee\n"}
         )
 
-        account = await self.call_json("read_note", {"query": "b", "limit": 1})
+        account = await self.call_json("read_note", {"query": "bee", "limit": 1})
 
         [listed] = account["children"]
         [readme] = listed["children"]
         [hit] = readme["children"]
         self.assertTrue(hit["matched"])
-        self.assertEqual(hit["text"], "b")
+        self.assertEqual(hit["text"], "bee")
         self.assertFalse(account["moreMatches"])
         for limits in ({"limit": 51}, {"limit": 0}, {"childLimit": 11}):
             with self.subTest(**limits):
-                refused = await self.call("read_note", {"query": "b", **limits})
+                refused = await self.call("read_note", {"query": "bee", **limits})
                 self.assertIn("Input validation error", self.error_text(refused))
 
     async def test_an_agent_sets_a_list_type_and_checks_notes(self):

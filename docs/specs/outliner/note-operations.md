@@ -59,10 +59,10 @@ whitespace included. Replacements apply only to text. **Deterministic.**
 
 ## Read with a query
 
-Read with a query finds outline notes under the account root, a notebook, a
-folder or a document; any other start is refused. Its options, the number of
-matches and of a match's children and the notebook left out, are refused
-without a query.
+Read with a query finds outline notes, and notebooks by name, under the
+account root, a notebook, a folder or a document; any other start is refused.
+Its options, the number of matches and of a match's children and the notebook
+left out, are refused without a query.
 
 1. It goes through notebooks in the account root's order, a notebook's
    documents by path and a document's notes in
@@ -74,16 +74,22 @@ without a query.
    over each note's text and its bodies' text as the editor shows them, a date
    reading as its label in the form `5 Jan 2026`. A body is never a match.
    **Deterministic.**
-3. It returns the start with only the notes leading to matches, each as Read
-   gives it with its runs and blocks. A match is marked and gives its bodies,
-   its first outline children, two unless asked and at most ten, and any child
-   leading to a further match, which counts toward the limit. Every other note
-   given lists only children leading to matches. A match, and each outline
-   note or document leading to one, gives how many outline children it has.
-   The start says whether more notes match. Depth and content are refused.
+3. A notebook matches when its name does, as a document's does in
+   [Document scope](./search.md#document-scope). It is given marked, without
+   its children unless they lead to an outline note's match, whether or not the
+   matches before it reach the limit, and doesn't count toward it.
    **Deterministic.**
-4. A notebook deleted, or whose document changes, while it is read is left
-   out. **Deterministic.**
+4. It returns the start with only the notes leading to matches, each as Read
+   gives it with its runs and blocks. An outline note's match is marked and
+   gives its bodies, its first outline children, two unless asked and at most
+   ten, and any child leading to a further match, which counts toward the
+   limit. Every other note given lists only children leading to matches. A
+   matching outline note, and each outline note or document leading to one,
+   gives how many outline children it has. The start says whether more notes
+   match. Depth and content are refused.
+   **Deterministic.**
+5. A notebook deleted, or whose document changes, while it is read is left
+   out of the outline notes' matches. **Deterministic.**
 
 ## Kinds
 

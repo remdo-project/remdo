@@ -59,18 +59,24 @@ class _Search:
     def visit(self, note, above):
         """Its node when it or a note under it matches, else None; `above` holds the texts of the
         outline notes above it."""
-        if self.more:
-            return None
         if note.kind == "notebook":
             if note.ref() == self.exclude:
                 return None
+            named = all(token in note.text.lower() for token in self.tokens)
             found = self.found
-            try:
-                return self.context(note)
-            except Refusal:
-                # Deleted or saved while being read; the rest still answer.
-                self.found, self.more = found, False
-                return None
+            node = None
+            if not self.more:
+                try:
+                    node = self.context(note)
+                except Refusal:
+                    # Deleted or saved while being read; the rest still answer.
+                    self.found, self.more = found, False
+            if named:
+                node = node or _shown(note)
+                node["matched"] = True
+            return node
+        if self.more:
+            return None
         if note.kind == "document":
             if not text_format.could_contain(note.content, self.tokens):
                 return None

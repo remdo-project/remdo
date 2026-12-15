@@ -44,7 +44,7 @@ class NotebookItemSerializer(NoteBaseSerializer):
 
 
 class NotebookNoteSerializer(QueryStartMixin, NotebookItemSerializer):
-    pass
+    matched = serializers.BooleanField(required=False)
 
 
 class FolderNoteSerializer(QueryStartMixin, NotebookItemSerializer):

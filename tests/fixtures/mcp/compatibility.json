@@ -3,7 +3,7 @@
     "sourceCommit": "5f83455f8e105d974e4a6abde8e8ddb33dfbc013",
     "capturedOn": "2026-10-17",
     "kind": "repository-runtime-reference",
-    "note": "Captured over local HTTP from this revision with synthetic authorization. The instructions are as rewritten for notebooks after the 0.3.0 submission. This is not an exported OpenAI or Claude submission-time tool scan. The tools are the note tools submitted with OpenAI 0.3.0, as declared at fc9fc16c4, plus the securitySchemes copy the server adds; they are not OpenAI's scan."
+    "note": "Captured over local HTTP from this revision with synthetic authorization. The instructions are as rewritten for notebooks after the 0.3.0 submission. This is not an exported OpenAI or Claude submission-time tool scan. The tools are the note tools submitted with OpenAI 0.3.0, as declared at fc9fc16c4, with read_note's query, exclude and limit descriptions changed after it for notebooks matching by name, plus the securitySchemes copy the server adds; they are not OpenAI's scan."
   },
   "appOrigin": "https://remdo.example",
   "results": {
@@ -68,17 +68,17 @@
               },
               "query": {
                 "type": "string",
-                "description": "Return only the notes leading to outline notes matching every word, case ignored: each match is marked `matched`, with its bodies and first children, and the note read says whether more match. Starts at `me`, a notebook, a folder or a document; notes come with their runs, and depth and content are refused. Query a note's text to read it and its first children without the rest of its document."
+                "description": "Return only notebooks whose name matches every word and the notes leading to outline notes matching every word, case ignored: each match is marked `matched`, an outline note's with its bodies and first children, and the note read says whether more notes match. Starts at `me`, a notebook, a folder or a document; notes come with their runs, and depth and content are refused. Query a note's text to read it and its first children without the rest of its document."
               },
               "exclude": {
                 "type": "string",
-                "description": "Only with a query: a notebook ID whose notes to leave out."
+                "description": "Only with a query: a notebook ID to leave out, with its notes."
               },
               "limit": {
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 50,
-                "description": "Only with a query: how many matches to return. Defaults to 5."
+                "description": "Only with a query: how many matching outline notes to return. Defaults to 5."
               },
               "childLimit": {
                 "type": "integer",

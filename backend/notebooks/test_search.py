@@ -245,6 +245,46 @@ class SearchTests(TestCase):
                 root = self.found("match", start, exclude=open_one.pk)
                 self.assertEqual((root["children"], root["moreMatches"]), ([], False))
 
+    def test_a_notebook_matches_by_name_without_its_notes(self):
+        trip = self.notebook("Kraków trip", {"README.md": "- Sights\n    - Wawel\n"})
+        self.notebook("Bakery plan", {"README.md": "- Opening\n"})
+
+        root = self.found("KRAKÓW")
+
+        [named] = root["children"]
+        self.assertEqual((named["ref"], named["matched"]), (trip.pk, True))
+        self.assertNotIn("children", named)
+        self.assertFalse(root["moreMatches"])
+
+    def test_a_notebook_matching_by_name_shows_its_notes_matches_beneath_it(self):
+        self.notebook("Plans", {"README.md": "- plans for spring\n- autumn\n"})
+
+        [named] = self.found("plans")["children"]
+
+        self.assertTrue(named["matched"])
+        self.assertEqual(
+            [self.shown(node)["text"] for node in matched(named)[1:]], ["plans for spring"]
+        )
+
+    def test_notebooks_match_by_name_past_the_limit_without_counting(self):
+        self.notebook("A plan", {"README.md": "".join(f"- plan {n}\n" for n in range(6))})
+        late = self.notebook("Z plan", {"README.md": "- other\n"})
+
+        root = self.found("plan")
+
+        notebooks = [node for node in matched(root) if node["kind"] == "notebook"]
+        outline = [node for node in matched(root) if node["kind"] == "outlineNote"]
+        self.assertEqual([node["text"] for node in notebooks], ["A plan", "Z plan"])
+        self.assertEqual(len(outline), 5)
+        self.assertTrue(root["moreMatches"])
+        self.assertEqual(root["children"][-1]["ref"], late.pk)
+
+    def test_the_excluded_notebook_and_the_start_do_not_match_by_name(self):
+        trip = self.notebook("Trip", {"README.md": "- Sights\n"})
+
+        self.assertEqual(self.found("trip", exclude=trip.pk)["children"], [])
+        self.assertEqual(self.found("trip", trip.pk)["children"], [])
+
     def test_a_query_without_tokens_matches_nothing(self):
         self.notebook("Personal", {"README.md": "- alpha\n"})
 
