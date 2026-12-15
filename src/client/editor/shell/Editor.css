@@ -6,9 +6,6 @@
   padding: 0 var(--remdo-body-inset) var(--mantine-spacing-lg);
   --note-control-size: var(--menu-icon-size);
   --note-control-gap: 0.35rem;
-  --note-controls-strip-width: calc(var(--note-control-size) * 2 + var(--note-control-gap));
-  --note-controls-track-gap: var(--note-control-gap);
-  --note-controls-track-width: calc(var(--note-controls-strip-width) + var(--note-controls-track-gap));
 }
 
 .editor-root[data-note-drag-source],
@@ -141,7 +138,7 @@
   list-style-type: none;
 }
 
-.remdo-outline li.list-item {
+.remdo-outline :is(li.list-item, [data-collection-toggle]) {
   --marker-width: var(--bullet-width);
   --remdo-bullet-allowance: calc(var(--marker-width) + var(--bullet-gap));
   --remdo-checklist-allowance: calc(var(--remdo-bullet-allowance) + var(--checkbox-gap) + var(--checkbox-width));
@@ -180,6 +177,7 @@
   }
 }
 
+.remdo-outline [data-collection-toggle][aria-expanded='false'],
 .editor-root li.list-item[data-folded='true'] {
   --bullet-mask-image: url('/icons/bullet-circle-dot.svg');
 }
@@ -188,7 +186,7 @@
   --bullet-mask-image: url('/icons/bullet-circle.svg');
 }
 
-.remdo-outline li.list-item::before {
+.remdo-outline :is(li.list-item, [data-collection-toggle])::before {
   content: '';
   position: absolute;
   left: var(--bullet-left);
@@ -356,19 +354,17 @@
 
 .note-controls {
   position: absolute;
-  display: grid;
-  grid-template-columns: var(--note-control-size) var(--note-control-size);
-  grid-template-rows: var(--note-control-size);
-  column-gap: var(--note-control-gap);
-  width: var(--note-controls-strip-width);
+  display: flex;
+  flex-direction: row-reverse;
+  gap: var(--note-control-gap);
+  width: max-content;
   align-items: center;
   pointer-events: none;
-  transform: translate(calc(-1 * var(--note-controls-track-width)), -50%);
+  transform: translate(calc(-100% - var(--note-control-gap)), -50%);
 }
 
 .note-controls__button {
   display: inline-flex;
-  grid-row: 1;
   align-items: center;
   justify-content: center;
   width: var(--note-control-size);
@@ -414,17 +410,14 @@
 }
 
 .note-controls__button--menu {
-  grid-column: 2;
   --note-control-icon: url('/icons/menu-2.svg');
 }
 
 .note-controls__button--expanded {
-  grid-column: 1;
   --note-control-icon: url('/icons/minus.svg');
 }
 
 .note-controls__button--folded {
-  grid-column: 1;
   --note-control-icon: url('/icons/plus.svg');
 }
 
@@ -566,7 +559,9 @@
     outline-offset: -2px;
   }
 
-  .remdo-outline li.list-item:not([data-number])::before,
+  .note-controls .note-controls__button::before,
+  .remdo-outline .backlink-entry::before,
+  .remdo-outline :is(li.list-item, [data-collection-toggle]):not([data-number])::before,
   .remdo-outline li.list-item[data-checkbox]::after {
     forced-color-adjust: none;
     background-color: CanvasText;

@@ -32,6 +32,7 @@ import {
 } from '#client/editor/foundation/commands';
 import { $setNoteFolded } from '#client/editor/outline/fold-state';
 import { $resolveViewRoot, setViewRoot } from '#client/editor/outline/view-root';
+import { getNoteBody } from '#client/editor/outline/selection/body-region';
 import { editorNodes } from '#client/editor/runtime/nodes';
 import { $getNoteId, noteIdState } from '#client/editor/runtime/note-ids/note-id-state';
 import { createLexicalEditorSessionRuntime } from './lexical-editor-session';
@@ -74,6 +75,28 @@ async function checkedOf(editorSession: EditorSession, noteIds: readonly string[
 }
 
 describe('lexical editor session', () => {
+  it('reads current backlinks on a leaf without giving it foldable children', meta({ fixture: 'links' }), async ({ remdo }) => {
+    const { note } = remdo.editorSession;
+    const leaf = note('note2');
+    expect(await leaf.backlinks.read({ depth: 0 })).toEqual({ hasChildren: true });
+    expect(await leaf.backlinks.read()).toEqual({ children: [await note('note4').read({ depth: 0 })] });
+    expect(leaf.canToggleFold()).toBe(false);
+    expect((await leaf.read()).children).toEqual([]);
+    await remdo.mutate(() => { getNoteBody($getNoteById('note4'))!.remove(); });
+    expect(await leaf.backlinks.read()).toEqual({ children: [] });
+  });
+
+  it('reads referring notes and their children in document order, including notes inside folded branches', meta({ fixture: 'links' }), async ({ remdo }) => {
+    const { note, documentId } = remdo.editorSession;
+    await note('note4').setFolded(true);
+    const { children } = await note('note1').backlinks.read({ depth: 2, runs: true });
+    expect(children).toMatchObject([
+      { text: 'note3', children: [{ kind: 'body', text: '[note1](note:note1)', blocks: expect.any(Array) }] },
+      { ref: `${documentId}_note5`, children: [] },
+      { text: '[note1](note:note1)', children: [] },
+    ]);
+  });
+
   it('reads current focus, selection, and history capabilities without subscribing', meta({ fixture: 'tree' }), async ({ remdo }) => {
     const runtime = createLexicalEditorSessionRuntime({ editor: remdo.editor, docId: remdo.getCollabDocId() });
     runtime.start();
@@ -108,7 +131,7 @@ describe('lexical editor session', () => {
     runtime.start();
     const note = runtime.editorSession.note('note1');
 
-    for (const call of [() => note.read(), () => note.setChecked(true), () => note.ensureId(), () => note.read({ content: true })]) {
+    for (const call of [() => note.read(), () => note.backlinks.read(), () => note.setChecked(true), () => note.ensureId(), () => note.read({ content: true })]) {
       await expect(call()).rejects.toMatchObject({ code: 'UNAVAILABLE' });
     }
     expect([server.read, server.call, persist].map((spy) => spy.mock.calls.length)).toEqual([0, 0, 0]);
@@ -791,6 +814,7 @@ describe('lexical editor session', () => {
       await expect(note.read()).rejects.toMatchObject({ code: 'NOT_FOUND' });
     });
     const afterDeletion = remdo.getEditorState();
+    await expect(note.backlinks.read()).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await expect(note.setChecked(true)).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await expect(note.setListType('check')).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await expect(note.setFolded(true)).rejects.toMatchObject({ code: 'NOT_FOUND' });

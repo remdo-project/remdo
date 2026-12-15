@@ -39,6 +39,10 @@ While the editor is read-only, its notes offer only Read and calls are refused
 as denied. A refused call changes nothing. A note handle's call also says
 whether it changed anything.
 
+An outline note's handle reads its [Backlinks](./backlinks.md) collection and the referring
+notes from one document snapshot. Depth starts at the collection and defaults
+to one. Deeper reads follow the referring notes' own children.
+
 ## Observation
 
 A document subscription notifies when the document's notes, its availability,

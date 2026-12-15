@@ -66,6 +66,7 @@ export default function NoteRoute({ linkKey = null }: { linkKey?: string | null 
         notebooks={notebooks.notebooks}
         zoomNoteId={noteId}
         zoomRequestId={zoomRequestId}
+        zoomRouteKey={location.key}
       />
     </Container>
   );

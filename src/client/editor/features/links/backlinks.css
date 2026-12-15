@@ -1,0 +1,101 @@
+.editor-root li.list-item[data-backlinks] {
+  margin-block-end: var(--backlinks-height, 2rem);
+}
+
+.editor-root li.list-item[data-backlinks][data-desktop-toolbar='below'] {
+  margin-block-end: calc(var(--desktop-toolbar-height) + 0.5rem + var(--backlinks-height, 2rem));
+}
+
+.backlinks {
+  position: absolute;
+  top: anchor(bottom);
+  left: anchor(left);
+  right: var(--remdo-body-inset);
+  margin-inline-start: calc(var(--remdo-nested-indent) + var(--bullet-width) + var(--bullet-gap));
+  color: var(--mantine-color-dark-1);
+  font-size: 1.125rem;
+  line-height: 1.75rem;
+  user-select: none;
+}
+
+.backlinks[data-at-root] {
+  margin-inline-start: 0;
+}
+
+/* Keep the outgoing entries clipped until React removes them. */
+.backlinks:has(> [inert]) {
+  clip-path: inset(0 0 calc(100% - 2rem));
+}
+
+.editor-container:has([data-backlinks][data-desktop-toolbar='below']) .desktop-editing-toolbar-zoom-host {
+  anchor-name: --zoom-toolbar;
+}
+
+.editor-container:has([data-backlinks][data-desktop-toolbar='below']) .backlinks[data-at-root] {
+  top: anchor(--zoom-toolbar bottom);
+}
+
+.backlinks button {
+  display: block;
+  background: transparent;
+  border: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  padding: 0;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.backlink-passage:hover,
+.backlinks button:focus-visible {
+  color: var(--remdo-accent);
+}
+
+.backlinks button:focus-visible {
+  outline: 2px solid var(--remdo-accent);
+  outline-offset: 2px;
+}
+
+.backlinks.remdo-outline [data-collection-toggle] {
+  --indicator-color: currentColor;
+  color: var(--remdo-accent);
+  width: 100%;
+  cursor: pointer;
+}
+
+.backlinks .backlink-passage {
+  padding-block: var(--remdo-row-padding);
+}
+
+.backlinks-toggle span,
+.backlink-path {
+  color: var(--mantine-color-dimmed);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.backlink-entry {
+  padding-inline-start: calc(2rem + 1em);
+  position: relative;
+  margin-bottom: 0.35rem;
+}
+
+.backlink-entry::before {
+  content: '';
+  position: absolute;
+  left: 2rem;
+  top: 0.45em;
+  width: 0.4em;
+  height: 0.4em;
+  background-color: var(--remdo-accent);
+  mask: url('/icons/bullet-circle.svg') center / contain no-repeat;
+}
+
+.backlink-entry:not(:has(> .backlink-path))::before {
+  top: calc(1rem - 0.2em);
+}
+
+.backlink-path {
+  overflow-wrap: anywhere;
+}

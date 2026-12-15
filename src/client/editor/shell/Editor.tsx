@@ -20,6 +20,7 @@ import { InsertionPlugin } from '#client/editor/editing/insertion/InsertionPlugi
 import { DeletionPlugin } from '#client/editor/editing/deletion/DeletionPlugin';
 import { DatePlugin } from '#client/editor/features/date/DatePlugin';
 import { NoteBodyPlugin } from '#client/editor/features/note-body/NoteBodyPlugin';
+import { BacklinksPlugin } from '#client/editor/features/links/BacklinksPlugin';
 import { LinksPlugin } from '#client/editor/features/links/LinksPlugin';
 import { RootSchemaPlugin } from '#client/editor/runtime/RootSchemaPlugin';
 import { NoteIdPlugin } from '#client/editor/runtime/note-ids/NoteIdPlugin';
@@ -210,6 +211,7 @@ function EditorRuntime({
               <InlineSelectionToolbarPlugin enabled={coarse} />
               <ZoomPlugin onSelectHome={onSelectHome} />
               <ZoomVisibilityPlugin />
+              <BacklinksPlugin docId={docId} />
               <CheckListPlugin />
               <NoteCheckedDisplayPlugin />
               <NoteMarkerPlugin />

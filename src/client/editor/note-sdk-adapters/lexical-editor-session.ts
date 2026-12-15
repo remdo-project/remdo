@@ -16,7 +16,7 @@ import { $applyTree, sameJson } from '../../../headless/outline-tree/apply';
 import { applyOperations, Refusal } from '../../../headless/outline-tree/operations';
 import type { NoteOperation as TreeOperation, OperationResult as TreeResult } from '../../../headless/outline-tree/operations';
 import { $readTree } from '../../../headless/outline-tree/read';
-import { cacheIdOf, documentPath, documentRef, noteRef, readNotes, withinNotebook } from '../../../headless/outline-tree/read-notes';
+import { cacheIdOf, documentPath, documentRef, noteById, noteRef, readNotes, readOutlineNotes, withinNotebook } from '../../../headless/outline-tree/read-notes';
 import type { Document } from '../../../headless/outline-tree/tree';
 import {
   DELETE_SELECTED_NOTES_COMMAND,
@@ -30,10 +30,11 @@ import {
   ZOOM_OUT_COMMAND,
   ZOOM_TO_NOTE_COMMAND,
 } from '#client/editor/foundation/commands';
+import { $backlinkIndex } from '#client/editor/features/links/backlinks';
 import { $canOfferFold } from '#client/editor/features/folding/fold-offer';
 import { $checkNotes } from '#client/editor/features/list-types/checked-operations';
 import { $isNoteFolded, $setNoteFolded } from '#client/editor/outline/fold-state';
-import { isContentItem } from '#client/editor/outline/list-structure';
+import { $getListItemByKey, isContentItem } from '#client/editor/outline/list-structure';
 import { $resolveFocusNoteKey } from '#client/editor/outline/note-context';
 import { $canDeleteFocusedOrSelectedNotes } from '#client/editor/outline/selection/delete-selection';
 import { $findNoteById } from '#client/editor/outline/note-traversal';
@@ -177,22 +178,28 @@ export function createLexicalEditorSessionRuntime({
     return folded;
   };
 
-  /** The editor's ID of the outline note `ref` names, for an action only such a note of this document takes. */
-  const outlineNoteOf = (ref: NoteRef): NoteId => {
-    requireAvailable();
-    const found = readTree((tree) => {
-      const cacheId = localOf(tree, ref);
-      return cacheId === undefined ? undefined : { cacheId, kind: readNotes(tree, docId, cacheId, { depth: 0 })?.kind };
-    });
-    if (found === undefined || found.kind === undefined) throw new NoteRefusal('NOT_FOUND', `ref: no note of the open document is ${ref}.`);
-    if (found.cacheId === null || found.kind !== 'outlineNote') throw new NoteRefusal('INVALID_ARGUMENT', `ref: ${ref} isn't an outline note.`);
-    return found.cacheId;
+  const readOptions = (depth = 1, runs?: boolean) => {
+    let folded: Map<NoteId, boolean> | undefined;
+    const $foldedOf = (id: NoteId) => (folded ??= $foldedNotes()).get(id);
+    return { depth, runs, viewing: !editor.isEditable(), folded: $foldedOf };
   };
 
-  const editableNoteOf = (ref: NoteRef): NoteId => {
-    const noteId = outlineNoteOf(ref);
+  const readOutlineNote = <T>(noteId: NoteId, read: (tree: Document, cacheId: NoteId) => T): T => {
+    requireAvailable();
+    return readTree((tree) => {
+      const note = noteById(tree, noteId);
+      if (note === undefined) throw new NoteRefusal('NOT_FOUND', `ref: no note of the open document is ${noteRef(docId, noteId)}.`);
+      if (note?.kind !== 'outline' || note.cacheId === null) throw new NoteRefusal('INVALID_ARGUMENT', `ref: ${noteRef(docId, noteId)} isn't an outline note.`);
+      return read(tree, note.cacheId);
+    });
+  };
+
+  const outlineNoteOf = (noteId: NoteId) => readOutlineNote(noteId, (_, cacheId) => cacheId);
+
+  const editableNoteOf = (noteId: NoteId): NoteId => {
+    const cacheId = outlineNoteOf(noteId);
     requireEditable();
-    return noteId;
+    return cacheId;
   };
 
   const refused = (error: unknown): unknown => (error instanceof Refusal ? new NoteRefusal(error.code, error.message, error.index) : error);
@@ -304,9 +311,7 @@ export function createLexicalEditorSessionRuntime({
       const read = readTree((tree) => {
         const cacheId = localOf(tree, ref);
         if (cacheId === undefined) return null;
-        let folded: Map<NoteId, boolean> | undefined;
-        const $foldedOf = (id: NoteId) => (folded ??= $foldedNotes()).get(id);
-        return readNotes(tree, docId, cacheId, { depth: options.depth ?? 1, runs: options.runs, viewing: !editor.isEditable(), folded: $foldedOf });
+        return readNotes(tree, docId, cacheId, readOptions(options.depth, options.runs));
       });
       if (read === null) throw new NoteRefusal('NOT_FOUND', `ref: no note of the open document is ${ref}.`);
       return read;
@@ -472,18 +477,26 @@ export function createLexicalEditorSessionRuntime({
     const ref = noteRef(docId, noteId);
     return {
       ...notes.note(ref),
+      backlinks: {
+        read: async ({ depth = 1, runs } = {}) => readOutlineNote(noteId, (tree, owner) => {
+          const sources = $backlinkIndex(docId).incoming.get(owner) ?? [];
+          if (depth <= 0) return { hasChildren: sources.length > 0 };
+          const ids = new Set(sources.map(key => $requireContentItemNoteId($getListItemByKey(key)!)));
+          return { children: readOutlineNotes(tree, docId, ids, readOptions(depth - 1, runs)) };
+        }),
+      },
       canToggleFold: () => readCanFold(() => $findNoteById(noteId)),
       setFolded: async (folded) => {
-        const noteId = editableNoteOf(ref);
+        const cacheId = editableNoteOf(noteId);
         await updateDocument(() => {
-          const note = $requireNote(noteId);
+          const note = $requireNote(cacheId);
           if (noteHasChildren(note) && $isNoteFolded(note) !== folded) $setNoteFolded(note, folded);
         });
       },
       toggleChecked: async () => {
-        const noteId = editableNoteOf(ref);
+        const cacheId = editableNoteOf(noteId);
         await updateDocument(() => {
-          const note = $requireNote(noteId);
+          const note = $requireNote(cacheId);
           try {
             $checkNotes(editor, [note], 'toggle');
           } catch (error) {
@@ -492,7 +505,7 @@ export function createLexicalEditorSessionRuntime({
         });
       },
       zoom: async () => {
-        editor.dispatchCommand(ZOOM_TO_NOTE_COMMAND, { noteId: outlineNoteOf(ref) });
+        editor.dispatchCommand(ZOOM_TO_NOTE_COMMAND, { noteId: outlineNoteOf(noteId) });
       },
     };
   };

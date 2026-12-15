@@ -64,6 +64,10 @@ deletion. Structural operations follow containment; recursive navigation handles
 repeated notes and cycles. The visited route belongs to caller state and need
 not follow canonical ancestry.
 
+Each [outline note](#note-kinds) in the editor has a [Backlinks](./backlinks.md) collection note, even when
+empty. The collection is a fixed field of its owner, outside the child list.
+It is computed from the document and has no separate stored identity.
+
 ## Sources
 
 A **source** is a note whose [subtree](#definitions), down to the next source,

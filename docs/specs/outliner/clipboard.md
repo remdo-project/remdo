@@ -24,6 +24,8 @@ Pasting into a body follows the [Body clipboard contract](./body.md#clipboard).
   [subtrees](./note-model.md#definitions) and each note's [body](./body.md)) as
   they are at the time of the operation. Later source edits do not change the
   clipboard data.
+- The [Backlinks collection](./backlinks.md#in-the-outline) and its entries are excluded from plain text,
+  HTML and internal structural clipboard data, even when expanded.
 - Copy leaves the document unchanged.
 - Cut removes the [selected note range](./selection.md#note-ranges)
   immediately. Focus follows the [structural deletion](./deletion.md#structural-selection)

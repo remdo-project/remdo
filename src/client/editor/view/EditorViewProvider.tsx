@@ -7,6 +7,7 @@ import type { NotePathItem } from '#client/editor/outline/note-traversal';
 export interface EditorViewBindings {
   zoomNoteId?: string | null;
   zoomRequestId?: number;
+  zoomRouteKey?: string;
 }
 
 const missingEditorViewContextError = new Error(
@@ -16,8 +17,9 @@ const EMPTY_PATH: NotePathItem[] = [];
 
 const EditorViewContext = createContext<{
   zoomNoteId: string | null;
+  zoomRouteKey: string | undefined;
   zoomPath: NotePathItem[];
-  requestZoomNoteId: (noteId: string | null) => void;
+  requestZoomNoteId: (noteId: string | null, history?: 'push') => void;
   isCurrentZoomRoute: () => boolean;
   setZoomPath: (path: NotePathItem[]) => void;
   editorSession: EditorSession | null;
@@ -29,11 +31,12 @@ export function EditorViewProvider({
   docId,
   zoomNoteId = null,
   zoomRequestId,
+  zoomRouteKey,
   onZoomNoteIdChange,
 }: EditorViewBindings & {
   children: ReactNode;
   docId: string;
-  onZoomNoteIdChange: (noteId: string | null, requestId: number) => void;
+  onZoomNoteIdChange: (noteId: string | null, requestId: number, history?: 'push') => void;
 }) {
   const latestZoomRequestIdRef = useRef(zoomRequestId ?? 0);
   // Effects from an older routed render may run after another command. Check
@@ -64,9 +67,9 @@ export function EditorViewProvider({
     setZoomPathState({ path, sourceDocId: docId });
   }, [docId]);
 
-  const requestZoomNoteId = useCallback((noteId: string | null) => {
+  const requestZoomNoteId = useCallback((noteId: string | null, history?: 'push') => {
     latestZoomRequestIdRef.current += 1;
-    onZoomNoteIdChangeRef.current(noteId, latestZoomRequestIdRef.current);
+    onZoomNoteIdChangeRef.current(noteId, latestZoomRequestIdRef.current, history);
   }, []);
 
   const [registeredEditorSession, setRegisteredEditorSession] = useState<EditorSession | null>(null);
@@ -82,13 +85,14 @@ export function EditorViewProvider({
 
   const value = useMemo(() => ({
     zoomNoteId,
+    zoomRouteKey,
     zoomPath,
     requestZoomNoteId,
     isCurrentZoomRoute,
     setZoomPath,
     editorSession,
     registerEditorSession,
-  }), [editorSession, isCurrentZoomRoute, registerEditorSession, requestZoomNoteId, setZoomPath, zoomNoteId, zoomPath]);
+  }), [editorSession, isCurrentZoomRoute, registerEditorSession, requestZoomNoteId, setZoomPath, zoomNoteId, zoomPath, zoomRouteKey]);
 
   return (
     <EditorViewContext value={value}>{children}</EditorViewContext>
@@ -119,6 +123,7 @@ export function useZoomPath(): NotePathItem[] {
 export function useEditorViewActions() {
   const context = useEditorViewContext();
   return {
+    zoomRouteKey: context.zoomRouteKey,
     requestZoomNoteId: context.requestZoomNoteId,
     isCurrentZoomRoute: context.isCurrentZoomRoute,
     setZoomPath: context.setZoomPath,
