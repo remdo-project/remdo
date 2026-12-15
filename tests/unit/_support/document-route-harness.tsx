@@ -88,7 +88,7 @@ function MockEditor({ docId }: MockEditorProps) {
       document: notes.note(documentPath(docId)),
       note: (noteId) => ({
         ...notes.note(noteRef(docId, noteId)),
-        backlinks: { children: refused },
+        backlinks: { read: refused },
         canToggleFold: () => false,
         setFolded: refused,
         toggleChecked: refused,

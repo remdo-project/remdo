@@ -68,8 +68,20 @@ export interface ReadOptions {
 export function readNotes(tree: Document, notebookId: string, cacheId: string | null, options: ReadOptions): DocumentRead | TextNoteRead | null {
   const reader = new Reader(tree, notebookId, options);
   if (cacheId === null) return reader.document(options.depth);
-  const note = inTree(tree.children).find((candidate) => candidate.cacheId === cacheId);
+  const note = reader.notes.find((candidate) => candidate.cacheId === cacheId);
   return note ? reader.note(note, options.depth) : null;
+}
+
+/** Read the selected outline notes in document order, sharing marker and ID resolution across the whole selection. */
+export function readOutlineNotes(tree: Document, notebookId: string, cacheIds: ReadonlySet<string>, options: ReadOptions): OutlineNoteRead[] {
+  const reader = new Reader(tree, notebookId, options);
+  const selected: OutlineNoteRead[] = [];
+  for (const note of reader.notes) {
+    if (note.cacheId === null || !cacheIds.has(note.cacheId)) continue;
+    const read = reader.note(note, options.depth);
+    if (read.kind === 'outlineNote') selected.push(read);
+  }
+  return selected;
 }
 
 /** The reference to notebook `notebookId`'s note by its ID, or else its cache ID. */
@@ -95,11 +107,17 @@ export function documentRef(tree: Document, notebookId: string): string {
  * cache ID, as the document holds its own ID.
  */
 export function cacheIdOf(tree: Document, x: string): string | null | undefined {
-  const notes = inTree(tree.children);
-  const holders = [...(tree.id === x ? [null] : []), ...notes.filter((note) => note.kind === 'outline' && note.id === x).map((note) => note.cacheId)];
-  if (holders.length === 1) return holders[0];
+  const note = noteById(tree, x);
+  return note === null ? null : note?.cacheId;
+}
+
+/** Resolve a local ID as for cacheIdOf, retaining the note's kind. */
+export function noteById(tree: Document, x: string): TreeNote | null | undefined {
   if (tree.id === x) return null;
-  return notes.some((note) => note.cacheId === x) ? x : undefined;
+  const notes = inTree(tree.children);
+  const holders = notes.filter((note) => note.kind === 'outline' && note.id === x);
+  if (holders.length === 1) return holders[0];
+  return notes.find((note) => note.cacheId === x);
 }
 
 function inTree(notes: readonly TreeNote[]): TreeNote[] {
@@ -107,12 +125,14 @@ function inTree(notes: readonly TreeNote[]): TreeNote[] {
 }
 
 class Reader {
+  readonly notes: TreeNote[];
   private readonly markers = new Map<OutlineNote, MarkerView>();
   private readonly idCounts = new Map<string, number>();
 
   constructor(private readonly tree: Document, private readonly notebookId: string, private readonly options: ReadOptions) {
+    this.notes = inTree(tree.children);
     this.markMarkers(tree.children);
-    for (const id of [tree.id, ...inTree(tree.children).map((note) => (note.kind === 'outline' ? note.id : null))]) {
+    for (const id of [tree.id, ...this.notes.map((note) => (note.kind === 'outline' ? note.id : null))]) {
       if (id !== null) this.idCounts.set(id, (this.idCounts.get(id) ?? 0) + 1);
     }
   }

@@ -1,4 +1,4 @@
-import type { MarkerRead, NoteHandle, NoteId, NoteRef, Notes } from './notes';
+import type { MarkerRead, NoteHandle, NoteId, Notes, OutlineNoteRead, ReadOptions } from './notes';
 
 /** How a list's notes read: a check list when every one is a bullet with a checkbox, otherwise as their first note. */
 export type NoteListType = 'bullet' | 'number' | 'check';
@@ -60,8 +60,13 @@ export interface DocumentSearchOptions {
  * refuse a body, and resolve without change when there is nothing to do.
  */
 export interface EditorNoteHandle extends NoteHandle {
-  /** The referring notes in document order, independent of the current view. */
-  readonly backlinks: { readonly children: () => Promise<readonly NoteRef[]> };
+  /** Depth 1 (default) lists the referring notes in document order. Depth 0 only reports whether there are any. */
+  readonly backlinks: {
+    readonly read: (options?: Pick<ReadOptions, 'depth' | 'runs'>) => Promise<{
+      readonly children?: readonly OutlineNoteRead[];
+      readonly hasChildren?: boolean;
+    }>;
+  };
   /** Whether the viewer offers to fold or unfold the note, as `focus.canToggleFold` does for the focused note. */
   canToggleFold: () => boolean;
   /** Folds or unfolds the note's children; a note without children has nothing to fold. */
