@@ -33,7 +33,7 @@ overrides:
 packageExtensions:
   eslint-plugin-compat:
     dependencies:
-      caniuse-lite: 1.0.30001832
+      caniuse-lite: 1.0.30001834
 patchedDependencies:
   # Lexical V2 must ignore remote cursors mapped only to deleted text nodes.
   # Regression: tests/unit/collab/lexical-yjs-cursor-sync.collab.spec.ts.
@@ -51,9 +51,9 @@ catalog:
   '@codemirror/state': ^6.7.6
   '@codemirror/view': ^6.44.2
   '@eslint-react/eslint-plugin': ^5.20.8
-  '@hocuspocus/extension-database': 4.10.0
-  '@hocuspocus/provider': 4.10.0
-  '@hocuspocus/server': 4.10.0
+  '@hocuspocus/extension-database': 4.11.0
+  '@hocuspocus/provider': 4.11.0
+  '@hocuspocus/server': 4.11.0
   '@internationalized/date': ^3.12.4
   '@lexical/clipboard': 0.54.0
   '@lexical/eslint-plugin': 0.54.0
@@ -124,7 +124,7 @@ catalog:
   vitest: 5.1.2
   workbox-build: 7.4.0
   workbox-window: ^7.4.1
-  ws: 8.23.2
+  ws: 8.23.3
   yaml: ^2.9.1
   yjs: ^13.6.33
   zod: ^4.6.5
