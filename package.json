@@ -59,7 +59,7 @@
     "lint:css": "timeout ${TEST_TIMEOUT:-180}s pnpm run lint:css:stylelint && timeout ${TEST_TIMEOUT:-180}s pnpm run lint:css:syntax",
     "lint:css:stylelint": "stylelint \"src/**/*.css\"",
     "lint:css:syntax": "csstree-validator src",
-    "lint:dockerfile": "timeout ${TEST_TIMEOUT:-180}s docker run --rm -i -v \"$PWD/.hadolint.yaml:/.hadolint.yaml:ro\" ghcr.io/hadolint/hadolint:v2.16.1 hadolint --config /.hadolint.yaml - < docker/Dockerfile",
+    "lint:dockerfile": "timeout ${TEST_TIMEOUT:-180}s docker run --rm -i -v \"$PWD/.hadolint.yaml:/.hadolint.yaml:ro\" ghcr.io/hadolint/hadolint:v2.17.0 hadolint --config /.hadolint.yaml - < docker/Dockerfile",
     "lint:fix": "eslint --max-warnings=0 --fix",
     "lint:md": "timeout ${TEST_TIMEOUT:-180}s pnpm run lint:md:raw",
     "lint:md:raw": "markdownlint-cli2",
