@@ -24,7 +24,7 @@ overrides:
   # TODO(deps): drop with the workbox-build hold in renovate.json5; 7.4.0 takes @rollup/plugin-terser 0.4, whose
   # serialize-javascript 6 has no GHSA-5c6j-r48x-rmvq fix, and 7.4.1 takes terser 1, on serialize-javascript 7.
   # Probe: remove it, run pnpm install, and confirm every serialize-javascript resolves to 7.1.3 or later.
-  serialize-javascript: 7.1.5
+  serialize-javascript: 7.1.6
   # TODO(deps): drop once workbox-build accepts glob 14 (its update is held in renovate.json5); glob 11 has no
   # GHSA-3g3m-2fjr-6pw4 fix, and its one globSync call yields the same precache list on 14.
   # Probe: remove it, run pnpm install, and confirm every glob resolves to 14.0.2 or later.
@@ -33,7 +33,7 @@ overrides:
 packageExtensions:
   eslint-plugin-compat:
     dependencies:
-      caniuse-lite: 1.0.30001832
+      caniuse-lite: 1.0.30001835
 patchedDependencies:
   # Lexical V2 must ignore remote cursors mapped only to deleted text nodes.
   # Regression: tests/unit/collab/lexical-yjs-cursor-sync.collab.spec.ts.
@@ -51,9 +51,9 @@ catalog:
   '@codemirror/state': ^6.7.6
   '@codemirror/view': ^6.44.2
   '@eslint-react/eslint-plugin': ^5.20.8
-  '@hocuspocus/extension-database': 4.10.0
-  '@hocuspocus/provider': 4.10.0
-  '@hocuspocus/server': 4.10.0
+  '@hocuspocus/extension-database': 4.11.0
+  '@hocuspocus/provider': 4.11.0
+  '@hocuspocus/server': 4.11.0
   '@internationalized/date': ^3.12.4
   '@lexical/clipboard': 0.54.0
   '@lexical/eslint-plugin': 0.54.0
@@ -73,8 +73,8 @@ catalog:
   '@sentry/core': ^11.27.0
   '@sentry/vite-plugin': ^11.27.0
   '@tabler/icons-react': ^3.48.0
-  '@tanstack/query-core': 5.108.7
-  '@tanstack/react-query': 5.108.7
+  '@tanstack/query-core': 5.108.9
+  '@tanstack/react-query': 5.108.9
   '@testing-library/jest-dom': ^8.0.0
   '@testing-library/react': ^16.3.3
   '@types/estree': ^1.0.9
@@ -124,7 +124,7 @@ catalog:
   vitest: 5.1.2
   workbox-build: 7.4.0
   workbox-window: ^7.4.1
-  ws: 8.23.2
+  ws: 8.23.4
   yaml: ^2.9.1
   yjs: ^13.6.33
   zod: ^4.6.5
