@@ -65,7 +65,8 @@ rest are reported with a reason.
 ## Report
 
 Report under the shared [Reports](../../../docs/specs/agents/protocol.md#reports)
-contract with outcome `prepared`, `waiting`, `nothing-pending`, or `stopped`.
+contract with outcome `prepared`, `ready-to-merge`, `waiting`, `nothing-pending`,
+or `stopped`.
 The first report lists the queue in order, each item with its kind (merge, code
 change, or upkeep), the full URLs it resolves, and a one-line reason. A prepared
 item names its branch and what changed and why, for the developer to commit,

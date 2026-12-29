@@ -13,11 +13,11 @@
     "enabled": false,
   },
   "timezone": "Europe/Warsaw",
-  // Hosted Renovate can go hours between runs, so each window spans a whole morning.
+  // Hosted Renovate can go hours between runs, so narrow windows can pass without one.
   "schedule": ["* 0-11 * * 1"],
   "lockFileMaintenance": {
     "enabled": true,
-    "schedule": ["* 0-11 1 * *"],
+    "schedule": ["* * 1 * *"],
   },
   // A rate limit would hold an update back without a PR to show for it.
   "prHourlyLimit": 0,

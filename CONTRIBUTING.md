@@ -117,7 +117,8 @@ or rebase away.
 Each resolved npm and PyPI version is at least one day old, which is as long as
 a security fix may have to wait; a younger one lands with a release-age
 exclusion for its exact version, removed once that version is a day old.
-Renovate holds the npm and PyPI updates it proposes for three days.
+Renovate holds the npm and PyPI updates it proposes for three days, except in the
+lock file refresh, which only this one-day floor bounds.
 
 Holds and dependency-specific workarounds follow the
 [tracked-comment policy](#code-comments). A hold disables its update with a
