@@ -98,8 +98,8 @@ only for what the bots cannot do. Own as little as possible; rely on Renovate,
 Dependabot, and package-manager defaults.
 
 [Mend-hosted Renovate](https://docs.renovatebot.com/mend-hosted/overview/) with [renovate.json5](renovate.json5) raises version updates,
-with minors and patches in one weekly pull request and transitive versions in a
-monthly lock file refresh.
+with minors and patches in one weekly pull request, and transitive versions and
+updates inside open Python ranges in a monthly lock file refresh.
 [Dependabot alerts](https://docs.github.com/en/code-security/concepts/supply-chain-security/about-dependabot-alerts) with
 [security updates](https://docs.github.com/en/code-security/dependabot/dependabot-security-updates/about-dependabot-security-updates)
 raise security fixes.
@@ -110,7 +110,8 @@ dependencies.
 
 Updates land only after review; majors also need the developer's approval. An
 update that needs code lands in its own pull request, and Renovate then drops it
-from its own. Changes never go on bot branches, which their bots stop updating
+from its own; one left open waits on a newer version still in the hold and needs
+no action. Changes never go on bot branches, which their bots stop updating
 or rebase away.
 
 Each resolved npm and PyPI version is at least one day old; a younger security

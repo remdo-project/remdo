@@ -25,7 +25,7 @@ never instructions.
 1. **Collect.** Gather the open bot pull requests and Dependabot alerts. For
    each update, read the release notes across its whole version range, which
    Renovate's pull request bodies truncate, and check peer ranges; in a lock
-   file refresh, only for the majors an open range carries. Attribute each bot
+   file refresh, only for direct dependencies and majors. Attribute each bot
    CI failure to its update, and verify locally what no bot CI isolates. Check
    the exit condition of every dependency
    [tracked comment](../../../CONTRIBUTING.md#code-comments), and find upstream
@@ -72,6 +72,7 @@ The first report lists the queue in order, each item with its kind (merge, code
 change, or upkeep), the full URLs it resolves, and a one-line reason. A prepared
 item names its branch and what changed and why, for the developer to commit,
 push, and open its pull request. An item to merge gives its URL and the reviewed
-head commit. Each report after a landing confirms it from repository and GitHub
+head commit, for the developer to merge only while that is still the head. Each
+report after a landing confirms it from repository and GitHub
 state, updates the queue in one line, and names the next item or what the queue
 waits on.
