@@ -121,8 +121,10 @@ three days, except in the lock file refresh.
 Holds and dependency-specific workarounds follow the
 [tracked-comment policy](#code-comments). A hold disables its update with a
 [renovate.json5](renovate.json5) rule rather than by closing its pull request,
-which can make Renovate ignore that version, or the whole major. Remove a hold
-only when an update proves it obsolete.
+which can make Renovate ignore that version, or the whole major. The lock file
+refresh ignores these rules, so a hold also keeps the declared range, or an
+override for a transitive version, from admitting the held version. Remove a
+hold only when an update proves it obsolete.
 
 ### Dependency patches
 
