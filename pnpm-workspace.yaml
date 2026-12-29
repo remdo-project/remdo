@@ -33,7 +33,8 @@ overrides:
 packageExtensions:
   eslint-plugin-compat:
     dependencies:
-      caniuse-lite: 1.0.30001832
+      # Imported but undeclared upstream; any version, so it shares the one browserslist resolves.
+      caniuse-lite: '*'
 patchedDependencies:
   # Lexical V2 must ignore remote cursors mapped only to deleted text nodes.
   # Regression: tests/unit/collab/lexical-yjs-cursor-sync.collab.spec.ts.

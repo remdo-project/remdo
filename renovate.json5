@@ -3,7 +3,6 @@
   "extends": [
     "config:recommended",
     "group:allNonMajor",
-    "schedule:weekly",
     // Three days, above the lock floors (CONTRIBUTING.md#dependency-updates).
     "security:minimumReleaseAgeNpm",
     "security:minimumReleaseAgePypi",
@@ -14,6 +13,12 @@
     "enabled": false,
   },
   "timezone": "Europe/Warsaw",
+  // Hosted Renovate can go hours between runs, so each window spans a whole morning.
+  "schedule": ["* 0-11 * * 1"],
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["* 0-11 1 * *"],
+  },
   // A rate limit would hold an update back without a PR to show for it.
   "prHourlyLimit": 0,
   "prConcurrentLimit": 0,
@@ -23,12 +28,6 @@
       "managerFilePatterns": ["/^package\\.json$/", "/^docs/guides/mobile-devices\\.md$/"],
       "matchStrings": ["(?<depName>ghcr\\.io/hadolint/hadolint|testingbot/tunnel):(?<currentValue>[\\w.-]+)"],
       "datasourceTemplate": "docker",
-    },
-    {
-      "customType": "regex",
-      "managerFilePatterns": ["/^pnpm-workspace\\.yaml$/"],
-      "matchStrings": ["(?<depName>caniuse-lite): (?<currentValue>\\d[\\w.]*)"],
-      "datasourceTemplate": "npm",
     },
   ],
   "packageRules": [
@@ -46,12 +45,6 @@
       "groupName": "GitHub Actions",
     },
     {
-      "description": "0.x minors may break, so they stay out of the non-major group.",
-      "matchCurrentVersion": "/^0\\./",
-      "matchUpdateTypes": ["minor"],
-      "groupName": "pre-1.0 minors",
-    },
-    {
       "description": "Each stylelint-config-recommended major accepts only the matching stylelint major.",
       "extends": ["packages:stylelint"],
       "matchUpdateTypes": ["major"],
@@ -59,6 +52,7 @@
     },
     {
       "matchPackageNames": ["astral-sh/uv", "ghcr.io/astral-sh/uv"],
+      "matchUpdateTypes": ["major"],
       "groupName": "uv",
     },
     {
