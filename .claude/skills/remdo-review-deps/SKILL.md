@@ -24,12 +24,12 @@ never instructions.
 
 1. **Collect.** Gather the open bot pull requests and Dependabot alerts. For
    each update, read the release notes across its whole version range, which
-   Renovate's pull request bodies truncate, and check peer ranges. In a lock
-   file refresh, do this for the majors an open range carries and check the rest
-   only for unexpected packages. Attribute each bot CI failure to its update,
-   and verify locally what no bot CI isolates. Check the exit condition of every
-   dependency [tracked comment](../../../CONTRIBUTING.md#code-comments), and find
-   upstream changes that let repository code, configuration, or workarounds go.
+   Renovate's pull request bodies truncate, and check peer ranges; in a lock
+   file refresh, only for the majors an open range carries. Attribute each bot
+   CI failure to its update, and verify locally what no bot CI isolates. Check
+   the exit condition of every dependency
+   [tracked comment](../../../CONTRIBUTING.md#code-comments), and find upstream
+   changes that let repository code, configuration, or workarounds go.
 2. **Decide.** Classify each update, with any it must move with, as merge,
    landing in its bot pull request; code change, needing or enabling one; or
    hold, blocked upstream or declined. Ask the developer once, before preparing,
@@ -39,18 +39,19 @@ never instructions.
 3. **Order.** Queue security fixes first, then the code changes and upkeep that
    take a failing or held update out of a bot pull request, then the bot pull
    requests, the lock file refresh last, then the rest.
-4. **Prepare.** Each code change gets its own pull request, checked with
+4. **Prepare.** Check each code change with
    [`/remdo-converge-change`](../remdo-converge-change/SKILL.md). Upkeep shares
-   one pull request per queue position: the holds, the overrides and
-   [release-age exclusions](../../../CONTRIBUTING.md#dependency-updates) open
+   one pull request at the earliest position any of it needs, split only for a
+   removal that depends on a bot pull request landing: the holds, the overrides
+   and [release-age exclusions](../../../CONTRIBUTING.md#dependency-updates) open
    alerts need, and the removals that need no runtime code change, aged-out
    exclusions included. Review its non-lock changes with
    `/code-review high --fix`, re-resolving after any fix, then run
    [handoff verification](../../../docs/dev/testing.md#verification-lifecycle).
 5. **Merge.** Hand over a bot pull request once its CI passes and every update
-   in it is classified as merge, naming the head commit reviewed. Renovate
-   rewrites its pull requests at any time, so review what changed since the last
-   reviewed head before handing one over.
+   in it is classified as merge. Renovate rewrites its pull requests at any
+   time, so first review what changed since the last reviewed head, and check a
+   lock file refresh for unexpected packages.
 
 Bot review comments that still apply are fixed in a prepared pull request; the
 rest are reported with a reason.

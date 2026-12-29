@@ -33,7 +33,7 @@ overrides:
 packageExtensions:
   eslint-plugin-compat:
     dependencies:
-      # Imported but undeclared upstream; any version, so it shares the one browserslist resolves.
+      # Any version, so it shares the one browserslist resolves.
       caniuse-lite: '*'
 patchedDependencies:
   # Lexical V2 must ignore remote cursors mapped only to deleted text nodes.

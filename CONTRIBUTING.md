@@ -97,10 +97,9 @@ the bot pull requests, which the developer merges, and prepares pull requests
 only for what the bots cannot do. Own as little as possible; rely on Renovate,
 Dependabot, and package-manager defaults.
 
-[Mend-hosted Renovate](https://docs.renovatebot.com/mend-hosted/overview/) with [renovate.json5](renovate.json5) raises version updates:
-one weekly pull request for minors and patches, one monthly for the lock files'
-transitive versions, and separate ones for majors, Python, and
-[patched dependencies](#dependency-patches).
+[Mend-hosted Renovate](https://docs.renovatebot.com/mend-hosted/overview/) with [renovate.json5](renovate.json5) raises version updates,
+with minors and patches in one weekly pull request and transitive versions in a
+monthly lock file refresh.
 [Dependabot alerts](https://docs.github.com/en/code-security/concepts/supply-chain-security/about-dependabot-alerts) with
 [security updates](https://docs.github.com/en/code-security/dependabot/dependabot-security-updates/about-dependabot-security-updates)
 raise security fixes.
@@ -114,11 +113,10 @@ update that needs code lands in its own pull request, and Renovate then drops it
 from its own. Changes never go on bot branches, which their bots stop updating
 or rebase away.
 
-Each resolved npm and PyPI version is at least one day old, which is as long as
-a security fix may have to wait; a younger one lands with a release-age
-exclusion for its exact version, removed once that version is a day old.
-Renovate holds the npm and PyPI updates it proposes for three days, except in the
-lock file refresh, which only this one-day floor bounds.
+Each resolved npm and PyPI version is at least one day old; a younger security
+fix lands with a release-age exclusion for its exact version, removed once that
+version is a day old. Renovate holds the npm and PyPI updates it proposes for
+three days, except in the lock file refresh.
 
 Holds and dependency-specific workarounds follow the
 [tracked-comment policy](#code-comments). A hold disables its update with a
