@@ -9,15 +9,10 @@ import { createDocumentPath } from '#document-routes';
 import { ensureReady } from '../editor/_support/bridge';
 import { clearZoom, noteRow, setCaretAtText, zoomRoot } from '../editor/_support/locators';
 import { openNoteMenu } from '../editor/_support/menu';
-import { accountNotebooks, callNotes, createUserNotebook } from '../_support/documents';
+import { accountNotebooks, callNotes, createUserNotebook, readme } from '../_support/documents';
 
 async function notebookRef(page: Page, name: string): Promise<string> {
   return (await accountNotebooks(page)).find(({ text }) => text === name)!.ref;
-}
-
-async function readme(page: Page, notebook: string): Promise<string> {
-  const read = await (await page.request.get(`/api/notes/${encodeURIComponent(`${notebook}/README.md`)}?content=true`)).json() as { content?: string };
-  return read.content ?? '';
 }
 
 async function openNotebook(page: Page, name: string) {
