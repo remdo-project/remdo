@@ -103,7 +103,7 @@ catalog:
   linkify-it: ^6.1.0
   markdown-it: ^15.0.2
   markdownlint: ^0.42.0
-  markdownlint-cli2: ^0.24.0
+  markdownlint-cli2: ^0.25.0
   markdownlint-rule-relative-links: ^5.1.3
   nanoid: ^6.0.1
   openapi-fetch: ^0.17.0
