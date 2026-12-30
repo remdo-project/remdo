@@ -31,7 +31,7 @@ export async function accountNotebooks(page: Requester): Promise<Array<{ ref: st
 }
 
 export async function readme(page: Requester, notebook: string): Promise<string> {
-  const read = await (await page.request.get(`/api/notes/${encodeURIComponent(`${notebook}/README.md`)}?content=true`)).json() as { content?: string };
+  const read = await (await page.request.get(`/api/notes/${encodeURIComponent(`${notebook}/README.md`)}?content=true`, { failOnStatusCode: true })).json() as { content?: string };
   return read.content ?? '';
 }
 

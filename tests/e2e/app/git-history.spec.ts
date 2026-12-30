@@ -45,9 +45,6 @@ async function getCloneDetails(page: Page, title: string) {
   return { url, token };
 }
 
-// End-to-end Git history: edits made in the browser must reach Git,
-// and every fetched revision must remain recoverable from a fresh clone,
-// even after later edits restore the original content.
 test('a fresh clone preserves pulled revisions after an edit is reversed', async ({ page, baseURL }) => {
   const { owner, notebooks: { sharedOutline } } = await createAccountFixture();
   const notebook = sharedOutline.id!;
@@ -65,27 +62,25 @@ test('a fresh clone preserves pulled revisions after an edit is reversed', async
   const git = gitClient(home.path, token);
   const working = join(home.path, 'working');
   const fresh = join(home.path, 'fresh');
-  const head = async (cwd: string) => (await git(cwd, 'rev-parse', 'HEAD')).trim();
+  const head = async () => (await git(working, 'rev-parse', 'HEAD')).trim();
 
   await git(home.path, 'clone', url, working);
-  const initial = await head(working);
+  const initial = await head();
 
   await outline.getByText('note3', { exact: true }).click();
   await page.keyboard.press('Tab');
   await waitForSaved(indented);
   await git(working, 'pull', '--ff-only');
-  const changed = await head(working);
+  const changed = await head();
 
   await page.keyboard.press('Shift+Tab');
   await waitForSaved(original);
   await git(working, 'pull', '--ff-only');
-  const reverted = await head(working);
+  const reverted = await head();
 
   // A new clone must recover the intermediate edit without the first clone's cached objects.
   await git(home.path, 'clone', url, fresh);
-  expect(await head(fresh)).toBe(reverted);
-  await git(fresh, 'merge-base', '--is-ancestor', initial, changed);
-  await git(fresh, 'merge-base', '--is-ancestor', changed, reverted);
+  expect((await git(fresh, 'rev-list', '--reverse', 'HEAD')).trim().split('\n')).toEqual([initial, changed, reverted]);
   expect(await git(fresh, 'show', `${initial}:README.md`)).toBe(original);
   expect(await git(fresh, 'show', `${changed}:README.md`)).toBe(indented);
   expect(await git(fresh, 'show', `${reverted}:README.md`)).toBe(original);
