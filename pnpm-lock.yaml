@@ -441,7 +441,7 @@ overrides:
   serialize-javascript: 7.1.5
   workbox-build>glob: '>=14.0.2 <15'
 
-packageExtensionsChecksum: sha256-YIy3RLrcbdp/GDWC85sb9rY425HX+WD4QBR79anrF2I=
+packageExtensionsChecksum: sha256-01Fi1pLbnw6Iv3UElECoFz4o1grCzkU5IwYDikS3JzE=
 
 patchedDependencies:
   '@lexical/yjs@0.54.0': b02acbf2243b275e54f5fa77b0655b4210f05ed02cd0f591f9d4debc3a240a50

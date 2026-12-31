@@ -4,31 +4,22 @@
     "config:recommended",
     "group:allNonMajor",
     "schedule:weekly",
-    // Three days, above the lock floors (CONTRIBUTING.md#dependency-updates).
+    ":maintainLockFilesMonthly",
+    ":disableRateLimiting",
+    // Three days, above the lock floors (pnpm-workspace.yaml, pyproject.toml).
     "security:minimumReleaseAgeNpm",
     "security:minimumReleaseAgePypi",
-    ":rebaseStalePrs",
   ],
   // Dependabot security updates raise every fix this would, including transitive ones.
   "vulnerabilityAlerts": {
     "enabled": false,
   },
-  "timezone": "Europe/Warsaw",
-  // A rate limit would hold an update back without a PR to show for it.
-  "prHourlyLimit": 0,
-  "prConcurrentLimit": 0,
   "customManagers": [
     {
       "customType": "regex",
       "managerFilePatterns": ["/^package\\.json$/", "/^docs/guides/mobile-devices\\.md$/"],
       "matchStrings": ["(?<depName>ghcr\\.io/hadolint/hadolint|testingbot/tunnel):(?<currentValue>[\\w.-]+)"],
       "datasourceTemplate": "docker",
-    },
-    {
-      "customType": "regex",
-      "managerFilePatterns": ["/^pnpm-workspace\\.yaml$/"],
-      "matchStrings": ["(?<depName>caniuse-lite): (?<currentValue>\\d[\\w.]*)"],
-      "datasourceTemplate": "npm",
     },
   ],
   "packageRules": [
@@ -46,20 +37,10 @@
       "groupName": "GitHub Actions",
     },
     {
-      "description": "0.x minors may break, so they stay out of the non-major group.",
-      "matchCurrentVersion": "/^0\\./",
-      "matchUpdateTypes": ["minor"],
-      "groupName": "pre-1.0 minors",
-    },
-    {
       "description": "Each stylelint-config-recommended major accepts only the matching stylelint major.",
       "extends": ["packages:stylelint"],
       "matchUpdateTypes": ["major"],
       "groupName": "stylelint",
-    },
-    {
-      "matchPackageNames": ["astral-sh/uv", "ghcr.io/astral-sh/uv"],
-      "groupName": "uv",
     },
     {
       // TODO(deps): drop with the @lexical/yjs patch in pnpm-workspace.yaml; Renovate cannot regenerate it, so a bump needs its own pull request with a manual patch pass.

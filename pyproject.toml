@@ -22,7 +22,7 @@ dependencies = [
 ]
 
 [tool.uv]
-# Keep below Renovate's three-day hold (CONTRIBUTING.md#dependency-updates).
+# Keep below Renovate's hold (renovate.json5).
 exclude-newer = "1 day"
 
 [tool.ruff]
