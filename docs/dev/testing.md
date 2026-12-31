@@ -63,7 +63,9 @@ Before each commit, run the checks that cover what the commit changes.
 
 **Handoff verification** runs once before handing a change to the developer,
 covering its complete final state, including corrections, and reports what ran
-and what is left to CI.
+and what is left to CI. It always includes the complete `pnpm run lint`, whatever
+files changed: configuration and documentation are linted too, and its cache
+keeps repeat runs fast.
 
 A passing result, including CI's result when it tested the same tree, counts as
 evidence while later edits or relevant environment changes cannot affect the behavior,
