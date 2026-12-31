@@ -1,6 +1,6 @@
 {
   "type": "module",
-  "packageManager": "pnpm@12.29.0+sha512.deae9ae2928a517c74b622f46829a861265c024d8a26f0900d551a894f026951b8c3a8bfa09cccda152d354adae29fdea33667f67ad6b19c079450a5239a2871",
+  "packageManager": "pnpm@12.31.0+sha512.90cdfee8c65ef9820815252693b0ca14d16bb15283fb5729d82b37dc33c46f69a0dc2539c0cca8a7f737a5a1e20a351d630611ce0809504f824daa7e36f4b9d0",
   "imports": {
     "#config": "./config/index.ts",
     "#config/*": "./config/*"
@@ -59,7 +59,7 @@
     "lint:css": "timeout ${TEST_TIMEOUT:-180}s pnpm run lint:css:stylelint && timeout ${TEST_TIMEOUT:-180}s pnpm run lint:css:syntax",
     "lint:css:stylelint": "stylelint \"src/**/*.css\"",
     "lint:css:syntax": "csstree-validator src",
-    "lint:dockerfile": "timeout ${TEST_TIMEOUT:-180}s docker run --rm -i -v \"$PWD/.hadolint.yaml:/.hadolint.yaml:ro\" ghcr.io/hadolint/hadolint:v2.16.1 hadolint --config /.hadolint.yaml - < docker/Dockerfile",
+    "lint:dockerfile": "timeout ${TEST_TIMEOUT:-180}s docker run --rm -i -v \"$PWD/.hadolint.yaml:/.hadolint.yaml:ro\" ghcr.io/hadolint/hadolint:v2.20.0 hadolint --config /.hadolint.yaml - < docker/Dockerfile",
     "lint:fix": "eslint --max-warnings=0 --fix",
     "lint:md": "timeout ${TEST_TIMEOUT:-180}s pnpm run lint:md:raw",
     "lint:md:raw": "markdownlint-cli2",
