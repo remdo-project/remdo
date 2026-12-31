@@ -16,25 +16,25 @@ presentation.
 ## Content
 
 1. Entries form these groups, in this order:
-   - **Essentials:**
-     - [note actions](./menu.md#entry)
-     - [new note](./insertion.md)
-     - [indent and outdent](./indentation.md#input-bindings)
-     - [move up and down](./reordering.md)
-     - [toggle checked](./list-types.md#keyboard-command)
-     - [find in document](./search.md#behavior), which also shows `Cmd/Ctrl+K`
-     - [add, open or leave body](./body.md#core-behavior)
-     - [link a note](./links.md)
-     - [insert a date](./dates.md)
-   - **Editing:** undo, redo, bold, italic, underline, copy, cut, and paste, using
-     the platform's standard bindings, and [inline code](./inline-formatting.md#formatting).
-   - **Selection:** expand selection, select text, select notes, select to a
-     note, and leave selection per [Selection](./selection.md#input-bindings),
-     and [delete selection](./deletion.md#structural-selection).
-   - **Note actions:** the [quick action menu](./menu.md#actions)'s own keys:
-     fold or unfold, zoom, zoom out, fold to level, unfold all, choose, run,
-     and close. Its entries state how the menu opens, because these keys apply
-     only while it is open.
+    - **Essentials:**
+        - [note actions](./menu.md#entry)
+        - [new note](./insertion.md)
+        - [indent and outdent](./indentation.md#input-bindings)
+        - [move up and down](./reordering.md)
+        - [toggle checked](./list-types.md#keyboard-command)
+        - [find in document](./search.md#behavior), which also shows `Cmd/Ctrl+K`
+        - [add, open or leave body](./body.md#core-behavior)
+        - [link a note](./links.md)
+        - [insert a date](./dates.md)
+    - **Editing:** undo, redo, bold, italic, underline, copy, cut, and paste, using
+      the platform's standard bindings, and [inline code](./inline-formatting.md#formatting).
+    - **Selection:** expand selection, select text, select notes, select to a
+      note, and leave selection per [Selection](./selection.md#input-bindings),
+      and [delete selection](./deletion.md#structural-selection).
+    - **Note actions:** the [quick action menu](./menu.md#actions)'s own keys:
+      fold or unfold, zoom, zoom out, fold to level, unfold all, choose, run,
+      and close. Its entries state how the menu opens, because these keys apply
+      only while it is open.
 2. An entry names its action and shows the binding the editor honors on the
    viewer's platform. **Deterministic.**
 3. An entry for a quick action menu action uses that action's menu label.

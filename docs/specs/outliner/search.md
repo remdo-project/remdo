@@ -130,14 +130,14 @@ same text. Every row uses the same layout regardless of highlight.
    notebook's note's chain starts with its notebook's name. A match with no
    ancestors (itself top-level) shows no subline. The subline stays on a single
    line, fitting under a combined budget that sacrifices depth before width:
-   - **Depth.** The first and last shown crumbs are always kept. When the shown
-     chain exceeds four crumbs the middle collapses to a single `⋯` crumb between
-     the first two and last two; the `⋯` crumb exposes the hidden crumb labels (in
-     order) as a tooltip.
-   - **Width.** Crumbs share the available row width: each shrinks and overflows
-     with an ellipsis rather than wrapping, so the subline uses more of a wide
-     results pane and tightens on a narrow one (adjusting on resize). A crumb
-     truncated by width exposes its full label as a tooltip.
+    - **Depth.** The first and last shown crumbs are always kept. When the shown
+      chain exceeds four crumbs the middle collapses to a single `⋯` crumb between
+      the first two and last two; the `⋯` crumb exposes the hidden crumb labels
+      (in order) as a tooltip.
+    - **Width.** Crumbs share the available row width: each shrinks and overflows
+      with an ellipsis rather than wrapping, so the subline uses more of a wide
+      results pane and tightens on a narrow one (adjusting on resize). A crumb
+      truncated by width exposes its full label as a tooltip.
 5. Ancestor crumbs are visually subordinate to the match — muted in colour and
    smaller, with an underline only on hover — so the matched note reads as the
    row's subject.

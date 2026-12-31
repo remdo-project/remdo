@@ -203,18 +203,18 @@ and the Markdown between them as written. Fold state stays out of it.
   note is never matched by its position alone, so a note replaced in place
   never inherits another's ID. A note no tree note holds is deleted. Updated
   notes keep their fold state. **Deterministic.**
-  - A tree note with an ID updates the note whose written ID it is, wherever
-    the tree moves it. A note holding that value only as its cache ID gets a
-    fresh one, since a written ID claims its value; of two tree notes giving
-    one ID, the first in document order takes it and the other's is dropped.
-    **Deterministic.**
-  - When two notes hold one cache ID, the first in document order keeps it
-    and the others get fresh ones. **Deterministic.**
-  - A note whose content and place already match is left unwritten. Text
-    differing only in whitespace at its edges matches, so a space someone just
-    typed survives. **Deterministic.**
-  - Changed text is replaced only where it differs, so concurrent typing
-    elsewhere in the note survives. **Deterministic.**
+    - A tree note with an ID updates the note whose written ID it is, wherever
+      the tree moves it. A note holding that value only as its cache ID gets a
+      fresh one, since a written ID claims its value; of two tree notes giving
+      one ID, the first in document order takes it and the other's is dropped.
+      **Deterministic.**
+    - When two notes hold one cache ID, the first in document order keeps it
+      and the others get fresh ones. **Deterministic.**
+    - A note whose content and place already match is left unwritten. Text
+      differing only in whitespace at its edges matches, so a space someone just
+      typed survives. **Deterministic.**
+    - Changed text is replaced only where it differs, so concurrent typing
+      elsewhere in the note survives. **Deterministic.**
 - **Operate** applies [note operations](specs/outliner/note-operations.md) to
   a tree in the browser, as Python applies them to the file. A change that
   puts a note where the text format can't hold it is refused, unless the tree

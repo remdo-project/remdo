@@ -115,14 +115,6 @@ checked against the viewer's own access, as in Notion and Confluence, cannot.
   through the record rather than the viewer's own access, and
   [public audiences](specs/access/access-control.md#future).
 
-### Documentation
-
-- **Format levels and repository Markdown.** Separate in the
-  [text format](format.md) what RemDo reads (every CommonMark and GFM file),
-  the [canonical spelling](format.md#canonical-spelling) tools write, and
-  authoring guidelines for structure. Then align the repository's Markdown and
-  its lint with the canonical spelling, including the format's lint follow-up.
-
 ### Performance
 
 - **Client performance contract.** Turn the [interaction and discovery principles](principles.md#interaction-and-discovery)

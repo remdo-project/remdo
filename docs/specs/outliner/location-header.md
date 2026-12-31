@@ -49,19 +49,19 @@ Rename follows [Sources](../access/access-control.md#sources) and changes only t
   Hover shows a text cursor, keyboard focus underlines the title, and editing
   shows the ordinary caret and selection without a field outline in standard
   colors.
-  - Clicking away or pressing `Tab` saves and preserves the destination focus
-    and caret. `Escape` discards and refocuses the title. Invalid or failed
-    edits also offer **Discard**.
-  - With the caret at the end and an editable outline visible, `Enter` creates
-    and focuses an empty first top-level note after saving succeeds. Otherwise
-    `Enter` saves and refocuses the title.
-  - With an editable outline visible, `Shift+Enter` saves and then adds or
-    focuses the document's [owned body](#editor-note-editing), placed after any
-    front matter.
-  - Plain `ArrowDown` saves and moves to the start of the first outline note if
-    available, adding an empty one when an editable outline has none. Plain
-    `ArrowUp` from a caret on its first visual line moves to the end of the
-    editable title.
+    - Clicking away or pressing `Tab` saves and preserves the destination focus
+      and caret. `Escape` discards and refocuses the title. Invalid or failed
+      edits also offer **Discard**.
+    - With the caret at the end and an editable outline visible, `Enter` creates
+      and focuses an empty first top-level note after saving succeeds. Otherwise
+      `Enter` saves and refocuses the title.
+    - With an editable outline visible, `Shift+Enter` saves and then adds or
+      focuses the document's [owned body](#editor-note-editing), placed after any
+      front matter.
+    - Plain `ArrowDown` saves and moves to the start of the first outline note if
+      available, adding an empty one when an editable outline has none. Plain
+      `ArrowUp` from a caret on its first visual line moves to the end of the
+      editable title.
 
   During input-method composition, the input method handles these keys.
 - **On Home.** **Rename…** opens a dialog with the current name selected.

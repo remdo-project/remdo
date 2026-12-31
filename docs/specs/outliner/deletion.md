@@ -9,38 +9,38 @@ to the caret and selection. Selection semantics are defined in
 1. Inline text selection: `Backspace`/`Delete` remove only the highlighted characters.
 
 2. Backspace at start of note (caret at column 0):
-   1. If the note is the first note in [document order](./note-model.md#definitions):
-      when it has no children, no content text, no body text and is not the
-      document's only note, and the document's
-      [title](./location-header.md#document-rename) is editable, delete it and
-      move the caret to the end of the title, which comes before it. Otherwise
-      **no-op**; caret stays put.
-   2. Otherwise: use the [previous note](./note-model.md#definitions) in document order.
-      1. If either note has no children and its
-         [content text](./note-model.md#definitions) has length 0: delete it;
-         caret lands at the boundary of the surviving note (end of the previous
-         note when deleting the current note, start of the current note when
-         deleting the previous note). No surrounding text is altered.
-      2. Otherwise: delete the current note and append its text to the end of
-         the previous note (spacing rule). Caret lands in the previous note at
-         the start of the appended text, after any space the spacing rule
-         inserts. If the current note has children, reparent them to the
-         surviving note:
-         1. If the previous note is the parent of the current note, the current
-            note's children take the current note's position in that child list.
-         2. Otherwise, append the current note's children as the last children
-            of the previous note.
-         Fold-state resolution for reparented children is defined by
-         [Folding](./folding.md#core-behavior).
+    1. If the note is the first note in [document order](./note-model.md#definitions):
+       when it has no children, no content text, no body text and is not the
+       document's only note, and the document's
+       [title](./location-header.md#document-rename) is editable, delete it and
+       move the caret to the end of the title, which comes before it. Otherwise
+       **no-op**; caret stays put.
+    2. Otherwise: use the [previous note](./note-model.md#definitions) in document order.
+        1. If either note has no children and its
+           [content text](./note-model.md#definitions) has length 0: delete it;
+           caret lands at the boundary of the surviving note (end of the previous
+           note when deleting the current note, start of the current note when
+           deleting the previous note). No surrounding text is altered.
+        2. Otherwise: delete the current note and append its text to the end of
+           the previous note (spacing rule). Caret lands in the previous note at
+           the start of the appended text, after any space the spacing rule
+           inserts. If the current note has children, reparent them to the
+           surviving note:
+            1. If the previous note is the parent of the current note, the current
+               note's children take the current note's position in that child list.
+            2. Otherwise, append the current note's children as the last children
+               of the previous note.
+            Fold-state resolution for reparented children is defined by
+            [Folding](./folding.md#core-behavior).
 3. Forward `Delete` at end of note (caret at final character):
-   1. If the current note has no children and its content text has length 0,
-      delete it; focus follows the
-      [structural-selection focus order](#structural-selection) below.
-   2. Otherwise, use the [next note](./note-model.md#definitions) in document
-      order. If no next note exists, forward `Delete` is a no-op.
-   3. If both the current note and the next note have children: forward `Delete`
-      is a **no-op**.
-   4. Otherwise, apply the Backspace-at-start rules to the next note.
+    1. If the current note has no children and its content text has length 0,
+       delete it; focus follows the
+       [structural-selection focus order](#structural-selection) below.
+    2. Otherwise, use the [next note](./note-model.md#definitions) in document
+       order. If no next note exists, forward `Delete` is a no-op.
+    3. If both the current note and the next note have children: forward `Delete`
+       is a **no-op**.
+    4. Otherwise, apply the Backspace-at-start rules to the next note.
 4. Middle of a note: `Backspace`/`Delete` behave like a plain text editor.
 
 ## Zoom boundary behavior (caret selection)
@@ -64,8 +64,8 @@ from the outline children keeps merges inside the [zoom boundary](./zoom.md#defi
 ## Spacing rule for merges
 
 1. When concatenating two notes' [content text](./note-model.md#definitions), insert exactly one space **iff**:
-   1. the left text is non-empty and does not already end with whitespace; and
-   2. the right text is non-empty and does not already start with whitespace.
+    1. the left text is non-empty and does not already end with whitespace; and
+    2. the right text is non-empty and does not already start with whitespace.
 2. Otherwise concatenate as-is to preserve intentional spacing or punctuation.
 
 ## Recovery

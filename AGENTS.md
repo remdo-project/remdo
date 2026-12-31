@@ -12,27 +12,27 @@ contract owners. Provider-specific surfaces may load it alongside their own rule
 - **Before changing agent instruction surfaces:** Read [Agent instructions](docs/specs/agents/instructions.md) in full.
 - **Before proposing, editing, or reviewing durable documentation:** Read
   [Documentation](docs/documentation.md) in full and the documents that own the affected contracts.
-  - **Owner categories:** [Layout](docs/documentation.md#documentation-layout).
-  - **Current owners and dependencies:** [Ownership](docs/documentation.md#ownership).
-  - **Accepted contracts and tracked gaps:** [Target behavior](docs/documentation.md#target-behavior).
-  - **Verification markers:** [Verification](docs/documentation.md#verification).
+    - **Owner categories:** [Layout](docs/documentation.md#documentation-layout).
+    - **Current owners and dependencies:** [Ownership](docs/documentation.md#ownership).
+    - **Accepted contracts and tracked gaps:** [Target behavior](docs/documentation.md#target-behavior).
+    - **Verification markers:** [Verification](docs/documentation.md#verification).
 - **Contributor decisions:** [Contributing](CONTRIBUTING.md).
-  - **Branches and commits:** [Git workflow](CONTRIBUTING.md#git-workflow).
-  - **Supported runtimes:** [Runtime baseline](CONTRIBUTING.md#runtime-baseline).
-  - **Cross-mode change impact:** [Run-Mode Impact](CONTRIBUTING.md#run-mode-impact).
-  - **Compatibility defaults:** [Backward compatibility](CONTRIBUTING.md#backward-compatibility-pre-10).
-  - **Tracked code comments:** [Code comments](CONTRIBUTING.md#code-comments).
-  - **UI library default:** [UI Libraries](CONTRIBUTING.md#ui-libraries).
-  - **Testing policy:** [Testing](docs/dev/testing.md).
+    - **Branches and commits:** [Git workflow](CONTRIBUTING.md#git-workflow).
+    - **Supported runtimes:** [Runtime baseline](CONTRIBUTING.md#runtime-baseline).
+    - **Cross-mode change impact:** [Run-Mode Impact](CONTRIBUTING.md#run-mode-impact).
+    - **Compatibility defaults:** [Backward compatibility](CONTRIBUTING.md#backward-compatibility-pre-10).
+    - **Tracked code comments:** [Code comments](CONTRIBUTING.md#code-comments).
+    - **UI library default:** [UI Libraries](CONTRIBUTING.md#ui-libraries).
+    - **Testing policy:** [Testing](docs/dev/testing.md).
 - **For product, architecture, or dependency decisions:** Read
   [Project principles](docs/principles.md) in full.
 - **Supported run modes:** [Run Modes](docs/run-modes.md).
-  - **Production procedures:** [Production Deployment](docs/guides/production-deployment.md).
-  - **Development procedures:** [Local Development](docs/guides/local-development.md).
-  - **Verification procedures:** [Running Tests](docs/guides/testing.md).
-  - **Test runtime:** [Test Harness](docs/specs/testing/test-harness.md).
+    - **Production procedures:** [Production Deployment](docs/guides/production-deployment.md).
+    - **Development procedures:** [Local Development](docs/guides/local-development.md).
+    - **Verification procedures:** [Running Tests](docs/guides/testing.md).
+    - **Test runtime:** [Test Harness](docs/specs/testing/test-harness.md).
 - **Runtime configuration:** [Configuration](docs/specs/runtime/configuration.md).
-  - **Port and origin derivation:** [Network addressing](docs/specs/runtime/configuration.md#network-addressing).
+    - **Port and origin derivation:** [Network addressing](docs/specs/runtime/configuration.md#network-addressing).
 - **Tracked repository follow-up:** [RemDo TODO](docs/todo.md).
 - **Task behavior:** its current owner under `docs/`.
 
