@@ -25,13 +25,13 @@ owns only the toolbar surface and its behavior.
    [outline selection region](./selection.md#selection-states) of a [caret or inline text selection](./selection.md#selection-states), or every
    note in a [selected note range](./selection.md#note-ranges). [Body](./body.md#selection-and-structural-targeting) owns the mapping from a
    body [selection region](./selection.md#selection-states) to its editor note. The action contracts are:
-   - Indent / outdent, per [Indentation](./indentation.md).
-   - Move up / move down, per [Reordering](./reordering.md).
-   - Toggle done per [List types](./list-types.md#toggling).
-   - Delete removes the targeted notes and their subtrees per
-     [Deletion](./deletion.md), with no confirmation step. For a caret this
-     removes the [focus note](./selection.md#selection-states), not the caret merge that Backspace performs. The current
-     [zoom root](./zoom.md#definitions) supplies no delete target.
+    - Indent / outdent, per [Indentation](./indentation.md).
+    - Move up / move down, per [Reordering](./reordering.md).
+    - Toggle done per [List types](./list-types.md#toggling).
+    - Delete removes the targeted notes and their subtrees per
+      [Deletion](./deletion.md), with no confirmation step. For a caret this
+      removes the [focus note](./selection.md#selection-states), not the caret merge that Backspace performs. The current
+      [zoom root](./zoom.md#definitions) supplies no delete target.
 3. Outside the location header, toggle fold targets the focus note, per
    [Folding](./folding.md).
 4. Undo and redo act on the document's edit history rather than the selection,

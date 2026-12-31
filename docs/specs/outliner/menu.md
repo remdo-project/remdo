@@ -32,34 +32,34 @@ contract.
 ## Actions
 
 1. Menu actions have three scopes:
-   - **Note:** acts on the current note, unless the action defines a wider target.
-   - **Children:** acts on the current note's child list.
-   - **View:** acts on the current [zoom boundary](./zoom.md#definitions).
+    - **Note:** acts on the current note, unless the action defines a wider target.
+    - **Children:** acts on the current note's child list.
+    - **View:** acts on the current [zoom boundary](./zoom.md#definitions).
 2. Actions follow the target's [note kind](./note-model.md#note-kinds) and capabilities. Editor-note and
    child-list-type actions require an editor-note target; document actions
    require a document target. View actions require a document view. A
    header supplies its represented note as the target, subject to the
    [header's structural boundary](./location-header.md#structural-boundary).
 3. Note actions:
-   - Toggle checked per [List types](./list-types.md#toggling): targets the
-     [selected note range](./selection.md#note-ranges) when the current note is
-     inside a [structural selection](./selection.md#selection-states), otherwise the current note; shortcut `Cmd/Ctrl+Enter`.
-   - Fold/Unfold per [Folding](./folding.md), hidden when single-note folding is
-     unavailable, shortcut `F` when the menu is open.
-   - Zoom per [Zoom](./zoom.md), shortcut `Z`.
-   - Rename… on a Home notebook row and Delete… for a notebook, per
-     [Notebook actions](./home.md#notebook-actions). Share… for one the current user owns follows
-     [Notebook sharing](../access/access-control.md#notebook-sharing). Clone with Git… follows
-     [Git access](../notebooks/store.md#git-access).
+    - Toggle checked per [List types](./list-types.md#toggling): targets the
+      [selected note range](./selection.md#note-ranges) when the current note is
+      inside a [structural selection](./selection.md#selection-states), otherwise the current note; shortcut `Cmd/Ctrl+Enter`.
+    - Fold/Unfold per [Folding](./folding.md), hidden when single-note folding is
+      unavailable, shortcut `F` when the menu is open.
+    - Zoom per [Zoom](./zoom.md), shortcut `Z`.
+    - Rename… on a Home notebook row and Delete… for a notebook, per
+      [Notebook actions](./home.md#notebook-actions). Share… for one the current user owns follows
+      [Notebook sharing](../access/access-control.md#notebook-sharing). Clone with Git… follows
+      [Git access](../notebooks/store.md#git-access).
 4. Children actions:
-   - Child list type actions per [List types](./list-types.md#type-conversion):
-     bulleted list, numbered list and check list, each shown when it would
-     change a child and isn't refused.
+    - Child list type actions per [List types](./list-types.md#type-conversion):
+      bulleted list, numbered list and check list, each shown when it would
+      change a child and isn't refused.
 5. View actions:
-   - Zoom out per [Zoom](./zoom.md#zooming-out), shortcut `O` when the menu is
-     open.
-   - `Fold to level [0-9]` per [Folding](./folding.md), with digit shortcuts
-     scoped to the current zoom boundary. Clicking the action applies level `1`.
+    - Zoom out per [Zoom](./zoom.md#zooming-out), shortcut `O` when the menu is
+      open.
+    - `Fold to level [0-9]` per [Folding](./folding.md), with digit shortcuts
+      scoped to the current zoom boundary. Clicking the action applies level `1`.
 6. Menu labels visually mark shortcut letters where applicable.
 
 ## Behavior

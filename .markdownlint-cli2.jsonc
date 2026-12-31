@@ -46,6 +46,8 @@
     "remdo-link-aware-line-length": {
       "line_length": 80
     },
+    // docs/format.md owns the nesting indent.
+    "MD007": { "indent": 4 },
     // MD012: existing docs intentionally keep double-blank separators.
     "MD012": false,
     // MD029 "ordered": sequential list numbering; a mechanical renumbering

@@ -51,23 +51,23 @@ This guide owns manual and agent investigation of mobile behavior on
 4. For a physical device, serve the production build with gzip instead of the
    Vite dev server, whose multi-megabyte bundles never finish loading there
    although a simulator loads them:
-   1. Build into `dist/`, replacing it:
+    1. Build into `dist/`, replacing it:
 
-      ```sh
-      NODE_ENV=production COLLAB_ENABLED=false \
-        ./tools/env.sh --production pnpm run build
-      ```
+       ```sh
+       NODE_ENV=production COLLAB_ENABLED=false \
+         ./tools/env.sh --production pnpm run build
+       ```
 
-      Both values are fixed at build time. Collaboration stays off because the
-      gateway below forwards HTTP only.
-   2. Run only the API with `REMDO_DEV_CONTAINER=true pnpm run dev:api`, the
-      variables of step 3 and `COLLAB_ENABLED=false`. That variable makes Django
-      emit the built assets. Vite stays stopped because the gateway takes its
-      port.
-   3. Put a gzip static server on `PORT`. It serves `dist/` for the static paths
-      of the production [Caddyfile](../../docker/Caddyfile), forwards every other
-      request to Django on `PORT_BASE+11` with the `Host` header unchanged, and
-      binds `127.0.0.1`. Restart it after a rebuild if it caches files.
+       Both values are fixed at build time. Collaboration stays off because the
+       gateway below forwards HTTP only.
+    2. Run only the API with `REMDO_DEV_CONTAINER=true pnpm run dev:api`, the
+       variables of step 3 and `COLLAB_ENABLED=false`. That variable makes Django
+       emit the built assets. Vite stays stopped because the gateway takes its
+       port.
+    3. Put a gzip static server on `PORT`. It serves `dist/` for the static paths
+       of the production [Caddyfile](../../docker/Caddyfile), forwards every other
+       request to Django on `PORT_BASE+11` with the `Host` header unchanged, and
+       binds `127.0.0.1`. Restart it after a rebuild if it caches files.
 
 ## Drive the Page on iOS
 

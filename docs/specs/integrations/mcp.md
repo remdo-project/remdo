@@ -38,20 +38,20 @@ replacements refuses expected versions, which replacements don't check.
   clients can require confirmation before changes.
 - A failed tool call returns a tool error whose text begins with one of these
   codes, followed by its cause and the action that applies:
-  - `INVALID_ARGUMENT`: the call cannot be performed as given, because an
-    argument is malformed or the target cannot take the operation. Correct the
-    call.
-  - `NOT_FOUND`: the notebook or note is unavailable.
-    No error reveals whether an unavailable notebook does not exist or the user
-    cannot access it. The message says where to find what is available.
-  - `FAILED_PRECONDITION`: a note changed since the caller read it, or a target
-    path is taken. Read the note again before retrying.
-  - `PERMISSION_DENIED`: RemDo does not let the user perform the operation for a
-    reason other than a notebook's accessibility.
-  - `UNAVAILABLE`: RemDo is unavailable. Retry later.
-  - `OUTCOME_UNCONFIRMED`: the call may have changed the notes. Check them
-    before retrying.
-  - `INTERNAL`: any other failure.
+    - `INVALID_ARGUMENT`: the call cannot be performed as given, because an
+      argument is malformed or the target cannot take the operation. Correct the
+      call.
+    - `NOT_FOUND`: the notebook or note is unavailable.
+      No error reveals whether an unavailable notebook does not exist or the user
+      cannot access it. The message says where to find what is available.
+    - `FAILED_PRECONDITION`: a note changed since the caller read it, or a target
+      path is taken. Read the note again before retrying.
+    - `PERMISSION_DENIED`: RemDo does not let the user perform the operation for
+      a reason other than a notebook's accessibility.
+    - `UNAVAILABLE`: RemDo is unavailable. Retry later.
+    - `OUTCOME_UNCONFIRMED`: the call may have changed the notes. Check them
+      before retrying.
+    - `INTERNAL`: any other failure.
 
 ## Limits
 

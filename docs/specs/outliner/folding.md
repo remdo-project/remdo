@@ -48,8 +48,9 @@ only; it never changes the underlying outline structure or note identities.
 1. A fold level from `1` through `9` folds notes inside the current zoom
    boundary so that only notes up to that level remain visible.
 2. Level is counted from the current view root:
-   - in the [document-root view](./zoom.md#visibility-and-editing-boundary), level `1` leaves only top-level notes visible;
-   - in a [subtree view](./zoom.md#visibility-and-editing-boundary), level `1` leaves the zoom root and its direct children visible.
+    - in the [document-root view](./zoom.md#visibility-and-editing-boundary), level `1` leaves only top-level notes visible;
+    - in a [subtree view](./zoom.md#visibility-and-editing-boundary), level `1` leaves the zoom root and its
+      direct children visible.
 3. Level `0` fully unfolds the current [zoom boundary](./zoom.md#definitions).
 4. Applying a level changes existing stored fold state for notes inside the current
    zoom boundary.

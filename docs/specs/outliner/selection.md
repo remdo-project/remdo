@@ -88,17 +88,17 @@ The ladder is anchored and replayable:
 - **Rungs.** Each step is a semantic instruction, not a stored range, so the
   selection is the anchor plus the current rungs re-resolved against the live
   tree. The recurrence is:
-  1. the anchor note's own [content text](./note-model.md#definitions), selected
-     inline — the first rung of a ladder started by a `Shift+Up/Down` crossing
-     or `Cmd/Ctrl+A` (skipped when that text is empty, so the first press lands
-     on rung 2);
-  2. the anchor note plus its subtree — the first structural rung, direction-neutral;
-  3. one more contiguous sibling (with its subtree) in the sweep direction;
-  4. when siblings in that direction are exhausted, the parent note (with its
-     subtree), then resume sibling steps at the parent's level;
-  5. repeat to the [document root](./note-model.md#definitions) (or the
-     [zoom boundary](./zoom.md#definitions)). Hoisting stops at the deepest note
-     still inside the zoom root; the zoom root itself is never a rung.
+    1. the anchor note's own [content text](./note-model.md#definitions), selected
+       inline — the first rung of a ladder started by a `Shift+Up/Down` crossing
+       or `Cmd/Ctrl+A` (skipped when that text is empty, so the first press lands
+       on rung 2);
+    2. the anchor note plus its subtree — the first structural rung, direction-neutral;
+    3. one more contiguous sibling (with its subtree) in the sweep direction;
+    4. when siblings in that direction are exhausted, the parent note (with its
+       subtree), then resume sibling steps at the parent's level;
+    5. repeat to the [document root](./note-model.md#definitions) (or the
+       [zoom boundary](./zoom.md#definitions)). Hoisting stops at the deepest note
+       still inside the zoom root; the zoom root itself is never a rung.
 
 Direction and reversal:
 

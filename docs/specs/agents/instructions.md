@@ -48,26 +48,26 @@ Agent instructions are a sparse router, not an index of repository
 documentation. Route agents by the question they need to answer:
 
 - **Durable documentation:** [Documentation](../../documentation.md).
-  - **Owner categories:** [Layout](../../documentation.md#documentation-layout).
-  - **Current owners and dependencies:** [Ownership](../../documentation.md#ownership).
-  - **Accepted contracts and tracked gaps:** [Target behavior](../../documentation.md#target-behavior).
-  - **Verification markers:** [Verification](../../documentation.md#verification).
+    - **Owner categories:** [Layout](../../documentation.md#documentation-layout).
+    - **Current owners and dependencies:** [Ownership](../../documentation.md#ownership).
+    - **Accepted contracts and tracked gaps:** [Target behavior](../../documentation.md#target-behavior).
+    - **Verification markers:** [Verification](../../documentation.md#verification).
 - **Contributor decisions:** [Contributing](../../../CONTRIBUTING.md).
-  - **Branches and commits:** [Git workflow](../../../CONTRIBUTING.md#git-workflow).
-  - **Supported runtimes:** [Runtime baseline](../../../CONTRIBUTING.md#runtime-baseline).
-  - **Cross-mode change impact:** [Run-Mode Impact](../../../CONTRIBUTING.md#run-mode-impact).
-  - **Compatibility defaults:** [Backward compatibility](../../../CONTRIBUTING.md#backward-compatibility-pre-10).
-  - **Tracked code comments:** [Code comments](../../../CONTRIBUTING.md#code-comments).
-  - **UI library default:** [UI Libraries](../../../CONTRIBUTING.md#ui-libraries).
-  - **Testing policy:** [Testing](../../dev/testing.md).
+    - **Branches and commits:** [Git workflow](../../../CONTRIBUTING.md#git-workflow).
+    - **Supported runtimes:** [Runtime baseline](../../../CONTRIBUTING.md#runtime-baseline).
+    - **Cross-mode change impact:** [Run-Mode Impact](../../../CONTRIBUTING.md#run-mode-impact).
+    - **Compatibility defaults:** [Backward compatibility](../../../CONTRIBUTING.md#backward-compatibility-pre-10).
+    - **Tracked code comments:** [Code comments](../../../CONTRIBUTING.md#code-comments).
+    - **UI library default:** [UI Libraries](../../../CONTRIBUTING.md#ui-libraries).
+    - **Testing policy:** [Testing](../../dev/testing.md).
 - **Long-term product constraints:** [Project principles](../../principles.md).
 - **Supported run modes:** [Run Modes](../../run-modes.md).
-  - **Production procedures:** [Production Deployment](../../guides/production-deployment.md).
-  - **Development procedures:** [Local Development](../../guides/local-development.md).
-  - **Verification procedures:** [Running Tests](../../guides/testing.md).
-  - **Test runtime:** [Test Harness](../testing/test-harness.md).
+    - **Production procedures:** [Production Deployment](../../guides/production-deployment.md).
+    - **Development procedures:** [Local Development](../../guides/local-development.md).
+    - **Verification procedures:** [Running Tests](../../guides/testing.md).
+    - **Test runtime:** [Test Harness](../testing/test-harness.md).
 - **Runtime configuration:** [Configuration](../runtime/configuration.md).
-  - **Port and origin derivation:** [Network addressing](../runtime/configuration.md#network-addressing).
+    - **Port and origin derivation:** [Network addressing](../runtime/configuration.md#network-addressing).
 - **Tracked repository follow-up:** [RemDo TODO](../../todo.md).
 - **Task behavior:** its current owner, located by filename and scope opener
   under `docs/`.

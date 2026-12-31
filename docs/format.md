@@ -13,16 +13,15 @@ It is based on CommonMark plus GFM.
 
 In decreasing priority:
 
-<!-- markdownlint-disable MD007 MD029 -->
 1. Total:: every Markdown file reads as one document, the same in every reader
     > Text the format gives no meaning stays ordinary content, and text it
     > ignores reads as nothing.
-1. Stable:: what tools write is canonical, so writing it again changes nothing
+2. Stable:: what tools write is canonical, so writing it again changes nothing
     > Tools may rewrite other text to its canonical spelling, keeping what it
     > reads as.
-1. Readable and minimal:: little markup
+3. Readable and minimal:: little markup
     > People and agents read and write the text comfortably without tooling.
-1. Simple to parse:: an unambiguous grammar with few special cases
+4. Simple to parse:: an unambiguous grammar with few special cases
 
 ## Non-goals
 
@@ -99,6 +98,7 @@ holding more is a note.
 Tools write:
 
 - Bullet:: `-`
+- Number:: counts up by one from its list's first number
 - Heading:: `#` markers for its level, as in `## Title`
 - Bold, italic:: `**x**`, `*x*`, with marks moved off surrounding whitespace
 - Strikethrough:: `~~x~~`, with marks moved off surrounding whitespace
@@ -114,7 +114,6 @@ Tools write:
 
 ## Follow-up
 
-- Align lint with numbering and indentation, then drop this file's exceptions
 - Decide how to read YAML front matter
 - Keep link reference definitions when writing a document
 - Indent children past wide markers such as `100.`
