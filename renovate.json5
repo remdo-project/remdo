@@ -3,25 +3,17 @@
   "extends": [
     "config:recommended",
     "group:allNonMajor",
+    "schedule:weekly",
+    ":maintainLockFilesMonthly",
+    ":disableRateLimiting",
     // Three days, above the lock floors (CONTRIBUTING.md#dependency-updates).
     "security:minimumReleaseAgeNpm",
     "security:minimumReleaseAgePypi",
-    ":rebaseStalePrs",
   ],
   // Dependabot security updates raise every fix this would, including transitive ones.
   "vulnerabilityAlerts": {
     "enabled": false,
   },
-  "timezone": "Europe/Warsaw",
-  // Hosted Renovate can go hours between runs, so narrow windows can pass without one.
-  "schedule": ["* 0-11 * * 1"],
-  "lockFileMaintenance": {
-    "enabled": true,
-    "schedule": ["* * 1 * *"],
-  },
-  // A rate limit would hold an update back without a PR to show for it.
-  "prHourlyLimit": 0,
-  "prConcurrentLimit": 0,
   "customManagers": [
     {
       "customType": "regex",
@@ -49,11 +41,6 @@
       "extends": ["packages:stylelint"],
       "matchUpdateTypes": ["major"],
       "groupName": "stylelint",
-    },
-    {
-      "matchPackageNames": ["astral-sh/uv", "ghcr.io/astral-sh/uv"],
-      "matchUpdateTypes": ["major"],
-      "groupName": "uv",
     },
     {
       // TODO(deps): drop with the @lexical/yjs patch in pnpm-workspace.yaml; Renovate cannot regenerate it, so a bump needs its own pull request with a manual patch pass.
