@@ -6,7 +6,7 @@
     "schedule:weekly",
     ":maintainLockFilesMonthly",
     ":disableRateLimiting",
-    // Three days, above the lock floors (CONTRIBUTING.md#dependency-updates).
+    // Three days, above the lock floors (pnpm-workspace.yaml, pyproject.toml).
     "security:minimumReleaseAgeNpm",
     "security:minimumReleaseAgePypi",
   ],

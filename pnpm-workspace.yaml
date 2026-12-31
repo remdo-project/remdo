@@ -1,6 +1,6 @@
 catalogMode: prefer
 
-# pnpm's default, set explicitly so pnpm enforces it strictly; keep below Renovate's three-day hold (CONTRIBUTING.md#dependency-updates).
+# pnpm's default, set explicitly so pnpm enforces it strictly; keep below Renovate's hold (renovate.json5).
 minimumReleaseAge: 1440
 minimumReleaseAgeExcludePrune: true
 trustPolicy: no-downgrade
