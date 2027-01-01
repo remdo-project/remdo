@@ -237,8 +237,7 @@ checked against the viewer's own access, as in Notion and Confluence, cannot.
 - **Links that can edit.** Let a [notebook link](specs/access/access-control.md#notebook-links) give Can edit, including to
   people without an account. Settle whom history credits for their edits, which
   [Save](architecture.md#notebook-document-state) would give the notebook's owner, whether changing the link's role
-  keeps its key, and which controls the link view adds. Note-link clicks that
-  drop the link's key, tracked under [Outliner](#outliner), need fixing first.
+  keeps its key, and which controls the link view adds.
 
 ### Trying RemDo without an account
 
@@ -289,16 +288,6 @@ Next steps, each settling its own open questions when it starts:
   holder only while its cache ID still matches, in `outline_tree.match` and
   `$applyTree` alike. Found by reading the code, not reproduced; it needs a
   hand-typed duplicate `id::`.
-
-- **Note-link clicks within the open notebook.** [Links](specs/outliner/links.md)
-  item 7 gives note-link clicks native `href` navigation, which keeps only the
-  path: in a [link view](specs/access/access-control.md#notebook-links) a note
-  link drops the `#key=` fragment, so the visitor loses the notebook. It also
-  diverges from a bullet click, which zooms in place. Decided: keep real hrefs,
-  but a plain primary click on a link into the open notebook zooms in place;
-  modified and middle clicks and links to other notebooks stay native. A link
-  view's hrefs into its notebook carry its key, so new tabs and copied
-  addresses keep it.
 
 - **Touch and menu entry for note bodies.** Tapping opens an existing
   [body](specs/outliner/body.md#core-behavior), but adding one takes

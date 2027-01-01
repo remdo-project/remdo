@@ -33,15 +33,19 @@ link as the [text format](../../format.md) spells it, resolved as
    results may appear immediately. Whitespace is allowed in the query.
 6. On insertion, note-link display text is copied once from the target note
    title and then stored locally; later target renames do not update it.
-7. Note-link clicks use native `href` navigation semantics and route handling.
+7. A primary click without modifier keys on a link to an existing note of the
+   open document [zooms](./zoom.md#entering-and-changing-zoom) to that note in place, whether it is a note
+   link or a generic link with the note's URL. Every other note-link click uses
+   native `href` navigation semantics and route handling.
 8. Pasting a RemDo-owned plain-text note URL inserts a
    note-link node. When the target is in the active document, inserted
    link text copies the target note title; otherwise it uses the pasted URL string.
 9. Typing a URL — including a same-origin RemDo note URL — uses Lexical generic
    link behavior; the note-link upgrade applies only to paste.
-10. A generic link keeps its target as written. An `http:` or `https:` address,
-    or a target without a scheme, opens in a new tab; `mailto:`, `tel:` and
-    `sms:` open in place; any other scheme, such as `javascript:`, renders inert.
+10. A generic link keeps its target as written. Unless its click zooms in place,
+    an `http:` or `https:` address, or a target without a scheme, opens in a new
+    tab; `mailto:`, `tel:` and `sms:` open in place; any other scheme, such as
+    `javascript:`, renders inert.
 11. URLs that merely resemble RemDo note routes but are not classified by
     RemDo as owned note refs remain generic external links.
 12. Clipboard payloads (copy/cut) must include explicit `docId` for every

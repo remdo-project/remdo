@@ -74,7 +74,7 @@ export function ZoomPlugin({ onSelectHome }: { onSelectHome: () => void }) {
   useEffect(() => {
     return editor.registerCommand(
       ZOOM_TO_NOTE_COMMAND,
-      ({ noteId }) => {
+      ({ noteId, history }) => {
         if (!noteId) {
           return false;
         }
@@ -88,7 +88,7 @@ export function ZoomPlugin({ onSelectHome }: { onSelectHome: () => void }) {
         }
         previousZoomNoteIdRef.current = noteId;
         commandSelectionAppliedRef.current = true;
-        requestZoomNoteId(noteId);
+        requestZoomNoteId(noteId, history);
         // Publish the new zoom root synchronously: the React effects that
         // normally maintain it land only after the next commit, and a keypress
         // in between (e.g. Backspace right after a bullet click) must already

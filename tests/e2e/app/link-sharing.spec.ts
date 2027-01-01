@@ -1,9 +1,9 @@
 import { attachPageGuards, expect, test } from '#e2e/fixtures';
 import { ensureReady } from '../editor/_support/bridge';
-import { noteRow, zoomRoot } from '../editor/_support/locators';
+import { noteRow, setCaretAtText, zoomRoot } from '../editor/_support/locators';
 import { openNoteMenu } from '../editor/_support/menu';
 import { createAuthenticatedContext } from '../_support/auth-context';
-import { accountNotebooks, createUserNotebook } from '../_support/documents';
+import { accountNotebooks, callNotes, createUserNotebook, setUserNotebookLink } from '../_support/documents';
 import { createTestAuthAccount } from '#tests-common/auth-account';
 import { provisionDjangoUser } from '../../../tools/lib/django-user';
 
@@ -117,5 +117,46 @@ test('a signed-out visitor reads a notebook through its link until the owner res
     await visitorContext.close();
     await strangerContext.close();
     await signInContext.close();
+  }
+});
+
+test('a visitor follows links to the notebook’s own notes without losing its key', async ({ page, browser, contextOptions }) => {
+  const id = await createUserNotebook(page, 'Link plan', '- Day one\n- Day two\n    - Alfama\n');
+  const document = await (await page.request.get(`/api/notes/${encodeURIComponent(`${id}/README.md`)}`)).json() as { children: Array<{ ref: string; text: string }> };
+  const dayTwo = document.children.find(({ text }) => text === 'Day two')!.ref;
+  // A note link saves as its route and opens from the file as a generic link.
+  await callNotes(page, [{ op: 'insert', parent: `${id}/README.md`, markdown: `- See [saved link](/n/${dayTwo})` }]);
+  await page.goto(`/n/${id}`);
+  await ensureReady(page);
+  await setCaretAtText(page, 'Day one', Number.POSITIVE_INFINITY);
+  await page.keyboard.type(' @Day two');
+  await page.keyboard.press('Enter');
+  const { key } = await setUserNotebookLink(page, id, 'view');
+
+  const visitorContext = await browser.newContext(contextOptions);
+  try {
+    const visitor = await visitorContext.newPage();
+    const detach = attachPageGuards(visitor);
+    await visitor.goto(`/n/${id}#key=${key}`);
+    const outline = visitor.getByRole('textbox', { name: 'Outline' });
+
+    for (const name of ['Day two', 'saved link']) {
+      const link = outline.getByRole('link', { name, exact: true });
+      await link.click();
+      await expect(visitor).toHaveURL(`/n/${dayTwo}#key=${key}`);
+      await expect(zoomRoot(visitor)).toHaveText('Day two');
+      await visitor.goBack();
+      await expect(visitor).toHaveURL(`/n/${id}#key=${key}`);
+
+      const openedPromise = visitorContext.waitForEvent('page');
+      await link.click({ modifiers: ['ControlOrMeta'] });
+      const opened = await openedPromise;
+      await expect(opened).toHaveURL(`/n/${dayTwo}#key=${key}`);
+      await expect(noteRow(opened, 'Alfama')).toBeVisible();
+      await opened.close();
+    }
+    detach();
+  } finally {
+    await visitorContext.close();
   }
 });

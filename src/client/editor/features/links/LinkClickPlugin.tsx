@@ -3,6 +3,9 @@ import { registerClickableLink } from '@lexical/link';
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { useEffect } from 'react';
 import { $getSelection, $isRangeSelection, isHTMLAnchorElement, mergeRegister } from 'lexical';
+import { ZOOM_TO_NOTE_COMMAND } from '#client/editor/foundation/commands';
+import { useCollaborationStatus } from '#client/editor/runtime/collaboration/CollaborationProvider';
+import { resolveNoteLinkTarget } from './note-link-url';
 
 function findAnchor(startNode: Node): HTMLAnchorElement | null {
   let node: Node | null = startNode;
@@ -15,8 +18,13 @@ function findAnchor(startNode: Node): HTMLAnchorElement | null {
   return null;
 }
 
+function isPlainPrimaryClick(event: MouseEvent): boolean {
+  return event.button === 0 && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
+}
+
 export function LinkClickPlugin() {
   const [editor] = useLexicalComposerContext();
+  const { docId } = useCollaborationStatus();
 
   useEffect(() => {
     const clickableLink = namedSignals({ disabled: false, newTab: false });
@@ -28,12 +36,14 @@ export function LinkClickPlugin() {
 
       const anchor = findAnchor(target);
       const inert = anchor?.getAttribute('href') === 'about:blank';
-      clickableLink.disabled.value = inert;
+      // Lexical follows a link node's own URL, which lacks a link view's key. Read-only content
+      // leaves following to the browser, which uses the anchor's address.
+      clickableLink.disabled.value = inert || !editor.isEditable();
       if (inert) {
         event.preventDefault();
         return;
       }
-      if (anchor === null || anchor.target !== '_blank' || anchor.href.length === 0) {
+      if (anchor === null || anchor.href.length === 0) {
         return;
       }
 
@@ -44,7 +54,13 @@ export function LinkClickPlugin() {
         return;
       }
 
-      globalThis.open(anchor.href, '_blank', 'noopener,noreferrer');
+      const noteId = isPlainPrimaryClick(event) ? resolveNoteLinkTarget(anchor.href, docId) : null;
+      if (noteId === null || !editor.dispatchCommand(ZOOM_TO_NOTE_COMMAND, { noteId, history: 'push' })) {
+        if (anchor.target !== '_blank') {
+          return;
+        }
+        globalThis.open(anchor.href, '_blank', 'noopener,noreferrer');
+      }
       event.preventDefault();
       event.stopPropagation();
     };
@@ -78,7 +94,7 @@ export function LinkClickPlugin() {
         currentRootElement.removeEventListener('auxclick', onAuxClick, true);
       }
     });
-  }, [editor]);
+  }, [docId, editor]);
 
   return null;
 }

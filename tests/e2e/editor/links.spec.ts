@@ -90,7 +90,7 @@ test.describe('note links', () => {
     await expect(host).not.toHaveAttribute('aria-activedescendant', /.*/);
   });
 
-  test('clicking a note link navigates to zoom target', async ({ page, editor }) => {
+  test('clicking a note link zooms to its target in place, and Back returns', async ({ page, editor }) => {
     await editor.load('flat');
     await setCaretAtText(page, 'note1', Number.POSITIVE_INFINITY);
 
@@ -100,9 +100,17 @@ test.describe('note links', () => {
     const link = editorLocator(page).getByRole('link', { name: 'note2' });
     await expect(link).toHaveCount(1);
 
-    await link.click();
+    let loads = 0;
+    page.on('load', () => { loads += 1; });
 
+    await link.click();
     await expect(page).toHaveURL(new RegExp(String.raw`/n/${editor.docId}_note2$`));
+    await expect(zoomRoot(page)).toHaveText('note2');
+
+    await page.goBack();
+    await expect(page).toHaveURL(createEditorDocumentPath(editor.docId));
+    await expect(link).toBeVisible();
+    expect(loads).toBe(0);
   });
 
   test('backlinks share the link accent and keep visible markers in forced colors', async ({ page, editor }) => {

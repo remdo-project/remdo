@@ -195,6 +195,8 @@ The link view shows the notebook read-only under the site header: its title,
 link, read-only, with **Sign in** when signed out, or that it isn't added to the
 visitor's notebooks when signed in. It offers zooming and searching the
 document; the breadcrumb starts at the notebook, after **Home** when signed in.
+The addresses of its links to the notebook's own notes carry the key, so they
+open in a new tab or when copied.
 It offers no editing toolbar, sharing, status, or menu action that changes
 anything, and keeps nothing of the notebook on the device. Its **Sign in**
 returns to the link: the key waits in the tab, never in sign-in's address, and

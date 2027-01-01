@@ -13,7 +13,7 @@ import { act } from '@testing-library/react';
 import { $createTextNode, $isTextNode, CONTROLLED_TEXT_INSERTION_COMMAND, PASTE_COMMAND } from 'lexical';
 import { describe, expect, it, vi } from 'vitest';
 
-import { $isNoteLinkNode } from '#client/editor/features/links/note-link-node';
+import { $createNoteLinkNode, $isNoteLinkNode } from '#client/editor/features/links/note-link-node';
 import type { RemdoTestApi } from '#client/editor/dev';
 import { getNoteBody } from '#client/editor/outline/selection/body-region';
 
@@ -859,5 +859,52 @@ describe('note links (docs/specs/outliner/links.md)', () => {
       root.removeEventListener('click', reachedRoot);
       open.mockRestore();
     }
+  });
+
+  describe('following links to notes', () => {
+    async function startWithLinks(remdo: RemdoTestApi) {
+      const docId = remdo.getCollabDocId();
+      await remdo.mutate(() => {
+        $getNoteById('note1').clear().append(
+          $createNoteLinkNode({ docId, noteId: 'note2' }).append($createTextNode('note link')),
+          $createLinkNode(`/n/${docId}_note3`).append($createTextNode('generic link')),
+          $createLinkNode(`/n/${docId}_gone`).append($createTextNode('missing')),
+          $createLinkNode('/n/otherDoc_note2').append($createTextNode('other document')),
+        );
+      });
+      return docId;
+    }
+
+    async function clickLink(remdo: RemdoTestApi, label: string, init: MouseEventInit = {}) {
+      const open = vi.spyOn(globalThis, 'open').mockReturnValue(null);
+      try {
+        const link = [...remdo.editor.getRootElement()!.querySelectorAll('a')].find(({ textContent }) => textContent === label)!;
+        await act(async () => {
+          link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ...init }));
+        });
+        return open.mock.calls.map(([url]) => new URL(String(url), location.origin).pathname);
+      } finally {
+        open.mockRestore();
+      }
+    }
+
+    it.for([
+      ['note link', 'note2'],
+      ['generic link', 'note3'],
+    ] as const)('a plain click on a %s to a note of the document zooms in place', meta({ fixture: 'flat' }), async ([label, noteId], { remdo }) => {
+      await startWithLinks(remdo);
+
+      expect(await clickLink(remdo, label)).toEqual([]);
+      await vi.waitFor(() => expect(getNoteElement(remdo, noteId)).toHaveAttribute('data-zoom-root', 'true'));
+    });
+
+    it('opens the address for a modified click, another document, or a missing note', meta({ fixture: 'flat' }), async ({ remdo }) => {
+      const docId = await startWithLinks(remdo);
+
+      expect(await clickLink(remdo, 'generic link', { ctrlKey: true })).toEqual([`/n/${docId}_note3`]);
+      expect(await clickLink(remdo, 'other document')).toEqual(['/n/otherDoc_note2']);
+      expect(await clickLink(remdo, 'missing')).toEqual([`/n/${docId}_gone`]);
+      expect(remdo.editor.getRootElement()!.querySelector('[data-zoom-root]')).toBeNull();
+    });
   });
 });

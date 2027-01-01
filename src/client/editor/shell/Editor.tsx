@@ -91,6 +91,7 @@ export default function Editor({
         <CollaborationPlugin docId={docId} room={room} accountId={accountId} linkKey={linkKey}>
           <EditorRuntime
             docId={docId}
+            linkKey={linkKey}
             onAccessDenied={onAccessDenied}
             statusPortalRoot={statusPortalRoot}
             notices={notices}
@@ -126,6 +127,7 @@ const UNAVAILABLE: Record<Exclude<DocumentUnavailable, 'access'>, { title: strin
 
 function EditorRuntime({
   docId,
+  linkKey,
   statusPortalRoot,
   notices,
   editingToolbarPortalRoot = null,
@@ -136,7 +138,7 @@ function EditorRuntime({
   readOnly,
   onAccessDenied,
   notesServer,
-}: Omit<EditorProps, 'room' | 'accountId' | 'linkKey'>) {
+}: Omit<EditorProps, 'room' | 'accountId'>) {
   const [editor] = useLexicalComposerContext();
   const coarse = useCoarsePointer();
   const [schemaReady, setSchemaReady] = useState(false);
@@ -200,7 +202,7 @@ function EditorRuntime({
               {documentTitle && <DocumentTitlePlugin {...documentTitle} />}
               <NoteBodyPlugin />
               <SelectionPlugin />
-              <LinksPlugin />
+              <LinksPlugin linkKey={linkKey} />
               <DatePlugin />
               <InsertionPlugin />
               <DeletionPlugin />

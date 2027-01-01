@@ -91,4 +91,5 @@ URL. On initial load, a target absent from
 [locally cached state](../../architecture.md#offline-application-behavior) retains its requested URL until successful server
 synchronization confirms absence.
 Within a document, zoom navigation replaces the current history entry
-except when opening a backlink, which adds an entry so Back can return to it.
+except when opening a backlink or following a [link in place](./links.md#core-behavior), which adds an
+entry so Back can return to it.
