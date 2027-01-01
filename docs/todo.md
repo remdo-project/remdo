@@ -234,6 +234,47 @@ checked against the viewer's own access, as in Notion and Confluence, cannot.
   Decide how they end: an action that discards them, or dropping the device's
   copy when access ends.
 
+- **Links that can edit.** Let a [notebook link](specs/access/access-control.md#notebook-links) give Can edit, including to
+  people without an account. Settle whom history credits for their edits, which
+  [Save](architecture.md#notebook-document-state) would give the notebook's owner, whether changing the link's role
+  keeps its key, and which controls the link view adds. Note-link clicks that
+  drop the link's key, tracked under [Outliner](#outliner), need fixing first.
+
+### Trying RemDo without an account
+
+Let visitors without an account try the editor and edit together through a link
+they can share. Each visitor starts a notebook of their own; one common to all
+visitors would soon be spoiled.
+
+- **Settled.** A part that comparable products offer on its own, such as
+  [links that can edit](#sharing), is designed as a product feature in its own right rather
+  than for this alone. Keeping the notebook in an account is optional, and
+  dropped if it proves complex.
+- **Files.** Guests can't upload files, here or through any link that can edit:
+  adding a file takes a signed-in account. File uploads aren't supported yet;
+  move this rule to [access control](specs/access/access-control.md) when they are specified.
+- **Leaning, not decided.** Keep these notebooks in the [notebook store](specs/notebooks/store.md) and
+  delete them after a set time. A room held only in memory would be lost on
+  each deploy, and a notebook kept only in the browser would need the same
+  server work once shared. Keeping one in an account would copy it, not
+  transfer it.
+- **Risks.** Open creation attracts abuse, such as bots spreading malware, so
+  creation needs rate limits and an off switch. These notebooks
+  share the instance with everyone else's, so [slow saves of large documents](#performance)
+  call for a much lower size limit. The [privacy policy](../content/pages/privacy.md) must cover them
+  before launch.
+
+Next steps, each settling its own open questions when it starts:
+
+1. Specify and build [links that can edit](#sharing).
+2. Specify the temporary notebook: storage, lifetime, limits, and whether
+   self-hosted instances offer it.
+3. Build the public entry and a guided starting outline. Choose its name, since
+   "demo", "playground" and "sandbox" already name other things here, and what
+   would show that it works, such as a second person joining or a sign-up.
+4. Consider keeping a copy in an account, and real names on collaborators'
+   cursors, which show random animal names today, even for members.
+
 ### Outliner
 
 - **Emoji replacement corrupts text.** Replacing 😀 with 😁 saves corrupted text

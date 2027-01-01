@@ -424,7 +424,6 @@ do now.
 - Consider password changes when adding account self-service.
 - Add audit logging and rate limiting to future public-policy changes.
 - Define public documents.
-- Consider links that can edit once users ask for them.
 - Define a local-only no-login mode.
 
 ## References
